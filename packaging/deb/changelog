@@ -1,3 +1,11 @@
+alcedo (1.0.15-1) resolute; urgency=medium
+
+  * Folder context menu (Empty, Delete on or before, Delete Folder, New
+    Folder) acts on the clicked folder's own account, not only the selected
+    account.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Sat, 28 Nov 2026 12:00:00 +0000
+
 alcedo (1.0.14-1) resolute; urgency=medium
 
   * Changing a draft's From account moves the saved draft to that account's

@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-11-28">
+      <description>
+        <p>Right-clicking a folder in any account now acts on that folder. Empty, Delete on or before, Delete Folder and New Folder used to work only in the selected account, so the menu did nothing for folders in other accounts.</p>
+      </description>
+    </release>
     <release version="1.0.14" date="2026-11-23">
       <description>
         <p>Compose is more reliable. Changing a draft's From account moves the saved draft to that account's Drafts folder and removes the copy from the old one. Discarding a draft deletes the copy it was saved as, and a new message that holds only your signature no longer leaves a draft behind. Signatures, drafts and sending were tidied up along the way.</p>
