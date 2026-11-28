@@ -213,6 +213,12 @@ impl MailModel {
             .find(|folder| folder.id == folder_id)
     }
 
+    /// Folder context actions target a row in any account section, not only
+    /// the selected account, so siblings come from the folder's own account.
+    pub(super) fn sibling_folders(&self, folder_id: FolderId) -> &[Folder] {
+        owning_account_folders(&self.folders, folder_id).unwrap_or_default()
+    }
+
     pub(super) fn special_folder_for(
         &self,
         account_id: AccountId,
@@ -433,10 +439,14 @@ impl MailModel {
                 .set_enabled(self.selected_account.is_some());
             return;
         }
-        let account_selected = self.selected_account.is_some();
+        // Matches FolderContextNew: a folder row creates in its own account.
+        let has_target_account = match view {
+            MailView::Folder(folder_id) => self.folder_for_id(folder_id).is_some(),
+            _ => self.selected_account.is_some(),
+        };
         self.mail_actions
             .folder_ctx_new
-            .set_enabled(account_selected);
+            .set_enabled(has_target_account);
         let mutable_target = matches!(view, MailView::Folder(folder_id) if self
             .folder_for_id(folder_id)
             .is_some_and(folder_is_mutable));
@@ -738,10 +748,65 @@ pub(super) fn special_folder_id(
     })
 }
 
+/// All folders of the account that owns `folder_id`.
+pub(super) fn owning_account_folders(
+    folders: &HashMap<AccountId, Vec<Folder>>,
+    folder_id: FolderId,
+) -> Option<&[Folder]> {
+    folders
+        .values()
+        .find(|account_folders| account_folders.iter().any(|folder| folder.id == folder_id))
+        .map(Vec::as_slice)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mail::test_support::sample_folder;
+
+    fn two_account_folders() -> HashMap<AccountId, Vec<Folder>> {
+        let first = AccountId(Uuid::from_u128(1));
+        let second = AccountId(Uuid::from_u128(2));
+        let second_folders = [
+            sample_folder(10, SpecialUse::Inbox, true),
+            sample_folder(11, SpecialUse::Trash, true),
+        ]
+        .into_iter()
+        .map(|folder| Folder {
+            account_id: second,
+            ..folder
+        })
+        .collect();
+        HashMap::from([
+            (
+                first,
+                vec![
+                    sample_folder(1, SpecialUse::Inbox, true),
+                    sample_folder(2, SpecialUse::Trash, true),
+                ],
+            ),
+            (second, second_folders),
+        ])
+    }
+
+    #[test]
+    fn owning_account_folders_returns_unselected_accounts_folders() {
+        let folders = two_account_folders();
+        let siblings = owning_account_folders(&folders, FolderId(11)).expect("account 2 folders");
+        let ids: Vec<FolderId> = siblings.iter().map(|folder| folder.id).collect();
+        assert_eq!(ids, vec![FolderId(10), FolderId(11)]);
+        assert!(
+            siblings
+                .iter()
+                .all(|folder| folder.account_id == AccountId(Uuid::from_u128(2)))
+        );
+    }
+
+    #[test]
+    fn owning_account_folders_returns_none_for_unknown_folder() {
+        let folders = two_account_folders();
+        assert!(owning_account_folders(&folders, FolderId(99)).is_none());
+    }
 
     #[test]
     fn special_folder_id_finds_junk() {

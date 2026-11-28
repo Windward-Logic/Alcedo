@@ -13,11 +13,7 @@ impl MailModel {
                 else {
                     return;
                 };
-                let folders = self
-                    .selected_account
-                    .and_then(|account_id| self.folders.get(&account_id))
-                    .cloned()
-                    .unwrap_or_default();
+                let folders = self.sibling_folders(folder_id);
                 let Some(folder) = folders
                     .iter()
                     .find(|folder| folder.id == folder_id && folder.selectable)
@@ -74,11 +70,7 @@ impl MailModel {
                 else {
                     return;
                 };
-                let folders = self
-                    .selected_account
-                    .and_then(|account_id| self.folders.get(&account_id))
-                    .cloned()
-                    .unwrap_or_default();
+                let folders = self.sibling_folders(folder_id);
                 let Some(folder) = folders
                     .iter()
                     .find(|folder| folder.id == folder_id && folder.selectable)
@@ -582,11 +574,7 @@ impl MailModel {
         _root: &adw::ApplicationWindow,
         sender: &ComponentSender<MailModel>,
     ) {
-        let folders = self
-            .selected_account
-            .and_then(|account_id| self.folders.get(&account_id))
-            .cloned()
-            .unwrap_or_default();
+        let folders = self.sibling_folders(folder_id);
         let Some(folder) = folders.iter().find(|folder| folder.id == folder_id) else {
             return;
         };
