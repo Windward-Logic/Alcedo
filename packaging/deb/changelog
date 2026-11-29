@@ -1,3 +1,10 @@
+alcedo (1.0.17-1) resolute; urgency=medium
+
+  * Keeps the IMAP search quoting helper public for extensions. Replaces
+    1.0.16, which was not published.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Sun, 29 Nov 2026 12:00:00 +0000
+
 alcedo (1.0.16-1) resolute; urgency=medium
 
   * IMAP moves and deletes make fewer server round trips; copies in other
