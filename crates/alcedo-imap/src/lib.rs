@@ -36,4 +36,4 @@ pub use message::{
 pub use structure::{
     AttachmentSection, DISPLAY_FULL_MAX_BYTES, DisplayPartKind, DisplayPlan, DisplaySection,
 };
-pub use tls::ImapTransport;
+pub use tls::{ImapTransport, connect_tcp, upgrade_to_tls};

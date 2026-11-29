@@ -34,7 +34,7 @@ fn configure_tcp(tcp: &TcpStream) {
 }
 
 /// Open a TCP connection to `host:port`, set up for a long-lived mail session.
-pub(crate) async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream> {
+pub async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream> {
     let addr = format!("{host}:{port}");
     let tcp = tokio::time::timeout(TCP_CONNECT_TIMEOUT, TcpStream::connect(&addr))
         .await
@@ -46,7 +46,7 @@ pub(crate) async fn connect_tcp(host: &str, port: u16) -> Result<TcpStream> {
 
 /// Start TLS on `tcp` with system root CAs (plus the bundled Mozilla roots) and
 /// SNI set to `host`. The rustls config is shared.
-pub(crate) async fn upgrade_to_tls(host: &str, tcp: TcpStream) -> Result<ImapTransport> {
+pub async fn upgrade_to_tls(host: &str, tcp: TcpStream) -> Result<ImapTransport> {
     let connector = TlsConnector::from(alcedo_tls::client_config());
     let server_name = ServerName::try_from(host.to_string())
         .map_err(|e| Error::Network(format!("invalid TLS server name {host:?}: {e}")))?;
