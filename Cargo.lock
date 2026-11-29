@@ -36,7 +36,6 @@ dependencies = [
  "alcedo-core",
  "alcedo-html",
  "alcedo-i18n",
- "alcedo-imap",
  "alcedo-oauth",
  "alcedo-smtp",
  "alcedo-store",

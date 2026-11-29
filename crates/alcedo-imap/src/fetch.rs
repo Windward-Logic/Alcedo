@@ -6,7 +6,7 @@ use alcedo_core::{
     clean_display_name, decode_mime_header, orphan_thread_id, thread_id_from_root,
     thread_root_token,
 };
-use async_imap::imap_proto::SectionPath;
+use async_imap::imap_proto::{BodyStructure, SectionPath};
 use async_imap::types::{Fetch, Flag};
 use chrono::{DateTime, TimeZone, Utc};
 use futures::{Stream, StreamExt};
@@ -125,16 +125,25 @@ pub struct DisplayFetch {
     pub deferred_rest: bool,
     /// True when structure promises downloadable files but `message.attachments` is empty.
     pub files_pending: bool,
+    /// What [`uid_fetch_display_plan`] would return for this UID, from the same
+    /// BODYSTRUCTURE. `None` when no structure probe ran.
+    pub plan: Option<DisplayPlan>,
 }
 
 impl DisplayFetch {
-    fn whole(message: FullMessage) -> Self {
+    fn whole(message: FullMessage, plan: DisplayPlan) -> Self {
         Self {
             message,
             deferred_rest: false,
             files_pending: false,
+            plan: Some(plan),
         }
     }
+}
+
+/// The display plan for a probe answer; a message without structure is `Whole`.
+fn display_plan_of(structure: Option<&BodyStructure<'_>>) -> DisplayPlan {
+    structure.map_or(DisplayPlan::Whole, plan_display_fetch)
 }
 
 /// How a FETCH names its messages.
@@ -431,7 +440,7 @@ pub async fn uid_fetch_display_message(
     let header = probe.header().unwrap_or_default().to_vec();
     let structure = probe.bodystructure();
     let structure_has_files = structure.is_some_and(structure_has_file_attachment);
-    let plan = structure.map(plan_display_fetch);
+    let plan = display_plan_of(structure);
     let leaf_octets = structure.map(structure_encoded_octets);
     let boundary = structure.and_then(structure_boundary);
     // `BODY.PEEK[]<0.N>` stops at N even when RFC822.SIZE is missing or too
@@ -456,27 +465,27 @@ pub async fn uid_fetch_display_message(
             !message.attachments.is_empty(),
         )
     {
-        return Ok(DisplayFetch::whole(message));
+        return Ok(DisplayFetch::whole(message, plan));
     }
 
     let large = size.is_none_or(|n| n > DISPLAY_FULL_MAX_BYTES);
-    let Some(DisplayPlan::Parts {
-        sections,
-        has_extra,
-        ..
-    }) = plan.filter(|_| large)
-    else {
-        return Ok(DisplayFetch::whole(
-            uid_fetch_full_message(client, uid).await?,
-        ));
+    let (sections, has_extra) = match &plan {
+        DisplayPlan::Parts {
+            sections,
+            has_extra,
+            ..
+        } if large => (sections.clone(), *has_extra),
+        _ => {
+            let message = uid_fetch_full_message(client, uid).await?;
+            return Ok(DisplayFetch::whole(message, plan));
+        }
     };
     let paths = sections.iter().map(|section| section.path.as_slice());
     let fetched = uid_fetch_sections(client, uid, paths.collect()).await?;
     let (text, html) = decode_display_sections(&fetched, &sections);
     if text.is_empty() && html.is_empty() {
-        return Ok(DisplayFetch::whole(
-            uid_fetch_full_message(client, uid).await?,
-        ));
+        let message = uid_fetch_full_message(client, uid).await?;
+        return Ok(DisplayFetch::whole(message, plan));
     }
     Ok(DisplayFetch {
         message: FullMessage {
@@ -491,14 +500,14 @@ pub async fn uid_fetch_display_message(
         },
         deferred_rest: has_extra,
         files_pending: structure_has_files,
+        plan: Some(plan),
     })
 }
 
 /// Structure-only probe so a follow-up download can skip plain messages.
 pub async fn uid_fetch_display_plan(client: &mut ImapClient, uid: u32) -> Result<DisplayPlan> {
     let fetch = uid_fetch_matching(client, uid, "BODYSTRUCTURE", is_structure_response).await?;
-    let plan = fetch.bodystructure().map(plan_display_fetch);
-    Ok(plan.unwrap_or(DisplayPlan::Whole))
+    Ok(display_plan_of(fetch.bodystructure()))
 }
 
 fn fetched_section<'a>(fetch: &'a Fetch, path: &[u32]) -> Option<&'a [u8]> {

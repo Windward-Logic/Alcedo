@@ -284,16 +284,9 @@ pub(super) async fn move_message(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     let keywords = junk_keyword_for_special_move(&folder.special, &dest);
@@ -330,16 +323,9 @@ pub(super) async fn move_message_to_folder(
     events: &flume::Sender<SyncEvent>,
     sync_dest: bool,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     let keywords = folders
@@ -382,16 +368,9 @@ pub(super) async fn copy_message_to_folder(
     events: &flume::Sender<SyncEvent>,
     sync_dest: bool,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     match plan_message_copy_to_folder(&folders, folder, dest)? {

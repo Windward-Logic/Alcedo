@@ -2128,6 +2128,123 @@ mod tests {
         );
     }
 
+    /// INBOX and Projects each hold a copy of "Copied"; INBOX also holds "Lone",
+    /// which has no copy. Returns (inbox copy, projects copy, lone) ids.
+    async fn store_with_copy_pair() -> (Arc<StoreHandle>, TempDir, [MessageId; 3]) {
+        let (store, dir) = open_test_store().await;
+        let account = sample_account(Uuid::new_v4(), "batch@example.com", "#3584e4");
+        store
+            .upsert_account(&account)
+            .await
+            .expect("upsert account");
+        let mut inbox = sample_folder(account.id, "INBOX");
+        inbox.special = SpecialUse::Inbox;
+        let mut projects = sample_folder(account.id, "Projects");
+        projects.special = SpecialUse::Other;
+        let folders = store
+            .replace_folders(account.id, &[inbox, projects])
+            .await
+            .expect("folders");
+        let folder_id = |name: &str| {
+            folders
+                .iter()
+                .find(|folder| folder.imap_name == name)
+                .map(|folder| folder.id)
+                .expect("folder")
+        };
+        let (inbox_id, projects_id) = (folder_id("INBOX"), folder_id("Projects"));
+        let copied = sample_envelope(&account, inbox_id, 1, "Copied");
+        let mut copy = copied.clone();
+        copy.folder_id = projects_id;
+        copy.uid = 9;
+        let lone = sample_envelope(&account, inbox_id, 2, "Lone");
+        store
+            .upsert_envelopes(&[copied, copy, lone], None)
+            .await
+            .expect("envelopes");
+        let inbox_rows = store.folder_messages(inbox_id, 10, 0).await.expect("inbox");
+        let id_of = |subject: &str| {
+            inbox_rows
+                .iter()
+                .find(|row| row.subject == subject)
+                .map(|row| row.id)
+                .expect("row")
+        };
+        let projects_copy = store
+            .folder_messages(projects_id, 10, 0)
+            .await
+            .expect("projects")[0]
+            .id;
+        let ids = [id_of("Copied"), projects_copy, id_of("Lone")];
+        (store, dir, ids)
+    }
+
+    #[tokio::test]
+    async fn live_copy_elsewhere_ids_reports_only_ids_with_a_live_copy() {
+        let (store, _dir, [inbox_copy, _, lone]) = store_with_copy_pair().await;
+
+        let found = store
+            .live_copy_elsewhere_ids(&[inbox_copy, lone, MessageId(999_999)])
+            .await
+            .expect("batch");
+
+        assert_eq!(found, std::collections::HashSet::from([inbox_copy]));
+    }
+
+    #[tokio::test]
+    async fn live_copy_elsewhere_ids_skips_the_only_copy_being_deleted() {
+        let (store, _dir, [inbox_copy, projects_copy, lone]) = store_with_copy_pair().await;
+        store
+            .mark_deleted(inbox_copy)
+            .await
+            .expect("delete inbox copy");
+
+        let found = store
+            .live_copy_elsewhere_ids(&[projects_copy, lone])
+            .await
+            .expect("batch");
+
+        assert!(found.is_empty(), "no live copy left: {found:?}");
+    }
+
+    #[tokio::test]
+    async fn live_copy_elsewhere_ids_counts_copies_that_are_both_in_the_batch() {
+        let (store, _dir, [inbox_copy, projects_copy, _]) = store_with_copy_pair().await;
+
+        let found = store
+            .live_copy_elsewhere_ids(&[inbox_copy, projects_copy])
+            .await
+            .expect("batch");
+
+        assert_eq!(
+            found,
+            std::collections::HashSet::from([inbox_copy, projects_copy])
+        );
+    }
+
+    #[tokio::test]
+    async fn live_copy_elsewhere_ids_finds_ids_past_the_first_chunk() {
+        let (store, _dir, [inbox_copy, projects_copy, lone]) = store_with_copy_pair().await;
+        let padding = (0..2 * crate::messages::LIVE_COPY_CHUNK as i64).map(|n| MessageId(-1 - n));
+        let ids: Vec<MessageId> = padding.chain([lone, inbox_copy, projects_copy]).collect();
+
+        let found = store.live_copy_elsewhere_ids(&ids).await.expect("batch");
+
+        assert_eq!(
+            found,
+            std::collections::HashSet::from([inbox_copy, projects_copy])
+        );
+    }
+
+    #[tokio::test]
+    async fn live_copy_elsewhere_ids_of_nothing_is_empty() {
+        let (store, _dir, _) = store_with_copy_pair().await;
+
+        let found = store.live_copy_elsewhere_ids(&[]).await.expect("batch");
+
+        assert!(found.is_empty());
+    }
+
     #[tokio::test]
     async fn mark_folder_seen_clears_unread() {
         let (store, _dir) = open_test_store().await;

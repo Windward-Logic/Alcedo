@@ -267,16 +267,9 @@ pub(super) async fn delete_message(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     let has_other_copy = store.has_live_copy_elsewhere(id).await?;
@@ -458,16 +451,19 @@ pub(super) async fn delete_messages(
             continue;
         }
 
+        // Per folder, not per command: an earlier folder's deletes can leave
+        // this folder's rows as the only live copy.
+        let with_copy = match store.live_copy_elsewhere_ids(&locator_ids(&locators)).await {
+            Ok(with_copy) => with_copy,
+            Err(err) => {
+                failures.record(err, locator_ids(&locators));
+                continue;
+            }
+        };
         let mut to_trash: Vec<&MessageLocator> = Vec::new();
         let mut to_expunge: Vec<&MessageLocator> = Vec::new();
         for locator in &locators {
-            let has_other_copy = match store.has_live_copy_elsewhere(locator.id).await {
-                Ok(value) => value,
-                Err(err) => {
-                    failures.record(err, [locator.id]);
-                    continue;
-                }
-            };
+            let has_other_copy = with_copy.contains(&locator.id);
             match plan_message_delete(&folders, folder, has_other_copy) {
                 DeletePlan::MoveToTrash { .. } => to_trash.push(locator),
                 DeletePlan::RemoveFromMailbox => to_expunge.push(locator),
@@ -1099,18 +1095,24 @@ pub(super) async fn reconcile_delete_messages(
                 continue;
             }
         };
+        let is_drafts = matches!(folder.special, SpecialUse::Drafts);
+        let with_copy = if is_drafts {
+            HashSet::new()
+        } else {
+            match store.live_copy_elsewhere_ids(&locator_ids(&locators)).await {
+                Ok(with_copy) => with_copy,
+                Err(err) => {
+                    failures.record(err, locator_ids(&locators));
+                    continue;
+                }
+            }
+        };
 
         for locator in locators {
-            let delete_plan = if matches!(folder.special, SpecialUse::Drafts) {
+            let delete_plan = if is_drafts {
                 DeletePlan::RemoveFromMailbox
             } else {
-                match store.has_live_copy_elsewhere(locator.id).await {
-                    Ok(has_other_copy) => plan_message_delete(&folders, folder, has_other_copy),
-                    Err(err) => {
-                        failures.record(err, [locator.id]);
-                        continue;
-                    }
-                }
+                plan_message_delete(&folders, folder, with_copy.contains(&locator.id))
             };
             // The previous message's finish may have selected Trash.
             if let Err(err) = ensure_selected(state, &folder.imap_name).await {
@@ -1179,20 +1181,14 @@ pub(super) async fn undelete_message(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
+    let stored = load_message(store, id).await?;
 
     if stored.folder_id == dest {
         return Ok(());
     }
 
     let folders = store.list_folders(account.id).await?;
-    let source_folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let source_folder = folder_of(&folders, &stored)?;
     let dest_folder = folders
         .iter()
         .find(|f| f.id == dest)

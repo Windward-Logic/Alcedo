@@ -1278,42 +1278,59 @@ pub fn live_message_id_hdrs(
     Ok(out)
 }
 
+/// `other` looks like an IMAP/Gmail copy of `mine`: same account, another
+/// folder, same date, subject and sender, and still live.
+const LIVE_COPY_MATCH: &str = "other.account_id = mine.account_id
+           AND other.deleted = 0
+           AND other.id != mine.id
+           AND other.folder_id != mine.folder_id
+           AND other.date_utc = mine.date_utc
+           AND other.subject = mine.subject
+           AND other.from_json = mine.from_json";
+
+/// Ids per `json_each` statement in [`live_copy_elsewhere_ids`]. `json_each`
+/// takes the list as one parameter, so this bounds statement size, not the
+/// SQLite variable limit.
+pub(crate) const LIVE_COPY_CHUNK: usize = 500;
+
 /// True when another live row looks like an IMAP/Gmail copy of this message.
 ///
 /// Gmail `UID COPY` only adds a label, so deleting the dest with `UID MOVE` to
 /// Trash would also remove the source. Callers should expunge this mailbox
 /// only when a sibling copy still exists.
 pub fn has_live_copy_elsewhere(conn: &Connection, id: MessageId) -> StoreResult<bool> {
-    let exists: i64 = conn.query_row(
-        "SELECT EXISTS(
-            SELECT 1 FROM messages other
-            JOIN messages mine ON mine.id = ?1
-            WHERE other.account_id = mine.account_id
-              AND other.deleted = 0
-              AND other.id != mine.id
-              AND other.folder_id != mine.folder_id
-              AND other.date_utc = mine.date_utc
-              AND other.subject = mine.subject
-              AND other.from_json = mine.from_json
-         )",
-        params![id.0],
-        |row| row.get(0),
-    )?;
-    Ok(exists != 0)
+    Ok(live_copy_elsewhere_ids(conn, &[id])?.contains(&id))
+}
+
+/// The ids in `ids` that [`has_live_copy_elsewhere`] holds for, in one
+/// set-based query per [`LIVE_COPY_CHUNK`] ids. A copy that is itself in `ids`
+/// still counts: callers run this per folder, after earlier folders' deletes.
+pub fn live_copy_elsewhere_ids(
+    conn: &Connection,
+    ids: &[MessageId],
+) -> StoreResult<HashSet<MessageId>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT mine.id FROM messages mine
+         WHERE mine.id IN (SELECT CAST(value AS INTEGER) FROM json_each(?1))
+           AND EXISTS(SELECT 1 FROM messages other WHERE {LIVE_COPY_MATCH})"
+    ))?;
+    let mut out = HashSet::new();
+    for chunk in ids.chunks(LIVE_COPY_CHUNK) {
+        let id_json = serde_json::to_string(&chunk.iter().map(|id| id.0).collect::<Vec<_>>())?;
+        let rows = stmt.query_map(params![id_json], |row| row.get::<_, i64>(0))?;
+        for row in rows {
+            out.insert(MessageId(row?));
+        }
+    }
+    Ok(out)
 }
 
 pub fn live_sibling_ids(conn: &Connection, id: MessageId) -> StoreResult<Vec<MessageId>> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT other.id FROM messages other
          JOIN messages mine ON mine.id = ?1
-         WHERE other.account_id = mine.account_id
-           AND other.deleted = 0
-           AND other.id != mine.id
-           AND other.folder_id != mine.folder_id
-           AND other.date_utc = mine.date_utc
-           AND other.subject = mine.subject
-           AND other.from_json = mine.from_json",
-    )?;
+         WHERE {LIVE_COPY_MATCH}"
+    ))?;
     let rows = stmt.query_map(params![id.0], |row| row.get::<_, i64>(0))?;
     let mut out = Vec::new();
     for row in rows {

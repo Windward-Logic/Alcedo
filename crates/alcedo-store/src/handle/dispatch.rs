@@ -119,6 +119,9 @@ pub(super) fn dispatch_read(reader: &mut ReaderState, req: ReadRequest) {
         ReadRequest::HasLiveCopyElsewhere { id, resp } => {
             let _ = resp.send(messages::has_live_copy_elsewhere(&reader.conn, id));
         }
+        ReadRequest::LiveCopyElsewhereIds { ids, resp } => {
+            let _ = resp.send(messages::live_copy_elsewhere_ids(&reader.conn, &ids));
+        }
         ReadRequest::LiveSiblingIds { id, resp } => {
             let _ = resp.send(messages::live_sibling_ids(&reader.conn, id));
         }

@@ -81,6 +81,7 @@ mod session;
 mod test_support;
 mod watched;
 
+pub use self::bodies::KnownDisplayPlan;
 #[cfg(test)]
 pub(crate) use self::bodies::stored_body_needs_charset_rescan;
 use self::bodies::{OpenMode, fetch_message_remainder, fetch_raw_message, open_message};
@@ -187,6 +188,38 @@ where
     }
 }
 
+/// The stored row for `id`, or `Error::Store("message not found")`.
+async fn load_message(store: &StoreHandle, id: MessageId) -> Result<alcedo_store::StoredMessage> {
+    store
+        .get_message(id)
+        .await?
+        .ok_or_else(|| Error::Store("message not found".to_string()))
+}
+
+/// The folder `stored` sits in, from a list the caller already loaded.
+fn folder_of<'a>(
+    folders: &'a [Folder],
+    stored: &alcedo_store::StoredMessage,
+) -> Result<&'a Folder> {
+    folders
+        .iter()
+        .find(|f| f.id == stored.folder_id)
+        .ok_or_else(|| Error::Store("folder not found for message".to_string()))
+}
+
+/// The stored row and its folder, for callers that need no other folder.
+async fn load_message_and_folder(
+    store: &StoreHandle,
+    id: MessageId,
+) -> Result<(alcedo_store::StoredMessage, Folder)> {
+    let stored = load_message(store, id).await?;
+    let folder = store
+        .get_folder(stored.folder_id)
+        .await?
+        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    Ok((stored, folder))
+}
+
 /// Sent row written from the SMTP bytes before the server assigns a UID.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalSentRow {
@@ -212,7 +245,13 @@ pub enum WorkerCommand {
     /// Attachment bytes for a message whose text is already on screen.
     /// Ranked under [`WorkerCommand::OpenMessage`] so a new click is not stuck
     /// behind a multi-megabyte FETCH.
-    FetchMessageRemainder(MessageId),
+    /// Attachment bytes an interactive open left on the server. `known_plan`
+    /// is the open's BODYSTRUCTURE plan, when it has one, so the remainder can
+    /// skip probing for it again.
+    FetchMessageRemainder {
+        id: MessageId,
+        known_plan: Option<KnownDisplayPlan>,
+    },
     /// Download one missing body among the newest [`BODY_PREFETCH_WINDOW`] rows,
     /// then re-queue. Ranked last so clicks and list backfill run first.
     PrefetchBodies {
@@ -684,15 +723,15 @@ async fn handle_worker_command(
         WorkerCommand::PrefetchMessage(id) => {
             open_message(state, account, id, store, events, OpenMode::Prefetch).await
         }
-        WorkerCommand::FetchMessageRemainder(id) => {
-            fetch_message_remainder(state, account, id, store, events, true)
+        WorkerCommand::FetchMessageRemainder { id, known_plan } => {
+            fetch_message_remainder(state, account, id, known_plan, store, events, true)
                 .await
                 .map(|()| None)
         }
         WorkerCommand::PrefetchBodies { folder } => {
             prefetch_folder_bodies(state, account, folder, store, events).await
         }
-        WorkerCommand::FetchRawMessage(id) => fetch_raw_message(state, account, id, store, events)
+        WorkerCommand::FetchRawMessage(id) => fetch_raw_message(state, id, store, events)
             .await
             .map(|()| None),
         WorkerCommand::SetFlag { id, seen, flagged } => {
@@ -932,6 +971,21 @@ mod tests {
     use super::*;
     use crate::worker::test_support::folder_with;
     use alcedo_core::FolderId;
+
+    #[tokio::test]
+    async fn load_message_and_folder_keeps_the_missing_message_wording() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+
+        let err = load_message_and_folder(&store, MessageId(42))
+            .await
+            .expect_err("no such message");
+
+        assert!(
+            matches!(&err, Error::Store(text) if text == "message not found"),
+            "{err:?}"
+        );
+    }
 
     fn imap_state_without_client() -> WorkerImapState {
         WorkerImapState {
