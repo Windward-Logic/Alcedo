@@ -88,6 +88,23 @@ pub(super) fn idle_task_needs_spawn(task: &Option<tokio::task::JoinHandle<()>>) 
     task.as_ref().is_none_or(|t| t.is_finished())
 }
 
+/// Tells the UI sign-in is needed: `AuthRequired` once per failure streak
+/// (until a connect succeeds again), the status line every time.
+fn notify_auth_required(
+    events: &flume::Sender<SyncEvent>,
+    account: &Account,
+    auth_notified: &AtomicBool,
+    err: &Error,
+) {
+    if !auth_notified.swap(true, Ordering::Relaxed) {
+        let _ = events.send(SyncEvent::AuthRequired {
+            account: account.id,
+            message: err.to_string(),
+        });
+    }
+    emit_status(events, account, "Sign-in required".to_string());
+}
+
 pub(super) fn session_ready_status(auth_notified: bool, idle_supported: bool) -> String {
     if auth_notified {
         "Sign-in required".to_string()
@@ -204,14 +221,7 @@ pub(super) async fn account_worker_loop(
                 state
             }
             Err(err) if is_auth_failure(&err) => {
-                if !auth_notified.load(Ordering::Relaxed) {
-                    let _ = events.send(SyncEvent::AuthRequired {
-                        account: account.id,
-                        message: err.to_string(),
-                    });
-                    auth_notified.store(true, Ordering::Relaxed);
-                }
-                emit_status(&events, &account, "Sign-in required".to_string());
+                notify_auth_required(&events, &account, &auth_notified, &err);
                 drop(rules_guard);
                 drop(token_guard);
                 if matches!(
@@ -263,14 +273,7 @@ pub(super) async fn account_worker_loop(
                 continue;
             }
             if is_auth_failure(&err) {
-                if !auth_notified.load(Ordering::Relaxed) {
-                    let _ = events.send(SyncEvent::AuthRequired {
-                        account: account.id,
-                        message: err.to_string(),
-                    });
-                    auth_notified.store(true, Ordering::Relaxed);
-                }
-                emit_status(&events, &account, "Sign-in required".to_string());
+                notify_auth_required(&events, &account, &auth_notified, &err);
                 if matches!(
                     park_for_auth_retry(
                         &mut msg_rx,
@@ -479,14 +482,7 @@ pub(super) async fn account_worker_loop(
                     break;
                 }
                 Err(err) if is_auth_failure(&err) => {
-                    if !auth_notified.load(Ordering::Relaxed) {
-                        let _ = events.send(SyncEvent::AuthRequired {
-                            account: account.id,
-                            message: err.to_string(),
-                        });
-                        auth_notified.store(true, Ordering::Relaxed);
-                    }
-                    emit_status(&events, &account, "Sign-in required".to_string());
+                    notify_auth_required(&events, &account, &auth_notified, &err);
                     if matches!(
                         park_for_auth_retry(
                             &mut msg_rx,
@@ -725,6 +721,52 @@ mod tests {
     use crate::worker::queue::command_batch_reselects_inbox;
     use alcedo_core::{AccountId, MessageId};
     use uuid::Uuid;
+
+    fn auth_test_account() -> Account {
+        Account {
+            id: AccountId(Uuid::nil()),
+            email: "a@example.com".to_string(),
+            username: "a@example.com".to_string(),
+            split_credentials: false,
+            smtp_username: String::new(),
+            display_name: "A".to_string(),
+            sender_name: String::new(),
+            imap_host: "imap.example.com".to_string(),
+            imap_port: 993,
+            smtp_host: "smtp.example.com".to_string(),
+            smtp_port: 465,
+            smtp_starttls: false,
+            auth: alcedo_core::AuthMethod::OAuth2 {
+                provider: alcedo_core::OAuthProvider::Google,
+            },
+            accent_color: "#3584e4".to_string(),
+            avatar_text: "A".to_string(),
+            avatar_image: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn auth_required_is_sent_once_per_streak_but_status_every_time() {
+        let (tx, rx) = flume::unbounded();
+        let account = auth_test_account();
+        let notified = AtomicBool::new(false);
+        let err = Error::Imap("authentication failed".to_string());
+
+        notify_auth_required(&tx, &account, &notified, &err);
+        notify_auth_required(&tx, &account, &notified, &err);
+
+        let events: Vec<_> = rx.try_iter().collect();
+        let auth = events
+            .iter()
+            .filter(|e| matches!(e, SyncEvent::AuthRequired { .. }))
+            .count();
+        let status = events
+            .iter()
+            .filter(|e| matches!(e, SyncEvent::Status { .. }))
+            .count();
+        assert_eq!((auth, status), (1, 2));
+        assert!(notified.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn idle_connection_reset_is_recoverable() {

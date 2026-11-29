@@ -530,9 +530,20 @@ pub(super) async fn prefetch_folder_bodies(
         return Ok(None);
     };
     match open_message(state, account, id, store, events, OpenMode::Background).await {
-        Ok(Some(WorkerCommand::FetchMessageRemainder(remainder_id))) => {
-            if let Err(err) =
-                fetch_message_remainder(state, account, remainder_id, store, events, false).await
+        Ok(Some(WorkerCommand::FetchMessageRemainder {
+            id: remainder_id,
+            known_plan,
+        })) => {
+            if let Err(err) = fetch_message_remainder(
+                state,
+                account,
+                remainder_id,
+                known_plan,
+                store,
+                events,
+                false,
+            )
+            .await
             {
                 if is_recoverable_disconnect(&err) || is_auth_failure(&err) {
                     release_body_prefetch(id);

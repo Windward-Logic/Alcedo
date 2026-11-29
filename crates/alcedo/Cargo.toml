@@ -17,7 +17,6 @@ path = "src/main.rs"
 [dependencies]
 alcedo-core = { workspace = true }
 alcedo-store = { workspace = true }
-alcedo-imap = { workspace = true }
 alcedo-smtp = { workspace = true }
 alcedo-oauth = { workspace = true }
 alcedo-sync = { workspace = true }

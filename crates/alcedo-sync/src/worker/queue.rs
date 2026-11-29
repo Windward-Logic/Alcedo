@@ -19,7 +19,7 @@ pub(super) fn worker_command_rank(cmd: &WorkerCommand) -> u8 {
         WorkerCommand::PrefetchMessage(_)
         | WorkerCommand::SetFlag { .. }
         | WorkerCommand::SetFlags { .. } => 1,
-        WorkerCommand::FetchMessageRemainder(_) => 2,
+        WorkerCommand::FetchMessageRemainder { .. } => 2,
         WorkerCommand::BackfillFolder { .. } => 3,
         WorkerCommand::PrefetchBodies { .. } => 4,
         _ => 2,
@@ -178,7 +178,7 @@ pub(super) async fn run_command_batch(
         let cmd = cmds.remove(0);
         // Attachment bytes are optional for the first paint. If a click lands
         // while we are about to start that download, do the click first.
-        let cmd = if let WorkerCommand::FetchMessageRemainder(_) = &cmd {
+        let cmd = if let WorkerCommand::FetchMessageRemainder { .. } = &cmd {
             tokio::select! {
                 biased;
                 msg = msg_rx.recv() => {
@@ -451,7 +451,10 @@ mod tests {
     #[test]
     fn worker_command_rank_open_before_attachment_remainder() {
         let mut cmds = vec![
-            WorkerCommand::FetchMessageRemainder(MessageId(1)),
+            WorkerCommand::FetchMessageRemainder {
+                id: MessageId(1),
+                known_plan: None,
+            },
             WorkerCommand::BackfillFolder {
                 folder: alcedo_core::FolderId(1),
                 have: 100,
@@ -462,7 +465,10 @@ mod tests {
         assert!(matches!(&cmds[0], WorkerCommand::OpenMessage(MessageId(2))));
         assert!(matches!(
             &cmds[1],
-            WorkerCommand::FetchMessageRemainder(MessageId(1))
+            WorkerCommand::FetchMessageRemainder {
+                id: MessageId(1),
+                ..
+            }
         ));
         assert!(matches!(&cmds[2], WorkerCommand::BackfillFolder { .. }));
     }
@@ -640,14 +646,20 @@ mod tests {
                 folder: FolderId(1),
                 have: 100,
             },
-            WorkerCommand::FetchMessageRemainder(MessageId(3)),
+            WorkerCommand::FetchMessageRemainder {
+                id: MessageId(3),
+                known_plan: None,
+            },
             WorkerCommand::OpenMessage(MessageId(2)),
         ];
         order_pending_worker_commands(&mut cmds);
         assert!(matches!(&cmds[0], WorkerCommand::OpenMessage(MessageId(2))));
         assert!(matches!(
             &cmds[1],
-            WorkerCommand::FetchMessageRemainder(MessageId(3))
+            WorkerCommand::FetchMessageRemainder {
+                id: MessageId(3),
+                ..
+            }
         ));
         assert!(matches!(
             &cmds[2],

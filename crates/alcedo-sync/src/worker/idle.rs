@@ -218,10 +218,7 @@ pub(super) async fn idle_session_idle_cycle(
         return IdleLoopOutcome::Reconnect;
     }
 
-    let (wait_fut, stop) = match idle.wait() {
-        Ok(pair) => pair,
-        Err(_) => return IdleLoopOutcome::Reconnect,
-    };
+    let (wait_fut, stop) = idle.wait();
     let mut idle_res = None;
     let mut catchup = false;
     let mut ctrl_msg = None;
@@ -458,7 +455,7 @@ pub(super) async fn idle_wait_cycle(
     let mut idle = IdleSession::new(session);
     with_imap_timeout(IDLE_DONE_TIMEOUT, idle.init()).await?;
 
-    let (wait_fut, stop) = idle.wait()?;
+    let (wait_fut, stop) = idle.wait();
 
     let mut ui_msg = None;
     let mut idle_res = None;

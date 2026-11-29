@@ -1,13 +1,13 @@
-//! IMAP connection: connect, login, folders, SELECT, UID FETCH/STORE, IDLE entry.
+//! IMAP connection: connect, login, folders, SELECT, UID STORE/MOVE/EXPUNGE, APPEND, IDLE entry.
 
 use alcedo_core::{Error, Result, SpecialUse};
 use async_imap::{
     self, Client, Session,
-    imap_proto::{self, RequestId, Response, Status, types::MailboxDatum},
-    types::{Capabilities, Flag, Name, NameAttribute},
+    imap_proto::{self, Response, Status},
+    types::{Capabilities, Name, NameAttribute},
 };
-use chrono::{Datelike, NaiveDate};
-use futures::StreamExt;
+use chrono::NaiveDate;
+use futures::{Stream, StreamExt};
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
 
@@ -16,6 +16,21 @@ use crate::xoauth2::Xoauth2Authenticator;
 
 /// Upper bound for greeting, LOGIN/AUTHENTICATE and the first CAPABILITY.
 const LOGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(45);
+/// Most UIDs per STORE/COPY command, so a command line stays well under server limits.
+const UID_CHUNK: usize = 250;
+const DELETED_ADD: &str = "+FLAGS.SILENT (\\Deleted)";
+const DELETED_REMOVE: &str = "-FLAGS.SILENT (\\Deleted)";
+
+/// Wraps a protocol failure as `Error::Imap("{context}: {err}")`.
+pub(crate) trait ImapContext<T> {
+    fn imap_ctx(self, context: impl FnOnce() -> String) -> Result<T>;
+}
+
+impl<T, E: std::fmt::Display> ImapContext<T> for std::result::Result<T, E> {
+    fn imap_ctx(self, context: impl FnOnce() -> String) -> Result<T> {
+        self.map_err(|err| Error::Imap(format!("{}: {err}", context())))
+    }
+}
 
 /// Authentication credentials for IMAP login.
 #[derive(Clone)]
@@ -26,16 +41,18 @@ pub enum ImapAuth {
 
 impl std::fmt::Debug for ImapAuth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ImapAuth::Password(_) => f.debug_tuple("Password").field(&"***").finish(),
-            ImapAuth::XOAuth2(_) => f.debug_tuple("XOAuth2").field(&"***").finish(),
-        }
+        let kind = match self {
+            ImapAuth::Password(_) => "Password",
+            ImapAuth::XOAuth2(_) => "XOAuth2",
+        };
+        f.debug_tuple(kind).field(&"***").finish()
     }
 }
 
 /// Connection options for one authenticated IMAP session. The account worker may
 /// hold two sessions (Inbox IDLE + command) when the server allows it.
-#[derive(Clone)]
+/// `Debug` is safe to log: [`ImapAuth`] redacts the secret.
+#[derive(Clone, Debug)]
 pub struct ImapConnectOptions {
     pub host: String,
     pub port: u16,
@@ -44,26 +61,12 @@ pub struct ImapConnectOptions {
     pub auth: ImapAuth,
 }
 
-impl std::fmt::Debug for ImapConnectOptions {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ImapConnectOptions")
-            .field("host", &self.host)
-            .field("port", &self.port)
-            .field("email", &self.email)
-            .field("username", &self.username)
-            .field("auth", &self.auth)
-            .finish()
-    }
-}
-
 /// Server capabilities relevant to sync.
 #[derive(Clone, Debug, Default)]
 pub struct ImapServerCaps {
     pub idle: bool,
     pub unselect: bool,
     pub condstore: bool,
-    pub qresync: bool,
-    pub special_use: bool,
     pub supports_move: bool,
     pub uidplus: bool,
     /// Gmail's `X-GM-EXT-1`. Labels are folders, and `DELETE` does not follow RFC 3501.
@@ -105,7 +108,7 @@ pub struct MailboxStatus {
     pub highest_modseq: Option<u64>,
 }
 
-pub fn status_poll_items(include_modseq: bool) -> &'static str {
+fn status_poll_items(include_modseq: bool) -> &'static str {
     if include_modseq {
         "(MESSAGES UIDNEXT UIDVALIDITY UNSEEN HIGHESTMODSEQ)"
     } else {
@@ -141,35 +144,50 @@ impl ImapClient {
 
     async fn greet_and_login(stream: ImapTransport, opts: ImapConnectOptions) -> Result<Self> {
         let mut client = Client::new(stream);
-
         client
             .read_response()
             .await
             .map_err(|e| Error::Network(format!("imap greeting: {e}")))?
             .ok_or_else(|| Error::Imap("unexpected end of stream at greeting".to_string()))?;
 
-        let session = match opts.auth {
+        let mut session = match opts.auth {
             ImapAuth::Password(password) => client
                 .login(&opts.username, &password)
                 .await
-                .map_err(|(e, _)| Error::Imap(format!("login failed: {e}")))?,
-            ImapAuth::XOAuth2(token) => {
-                let auth = Xoauth2Authenticator::new(&opts.username, token);
-                client
-                    .authenticate("XOAUTH2", auth)
-                    .await
-                    .map_err(|(e, _)| Error::Imap(format!("XOAUTH2 authenticate failed: {e}")))?
-            }
+                .map_err(|(e, _)| e)
+                .imap_ctx(|| "login failed".to_string())?,
+            ImapAuth::XOAuth2(token) => client
+                .authenticate("XOAUTH2", Xoauth2Authenticator::new(&opts.username, token))
+                .await
+                .map_err(|(e, _)| e)
+                .imap_ctx(|| "XOAUTH2 authenticate failed".to_string())?,
         };
+        let caps = session
+            .capabilities()
+            .await
+            .imap_ctx(|| "CAPABILITY failed".to_string())?;
+        let caps = parse_capabilities(&caps);
+        Ok(Self::from_session(session, opts.email, caps, None))
+    }
 
-        let mut client = Self {
+    /// Re-wrap a session returned from [`crate::IdleSession::done`] into a client.
+    pub fn from_session(
+        session: Session<ImapTransport>,
+        email: String,
+        capabilities: ImapServerCaps,
+        selected: Option<String>,
+    ) -> Self {
+        Self {
             session,
-            capabilities: ImapServerCaps::default(),
-            email: opts.email,
-            selected: None,
-        };
-        client.refresh_capabilities().await?;
-        Ok(client)
+            capabilities,
+            email,
+            selected,
+        }
+    }
+
+    /// Consume the client and return the underlying session for IDLE.
+    pub fn into_session(self) -> Session<ImapTransport> {
+        self.session
     }
 
     pub fn email(&self) -> &str {
@@ -185,33 +203,17 @@ impl ImapClient {
         self.selected.as_deref()
     }
 
-    pub fn session_mut(&mut self) -> &mut Session<ImapTransport> {
+    pub(crate) fn session_mut(&mut self) -> &mut Session<ImapTransport> {
         &mut self.session
-    }
-
-    /// Re-run `CAPABILITY` and update cached flags.
-    pub async fn refresh_capabilities(&mut self) -> Result<()> {
-        let caps = self
-            .session
-            .capabilities()
-            .await
-            .map_err(|e| Error::Imap(format!("CAPABILITY failed: {e}")))?;
-        self.capabilities = parse_capabilities(&caps);
-        debug!(?self.capabilities, "imap capabilities");
-        Ok(())
     }
 
     /// `LIST "" "*"` with SPECIAL-USE / XLIST attribute mapping.
     pub async fn list_folders(&mut self) -> Result<Vec<ListedFolder>> {
-        let mut stream = self
-            .session
-            .list(None, Some("*"))
-            .await
-            .map_err(|e| Error::Imap(format!("LIST failed: {e}")))?;
-
+        let list = self.session.list(None, Some("*")).await;
+        let mut stream = list.imap_ctx(|| "LIST failed".to_string())?;
         let mut folders = Vec::new();
         while let Some(item) = stream.next().await {
-            let name = item.map_err(|e| Error::Imap(format!("LIST response: {e}")))?;
+            let name = item.imap_ctx(|| "LIST response".to_string())?;
             folders.push(name_to_folder(&name));
         }
         apply_trash_name_fallback(&mut folders);
@@ -225,35 +227,28 @@ impl ImapClient {
         // back to the authenticated state) or is cancelled by a timeout leaves
         // no known mailbox, so the next caller selects again.
         self.selected = None;
-        let mailbox_info = if self.capabilities.condstore {
-            self.session
-                .select_condstore(mailbox)
-                .await
-                .map_err(|e| Error::Imap(format!("SELECT (CONDSTORE) {mailbox}: {e}")))?
+        let info = if self.capabilities.condstore {
+            let result = self.session.select_condstore(mailbox).await;
+            result.imap_ctx(|| format!("SELECT (CONDSTORE) {mailbox}"))?
         } else {
-            self.session
-                .select(mailbox)
-                .await
-                .map_err(|e| Error::Imap(format!("SELECT {mailbox}: {e}")))?
+            let result = self.session.select(mailbox).await;
+            result.imap_ctx(|| format!("SELECT {mailbox}"))?
         };
-
         self.selected = Some(mailbox.to_string());
         Ok(SelectedMailbox {
-            uidvalidity: mailbox_info.uid_validity,
-            uidnext: mailbox_info.uid_next,
-            highest_modseq: mailbox_info.highest_modseq,
-            exists: mailbox_info.exists,
+            uidvalidity: info.uid_validity,
+            uidnext: info.uid_next,
+            highest_modseq: info.highest_modseq,
+            exists: info.exists,
         })
     }
 
     /// `STATUS mailbox (UIDNEXT)` without changing the selected mailbox.
     pub async fn status_uidnext(&mut self, mailbox: &str) -> Result<Option<u32>> {
-        let mailbox_info = self
-            .session
-            .status(mailbox, "(UIDNEXT)")
-            .await
-            .map_err(|e| Error::Imap(format!("STATUS {mailbox} (UIDNEXT): {e}")))?;
-        Ok(mailbox_info.uid_next)
+        let info = self.session.status(mailbox, "(UIDNEXT)").await;
+        Ok(info
+            .imap_ctx(|| format!("STATUS {mailbox} (UIDNEXT)"))?
+            .uid_next)
     }
 
     /// `STATUS` for the folder poll. Does not change the selected mailbox.
@@ -262,51 +257,36 @@ impl ImapClient {
         mailbox: &str,
         include_modseq: bool,
     ) -> Result<MailboxStatus> {
-        let mailbox_info = self
-            .session
-            .status(mailbox, status_poll_items(include_modseq))
-            .await
-            .map_err(|e| Error::Imap(format!("STATUS {mailbox}: {e}")))?;
+        let items = status_poll_items(include_modseq);
+        let info = self.session.status(mailbox, items).await;
+        let info = info.imap_ctx(|| format!("STATUS {mailbox}"))?;
         Ok(MailboxStatus {
-            messages: mailbox_info.exists,
-            uidnext: mailbox_info.uid_next,
-            uidvalidity: mailbox_info.uid_validity,
-            unseen: mailbox_info.unseen,
-            highest_modseq: mailbox_info.highest_modseq,
+            messages: info.exists,
+            uidnext: info.uid_next,
+            uidvalidity: info.uid_validity,
+            unseen: info.unseen,
+            highest_modseq: info.highest_modseq,
         })
     }
 
     pub async fn create_mailbox(&mut self, mailbox: &str) -> Result<()> {
-        self.session
-            .create(mailbox)
-            .await
-            .map_err(|e| Error::Imap(format!("CREATE {mailbox}: {e}")))?;
-        Ok(())
+        let result = self.session.create(mailbox).await;
+        result.imap_ctx(|| format!("CREATE {mailbox}"))
     }
 
     pub async fn rename_mailbox(&mut self, from: &str, to: &str) -> Result<()> {
-        self.session
-            .rename(from, to)
-            .await
-            .map_err(|e| Error::Imap(format!("RENAME {from} {to}: {e}")))?;
-        Ok(())
+        let result = self.session.rename(from, to).await;
+        result.imap_ctx(|| format!("RENAME {from} {to}"))
     }
 
     pub async fn delete_mailbox(&mut self, mailbox: &str) -> Result<()> {
-        self.session
-            .delete(mailbox)
-            .await
-            .map_err(|e| Error::Imap(format!("DELETE {mailbox}: {e}")))?;
-        Ok(())
+        let result = self.session.delete(mailbox).await;
+        result.imap_ctx(|| format!("DELETE {mailbox}"))
     }
 
     /// `NOOP` keepalive for an idle command session.
     pub async fn noop(&mut self) -> Result<()> {
-        self.session
-            .noop()
-            .await
-            .map_err(|e| Error::Imap(format!("NOOP: {e}")))?;
-        Ok(())
+        self.session.noop().await.imap_ctx(|| "NOOP".to_string())
     }
 
     /// `UNSELECT` when advertised; otherwise returns `Error::Imap` so callers
@@ -315,10 +295,8 @@ impl ImapClient {
         if !self.capabilities.unselect {
             return Err(Error::Imap("UNSELECT not advertised".to_string()));
         }
-        self.session
-            .run_command_and_check_ok("UNSELECT")
-            .await
-            .map_err(|e| Error::Imap(format!("UNSELECT: {e}")))?;
+        let result = self.session.run_command_and_check_ok("UNSELECT").await;
+        result.imap_ctx(|| "UNSELECT".to_string())?;
         self.selected = None;
         Ok(())
     }
@@ -326,11 +304,8 @@ impl ImapClient {
     /// `UID SEARCH` with arbitrary criteria for the selected mailbox.
     pub async fn uid_search(&mut self, criteria: &str) -> Result<Vec<u32>> {
         let criteria = search_criteria_with_charset(criteria);
-        let uids = self
-            .session
-            .uid_search(&criteria)
-            .await
-            .map_err(|e| Error::Imap(format!("UID SEARCH {criteria}: {e}")))?;
+        let uids = self.session.uid_search(&criteria).await;
+        let uids = uids.imap_ctx(|| format!("UID SEARCH {criteria}"))?;
         Ok(uids.into_iter().collect())
     }
 
@@ -345,25 +320,27 @@ impl ImapClient {
     /// success with no action. Callers must not hide the local copy unless
     /// this returns `false`.
     pub async fn uid_is_present(&mut self, uid: u32) -> Result<bool> {
-        let uids = self
-            .session
-            .uid_search(format!("UID {uid}"))
-            .await
-            .map_err(|e| Error::Imap(format!("UID SEARCH UID {uid}: {e}")))?;
-        Ok(uids.iter().any(|found| *found == uid))
+        Ok(self.uid_search(&format!("UID {uid}")).await?.contains(&uid))
+    }
+
+    /// `UID STORE` and drain the responses (every STORE here is `.SILENT`).
+    async fn store(&mut self, uid_set: &str, query: &str) -> async_imap::error::Result<()> {
+        let mut stream = self.session.uid_store(uid_set, query).await?;
+        while stream.next().await.is_some() {}
+        Ok(())
+    }
+
+    async fn store_each(&mut self, uid_set: &str, queries: &[String]) -> Result<()> {
+        for query in queries {
+            let result = self.store(uid_set, query).await;
+            result.imap_ctx(|| format!("UID STORE {uid_set}"))?;
+        }
+        Ok(())
     }
 
     /// `UID STORE` for junk classification keywords on a UID set.
     pub async fn uid_store_junk_keywords(&mut self, uid_set: &str, junk: bool) -> Result<()> {
-        for query in junk_keyword_store_commands(junk) {
-            let mut stream = self
-                .session
-                .uid_store(uid_set, query)
-                .await
-                .map_err(|e| Error::Imap(format!("UID STORE {uid_set}: {e}")))?;
-            while stream.next().await.is_some() {}
-        }
-        Ok(())
+        self.store_each(uid_set, &junk_keyword_queries(junk)).await
     }
 
     /// `UID STORE` for `\Seen` / `\Flagged` on a UID set (e.g. `"1:*"`).
@@ -373,31 +350,8 @@ impl ImapClient {
         seen: Option<bool>,
         flagged: Option<bool>,
     ) -> Result<()> {
-        let mut parts = Vec::new();
-        if let Some(true) = seen {
-            parts.push("+FLAGS.SILENT (\\Seen)".to_string());
-        } else if let Some(false) = seen {
-            parts.push("-FLAGS.SILENT (\\Seen)".to_string());
-        }
-        if let Some(true) = flagged {
-            parts.push("+FLAGS.SILENT (\\Flagged)".to_string());
-        } else if let Some(false) = flagged {
-            parts.push("-FLAGS.SILENT (\\Flagged)".to_string());
-        }
-
-        if parts.is_empty() {
-            return Ok(());
-        }
-
-        for query in parts {
-            let mut stream = self
-                .session
-                .uid_store(uid_set, query)
-                .await
-                .map_err(|e| Error::Imap(format!("UID STORE {uid_set}: {e}")))?;
-            while stream.next().await.is_some() {}
-        }
-        Ok(())
+        let queries = flag_store_queries(seen, flagged);
+        self.store_each(uid_set, &queries).await
     }
 
     /// `UID STORE` for `\Seen` / `\Flagged` on a single UID.
@@ -419,57 +373,93 @@ impl ImapClient {
         }
     }
 
+    /// Flag `uid_set` `\Deleted`. `false` when the set matched no message.
+    async fn flag_deleted(&mut self, uid_set: &str) -> Result<bool> {
+        match self.store(uid_set, DELETED_ADD).await {
+            Ok(()) => Ok(true),
+            Err(err) if imap_empty_set_error(&err.to_string()) => Ok(false),
+            Err(err) => Err(Error::Imap(format!("UID STORE {uid_set} \\Deleted: {err}"))),
+        }
+    }
+
     /// Flag every message `\Deleted` and expunge the mailbox.
     // Intentionally expunges all \Deleted mail (Empty Trash/Junk); no bystander protection.
     pub async fn uid_expunge_all(&mut self) -> Result<()> {
         debug!("wire: UID STORE 1:* +FLAGS.SILENT (\\Deleted) then EXPUNGE (uid_expunge_all)");
-        let uid_set = "1:*";
-        {
-            let store_result = self
-                .session
-                .uid_store(uid_set, "+FLAGS.SILENT (\\Deleted)")
-                .await;
-            match store_result {
-                Ok(mut stream) => while stream.next().await.is_some() {},
-                Err(err) => {
-                    if imap_empty_set_error(&err.to_string()) {
-                        return Ok(());
-                    }
-                    return Err(Error::Imap(format!("UID STORE {uid_set} \\Deleted: {err}")));
-                }
-            }
+        if !self.flag_deleted("1:*").await? {
+            return Ok(());
         }
-
-        let expunge_result = self.session.expunge().await;
-        match expunge_result {
-            Ok(stream) => {
-                tokio::pin!(stream);
-                while stream.next().await.is_some() {}
-                Ok(())
-            }
-            Err(err) => {
-                if imap_empty_set_error(&err.to_string()) {
-                    Ok(())
-                } else {
-                    Err(Error::Imap(format!("EXPUNGE: {err}")))
-                }
-            }
-        }
+        drain_expunge(self.session.expunge().await, || "EXPUNGE".to_string()).await
     }
 
-    pub async fn uid_copy(&mut self, uid: u32, dest_mailbox: &str) -> Result<()> {
-        debug!(uid, dest_mailbox, "wire: UID COPY");
-        self.session
-            .uid_copy(uid.to_string(), dest_mailbox)
-            .await
-            .map_err(|e| Error::Imap(format!("UID COPY {uid}: {e}")))?;
+    /// Flag `\Deleted` and expunge this UID from the selected mailbox.
+    pub async fn uid_delete(&mut self, uid: u32) -> Result<()> {
+        self.uid_delete_set(&uid.to_string()).await
+    }
+
+    /// Flag `\Deleted` and expunge a UID set from the selected mailbox.
+    pub async fn uid_delete_set(&mut self, uid_set: &str) -> Result<()> {
+        let uidplus = self.capabilities.uidplus;
+        let expunge = if uidplus {
+            "UID EXPUNGE"
+        } else {
+            "EXPUNGE (whole mailbox!)"
+        };
+        debug!(
+            uid_set,
+            uidplus, "wire: UID STORE +FLAGS.SILENT (\\Deleted) then {expunge}"
+        );
+        if !self.flag_deleted(uid_set).await? {
+            return Ok(());
+        }
+        if uidplus {
+            let result = self.session.uid_expunge(uid_set.to_string()).await;
+            return drain_expunge(result, || format!("UID EXPUNGE {uid_set}")).await;
+        }
+        self.expunge_sparing_bystanders(uid_set).await
+    }
+
+    /// Whole-mailbox `EXPUNGE` (no UIDPLUS) that leaves other `\Deleted` mail
+    /// alone: those messages are un-flagged around the EXPUNGE and re-flagged after.
+    async fn expunge_sparing_bystanders(&mut self, uid_set: &str) -> Result<()> {
+        let search = deleted_bystanders_search(uid_set);
+        let bystanders = self.uid_search(&search).await.unwrap_or_else(|err| {
+            warn!(
+                uid_set,
+                error = %err,
+                "deleted bystander SEARCH failed; falling back to whole-mailbox EXPUNGE"
+            );
+            Vec::new()
+        });
+        let bystander_sets = format_uid_set_chunks(&bystanders, UID_CHUNK);
+        for set in &bystander_sets {
+            let result = self.store(set, DELETED_REMOVE).await;
+            result.imap_ctx(|| format!("UID STORE {set} -\\Deleted"))?;
+        }
+        drain_expunge(self.session.expunge().await, || "EXPUNGE".to_string()).await?;
+        for set in &bystander_sets {
+            if let Err(err) = self.store(set, DELETED_ADD).await {
+                warn!(
+                    chunk_set = %set,
+                    error = %err,
+                    "re-flag bystander \\Deleted failed after successful expunge"
+                );
+                break;
+            }
+        }
         Ok(())
     }
 
-    /// `UID MOVE` when the server advertises MOVE, otherwise `UID COPY` + delete.
-    pub async fn uid_move_or_copy_delete(&mut self, uid: u32, dest_mailbox: &str) -> Result<()> {
-        self.uid_move_or_copy_delete_set(&uid.to_string(), dest_mailbox)
-            .await
+    /// `UID COPY` of a UID set to `dest_mailbox`.
+    pub async fn uid_copy(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
+        debug!(uid_set, dest_mailbox, "wire: UID COPY");
+        let result = self.session.uid_copy(uid_set, dest_mailbox).await;
+        result.imap_ctx(|| format!("UID COPY {uid_set}"))
+    }
+
+    async fn uid_copy_then_delete(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
+        self.uid_copy(uid_set, dest_mailbox).await?;
+        self.uid_delete_set(uid_set).await
     }
 
     /// `UID MOVE` / `UID COPY` + delete for a UID set string.
@@ -498,9 +488,8 @@ impl ImapClient {
         uid: u32,
         dest_mailbox: &str,
     ) -> Result<()> {
-        let verified = self
-            .move_or_copy_delete_set(&uid.to_string(), dest_mailbox)
-            .await?;
+        let uid_set = uid.to_string();
+        let verified = self.move_or_copy_delete_set(&uid_set, dest_mailbox).await?;
         if !verified && self.uid_is_present(uid).await? {
             return Err(Error::Imap(format!(
                 "UID MOVE {uid} to {dest_mailbox} left the message in the source folder"
@@ -511,42 +500,37 @@ impl ImapClient {
 
     /// Returns true when a `UID SEARCH` after the MOVE already showed the set gone.
     async fn move_or_copy_delete_set(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<bool> {
-        if self.capabilities.supports_move {
-            debug!(uid_set, dest_mailbox, "wire: UID MOVE");
-            match self.session.uid_mv(uid_set, dest_mailbox).await {
-                Ok(()) => {}
-                Err(err) if imap_move_can_fall_back(&err) => {
-                    warn!(
-                        error = %err,
-                        uid_set,
-                        dest_mailbox,
-                        "UID MOVE refused; falling back to COPY + expunge"
-                    );
-                }
-                Err(err) => {
-                    return Err(Error::Imap(format!("UID MOVE {uid_set}: {err}")));
-                }
-            }
-            let leftover = self.uid_search(&format!("UID {uid_set}")).await?;
-            if leftover.is_empty() {
-                return Ok(true);
-            }
-            warn!(
-                uid_set,
-                dest_mailbox,
-                leftover = leftover.len(),
-                "UID MOVE left source UIDs; falling back to COPY + expunge"
-            );
-            self.copy_delete_uids(&leftover, dest_mailbox).await?;
-            Ok(false)
-        } else {
+        if !self.capabilities.supports_move {
             debug!(
                 uid_set,
                 dest_mailbox, "wire: UID COPY + delete fallback (no MOVE capability)"
             );
             self.uid_copy_then_delete(uid_set, dest_mailbox).await?;
-            Ok(false)
+            return Ok(false);
         }
+        debug!(uid_set, dest_mailbox, "wire: UID MOVE");
+        match self.session.uid_mv(uid_set, dest_mailbox).await {
+            Ok(()) => {}
+            Err(err) if imap_move_can_fall_back(&err) => warn!(
+                error = %err,
+                uid_set,
+                dest_mailbox,
+                "UID MOVE refused; falling back to COPY + expunge"
+            ),
+            Err(err) => return Err(Error::Imap(format!("UID MOVE {uid_set}: {err}"))),
+        }
+        let leftover = self.uid_search(&format!("UID {uid_set}")).await?;
+        if leftover.is_empty() {
+            return Ok(true);
+        }
+        warn!(
+            uid_set,
+            dest_mailbox,
+            leftover = leftover.len(),
+            "UID MOVE left source UIDs; falling back to COPY + expunge"
+        );
+        self.copy_delete_uids(&leftover, dest_mailbox).await?;
+        Ok(false)
     }
 
     /// COPY + expunge. A refused set is retried one UID at a time so one stuck
@@ -555,14 +539,10 @@ impl ImapClient {
     /// Once a COPY succeeded, only the delete is retried. Copying again would
     /// leave a second copy of every message in the destination.
     async fn copy_delete_uids(&mut self, uids: &[u32], dest_mailbox: &str) -> Result<()> {
-        let mut unique = uids.to_vec();
-        unique.sort_unstable();
-        unique.dedup();
         let mut errors = Vec::new();
-        for chunk in unique.chunks(250) {
-            let set = format_uid_set(chunk);
-            match self.uid_copy_only(&set, dest_mailbox).await {
-                Ok(()) => self.delete_copied_chunk(&set, chunk, &mut errors).await,
+        for (set, chunk) in uid_set_chunks(uids, UID_CHUNK) {
+            match self.uid_copy(&set, dest_mailbox).await {
+                Ok(()) => self.delete_copied_chunk(&set, &chunk, &mut errors).await,
                 Err(err) if chunk.len() == 1 => errors.push(imap_error_detail(&err)),
                 Err(_) => {
                     warn!(
@@ -571,10 +551,8 @@ impl ImapClient {
                         "UID COPY set failed; retrying one UID at a time"
                     );
                     for uid in chunk {
-                        if let Err(err) = self
-                            .uid_copy_then_delete(&uid.to_string(), dest_mailbox)
-                            .await
-                        {
+                        let uid = uid.to_string();
+                        if let Err(err) = self.uid_copy_then_delete(&uid, dest_mailbox).await {
                             errors.push(imap_error_detail(&err));
                         }
                     }
@@ -605,23 +583,6 @@ impl ImapClient {
         }
     }
 
-    async fn uid_copy_only(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
-        self.session
-            .uid_copy(uid_set, dest_mailbox)
-            .await
-            .map_err(|e| Error::Imap(format!("UID COPY {uid_set}: {e}")))
-    }
-
-    async fn uid_copy_then_delete(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
-        self.uid_copy_only(uid_set, dest_mailbox).await?;
-        self.uid_delete_set(uid_set).await
-    }
-
-    /// Flag `\Deleted` and expunge this UID from the selected mailbox.
-    pub async fn uid_delete(&mut self, uid: u32) -> Result<()> {
-        self.uid_delete_set(&uid.to_string()).await
-    }
-
     /// `APPEND` RFC822 bytes with `\Draft \Seen` flags.
     ///
     /// Some servers reject `\Draft` on APPEND; retry with `\Seen` only in that case.
@@ -630,17 +591,16 @@ impl ImapClient {
     /// instead of searching: a follow-up `UID SEARCH` often misses the message
     /// that was just appended.
     pub async fn append_rfc822(&mut self, mailbox: &str, rfc822: &[u8]) -> Result<AppendedMail> {
-        match self
+        let draft_flags = self
             .append_rfc822_with_flags(mailbox, rfc822, r"(\Draft \Seen)")
-            .await
-        {
-            Ok(appended) => Ok(appended),
+            .await;
+        match draft_flags {
             Err(err) if append_rejected_draft_flag(&err) => {
                 debug!(error = %err, mailbox, "APPEND \\Draft rejected; retrying without it");
                 self.append_rfc822_with_flags(mailbox, rfc822, r"(\Seen)")
                     .await
             }
-            Err(err) => Err(err),
+            other => other,
         }
     }
 
@@ -652,225 +612,119 @@ impl ImapClient {
         flags: &str,
     ) -> Result<AppendedMail> {
         debug!(mailbox, flags, bytes = rfc822.len(), "wire: APPEND");
-        let quoted = imap_quoted_astring(mailbox);
-        let flags_part = if flags.is_empty() {
+        let context = || format!("APPEND {mailbox}");
+        let flags = if flags.is_empty() {
             String::new()
         } else {
             format!(" {flags}")
         };
-        let id = self
-            .session
-            .run_command(&format!("APPEND {quoted}{flags_part} {{{}}}", rfc822.len()))
-            .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?;
+        let quoted = imap_quoted_astring(mailbox);
+        let command = format!("APPEND {quoted}{flags} {{{}}}", rfc822.len());
+        let id = self.session.run_command(&command).await.imap_ctx(context)?;
 
-        wait_for_append_continue(&mut self.session, &id, mailbox).await?;
+        let missing = "no continuation from server";
+        read_append_response(
+            &mut self.session,
+            mailbox,
+            missing,
+            |response| match response {
+                Response::Continue { .. } => Some(Ok(())),
+                Response::Done {
+                    tag,
+                    status,
+                    information,
+                    ..
+                } if *tag == id => Some(Err(append_done_error(
+                    mailbox,
+                    status,
+                    information.as_deref(),
+                ))),
+                _ => None,
+            },
+        )
+        .await?;
 
-        self.session
-            .get_mut()
-            .write_all(rfc822)
-            .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?;
-        self.session
-            .get_mut()
-            .write_all(b"\r\n")
-            .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?;
-        self.session
-            .get_mut()
-            .flush()
-            .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?;
+        let stream = self.session.get_mut();
+        let written = async {
+            stream.write_all(rfc822).await?;
+            stream.write_all(b"\r\n").await?;
+            stream.flush().await
+        };
+        written.await.imap_ctx(context)?;
 
-        wait_for_append_done(&mut self.session, &id, mailbox).await
-    }
-
-    /// Fetch `INTERNALDATE` for a single UID in the selected mailbox.
-    pub async fn uid_fetch_internaldate(
-        &mut self,
-        uid: u32,
-    ) -> Result<Option<chrono::DateTime<chrono::Utc>>> {
-        let mut stream = self
-            .session
-            .uid_fetch(uid.to_string(), "INTERNALDATE")
-            .await
-            .map_err(|e| Error::Imap(format!("UID FETCH INTERNALDATE {uid}: {e}")))?;
-
-        // Drain the stream: returning early leaves the rest of this
-        // command's responses to be read as the next command's.
-        let mut found = None;
-        while let Some(item) = stream.next().await {
-            let fetch =
-                item.map_err(|e| Error::Imap(format!("UID FETCH INTERNALDATE item: {e}")))?;
-            if found.is_none() && fetch.uid.is_none_or(|got| got == uid) {
-                found = fetch
-                    .internal_date()
-                    .map(|dt| dt.with_timezone(&chrono::Utc));
-            }
-        }
-        Ok(found)
-    }
-
-    /// Fetch `(seen, flagged)` for a single UID in the selected mailbox.
-    pub async fn uid_fetch_flags(&mut self, uid: u32) -> Result<Option<(bool, bool)>> {
-        let mut stream = self
-            .session
-            .uid_fetch(uid.to_string(), "(FLAGS)")
-            .await
-            .map_err(|e| Error::Imap(format!("UID FETCH FLAGS {uid}: {e}")))?;
-
-        // Drain the stream (see `uid_fetch_internaldate`) and ignore
-        // unsolicited FETCHes for other messages.
-        let mut found = None;
-        while let Some(item) = stream.next().await {
-            let fetch = item.map_err(|e| Error::Imap(format!("UID FETCH FLAGS item: {e}")))?;
-            if found.is_none() && fetch.uid.is_none_or(|got| got == uid) {
-                found = Some((fetch_is_seen(&fetch), fetch_is_flagged(&fetch)));
-            }
-        }
-        Ok(found)
-    }
-
-    /// Messages other than `uid_set` currently flagged \Deleted in the
-    /// selected mailbox. Used to protect bystanders from a non-UIDPLUS
-    /// whole-mailbox EXPUNGE. Returns empty in the common case.
-    async fn deleted_bystanders(&mut self, uid_set: &str) -> Result<Vec<u32>> {
-        self.uid_search(&imap_deleted_bystanders_search(uid_set))
-            .await
-    }
-
-    /// Flag `\Deleted` and expunge a UID set from the selected mailbox.
-    pub async fn uid_delete_set(&mut self, uid_set: &str) -> Result<()> {
-        debug!(
-            uid_set,
-            uidplus = self.capabilities.uidplus,
-            "wire: UID STORE +FLAGS.SILENT (\\Deleted) then {}",
-            if self.capabilities.uidplus {
-                "UID EXPUNGE"
-            } else {
-                "EXPUNGE (whole mailbox!)"
-            }
-        );
-        {
-            let store_result = self
-                .session
-                .uid_store(uid_set, "+FLAGS.SILENT (\\Deleted)")
-                .await;
-            match store_result {
-                Ok(mut stream) => while stream.next().await.is_some() {},
-                Err(err) => {
-                    if imap_empty_set_error(&err.to_string()) {
-                        return Ok(());
-                    }
-                    return Err(Error::Imap(format!("UID STORE {uid_set} \\Deleted: {err}")));
-                }
-            }
-        }
-
-        if self.capabilities.uidplus {
-            let expunge_result = self.session.uid_expunge(uid_set.to_string()).await;
-            match expunge_result {
-                Ok(stream) => {
-                    tokio::pin!(stream);
-                    while stream.next().await.is_some() {}
-                    Ok(())
-                }
-                Err(err) => {
-                    if imap_empty_set_error(&err.to_string()) {
-                        Ok(())
-                    } else {
-                        Err(Error::Imap(format!("UID EXPUNGE {uid_set}: {err}")))
-                    }
-                }
-            }
-        } else {
-            let bystanders = match self.deleted_bystanders(uid_set).await {
-                Ok(bystanders) => bystanders,
-                Err(err) => {
-                    warn!(
-                        uid_set,
-                        error = %err,
-                        "deleted bystander SEARCH failed; falling back to whole-mailbox EXPUNGE"
-                    );
-                    Vec::new()
-                }
+        let missing = "no tagged completion from server";
+        read_append_response(&mut self.session, mailbox, missing, |response| {
+            let Response::Done {
+                tag,
+                status,
+                code,
+                information,
+            } = response
+            else {
+                return None;
             };
+            (*tag == id).then(|| match status {
+                Status::Ok => Ok(appended_mail_from_code(code.as_ref())),
+                _ => Err(append_done_error(mailbox, status, information.as_deref())),
+            })
+        })
+        .await
+    }
+}
 
-            if !bystanders.is_empty() {
-                for chunk_set in format_uid_set_chunks(&bystanders, 250) {
-                    let store_result = self
-                        .session
-                        .uid_store(&chunk_set, "-FLAGS.SILENT (\\Deleted)")
-                        .await;
-                    match store_result {
-                        Ok(mut stream) => while stream.next().await.is_some() {},
-                        Err(err) => {
-                            return Err(Error::Imap(format!(
-                                "UID STORE {chunk_set} -\\Deleted: {err}"
-                            )));
-                        }
-                    }
-                }
-            }
-
-            {
-                let expunge_result = self.session.expunge().await;
-                match expunge_result {
-                    Ok(stream) => {
-                        tokio::pin!(stream);
-                        while stream.next().await.is_some() {}
-                    }
-                    Err(err) => {
-                        if !imap_empty_set_error(&err.to_string()) {
-                            return Err(Error::Imap(format!("EXPUNGE: {err}")));
-                        }
-                    }
-                }
-            }
-
-            if !bystanders.is_empty() {
-                for chunk_set in format_uid_set_chunks(&bystanders, 250) {
-                    let store_result = self
-                        .session
-                        .uid_store(&chunk_set, "+FLAGS.SILENT (\\Deleted)")
-                        .await;
-                    match store_result {
-                        Ok(mut stream) => while stream.next().await.is_some() {},
-                        Err(err) => {
-                            warn!(
-                                chunk_set,
-                                error = %err,
-                                "re-flag bystander \\Deleted failed after successful expunge"
-                            );
-                            return Ok(());
-                        }
-                    }
-                }
-            }
-
+/// Drain an `EXPUNGE` / `UID EXPUNGE` response. An empty set is success.
+async fn drain_expunge<S: Stream>(
+    result: async_imap::error::Result<S>,
+    context: impl FnOnce() -> String,
+) -> Result<()> {
+    match result {
+        Ok(stream) => {
+            tokio::pin!(stream);
+            while stream.next().await.is_some() {}
             Ok(())
         }
+        Err(err) if imap_empty_set_error(&err.to_string()) => Ok(()),
+        Err(err) => Err(Error::Imap(format!("{}: {err}", context()))),
     }
+}
 
-    /// Consume the client and return the underlying session for IDLE.
-    pub fn into_session(self) -> Session<ImapTransport> {
-        self.session
-    }
-
-    /// Re-wrap a session returned from [`IdleSession::done`] (or similar) into a client.
-    pub fn from_session(
-        session: Session<ImapTransport>,
-        email: String,
-        capabilities: ImapServerCaps,
-        selected: Option<String>,
-    ) -> Self {
-        Self {
-            session,
-            capabilities,
-            email,
-            selected,
+/// One `+FLAGS` and/or one `-FLAGS` query: flags changing the same way share a
+/// STORE, so "read and starred" is one round trip instead of two.
+fn flag_store_queries(seen: Option<bool>, flagged: Option<bool>) -> Vec<String> {
+    let mut add = Vec::new();
+    let mut remove = Vec::new();
+    for (flag, value) in [("\\Seen", seen), ("\\Flagged", flagged)] {
+        match value {
+            Some(true) => add.push(flag),
+            Some(false) => remove.push(flag),
+            None => {}
         }
     }
+    [("+", add), ("-", remove)]
+        .into_iter()
+        .filter(|(_, flags)| !flags.is_empty())
+        .map(|(sign, flags)| format!("{sign}FLAGS.SILENT ({})", flags.join(" ")))
+        .collect()
+}
+
+/// `UID STORE` queries that set one junk classification and clear the other.
+fn junk_keyword_queries(junk: bool) -> [String; 2] {
+    const JUNK: &str = "$Junk Junk";
+    const NOT_JUNK: &str = "$NotJunk NonJunk";
+    let (add, remove) = if junk {
+        (JUNK, NOT_JUNK)
+    } else {
+        (NOT_JUNK, JUNK)
+    };
+    [
+        format!("+FLAGS.SILENT ({add})"),
+        format!("-FLAGS.SILENT ({remove})"),
+    ]
+}
+
+/// `UID SEARCH` criteria for `\Deleted` messages outside `uid_set`.
+fn deleted_bystanders_search(uid_set: &str) -> String {
+    format!("DELETED NOT UID {uid_set}")
 }
 
 fn parse_capabilities(caps: &Capabilities) -> ImapServerCaps {
@@ -878,8 +732,6 @@ fn parse_capabilities(caps: &Capabilities) -> ImapServerCaps {
         idle: caps.has_str("IDLE"),
         unselect: caps.has_str("UNSELECT"),
         condstore: caps.has_str("CONDSTORE"),
-        qresync: caps.has_str("QRESYNC"),
-        special_use: caps.has_str("SPECIAL-USE") || caps.has_str("XLIST"),
         supports_move: caps.has_str("MOVE"),
         uidplus: caps.has_str("UIDPLUS"),
         gmail_ext: caps.has_str("X-GM-EXT-1"),
@@ -891,50 +743,46 @@ fn parse_capabilities(caps: &Capabilities) -> ImapServerCaps {
 fn name_to_folder(name: &Name) -> ListedFolder {
     let delimiter = name.delimiter().unwrap_or("/").to_string();
     let imap_name = name.name().to_string();
-    let selectable = !name.attributes().contains(&NameAttribute::NoSelect);
-    let special = map_special_use(name.attributes(), &imap_name, &delimiter);
-
     ListedFolder {
+        selectable: !name.attributes().contains(&NameAttribute::NoSelect),
+        special: map_special_use(name.attributes(), &imap_name, &delimiter),
         imap_name,
         delimiter,
-        special,
-        selectable,
     }
+}
+
+/// Last path segment of a folder name, and whether the name had a parent.
+fn leaf_name<'a>(imap_name: &'a str, delimiter: &str) -> (&'a str, bool) {
+    delimiter
+        .chars()
+        .next()
+        .and_then(|sep| imap_name.rsplit_once(sep))
+        .map_or((imap_name, false), |(_, leaf)| (leaf, true))
 }
 
 fn map_special_use(attrs: &[NameAttribute<'_>], imap_name: &str, delimiter: &str) -> SpecialUse {
     if imap_name.eq_ignore_ascii_case("INBOX") {
         return SpecialUse::Inbox;
     }
-
-    let leaf = match delimiter.chars().next() {
-        Some(sep) => imap_name
-            .rsplit_once(sep)
-            .map_or(imap_name, |(_, leaf)| leaf),
-        None => imap_name,
-    };
+    let (leaf, _) = leaf_name(imap_name, delimiter);
     if leaf.eq_ignore_ascii_case("Snoozed") {
         return SpecialUse::Snoozed;
     }
-
-    for attr in attrs {
-        match attr {
-            NameAttribute::All => return SpecialUse::All,
-            NameAttribute::Archive => return SpecialUse::Archive,
-            NameAttribute::Drafts => return SpecialUse::Drafts,
-            NameAttribute::Junk => return SpecialUse::Junk,
-            NameAttribute::Sent => return SpecialUse::Sent,
-            NameAttribute::Trash => return SpecialUse::Trash,
-            NameAttribute::Extension(ext) => {
-                if ext.eq_ignore_ascii_case("\\Inbox") {
-                    return SpecialUse::Inbox;
-                }
+    attrs
+        .iter()
+        .find_map(|attr| match attr {
+            NameAttribute::All => Some(SpecialUse::All),
+            NameAttribute::Archive => Some(SpecialUse::Archive),
+            NameAttribute::Drafts => Some(SpecialUse::Drafts),
+            NameAttribute::Junk => Some(SpecialUse::Junk),
+            NameAttribute::Sent => Some(SpecialUse::Sent),
+            NameAttribute::Trash => Some(SpecialUse::Trash),
+            NameAttribute::Extension(ext) if ext.eq_ignore_ascii_case("\\Inbox") => {
+                Some(SpecialUse::Inbox)
             }
-            _ => {}
-        }
-    }
-
-    SpecialUse::Other
+            _ => None,
+        })
+        .unwrap_or(SpecialUse::Other)
 }
 
 /// Names servers commonly use for Trash when they advertise no `\\Trash`
@@ -959,13 +807,7 @@ fn apply_trash_name_fallback(folders: &mut [ListedFolder]) {
         .enumerate()
         .filter(|(_, f)| f.selectable && f.special == SpecialUse::Other)
         .filter_map(|(index, f)| {
-            let (leaf, nested) = match f.delimiter.chars().next() {
-                Some(sep) => match f.imap_name.rsplit_once(sep) {
-                    Some((_, leaf)) => (leaf, true),
-                    None => (f.imap_name.as_str(), false),
-                },
-                None => (f.imap_name.as_str(), false),
-            };
+            let (leaf, nested) = leaf_name(&f.imap_name, &f.delimiter);
             let rank = TRASH_NAME_FALLBACKS
                 .iter()
                 .position(|name| leaf.eq_ignore_ascii_case(name))?;
@@ -977,60 +819,9 @@ fn apply_trash_name_fallback(folders: &mut [ListedFolder]) {
     }
 }
 
-/// Parse an unsolicited IDLE `EXISTS` count when possible.
-pub fn parse_exists_count(resp: &imap_proto::Response<'_>) -> Option<u32> {
-    match resp {
-        imap_proto::Response::MailboxData(MailboxDatum::Exists(count)) => Some(*count),
-        _ => None,
-    }
-}
-
-/// Parse an unsolicited IDLE `EXPUNGE` sequence number when possible.
-pub fn parse_expunge_seq(resp: &imap_proto::Response<'_>) -> Option<u32> {
-    match resp {
-        imap_proto::Response::Expunge(seq) => Some(*seq),
-        _ => None,
-    }
-}
-
-/// Returns true when a FETCH response indicates `\Seen`.
-pub fn fetch_is_seen(fetch: &async_imap::types::Fetch) -> bool {
-    fetch.flags().any(|f| matches!(f, Flag::Seen))
-}
-
-/// Returns true when a FETCH response indicates `\Flagged`.
-pub fn fetch_is_flagged(fetch: &async_imap::types::Fetch) -> bool {
-    fetch.flags().any(|f| matches!(f, Flag::Flagged))
-}
-
-/// Build a UID FETCH query using RFC 4551 `CHANGEDSINCE` when CONDSTORE is advertised.
-///
-/// `CHANGEDSINCE` requires CONDSTORE, not QRESYNC. Gating on QRESYNC forced a full
-/// `1:*` envelope refetch on every sync for servers that advertise CONDSTORE only.
-pub fn uid_fetch_query_with_changedsince(
-    base_query: &str,
-    modseq: Option<u64>,
-    caps: &ImapServerCaps,
-) -> String {
-    if caps.condstore
-        && let Some(modseq) = modseq
-    {
-        return format!("{base_query} (CHANGEDSINCE {modseq})");
-    }
-    base_query.to_string()
-}
-
 /// RFC 3501 `date-text` for IMAP SEARCH (unpadded day, three-letter month).
-pub fn imap_date_text(date: NaiveDate) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    format!(
-        "{}-{}-{}",
-        date.day(),
-        MONTHS[(date.month() as usize) - 1],
-        date.year()
-    )
+fn imap_date_text(date: NaiveDate) -> String {
+    date.format("%-d-%b-%Y").to_string()
 }
 
 /// Inclusive `on or before` filter: `BEFORE` the day after `through`.
@@ -1043,41 +834,46 @@ pub fn imap_search_before_inclusive(through: NaiveDate) -> String {
 
 /// Sort unique UIDs, compress consecutive ranges, and split into chunks of at most `chunk` UIDs.
 pub fn format_uid_set_chunks(uids: &[u32], chunk: usize) -> Vec<String> {
-    if uids.is_empty() || chunk == 0 {
+    uid_set_chunks(uids, chunk)
+        .into_iter()
+        .map(|(set, _)| set)
+        .collect()
+}
+
+/// Sorted, unique UIDs in chunks of at most `chunk`, each with its UID set string.
+fn uid_set_chunks(uids: &[u32], chunk: usize) -> Vec<(String, Vec<u32>)> {
+    if chunk == 0 {
         return Vec::new();
     }
-
     let mut unique = uids.to_vec();
     unique.sort_unstable();
     unique.dedup();
-
-    unique.chunks(chunk).map(format_uid_set).collect()
+    unique
+        .chunks(chunk)
+        .map(|part| (format_uid_set(part), part.to_vec()))
+        .collect()
 }
 
-fn format_uid_set(uids: &[u32]) -> String {
-    let mut parts = Vec::new();
-    let mut range_start = uids[0];
-    let mut range_end = uids[0];
-
-    for &uid in &uids[1..] {
-        if uid == range_end + 1 {
-            range_end = uid;
-        } else {
-            parts.push(format_uid_range(range_start, range_end));
-            range_start = uid;
-            range_end = uid;
+/// `1:3,5,10` from sorted, unique UIDs.
+pub(crate) fn format_uid_set(uids: &[u32]) -> String {
+    let mut ranges: Vec<(u32, u32)> = Vec::new();
+    for &uid in uids {
+        match ranges.last_mut() {
+            Some((_, end)) if end.checked_add(1) == Some(uid) => *end = uid,
+            _ => ranges.push((uid, uid)),
         }
     }
-    parts.push(format_uid_range(range_start, range_end));
+    let parts: Vec<String> = ranges
+        .into_iter()
+        .map(|(start, end)| {
+            if start == end {
+                start.to_string()
+            } else {
+                format!("{start}:{end}")
+            }
+        })
+        .collect();
     parts.join(",")
-}
-
-fn format_uid_range(start: u32, end: u32) -> String {
-    if start == end {
-        start.to_string()
-    } else {
-        format!("{start}:{end}")
-    }
 }
 
 /// Tagged `NO` / `BAD` leaves the session usable. Connection loss does not.
@@ -1102,86 +898,39 @@ fn imap_empty_set_error(message: &str) -> bool {
 
 const APPEND_UNTAGGED_LIMIT: usize = 32;
 
-async fn wait_for_append_continue(
+/// Read APPEND responses until `pick` returns a result, skipping at most
+/// [`APPEND_UNTAGGED_LIMIT`] unrelated untagged responses.
+async fn read_append_response<T>(
     session: &mut Session<ImapTransport>,
-    id: &RequestId,
     mailbox: &str,
-) -> Result<()> {
+    missing: &str,
+    mut pick: impl FnMut(&Response<'_>) -> Option<Result<T>>,
+) -> Result<T> {
     for _ in 0..APPEND_UNTAGGED_LIMIT {
-        let Some(res) = session
+        let response = session
             .read_response()
             .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?
-        else {
-            return Err(Error::Imap(format!("APPEND {mailbox}: connection lost")));
-        };
-        match res.parsed() {
-            Response::Continue { .. } => return Ok(()),
-            Response::Done {
-                tag,
-                status,
-                information,
-                ..
-            } if tag == id => {
-                return Err(append_done_error(mailbox, status, information.as_deref()));
-            }
-            _ => {}
+            .imap_ctx(|| format!("APPEND {mailbox}"))?
+            .ok_or_else(|| Error::Imap(format!("APPEND {mailbox}: connection lost")))?;
+        if let Some(result) = pick(response.parsed()) {
+            return result;
         }
     }
-    Err(Error::Imap(format!(
-        "APPEND {mailbox}: no continuation from server"
-    )))
-}
-
-async fn wait_for_append_done(
-    session: &mut Session<ImapTransport>,
-    id: &RequestId,
-    mailbox: &str,
-) -> Result<AppendedMail> {
-    for _ in 0..APPEND_UNTAGGED_LIMIT {
-        let Some(res) = session
-            .read_response()
-            .await
-            .map_err(|e| Error::Imap(format!("APPEND {mailbox}: {e}")))?
-        else {
-            return Err(Error::Imap(format!("APPEND {mailbox}: connection lost")));
-        };
-        match res.parsed() {
-            Response::Done {
-                tag,
-                status,
-                code,
-                information,
-            } if tag == id => {
-                return match status {
-                    Status::Ok => Ok(appended_mail_from_code(code.as_ref())),
-                    _ => Err(append_done_error(mailbox, status, information.as_deref())),
-                };
-            }
-            _ => {}
-        }
-    }
-    Err(Error::Imap(format!(
-        "APPEND {mailbox}: no tagged completion from server"
-    )))
+    Err(Error::Imap(format!("APPEND {mailbox}: {missing}")))
 }
 
 fn appended_mail_from_code(code: Option<&imap_proto::ResponseCode<'_>>) -> AppendedMail {
-    match code {
-        Some(imap_proto::ResponseCode::AppendUid(uidvalidity, members)) => AppendedMail {
-            uidvalidity: Some(*uidvalidity),
-            uid: first_appended_uid(members),
-        },
-        _ => AppendedMail::default(),
-    }
-}
-
-fn first_appended_uid(members: &[imap_proto::UidSetMember]) -> Option<u32> {
-    let uid = match members.first()? {
+    let Some(imap_proto::ResponseCode::AppendUid(uidvalidity, members)) = code else {
+        return AppendedMail::default();
+    };
+    let uid = members.first().map(|member| match member {
         imap_proto::UidSetMember::Uid(uid) => *uid,
         imap_proto::UidSetMember::UidRange(range) => *range.start(),
-    };
-    (uid != 0).then_some(uid)
+    });
+    AppendedMail {
+        uidvalidity: Some(*uidvalidity),
+        uid: uid.filter(|uid| *uid != 0),
+    }
 }
 
 fn append_done_error(mailbox: &str, status: &Status, information: Option<&str>) -> Error {
@@ -1191,20 +940,17 @@ fn append_done_error(mailbox: &str, status: &Status, information: Option<&str>) 
         Status::Bye => "BYE",
         _ => "error",
     };
-    let info = information.unwrap_or("").trim();
-    if info.is_empty() {
-        Error::Imap(format!("APPEND {mailbox}: {kind}"))
-    } else {
-        Error::Imap(format!("APPEND {mailbox}: {kind} {info}"))
+    match information.map(str::trim).filter(|info| !info.is_empty()) {
+        Some(info) => Error::Imap(format!("APPEND {mailbox}: {kind} {info}")),
+        None => Error::Imap(format!("APPEND {mailbox}: {kind}")),
     }
 }
 
 fn append_rejected_draft_flag(err: &Error) -> bool {
     let lower = err.to_string().to_ascii_lowercase();
-    lower.contains("\\draft")
-        || lower.contains("flag")
-        || lower.contains("noperm")
-        || lower.contains("not allowed")
+    ["\\draft", "flag", "noperm", "not allowed"]
+        .iter()
+        .any(|needle| lower.contains(needle))
 }
 
 /// Prefix `CHARSET UTF-8` when the criteria carry non-ASCII text.
@@ -1224,17 +970,13 @@ fn search_criteria_with_charset(criteria: &str) -> String {
 /// CR, LF and NUL cannot appear in a quoted string and would end the command
 /// line, letting a crafted `Message-ID` or address inject another command, so
 /// they are dropped. (async-imap's `uid_search` does not validate its input.)
-pub fn imap_quoted_astring(value: &str) -> String {
+pub(crate) fn imap_quoted_astring(value: &str) -> String {
     let mut out = String::from('"');
-    for ch in value.chars() {
-        match ch {
-            '\r' | '\n' | '\0' => {}
-            '\\' | '"' => {
-                out.push('\\');
-                out.push(ch);
-            }
-            _ => out.push(ch),
+    for ch in value.chars().filter(|ch| !matches!(ch, '\r' | '\n' | '\0')) {
+        if matches!(ch, '\\' | '"') {
+            out.push('\\');
         }
+        out.push(ch);
     }
     out.push('"');
     out
@@ -1243,26 +985,6 @@ pub fn imap_quoted_astring(value: &str) -> String {
 /// `UID SEARCH` criteria for a `Message-ID` header value.
 pub fn imap_header_message_id_search(hdr: &str) -> String {
     format!("HEADER Message-ID {}", imap_quoted_astring(hdr.trim()))
-}
-
-/// `UID SEARCH` criteria for `\Deleted` messages excluding a UID set.
-pub fn imap_deleted_bystanders_search(uid_set: &str) -> String {
-    format!("DELETED NOT UID {uid_set}")
-}
-
-/// `UID STORE` commands for IMAP junk classification keywords.
-pub fn junk_keyword_store_commands(junk: bool) -> Vec<String> {
-    if junk {
-        vec![
-            "+FLAGS.SILENT ($Junk Junk)".to_string(),
-            "-FLAGS.SILENT ($NotJunk NonJunk)".to_string(),
-        ]
-    } else {
-        vec![
-            "+FLAGS.SILENT ($NotJunk NonJunk)".to_string(),
-            "-FLAGS.SILENT ($Junk Junk)".to_string(),
-        ]
-    }
 }
 
 #[cfg(test)]
@@ -1311,25 +1033,22 @@ mod tests {
     }
 
     #[test]
-    fn imap_deleted_bystanders_search_excludes_uid_set() {
-        assert_eq!(
-            imap_deleted_bystanders_search("1:3,5"),
-            "DELETED NOT UID 1:3,5"
-        );
+    fn deleted_bystanders_search_excludes_uid_set() {
+        assert_eq!(deleted_bystanders_search("1:3,5"), "DELETED NOT UID 1:3,5");
     }
 
     #[test]
-    fn junk_keyword_store_commands_spam_and_not_spam() {
+    fn junk_keyword_queries_spam_and_not_spam() {
         assert_eq!(
-            junk_keyword_store_commands(true),
-            vec![
+            junk_keyword_queries(true),
+            [
                 "+FLAGS.SILENT ($Junk Junk)".to_string(),
                 "-FLAGS.SILENT ($NotJunk NonJunk)".to_string(),
             ]
         );
         assert_eq!(
-            junk_keyword_store_commands(false),
-            vec![
+            junk_keyword_queries(false),
+            [
                 "+FLAGS.SILENT ($NotJunk NonJunk)".to_string(),
                 "-FLAGS.SILENT ($Junk Junk)".to_string(),
             ]
@@ -1479,26 +1198,6 @@ mod tests {
     }
 
     #[test]
-    fn condstore_query_appends_changedsince() {
-        let caps = ImapServerCaps {
-            condstore: true,
-            ..ImapServerCaps::default()
-        };
-        let q = uid_fetch_query_with_changedsince("(FLAGS UID)", Some(42), &caps);
-        assert_eq!(q, "(FLAGS UID) (CHANGEDSINCE 42)");
-    }
-
-    #[test]
-    fn qresync_without_condstore_skips_changedsince() {
-        let caps = ImapServerCaps {
-            qresync: true,
-            ..ImapServerCaps::default()
-        };
-        let q = uid_fetch_query_with_changedsince("(FLAGS UID)", Some(42), &caps);
-        assert_eq!(q, "(FLAGS UID)");
-    }
-
-    #[test]
     fn imap_auth_debug_redacts_secrets() {
         let auth = ImapAuth::Password("secret-pass".to_string());
         let debug = format!("{auth:?}");
@@ -1556,6 +1255,52 @@ mod tests {
     fn imap_search_before_inclusive_handles_month_end() {
         let through = NaiveDate::from_ymd_opt(2026, 1, 31).unwrap();
         assert_eq!(imap_search_before_inclusive(through), "BEFORE 1-Feb-2026");
+    }
+
+    #[test]
+    fn same_sign_flag_changes_share_one_store() {
+        assert_eq!(
+            flag_store_queries(Some(true), Some(true)),
+            vec!["+FLAGS.SILENT (\\Seen \\Flagged)".to_string()]
+        );
+        assert_eq!(
+            flag_store_queries(Some(false), Some(false)),
+            vec!["-FLAGS.SILENT (\\Seen \\Flagged)".to_string()]
+        );
+    }
+
+    #[test]
+    fn opposite_flag_changes_need_two_stores_and_none_needs_none() {
+        assert_eq!(
+            flag_store_queries(Some(true), Some(false)),
+            vec![
+                "+FLAGS.SILENT (\\Seen)".to_string(),
+                "-FLAGS.SILENT (\\Flagged)".to_string(),
+            ]
+        );
+        assert_eq!(
+            flag_store_queries(None, Some(true)),
+            vec!["+FLAGS.SILENT (\\Flagged)".to_string()]
+        );
+        assert!(flag_store_queries(None, None).is_empty());
+    }
+
+    #[test]
+    fn format_uid_set_chunks_handles_the_largest_uid() {
+        assert_eq!(
+            format_uid_set_chunks(&[u32::MAX - 1, u32::MAX], 250),
+            vec![format!("{}:{}", u32::MAX - 1, u32::MAX)]
+        );
+        assert!(format_uid_set_chunks(&[], 250).is_empty());
+        assert!(format_uid_set_chunks(&[1], 0).is_empty());
+    }
+
+    #[test]
+    fn unsorted_search_output_becomes_one_unbounded_set() {
+        assert_eq!(
+            format_uid_set_chunks(&[9, 3, 1, 2, 3], usize::MAX),
+            vec!["1:3,9".to_string()]
+        );
     }
 
     #[test]

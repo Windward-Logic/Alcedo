@@ -5,7 +5,7 @@ use super::delete::resolve_dest_uids_for_trash_chunk;
 use super::flags::locators_by_folder;
 use super::mailbox_sync::{
     UnchangedEmit, emit_folder_envelopes, ensure_selected, persist_folder_unread,
-    persist_folder_unread_and_total, sync_mailbox,
+    persist_folder_unread_and_total, select_fresh, sync_mailbox,
 };
 use super::*;
 use alcedo_i18n::{tr, trf, trs};
@@ -133,11 +133,7 @@ pub(super) async fn uid_move_from_selected(
     account: &Account,
     keywords: Option<JunkKeyword>,
 ) -> Result<()> {
-    with_imap_timeout(
-        IMAP_COMMAND_TIMEOUT,
-        state.client_mut().select_mailbox(source_imap_name),
-    )
-    .await?;
+    select_fresh(state, source_imap_name).await?;
     if let Some(keyword) = keywords
         && account_learns_junk_keywords(account)
     {
@@ -288,16 +284,9 @@ pub(super) async fn move_message(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     let keywords = junk_keyword_for_special_move(&folder.special, &dest);
@@ -334,16 +323,9 @@ pub(super) async fn move_message_to_folder(
     events: &flume::Sender<SyncEvent>,
     sync_dest: bool,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     let keywords = folders
@@ -386,16 +368,9 @@ pub(super) async fn copy_message_to_folder(
     events: &flume::Sender<SyncEvent>,
     sync_dest: bool,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
+    let stored = load_message(store, id).await?;
     let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let folder = folder_of(&folders, &stored)?;
 
     let source_name = folder.imap_name.clone();
     match plan_message_copy_to_folder(&folders, folder, dest)? {
@@ -419,7 +394,7 @@ pub(super) async fn copy_message_to_folder(
             );
             state
                 .client_mut()
-                .uid_copy(stored.uid, &dest_imap_name)
+                .uid_copy(&stored.uid.to_string(), &dest_imap_name)
                 .await?;
             if sync_dest {
                 sync_destination_folder(state, account, dest, store, events).await;
@@ -478,12 +453,7 @@ pub(super) async fn apply_folder_uid_moves(
     // Always SELECT rather than trusting the current selection. A MOVE against
     // the wrong mailbox is a no-op; callers then hid the local rows, and the
     // next folder sync upserted them back (`deleted = 0`).
-    if let Err(err) = with_imap_timeout(
-        IMAP_COMMAND_TIMEOUT,
-        state.client_mut().select_mailbox(&folder.imap_name),
-    )
-    .await
-    {
+    if let Err(err) = select_fresh(state, &folder.imap_name).await {
         if let Err(emit_err) = emit_folder_envelopes(store, folder_id, events).await {
             warn!(error = %emit_err, "failed to restore folder list after move");
         }

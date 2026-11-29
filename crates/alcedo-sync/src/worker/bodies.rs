@@ -133,6 +133,56 @@ pub(super) fn attachments_pending_after_display(
     attachments_empty && (files_pending || (deferred_rest && stored.has_attachments))
 }
 
+/// What a display fetch left on the server for the remainder to download.
+#[derive(Clone, Copy)]
+struct DisplayPending {
+    deferred_rest: bool,
+    files_pending: bool,
+}
+
+/// A body just decoded by an open. It can differ from the stored copy
+/// (decrypted text, rewritten `cid:` links) or not be stored at all.
+struct DecodedBody<'a> {
+    text: &'a str,
+    html: &'a str,
+    list_unsubscribe: &'a Option<ListUnsubscribe>,
+    pgp: PgpStatus,
+}
+
+/// `BodyReady` for a freshly decoded body; attachments and threading come from
+/// the reloaded row, which already holds the attachments saved by this open.
+async fn emit_decoded_body(
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+    stored: &alcedo_store::StoredMessage,
+    body: DecodedBody<'_>,
+    pending: DisplayPending,
+) {
+    let cids = cid_inlines_for(store, stored).await;
+    let attachments = file_attachments_for(stored);
+    let attachments_pending = attachments_pending_after_display(
+        pending.deferred_rest,
+        pending.files_pending,
+        stored,
+        attachments.is_empty(),
+    );
+    let _ = events.send(SyncEvent::BodyReady {
+        id: stored.id,
+        html: body.html.to_string(),
+        text: body.text.to_string(),
+        cids,
+        attachments,
+        allow_remote_images: stored.allow_remote_images,
+        list_unsubscribe: body.list_unsubscribe.clone(),
+        message_id_hdr: stored.message_id_hdr.clone(),
+        in_reply_to: stored.in_reply_to.clone(),
+        references_hdr: stored.references_hdr.clone(),
+        pgp: body.pgp,
+        attachments_pending,
+        attachments_failed: false,
+    });
+}
+
 pub(super) async fn emit_body_ready(
     store: &StoreHandle,
     stored: &alcedo_store::StoredMessage,
@@ -220,15 +270,7 @@ pub(super) async fn open_message(
     events: &flume::Sender<SyncEvent>,
     mode: OpenMode,
 ) -> Result<Option<WorkerCommand>> {
-    let mut stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
-    let folder = store
-        .get_folder(stored.folder_id)
-        .await?
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let (mut stored, folder) = load_message_and_folder(store, id).await?;
     let emit_body = !matches!(mode, OpenMode::Background);
     if matches!(mode, OpenMode::Background)
         && (folder.special == SpecialUse::Drafts || stored.draft || !folder_is_syncable(&folder))
@@ -279,7 +321,10 @@ pub(super) async fn open_message(
                 if emit_body {
                     emit_body_ready(store, &stored, events, true, false).await;
                 }
-                return Ok(Some(WorkerCommand::FetchMessageRemainder(id)));
+                return Ok(Some(WorkerCommand::FetchMessageRemainder {
+                    id,
+                    known_plan: None,
+                }));
             }
             crate::runtime::release_attachment_rescan(id);
         }
@@ -288,7 +333,10 @@ pub(super) async fn open_message(
                 let pending = stored.has_attachments && file_attachments_for(&stored).is_empty();
                 emit_body_ready(store, &stored, events, pending, false).await;
             }
-            return Ok(Some(WorkerCommand::FetchMessageRemainder(id)));
+            return Ok(Some(WorkerCommand::FetchMessageRemainder {
+                id,
+                known_plan: None,
+            }));
         }
         if needs_attachment_rescan(&stored) && matches!(mode, OpenMode::Interactive) {
             if !crate::runtime::claim_attachment_rescan(id) {
@@ -298,7 +346,10 @@ pub(super) async fn open_message(
                 return Ok(None);
             }
             emit_body_ready_from_stored(store, &stored, events).await;
-            return Ok(Some(WorkerCommand::FetchMessageRemainder(id)));
+            return Ok(Some(WorkerCommand::FetchMessageRemainder {
+                id,
+                known_plan: None,
+            }));
         }
         if emit_body {
             emit_body_ready_from_stored(store, &stored, events).await;
@@ -316,6 +367,7 @@ pub(super) async fn open_message(
             .await?,
             deferred_rest: false,
             files_pending: false,
+            plan: None,
         }
     } else {
         // The list sync recorded the size; a large message then skips the raw
@@ -339,9 +391,14 @@ pub(super) async fn open_message(
             "attachment parts incomplete after display fetch; refetching by section"
         );
     }
-    let display_deferred_rest = display.deferred_rest || display_has_incomplete;
-    let display_files_pending = display.files_pending || display_has_incomplete;
-    let deferred = display_deferred_rest && schedule_remainder;
+    let display_pending = DisplayPending {
+        deferred_rest: display.deferred_rest || display_has_incomplete,
+        files_pending: display.files_pending || display_has_incomplete,
+    };
+    let deferred = display_pending.deferred_rest && schedule_remainder;
+    let known_plan = display
+        .plan
+        .and_then(|plan| KnownDisplayPlan::new(&folder, stored.uid, plan));
     let full = display.message;
     let from_email = stored
         .from
@@ -366,7 +423,7 @@ pub(super) async fn open_message(
     )
     .await?;
 
-    if display_files_pending {
+    if display_pending.files_pending {
         store.set_has_attachments_true(id).await?;
     }
     crate::pgp::maybe_emit_autocrypt_offer(account.id, id, &full.raw, store, events).await;
@@ -382,7 +439,7 @@ pub(super) async fn open_message(
         if emit_body {
             emit_body_ready_from_stored(store, &stored, events).await;
         }
-        return open_followup(deferred, id);
+        return open_followup(deferred, id, known_plan);
     }
 
     if let Some(IncomingPgp {
@@ -404,29 +461,13 @@ pub(super) async fn open_message(
             .await?
             .ok_or_else(|| Error::Store("message not found after attachments".to_string()))?;
         if emit_body {
-            let cids = cid_inlines_for(store, &stored_after_save).await;
-            let attachments = file_attachments_for(&stored_after_save);
-            let attachments_pending = attachments_pending_after_display(
-                display_deferred_rest,
-                display_files_pending,
-                &stored_after_save,
-                attachments.is_empty(),
-            );
-            let _ = events.send(SyncEvent::BodyReady {
-                id,
-                html: html.clone(),
-                text: text.clone(),
-                cids,
-                attachments,
-                allow_remote_images: stored_after_save.allow_remote_images,
-                list_unsubscribe: full.list_unsubscribe.clone(),
-                message_id_hdr: stored_after_save.message_id_hdr.clone(),
-                in_reply_to: stored_after_save.in_reply_to.clone(),
-                references_hdr: stored_after_save.references_hdr.clone(),
+            let body = DecodedBody {
+                text: &text,
+                html: &html,
+                list_unsubscribe: &full.list_unsubscribe,
                 pgp: pgp_status.clone(),
-                attachments_pending,
-                attachments_failed: false,
-            });
+            };
+            emit_decoded_body(store, events, &stored_after_save, body, display_pending).await;
         }
         let mut envelope = fetched_to_envelope_from_stored(&stored_after_save, account);
         if let Some(snippet) = snippet_override {
@@ -441,7 +482,7 @@ pub(super) async fn open_message(
         let _ = events.send(SyncEvent::EnvelopeUpdated(envelope));
         let list = list_unsubscribe_for_persist(full.list_unsubscribe.clone());
         store.save_list_unsubscribe(id, Some(&list)).await?;
-        return open_followup(deferred, id);
+        return open_followup(deferred, id, known_plan);
     }
 
     // Keep plaintext as plaintext. Never store raw HTML in body_text — the reader
@@ -474,29 +515,13 @@ pub(super) async fn open_message(
         .await?
         .ok_or_else(|| Error::Store("message not found after attachments".to_string()))?;
     if emit_body {
-        let cids = cid_inlines_for(store, &stored_after_save).await;
-        let attachments = file_attachments_for(&stored_after_save);
-        let attachments_pending = attachments_pending_after_display(
-            display_deferred_rest,
-            display_files_pending,
-            &stored_after_save,
-            attachments.is_empty(),
-        );
-        let _ = events.send(SyncEvent::BodyReady {
-            id,
-            html: html.clone(),
-            text: text.clone(),
-            cids,
-            attachments,
-            allow_remote_images: stored_after_save.allow_remote_images,
-            list_unsubscribe: full.list_unsubscribe.clone(),
-            message_id_hdr: stored_after_save.message_id_hdr.clone(),
-            in_reply_to: stored_after_save.in_reply_to.clone(),
-            references_hdr: stored_after_save.references_hdr.clone(),
-            pgp: Default::default(),
-            attachments_pending,
-            attachments_failed: false,
-        });
+        let body = DecodedBody {
+            text: &text,
+            html: &html,
+            list_unsubscribe: &full.list_unsubscribe,
+            pgp: PgpStatus::default(),
+        };
+        emit_decoded_body(store, events, &stored_after_save, body, display_pending).await;
     }
     let mut envelope = fetched_to_envelope_from_stored(&stored_after_save, account);
     if !text.is_empty() {
@@ -513,14 +538,77 @@ pub(super) async fn open_message(
     let list = list_unsubscribe_for_persist(full.list_unsubscribe.clone());
     store.save_list_unsubscribe(id, Some(&list)).await?;
 
-    open_followup(deferred, id)
+    open_followup(deferred, id, known_plan)
 }
 
-pub(super) fn open_followup(deferred: bool, id: MessageId) -> Result<Option<WorkerCommand>> {
+pub(super) fn open_followup(
+    deferred: bool,
+    id: MessageId,
+    known_plan: Option<KnownDisplayPlan>,
+) -> Result<Option<WorkerCommand>> {
     if deferred {
-        Ok(Some(WorkerCommand::FetchMessageRemainder(id)))
+        Ok(Some(WorkerCommand::FetchMessageRemainder {
+            id,
+            known_plan,
+        }))
     } else {
         Ok(None)
+    }
+}
+
+/// An open's BODYSTRUCTURE plan, carried to its remainder fetch.
+///
+/// A message's structure never changes for one UIDVALIDITY + UID, so the plan
+/// is reused only while the folder, its UIDVALIDITY and the UID all still match.
+/// A reconnect retry keeps the command as is; the key catches a move or a
+/// UIDVALIDITY change the store has seen since.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KnownDisplayPlan {
+    folder_id: FolderId,
+    uidvalidity: u32,
+    uid: u32,
+    plan: alcedo_imap::DisplayPlan,
+}
+
+impl KnownDisplayPlan {
+    /// `None` when the folder's UIDVALIDITY is unknown: nothing to check against.
+    pub(super) fn new(folder: &Folder, uid: u32, plan: alcedo_imap::DisplayPlan) -> Option<Self> {
+        Some(Self {
+            folder_id: folder.id,
+            uidvalidity: folder.uidvalidity?,
+            uid,
+            plan,
+        })
+    }
+
+    /// The plan, if it still describes `stored` in `folder`.
+    fn into_plan_for(
+        self,
+        folder: &Folder,
+        stored: &alcedo_store::StoredMessage,
+    ) -> Option<alcedo_imap::DisplayPlan> {
+        let same_message = self.folder_id == stored.folder_id
+            && self.folder_id == folder.id
+            && Some(self.uidvalidity) == folder.uidvalidity
+            && self.uid == stored.uid;
+        same_message.then_some(self.plan)
+    }
+}
+
+/// The remainder's plan: the open's when it still holds, else `probe`'s answer.
+async fn plan_for_remainder<Probe, Fut>(
+    known_plan: Option<KnownDisplayPlan>,
+    folder: &Folder,
+    stored: &alcedo_store::StoredMessage,
+    probe: Probe,
+) -> Result<alcedo_imap::DisplayPlan>
+where
+    Probe: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<alcedo_imap::DisplayPlan>>,
+{
+    match known_plan.and_then(|known| known.into_plan_for(folder, stored)) {
+        Some(plan) => Ok(plan),
+        None => probe().await,
     }
 }
 
@@ -585,18 +673,12 @@ pub(super) async fn fetch_message_remainder(
     state: &mut WorkerImapState,
     account: &Account,
     id: MessageId,
+    known_plan: Option<KnownDisplayPlan>,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
     bytes_allowed: bool,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-    let folder = store
-        .get_folder(stored.folder_id)
-        .await?
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let (stored, folder) = load_message_and_folder(store, id).await?;
     if folder.special == SpecialUse::Drafts || stored.draft || !folder_is_syncable(&folder) {
         return Ok(());
     }
@@ -612,10 +694,12 @@ pub(super) async fn fetch_message_remainder(
     }
 
     ensure_selected(state, &folder.imap_name).await?;
-    let plan = with_fetch_timeout(alcedo_imap::uid_fetch_display_plan(
-        state.client_mut(),
-        stored.uid,
-    ))
+    let plan = plan_for_remainder(known_plan, &folder, &stored, || {
+        with_fetch_timeout(alcedo_imap::uid_fetch_display_plan(
+            state.client_mut(),
+            stored.uid,
+        ))
+    })
     .await?;
     let redecode_charset = stored_body_needs_charset_rescan(&stored);
     if let alcedo_imap::DisplayPlan::Parts {
@@ -747,21 +831,11 @@ async fn full_open_remainder(
 
 pub(super) async fn fetch_raw_message(
     state: &mut WorkerImapState,
-    account: &Account,
     id: MessageId,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
-    let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .into_iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let (stored, folder) = load_message_and_folder(store, id).await?;
 
     if !folder_is_syncable(&folder) {
         return Err(Error::Store(
@@ -1192,6 +1266,109 @@ mod tests {
             sha256: "aa".repeat(32),
             size: 12,
             cid: cid.map(str::to_string),
+        }
+    }
+
+    mod remainder_plan_tests {
+        use std::cell::Cell;
+
+        use super::*;
+        use crate::worker::test_support::folder_with;
+
+        fn plan_with_files() -> alcedo_imap::DisplayPlan {
+            alcedo_imap::DisplayPlan::Parts {
+                sections: Vec::new(),
+                has_extra: true,
+                extras: Vec::new(),
+            }
+        }
+
+        /// Runs `plan_for_remainder` with a probe that counts its calls and
+        /// answers `Whole`. Returns the chosen plan and the probe count.
+        async fn choose(
+            known: Option<KnownDisplayPlan>,
+            folder: &Folder,
+            stored: &alcedo_store::StoredMessage,
+        ) -> (alcedo_imap::DisplayPlan, u32) {
+            let probes = Cell::new(0);
+            let probe = || {
+                probes.set(probes.get() + 1);
+                std::future::ready(Ok(alcedo_imap::DisplayPlan::Whole))
+            };
+            let plan = plan_for_remainder(known, folder, stored, probe)
+                .await
+                .expect("plan");
+            (plan, probes.get())
+        }
+
+        #[tokio::test]
+        async fn a_plan_from_the_open_skips_the_probe() {
+            let folder = folder_with(Some(7), None);
+            let stored = minimal_stored_message(Some("hi"), None);
+            let known = KnownDisplayPlan::new(&folder, stored.uid, plan_with_files());
+
+            assert_eq!(
+                choose(known, &folder, &stored).await,
+                (plan_with_files(), 0)
+            );
+        }
+
+        #[tokio::test]
+        async fn without_a_plan_the_remainder_still_probes() {
+            let folder = folder_with(Some(7), None);
+            let stored = minimal_stored_message(Some("hi"), None);
+
+            assert_eq!(
+                choose(None, &folder, &stored).await,
+                (alcedo_imap::DisplayPlan::Whole, 1)
+            );
+        }
+
+        #[tokio::test]
+        async fn a_new_uidvalidity_discards_the_plan_and_probes() {
+            let opened_in = folder_with(Some(7), None);
+            let stored = minimal_stored_message(Some("hi"), None);
+            let known = KnownDisplayPlan::new(&opened_in, stored.uid, plan_with_files());
+
+            let now = folder_with(Some(8), None);
+            assert_eq!(
+                choose(known, &now, &stored).await,
+                (alcedo_imap::DisplayPlan::Whole, 1)
+            );
+        }
+
+        #[tokio::test]
+        async fn a_moved_message_discards_the_plan_and_probes() {
+            let folder = folder_with(Some(7), None);
+            let mut stored = minimal_stored_message(Some("hi"), None);
+            let known = KnownDisplayPlan::new(&folder, stored.uid, plan_with_files());
+
+            stored.uid += 1;
+            assert_eq!(
+                choose(known, &folder, &stored).await,
+                (alcedo_imap::DisplayPlan::Whole, 1)
+            );
+        }
+
+        #[test]
+        fn no_plan_is_kept_without_a_known_uidvalidity() {
+            let folder = folder_with(None, None);
+
+            assert_eq!(KnownDisplayPlan::new(&folder, 1, plan_with_files()), None);
+        }
+
+        #[test]
+        fn a_deferred_open_hands_its_plan_to_the_remainder() {
+            let folder = folder_with(Some(7), None);
+            let known = KnownDisplayPlan::new(&folder, 1, plan_with_files());
+
+            let followup = open_followup(true, MessageId(1), known.clone()).expect("followup");
+
+            assert!(matches!(
+                followup,
+                Some(WorkerCommand::FetchMessageRemainder { id: MessageId(1), known_plan })
+                    if known_plan == known
+            ));
         }
     }
 

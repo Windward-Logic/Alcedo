@@ -58,7 +58,7 @@ pub async fn upgrade_to_tls(host: &str, tcp: TcpStream) -> Result<ImapTransport>
 }
 
 /// Connect to `host:port` over implicit TLS.
-pub async fn connect_tls(host: &str, port: u16) -> Result<ImapTransport> {
+pub(crate) async fn connect_tls(host: &str, port: u16) -> Result<ImapTransport> {
     let tcp = connect_tcp(host, port).await?;
     upgrade_to_tls(host, tcp).await
 }

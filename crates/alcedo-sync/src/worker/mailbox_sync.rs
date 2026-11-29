@@ -27,15 +27,22 @@ pub(super) async fn select_mailbox_if_needed(
     mailbox: &str,
 ) -> Result<Option<SelectedMailbox>> {
     if mailbox_select_is_needed(state.selected_on_server(), mailbox) {
-        let selected = with_imap_timeout(
-            IMAP_COMMAND_TIMEOUT,
-            state.client_mut().select_mailbox(mailbox),
-        )
-        .await?;
-        Ok(Some(selected))
+        select_fresh(state, mailbox).await.map(Some)
     } else {
         Ok(None)
     }
+}
+
+/// SELECT `mailbox` under the command timeout, even when it is already selected.
+pub(super) async fn select_fresh(
+    state: &mut WorkerImapState,
+    mailbox: &str,
+) -> Result<SelectedMailbox> {
+    with_imap_timeout(
+        IMAP_COMMAND_TIMEOUT,
+        state.client_mut().select_mailbox(mailbox),
+    )
+    .await
 }
 
 pub(super) async fn ensure_selected(state: &mut WorkerImapState, mailbox: &str) -> Result<()> {
@@ -336,11 +343,7 @@ pub(super) async fn sync_mailbox(
         persist_fetched_message_ids(store, folder.id, &fetched).await?;
         persist_fetched_sizes(store, folder.id, &fetched).await?;
         if maybe_dedupe_message_ids(state.client_mut(), folder, store).await {
-            selected = with_imap_timeout(
-                IMAP_COMMAND_TIMEOUT,
-                state.client_mut().select_mailbox(&folder.imap_name),
-            )
-            .await?;
+            selected = select_fresh(state, &folder.imap_name).await?;
         }
     }
 

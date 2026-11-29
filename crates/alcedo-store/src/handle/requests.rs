@@ -95,6 +95,10 @@ pub(super) enum ReadRequest {
         id: MessageId,
         resp: oneshot::Sender<StoreResult<bool>>,
     },
+    LiveCopyElsewhereIds {
+        ids: Vec<MessageId>,
+        resp: oneshot::Sender<StoreResult<HashSet<MessageId>>>,
+    },
     LiveSiblingIds {
         id: MessageId,
         resp: oneshot::Sender<StoreResult<Vec<MessageId>>>,
@@ -276,6 +280,7 @@ impl ReadRequest {
             ReadRequest::MessageRfc822Size { .. } => "message_rfc822_size",
             ReadRequest::LiveMessageIdHdrs { .. } => "live_message_id_hdrs",
             ReadRequest::HasLiveCopyElsewhere { .. } => "has_live_copy_elsewhere",
+            ReadRequest::LiveCopyElsewhereIds { .. } => "live_copy_elsewhere_ids",
             ReadRequest::LiveSiblingIds { .. } => "live_sibling_ids",
             ReadRequest::EnvelopesByIds { .. } => "envelopes_by_ids",
             ReadRequest::UnreadCounts { .. } => "unread_counts",

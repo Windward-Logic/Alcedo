@@ -16,16 +16,7 @@ pub(super) async fn set_flag(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    let stored = store
-        .get_message(id)
-        .await?
-        .ok_or_else(|| Error::Store("message not found".to_string()))?;
-
-    let folders = store.list_folders(account.id).await?;
-    let folder = folders
-        .into_iter()
-        .find(|f| f.id == stored.folder_id)
-        .ok_or_else(|| Error::Store("folder not found for message".to_string()))?;
+    let (stored, folder) = load_message_and_folder(store, id).await?;
 
     let scope = FlagScope::of(state.client_mut().capabilities());
     let target = FlagTarget {

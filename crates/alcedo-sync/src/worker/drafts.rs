@@ -3,8 +3,8 @@
 
 use super::bodies::save_attachments;
 use super::mailbox_sync::{
-    emit_folder_envelopes, ensure_selected, folder_is_syncable, select_mailbox_if_needed,
-    sync_selected_mailbox,
+    emit_folder_envelopes, ensure_selected, folder_is_syncable, select_fresh,
+    select_mailbox_if_needed, sync_selected_mailbox,
 };
 use super::moves::resolve_moved_uid;
 use super::send::{envelope_email_for_compose, resolve_compose_from, validate_compose_draft};
@@ -65,21 +65,27 @@ pub(super) async fn resolve_relocated_draft_uid(
             return Ok(Some(recent_uid));
         }
     }
-    if let Some(hdr) = stored
-        .message_id_hdr
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
+    let hdr = stored.message_id_hdr.as_deref().unwrap_or_default();
+    let uids = draft_uids_by_message_id(state, hdr).await?;
+    if let Some(uid) = uids.iter().copied().max()
+        && uid != current_uid
+        && state.client_mut().uid_is_present(uid).await?
     {
-        let criteria = imap_header_message_id_search(hdr);
-        let uids = state.client_mut().uid_search(&criteria).await?;
-        if let Some(uid) = uids.iter().copied().max()
-            && uid != current_uid
-            && state.client_mut().uid_is_present(uid).await?
-        {
-            return Ok(Some(uid));
-        }
+        return Ok(Some(uid));
     }
     Ok(None)
+}
+
+/// UID SEARCH for every Drafts copy carrying `message_id`; none when it is blank.
+async fn draft_uids_by_message_id(
+    state: &mut WorkerImapState,
+    message_id: &str,
+) -> Result<Vec<u32>> {
+    if message_id.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let criteria = imap_header_message_id_search(message_id);
+    state.client_mut().uid_search(&criteria).await
 }
 
 pub(super) async fn draft_uid_confirmed_absent(
@@ -96,18 +102,8 @@ pub(super) async fn draft_uid_confirmed_absent(
     if state.client_mut().uid_is_present(purge_uid).await? {
         return Ok(false);
     }
-    if let Some(hdr) = stored
-        .message_id_hdr
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        let criteria = imap_header_message_id_search(hdr);
-        let uids = state.client_mut().uid_search(&criteria).await?;
-        if !uids.is_empty() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    let hdr = stored.message_id_hdr.as_deref().unwrap_or_default();
+    Ok(draft_uids_by_message_id(state, hdr).await?.is_empty())
 }
 
 pub(super) async fn open_imap_draft(
@@ -577,23 +573,32 @@ pub(super) async fn adopt_newer_draft(
     our_uid_missing: bool,
     uidvalidity: u32,
 ) -> Result<Option<ImapDraftRef>> {
-    let hdr = old.message_id.trim();
     let mut peers = Vec::new();
-    if !hdr.is_empty() {
-        let criteria = imap_header_message_id_search(hdr);
-        match state.client_mut().uid_search(&criteria).await {
-            Ok(found) => {
-                for uid in found {
-                    if Some(uid) == our_uid {
-                        continue;
-                    }
-                    let date = state.client_mut().uid_fetch_internaldate(uid).await?;
-                    peers.push((uid, date));
-                }
-            }
-            Err(err) => {
-                warn!(error = %err, "draft Message-ID SEARCH failed before save");
-            }
+    match draft_uids_by_message_id(state, &old.message_id).await {
+        Ok(found) => {
+            let others: Vec<u32> = found
+                .into_iter()
+                .filter(|uid| Some(*uid) != our_uid)
+                .collect();
+            // One INTERNALDATE FETCH for every copy, not one round trip each.
+            let dates: HashMap<u32, Option<DateTime<Utc>>> =
+                match format_uid_set_chunks(&others, usize::MAX).pop() {
+                    Some(set) => state
+                        .client_mut()
+                        .uid_fetch_internaldates(&set)
+                        .await?
+                        .into_iter()
+                        .collect(),
+                    None => HashMap::new(),
+                };
+            peers.extend(
+                others
+                    .into_iter()
+                    .map(|uid| (uid, dates.get(&uid).copied().flatten())),
+            );
+        }
+        Err(err) => {
+            warn!(error = %err, "draft Message-ID SEARCH failed before save");
         }
     }
 
@@ -682,8 +687,9 @@ pub(super) async fn save_imap_draft(
         return Ok(());
     }
 
-    ensure_selected(state, &drafts.imap_name).await?;
-    let selected = state.client_mut().select_mailbox(&drafts.imap_name).await?;
+    // One SELECT: the save needs fresh UIDVALIDITY/UIDNEXT even when Drafts
+    // is already selected, so `ensure_selected` first would only repeat it.
+    let selected = select_fresh(state, &drafts.imap_name).await?;
 
     let mut replaced_newer = false;
     let old_ref = draft.imap_draft.clone();
@@ -812,19 +818,11 @@ pub(super) async fn save_imap_draft(
         }
     };
 
-    let mut stale = {
-        let hdr = message_id_hdr.trim();
-        if hdr.is_empty() {
+    let mut stale = match draft_uids_by_message_id(state, &message_id_hdr).await {
+        Ok(found) => draft_uids_to_replace_after_append(&found, new_uid),
+        Err(err) => {
+            warn!(error = %err, "draft Message-ID SEARCH failed after APPEND");
             Vec::new()
-        } else {
-            let criteria = imap_header_message_id_search(hdr);
-            match state.client_mut().uid_search(&criteria).await {
-                Ok(found) => draft_uids_to_replace_after_append(&found, new_uid),
-                Err(err) => {
-                    warn!(error = %err, "draft Message-ID SEARCH failed after APPEND");
-                    Vec::new()
-                }
-            }
         }
     };
     if let Some(uid) = old_uid
@@ -960,16 +958,8 @@ pub(super) async fn delete_imap_draft(
     // exist at multiple UIDs. Delete *all* matching UIDs to avoid orphans that
     // reappear on the next sync.
     let hdr = message_id.trim();
-    let mut targets = if hdr.is_empty() {
-        Vec::new()
-    } else {
-        let criteria = imap_header_message_id_search(hdr);
-        with_imap_timeout(
-            IMAP_COMMAND_TIMEOUT,
-            state.client_mut().uid_search(&criteria),
-        )
-        .await?
-    };
+    let mut targets =
+        with_imap_timeout(IMAP_COMMAND_TIMEOUT, draft_uids_by_message_id(state, hdr)).await?;
     // An earlier APPEND for this session may have landed without ever yielding a
     // UID, or after the caller captured its UID; SEARCH may miss both. Fold in those copies.
     targets.extend(recover_appended_draft_uids(state, &folder, hdr).await?);

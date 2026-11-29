@@ -1,21 +1,15 @@
 //! XOAUTH2 SASL authenticator for `async-imap`.
 
 use async_imap::Authenticator;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 /// Build the raw XOAUTH2 SASL string (before base64 encoding).
-pub fn xoauth2_sasl_string(email: &str, access_token: &str) -> String {
+fn xoauth2_sasl_string(email: &str, access_token: &str) -> String {
     format!("user={email}\x01auth=Bearer {access_token}\x01\x01")
-}
-
-/// Base64-encoded XOAUTH2 initial client response.
-pub fn encode_xoauth2(email: &str, access_token: &str) -> String {
-    STANDARD.encode(xoauth2_sasl_string(email, access_token))
 }
 
 /// SASL authenticator for IMAP `AUTHENTICATE XOAUTH2`.
 #[derive(Clone)]
-pub struct Xoauth2Authenticator {
+pub(crate) struct Xoauth2Authenticator {
     email: String,
     access_token: String,
     called: bool,
@@ -32,7 +26,7 @@ impl std::fmt::Debug for Xoauth2Authenticator {
 }
 
 impl Xoauth2Authenticator {
-    pub fn new(email: impl Into<String>, access_token: impl Into<String>) -> Self {
+    pub(crate) fn new(email: impl Into<String>, access_token: impl Into<String>) -> Self {
         Self {
             email: email.into(),
             access_token: access_token.into(),
@@ -44,11 +38,12 @@ impl Xoauth2Authenticator {
 impl Authenticator for Xoauth2Authenticator {
     type Response = Vec<u8>;
 
+    /// async-imap base64-encodes the response; a second challenge is the
+    /// server's error JSON, answered with an empty line so it can fail cleanly.
     fn process(&mut self, _challenge: &[u8]) -> Self::Response {
-        if self.called {
+        if std::mem::replace(&mut self.called, true) {
             return Vec::new();
         }
-        self.called = true;
         xoauth2_sasl_string(&self.email, &self.access_token).into_bytes()
     }
 }
@@ -58,19 +53,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn xoauth2_encoding_matches_spec() {
-        let email = "user@example.com";
-        let token = "ya29.test-token";
-        let raw = xoauth2_sasl_string(email, token);
+    fn xoauth2_string_matches_spec() {
         assert_eq!(
-            raw,
+            xoauth2_sasl_string("user@example.com", "ya29.test-token"),
             "user=user@example.com\x01auth=Bearer ya29.test-token\x01\x01"
-        );
-
-        let encoded = encode_xoauth2(email, token);
-        assert_eq!(
-            encoded,
-            STANDARD.encode("user=user@example.com\x01auth=Bearer ya29.test-token\x01\x01")
         );
     }
 

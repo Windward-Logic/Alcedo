@@ -308,6 +308,15 @@ impl StoreHandle {
         .await
     }
 
+    /// The ids in `ids` with a live copy in another folder, in one read.
+    pub async fn live_copy_elsewhere_ids(&self, ids: &[MessageId]) -> Result<HashSet<MessageId>> {
+        send_read(&self.read_tx, |resp| ReadRequest::LiveCopyElsewhereIds {
+            ids: ids.to_vec(),
+            resp,
+        })
+        .await
+    }
+
     pub async fn live_sibling_ids(&self, id: MessageId) -> Result<Vec<MessageId>> {
         send_read(&self.read_tx, |resp| ReadRequest::LiveSiblingIds {
             id,
