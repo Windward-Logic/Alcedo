@@ -19,7 +19,7 @@ pub use alcedo_core::attachment_bytes_are_undecoded_base64;
 pub use client::{
     AppendedMail, ImapAuth, ImapClient, ImapConnectOptions, ImapServerCaps, ListedFolder,
     MailboxStatus, SelectedMailbox, format_uid_set_chunks, imap_header_message_id_search,
-    imap_search_before_inclusive,
+    imap_quoted_astring, imap_search_before_inclusive,
 };
 pub use fetch::{
     DisplayFetch, FetchedEnvelope, FullMessageWithDate, fetch_envelope_meta_by_seq,

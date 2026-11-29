@@ -970,7 +970,7 @@ fn search_criteria_with_charset(criteria: &str) -> String {
 /// CR, LF and NUL cannot appear in a quoted string and would end the command
 /// line, letting a crafted `Message-ID` or address inject another command, so
 /// they are dropped. (async-imap's `uid_search` does not validate its input.)
-pub(crate) fn imap_quoted_astring(value: &str) -> String {
+pub fn imap_quoted_astring(value: &str) -> String {
     let mut out = String::from('"');
     for ch in value.chars().filter(|ch| !matches!(ch, '\r' | '\n' | '\0')) {
         if matches!(ch, '\\' | '"') {
