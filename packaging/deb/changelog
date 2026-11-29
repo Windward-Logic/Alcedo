@@ -1,3 +1,10 @@
+alcedo (1.0.16-1) resolute; urgency=medium
+
+  * IMAP moves and deletes make fewer server round trips; copies in other
+    folders are checked in batches.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Sun, 29 Nov 2026 12:00:00 +0000
+
 alcedo (1.0.15-1) resolute; urgency=medium
 
   * Folder context menu (Empty, Delete on or before, Delete Folder, New
