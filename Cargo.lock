@@ -107,7 +107,6 @@ dependencies = [
  "futures",
  "mail-parser",
  "rustls",
- "sha2",
  "socket2",
  "stop-token",
  "tokio",

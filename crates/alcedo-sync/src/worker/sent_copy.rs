@@ -10,6 +10,7 @@ use super::bodies::{
 use super::drafts::{draft_message_id_eq, normalize_draft_message_id};
 use super::mailbox_sync::{
     emit_folder_envelopes, ensure_selected, envelope_fetch_start_seq, fetched_to_envelope,
+    select_fresh,
 };
 use super::moves::sync_destination_folder;
 use super::send::resolve_compose_from;
@@ -161,11 +162,7 @@ async fn find_provider_sent_copy(
     };
     for delay in std::iter::once(Duration::ZERO).chain(PROVIDER_COPY_RETRY_DELAYS) {
         tokio::time::sleep(delay).await;
-        let selected = with_imap_timeout(
-            IMAP_COMMAND_TIMEOUT,
-            state.client_mut().select_mailbox(&sent.imap_name),
-        )
-        .await?;
+        let selected = select_fresh(state, &sent.imap_name).await?;
         if selected.exists == 0 {
             continue;
         }

@@ -23,9 +23,9 @@ use alcedo_html::{
     html_to_snippet, looks_like_escaped_html, looks_like_html, render_outbound, rewrite_cids,
 };
 use alcedo_imap::{
-    FetchedAttachment, IdleNotification, IdleSession, ImapAuth, ImapClient, ImapConnectOptions,
-    MailboxStatus, SelectedMailbox, fetch::FetchedEnvelope, fetch_envelope_meta_by_seq,
-    fetch_server_flags, format_uid_set_chunks, idle::IdleWaitResult, imap_header_message_id_search,
+    FetchedAttachment, FetchedEnvelope, IdleNotification, IdleSession, IdleWaitResult, ImapAuth,
+    ImapClient, ImapConnectOptions, MailboxStatus, SelectedMailbox, fetch_envelope_meta_by_seq,
+    fetch_server_flags, format_uid_set_chunks, imap_header_message_id_search,
     imap_search_before_inclusive, uid_fetch_attachment_flags, uid_fetch_envelope_meta,
     uid_fetch_envelopes, uid_fetch_full_messages, uid_fetch_reply_headers, uid_fetch_rfc822_sizes,
     uid_fetch_routing_headers,
@@ -89,7 +89,8 @@ pub(crate) use self::bodies::{
     needs_attachment_rescan, stored_has_local_body,
 };
 use self::delete::{
-    delete_message, delete_messages, expunge_messages, reconcile_delete_messages, undelete_message,
+    delete_message, delete_messages, expunge_messages, reconcile_delete_messages,
+    reconcile_expunge_messages, undelete_message,
 };
 use self::drafts::{
     delete_imap_draft, draft_message_id_eq, normalize_draft_message_id, save_imap_draft,
@@ -718,12 +719,12 @@ async fn handle_worker_command(
                 .map(|()| None)
         }
         WorkerCommand::ExpungeMessages { ids } => {
-            expunge_messages(state, account, ids, store, events, false)
+            expunge_messages(state, account, ids, store, events)
                 .await
                 .map(|()| None)
         }
         WorkerCommand::ReconcileExpungeMessages { ids } => {
-            expunge_messages(state, account, ids, store, events, true)
+            reconcile_expunge_messages(state, account, ids, store, events)
                 .await
                 .map(|()| None)
         }

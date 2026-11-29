@@ -11,7 +11,7 @@ use super::moves::{
 use super::session::is_recoverable_disconnect;
 use super::*;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum DeletePlan {
     MoveToTrash {
         dest_imap_name: String,
@@ -27,6 +27,112 @@ pub(super) enum PermanentPlan {
         trash_imap_name: String,
         trash_id: FolderId,
     },
+}
+
+/// Per-message failures of a batch delete, reported once as `MessageDeleteFailed`.
+///
+/// A dropped connection is not recorded: it aborts the batch so the queue can
+/// reconnect and retry the whole command.
+#[derive(Default)]
+struct DeleteFailures {
+    errors: Vec<String>,
+    failed: Vec<MessageId>,
+}
+
+impl DeleteFailures {
+    fn record(&mut self, reason: impl ToString, ids: impl IntoIterator<Item = MessageId>) {
+        self.errors.push(reason.to_string());
+        self.failed.extend(ids);
+    }
+
+    /// Record a failed step against `ids`; a disconnect is returned to abort.
+    fn absorb<T>(
+        &mut self,
+        result: Result<T>,
+        ids: impl IntoIterator<Item = MessageId>,
+    ) -> Result<Option<T>> {
+        match result {
+            Ok(value) => Ok(Some(value)),
+            Err(err) if is_recoverable_disconnect(&err) => Err(err),
+            Err(err) => {
+                self.record(err, ids);
+                Ok(None)
+            }
+        }
+    }
+
+    fn report(self, events: &flume::Sender<SyncEvent>) {
+        if !self.failed.is_empty() {
+            let _ = events.send(SyncEvent::MessageDeleteFailed {
+                ids: self.failed,
+                reason: self.errors.join("; "),
+            });
+        }
+    }
+}
+
+fn locator_ids(locators: &[MessageLocator]) -> Vec<MessageId> {
+    locators.iter().map(|locator| locator.id).collect()
+}
+
+type LocatorsByFolder = HashMap<FolderId, Vec<MessageLocator>>;
+
+/// The account's folders and the batch grouped by folder. `None` once every id
+/// has been reported failed because either lookup failed.
+async fn load_delete_batch(
+    account: &Account,
+    ids: &[MessageId],
+    what: &str,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Option<(Vec<Folder>, LocatorsByFolder)> {
+    let loaded = async {
+        let folders = store.list_folders(account.id).await?;
+        let by_folder = locators_by_folder(store, ids, what).await?;
+        Ok::<_, Error>((folders, by_folder))
+    };
+    match loaded.await {
+        Ok(batch) => Some(batch),
+        Err(err) => {
+            let _ = events.send(SyncEvent::MessageDeleteFailed {
+                ids: ids.to_vec(),
+                reason: err.to_string(),
+            });
+            None
+        }
+    }
+}
+
+/// Which of `locators`' UIDs the selected mailbox still has, in one `UID SEARCH`
+/// per 250 UIDs rather than one per message.
+async fn present_uids(
+    state: &mut WorkerImapState,
+    locators: &[MessageLocator],
+) -> Result<HashSet<u32>> {
+    let uids: Vec<u32> = locators.iter().map(|locator| locator.uid).collect();
+    let mut present = HashSet::new();
+    for set in format_uid_set_chunks(&uids, 250) {
+        present.extend(state.client_mut().uid_search(&format!("UID {set}")).await?);
+    }
+    Ok(present)
+}
+
+/// Repaint the folder (the row was hidden optimistically) and report one failed delete.
+async fn report_single_delete_failure(
+    id: MessageId,
+    folder_id: FolderId,
+    err: Error,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Error {
+    if let Err(emit_err) = emit_folder_envelopes(store, folder_id, events).await {
+        warn!(error = %emit_err, "failed to restore folder list after delete");
+    }
+    let _ = events.send(SyncEvent::MessageDeleteFailed {
+        ids: vec![id],
+        reason: err.to_string(),
+    });
+    err
 }
 
 pub(super) fn plan_permanent_delete(
@@ -207,15 +313,9 @@ pub(super) async fn delete_message(
             )
             .await
             {
-                if let Err(emit_err) = emit_folder_envelopes(store, stored.folder_id, events).await
-                {
-                    warn!(error = %emit_err, "failed to restore folder list after delete");
-                }
-                let _ = events.send(SyncEvent::MessageDeleteFailed {
-                    ids: vec![id],
-                    reason: err.to_string(),
-                });
-                return Err(err);
+                return Err(
+                    report_single_delete_failure(id, stored.folder_id, err, store, events).await,
+                );
             }
             ensure_selected(state, &dest_imap_name).await?;
             let dest_uid =
@@ -260,36 +360,21 @@ pub(super) async fn delete_message(
                 if state.client_mut().uid_is_present(stored.uid).await?
                     && let Err(err) = state.client_mut().uid_delete(stored.uid).await
                 {
-                    if let Err(emit_err) =
-                        emit_folder_envelopes(store, stored.folder_id, events).await
-                    {
-                        warn!(
-                            error = %emit_err,
-                            "failed to restore folder list after delete"
-                        );
-                    }
-                    let _ = events.send(SyncEvent::MessageDeleteFailed {
-                        ids: vec![id],
-                        reason: err.to_string(),
-                    });
-                    return Err(err);
+                    return Err(report_single_delete_failure(
+                        id,
+                        stored.folder_id,
+                        err,
+                        store,
+                        events,
+                    )
+                    .await);
                 }
-                store.mark_deleted(id).await?;
-            } else {
-                if let Err(err) = state.client_mut().uid_delete(stored.uid).await {
-                    if let Err(emit_err) =
-                        emit_folder_envelopes(store, stored.folder_id, events).await
-                    {
-                        warn!(error = %emit_err, "failed to restore folder list after delete");
-                    }
-                    let _ = events.send(SyncEvent::MessageDeleteFailed {
-                        ids: vec![id],
-                        reason: err.to_string(),
-                    });
-                    return Err(err);
-                }
-                store.mark_deleted(id).await?;
+            } else if let Err(err) = state.client_mut().uid_delete(stored.uid).await {
+                return Err(
+                    report_single_delete_failure(id, stored.folder_id, err, store, events).await,
+                );
             }
+            store.mark_deleted(id).await?;
         }
     }
 
@@ -307,56 +392,25 @@ pub(super) async fn delete_draft_messages_batch(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    ensure_selected(state, &folder.imap_name).await?;
-    let mut all_uids: Vec<u32> = Vec::new();
-    let mut headerless: Vec<MessageLocator> = Vec::new();
-
-    for locator in &messages {
-        let hdr = locator.message_id_hdr.as_deref().unwrap_or_default().trim();
-        if !hdr.is_empty() {
-            let criteria = imap_header_message_id_search(hdr);
-            match state.client_mut().uid_search(&criteria).await {
-                Ok(found) if !found.is_empty() => all_uids.extend(found),
-                Ok(_) => headerless.push(locator.clone()),
-                Err(err) => return Err(err),
-            }
-        } else {
-            headerless.push(locator.clone());
-        }
-    }
-
-    for locator in headerless {
-        if state.client_mut().uid_is_present(locator.uid).await? {
-            all_uids.push(locator.uid);
-        } else {
-            store.mark_deleted(locator.id).await?;
-            let _ = events.send(SyncEvent::EnvelopeRemoved { id: locator.id });
-        }
-    }
-
-    if all_uids.is_empty() {
-        persist_folder_unread(account, folder.id, store, events).await?;
-        emit_unread_counts(store, events).await?;
-        return Ok(());
-    }
-
-    all_uids.sort_unstable();
-    all_uids.dedup();
-    let chunk_sets = format_uid_set_chunks(&all_uids, 250);
+    let (all_uids, _gone) =
+        collect_draft_expunge_uids(state, folder, &messages, store, events).await?;
     let mut errors = Vec::new();
-    for (chunk_set, chunk_uids) in chunk_sets.iter().zip(all_uids.chunks(250)) {
+    for (chunk_set, chunk_uids) in format_uid_set_chunks(&all_uids, 250)
+        .iter()
+        .zip(all_uids.chunks(250))
+    {
         if let Err(err) = state.client_mut().uid_delete_set(chunk_set).await {
             let _ = mark_gone_chunk_uids(state, chunk_set, chunk_uids, folder.id, store).await;
             errors.push(err.to_string());
         }
     }
-
-    store
-        .mark_deleted_by_uids(folder.id, all_uids.clone())
-        .await?;
-    let rows = store.messages_by_uids(folder.id, &all_uids).await?;
-    for (id, _, _) in rows {
-        let _ = events.send(SyncEvent::EnvelopeRemoved { id });
+    if !all_uids.is_empty() {
+        store
+            .mark_deleted_by_uids(folder.id, all_uids.clone())
+            .await?;
+        for (id, _, _) in store.messages_by_uids(folder.id, &all_uids).await? {
+            let _ = events.send(SyncEvent::EnvelopeRemoved { id });
+        }
     }
     persist_folder_unread(account, folder.id, store, events).await?;
     emit_unread_counts(store, events).await?;
@@ -376,142 +430,67 @@ pub(super) async fn delete_messages(
     if ids.is_empty() {
         return Ok(());
     }
-
-    let folders = match store.list_folders(account.id).await {
-        Ok(folders) => folders,
-        Err(err) => {
-            let _ = events.send(SyncEvent::MessageDeleteFailed {
-                ids,
-                reason: err.to_string(),
-            });
-            return Ok(());
-        }
+    let Some((folders, by_folder)) =
+        load_delete_batch(account, &ids, "delete messages", store, events).await
+    else {
+        return Ok(());
     };
-    let mut errors: Vec<String> = Vec::new();
-    let mut failed: Vec<MessageId> = Vec::new();
-    let by_folder = match locators_by_folder(store, &ids, "delete messages").await {
-        Ok(map) => map,
-        Err(err) => {
-            errors.push(err.to_string());
-            failed.extend(ids.iter().copied());
-            HashMap::new()
-        }
-    };
+    let trash_plan = folders
+        .iter()
+        .find(|f| f.selectable && matches!(f.special, SpecialUse::Trash))
+        .map(|f| DeletePlan::MoveToTrash {
+            dest_imap_name: f.imap_name.clone(),
+            trash_id: f.id,
+        })
+        .unwrap_or(DeletePlan::RemoveFromMailbox);
+    let mut failures = DeleteFailures::default();
 
     for (folder_id, locators) in by_folder {
-        let folder = match folders.iter().find(|f| f.id == folder_id) {
-            Some(folder) => folder,
-            None => {
-                errors.push("folder not found for message".to_string());
-                failed.extend(locators.iter().map(|locator| locator.id));
-                continue;
-            }
+        let Some(folder) = folders.iter().find(|f| f.id == folder_id) else {
+            failures.record("folder not found for message", locator_ids(&locators));
+            continue;
         };
+        if matches!(folder.special, SpecialUse::Drafts) {
+            let ids = locator_ids(&locators);
+            let result =
+                delete_draft_messages_batch(state, account, folder, locators, store, events).await;
+            failures.absorb(result, ids)?;
+            continue;
+        }
 
-        let mut move_to_trash_uids: Vec<u32> = Vec::new();
-        let mut move_to_trash_ids: Vec<MessageId> = Vec::new();
-        let mut expunge_uids: Vec<u32> = Vec::new();
-        let mut expunge_ids: Vec<MessageId> = Vec::new();
-        let mut draft_messages: Vec<MessageLocator> = Vec::new();
-
-        for locator in locators {
-            if matches!(folder.special, SpecialUse::Drafts) {
-                draft_messages.push(locator);
-                continue;
-            }
+        let mut to_trash: Vec<&MessageLocator> = Vec::new();
+        let mut to_expunge: Vec<&MessageLocator> = Vec::new();
+        for locator in &locators {
             let has_other_copy = match store.has_live_copy_elsewhere(locator.id).await {
                 Ok(value) => value,
                 Err(err) => {
-                    errors.push(err.to_string());
-                    failed.push(locator.id);
+                    failures.record(err, [locator.id]);
                     continue;
                 }
             };
             match plan_message_delete(&folders, folder, has_other_copy) {
-                DeletePlan::MoveToTrash { .. } => {
-                    move_to_trash_uids.push(locator.uid);
-                    move_to_trash_ids.push(locator.id);
-                }
-                DeletePlan::RemoveFromMailbox => {
-                    expunge_uids.push(locator.uid);
-                    expunge_ids.push(locator.id);
-                }
+                DeletePlan::MoveToTrash { .. } => to_trash.push(locator),
+                DeletePlan::RemoveFromMailbox => to_expunge.push(locator),
             }
         }
 
-        if !draft_messages.is_empty() {
-            let draft_ids: Vec<MessageId> =
-                draft_messages.iter().map(|locator| locator.id).collect();
-            if let Err(err) =
-                delete_draft_messages_batch(state, account, folder, draft_messages, store, events)
-                    .await
-            {
-                if is_recoverable_disconnect(&err) {
-                    return Err(err);
-                }
-                errors.push(err.to_string());
-                failed.extend(draft_ids);
+        let groups = [
+            (to_trash, trash_plan.clone()),
+            (to_expunge, DeletePlan::RemoveFromMailbox),
+        ];
+        for (group, plan) in groups {
+            if group.is_empty() {
+                continue;
             }
-        }
-
-        if !move_to_trash_uids.is_empty() {
-            let delete_plan = folders
-                .iter()
-                .find(|f| f.selectable && matches!(f.special, SpecialUse::Trash))
-                .map(|f| DeletePlan::MoveToTrash {
-                    dest_imap_name: f.imap_name.clone(),
-                    trash_id: f.id,
-                })
-                .unwrap_or(DeletePlan::RemoveFromMailbox);
-            if let Err(err) = apply_folder_uid_deletes_with_plan(
-                state,
-                account,
-                folder,
-                folder_id,
-                move_to_trash_uids,
-                delete_plan,
-                &folders,
-                store,
-                events,
+            let uids = group.iter().map(|locator| locator.uid).collect();
+            let result = apply_folder_uid_deletes_with_plan(
+                state, account, folder, folder_id, uids, plan, &folders, store, events,
             )
-            .await
-            {
-                if is_recoverable_disconnect(&err) {
-                    return Err(err);
-                }
-                errors.push(err.to_string());
-                failed.extend(move_to_trash_ids);
-            }
-        }
-
-        if !expunge_uids.is_empty()
-            && let Err(err) = apply_folder_uid_deletes_with_plan(
-                state,
-                account,
-                folder,
-                folder_id,
-                expunge_uids,
-                DeletePlan::RemoveFromMailbox,
-                &folders,
-                store,
-                events,
-            )
-            .await
-        {
-            if is_recoverable_disconnect(&err) {
-                return Err(err);
-            }
-            errors.push(err.to_string());
-            failed.extend(expunge_ids);
+            .await;
+            failures.absorb(result, group.iter().map(|locator| locator.id))?;
         }
     }
-
-    if !failed.is_empty() {
-        let _ = events.send(SyncEvent::MessageDeleteFailed {
-            ids: failed,
-            reason: errors.join("; "),
-        });
-    }
+    failures.report(events);
     Ok(())
 }
 
@@ -530,6 +509,9 @@ pub(super) async fn mark_permanent_deleted_with_siblings(
     Ok(())
 }
 
+/// Every server copy of these drafts: all UIDs carrying each draft's Message-ID,
+/// else its own UID while the server still has it. A draft with neither is
+/// already gone; its row is hidden and its id returned as gone.
 pub(super) async fn collect_draft_expunge_uids(
     state: &mut WorkerImapState,
     folder: &Folder,
@@ -540,24 +522,24 @@ pub(super) async fn collect_draft_expunge_uids(
     ensure_selected(state, &folder.imap_name).await?;
     let mut all_uids: Vec<u32> = Vec::new();
     let mut headerless: Vec<MessageLocator> = Vec::new();
-    let mut gone_ids: Vec<MessageId> = Vec::new();
-
     for locator in messages {
         let hdr = locator.message_id_hdr.as_deref().unwrap_or_default().trim();
-        if !hdr.is_empty() {
-            let criteria = imap_header_message_id_search(hdr);
-            match state.client_mut().uid_search(&criteria).await {
-                Ok(found) if !found.is_empty() => all_uids.extend(found),
-                Ok(_) => headerless.push(locator.clone()),
-                Err(err) => return Err(err),
-            }
+        let found = if hdr.is_empty() {
+            Vec::new()
         } else {
+            let criteria = imap_header_message_id_search(hdr);
+            state.client_mut().uid_search(&criteria).await?
+        };
+        if found.is_empty() {
             headerless.push(locator.clone());
         }
+        all_uids.extend(found);
     }
 
+    let present = present_uids(state, &headerless).await?;
+    let mut gone_ids: Vec<MessageId> = Vec::new();
     for locator in headerless {
-        if state.client_mut().uid_is_present(locator.uid).await? {
+        if present.contains(&locator.uid) {
             all_uids.push(locator.uid);
         } else {
             store.mark_deleted(locator.id).await?;
@@ -565,7 +547,6 @@ pub(super) async fn collect_draft_expunge_uids(
             gone_ids.push(locator.id);
         }
     }
-
     all_uids.sort_unstable();
     all_uids.dedup();
     Ok((all_uids, gone_ids))
@@ -862,201 +843,142 @@ pub(super) async fn expunge_messages(
     ids: Vec<MessageId>,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
-    reconcile: bool,
 ) -> Result<()> {
     if ids.is_empty() {
         return Ok(());
     }
-
-    let folders = match store.list_folders(account.id).await {
-        Ok(folders) => folders,
-        Err(err) => {
-            let _ = events.send(SyncEvent::MessageDeleteFailed {
-                ids,
-                reason: err.to_string(),
-            });
-            return Ok(());
-        }
+    let Some((folders, by_folder)) =
+        load_delete_batch(account, &ids, "expunge messages", store, events).await
+    else {
+        return Ok(());
     };
-    let mut errors: Vec<String> = Vec::new();
-    let mut failed: Vec<MessageId> = Vec::new();
-    let by_folder = match locators_by_folder(store, &ids, "expunge messages").await {
-        Ok(map) => map,
-        Err(err) => {
-            errors.push(err.to_string());
-            failed.extend(ids.iter().copied());
-            HashMap::new()
-        }
-    };
+    let mut failures = DeleteFailures::default();
 
     for (folder_id, locators) in by_folder {
-        let folder = match folders.iter().find(|f| f.id == folder_id) {
-            Some(folder) => folder,
-            None => {
-                errors.push("folder not found for message".to_string());
-                failed.extend(locators.iter().map(|locator| locator.id));
-                continue;
-            }
-        };
-        let permanent_plan = plan_permanent_delete(account, &folders, folder);
-
-        if reconcile {
-            for locator in locators {
-                let locator_id = locator.id;
-                let plan = permanent_plan.clone();
-                if let Err(err) = ensure_selected(state, &folder.imap_name).await {
-                    if is_recoverable_disconnect(&err) {
-                        return Err(err);
-                    }
-                    errors.push(err.to_string());
-                    failed.push(locator_id);
-                    continue;
-                }
-                match state.client_mut().uid_is_present(locator.uid).await {
-                    Ok(false) => {
-                        if let Err(err) = finish_reconcile_permanent_gone(
-                            state, account, locator.id, &locator, folder, plan, store, events,
-                        )
-                        .await
-                        {
-                            if is_recoverable_disconnect(&err) {
-                                return Err(err);
-                            }
-                            errors.push(err.to_string());
-                            failed.push(locator_id);
-                        }
-                    }
-                    Ok(true) => {
-                        if let Err(err) = expunge_one_locator(
-                            state, account, folder, folder_id, locator, plan, &folders, store,
-                            events,
-                        )
-                        .await
-                        {
-                            if is_recoverable_disconnect(&err) {
-                                return Err(err);
-                            }
-                            errors.push(err.to_string());
-                            failed.push(locator_id);
-                        }
-                    }
-                    Err(err) => {
-                        if is_recoverable_disconnect(&err) {
-                            return Err(err);
-                        }
-                        errors.push(err.to_string());
-                        failed.push(locator_id);
-                    }
-                }
-            }
+        let Some(folder) = folders.iter().find(|f| f.id == folder_id) else {
+            failures.record("folder not found for message", locator_ids(&locators));
             continue;
-        }
-
-        match permanent_plan {
+        };
+        let drafts = matches!(folder.special, SpecialUse::Drafts);
+        let ids = locator_ids(&locators);
+        match plan_permanent_delete(account, &folders, folder) {
+            PermanentPlan::ExpungeHere if drafts => {
+                let result =
+                    delete_draft_messages_batch(state, account, folder, locators, store, events)
+                        .await;
+                failures.absorb(result, ids)?;
+            }
             PermanentPlan::ExpungeHere => {
-                if matches!(folder.special, SpecialUse::Drafts) {
-                    let draft_ids: Vec<MessageId> =
-                        locators.iter().map(|locator| locator.id).collect();
-                    if let Err(err) =
-                        delete_draft_messages_batch(state, account, folder, locators, store, events)
-                            .await
-                    {
-                        if is_recoverable_disconnect(&err) {
-                            return Err(err);
-                        }
-                        errors.push(err.to_string());
-                        failed.extend(draft_ids);
-                    }
-                } else {
-                    let expunge_uids: Vec<u32> =
-                        locators.iter().map(|locator| locator.uid).collect();
-                    let expunge_ids: Vec<MessageId> =
-                        locators.iter().map(|locator| locator.id).collect();
-                    if let Err(err) = apply_folder_uid_deletes_with_plan(
-                        state,
-                        account,
-                        folder,
-                        folder_id,
-                        expunge_uids,
-                        DeletePlan::RemoveFromMailbox,
-                        &folders,
-                        store,
-                        events,
-                    )
-                    .await
-                    {
-                        if is_recoverable_disconnect(&err) {
-                            return Err(err);
-                        }
-                        errors.push(err.to_string());
-                        failed.extend(expunge_ids);
-                    }
-                }
+                let uids = locators.iter().map(|locator| locator.uid).collect();
+                let plan = DeletePlan::RemoveFromMailbox;
+                let result = apply_folder_uid_deletes_with_plan(
+                    state, account, folder, folder_id, uids, plan, &folders, store, events,
+                )
+                .await;
+                failures.absorb(result, ids)?;
             }
             PermanentPlan::PurgeViaTrash {
                 trash_imap_name,
                 trash_id,
             } => {
-                let (move_uids, gone_ids) = if matches!(folder.special, SpecialUse::Drafts) {
-                    match collect_draft_expunge_uids(state, folder, &locators, store, events).await
-                    {
-                        Ok(pair) => pair,
-                        Err(err) => {
-                            if is_recoverable_disconnect(&err) {
-                                return Err(err);
-                            }
-                            errors.push(err.to_string());
-                            failed.extend(locators.iter().map(|locator| locator.id));
-                            continue;
-                        }
-                    }
+                let collected = if drafts {
+                    collect_draft_expunge_uids(state, folder, &locators, store, events).await
                 } else {
-                    (
+                    Ok((
                         locators.iter().map(|locator| locator.uid).collect(),
                         Vec::new(),
-                    )
+                    ))
                 };
-                let gone_set: HashSet<MessageId> = gone_ids.into_iter().collect();
-                let active_locators: Vec<MessageLocator> = locators
-                    .iter()
-                    .filter(|locator| !gone_set.contains(&locator.id))
-                    .cloned()
+                let Some((move_uids, gone_ids)) = failures.absorb(collected, ids.clone())? else {
+                    continue;
+                };
+                let gone: HashSet<MessageId> = gone_ids.into_iter().collect();
+                let active: Vec<MessageLocator> = locators
+                    .into_iter()
+                    .filter(|locator| !gone.contains(&locator.id))
                     .collect();
-                if active_locators.is_empty() {
+                if active.is_empty() {
                     persist_folder_unread(account, folder_id, store, events).await?;
                     emit_unread_counts(store, events).await?;
                     continue;
                 }
-                if let Err(err) = purge_messages_via_trash(
+                let result = purge_messages_via_trash(
                     state,
                     account,
                     folder,
                     folder_id,
-                    &active_locators,
+                    &active,
                     move_uids,
                     &trash_imap_name,
                     trash_id,
                     store,
                     events,
                 )
-                .await
-                {
-                    if is_recoverable_disconnect(&err) {
-                        return Err(err);
-                    }
-                    errors.push(err.to_string());
-                    failed.extend(locators.iter().map(|locator| locator.id));
-                }
+                .await;
+                failures.absorb(result, ids)?;
             }
         }
     }
+    failures.report(events);
+    Ok(())
+}
 
-    if !failed.is_empty() {
-        let _ = events.send(SyncEvent::MessageDeleteFailed {
-            ids: failed,
-            reason: errors.join("; "),
-        });
+/// Permanent delete that first checks each message is still on the server:
+/// a message already gone is only finished locally.
+pub(super) async fn reconcile_expunge_messages(
+    state: &mut WorkerImapState,
+    account: &Account,
+    ids: Vec<MessageId>,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Result<()> {
+    if ids.is_empty() {
+        return Ok(());
     }
+    let Some((folders, by_folder)) =
+        load_delete_batch(account, &ids, "expunge messages", store, events).await
+    else {
+        return Ok(());
+    };
+    let mut failures = DeleteFailures::default();
+
+    for (folder_id, locators) in by_folder {
+        let Some(folder) = folders.iter().find(|f| f.id == folder_id) else {
+            failures.record("folder not found for message", locator_ids(&locators));
+            continue;
+        };
+        let permanent_plan = plan_permanent_delete(account, &folders, folder);
+        let ids = locator_ids(&locators);
+        let selected = ensure_selected(state, &folder.imap_name).await;
+        if failures.absorb(selected, ids.clone())?.is_none() {
+            continue;
+        }
+        let Some(present) = failures.absorb(present_uids(state, &locators).await, ids)? else {
+            continue;
+        };
+        for locator in locators {
+            let id = locator.id;
+            let plan = permanent_plan.clone();
+            // The previous message's finish may have selected Trash.
+            let result = match ensure_selected(state, &folder.imap_name).await {
+                Err(err) => Err(err),
+                Ok(()) if present.contains(&locator.uid) => {
+                    expunge_one_locator(
+                        state, account, folder, folder_id, locator, plan, &folders, store, events,
+                    )
+                    .await
+                }
+                Ok(()) => {
+                    finish_reconcile_permanent_gone(
+                        state, account, id, &locator, folder, plan, store, events,
+                    )
+                    .await
+                }
+            };
+            failures.absorb(result, [id])?;
+        }
+    }
+    failures.report(events);
     Ok(())
 }
 
@@ -1142,43 +1064,38 @@ pub(super) async fn reconcile_delete_messages(
     if ids.is_empty() {
         return Ok(());
     }
-
-    let folders = match store.list_folders(account.id).await {
-        Ok(folders) => folders,
-        Err(err) => {
-            let _ = events.send(SyncEvent::MessageDeleteFailed {
-                ids,
-                reason: err.to_string(),
-            });
-            return Ok(());
-        }
+    let Some((folders, by_folder)) =
+        load_delete_batch(account, &ids, "reconcile delete messages", store, events).await
+    else {
+        return Ok(());
     };
-
-    let by_folder = match locators_by_folder(store, &ids, "reconcile delete messages").await {
-        Ok(map) => map,
-        Err(err) => {
-            let _ = events.send(SyncEvent::MessageDeleteFailed {
-                ids,
-                reason: err.to_string(),
-            });
-            return Ok(());
-        }
-    };
-
+    let located: HashSet<MessageId> = by_folder.values().flat_map(|l| locator_ids(l)).collect();
     let mut confirmed: HashSet<MessageId> = HashSet::new();
-    let mut failed: Vec<MessageId> = Vec::new();
-    let mut errors: Vec<String> = Vec::new();
-    let located: HashSet<MessageId> = by_folder
-        .values()
-        .flat_map(|locators| locators.iter().map(|locator| locator.id))
-        .collect();
+    let mut failures = DeleteFailures::default();
+    // On a disconnect, report what is still unconfirmed before the queue retries.
+    let abort = |err: Error, confirmed: &HashSet<MessageId>| {
+        let _ = events.send(SyncEvent::MessageDeleteFailed {
+            ids: reconcile_unconfirmed_ids(&ids, &located, confirmed),
+            reason: err.to_string(),
+        });
+        err
+    };
 
     for (folder_id, locators) in by_folder {
-        let folder = match folders.iter().find(|f| f.id == folder_id) {
-            Some(folder) => folder,
-            None => {
-                errors.push("folder not found for message".to_string());
-                failed.extend(locators.iter().map(|locator| locator.id));
+        let Some(folder) = folders.iter().find(|f| f.id == folder_id) else {
+            failures.record("folder not found for message", locator_ids(&locators));
+            continue;
+        };
+        // No SEARCH after a failed SELECT: it would hit the wrong mailbox or a dead link.
+        let selected_present = async {
+            ensure_selected(state, &folder.imap_name).await?;
+            present_uids(state, &locators).await
+        };
+        let present = match selected_present.await {
+            Ok(present) => present,
+            Err(err) if is_recoverable_disconnect(&err) => return Err(abort(err, &confirmed)),
+            Err(err) => {
+                failures.record(err, locator_ids(&locators));
                 continue;
             }
         };
@@ -1187,112 +1104,70 @@ pub(super) async fn reconcile_delete_messages(
             let delete_plan = if matches!(folder.special, SpecialUse::Drafts) {
                 DeletePlan::RemoveFromMailbox
             } else {
-                let has_other_copy = match store.has_live_copy_elsewhere(locator.id).await {
-                    Ok(value) => value,
+                match store.has_live_copy_elsewhere(locator.id).await {
+                    Ok(has_other_copy) => plan_message_delete(&folders, folder, has_other_copy),
                     Err(err) => {
-                        errors.push(err.to_string());
-                        failed.push(locator.id);
+                        failures.record(err, [locator.id]);
                         continue;
                     }
-                };
-                plan_message_delete(&folders, folder, has_other_copy)
+                }
             };
-
+            // The previous message's finish may have selected Trash.
             if let Err(err) = ensure_selected(state, &folder.imap_name).await {
                 if is_recoverable_disconnect(&err) {
-                    let pending = reconcile_unconfirmed_ids(&ids, &located, &confirmed);
-                    let _ = events.send(SyncEvent::MessageDeleteFailed {
-                        ids: pending,
-                        reason: err.to_string(),
-                    });
-                    return Err(err);
+                    return Err(abort(err, &confirmed));
                 }
-                errors.push(err.to_string());
-                failed.push(locator.id);
+                failures.record(err, [locator.id]);
                 continue;
             }
-
-            match state.client_mut().uid_is_present(locator.uid).await {
-                Ok(false) => match finish_source_already_gone(
+            let id = locator.id;
+            if !present.contains(&locator.uid) {
+                // Already gone from the server: only the local follow-up is left,
+                // so even a disconnect here is recorded rather than retried.
+                let result = finish_source_already_gone(
                     state,
                     account,
-                    locator.id,
+                    id,
                     &locator,
                     folder,
                     delete_plan,
                     store,
                     events,
                 )
-                .await
-                {
+                .await;
+                match result {
                     Ok(()) => {
-                        confirmed.insert(locator.id);
+                        confirmed.insert(id);
                     }
-                    Err(err) => {
-                        errors.push(err.to_string());
-                        failed.push(locator.id);
-                    }
-                },
-                Ok(true) => {
-                    let apply_plan = match delete_plan {
-                        DeletePlan::MoveToTrash {
-                            dest_imap_name,
-                            trash_id,
-                        } => DeletePlan::MoveToTrash {
-                            dest_imap_name,
-                            trash_id,
-                        },
-                        DeletePlan::RemoveFromMailbox => DeletePlan::RemoveFromMailbox,
-                    };
-                    if let Err(err) = apply_folder_uid_deletes_with_plan(
-                        state,
-                        account,
-                        folder,
-                        folder_id,
-                        vec![locator.uid],
-                        apply_plan,
-                        &folders,
-                        store,
-                        events,
-                    )
-                    .await
-                    {
-                        if is_recoverable_disconnect(&err) {
-                            let pending = reconcile_unconfirmed_ids(&ids, &located, &confirmed);
-                            let _ = events.send(SyncEvent::MessageDeleteFailed {
-                                ids: pending,
-                                reason: err.to_string(),
-                            });
-                            return Err(err);
-                        }
-                        errors.push(err.to_string());
-                        failed.push(locator.id);
-                    } else {
-                        confirmed.insert(locator.id);
-                    }
+                    Err(err) => failures.record(err, [id]),
                 }
-                Err(err) => {
-                    if is_recoverable_disconnect(&err) {
-                        let pending = reconcile_unconfirmed_ids(&ids, &located, &confirmed);
-                        let _ = events.send(SyncEvent::MessageDeleteFailed {
-                            ids: pending,
-                            reason: err.to_string(),
-                        });
-                        return Err(err);
-                    }
-                    errors.push(err.to_string());
-                    failed.push(locator.id);
+                continue;
+            }
+            let uids = vec![locator.uid];
+            let result = apply_folder_uid_deletes_with_plan(
+                state,
+                account,
+                folder,
+                folder_id,
+                uids,
+                delete_plan,
+                &folders,
+                store,
+                events,
+            )
+            .await;
+            match result {
+                Ok(_) => {
+                    confirmed.insert(id);
                 }
+                Err(err) if is_recoverable_disconnect(&err) => {
+                    return Err(abort(err, &confirmed));
+                }
+                Err(err) => failures.record(err, [locator.id]),
             }
         }
     }
-
-    if !failed.is_empty() {
-        let _ = events.send(SyncEvent::MessageDeleteFailed {
-            ids: failed,
-            reason: errors.join("; "),
-        });
-    }
+    failures.report(events);
     Ok(())
 }
 
@@ -1536,6 +1411,46 @@ mod tests {
     use crate::worker::test_support::{account_with_imap_host, folder_named};
     use alcedo_core::{FolderId, MessageId, SpecialUse};
     use std::collections::{HashMap, HashSet};
+
+    fn ids(n: usize) -> Vec<MessageId> {
+        (1..=n as i64).map(MessageId).collect()
+    }
+
+    #[test]
+    fn delete_failures_record_errors_and_abort_on_disconnect() {
+        let ids = ids(3);
+        let mut failures = DeleteFailures::default();
+        let quota = Err::<(), _>(Error::Imap("NO quota exceeded".into()));
+        assert!(matches!(failures.absorb(quota, [ids[0]]), Ok(None)));
+        assert!(matches!(failures.absorb(Ok(7), [ids[1]]), Ok(Some(7))));
+        let reset = Err::<(), _>(Error::Network("connection reset by peer".into()));
+        assert!(failures.absorb(reset, [ids[2]]).is_err());
+        assert_eq!(failures.failed, vec![ids[0]]);
+        assert_eq!(failures.errors.len(), 1);
+    }
+
+    #[test]
+    fn delete_failures_report_once_with_every_failed_id() {
+        let ids = ids(2);
+        let (tx, rx) = flume::unbounded();
+        let mut failures = DeleteFailures::default();
+        failures.record("folder not found for message", [ids[0]]);
+        failures.record("NO busy", [ids[1]]);
+        failures.report(&tx);
+        match rx.try_recv() {
+            Ok(SyncEvent::MessageDeleteFailed {
+                ids: failed,
+                reason,
+            }) => {
+                assert_eq!(failed, ids);
+                assert_eq!(reason, "folder not found for message; NO busy");
+            }
+            other => panic!("expected MessageDeleteFailed, got {other:?}"),
+        }
+        assert!(rx.try_recv().is_err());
+        DeleteFailures::default().report(&tx);
+        assert!(rx.try_recv().is_err(), "nothing failed, nothing reported");
+    }
 
     #[test]
     fn reconcile_unconfirmed_ids_skips_missing_locators_and_confirmed() {

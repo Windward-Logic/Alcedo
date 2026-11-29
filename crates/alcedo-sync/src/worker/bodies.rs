@@ -133,6 +133,56 @@ pub(super) fn attachments_pending_after_display(
     attachments_empty && (files_pending || (deferred_rest && stored.has_attachments))
 }
 
+/// What a display fetch left on the server for the remainder to download.
+#[derive(Clone, Copy)]
+struct DisplayPending {
+    deferred_rest: bool,
+    files_pending: bool,
+}
+
+/// A body just decoded by an open. It can differ from the stored copy
+/// (decrypted text, rewritten `cid:` links) or not be stored at all.
+struct DecodedBody<'a> {
+    text: &'a str,
+    html: &'a str,
+    list_unsubscribe: &'a Option<ListUnsubscribe>,
+    pgp: PgpStatus,
+}
+
+/// `BodyReady` for a freshly decoded body; attachments and threading come from
+/// the reloaded row, which already holds the attachments saved by this open.
+async fn emit_decoded_body(
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+    stored: &alcedo_store::StoredMessage,
+    body: DecodedBody<'_>,
+    pending: DisplayPending,
+) {
+    let cids = cid_inlines_for(store, stored).await;
+    let attachments = file_attachments_for(stored);
+    let attachments_pending = attachments_pending_after_display(
+        pending.deferred_rest,
+        pending.files_pending,
+        stored,
+        attachments.is_empty(),
+    );
+    let _ = events.send(SyncEvent::BodyReady {
+        id: stored.id,
+        html: body.html.to_string(),
+        text: body.text.to_string(),
+        cids,
+        attachments,
+        allow_remote_images: stored.allow_remote_images,
+        list_unsubscribe: body.list_unsubscribe.clone(),
+        message_id_hdr: stored.message_id_hdr.clone(),
+        in_reply_to: stored.in_reply_to.clone(),
+        references_hdr: stored.references_hdr.clone(),
+        pgp: body.pgp,
+        attachments_pending,
+        attachments_failed: false,
+    });
+}
+
 pub(super) async fn emit_body_ready(
     store: &StoreHandle,
     stored: &alcedo_store::StoredMessage,
@@ -339,9 +389,11 @@ pub(super) async fn open_message(
             "attachment parts incomplete after display fetch; refetching by section"
         );
     }
-    let display_deferred_rest = display.deferred_rest || display_has_incomplete;
-    let display_files_pending = display.files_pending || display_has_incomplete;
-    let deferred = display_deferred_rest && schedule_remainder;
+    let display_pending = DisplayPending {
+        deferred_rest: display.deferred_rest || display_has_incomplete,
+        files_pending: display.files_pending || display_has_incomplete,
+    };
+    let deferred = display_pending.deferred_rest && schedule_remainder;
     let full = display.message;
     let from_email = stored
         .from
@@ -366,7 +418,7 @@ pub(super) async fn open_message(
     )
     .await?;
 
-    if display_files_pending {
+    if display_pending.files_pending {
         store.set_has_attachments_true(id).await?;
     }
     crate::pgp::maybe_emit_autocrypt_offer(account.id, id, &full.raw, store, events).await;
@@ -404,29 +456,13 @@ pub(super) async fn open_message(
             .await?
             .ok_or_else(|| Error::Store("message not found after attachments".to_string()))?;
         if emit_body {
-            let cids = cid_inlines_for(store, &stored_after_save).await;
-            let attachments = file_attachments_for(&stored_after_save);
-            let attachments_pending = attachments_pending_after_display(
-                display_deferred_rest,
-                display_files_pending,
-                &stored_after_save,
-                attachments.is_empty(),
-            );
-            let _ = events.send(SyncEvent::BodyReady {
-                id,
-                html: html.clone(),
-                text: text.clone(),
-                cids,
-                attachments,
-                allow_remote_images: stored_after_save.allow_remote_images,
-                list_unsubscribe: full.list_unsubscribe.clone(),
-                message_id_hdr: stored_after_save.message_id_hdr.clone(),
-                in_reply_to: stored_after_save.in_reply_to.clone(),
-                references_hdr: stored_after_save.references_hdr.clone(),
+            let body = DecodedBody {
+                text: &text,
+                html: &html,
+                list_unsubscribe: &full.list_unsubscribe,
                 pgp: pgp_status.clone(),
-                attachments_pending,
-                attachments_failed: false,
-            });
+            };
+            emit_decoded_body(store, events, &stored_after_save, body, display_pending).await;
         }
         let mut envelope = fetched_to_envelope_from_stored(&stored_after_save, account);
         if let Some(snippet) = snippet_override {
@@ -474,29 +510,13 @@ pub(super) async fn open_message(
         .await?
         .ok_or_else(|| Error::Store("message not found after attachments".to_string()))?;
     if emit_body {
-        let cids = cid_inlines_for(store, &stored_after_save).await;
-        let attachments = file_attachments_for(&stored_after_save);
-        let attachments_pending = attachments_pending_after_display(
-            display_deferred_rest,
-            display_files_pending,
-            &stored_after_save,
-            attachments.is_empty(),
-        );
-        let _ = events.send(SyncEvent::BodyReady {
-            id,
-            html: html.clone(),
-            text: text.clone(),
-            cids,
-            attachments,
-            allow_remote_images: stored_after_save.allow_remote_images,
-            list_unsubscribe: full.list_unsubscribe.clone(),
-            message_id_hdr: stored_after_save.message_id_hdr.clone(),
-            in_reply_to: stored_after_save.in_reply_to.clone(),
-            references_hdr: stored_after_save.references_hdr.clone(),
-            pgp: Default::default(),
-            attachments_pending,
-            attachments_failed: false,
-        });
+        let body = DecodedBody {
+            text: &text,
+            html: &html,
+            list_unsubscribe: &full.list_unsubscribe,
+            pgp: PgpStatus::default(),
+        };
+        emit_decoded_body(store, events, &stored_after_save, body, display_pending).await;
     }
     let mut envelope = fetched_to_envelope_from_stored(&stored_after_save, account);
     if !text.is_empty() {
