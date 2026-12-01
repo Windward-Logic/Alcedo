@@ -17,7 +17,10 @@ pub use compose::{
     render_outbound, sanitize_compose_html, styled_runs_to_html, wrap_html_document,
 };
 pub use dark_mode::adapt_html_for_dark_mode;
-pub use otp::{VerificationCode, extract_verification_code, format_code_display};
+pub use otp::{
+    MailText, VerificationCode, VerificationCodeDetector, VerificationCodeDetectors,
+    default_detectors, extract_verification_code, format_code_display,
+};
 pub use pixel::inject_tracking_pixel;
 pub use plaintext::{autolink_html_fragment, plaintext_to_fragment};
 pub use sanitize::{
