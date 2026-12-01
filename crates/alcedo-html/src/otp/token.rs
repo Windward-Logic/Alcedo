@@ -20,12 +20,13 @@ const MAX_GROUPS: usize = 4;
 /// Read a code that starts at byte `pos` of `haystack`.
 ///
 /// Accepted shapes:
-/// - 4–8 digits, alone or in equal groups split by `-` or a space. The code
-///   is the digits only, so `123-456` copies as `123456`.
+/// - 4–8 digits, alone or in equal groups split by `-` or a space.
 /// - 6–12 letters and digits, with an optional leading `+` (UnitedHealth).
 /// - Equal groups of letters and digits split by `-`, 6–12 characters in all.
-///   The code keeps the hyphens as printed (`7GX-4YG`). Groups of capitals
-///   only (`ABC-DEF`) are accepted too.
+///   Groups of capitals only (`ABC-DEF`) are accepted too.
+///
+/// Separators are dropped from the code, so `123-456` copies as `123456` and
+/// `7GX-4YG` as `7GX4YG`.
 pub(super) fn parse_code_at(haystack: &str, pos: usize) -> Option<CodeToken> {
     let bytes = haystack.as_bytes();
     if pos >= bytes.len() || starts_mid_token(bytes, pos) {
@@ -88,7 +89,7 @@ pub(super) fn parse_code_at(haystack: &str, pos: usize) -> Option<CodeToken> {
         {
             return None;
         }
-        (first_start, haystack[first_start..end].to_string())
+        (first_start, joined)
     } else {
         if !has_digit || !(6..=12).contains(&joined.len()) {
             return None;
@@ -161,8 +162,8 @@ mod tests {
         assert_eq!(code("123 456").as_deref(), Some("123456"));
         assert_eq!(code("1234 5678").as_deref(), Some("12345678"));
         assert_eq!(code("12 34 56").as_deref(), Some("123456"));
-        assert_eq!(code("7GX-4YG").as_deref(), Some("7GX-4YG"));
-        assert_eq!(code("ABC-DEF").as_deref(), Some("ABC-DEF"));
+        assert_eq!(code("7GX-4YG").as_deref(), Some("7GX4YG"));
+        assert_eq!(code("ABC-DEF").as_deref(), Some("ABCDEF"));
         assert_eq!(code("482193 to sign in").as_deref(), Some("482193"));
         assert_eq!(code("482 10 minutes"), None);
     }

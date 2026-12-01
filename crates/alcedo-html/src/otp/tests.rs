@@ -300,7 +300,7 @@ fn code_of(subject: &str, text: &str) -> Option<String> {
 fn slack_confirmation_code_copy_variant() {
     assert_eq!(
         code_of("Slack confirmation code: 7GX-4YG", SLACK_BODY_COPY).as_deref(),
-        Some("7GX-4YG")
+        Some("7GX4YG")
     );
 }
 
@@ -308,7 +308,7 @@ fn slack_confirmation_code_copy_variant() {
 fn slack_confirmation_code_signup_variant() {
     assert_eq!(
         code_of("Slack confirmation code: WXY-H3V", SLACK_BODY_SIGNUP).as_deref(),
-        Some("WXY-H3V")
+        Some("WXYH3V")
     );
 }
 
@@ -321,7 +321,7 @@ fn slack_subject_only_for_notifications() {
             "Confirm your email address"
         )
         .as_deref(),
-        Some("Z8D-WHQ")
+        Some("Z8DWHQ")
     );
 }
 
@@ -329,11 +329,11 @@ fn slack_subject_only_for_notifications() {
 fn slack_body_code_found_without_code_in_subject() {
     assert_eq!(
         code_of("Confirm your email address", SLACK_BODY_COPY).as_deref(),
-        Some("7GX-4YG")
+        Some("7GX4YG")
     );
     assert_eq!(
         code_of("Confirm your email address", SLACK_BODY_SIGNUP).as_deref(),
-        Some("WXY-H3V")
+        Some("WXYH3V")
     );
 }
 
