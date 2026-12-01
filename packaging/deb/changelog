@@ -1,3 +1,10 @@
+alcedo (1.0.18-1) resolute; urgency=medium
+
+  * Verification code detection is now a chain of pluggable detectors. Finds
+    Slack confirmation codes and grouped codes such as 123-456.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Tue, 01 Dec 2026 12:00:00 +0000
+
 alcedo (1.0.17-1) resolute; urgency=medium
 
   * Keeps the IMAP search quoting helper public for extensions. Replaces
