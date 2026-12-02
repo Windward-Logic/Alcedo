@@ -1,6 +1,7 @@
 //! The subject names a code and the body shows it alone on a line, far from
 //! any keyword: "Sign in to Example" with the code below a long greeting.
 
+use super::reference::ReferenceLabels;
 use super::text::has_positive_keyword;
 use super::token::parse_code_at;
 use super::{MailText, VerificationCode, VerificationCodeDetector};
@@ -16,9 +17,11 @@ impl VerificationCodeDetector for SubjectOwnLineDetector {
         has_positive_keyword(&mail.subject_lower)
     }
 
-    /// The code when exactly one body line is a code and nothing else.
+    /// The code when exactly one body line is a code and nothing else. A line
+    /// under a receipt label ("Confirmation ID:") is a reference, not a code.
     fn extract(&self, mail: &MailText) -> Option<VerificationCode> {
         let haystack = mail.haystack.as_str();
+        let references = ReferenceLabels::find(&mail.haystack_lower);
         let mut found: Option<String> = None;
         let mut line_start = mail.body_start;
 
@@ -33,7 +36,7 @@ impl VerificationCodeDetector for SubjectOwnLineDetector {
             let Some(token) = parse_code_at(haystack, start) else {
                 continue;
             };
-            if token.end != start + trimmed.len() {
+            if token.end != start + trimmed.len() || references.labels_token_at(start) {
                 continue;
             }
             match &found {

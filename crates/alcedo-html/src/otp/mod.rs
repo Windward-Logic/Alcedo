@@ -7,6 +7,7 @@
 //! detector and register it in [`VerificationCodeDetectors::with_defaults`].
 
 mod labelled;
+mod reference;
 mod scored;
 mod subject_line;
 mod text;

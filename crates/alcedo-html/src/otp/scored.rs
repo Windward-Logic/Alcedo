@@ -1,6 +1,7 @@
 //! The original detector: score every code-shaped token by its shape and
 //! the verification keywords around it, and keep the best one.
 
+use super::reference::ReferenceLabels;
 use super::text::{
     POSITIVE_KEYWORDS, has_whole_word, inside_url, is_own_line, keyword_in_window, keyword_window,
 };
@@ -13,7 +14,9 @@ const NEGATIVE_KEYWORDS: &[&str] = &[
 
 /// Scores 4–8 digit runs and 6–12 character mixed tokens by length, by being
 /// on their own line, and by positive and negative keywords within about 48
-/// characters. The highest score that clears the threshold wins.
+/// characters. The highest score that clears the threshold wins. Receipt
+/// labels such as "Confirmation ID" are not keywords, and a token printed
+/// under one counts only keywords in the body, not in the subject.
 pub struct ScoredKeywordDetector;
 
 impl VerificationCodeDetector for ScoredKeywordDetector {
@@ -28,15 +31,20 @@ impl VerificationCodeDetector for ScoredKeywordDetector {
     fn extract(&self, mail: &MailText) -> Option<VerificationCode> {
         let haystack = mail.haystack.as_str();
         let subject_lower = mail.subject_lower.as_str();
+        let references = ReferenceLabels::find(&mail.haystack_lower);
+        // Blanked once over the whole text: a window can cut a label in half.
+        let keyword_text = references.blanked();
         let mut best: Option<(usize, i32, String)> = None;
 
         for (start, end, code) in collect_candidates(haystack) {
-            if reject_candidate(haystack, start, end, &code) {
+            if reject_candidate(haystack, start, end, &code)
+                || is_inline_name_with_number(haystack, start, end, &code)
+            {
                 continue;
             }
-            let window = keyword_window(haystack, start, end);
-            let window_lower = window.to_ascii_lowercase();
-            let lexical = lexical_score(&window_lower, subject_lower);
+            let scope = keyword_scope_start(mail, &references, start);
+            let window_lower = keyword_window(&keyword_text[scope..], start - scope, end - scope);
+            let lexical = lexical_score(window_lower, subject_lower);
             let shape = shape_score(&code, haystack, start, end);
             let total = shape + lexical;
             if lexical >= 3 && total >= 6 {
@@ -53,6 +61,18 @@ impl VerificationCodeDetector for ScoredKeywordDetector {
         }
 
         best.map(|(_, _, code)| VerificationCode { code })
+    }
+}
+
+/// Byte offset in the haystack where keywords for the token at `start` may be
+/// found. The body labels a token under "Confirmation ID:" as a reference, so
+/// a subject like "Your booking confirmation" must not vouch for it; only
+/// verification words in the body can.
+fn keyword_scope_start(mail: &MailText, references: &ReferenceLabels, start: usize) -> usize {
+    if start >= mail.body_start && references.labels_token_at(start) {
+        mail.body_start
+    } else {
+        0
     }
 }
 
@@ -152,6 +172,21 @@ fn reject_candidate(haystack: &str, start: usize, end: usize, code: &str) -> boo
     }
 
     false
+}
+
+/// "OAuth2", "SHA256", "Java17": a letter run followed only by a digit run,
+/// not on a line of its own. Names with a version or size number score like
+/// codes and sit inline in prose; an unlabelled code of this shape is
+/// accepted only on its own line.
+fn is_inline_name_with_number(haystack: &str, start: usize, end: usize, code: &str) -> bool {
+    let Some(split) = code.find(|c: char| c.is_ascii_digit()) else {
+        return false;
+    };
+    let (letters, digits) = code.split_at(split);
+    !letters.is_empty()
+        && letters.bytes().all(|b| b.is_ascii_alphabetic())
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && !is_own_line(haystack, start, end)
 }
 
 fn lexical_score(window_lower: &str, subject_lower: &str) -> i32 {

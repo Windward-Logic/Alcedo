@@ -1,6 +1,7 @@
 //! Codes printed right after a label: "Your verification code is 123-456",
 //! "Access Code: +MYK7Ahy3u", or a subject like "Slack confirmation code: 7GX-4YG".
 
+use super::reference::blank_reference_labels;
 use super::text::{POSITIVE_KEYWORDS, has_positive_keyword, keyword_in_window, keyword_window};
 use super::token::{CodeToken, parse_code_at};
 use super::{MailText, VerificationCode, VerificationCodeDetector};
@@ -108,10 +109,11 @@ impl VerificationCodeDetector for LabelledCodeDetector {
     fn extract(&self, mail: &MailText) -> Option<VerificationCode> {
         let mut best_strong: Option<CodeToken> = None;
         let mut best_weak: Option<CodeToken> = None;
+        let keyword_text = blank_reference_labels(&mail.haystack_lower);
 
         for &(label, strength) in LABELS {
             for (at, _) in mail.haystack_lower.match_indices(label) {
-                let Some(token) = code_after_label(mail, label, at, strength) else {
+                let Some(token) = code_after_label(mail, &keyword_text, label, at, strength) else {
                     continue;
                 };
                 let slot = if strength == Strong {
@@ -131,8 +133,11 @@ impl VerificationCodeDetector for LabelledCodeDetector {
     }
 }
 
+/// `keyword_text` is `mail.haystack_lower` with reference labels blanked,
+/// used only to decide whether a weak label is trusted.
 fn code_after_label(
     mail: &MailText,
+    keyword_text: &str,
     label: &str,
     at: usize,
     strength: Strength,
@@ -161,7 +166,7 @@ fn code_after_label(
 
     let token = parse_code_at(haystack, skip_filler(haystack, end)?)?;
 
-    if strength != Strong && !weak_label_trusted(mail, &token) {
+    if strength != Strong && !weak_label_trusted(mail, keyword_text, &token) {
         return None;
     }
     Some(token)
@@ -222,12 +227,13 @@ fn skip_filler(haystack: &str, from: usize) -> Option<usize> {
 }
 
 /// A generic label is trusted when the code is digits only, or when the
-/// subject or the text around the code is about verification.
-fn weak_label_trusted(mail: &MailText, token: &CodeToken) -> bool {
+/// subject or the text around the code is about verification. `keyword_text`
+/// is the lowercased haystack with reference labels blanked.
+fn weak_label_trusted(mail: &MailText, keyword_text: &str, token: &CodeToken) -> bool {
     if token.code.bytes().all(|b| b.is_ascii_digit()) || has_positive_keyword(&mail.subject_lower) {
         return true;
     }
-    let window = keyword_window(&mail.haystack_lower, token.start, token.end);
+    let window = keyword_window(keyword_text, token.start, token.end);
     POSITIVE_KEYWORDS
         .iter()
         .any(|keyword| keyword_in_window(window, keyword))

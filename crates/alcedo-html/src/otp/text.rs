@@ -1,5 +1,7 @@
 //! Text helpers shared by the verification code detectors.
 
+use super::reference::blank_reference_labels;
+
 /// Words that suggest a nearby token is a verification code.
 pub(super) const POSITIVE_KEYWORDS: &[&str] = &[
     "verification",
@@ -31,8 +33,11 @@ pub(super) const POSITIVE_KEYWORDS: &[&str] = &[
     "確認",
 ];
 
-/// True when any positive keyword, or the whole word "code" or "pin", is in `text_lower`.
+/// True when any positive keyword, or the whole word "code" or "pin", is in
+/// `text_lower`. A receipt label such as "confirmation number" does not count.
 pub(super) fn has_positive_keyword(text_lower: &str) -> bool {
+    let text_lower = blank_reference_labels(text_lower);
+    let text_lower = text_lower.as_ref();
     POSITIVE_KEYWORDS
         .iter()
         .any(|keyword| keyword_in_window(text_lower, keyword))
