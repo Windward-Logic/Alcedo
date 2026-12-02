@@ -2,7 +2,30 @@
 
 Native GTK4/libadwaita IMAP/SMTP mail client for GNOME (Ubuntu 26.04 / GNOME 50).
 
+Website: [alcedo.email](https://alcedo.email). Alcedo is free software under the GPL-3.0-or-later. Alcedo Pro is a
+paid edition with extra features, sold on the website; its source is not in this repository.
+
 ## Install (Ubuntu 26.04)
+
+From the signed apt repository (`amd64`):
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/alcedo-archive-keyring.gpg https://alcedo.email/apt/alcedo-archive-keyring.gpg
+sudo tee /etc/apt/sources.list.d/alcedo.sources > /dev/null <<'EOF'
+Types: deb
+URIs: https://alcedo.email/apt/
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/alcedo-archive-keyring.gpg
+EOF
+sudo apt update
+sudo apt install alcedo
+```
+
+The [install page](https://alcedo.email/install) shows how to check the key's fingerprint first, and covers the
+Flatpak install and Alcedo Pro (`sudo apt install alcedo-pro`).
 
 From a source checkout:
 
