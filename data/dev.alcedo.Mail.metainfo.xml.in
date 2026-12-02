@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19" date="2026-12-01">
+      <description>
+        <p>Verification codes are no longer mistaken for receipt or booking references. A "Confirmation ID" or "Confirmation number" printed on a payment receipt or reservation is not copied as a sign-in code, and names with a version number, such as OAuth2 or SHA256, no longer look like codes when they appear in ordinary text.</p>
+      </description>
+    </release>
     <release version="1.0.18" date="2026-12-01">
       <description>
         <p>Verification codes are now found in more emails, including Slack sign-in confirmation codes like 7GX-4YG. Codes written in groups, such as 123-456, are copied as one run without the dash, and a code named in the message is no longer missed because of words like phone or order near it.</p>
