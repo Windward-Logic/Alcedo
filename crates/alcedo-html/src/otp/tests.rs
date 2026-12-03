@@ -454,18 +454,51 @@ fn booking_confirmation_number_is_not_a_code() {
     assert!(found.is_none(), "{found:?}");
 }
 
-/// Heuristic: a "confirmation number" that expires is a one-time code, not a
-/// receipt reference.
+/// Heuristic: a "confirmation number" that expires after minutes or hours is
+/// a one-time code, not a receipt reference.
 #[test]
 fn expiring_confirmation_number_is_a_code() {
-    let body = "Your confirmation number is 482193. It expires in 10 minutes.";
-    assert_eq!(code_of("", body).as_deref(), Some("482193"));
+    for expiry in ["It expires in 10 minutes.", "It is valid for 1 hour."] {
+        let body = format!("Your confirmation number is 482193. {expiry}");
+        assert_eq!(code_of("", &body).as_deref(), Some("482193"), "{expiry:?}");
+    }
+}
+
+#[test]
+fn expiry_date_after_a_booking_number_does_not_make_it_a_code() {
+    for expiry in [
+        "Visa ending 1234, expires 08/27",
+        "Card expires August 2027",
+        "Voucher valid for 2 nights",
+    ] {
+        let body = format!("Confirmation number: AB12CD34EF\n{expiry}");
+        for subject in ["Your booking", "Your booking confirmation"] {
+            let found = code_of(subject, &body);
+            assert!(found.is_none(), "{subject:?} {expiry:?} -> {found:?}");
+        }
+    }
 }
 
 #[test]
 fn confirmation_number_with_verify_wording_in_the_body_is_a_code() {
     let body = "Confirmation number: 482193\nEnter it to verify your email";
     assert_eq!(code_of("", body).as_deref(), Some("482193"));
+}
+
+/// Trade-off of the expiry heuristic: a clock time or a span of days does not
+/// mark a one-time code, and a span of hours does, even on a receipt.
+#[test]
+fn expiry_heuristic_limits() {
+    for expiry in ["It expires at 10:45 AM.", "It is valid for 7 days."] {
+        let body = format!("Your confirmation number is 482193. {expiry}");
+        let found = code_of("", &body);
+        assert!(found.is_none(), "{expiry:?} -> {found:?}");
+    }
+    let receipt = "Confirmation number: AB12CD34EF\nParking valid for 2 hours";
+    assert_eq!(
+        code_of("Your booking", receipt).as_deref(),
+        Some("AB12CD34EF")
+    );
 }
 
 #[test]

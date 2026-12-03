@@ -26,11 +26,32 @@ const NOUNS: &[Noun] = &[
     Noun::Mark("#"),
 ];
 
-/// A one-time code says when it stops working; a receipt reference does not.
-/// A label followed by one of these is treated as naming a code.
-const EXPIRY_CUES: &[&str] = &["expire", "valid for"];
+/// A one-time code says how soon it stops working; a receipt reference does
+/// not. A label followed by one of these and a short duration is treated as
+/// naming a code. A date ("card expires 08/27") is no such sign.
+const EXPIRY_CUES: &[&str] = &["expire", "expires", "expiring", "valid for"];
 
-/// How far past a label, in Unicode scalars, to look for an expiry cue.
+/// Words allowed between an expiry cue and its time unit, besides numbers.
+const DURATION_LEAD_INS: &[&str] = &[
+    "in", "after", "within", "for", "only", "about", "up", "to", "the", "next", "a", "an", "one",
+    "few", "five", "ten", "fifteen", "twenty", "thirty", "sixty",
+];
+
+/// Longest number read as a duration. Four digits would be a year.
+const MAX_DURATION_DIGITS: usize = 3;
+
+/// Units short enough for a one-time code. Days are left out: vouchers and
+/// passes last days.
+const SHORT_DURATIONS: &[&str] = &[
+    "second", "seconds", "sec", "secs", "minute", "minutes", "min", "mins", "hour", "hours", "hr",
+    "hrs",
+];
+
+/// Most words read after an expiry cue ("for up to the next thirty minutes").
+const MAX_DURATION_WORDS: usize = 6;
+
+/// How far past a label, in Unicode scalars, an expiry cue may end. The
+/// duration after it may run past this.
 const EXPIRY_LOOKAHEAD: usize = 64;
 
 /// The reference labels found in one lowercased text.
@@ -118,7 +139,36 @@ fn followed_by_expiry_cue(text: &str, from: usize) -> bool {
         .char_indices()
         .nth(EXPIRY_LOOKAHEAD)
         .map_or(rest, |(i, _)| &rest[..i]);
-    EXPIRY_CUES.iter().any(|cue| lookahead.contains(cue))
+    EXPIRY_CUES.iter().any(|cue| {
+        lookahead
+            .match_indices(cue)
+            .any(|(at, _)| starts_with_short_duration(&rest[at + cue.len()..]))
+    })
+}
+
+/// True when `after_cue` reads " in 10 minutes" or ": 10min".
+fn starts_with_short_duration(after_cue: &str) -> bool {
+    let text = after_cue.trim_start_matches(':');
+    if !text.starts_with(char::is_whitespace) {
+        return false;
+    }
+    for word in text.split_whitespace().take(MAX_DURATION_WORDS) {
+        let word = word.trim_end_matches(':');
+        let unit = word.trim_start_matches(|c: char| c.is_ascii_digit());
+        let digits = word.len() - unit.len();
+        if digits > MAX_DURATION_DIGITS {
+            return false;
+        }
+        let unit = unit.trim_end_matches(|c: char| c.is_ascii_punctuation());
+        if SHORT_DURATIONS.contains(&unit) {
+            return true;
+        }
+        let is_number = digits == word.len();
+        if !is_number && !DURATION_LEAD_INS.contains(&word) {
+            return false;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -153,7 +203,40 @@ mod tests {
 
     #[test]
     fn label_followed_by_expiry_is_not_a_reference() {
-        assert!(labels("your confirmation number is 482193. it expires soon").is_empty());
+        assert!(labels("your confirmation number is 482193. it expires in 5 minutes").is_empty());
+    }
+
+    #[test]
+    fn expiry_durations_mark_a_code() {
+        for expiry in [
+            "it expires in 10 minutes",
+            "it will expire after\n15 mins.",
+            "expires in: 10min",
+            "expires in an hour",
+            "valid for the next thirty minutes",
+            "(valid for up to 24 hours)",
+        ] {
+            let text = format!("your confirmation number is 482193. {expiry}");
+            assert!(labels(&text).is_empty(), "{expiry:?}");
+        }
+    }
+
+    #[test]
+    fn expiry_dates_and_unrelated_numbers_do_not_mark_a_code() {
+        for expiry in [
+            "visa ending 1234, expires 08/27",
+            "card expires august 2027",
+            "card expires 2027\nhours: 9 to 5",
+            "card expires 08/27. arrive 30 minutes early",
+            "card expires: 10 december",
+            "this offer expires. 10 minutes away",
+            "voucher valid for 2 nights",
+            "ticket valid for travel",
+            "your hold expires soon",
+        ] {
+            let text = format!("confirmation number: ab12cd34ef\n{expiry}");
+            assert_eq!(labels(&text), ["confirmation number"], "{expiry:?}");
+        }
     }
 
     #[test]
