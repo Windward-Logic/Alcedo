@@ -1,3 +1,11 @@
+alcedo (1.0.20-1) resolute; urgency=medium
+
+  * Sign-in codes that expire in minutes or hours are recognised when the
+    email also names a short duration, and a card's expiry date is no longer
+    read as a code's expiry.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Thu, 03 Dec 2026 12:00:00 +0000
+
 alcedo (1.0.19-1) resolute; urgency=medium
 
   * Verification code detection ignores receipt and booking references such

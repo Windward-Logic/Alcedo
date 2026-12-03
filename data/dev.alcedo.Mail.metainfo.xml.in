@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-03">
+      <description>
+        <p>Sign-in codes that say they expire in a few minutes are found more reliably, and a card's expiry date is no longer mistaken for the expiry of a code.</p>
+      </description>
+    </release>
     <release version="1.0.19" date="2026-12-01">
       <description>
         <p>Verification codes are no longer mistaken for receipt or booking references. A "Confirmation ID" or "Confirmation number" printed on a payment receipt or reservation is not copied as a sign-in code, and names with a version number, such as OAuth2 or SHA256, no longer look like codes when they appear in ordinary text.</p>
