@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.21" date="2026-12-04">
+      <description>
+        <p>The HTML composer has a formatting toolbar with bold, italic, underline, strikethrough, headings, lists, quotes, links, tables, code, and clear formatting. Signatures and snippets are in the toolbar too, and images dropped on the message body appear inline.</p>
+      </description>
+    </release>
     <release version="1.0.20" date="2026-12-03">
       <description>
         <p>Sign-in codes that say they expire in a few minutes are found more reliably, and a card's expiry date is no longer mistaken for the expiry of a code.</p>
