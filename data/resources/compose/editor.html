@@ -604,6 +604,14 @@
             focusAtStart();
           }
         },
+        placeCaretAt: function (x, y) {
+          editor.focus();
+          var range = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+          if (range && inEditor(range.startContainer)) {
+            restoreRange(range);
+            savedRange = range.cloneRange();
+          }
+        },
         focus: function () {
           editor.focus();
         },
@@ -696,6 +704,20 @@
           event.preventDefault();
           resetImgSize(event.target);
         }
+      });
+
+      // Files dropped from the desktop are handled by the app, which shows
+      // images inline; WebKit's default would insert the file path as text.
+      function dragHasFiles(event) {
+        var types = event.dataTransfer ? event.dataTransfer.types : null;
+        return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
+      }
+      ["dragover", "drop"].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+          if (dragHasFiles(event)) {
+            event.preventDefault();
+          }
+        });
       });
 
       editor.addEventListener("dragstart", function (event) {

@@ -27,6 +27,29 @@ pub const SERVER_SCAN: &str = "alcedo-server-scan-symbolic";
 
 pub const EVERYTHING_SIDEBAR: &str = "alcedo-everything-symbolic";
 
+/// Compose formatting toolbar glyphs.
+pub const TOOL_BOLD: &str = "alcedo-tool-bold-symbolic";
+pub const TOOL_ITALIC: &str = "alcedo-tool-italic-symbolic";
+pub const TOOL_UNDERLINE: &str = "alcedo-tool-underline-symbolic";
+pub const TOOL_STRIKETHROUGH: &str = "alcedo-tool-strikethrough-symbolic";
+pub const TOOL_HEADING: &str = "alcedo-tool-heading-symbolic";
+pub const TOOL_LIST_BULLET: &str = "alcedo-tool-list-bullet-symbolic";
+pub const TOOL_LIST_NUMBER: &str = "alcedo-tool-list-number-symbolic";
+pub const TOOL_QUOTE: &str = "alcedo-tool-quote-symbolic";
+pub const TOOL_LINK: &str = "alcedo-tool-link-symbolic";
+pub const TOOL_IMAGE: &str = "alcedo-tool-image-symbolic";
+pub const TOOL_TABLE: &str = "alcedo-tool-table-symbolic";
+pub const TOOL_RULE: &str = "alcedo-tool-rule-symbolic";
+pub const TOOL_CODE: &str = "alcedo-tool-code-symbolic";
+pub const TOOL_CLEAR: &str = "alcedo-tool-clear-symbolic";
+pub const TOOL_SOURCE: &str = "alcedo-tool-source-symbolic";
+pub const TOOL_PREVIEW: &str = "alcedo-tool-preview-symbolic";
+pub const TOOL_ATTACH: &str = "alcedo-tool-attach-symbolic";
+pub const TOOL_SIGNATURE: &str = "alcedo-tool-signature-symbolic";
+pub const TOOL_SNIPPETS: &str = "alcedo-tool-snippets-symbolic";
+/// For composer extensions: an AI rewrite of the draft.
+pub const TOOL_REWRITE: &str = "alcedo-tool-rewrite-symbolic";
+
 /// Logical sizes are multiples of 6 so device pixels stay whole at 100%, 133%, 150% and 200%.
 pub const RAIL_PIXEL_SIZE: i32 = 24;
 pub const SIDEBAR_PIXEL_SIZE: i32 = 18;
@@ -76,6 +99,58 @@ const SIDEBAR_ICONS: &[(&str, &str)] = &[
         "alcedo-sidebar-saved-search-symbolic.svg",
     ),
     ("edit-find-symbolic", "alcedo-sidebar-search-symbolic.svg"),
+];
+
+/// Toolbar glyphs and the accent each is tinted with (`alcedo-tool-<tint>` in
+/// style.css). The tint groups buttons by purpose and tells neighbours apart.
+const TOOLBAR_ICONS: &[(&str, &str, &str)] = &[
+    (TOOL_BOLD, "alcedo-tool-bold-symbolic.svg", "blue"),
+    (TOOL_ITALIC, "alcedo-tool-italic-symbolic.svg", "purple"),
+    (TOOL_UNDERLINE, "alcedo-tool-underline-symbolic.svg", "teal"),
+    (
+        TOOL_STRIKETHROUGH,
+        "alcedo-tool-strikethrough-symbolic.svg",
+        "red",
+    ),
+    (TOOL_HEADING, "alcedo-tool-heading-symbolic.svg", "slate"),
+    (
+        TOOL_LIST_BULLET,
+        "alcedo-tool-list-bullet-symbolic.svg",
+        "orange",
+    ),
+    (
+        TOOL_LIST_NUMBER,
+        "alcedo-tool-list-number-symbolic.svg",
+        "orange",
+    ),
+    (TOOL_QUOTE, "alcedo-tool-quote-symbolic.svg", "green"),
+    (TOOL_LINK, "alcedo-tool-link-symbolic.svg", "blue"),
+    (TOOL_IMAGE, "alcedo-tool-image-symbolic.svg", "green"),
+    (TOOL_TABLE, "alcedo-tool-table-symbolic.svg", "teal"),
+    (TOOL_RULE, "alcedo-tool-rule-symbolic.svg", "slate"),
+    (TOOL_CODE, "alcedo-tool-code-symbolic.svg", "yellow"),
+    (TOOL_CLEAR, "alcedo-tool-clear-symbolic.svg", "pink"),
+    (TOOL_SOURCE, "alcedo-tool-source-symbolic.svg", "orange"),
+    (TOOL_PREVIEW, "alcedo-tool-preview-symbolic.svg", "blue"),
+    (
+        TOOL_ATTACH,
+        "alcedo-sidebar-attachment-symbolic.svg",
+        "slate",
+    ),
+    (
+        TOOL_SIGNATURE,
+        "alcedo-tool-signature-symbolic.svg",
+        "purple",
+    ),
+    (TOOL_SNIPPETS, "alcedo-tool-snippets-symbolic.svg", "yellow"),
+    (TOOL_REWRITE, "alcedo-tool-rewrite-symbolic.svg", "pink"),
+    // Alcedo Pro's rewrite tool (pinned to v1.0.20) still passes this theme
+    // name; drop the alias once it uses TOOL_REWRITE.
+    (
+        "edit-find-replace-symbolic",
+        "alcedo-tool-rewrite-symbolic.svg",
+        "pink",
+    ),
 ];
 
 fn resource_rel(name: &str) -> Option<&'static str> {
@@ -146,6 +221,28 @@ pub fn sidebar_image(icon_name: &str) -> gtk::Image {
     image
 }
 
+fn toolbar_icon(name: &str) -> Option<(String, &'static str)> {
+    TOOLBAR_ICONS
+        .iter()
+        .find(|(icon_name, _, _)| *icon_name == name)
+        .map(|(_, file, tint)| (format!("scalable/actions/{file}"), *tint))
+}
+
+/// Tinted toolbar glyph. Names without a bundled glyph (extension tools) use
+/// the icon theme, untinted.
+pub fn toolbar_image(icon_name: &str) -> gtk::Image {
+    let image = gtk::Image::new();
+    image.set_pixel_size(TOOLBAR_PIXEL_SIZE);
+    match toolbar_icon(icon_name) {
+        Some((rel, tint)) => {
+            image.set_paintable(Some(&icon_paintable(&rel, TOOLBAR_PIXEL_SIZE)));
+            image.add_css_class(&format!("alcedo-tool-{tint}"));
+        }
+        None => image.set_icon_name(Some(icon_name)),
+    }
+    image
+}
+
 /// Replace a button or menu-button's icon with a bundled image.
 pub fn set_button_icon(widget: &impl IsA<gtk::Widget>, name: &str, pixel_size: i32) {
     let image = gtk::Image::new();
@@ -180,8 +277,8 @@ pub fn set_rail_button_icon(button: &gtk::Button, name: &str) {
 mod tests {
     use super::{
         COLUMNS, COMPOSE, COMPOSE_SYMBOLIC, CONTACTS, FOLDER_PANE, MAIL, MAIL_PREVIEW, RAIL,
-        RAIL_HIDE, READING_LAYOUT, RULES_SYMBOLIC, SEND_SYMBOLIC, SIDEBAR_ICONS, resource_rel,
-        sidebar_resource_rel,
+        RAIL_HIDE, READING_LAYOUT, RULES_SYMBOLIC, SEND_SYMBOLIC, SIDEBAR_ICONS, TOOLBAR_ICONS,
+        resource_rel, sidebar_resource_rel, toolbar_icon,
     };
 
     #[test]
@@ -218,6 +315,30 @@ mod tests {
     #[test]
     fn unmapped_sidebar_name_falls_back_to_theme() {
         assert!(sidebar_resource_rel("weather-clear-symbolic").is_none());
+    }
+
+    #[test]
+    fn every_toolbar_icon_is_bundled_and_tinted() {
+        let gresource = include_str!("../../../data/icons/icons.gresource.xml");
+        let actions = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/icons/hicolor/");
+        for (name, _, _) in TOOLBAR_ICONS {
+            let (rel, tint) = toolbar_icon(name).expect("toolbar mapping");
+            assert!(rel.ends_with("-symbolic.svg"), "{name} -> {rel}");
+            assert!(
+                std::path::Path::new(actions).join(&rel).is_file(),
+                "{rel} missing on disk"
+            );
+            assert!(
+                gresource.contains(&format!("<file>hicolor/{rel}</file>")),
+                "{rel} not in icons.gresource.xml"
+            );
+            assert!(!tint.is_empty(), "{name} has no tint");
+        }
+    }
+
+    #[test]
+    fn unmapped_toolbar_name_falls_back_to_theme() {
+        assert!(toolbar_icon("weather-clear-symbolic").is_none());
     }
 
     #[test]

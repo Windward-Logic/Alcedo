@@ -94,6 +94,47 @@ pub async fn load_inline_image(path: PathBuf) -> Result<ComposeInline, &'static 
         .unwrap_or(Err(trm!(READ_FAILED)))
 }
 
+/// Read images to insert inline without blocking the GTK thread. Results are
+/// in the order of `paths`.
+async fn load_inline_images(paths: Vec<PathBuf>) -> Vec<Result<ComposeInline, &'static str>> {
+    let count = paths.len();
+    crate::blocking_io::run(move || paths.iter().map(|path| read_inline_image(path)).collect())
+        .await
+        .unwrap_or_else(|| vec![Err(trm!(READ_FAILED)); count])
+}
+
+/// Whether a file counts as an image for inline insertion: the same test the
+/// Insert image dialog's "Images" filter applies.
+pub fn is_inline_image_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    let (content_type, _) = gio::content_type_guess(Some(name), None);
+    gio::content_type_is_mime_type(&content_type, "image/*")
+        || crate::settings::attachment_lists().filename_is_typical_inline_image(name)
+}
+
+/// Split `items` into those that fit under the inline-image limit, given
+/// `existing` inlines already in the draft, and the overflow.
+fn split_at_inline_limit<T>(mut items: Vec<T>, existing: usize, limit: usize) -> (Vec<T>, Vec<T>) {
+    let room = limit.saturating_sub(existing).min(items.len());
+    let overflow = items.split_off(room);
+    (items, overflow)
+}
+
+/// Split dropped files into images to show inline and files to attach.
+/// Nothing goes inline unless the drop landed on a body that can show images.
+pub fn split_dropped_paths(
+    paths: Vec<PathBuf>,
+    inline_allowed: bool,
+    is_inline_image: impl Fn(&Path) -> bool,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    if !inline_allowed {
+        return (Vec::new(), paths);
+    }
+    paths.into_iter().partition(|path| is_inline_image(path))
+}
+
 pub fn inline_image_client_warning(filename: &str) -> Option<String> {
     let lists = crate::settings::attachment_lists();
     if lists.filename_is_typical_inline_image(filename) {
@@ -278,11 +319,14 @@ fn list_model_paths(model: &gio::ListModel) -> Vec<PathBuf> {
 
 const FILE_DROP_CLASS: &str = "alcedo-composer-file-drop";
 
-/// Attach files dropped anywhere on `target_widget`.
-///
-/// Text fields and the HTML body accept the same drag in the bubble phase and
-/// either insert the path or drop it. Capture runs first, so releasing over a
-/// header, the subject, or the message body attaches the file instead.
+/// Files dropped on a composer, with the drop point in `origin`'s coordinates.
+pub struct FileDrop {
+    pub paths: Vec<PathBuf>,
+    pub origin: gtk::Widget,
+    pub x: f64,
+    pub y: f64,
+}
+
 fn set_file_drop_highlight(target: &gtk::DropTarget, highlighted: bool) {
     let Some(widget) = target.widget() else {
         return;
@@ -294,7 +338,12 @@ fn set_file_drop_highlight(target: &gtk::DropTarget, highlighted: bool) {
     }
 }
 
-pub fn install_file_drop(target_widget: &gtk::Widget, on_files: impl Fn(Vec<PathBuf>) + 'static) {
+/// Handle files dropped anywhere on `target_widget`.
+///
+/// Text fields and the HTML body accept the same drag in the bubble phase and
+/// would insert the path as text. Capture runs first, so this handler always
+/// gets the drop and decides from the drop point what to do with it.
+pub fn install_file_drop(target_widget: &gtk::Widget, on_drop: impl Fn(FileDrop) + 'static) {
     let drop_target = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY);
     drop_target.set_propagation_phase(gtk::PropagationPhase::Capture);
 
@@ -305,8 +354,11 @@ pub fn install_file_drop(target_widget: &gtk::Widget, on_files: impl Fn(Vec<Path
         gdk::DragAction::COPY
     });
     drop_target.connect_leave(|target| set_file_drop_highlight(target, false));
-    drop_target.connect_drop(move |target, value, _, _| {
+    drop_target.connect_drop(move |target, value, x, y| {
         set_file_drop_highlight(target, false);
+        let Some(origin) = target.widget() else {
+            return false;
+        };
         let Ok(file_list) = value.get::<gdk::FileList>() else {
             return false;
         };
@@ -318,10 +370,34 @@ pub fn install_file_drop(target_widget: &gtk::Widget, on_files: impl Fn(Vec<Path
         if paths.is_empty() {
             return false;
         }
-        on_files(paths);
+        on_drop(FileDrop {
+            paths,
+            origin,
+            x,
+            y,
+        });
         true
     });
     target_widget.add_controller(drop_target);
+}
+
+/// Move the Markdown body's cursor to the drop point. False when the point is
+/// outside the body.
+pub fn place_markdown_cursor_at(body_view: &gtk::TextView, drop: &FileDrop) -> bool {
+    let point = gtk::graphene::Point::new(drop.x as f32, drop.y as f32);
+    let Some(local) = drop.origin.compute_point(body_view, &point) else {
+        return false;
+    };
+    let (x, y) = (f64::from(local.x()), f64::from(local.y()));
+    if !body_view.is_drawable() || !body_view.contains(x, y) {
+        return false;
+    }
+    let (bx, by) =
+        body_view.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
+    if let Some(iter) = body_view.iter_at_location(bx, by) {
+        body_view.buffer().place_cursor(&iter);
+    }
+    true
 }
 
 fn inline_to_attachment(inline: ComposeInline) -> ComposeAttachment {
@@ -356,14 +432,25 @@ pub fn insert_inline_image_at_iter(
 }
 
 pub fn insert_html_inline_at_cursor(editor: &ComposeHtmlEditor, inline: &ComposeInline) -> bool {
-    editor.cache_inline(inline);
-    let sha256 = format!("{:x}", Sha256::digest(&inline.bytes));
-    let tag = format!(
-        r#"<img src="alcedo-cid://{sha256}" alt="" data-cid="{}">"#,
-        inline.content_id
-    );
-    editor.insert_html(&tag);
+    insert_html_inlines_at_cursor(editor, std::slice::from_ref(inline));
     true
+}
+
+/// One insertion for every image, so the editor's single HTML snapshot
+/// afterwards references all of them.
+fn insert_html_inlines_at_cursor(editor: &ComposeHtmlEditor, inlines: &[ComposeInline]) {
+    let mut tags = String::new();
+    for inline in inlines {
+        editor.cache_inline(inline);
+        let sha256 = format!("{:x}", Sha256::digest(&inline.bytes));
+        tags.push_str(&format!(
+            r#"<img src="alcedo-cid://{sha256}" alt="" data-cid="{}">"#,
+            inline.content_id
+        ));
+    }
+    if !tags.is_empty() {
+        editor.insert_html(&tags);
+    }
 }
 
 pub fn referenced_inline_cids_html(html: &str) -> HashSet<String> {
@@ -605,16 +692,106 @@ impl ComposePartsState {
         format: ComposeFormat,
         html_editor: &ComposeHtmlEditor,
     ) -> Option<ComposeInline> {
-        self.prune_unreferenced_inlines(body_view, format, html_editor);
-        if self.inlines.borrow().len() >= MAX_COMPOSE_INLINES {
+        let (mut accepted, overflow) =
+            self.add_inlines(vec![inline], toast_host, body_view, format, html_editor);
+        if !overflow.is_empty() {
             show_composer_toast(toast_host, &tr!("Too many inline images (max 10)"));
-            return None;
         }
-        self.inlines
-            .borrow_mut()
-            .insert(inline.content_id.clone(), inline.clone());
-        self.warn_if_over_size_limit(toast_host);
-        Some(inline)
+        accepted.pop()
+    }
+
+    /// Register inline images up to the per-message limit and return
+    /// `(accepted, overflow)`.
+    ///
+    /// Prunes once before adding: the body's HTML snapshot catches up only
+    /// after an insertion, so pruning between images would drop the ones
+    /// added earlier in the same batch.
+    fn add_inlines(
+        &self,
+        inlines: Vec<ComposeInline>,
+        toast_host: &gtk::Widget,
+        body_view: &gtk::TextView,
+        format: ComposeFormat,
+        html_editor: &ComposeHtmlEditor,
+    ) -> (Vec<ComposeInline>, Vec<ComposeInline>) {
+        self.prune_unreferenced_inlines(body_view, format, html_editor);
+        let existing = self.inlines.borrow().len();
+        let (accepted, overflow) = split_at_inline_limit(inlines, existing, MAX_COMPOSE_INLINES);
+        {
+            let mut map = self.inlines.borrow_mut();
+            for inline in &accepted {
+                map.insert(inline.content_id.clone(), inline.clone());
+            }
+        }
+        if !accepted.is_empty() {
+            self.warn_if_over_size_limit(toast_host);
+        }
+        (accepted, overflow)
+    }
+
+    /// Read image files and show them inline at the body's cursor. Images
+    /// past the inline limit, and every image in plain text, are attached.
+    pub fn insert_inline_images_from_paths(
+        &self,
+        paths: Vec<PathBuf>,
+        format: ComposeFormat,
+        toast_host: &gtk::Widget,
+        attachments_box: &gtk::Box,
+        body_view: &gtk::TextView,
+        html_editor: &Rc<ComposeHtmlEditor>,
+    ) {
+        let parts = self.clone();
+        let toast_host = toast_host.clone();
+        let attachments_box = attachments_box.clone();
+        let body_view = body_view.clone();
+        let html_editor = html_editor.clone();
+        self.pending_reads.set(self.pending_reads.get() + 1);
+        glib::spawn_future_local(async move {
+            let loaded = load_inline_images(paths).await;
+            parts
+                .pending_reads
+                .set(parts.pending_reads.get().saturating_sub(1));
+            let mut images = Vec::with_capacity(loaded.len());
+            for result in loaded {
+                match result {
+                    Ok(inline) => images.push(inline),
+                    Err(message) => show_composer_toast(&toast_host, message),
+                }
+            }
+            if images.is_empty() {
+                return;
+            }
+            let (accepted, mut overflow) = if format == ComposeFormat::Plain {
+                (Vec::new(), images)
+            } else {
+                parts.add_inlines(images, &toast_host, &body_view, format, &html_editor)
+            };
+            match format {
+                ComposeFormat::Html => insert_html_inlines_at_cursor(&html_editor, &accepted),
+                ComposeFormat::Markdown => insert_markdown_inlines_at_cursor(&body_view, &accepted),
+                ComposeFormat::Plain => {}
+            }
+            if let Some(warning) = accepted
+                .iter()
+                .find_map(|inline| inline_image_client_warning(&inline.filename))
+            {
+                show_composer_toast(&toast_host, &warning);
+            }
+            if overflow.is_empty() {
+                return;
+            }
+            if format != ComposeFormat::Plain {
+                show_composer_toast(
+                    &toast_host,
+                    &tr!("Too many inline images (max 10); the rest were attached"),
+                );
+            }
+            parts.append_drained_attachments(std::mem::take(&mut overflow));
+            parts.warn_if_over_size_limit(&toast_host);
+            let on_remove =
+                build_remove_handler(parts.attachments.clone(), attachments_box.clone());
+            refresh_attachment_chips(&attachments_box, &parts.attachments.borrow(), on_remove);
+        });
     }
 
     pub fn append_drained_attachments(&self, drained: Vec<ComposeInline>) {
@@ -683,6 +860,16 @@ pub fn build_remove_handler(
     })
 }
 
+fn insert_markdown_inlines_at_cursor(body_view: &gtk::TextView, inlines: &[ComposeInline]) {
+    for (index, inline) in inlines.iter().enumerate() {
+        if index > 0 {
+            let buffer = body_view.buffer();
+            buffer.insert_at_cursor("\n");
+        }
+        insert_markdown_inline_at_cursor(body_view, inline);
+    }
+}
+
 pub fn insert_markdown_inline_at_cursor(body_view: &gtk::TextView, inline: &ComposeInline) {
     let buffer = body_view.buffer();
     let (mut start, mut end) = match buffer.selection_bounds() {
@@ -698,4 +885,47 @@ pub fn insert_markdown_inline_at_cursor(body_view: &gtk::TextView, inline: &Comp
         buffer.delete(&mut start, &mut end);
     }
     buffer.insert(&mut start, &token);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{split_at_inline_limit, split_dropped_paths};
+    use std::path::{Path, PathBuf};
+
+    fn is_png(path: &Path) -> bool {
+        path.extension().is_some_and(|ext| ext == "png")
+    }
+
+    fn paths(names: &[&str]) -> Vec<PathBuf> {
+        names.iter().map(PathBuf::from).collect()
+    }
+
+    #[test]
+    fn drop_on_body_shows_images_inline_and_attaches_the_rest() {
+        let (inline, attach) =
+            split_dropped_paths(paths(&["a.png", "notes.pdf", "b.png"]), true, is_png);
+        assert_eq!(inline, paths(&["a.png", "b.png"]));
+        assert_eq!(attach, paths(&["notes.pdf"]));
+    }
+
+    #[test]
+    fn drop_outside_body_attaches_images_too() {
+        let (inline, attach) = split_dropped_paths(paths(&["a.png", "notes.pdf"]), false, is_png);
+        assert!(inline.is_empty());
+        assert_eq!(attach, paths(&["a.png", "notes.pdf"]));
+    }
+
+    #[test]
+    fn images_past_the_inline_limit_overflow() {
+        let (accepted, overflow) = split_at_inline_limit(vec![1, 2, 3], 8, 10);
+        assert_eq!(accepted, vec![1, 2]);
+        assert_eq!(overflow, vec![3]);
+    }
+
+    #[test]
+    fn full_draft_overflows_every_image() {
+        let (accepted, overflow) = split_at_inline_limit(vec![1, 2], 10, 10);
+        assert!(accepted.is_empty());
+        assert_eq!(overflow, vec![1, 2]);
+    }
 }

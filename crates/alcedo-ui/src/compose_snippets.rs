@@ -153,9 +153,9 @@ pub fn build_snippets_popover(
     popover.set_child(Some(&content));
 
     let button = gtk::MenuButton::builder()
-        .icon_name("document-new-symbolic")
+        .child(&crate::icons::toolbar_image(crate::icons::TOOL_SNIPPETS))
         .tooltip_text(tr!("Insert snippet"))
-        .css_classes(["flat"])
+        .css_classes(["flat", "image-button"])
         .can_focus(false)
         .focus_on_click(false)
         .popover(&popover)

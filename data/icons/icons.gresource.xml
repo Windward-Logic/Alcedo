@@ -29,6 +29,25 @@
     <file>hicolor/scalable/actions/alcedo-sidebar-star-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-sidebar-trash-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-sidebar-unread-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-bold-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-italic-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-underline-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-strikethrough-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-heading-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-list-bullet-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-list-number-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-quote-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-link-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-image-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-table-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-rule-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-code-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-clear-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-source-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-preview-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-signature-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-snippets-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-tool-rewrite-symbolic.svg</file>
     <file alias="hicolor/scalable/apps/alcedo-rail-symbolic.svg">hicolor/scalable/actions/alcedo-rail-symbolic.svg</file>
     <file alias="hicolor/scalable/apps/alcedo-rail-hide-symbolic.svg">hicolor/scalable/actions/alcedo-rail-hide-symbolic.svg</file>
     <file alias="hicolor/scalable/apps/alcedo-folder-pane-symbolic.svg">hicolor/scalable/actions/alcedo-folder-pane-symbolic.svg</file>

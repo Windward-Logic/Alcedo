@@ -27,9 +27,9 @@ use crate::commands;
 pub(crate) const SEND_ACCEL: &str = "<Primary>Return";
 
 use crate::compose_attachments::{
-    ComposePartsState, build_attachments_box, build_remove_handler, inline_image_client_warning,
-    insert_html_inline_at_cursor, insert_markdown_inline_at_cursor, install_file_drop,
-    load_inline_image, open_attach_dialog, refresh_attachment_chips, show_composer_toast,
+    ComposePartsState, build_attachments_box, build_remove_handler, install_file_drop,
+    is_inline_image_path, open_attach_dialog, place_markdown_cursor_at, refresh_attachment_chips,
+    show_composer_toast, split_dropped_paths,
 };
 use crate::compose_draft_store::{DraftSlot, clear_compose_draft, save_compose_draft};
 use crate::compose_html::{ComposeHtmlEditor, ComposeViewMode, disable_viewport_scroll_to_focus};
@@ -584,19 +584,52 @@ pub fn set_composer_sending(widgets: &ComposerWidgets, chrome: &ComposeSendChrom
 fn install_composer_file_drop(target: &gtk::Widget, widgets: &ComposerWidgets) {
     let widgets = widgets.clone();
     let toast_host = widgets.body_view.clone().upcast::<gtk::Widget>();
-    install_file_drop(target, move |paths| {
+    install_file_drop(target, move |drop| {
         if !widgets.body_frame.is_sensitive() {
             return;
         }
         let format = widgets.toolbar.current_format();
-        widgets.parts.add_attachments_from_paths(
-            paths,
-            &toast_host,
-            &widgets.attachments_box,
-            &widgets.body_view,
-            format,
-            &widgets.html_editor,
+        // Images dropped on the body show inline; dropped anywhere else
+        // (headers, attachment strip) they attach, so both stay possible.
+        let has_image = drop.paths.iter().any(|path| is_inline_image_path(path));
+        let over_body = has_image
+            && match format {
+                ComposeFormat::Html => {
+                    widgets
+                        .html_editor
+                        .place_caret_at(&drop.origin, drop.x, drop.y)
+                }
+                ComposeFormat::Markdown => place_markdown_cursor_at(&widgets.body_view, &drop),
+                ComposeFormat::Plain => false,
+            };
+        let (inline_paths, attach_paths) =
+            split_dropped_paths(drop.paths, over_body, is_inline_image_path);
+        tracing::info!(
+            inline = inline_paths.len(),
+            attached = attach_paths.len(),
+            ?format,
+            "composer file drop"
         );
+        if !attach_paths.is_empty() {
+            widgets.parts.add_attachments_from_paths(
+                attach_paths,
+                &toast_host,
+                &widgets.attachments_box,
+                &widgets.body_view,
+                format,
+                &widgets.html_editor,
+            );
+        }
+        if !inline_paths.is_empty() {
+            widgets.parts.insert_inline_images_from_paths(
+                inline_paths,
+                format,
+                &toast_host,
+                &widgets.attachments_box,
+                &widgets.body_view,
+                &widgets.html_editor,
+            );
+        }
     });
 }
 
@@ -1447,6 +1480,7 @@ fn build_composer_form(
 
     let on_insert_image = {
         let parts = parts.clone();
+        let attachments_box = attachments_box.clone();
         let body_view = body_view.clone();
         let html_editor = html_editor.clone();
         let toast_widget = toast_widget.clone();
@@ -1454,6 +1488,7 @@ fn build_composer_form(
         move || {
             open_attach_dialog(&toast_widget, false, true, {
                 let parts = parts.clone();
+                let attachments_box = attachments_box.clone();
                 let body_view = body_view.clone();
                 let html_editor = html_editor.clone();
                 let toolbar_holder = toolbar_holder.clone();
@@ -1466,43 +1501,14 @@ fn build_composer_form(
                     let Some(path) = paths.into_iter().next() else {
                         return;
                     };
-                    let parts = parts.clone();
-                    let body_view = body_view.clone();
-                    let html_editor = html_editor.clone();
-                    let toast_widget = toast_widget.clone();
-                    glib::spawn_future_local(async move {
-                        let inline = match load_inline_image(path).await {
-                            Ok(inline) => inline,
-                            Err(message) => {
-                                show_composer_toast(&toast_widget, message);
-                                return;
-                            }
-                        };
-                        let Some(inline) = parts.try_add_inline(
-                            inline,
-                            &toast_widget,
-                            &body_view,
-                            format,
-                            &html_editor,
-                        ) else {
-                            return;
-                        };
-                        if format == ComposeFormat::Html {
-                            if !insert_html_inline_at_cursor(&html_editor, &inline) {
-                                parts.inlines.borrow_mut().remove(&inline.content_id);
-                                show_composer_toast(&toast_widget, &tr!("Could not read file"));
-                            } else if let Some(warning) =
-                                inline_image_client_warning(&inline.filename)
-                            {
-                                show_composer_toast(&toast_widget, &warning);
-                            }
-                        } else if format == ComposeFormat::Markdown {
-                            insert_markdown_inline_at_cursor(&body_view, &inline);
-                            if let Some(warning) = inline_image_client_warning(&inline.filename) {
-                                show_composer_toast(&toast_widget, &warning);
-                            }
-                        }
-                    });
+                    parts.insert_inline_images_from_paths(
+                        vec![path],
+                        format,
+                        &toast_widget,
+                        &attachments_box,
+                        &body_view,
+                        &html_editor,
+                    );
                 }
             });
         }

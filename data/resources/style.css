@@ -1026,6 +1026,16 @@ headerbar.alcedo-composer-headerbar splitbutton.alcedo-composer-send .alcedo-com
 .alcedo-compose-toolbar button.flat:disabled {
   opacity: 0.45;
 }
+/* Formatting toolbar glyphs are tinted by purpose, mixed with currentColor like the sidebar's. */
+image.alcedo-tool-blue { color: color-mix(in srgb, var(--accent-blue) 85%, currentColor); }
+image.alcedo-tool-teal { color: color-mix(in srgb, var(--accent-teal) 85%, currentColor); }
+image.alcedo-tool-green { color: color-mix(in srgb, var(--accent-green) 85%, currentColor); }
+image.alcedo-tool-yellow { color: color-mix(in srgb, var(--accent-yellow) 75%, currentColor); }
+image.alcedo-tool-orange { color: color-mix(in srgb, var(--accent-orange) 85%, currentColor); }
+image.alcedo-tool-red { color: color-mix(in srgb, var(--accent-red) 85%, currentColor); }
+image.alcedo-tool-pink { color: color-mix(in srgb, var(--accent-pink) 85%, currentColor); }
+image.alcedo-tool-purple { color: color-mix(in srgb, var(--accent-purple) 85%, currentColor); }
+image.alcedo-tool-slate { color: color-mix(in srgb, var(--accent-slate) 85%, currentColor); }
 .alcedo-compose-toolbar separator {
   min-width: 1px;
   margin: 2px 4px;

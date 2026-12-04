@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg height="16px" viewBox="0 0 16 16" width="16px" xmlns="http://www.w3.org/2000/svg">
+  <g fill="#2e3436">
+    <path d="M1.5 3h1.9v4.1h3.3V3h1.9v10H6.7V8.9H3.4V13H1.5z" />
+    <path d="M11.5 3h1.7v10h-1.9V5.6l-1.5.9V4.6z" opacity="0.4"/>
+  </g>
+</svg>

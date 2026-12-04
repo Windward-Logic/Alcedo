@@ -207,6 +207,25 @@ impl ComposeHtmlEditor {
         self.run_js(&script);
     }
 
+    /// Put the HTML editor's caret at a drop point given in `origin`'s
+    /// coordinates. False when the editor is not showing or the point is
+    /// outside it.
+    pub fn place_caret_at(&self, origin: &gtk::Widget, x: f64, y: f64) -> bool {
+        if self.view_mode.get() != ComposeViewMode::Html || !self.web_view.is_drawable() {
+            return false;
+        }
+        let point = gtk::graphene::Point::new(x as f32, y as f32);
+        let Some(local) = origin.compute_point(&self.web_view, &point) else {
+            return false;
+        };
+        let (x, y) = (f64::from(local.x()), f64::from(local.y()));
+        if !self.web_view.contains(x, y) {
+            return false;
+        }
+        self.run_js(&format!("window.alcedoCompose.placeCaretAt({x}, {y})"));
+        true
+    }
+
     pub fn wrap_tag(&self, tag: &str) {
         let script = format!("window.alcedoCompose.wrapTag({})", js_string_literal(tag));
         self.run_js(&script);

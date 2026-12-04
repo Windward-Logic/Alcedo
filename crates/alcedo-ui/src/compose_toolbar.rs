@@ -19,6 +19,7 @@ use relm4::gtk::prelude::{ButtonExt, Cast, TextBufferExt, ToggleButtonExt, Widge
 use crate::compose_attachments::drain_html_inline_images;
 use crate::compose_html::{ComposeHtmlEditor, ComposeViewMode, pin_ancestor_vscroll_to_top};
 use crate::compose_snippets::build_snippets_popover;
+use crate::icons;
 use crate::settings;
 
 #[derive(Clone)]
@@ -302,27 +303,30 @@ impl Clone for HtmlFormatHandles {
 
 pub(crate) fn build_html_format_handles() -> HtmlFormatHandles {
     HtmlFormatHandles {
-        bold_btn: style_toggle("format-text-bold-symbolic", &tr!("Bold (Ctrl+B)")),
-        italic_btn: style_toggle("format-text-italic-symbolic", &tr!("Italic (Ctrl+I)")),
-        underline_btn: style_toggle("format-text-underline-symbolic", &tr!("Underline (Ctrl+U)")),
-        strike_btn: style_toggle("format-text-strikethrough-symbolic", &tr!("Strikethrough")),
+        bold_btn: style_toggle(icons::TOOL_BOLD, &tr!("Bold (Ctrl+B)")),
+        italic_btn: style_toggle(icons::TOOL_ITALIC, &tr!("Italic (Ctrl+I)")),
+        underline_btn: style_toggle(icons::TOOL_UNDERLINE, &tr!("Underline (Ctrl+U)")),
+        strike_btn: style_toggle(icons::TOOL_STRIKETHROUGH, &tr!("Strikethrough")),
         style_sep: gtk::Separator::new(gtk::Orientation::Vertical),
-        bullet_btn: style_button("view-list-symbolic", &tr!("Bulleted list (Ctrl+Shift+8)")),
+        bullet_btn: style_button(
+            icons::TOOL_LIST_BULLET,
+            &tr!("Bulleted list (Ctrl+Shift+8)"),
+        ),
         number_btn: style_button(
-            "view-list-ordered-symbolic",
+            icons::TOOL_LIST_NUMBER,
             &tr!("Numbered list (Ctrl+Shift+7)"),
         ),
-        quote_btn: style_button("format-indent-more-symbolic", &tr!("Quote (Ctrl+Shift+9)")),
+        quote_btn: style_button(icons::TOOL_QUOTE, &tr!("Quote (Ctrl+Shift+9)")),
         heading_btn: build_heading_menu_button(),
         spacing_btn: build_line_spacing_button(),
         block_sep: gtk::Separator::new(gtk::Orientation::Vertical),
-        link_btn: style_button("insert-link-symbolic", &tr!("Insert link (Ctrl+K)")),
-        insert_image_btn: style_button("insert-image-symbolic", &tr!("Insert image")),
-        table_btn: style_button("x-office-spreadsheet-symbolic", &tr!("Insert table")),
-        hr_btn: style_button("list-remove-symbolic", &tr!("Horizontal rule")),
-        code_btn: style_button("insert-text-symbolic", &tr!("Inline code")),
-        clear_btn: style_button("edit-clear-symbolic", &tr!("Clear formatting")),
-        source_btn: style_toggle("document-edit-symbolic", &tr!("HTML source (Ctrl+Shift+H)")),
+        link_btn: style_button(icons::TOOL_LINK, &tr!("Insert link (Ctrl+K)")),
+        insert_image_btn: style_button(icons::TOOL_IMAGE, &tr!("Insert image")),
+        table_btn: style_button(icons::TOOL_TABLE, &tr!("Insert table")),
+        hr_btn: style_button(icons::TOOL_RULE, &tr!("Horizontal rule")),
+        code_btn: style_button(icons::TOOL_CODE, &tr!("Inline code")),
+        clear_btn: style_button(icons::TOOL_CLEAR, &tr!("Clear formatting")),
+        source_btn: style_toggle(icons::TOOL_SOURCE, &tr!("HTML source (Ctrl+Shift+H)")),
     }
 }
 
@@ -710,13 +714,13 @@ pub fn build_compose_toolbar(
     let handles = build_html_format_handles();
     handles.source_btn.set_visible(false);
 
-    let attach_btn = style_button("mail-attachment-symbolic", &tr!("Attach files"));
+    let attach_btn = style_button(icons::TOOL_ATTACH, &tr!("Attach files"));
     let tool_buttons: Vec<gtk::Button> = tools
         .iter()
         .map(|tool| style_button(tool.icon_name, &tool.tooltip))
         .collect();
     let signature_sep = gtk::Separator::new(gtk::Orientation::Vertical);
-    let include_signature = style_toggle("user-info-symbolic", &tr!("Include signature"));
+    let include_signature = style_toggle(icons::TOOL_SIGNATURE, &tr!("Include signature"));
     include_signature.set_active(true);
     include_signature
         .update_property(&[gtk::accessible::Property::Label(&tr!("Include signature"))]);
@@ -729,13 +733,13 @@ pub fn build_compose_toolbar(
     let snippets_btn = snippets_popover.button;
     let snippets_refresh = Rc::new(RefCell::new(Some(snippets_popover.refresh)));
 
-    let md_quote_btn = md_button("format-indent-more-symbolic", &tr!("Quote"));
-    let md_bullet_btn = md_button("view-list-symbolic", &tr!("Bulleted list"));
-    let md_number_btn = md_button("view-list-ordered-symbolic", &tr!("Numbered list"));
-    let md_code_btn = md_button("insert-text-symbolic", &tr!("Inline code"));
+    let md_quote_btn = md_button(icons::TOOL_QUOTE, &tr!("Quote"));
+    let md_bullet_btn = md_button(icons::TOOL_LIST_BULLET, &tr!("Bulleted list"));
+    let md_number_btn = md_button(icons::TOOL_LIST_NUMBER, &tr!("Numbered list"));
+    let md_code_btn = md_button(icons::TOOL_CODE, &tr!("Inline code"));
 
     let source_btn = handles.source_btn.clone();
-    let preview_btn = style_toggle("view-reveal-symbolic", &tr!("Preview (Ctrl+Shift+P)"));
+    let preview_btn = style_toggle(icons::TOOL_PREVIEW, &tr!("Preview (Ctrl+Shift+P)"));
     preview_btn.set_visible(false);
 
     let format_model = gtk::StringList::new(&[trs!("Plain text"), "HTML", trs!("Markdown")]);
@@ -1012,9 +1016,9 @@ fn build_heading_menu_button() -> gtk::MenuButton {
     menu.append(Some(&tr!("Heading 3")), Some("heading.h3"));
 
     gtk::MenuButton::builder()
-        .icon_name("format-text-rich-symbolic")
+        .child(&icons::toolbar_image(icons::TOOL_HEADING))
         .tooltip_text(tr!("Heading"))
-        .css_classes(["flat"])
+        .css_classes(["flat", "image-button"])
         .can_focus(false)
         .focus_on_click(false)
         .menu_model(&menu)
@@ -1211,9 +1215,9 @@ fn install_shortcuts(
 
 fn style_toggle(icon: &str, tooltip: &str) -> gtk::ToggleButton {
     gtk::ToggleButton::builder()
-        .icon_name(icon)
+        .child(&icons::toolbar_image(icon))
         .tooltip_text(tooltip)
-        .css_classes(["flat"])
+        .css_classes(["flat", "image-button"])
         .can_focus(false)
         .focus_on_click(false)
         .build()
@@ -1221,9 +1225,9 @@ fn style_toggle(icon: &str, tooltip: &str) -> gtk::ToggleButton {
 
 fn style_button(icon: &str, tooltip: &str) -> gtk::Button {
     gtk::Button::builder()
-        .icon_name(icon)
+        .child(&icons::toolbar_image(icon))
         .tooltip_text(tooltip)
-        .css_classes(["flat"])
+        .css_classes(["flat", "image-button"])
         .can_focus(false)
         .focus_on_click(false)
         .build()
@@ -1231,9 +1235,9 @@ fn style_button(icon: &str, tooltip: &str) -> gtk::Button {
 
 fn md_button(icon: &str, tooltip: &str) -> gtk::Button {
     gtk::Button::builder()
-        .icon_name(icon)
+        .child(&icons::toolbar_image(icon))
         .tooltip_text(tooltip)
-        .css_classes(["flat"])
+        .css_classes(["flat", "image-button"])
         .can_focus(false)
         .focus_on_click(false)
         .visible(false)
