@@ -1368,11 +1368,11 @@ msgid "Activity filters"
 msgstr "Filtros de actividad"
 
 #: crates/alcedo-ui/src/activity_log.rs:396
-#: crates/alcedo-ui/src/app.rs:217
-#: crates/alcedo-ui/src/app.rs:231
+#: crates/alcedo-ui/src/app.rs:219
+#: crates/alcedo-ui/src/app.rs:233
 #: crates/alcedo-ui/src/commands.rs:32
 #: crates/alcedo-ui/src/commands.rs:382
-#: crates/alcedo-ui/src/menu.rs:418
+#: crates/alcedo-ui/src/menu.rs:420
 msgid "Mail"
 msgstr "Correo"
 
@@ -1381,8 +1381,8 @@ msgid "Sync"
 msgstr "Sincronización"
 
 #: crates/alcedo-ui/src/activity_log.rs:399
-#: crates/alcedo-ui/src/app.rs:244
-#: crates/alcedo-ui/src/app.rs:258
+#: crates/alcedo-ui/src/app.rs:246
+#: crates/alcedo-ui/src/app.rs:260
 #: crates/alcedo-ui/src/commands.rs:394
 #: crates/alcedo-ui/src/contacts.rs:170
 #: crates/alcedo-ui/src/contacts.rs:214
@@ -1390,7 +1390,7 @@ msgstr "Sincronización"
 #: crates/alcedo-ui/src/contacts.rs:459
 #: crates/alcedo-ui/src/contacts.rs:767
 #: crates/alcedo-ui/src/contacts.rs:785
-#: crates/alcedo-ui/src/menu.rs:422
+#: crates/alcedo-ui/src/menu.rs:424
 #: crates/alcedo-ui/src/recipient_picker.rs:263
 msgid "Contacts"
 msgstr "Contactos"
@@ -1535,11 +1535,11 @@ msgstr "Nombre y correo copiados"
 msgid "Email copied"
 msgstr "Correo copiado"
 
-#: crates/alcedo-ui/src/app.rs:204
-#: crates/alcedo-ui/src/app.rs:361
-#: crates/alcedo-ui/src/app.rs:362
-#: crates/alcedo-ui/src/app.rs:539
-#: crates/alcedo-ui/src/app.rs:540
+#: crates/alcedo-ui/src/app.rs:206
+#: crates/alcedo-ui/src/app.rs:363
+#: crates/alcedo-ui/src/app.rs:364
+#: crates/alcedo-ui/src/app.rs:541
+#: crates/alcedo-ui/src/app.rs:542
 #: crates/alcedo-ui/src/commands.rs:34
 #: crates/alcedo-ui/src/composer.rs:665
 #: crates/alcedo-ui/src/composer.rs:1916
@@ -1551,7 +1551,7 @@ msgstr "Correo copiado"
 msgid "Compose"
 msgstr "Redactar"
 
-#: crates/alcedo-ui/src/app.rs:273
+#: crates/alcedo-ui/src/app.rs:275
 msgid "Hide app rail"
 msgstr "Ocultar la barra de aplicaciones"
 
@@ -1823,7 +1823,7 @@ msgid "Activity Log"
 msgstr "Registro de actividad"
 
 #: crates/alcedo-ui/src/commands.rs:36
-#: crates/alcedo-ui/src/menu.rs:426
+#: crates/alcedo-ui/src/menu.rs:428
 msgid "View"
 msgstr "Ver"
 
@@ -1832,7 +1832,7 @@ msgid "Unified Inbox"
 msgstr "Bandeja de entrada unificada"
 
 #: crates/alcedo-ui/src/commands.rs:406
-#: crates/alcedo-ui/src/menu.rs:438
+#: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
 msgstr "Preferencias"
 
@@ -1874,17 +1874,17 @@ msgid "Message Rules"
 msgstr "Reglas de mensajes"
 
 #: crates/alcedo-ui/src/commands.rs:490
-#: crates/alcedo-ui/src/menu.rs:431
+#: crates/alcedo-ui/src/menu.rs:433
 msgid "New Folder…"
 msgstr "Nueva carpeta…"
 
 #: crates/alcedo-ui/src/commands.rs:502
-#: crates/alcedo-ui/src/menu.rs:432
+#: crates/alcedo-ui/src/menu.rs:434
 msgid "Edit Folder…"
 msgstr "Editar carpeta…"
 
 #: crates/alcedo-ui/src/commands.rs:526
-#: crates/alcedo-ui/src/menu.rs:441
+#: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
 msgstr "Atajos de teclado"
 
@@ -1893,12 +1893,12 @@ msgstr "Atajos de teclado"
 #: crates/alcedo-ui/src/help.rs:222
 #: crates/alcedo-ui/src/help.rs:229
 #: crates/alcedo-ui/src/help.rs:332
-#: crates/alcedo-ui/src/menu.rs:444
+#: crates/alcedo-ui/src/menu.rs:446
 msgid "Help"
 msgstr "Ayuda"
 
 #: crates/alcedo-ui/src/commands.rs:550
-#: crates/alcedo-ui/src/menu.rs:445
+#: crates/alcedo-ui/src/menu.rs:448
 msgid "About"
 msgstr "Acerca de"
 
@@ -3239,146 +3239,150 @@ msgstr "Rechazar"
 msgid "Decline this invitation"
 msgstr "Rechazar esta invitación"
 
-#: crates/alcedo-ui/src/menu.rs:177
-#: crates/alcedo-ui/src/menu.rs:181
-#: crates/alcedo-ui/src/menu.rs:187
+#: crates/alcedo-ui/src/menu.rs:179
+#: crates/alcedo-ui/src/menu.rs:183
+#: crates/alcedo-ui/src/menu.rs:189
 msgid "_New Folder…"
 msgstr "_Nueva carpeta…"
 
-#: crates/alcedo-ui/src/menu.rs:199
+#: crates/alcedo-ui/src/menu.rs:201
 msgid "_Sync Unified Inbox"
 msgstr "_Sincronizar bandeja unificada"
 
-#: crates/alcedo-ui/src/menu.rs:201
-#: crates/alcedo-ui/src/menu.rs:208
+#: crates/alcedo-ui/src/menu.rs:203
+#: crates/alcedo-ui/src/menu.rs:210
 msgid "Mark All as _Read"
 msgstr "Marcar todo como _leído"
 
-#: crates/alcedo-ui/src/menu.rs:202
+#: crates/alcedo-ui/src/menu.rs:204
 msgid "_Search Unified Inbox"
 msgstr "_Buscar en la bandeja unificada"
 
-#: crates/alcedo-ui/src/menu.rs:206
+#: crates/alcedo-ui/src/menu.rs:208
 msgid "_Sync This Folder"
 msgstr "_Sincronizar esta carpeta"
 
-#: crates/alcedo-ui/src/menu.rs:209
+#: crates/alcedo-ui/src/menu.rs:211
 msgid "_Search This Folder"
 msgstr "_Buscar en esta carpeta"
 
 #. TRANSLATORS: menu item; {folder} is a folder name such as "Trash". Keep one underscore for the mnemonic.
-#: crates/alcedo-ui/src/menu.rs:212
+#: crates/alcedo-ui/src/menu.rs:214
 msgid "E_mpty {folder}"
 msgstr "_Vaciar {folder}"
 
-#: crates/alcedo-ui/src/menu.rs:216
+#: crates/alcedo-ui/src/menu.rs:218
 msgid "_Delete All From Date…"
 msgstr "_Eliminar todo hasta una fecha…"
 
-#: crates/alcedo-ui/src/menu.rs:241
-#: crates/alcedo-ui/src/menu.rs:251
+#: crates/alcedo-ui/src/menu.rs:243
+#: crates/alcedo-ui/src/menu.rs:253
 msgid "Account _Settings…"
 msgstr "_Configuración de la cuenta…"
 
-#: crates/alcedo-ui/src/menu.rs:245
+#: crates/alcedo-ui/src/menu.rs:247
 msgid "_Hide Account"
 msgstr "_Ocultar cuenta"
 
-#: crates/alcedo-ui/src/menu.rs:255
+#: crates/alcedo-ui/src/menu.rs:257
 msgid "Un_hide Account"
 msgstr "_Mostrar cuenta"
 
-#: crates/alcedo-ui/src/menu.rs:284
+#: crates/alcedo-ui/src/menu.rs:286
 msgid "Select _All"
 msgstr "Seleccionar _todo"
 
-#: crates/alcedo-ui/src/menu.rs:289
-#: crates/alcedo-ui/src/menu.rs:357
+#: crates/alcedo-ui/src/menu.rs:291
+#: crates/alcedo-ui/src/menu.rs:359
 msgid "Reply _All"
 msgstr "Responder a _todos"
 
-#: crates/alcedo-ui/src/menu.rs:297
-#: crates/alcedo-ui/src/menu.rs:365
+#: crates/alcedo-ui/src/menu.rs:299
+#: crates/alcedo-ui/src/menu.rs:367
 msgid "Mark as _Read"
 msgstr "Marcar como _leído"
 
-#: crates/alcedo-ui/src/menu.rs:298
-#: crates/alcedo-ui/src/menu.rs:366
+#: crates/alcedo-ui/src/menu.rs:300
+#: crates/alcedo-ui/src/menu.rs:368
 msgid "Mark as _Unread"
 msgstr "Marcar como _no leído"
 
-#: crates/alcedo-ui/src/menu.rs:306
-#: crates/alcedo-ui/src/menu.rs:374
+#: crates/alcedo-ui/src/menu.rs:308
+#: crates/alcedo-ui/src/menu.rs:376
 msgid "Mark as _Spam"
 msgstr "Marcar como no _deseado"
 
-#: crates/alcedo-ui/src/menu.rs:307
-#: crates/alcedo-ui/src/menu.rs:375
+#: crates/alcedo-ui/src/menu.rs:309
+#: crates/alcedo-ui/src/menu.rs:377
 msgid "Mark as _Not Spam"
 msgstr "Marcar como _deseado"
 
-#: crates/alcedo-ui/src/menu.rs:313
-#: crates/alcedo-ui/src/menu.rs:381
+#: crates/alcedo-ui/src/menu.rs:315
+#: crates/alcedo-ui/src/menu.rs:383
 msgid "_Move to Folder…"
 msgstr "_Mover a carpeta…"
 
-#: crates/alcedo-ui/src/menu.rs:314
-#: crates/alcedo-ui/src/menu.rs:382
+#: crates/alcedo-ui/src/menu.rs:316
+#: crates/alcedo-ui/src/menu.rs:384
 msgid "_Copy to Folder…"
 msgstr "_Copiar a carpeta…"
 
-#: crates/alcedo-ui/src/menu.rs:315
-#: crates/alcedo-ui/src/menu.rs:383
+#: crates/alcedo-ui/src/menu.rs:317
+#: crates/alcedo-ui/src/menu.rs:385
 msgid "_Create Rule…"
 msgstr "C_rear regla…"
 
-#: crates/alcedo-ui/src/menu.rs:323
-#: crates/alcedo-ui/src/menu.rs:391
+#: crates/alcedo-ui/src/menu.rs:325
+#: crates/alcedo-ui/src/menu.rs:393
 msgid "Delete _Permanently…"
 msgstr "Eliminar _permanentemente…"
 
-#: crates/alcedo-ui/src/menu.rs:334
+#: crates/alcedo-ui/src/menu.rs:336
 msgid "_Command Palette…"
 msgstr "_Paleta de comandos…"
 
-#: crates/alcedo-ui/src/menu.rs:335
+#: crates/alcedo-ui/src/menu.rs:337
 msgid "_Sync Folder"
 msgstr "_Sincronizar carpeta"
 
-#: crates/alcedo-ui/src/menu.rs:336
+#: crates/alcedo-ui/src/menu.rs:338
 msgid "Activity _Log"
 msgstr "_Registro de actividad"
 
-#: crates/alcedo-ui/src/menu.rs:342
+#: crates/alcedo-ui/src/menu.rs:344
 msgid "Show App _Rail"
 msgstr "Mostrar la _barra de aplicaciones"
 
-#: crates/alcedo-ui/src/menu.rs:343
+#: crates/alcedo-ui/src/menu.rs:345
 msgid "Show Message _Previews"
 msgstr "Mostrar _vistas previas"
 
-#: crates/alcedo-ui/src/menu.rs:344
+#: crates/alcedo-ui/src/menu.rs:346
 msgid "Group by _Conversation"
 msgstr "Agrupar por _conversación"
 
-#: crates/alcedo-ui/src/menu.rs:423
+#: crates/alcedo-ui/src/menu.rs:425
 msgid "Go To"
 msgstr "Ir a"
 
-#: crates/alcedo-ui/src/menu.rs:425
+#: crates/alcedo-ui/src/menu.rs:427
 msgid "Message"
 msgstr "Mensaje"
 
-#: crates/alcedo-ui/src/menu.rs:433
+#: crates/alcedo-ui/src/menu.rs:435
 msgid "Add Account…"
 msgstr "Añadir cuenta…"
 
-#: crates/alcedo-ui/src/menu.rs:439
+#: crates/alcedo-ui/src/menu.rs:441
 msgid "Rules"
 msgstr "Reglas"
 
-#: crates/alcedo-ui/src/menu.rs:471
-#: crates/alcedo-ui/src/menu.rs:472
+#: crates/alcedo-ui/src/menu.rs:447
+msgid "Get Pro"
+msgstr "Obtener Pro"
+
+#: crates/alcedo-ui/src/menu.rs:474
+#: crates/alcedo-ui/src/menu.rs:475
 msgid "Main Menu"
 msgstr "Menú principal"
 
@@ -4659,7 +4663,7 @@ msgstr "No se pudo abrir la base de datos de correo"
 
 #: crates/alcedo/src/lib.rs:146
 #: crates/alcedo-ui/src/commands.rs:562
-#: crates/alcedo-ui/src/menu.rs:446
+#: crates/alcedo-ui/src/menu.rs:449
 #: crates/alcedo-ui/src/tray.rs:113
 msgid "Quit"
 msgstr "Salir"

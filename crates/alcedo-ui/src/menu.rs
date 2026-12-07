@@ -65,6 +65,8 @@ pub const ACTION_TOGGLE_RAIL: &str = "app.toggle-rail";
 pub const ACTION_ABOUT: &str = "app.about";
 /// GIO action for Help contents (`app.help`).
 pub const ACTION_HELP: &str = "app.help";
+/// GIO action opening the Pro purchase section of the website (`app.get-pro`).
+pub const ACTION_GET_PRO: &str = "app.get-pro";
 /// GIO action for the shortcuts dialog (`app.keyboard-shortcuts`).
 pub const ACTION_KEYBOARD_SHORTCUTS: &str = "app.keyboard-shortcuts";
 /// GIO action for a help topic (`app.help-topic` with a section id).
@@ -442,6 +444,9 @@ pub fn primary_menu_model() -> gio::Menu {
         Some(ACTION_KEYBOARD_SHORTCUTS),
     );
     app.append(Some(&tr!("Help")), Some(ACTION_HELP));
+    if !crate::extension::is_pro_installed() {
+        app.append(Some(&tr!("Get Pro")), Some(ACTION_GET_PRO));
+    }
     app.append(Some(&tr!("About")), Some(ACTION_ABOUT));
     app.append(Some(&tr!("Quit")), Some(ACTION_QUIT));
     menu.append_section(None, &app);
@@ -894,6 +899,30 @@ mod tests {
             .position(|action| action == ACTION_ABOUT)
             .expect("about action");
         assert!(help_pos < about_pos);
+    }
+
+    #[test]
+    fn primary_menu_has_get_pro_right_after_help() {
+        let actions = menu_action_names(&primary_menu_model());
+        let help_pos = actions
+            .iter()
+            .position(|action| action == ACTION_HELP)
+            .expect("help action");
+        assert_eq!(actions[help_pos + 1], ACTION_GET_PRO);
+    }
+
+    #[test]
+    fn primary_menu_hides_get_pro_when_pro_is_installed() {
+        struct ProStub;
+        impl crate::extension::UiExtension for ProStub {
+            fn is_pro(&self) -> bool {
+                true
+            }
+        }
+        crate::extension::register(std::rc::Rc::new(ProStub));
+        let actions = menu_action_names(&primary_menu_model());
+        assert!(!actions.contains(&ACTION_GET_PRO.to_string()));
+        assert!(actions.contains(&ACTION_HELP.to_string()));
     }
 
     #[test]

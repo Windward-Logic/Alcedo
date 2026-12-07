@@ -51,6 +51,8 @@ use crate::status_bar::{StatusBar, build_status_bar};
 use crate::tray::{TrayHandle, set_tray_unread, start_tray, stop_tray};
 
 const MAIN_WINDOW_NAME: &str = "alcedo-main";
+/// Pro section of the website, where upgrades are sold.
+const GET_PRO_URL: &str = "https://alcedo.email/#pro";
 
 /// Which pane is visible in the content stack.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1416,6 +1418,21 @@ fn setup_application_actions(
         crate::help::present(&help_window, None, help_runtime.clone());
     });
     gtk_app.add_action(&help_action);
+
+    let get_pro_action = gio::SimpleAction::new("get-pro", None);
+    let get_pro_window = window.clone();
+    get_pro_action.connect_activate(move |_, _| {
+        gtk::UriLauncher::new(GET_PRO_URL).launch(
+            Some(&get_pro_window),
+            None::<&gio::Cancellable>,
+            |result| {
+                if let Err(err) = result {
+                    tracing::warn!(?err, "failed to open the Pro page");
+                }
+            },
+        );
+    });
+    gtk_app.add_action(&get_pro_action);
 
     let help_topic_action = gio::SimpleAction::new("help-topic", Some(glib::VariantTy::STRING));
     let help_topic_window = window.clone();

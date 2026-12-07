@@ -441,6 +441,12 @@ pub struct HelpWindowContext {
 
 /// Hooks an extension can implement. All run on the GTK thread.
 pub trait UiExtension {
+    /// True for the paid edition's extension. The main menu hides "Get Pro"
+    /// once any registered extension returns true.
+    fn is_pro(&self) -> bool {
+        false
+    }
+
     /// Buttons for a new composer. Called once per composer, so per-composer
     /// state can live in the returned closures.
     fn composer_tools(&self, _runtime: &Handle) -> Vec<ComposerTool> {
@@ -624,6 +630,11 @@ thread_local! {
 /// Register an extension. Call on the GTK thread before the app starts.
 pub fn register(extension: Rc<dyn UiExtension>) {
     EXTENSIONS.with(|list| list.borrow_mut().push(extension));
+}
+
+/// Whether a registered extension says it is the paid edition.
+pub(crate) fn is_pro_installed() -> bool {
+    registered().iter().any(|ext| ext.is_pro())
 }
 
 /// Every registered extension's message actions, in registration order. The
