@@ -29,6 +29,21 @@
     <file>hicolor/scalable/actions/alcedo-sidebar-star-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-sidebar-trash-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-sidebar-unread-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-archive-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-audio-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-calendar-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-code-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-contact-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-document-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-email-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-generic-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-image-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-key-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-pdf-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-presentation-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-spreadsheet-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-text-symbolic.svg</file>
+    <file>hicolor/scalable/actions/alcedo-file-video-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-tool-bold-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-tool-italic-symbolic.svg</file>
     <file>hicolor/scalable/actions/alcedo-tool-underline-symbolic.svg</file>

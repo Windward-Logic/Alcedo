@@ -7,8 +7,8 @@ use std::path::{Component, Path, PathBuf};
 use std::rc::Rc;
 
 use alcedo_core::{
-    ComposeAttachment, ComposeFormat, ComposeInline, MAX_COMPOSE_INLINES, attachment_size_warning,
-    filename_is_safe,
+    ComposeAttachment, ComposeFormat, ComposeInline, MAX_COMPOSE_INLINES, attachment_kind,
+    attachment_size_warning, filename_is_safe,
 };
 use relm4::adw;
 use relm4::adw::prelude::*;
@@ -205,18 +205,24 @@ pub fn refresh_attachment_chips(
             .valign(gtk::Align::Center)
             .css_classes(["alcedo-attachment-chip"])
             .build();
-        let icon = gtk::Image::from_icon_name("mail-attachment-symbolic");
-        icon.set_pixel_size(12);
+        let icon = crate::icons::attachment_image(
+            attachment_kind(&attachment.mime, &attachment.filename),
+            12,
+        );
+        let size_text = format_part_size(attachment.bytes.len() as u64);
+        // Middle ellipsis keeps the extension; the size sits in its own label so
+        // a long name cannot push it out of view.
         let label = gtk::Label::builder()
-            .label(format!(
-                "{} ({})",
-                attachment.filename,
-                format_part_size(attachment.bytes.len() as u64)
-            ))
-            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .label(&attachment.filename)
+            .ellipsize(gtk::pango::EllipsizeMode::Middle)
             .max_width_chars(28)
             .css_classes(["alcedo-attachment-chip-label"])
             .build();
+        let size_label = gtk::Label::builder()
+            .label(&size_text)
+            .css_classes(["alcedo-attachment-chip-size"])
+            .build();
+        chip.set_tooltip_text(Some(&format!("{} ({size_text})", attachment.filename)));
         let close_btn = gtk::Button::builder()
             .icon_name("window-close-symbolic")
             .tooltip_text(trf!("Remove {filename}", filename = attachment.filename))
@@ -226,6 +232,7 @@ pub fn refresh_attachment_chips(
         close_btn.connect_clicked(move |_| on_remove(index));
         chip.append(&icon);
         chip.append(&label);
+        chip.append(&size_label);
         chip.append(&close_btn);
         box_.append(&chip);
     }

@@ -39,8 +39,9 @@ use crate::pgp_banner::{
 use crate::settings::{ListDensity, list_density, reader_font_size};
 use crate::verification_code::{OtpBanner, build_otp_banner, hide_otp_banner, update_otp_banner};
 use alcedo_core::{
-    Address, BodyAttachment, Envelope, ListUnsubscribe, MessageId, PgpStatus, extension_of,
-    is_calendar_invite_uri, is_calendar_part, parse_ics, show_distinct_address_row,
+    Address, AttachmentKind, AttachmentLists, BodyAttachment, Envelope, ListUnsubscribe, MessageId,
+    PgpStatus, attachment_kind, attachment_type_badge, is_calendar_invite_uri, is_calendar_part,
+    parse_ics, raster_image_mime, show_distinct_address_row,
 };
 use alcedo_html::{
     SANITIZER_VERSION, SanitizeOptions, adapt_html_for_dark_mode, autolink_html_fragment,
@@ -167,7 +168,7 @@ fn show_pending_attachment_chip(box_: &adw::WrapBox) {
     clear_attachment_chips(box_);
     box_.set_visible(true);
     let card = build_attachment_card(
-        "mail-attachment-symbolic",
+        AttachmentKind::Generic,
         &tr!("Attachment"),
         "…",
         false,
@@ -1879,96 +1880,70 @@ fn address_chip_count(chips: &adw::WrapBox) -> usize {
     count
 }
 
-fn attachment_icon_name(mime: &str, filename: &str) -> &'static str {
-    let mime = mime.to_ascii_lowercase();
-    let ext = extension_of(filename);
-    let ext = ext.as_deref();
+/// Second line of a card: the file type, when the name shows one, and the size.
+fn attachment_details(filename: &str, size_text: &str) -> String {
+    match attachment_type_badge(filename) {
+        Some(badge) => format!("{badge} · {size_text}"),
+        None => size_text.to_string(),
+    }
+}
 
-    if mime.starts_with("image/") {
-        return "image-x-generic-symbolic";
-    }
-    if mime.starts_with("audio/") {
-        return "audio-x-generic-symbolic";
-    }
-    if mime.starts_with("video/") {
-        return "video-x-generic-symbolic";
-    }
-    if mime == "application/pdf" || ext == Some("pdf") {
-        return "x-office-document-symbolic";
-    }
-    if mime.contains("spreadsheet")
-        || mime.contains("excel")
-        || matches!(ext, Some("xls") | Some("xlsx") | Some("ods") | Some("csv"))
-    {
-        return "x-office-spreadsheet-symbolic";
-    }
-    if mime.contains("presentation")
-        || mime.contains("powerpoint")
-        || matches!(ext, Some("ppt") | Some("pptx") | Some("odp"))
-    {
-        return "x-office-presentation-symbolic";
-    }
-    if mime.contains("word")
-        || mime.contains("wordprocessingml")
-        || mime == "application/rtf"
-        || matches!(ext, Some("doc") | Some("docx") | Some("odt") | Some("rtf"))
-    {
-        return "x-office-document-symbolic";
-    }
-    if mime == "text/calendar"
-        || mime == "application/ics"
-        || mime == "application/x-ics"
-        || ext == Some("ics")
-    {
-        return "x-office-calendar-symbolic";
-    }
-    if mime == "text/vcard" || ext == Some("vcf") {
-        return "x-office-address-book-symbolic";
-    }
-    if mime.contains("zip")
-        || mime.contains("compressed")
-        || mime.contains("tar")
-        || mime.contains("gzip")
-        || matches!(
-            ext,
-            Some("zip") | Some("rar") | Some("7z") | Some("tar") | Some("gz")
-        )
-    {
-        return "package-x-generic-symbolic";
-    }
-    if mime.starts_with("text/") || mime == "application/sql" || ext == Some("sql") {
-        return "text-x-generic-symbolic";
-    }
-    "mail-attachment-symbolic"
+/// Whether the cached bytes sniff as an image format on the risky list,
+/// whatever type the sender declared.
+fn sniffed_image_is_risky(lists: &AttachmentLists, cid_cache: &CidCache, sha256: &str) -> bool {
+    cid_cache
+        .borrow()
+        .get(sha256)
+        .and_then(|(bytes, _mime)| raster_image_mime(bytes))
+        .is_some_and(|sniffed| lists.mime_is_risky(sniffed))
+}
+
+fn build_attachment_tile(kind: AttachmentKind, risky: bool) -> gtk::Image {
+    let tile = if risky {
+        let image = gtk::Image::from_icon_name("dialog-warning-symbolic");
+        image.set_pixel_size(crate::icons::ATTACHMENT_PIXEL_SIZE);
+        image.add_css_class("alcedo-attachment-tile-warning");
+        image
+    } else {
+        crate::icons::attachment_image(kind, crate::icons::ATTACHMENT_PIXEL_SIZE)
+    };
+    tile.add_css_class("alcedo-attachment-tile");
+    tile.set_valign(gtk::Align::Center);
+    tile
 }
 
 fn build_attachment_card(
-    icon_name: &str,
+    kind: AttachmentKind,
     filename: &str,
-    size_text: &str,
+    details: &str,
     sensitive: bool,
     risky: bool,
 ) -> gtk::Button {
-    let icon = gtk::Image::from_icon_name(if risky {
-        "dialog-warning-symbolic"
-    } else {
-        icon_name
-    });
-    icon.add_css_class("alcedo-attachment-card-icon");
-    icon.set_pixel_size(16);
-    icon.set_valign(gtk::Align::Center);
+    build_attachment_card_with_tile(kind, filename, details, sensitive, risky).0
+}
 
+/// The card and its file-type tile, for callers that swap in a thumbnail.
+fn build_attachment_card_with_tile(
+    kind: AttachmentKind,
+    filename: &str,
+    details: &str,
+    sensitive: bool,
+    risky: bool,
+) -> (gtk::Button, gtk::Image) {
+    let tile = build_attachment_tile(kind, risky);
+
+    // Ellipsize in the middle so the extension (and the end of the name) stays visible.
     let name_label = gtk::Label::builder()
         .label(filename)
-        .ellipsize(gtk::pango::EllipsizeMode::End)
-        .max_width_chars(40)
+        .ellipsize(gtk::pango::EllipsizeMode::Middle)
+        .max_width_chars(36)
         .xalign(0.0)
         .halign(gtk::Align::Start)
         .css_classes(["alcedo-attachment-card-name"])
         .build();
 
-    let size_label = gtk::Label::builder()
-        .label(size_text)
+    let details_label = gtk::Label::builder()
+        .label(details)
         .xalign(0.0)
         .halign(gtk::Align::Start)
         .css_classes(["alcedo-attachment-card-size"])
@@ -1976,33 +1951,33 @@ fn build_attachment_card(
 
     let labels = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
-        .spacing(0)
+        .spacing(1)
         .halign(gtk::Align::Start)
         .valign(gtk::Align::Center)
         .build();
     labels.append(&name_label);
-    labels.append(&size_label);
+    labels.append(&details_label);
 
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
+        .spacing(10)
         .halign(gtk::Align::Start)
         .valign(gtk::Align::Center)
         .build();
-    content.append(&icon);
+    content.append(&tile);
     content.append(&labels);
 
     let card = gtk::Button::builder()
         .child(&content)
         .css_classes(["flat", "alcedo-attachment-card"])
-        .tooltip_text(format!("{filename} ({size_text})"))
+        .tooltip_text(format!("{filename} ({details})"))
         .sensitive(sensitive)
         .focus_on_click(false)
         .build();
     if risky {
         card.add_css_class("alcedo-attachment-card-risky");
     }
-    card
+    (card, tile)
 }
 
 fn clear_attachment_chips(box_: &adw::WrapBox) {
@@ -2034,7 +2009,7 @@ fn update_attachment_chips(
     if attachments.is_empty() {
         if attachments_pending {
             let card = build_attachment_card(
-                "mail-attachment-symbolic",
+                AttachmentKind::Generic,
                 &tr!("Attachment"),
                 "…",
                 false,
@@ -2046,7 +2021,7 @@ fn update_attachment_chips(
         }
         if attachments_failed {
             let card = build_attachment_card(
-                "mail-attachment-symbolic",
+                AttachmentKind::Generic,
                 &tr!("Attachment"),
                 "—",
                 false,
@@ -2056,8 +2031,7 @@ fn update_attachment_chips(
             box_.append(&card);
             return;
         }
-        let icon_name = attachment_icon_name("application/pdf", "attachment.pdf");
-        let card = build_attachment_card(icon_name, "attachment.pdf", "—", false, false);
+        let card = build_attachment_card(AttachmentKind::Pdf, "attachment.pdf", "—", false, false);
         box_.append(&card);
         return;
     }
@@ -2073,27 +2047,38 @@ fn update_attachment_chips(
         }) as Rc<dyn Fn()>
     });
     for att in attachments {
-        let icon_name = attachment_icon_name(&att.mime, &att.filename);
+        let kind = attachment_kind(&att.mime, &att.filename);
         let size_text = crate::compose_attachments::format_part_size(att.size);
+        let details = attachment_details(&att.filename, &size_text);
         let bytes_ready = cid_cache.borrow().contains_key(&att.sha256);
         let risky = lists.attachment_is_risky(&att.filename, &att.mime, None)
             && !risky_attachment_is_enabled(&att.sha256);
-        let card = build_attachment_card(icon_name, &att.filename, &size_text, bytes_ready, risky);
+        let (card, tile) =
+            build_attachment_card_with_tile(kind, &att.filename, &details, bytes_ready, risky);
+        // Risky images stay a warning glyph: no decoding until the user enables
+        // them, nor when the bytes sniff as a format the user marked risky.
+        if bytes_ready
+            && !risky
+            && kind == AttachmentKind::Image
+            && !sniffed_image_is_risky(&lists, cid_cache, &att.sha256)
+        {
+            crate::attachment_thumbnail::show_thumbnail(&tile, &att.sha256, cid_cache);
+        }
         if bytes_ready {
             let is_calendar = is_calendar_part(&att.mime, &att.filename);
             if risky {
                 card.set_tooltip_text(Some(&format!(
-                    "{} ({size_text})\nMay be unsafe — click to enable, then open or save",
+                    "{} ({details})\nMay be unsafe — click to enable, then open or save",
                     att.filename
                 )));
             } else if is_calendar {
                 card.set_tooltip_text(Some(&format!(
-                    "{} ({size_text})\nClick to add to a calendar, right-click for more",
+                    "{} ({details})\nClick to add to a calendar, right-click for more",
                     att.filename
                 )));
             } else {
                 card.set_tooltip_text(Some(&format!(
-                    "{} ({size_text})\nClick to open, right-click to save",
+                    "{} ({details})\nClick to open, right-click to save",
                     att.filename
                 )));
             }
@@ -3051,35 +3036,37 @@ mod tests {
     }
 
     #[test]
-    fn attachment_icon_name_maps_common_types() {
+    fn attachment_details_lead_with_the_file_type() {
         assert_eq!(
-            attachment_icon_name("image/png", "photo.png"),
-            "image-x-generic-symbolic"
+            attachment_details("Agreement - Carter.pdf", "96 KB"),
+            "PDF · 96 KB"
         );
-        assert_eq!(
-            attachment_icon_name("application/pdf", "doc.pdf"),
-            "x-office-document-symbolic"
-        );
-        assert_eq!(
-            attachment_icon_name("application/octet-stream", "report.xlsx"),
-            "x-office-spreadsheet-symbolic"
-        );
-        assert_eq!(
-            attachment_icon_name("application/zip", "archive.zip"),
-            "package-x-generic-symbolic"
-        );
-        assert_eq!(
-            attachment_icon_name("text/calendar", "invite.ics"),
-            "x-office-calendar-symbolic"
-        );
-        assert_eq!(
-            attachment_icon_name("application/sql", "live fields.sql"),
-            "text-x-generic-symbolic"
-        );
-        assert_eq!(
-            attachment_icon_name("application/octet-stream", "notes.bin"),
-            "mail-attachment-symbolic"
-        );
+    }
+
+    #[test]
+    fn attachment_details_are_just_the_size_without_an_extension() {
+        assert_eq!(attachment_details("README", "2 KB"), "2 KB");
+    }
+
+    #[test]
+    fn sniffed_image_type_on_the_risky_list_blocks_the_preview() {
+        let lists = AttachmentLists {
+            risky_extensions: Vec::new(),
+            risky_mime_types: vec!["image/tiff".to_string()],
+            typical_inline_image_extensions: Vec::new(),
+        };
+        let cid_cache = alcedo_widgets::new_cid_cache();
+        let tiff = vec![0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00];
+        let png = b"\x89PNG\r\n\x1a\n".to_vec();
+        cid_cache
+            .borrow_mut()
+            .insert("tiff".to_string(), (tiff, "image/png".to_string()));
+        cid_cache
+            .borrow_mut()
+            .insert("png".to_string(), (png, "image/png".to_string()));
+        assert!(sniffed_image_is_risky(&lists, &cid_cache, "tiff"));
+        assert!(!sniffed_image_is_risky(&lists, &cid_cache, "png"));
+        assert!(!sniffed_image_is_risky(&lists, &cid_cache, "missing"));
     }
 
     #[test]
@@ -3302,7 +3289,7 @@ mod tests {
             let box_ = adw::WrapBox::new();
             let cid_cache = alcedo_widgets::new_cid_cache();
             let web_view = WebView::new();
-            let plain = build_attachment_card("text-x-generic", "a.txt", "1 KB", true, false);
+            let plain = build_attachment_card(AttachmentKind::Text, "a.txt", "1 KB", true, false);
             wire_attachment_card(
                 &plain,
                 &cid_cache,
@@ -3311,7 +3298,8 @@ mod tests {
                 &web_view,
                 Some(on_save_all.clone()),
             );
-            let invite = build_attachment_card("x-office-calendar", "i.ics", "1 KB", true, false);
+            let invite =
+                build_attachment_card(AttachmentKind::Calendar, "i.ics", "1 KB", true, false);
             wire_calendar_attachment_card(
                 &invite,
                 &cid_cache,

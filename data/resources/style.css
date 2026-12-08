@@ -498,50 +498,107 @@ columnview.alcedo-msg-list.alcedo-last-col-drag .alcedo-msg-drag-cell {
 }
 
 .alcedo-attachment-card {
-  padding: 4px 10px 4px 8px;
-  border-radius: var(--alcedo-avatar-radius);
-  background: color-mix(in srgb, var(--window-fg-color) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+  padding: 5px 14px 5px 5px;
+  border-radius: 10px;
+  background: var(--card-bg-color);
+  border: 1px solid color-mix(in srgb, var(--window-fg-color) 12%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, black 6%, transparent);
+  /* libadwaita makes button text bold; the labels set their own weights. */
+  font-weight: normal;
   min-width: 0;
-  transition: background-color var(--alcedo-hover-ms) ease-in-out;
+  transition:
+    background-color var(--alcedo-hover-ms) ease-in-out,
+    border-color var(--alcedo-hover-ms) ease-in-out,
+    box-shadow var(--alcedo-hover-ms) ease-in-out;
 }
 
 .alcedo-attachment-card:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--window-fg-color) 12%, transparent);
+  background: color-mix(in srgb, var(--accent-bg-color) 6%, var(--card-bg-color));
+  border-color: color-mix(in srgb, var(--accent-bg-color) 45%, transparent);
+  box-shadow: 0 2px 6px color-mix(in srgb, black 10%, transparent);
 }
 
+.alcedo-attachment-card:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-bg-color) 12%, var(--card-bg-color));
+  box-shadow: none;
+}
+
+.alcedo-attachment-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent);
+  outline-offset: 1px;
+}
+
+/* Cards stay disabled until their bytes download, so swap libadwaita's
+   stacked disabled fade for one lighter fade that keeps them readable. */
 .alcedo-attachment-card:disabled {
-  opacity: 0.55;
+  box-shadow: none;
+}
+.alcedo-attachment-card:disabled,
+.alcedo-attachment-card:disabled > box label,
+.alcedo-attachment-card:disabled > box image {
+  filter: none;
+}
+.alcedo-attachment-card:disabled > box {
+  opacity: 0.6;
 }
 
 .alcedo-attachment-card-risky {
   border-color: color-mix(in srgb, var(--warning-color) 55%, transparent);
 }
 
+.alcedo-attachment-card-risky:hover:not(:disabled) {
+  border-color: var(--warning-color);
+}
+
+/* Used by the meeting and verification-code banners, not attachment cards. */
 .alcedo-attachment-card-icon {
   -gtk-icon-size: 32px;
   opacity: 0.85;
 }
 
-.alcedo-attachment-card .alcedo-attachment-card-icon {
-  -gtk-icon-size: 16px;
-  opacity: 0.7;
+/* File-type tile: the glyph's tint (image.alcedo-tool-*) also shades its background. */
+.alcedo-attachment-tile {
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* An image preview fills the tile; a neutral backdrop shows behind transparency. */
+.alcedo-attachment-tile.alcedo-attachment-tile-thumb {
+  background: color-mix(in srgb, var(--window-fg-color) 8%, transparent);
+}
+
+image.alcedo-attachment-tile-warning {
+  color: var(--warning-color);
 }
 
 .alcedo-attachment-card-name {
-  font-size: 0.85em;
-  font-weight: 500;
+  font-size: 0.9em;
+  font-weight: 600;
 }
 
 .alcedo-attachment-card-size {
   font-size: 0.8em;
-  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
 }
 
 .alcedo-attachment-save-all {
-  padding: 4px 10px;
-  border-radius: var(--alcedo-avatar-radius);
+  padding: 5px 12px;
+  min-height: 32px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--window-fg-color) 22%, transparent);
   min-width: 0;
+  transition:
+    background-color var(--alcedo-hover-ms) ease-in-out,
+    border-color var(--alcedo-hover-ms) ease-in-out;
+}
+
+.alcedo-attachment-save-all:hover:not(:disabled) {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent-bg-color) 45%, transparent);
+  background: color-mix(in srgb, var(--accent-bg-color) 6%, transparent);
 }
 
 .alcedo-attachment-save-all-label {
@@ -1065,7 +1122,8 @@ image.alcedo-tool-slate { color: color-mix(in srgb, var(--accent-slate) 85%, cur
   margin: 0;
 }
 .alcedo-attachment-chip {
-  background: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+  background: var(--card-bg-color);
+  border: 1px solid color-mix(in srgb, var(--window-fg-color) 12%, transparent);
   padding: 0 2px 0 8px;
   border-radius: 999px;
   min-height: 22px;
@@ -1073,7 +1131,14 @@ image.alcedo-tool-slate { color: color-mix(in srgb, var(--accent-slate) 85%, cur
 }
 .alcedo-attachment-chip-label {
   font-size: 0.85em;
+  font-weight: 500;
   padding: 0 4px 0 6px;
+}
+.alcedo-attachment-chip-size {
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+  padding-right: 2px;
 }
 .alcedo-composer-inline-image {
   margin: 8px 0;
@@ -1493,7 +1558,26 @@ dropdown.alcedo-rules-account-dropdown popover.menu contents {
   .alcedo-rail-badge,
   .alcedo-folder-unread,
   .alcedo-attachment-card-size,
+  .alcedo-attachment-chip-size,
   .dim-label {
     opacity: 1;
+  }
+
+  .alcedo-attachment-card,
+  .alcedo-attachment-chip,
+  .alcedo-attachment-save-all {
+    border-color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+
+  .alcedo-attachment-card.alcedo-attachment-card-risky {
+    border-color: var(--warning-color);
+  }
+
+  .alcedo-attachment-card:focus-visible {
+    outline-color: color-mix(in srgb, var(--accent-color) 80%, transparent);
+  }
+
+  .alcedo-attachment-card:disabled > box {
+    opacity: 0.8;
   }
 }

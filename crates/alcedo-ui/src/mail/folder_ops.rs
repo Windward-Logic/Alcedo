@@ -358,6 +358,7 @@ impl MailModel {
             self.refresh_status_bar();
             return;
         }
+        self.discard_composers_in_emptied_folder(folder_id);
         self.cmd.emit(UiCommand::EmptyFolder(folder_id));
     }
 

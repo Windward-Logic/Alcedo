@@ -489,6 +489,12 @@ impl ComposerWindow {
     }
 
     pub fn close_after_send(&self) {
+        self.close_without_prompt();
+    }
+
+    /// Close without the discard prompt: Send already took the draft, or the
+    /// draft was deleted from Drafts (Empty).
+    pub fn close_without_prompt(&self) {
         self.close_without_confirm.set(true);
         self.window.close();
     }

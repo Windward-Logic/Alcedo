@@ -5,6 +5,7 @@
 //! them. `GtkIconPaintable` from a `resource://` URI always paints, and
 //! filenames ending in `-symbolic.svg` still recolor with the theme.
 
+use alcedo_core::AttachmentKind;
 use relm4::gtk;
 use relm4::gtk::gio;
 use relm4::gtk::prelude::*;
@@ -54,6 +55,7 @@ pub const TOOL_REWRITE: &str = "alcedo-tool-rewrite-symbolic";
 pub const RAIL_PIXEL_SIZE: i32 = 24;
 pub const SIDEBAR_PIXEL_SIZE: i32 = 18;
 pub const TOOLBAR_PIXEL_SIZE: i32 = 16;
+pub const ATTACHMENT_PIXEL_SIZE: i32 = 18;
 
 /// Sidebar glyphs, keyed by the freedesktop name the folder code already uses.
 const SIDEBAR_ICONS: &[(&str, &str)] = &[
@@ -152,6 +154,42 @@ const TOOLBAR_ICONS: &[(&str, &str, &str)] = &[
         "pink",
     ),
 ];
+
+/// Attachment file-type glyph and accent, tinted like the toolbar
+/// (`alcedo-tool-<tint>` in style.css) so each family keeps one colour.
+fn attachment_icon(kind: AttachmentKind) -> (&'static str, &'static str) {
+    use AttachmentKind::*;
+    match kind {
+        Pdf => ("alcedo-file-pdf-symbolic.svg", "red"),
+        Document => ("alcedo-file-document-symbolic.svg", "blue"),
+        Spreadsheet => ("alcedo-file-spreadsheet-symbolic.svg", "green"),
+        Presentation => ("alcedo-file-presentation-symbolic.svg", "orange"),
+        Image => ("alcedo-file-image-symbolic.svg", "teal"),
+        Audio => ("alcedo-file-audio-symbolic.svg", "pink"),
+        Video => ("alcedo-file-video-symbolic.svg", "purple"),
+        Archive => ("alcedo-file-archive-symbolic.svg", "yellow"),
+        Calendar => ("alcedo-file-calendar-symbolic.svg", "red"),
+        Contact => ("alcedo-file-contact-symbolic.svg", "blue"),
+        Email => ("alcedo-file-email-symbolic.svg", "blue"),
+        Key => ("alcedo-file-key-symbolic.svg", "slate"),
+        Code => ("alcedo-file-code-symbolic.svg", "purple"),
+        Text => ("alcedo-file-text-symbolic.svg", "slate"),
+        Generic => ("alcedo-file-generic-symbolic.svg", "slate"),
+    }
+}
+
+/// Tinted file-type glyph for an attachment chip.
+pub fn attachment_image(kind: AttachmentKind, pixel_size: i32) -> gtk::Image {
+    let (file, tint) = attachment_icon(kind);
+    let image = gtk::Image::new();
+    image.set_pixel_size(pixel_size);
+    image.set_paintable(Some(&icon_paintable(
+        &format!("scalable/actions/{file}"),
+        pixel_size,
+    )));
+    image.add_css_class(&format!("alcedo-tool-{tint}"));
+    image
+}
 
 fn resource_rel(name: &str) -> Option<&'static str> {
     Some(match name {
@@ -278,8 +316,9 @@ mod tests {
     use super::{
         COLUMNS, COMPOSE, COMPOSE_SYMBOLIC, CONTACTS, FOLDER_PANE, MAIL, MAIL_PREVIEW, RAIL,
         RAIL_HIDE, READING_LAYOUT, RULES_SYMBOLIC, SEND_SYMBOLIC, SIDEBAR_ICONS, TOOLBAR_ICONS,
-        resource_rel, sidebar_resource_rel, toolbar_icon,
+        attachment_icon, resource_rel, sidebar_resource_rel, toolbar_icon,
     };
+    use alcedo_core::AttachmentKind;
 
     #[test]
     fn bundled_icon_names_resolve_to_resources() {
@@ -333,6 +372,30 @@ mod tests {
                 "{rel} not in icons.gresource.xml"
             );
             assert!(!tint.is_empty(), "{name} has no tint");
+        }
+    }
+
+    #[test]
+    fn every_attachment_kind_has_a_bundled_tinted_glyph() {
+        let gresource = include_str!("../../../data/icons/icons.gresource.xml");
+        let style = include_str!("../../../data/resources/style.css");
+        let actions = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data/icons/hicolor/");
+        for kind in AttachmentKind::ALL {
+            let (file, tint) = attachment_icon(kind);
+            let rel = format!("scalable/actions/{file}");
+            assert!(file.ends_with("-symbolic.svg"), "{kind:?} -> {file}");
+            assert!(
+                std::path::Path::new(actions).join(&rel).is_file(),
+                "{rel} missing on disk"
+            );
+            assert!(
+                gresource.contains(&format!("<file>hicolor/{rel}</file>")),
+                "{rel} not in icons.gresource.xml"
+            );
+            assert!(
+                style.contains(&format!("image.alcedo-tool-{tint} {{")),
+                "{kind:?}: no image.alcedo-tool-{tint} rule in style.css"
+            );
         }
     }
 

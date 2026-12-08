@@ -6,6 +6,7 @@ const I18N_DOMAIN: &str = "alcedo";
 mod account;
 mod attachment;
 mod attachment_integrity;
+mod attachment_kind;
 pub mod byte_lru;
 mod calendar;
 mod calendar_details;
@@ -39,6 +40,7 @@ pub mod pgp_copy;
 pub mod private_fs;
 pub mod provider_label;
 pub mod queued_send;
+mod raster_header;
 mod reaction;
 mod remote_images;
 mod reply_planner;
@@ -67,6 +69,7 @@ pub use attachment::{
 pub use attachment_integrity::{
     attachment_bytes_are_undecoded_base64, binary_file_magic, raster_image_mime,
 };
+pub use attachment_kind::{AttachmentKind, attachment_kind, attachment_type_badge};
 pub use calendar::{
     CalendarEventDraft, InviteMethod, ParsedInvite, build_ics, build_vevent_from_draft,
     is_calendar_part, parse_ics, parse_ics_with_method, recurrence_id_equals,
@@ -136,6 +139,7 @@ pub use pgp::{
 };
 pub use provider_label::{mail_provider_labels, smtp_security_labels};
 pub use queued_send::QueuedSend;
+pub use raster_header::{RasterImageHeader, raster_image_header};
 pub use reaction::{
     EmailReaction, GroupedReaction, ReactionPerson, bare_reaction_target_hdr,
     disposition_is_attachment, encrypted_reaction_block, escape_reaction_html, group_reactions,

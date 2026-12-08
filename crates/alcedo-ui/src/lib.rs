@@ -15,6 +15,7 @@ pub mod address_popover;
 pub mod app;
 pub mod appearance;
 pub(crate) mod attachment_save;
+pub(crate) mod attachment_thumbnail;
 pub mod auth_banner;
 pub(crate) mod blocking_io;
 pub mod calendar_clock;

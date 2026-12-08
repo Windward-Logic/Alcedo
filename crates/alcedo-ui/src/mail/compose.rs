@@ -445,6 +445,37 @@ impl MailModel {
         self.sync_detail_after_compose();
     }
 
+    /// Drafts was emptied: close every composer whose saved copy lived there.
+    ///
+    /// Left open, a composer saves its draft again when the user leaves it, and
+    /// the message the user just emptied comes back.
+    pub(super) fn discard_composers_in_emptied_folder(&mut self, folder_id: FolderId) {
+        let holds_draft_in = |widgets: &ComposerWidgets| {
+            widgets
+                .imap_draft
+                .borrow()
+                .as_ref()
+                .is_some_and(|imap| composer_draft_is_in_folder(imap, folder_id))
+        };
+        let inline_is_sending = self.pending_send_draft.is_some() && !self.send_surface_released;
+        if self.mail_content_pane == MailContentPane::Composer
+            && !inline_is_sending
+            && holds_draft_in(&self.composer)
+        {
+            // A flush already under way must not save the emptied draft back.
+            self.composer.suspend_autosave();
+            self.composer.clear_local_autosave();
+            self.finish_composer_discard();
+        }
+        for window in self.composer_windows.values() {
+            if window.is_sending() || !holds_draft_in(&window.widgets) {
+                continue;
+            }
+            window.widgets.suspend_autosave();
+            window.close_without_prompt();
+        }
+    }
+
     pub(super) fn show_composer(&mut self) {
         self.composer.resume_autosave();
         let entering = self.mail_content_pane != MailContentPane::Composer;
@@ -691,6 +722,12 @@ pub(super) fn delete_imap_draft_command(
     })
 }
 
+/// True when this composer's saved copy is in `folder_id`. A ref that has not
+/// heard back from its first save names no folder (`0`) and matches none.
+pub(super) fn composer_draft_is_in_folder(imap: &ImapDraftRef, folder_id: FolderId) -> bool {
+    imap.folder_id == folder_id
+}
+
 pub(super) fn should_retarget_composer_from(
     composer_account: AccountId,
     selected_account: AccountId,
@@ -741,6 +778,23 @@ mod tests {
 
         assert!(delete_imap_draft_command(account, &draft_ref(9, 42, "")).is_some());
         assert!(delete_imap_draft_command(account, &draft_ref(0, 0, "  ")).is_none());
+    }
+
+    #[test]
+    fn composer_draft_is_in_the_folder_it_was_saved_to() {
+        let drafts = FolderId(72);
+        assert!(composer_draft_is_in_folder(
+            &draft_ref(72, 869, "<a@b>"),
+            drafts
+        ));
+        assert!(!composer_draft_is_in_folder(
+            &draft_ref(73, 869, "<a@b>"),
+            drafts
+        ));
+        assert!(!composer_draft_is_in_folder(
+            &draft_ref(0, 0, "<a@b>"),
+            drafts
+        ));
     }
 
     #[test]

@@ -113,7 +113,7 @@ fn owned_tokens(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_string()).collect()
 }
 
-fn strip_mime_params(mime: &str) -> &str {
+pub(crate) fn strip_mime_params(mime: &str) -> &str {
     mime.split(';').next().unwrap_or(mime).trim()
 }
 
