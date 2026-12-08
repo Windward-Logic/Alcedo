@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.23" date="2026-12-08">
+      <description>
+        <p>Attachments show an icon for their file type in the composer and the reader. Image attachments show a small thumbnail.</p>
+      </description>
+    </release>
     <release version="1.0.22" date="2026-12-07">
       <description>
         <p>The main menu has a Get Pro item next to Help. It opens the Pro section of alcedo.email, and it is hidden once Alcedo Pro is licensed.</p>

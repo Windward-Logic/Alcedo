@@ -1,3 +1,10 @@
+alcedo (1.0.23-1) resolute; urgency=medium
+
+  * Attachments show an icon for their file type in the composer and the
+    reader. Image attachments show a small thumbnail.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Tue, 08 Dec 2026 12:00:00 +0000
+
 alcedo (1.0.22-1) resolute; urgency=medium
 
   * The main menu has a Get Pro item next to Help. It opens the Pro section
