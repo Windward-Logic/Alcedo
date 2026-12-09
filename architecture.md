@@ -18,7 +18,8 @@
 - **IMAP:** async-imap, two connections per account when the server allows (Inbox IDLE + command); single-session fallback otherwise
 - **SMTP:** lettre with tokio1-rustls-tls on a per-account serial Tokio task (not on the IMAP command FIFO)
 - **Store:** rusqlite, one writer thread plus one read-only reader thread (WAL, query_only). Not a connection pool.
-- **Secrets:** oo7 (keyring / portal) — never SQLite
+- **Secrets:** oo7 (keyring / portal) — never SQLite. Outside Linux, `alcedo-oauth` keeps secrets in a session-only in-memory store until the desktop app gets Keychain / Credential Manager back ends.
+- **OpenPGP crypto:** Sequoia with Nettle on Linux, CNG on Windows. OpenSSL is allowed for OpenPGP on macOS only (built from source into the app); TLS remains rustls everywhere.
 - **OAuth:** PKCE + system browser loopback for Google and Microsoft. Google needs a client in `oauth.toml`; Microsoft uses `oauth.toml` first, then Alcedo's built-in public client, which a build can replace with `ALCEDO_MICROSOFT_CLIENT_ID`. Microsoft SMTP logs in with the account's primary sign-in name from the ID token, because SMTP rejects aliases that IMAP accepts. Gmail, Yahoo and generic IMAP use app passwords. Access tokens live in one in-memory cache per (account, purpose) in `alcedo-sync::oauth_token_cache`, refreshed 60 s before expiry under a per-account async mutex; the OAuth client config is re-read only when `oauth.toml` changes. Token endpoint errors are summarized, never logged raw.
 
 ## Crate graph
@@ -28,10 +29,10 @@ alcedo-core   → (serde, uuid, chrono, thiserror)     # domain types, MailProvi
 alcedo-tls    → rustls + rustls-native-certs + webpki-roots
 alcedo-store  → core (rusqlite, bundled SQLite)
 alcedo-html   → core (ammonia sanitizer, tracker detection)
-alcedo-oauth  → core + oo7 + oauth2 + reqwest
+alcedo-oauth  → core + oo7 (Linux only) + oauth2 + reqwest
 alcedo-imap   → core + html + tls
 alcedo-smtp   → core (lettre)
-alcedo-pgp    → core + sequoia-openpgp + sequoia-autocrypt (Nettle; no OpenSSL)
+alcedo-pgp    → core + sequoia-openpgp + sequoia-autocrypt (Nettle on Linux, CNG on Windows, vendored OpenSSL on macOS only)
 alcedo-sync   → core, store, imap, smtp, oauth, html, pgp
 alcedo-widgets → core + gtk/webkit
 alcedo-ui     → core, html, oauth, widgets + relm4 (no Sequoia; PGP via UiCommand/SyncEvent only)
