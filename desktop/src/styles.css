@@ -1,0 +1,590 @@
+/* Colours follow libadwaita's light and dark palettes, so the window sits
+   beside GNOME apps. theme.ts reads --view-bg, --view-fg and --link for the
+   mail canvas. */
+:root {
+  color-scheme: light dark;
+  --window-bg: #fafafb;
+  --window-fg: rgba(0, 0, 6, 0.8);
+  --view-bg: #ffffff;
+  --view-fg: #1e1e1e;
+  --sidebar-bg: #ebebed;
+  --rail-bg: #e1e1e4;
+  --header-bg: #f3f3f5;
+  --border: rgba(0, 0, 6, 0.12);
+  --dim-fg: rgba(0, 0, 6, 0.55);
+  --accent: #3584e4;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(53, 132, 228, 0.16);
+  --selected-row: #dbe8f8;
+  --badge-bg: rgba(53, 132, 228, 0.22);
+  --badge-fg: #1c5aa8;
+  --link: #1c71d8;
+  --warning-bg: #fdf0c9;
+  --error-bg: #fbd9d9;
+  --star: #1e1e1e;
+  font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--window-fg);
+  background: var(--window-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --window-bg: #222226;
+    --window-fg: #ffffff;
+    --view-bg: #1d1d20;
+    --view-fg: #ffffff;
+    --sidebar-bg: #2e2e32;
+    --rail-bg: #28282c;
+    --header-bg: #2a2a2e;
+    --border: rgba(255, 255, 255, 0.12);
+    --dim-fg: rgba(255, 255, 255, 0.55);
+    --accent-soft: rgba(120, 174, 237, 0.2);
+    --selected-row: #26384f;
+    --badge-bg: rgba(120, 174, 237, 0.25);
+    --badge-fg: #a8cbf4;
+    --link: #78aeed;
+    --warning-bg: #4d4020;
+    --error-bg: #5a2a2a;
+    --star: #ffffff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.icon {
+  flex: none;
+}
+
+.starting {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--dim-fg);
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.window-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Rail */
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
+  padding: 8px;
+  background: var(--rail-bg);
+  border-right: 1px solid var(--border);
+}
+
+.rail-button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.rail-button .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.rail-button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Folder pane */
+.folder-pane {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+
+.pane-title {
+  padding: 12px 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.folder-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+
+.everything {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.everything.selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.account {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.account-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 10px;
+  font-weight: 700;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.folder-tree {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.folder {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.folder.selected {
+  background: var(--accent-soft);
+}
+
+.disclosure,
+.disclosure-space {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 30px;
+  flex: none;
+}
+
+.folder-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px 0 4px;
+  text-align: left;
+}
+
+.folder-button.kind-inbox .icon {
+  color: var(--accent);
+}
+
+.folder-button.kind-trash .icon,
+.folder-button.kind-junk .icon {
+  color: #e01b24;
+}
+
+.folder-button.kind-sent .icon {
+  color: #26a269;
+}
+
+.folder-button:disabled {
+  opacity: 0.6;
+}
+
+.folder-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  min-width: 26px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.pane-footer {
+  padding: 8px 12px;
+}
+
+.add-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+/* Content */
+.content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  background: var(--window-bg);
+}
+
+.panes {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+
+.reading-bottom .panes {
+  grid-template-rows: minmax(140px, 38%) minmax(0, 1fr);
+}
+
+.reading-right .panes {
+  grid-template-columns: minmax(360px, 45%) minmax(0, 1fr);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.banner.warning {
+  background: var(--warning-bg);
+}
+
+.banner.error {
+  background: var(--error-bg);
+}
+
+.banner-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.banner-actions button {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.18);
+  font-weight: 700;
+}
+
+/* Message list */
+.message-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  border-bottom: 1px solid var(--border);
+}
+
+.list-header,
+.row {
+  display: grid;
+  grid-template-columns: 48px minmax(120px, 13%) minmax(0, 1fr) 24px 24px 72px 96px;
+  align-items: center;
+  column-gap: 8px;
+  padding-right: 12px;
+}
+
+.list-header {
+  height: 30px;
+  flex: none;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--dim-fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  outline: none;
+}
+
+.list-sizer {
+  position: relative;
+}
+
+.row-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.row {
+  height: 100%;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  cursor: default;
+}
+
+.row.selected {
+  background: var(--selected-row);
+  border-left-color: var(--accent);
+}
+
+.row.unread {
+  font-weight: 700;
+}
+
+.cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell.dot {
+  display: grid;
+  place-items: center;
+}
+
+.unread-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cell.subject {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.subject-line,
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview {
+  color: var(--dim-fg);
+  font-weight: 400;
+}
+
+.cell.att,
+.cell.star {
+  display: grid;
+  place-items: center;
+  color: var(--dim-fg);
+}
+
+.cell.star.flagged {
+  color: var(--star);
+}
+
+.cell.size,
+.cell.date {
+  text-align: right;
+  color: var(--dim-fg);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.list-header .cell.size,
+.list-header .cell.date {
+  font-weight: 700;
+}
+
+/* Reader */
+.reader {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px 10px 10px;
+}
+
+.reader.empty {
+  display: grid;
+  place-items: center;
+  color: var(--dim-fg);
+}
+
+.reader-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.reader-subject {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.addresses {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.address-label {
+  color: var(--dim-fg);
+}
+
+.address-chip {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--link);
+  font-weight: 700;
+}
+
+.reader-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  color: var(--dim-fg);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.link-button {
+  font-weight: 700;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--view-bg);
+}
+
+.attachment-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.attachment-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.attachment-detail {
+  color: var(--dim-fg);
+  font-size: 11px;
+}
+
+.mail-body {
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: var(--view-bg);
+  overflow: hidden;
+}
+
+.mail-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.loading {
+  padding: 12px;
+  color: var(--dim-fg);
+}
+
+/* Status bar */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 30px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--window-bg);
+  color: var(--dim-fg);
+  font-size: 12px;
+}
+
+.status-folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--window-fg);
+}
+
+.status-spacer {
+  flex: 1;
+}

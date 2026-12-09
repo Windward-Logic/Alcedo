@@ -744,3 +744,19 @@ fn window_size_is_saved_only_when_it_changes() {
     ));
     assert!(state.remember_window_size(1600, 900).effects.is_empty());
 }
+
+#[test]
+fn account_chip_falls_back_to_initials_of_the_label() {
+    let mut fixture = MockFixture::standard(base());
+    fixture.accounts[0].avatar_text = String::new();
+    fixture.accounts[1].avatar_text = "zq".into();
+    let state = state_with(&fixture, ViewKey::Everything);
+    let snapshot = state.snapshot(0, &base());
+    let label = fixture.accounts[0].label().to_string();
+    assert_eq!(
+        snapshot.accounts[0].avatar_text,
+        alcedo_core::avatar_from_label(&label)
+    );
+    assert!(!snapshot.accounts[0].avatar_text.is_empty());
+    assert_eq!(snapshot.accounts[1].avatar_text, "ZQ");
+}

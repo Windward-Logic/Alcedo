@@ -2,7 +2,9 @@
 
 use std::collections::HashSet;
 
-use alcedo_core::{Address, Envelope, folder_display_name};
+use alcedo_core::{
+    Account, Address, Envelope, avatar_from_label, folder_display_name, sanitize_avatar_text,
+};
 use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone, Utc};
 
@@ -60,7 +62,7 @@ impl AppState {
                 label: account.label().to_string(),
                 email: account.email.clone(),
                 accent: account.accent_color.clone(),
-                avatar_text: account.avatar_text.clone(),
+                avatar_text: chip_text(account),
             })
             .collect()
     }
@@ -251,5 +253,16 @@ impl AppState {
             attachments_pending: body.is_some_and(|body| body.attachments_pending),
             unsubscribe_available: body.is_some_and(|body| body.unsubscribe_available),
         })
+    }
+}
+
+/// The account chip: the user's own two letters, else initials of the label
+/// (as the GNOME app draws it).
+fn chip_text(account: &Account) -> String {
+    let custom = sanitize_avatar_text(&account.avatar_text);
+    if custom.is_empty() {
+        avatar_from_label(account.label())
+    } else {
+        custom
     }
 }

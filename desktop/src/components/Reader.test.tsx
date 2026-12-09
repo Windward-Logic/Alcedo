@@ -1,0 +1,50 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ReaderDto } from '../bindings/ReaderDto';
+import { standardScreen } from '../test/screenFixture';
+import { MAIL_FRAME_SANDBOX, Reader } from './Reader';
+
+const opened = standardScreen.snapshot.reader!;
+
+function renderReader(reader: ReaderDto | null) {
+  const props = { reader, onLoadRemoteImages: vi.fn(), onAlwaysLoadFrom: vi.fn() };
+  render(<Reader {...props} />);
+  return props;
+}
+
+describe('Reader', () => {
+  it('shows the remote-image banner only while images are blocked', () => {
+    const { unmount } = render(
+      <Reader reader={{ ...opened, has_blocked_remote_images: false }} onLoadRemoteImages={vi.fn()} onAlwaysLoadFrom={vi.fn()} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Load remote images' })).toBeNull();
+    unmount();
+    renderReader({ ...opened, has_blocked_remote_images: true });
+    expect(screen.getByRole('button', { name: 'Load remote images' })).toBeInTheDocument();
+  });
+
+  it('banner buttons load images for this mail or always for its sender', async () => {
+    const props = renderReader({ ...opened, has_blocked_remote_images: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Load remote images' }));
+    expect(props.onLoadRemoteImages).toHaveBeenCalledWith(opened.id);
+    await userEvent.click(screen.getByRole('button', { name: 'Always from this sender' }));
+    expect(props.onAlwaysLoadFrom).toHaveBeenCalledWith(opened.from.map((a) => a.email));
+  });
+
+  it('puts the mail in a frame with exactly the allowed sandbox flags', () => {
+    renderReader(opened);
+    const frame = screen.getByTitle('Message body');
+    expect(frame.getAttribute('sandbox')).toBe(MAIL_FRAME_SANDBOX);
+    expect(MAIL_FRAME_SANDBOX).toBe('allow-popups allow-popups-to-escape-sandbox');
+    expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(frame).toHaveAttribute('src', opened.doc_url);
+  });
+
+  it('shows loading text until the body is ready', () => {
+    renderReader({ ...opened, doc_url: null });
+    expect(screen.queryByTitle('Message body')).toBeNull();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+  });
+});

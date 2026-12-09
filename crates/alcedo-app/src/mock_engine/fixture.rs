@@ -8,7 +8,9 @@ use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, Messa
 use chrono::{DateTime, Duration, Utc};
 
 use crate::mock::{MockData, mock_accounts, mock_folders, mock_thread_id};
-use crate::mock_rich::{MockBody, MockMail, hostile_mails, hostile_mails_reaching};
+use crate::mock_rich::{
+    MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
+};
 
 /// Accounts, folders, messages and bodies for the mock engine.
 #[derive(Clone, Debug)]
@@ -70,9 +72,13 @@ impl MockFixture {
     }
 
     /// [`Self::hostile`] with every tracker address on `origin`, so an
-    /// end-to-end test can count the requests that get through (none should).
+    /// end-to-end test can count the requests that get through (none should),
+    /// plus a control mail whose one remote image reaches `origin` only after
+    /// "Load remote images".
     pub fn hostile_reaching(base: DateTime<Utc>, origin: &str) -> Self {
-        Self::from_hostile_mails(base, hostile_mails_reaching(origin))
+        let mut mails = hostile_mails_reaching(origin);
+        mails.push(remote_image_control_mail(origin));
+        Self::from_hostile_mails(base, mails)
     }
 
     fn from_hostile_mails(base: DateTime<Utc>, mails: Vec<MockMail>) -> Self {

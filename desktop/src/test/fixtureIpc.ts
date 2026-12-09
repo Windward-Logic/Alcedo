@@ -1,0 +1,42 @@
+// The front end over a recorded screen instead of Rust, through Tauri's own
+// IPC mocks, so the real `ipc/tauri.ts` path is what runs. Used by the
+// screenshot check (`npm run screens`).
+import { mockIPC } from '@tauri-apps/api/mocks';
+
+import type { ListWindow } from '../bindings/ListWindow';
+import { tauriIpc } from '../ipc/tauri';
+import type { Ipc } from '../ipc/types';
+import { standardScreen } from './screenFixture';
+
+export function fixtureIpc(): Ipc {
+  const { snapshot, window, documents } = standardScreen;
+  // A plain browser cannot load alcedo-mail:// addresses; serve each
+  // recorded document from a blob URL instead.
+  const blobUrl = (url: string | null) => {
+    const html = url === null ? undefined : documents[url];
+    return html === undefined ? null : URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  };
+  const shown = {
+    ...snapshot,
+    reader: snapshot.reader && { ...snapshot.reader, doc_url: blobUrl(snapshot.reader.doc_url) },
+  };
+  mockIPC(
+    (command, args) => {
+      switch (command) {
+        case 'app_ready':
+          return shown;
+        case 'list_window': {
+          const { start, len } = args as { start: number; len: number };
+          const slice: ListWindow = { ...window, start, rows: window.rows.slice(start, start + len) };
+          return slice;
+        }
+        case 'intent':
+          return null;
+        default:
+          return undefined;
+      }
+    },
+    { shouldMockEvents: true },
+  );
+  return tauriIpc;
+}

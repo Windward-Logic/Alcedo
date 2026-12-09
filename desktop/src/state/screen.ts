@@ -1,0 +1,111 @@
+// The screen as the front end holds it: the last snapshot with every patch
+// since applied. Pure functions, so the rules are tested without React.
+import type { AccountDto } from '../bindings/AccountDto';
+import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
+import type { FolderTreeDto } from '../bindings/FolderTreeDto';
+import type { ListMeta } from '../bindings/ListMeta';
+import type { Patch } from '../bindings/Patch';
+import type { ReaderDto } from '../bindings/ReaderDto';
+import type { SettingsDto } from '../bindings/SettingsDto';
+import type { Snapshot } from '../bindings/Snapshot';
+import type { StatusDto } from '../bindings/StatusDto';
+import type { UnreadDto } from '../bindings/UnreadDto';
+import type { ViewKey } from '../bindings/ViewKey';
+
+export interface Screen {
+  /** Number of the last patch applied. */
+  seq: number;
+  accounts: AccountDto[];
+  folderTrees: FolderTreeDto[];
+  unread: UnreadDto[];
+  view: ViewKey;
+  list: ListMeta;
+  reader: ReaderDto | null;
+  status: StatusDto;
+  authRequired: AuthNoticeDto[];
+  settings: SettingsDto;
+  /** Last error the engine reported, shown until the next one. */
+  error: string | null;
+}
+
+export type PatchResult =
+  | { kind: 'applied'; screen: Screen }
+  /** Already part of the screen (sent before the snapshot was taken). */
+  | { kind: 'stale' }
+  /** One or more patches went missing: fetch a new snapshot. */
+  | { kind: 'gap' };
+
+export function fromSnapshot(snapshot: Snapshot): Screen {
+  return {
+    seq: snapshot.seq,
+    accounts: snapshot.accounts,
+    folderTrees: snapshot.folder_trees,
+    unread: snapshot.unread,
+    view: snapshot.view,
+    list: snapshot.list,
+    reader: snapshot.reader,
+    status: snapshot.status,
+    authRequired: snapshot.auth_required,
+    settings: snapshot.settings,
+    error: null,
+  };
+}
+
+export function applyPatch(screen: Screen, patch: Patch): PatchResult {
+  if (patch.seq <= screen.seq) return { kind: 'stale' };
+  if (patch.seq !== screen.seq + 1) return { kind: 'gap' };
+  const next: Screen = { ...screen, seq: patch.seq };
+  const kind = patch.kind;
+  switch (kind.type) {
+    case 'Accounts':
+      next.accounts = kind.accounts;
+      break;
+    case 'FolderTree':
+      next.folderTrees = upsertTree(screen.folderTrees, kind.tree, screen.accounts);
+      break;
+    case 'FolderTreeRemoved':
+      next.folderTrees = screen.folderTrees.filter((tree) => tree.account !== kind.account);
+      break;
+    case 'Unread':
+      next.unread = kind.unread;
+      break;
+    case 'ListChanged':
+      next.list = kind.list;
+      next.view = kind.list.view;
+      break;
+    case 'Reader':
+      next.reader = kind.reader;
+      break;
+    case 'Status':
+      next.status = kind.status;
+      break;
+    case 'Error':
+      next.error = kind.message;
+      break;
+    case 'AuthRequired':
+      next.authRequired = kind.notices;
+      break;
+  }
+  return { kind: 'applied', screen: next };
+}
+
+/** Replace the account's tree, or add it in account order. */
+function upsertTree(
+  trees: FolderTreeDto[],
+  tree: FolderTreeDto,
+  accounts: AccountDto[],
+): FolderTreeDto[] {
+  const others = trees.filter((existing) => existing.account !== tree.account);
+  const order = new Map(accounts.map((account, index) => [account.id, index]));
+  const position = (t: FolderTreeDto) => order.get(t.account) ?? Number.MAX_SAFE_INTEGER;
+  return [...others, tree].sort((a, b) => position(a) - position(b));
+}
+
+export function sameView(a: ViewKey, b: ViewKey): boolean {
+  if (a.kind === 'everything' || b.kind === 'everything') return a.kind === b.kind;
+  return a.id === b.id;
+}
+
+export function viewId(view: ViewKey): string {
+  return view.kind === 'everything' ? 'everything' : `folder:${view.id}`;
+}

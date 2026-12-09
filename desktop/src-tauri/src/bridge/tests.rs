@@ -57,6 +57,10 @@ struct Running {
 }
 
 fn start(fixture: MockFixture) -> Running {
+    start_with(fixture, SettingsDto::default())
+}
+
+fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
     let runtime = tokio::runtime::Handle::current();
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
@@ -67,7 +71,7 @@ fn start(fixture: MockFixture) -> Running {
         AppConfig {
             mail_origin: MAIL_ORIGIN.into(),
         },
-        SettingsDto::default(),
+        settings,
     );
     let bridge = spawn(
         &runtime,
@@ -292,4 +296,68 @@ async fn unknown_document_is_not_served() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+/// What the screenshot check draws: a snapshot of the standard mock data
+/// with the first message open, its list rows and the open mail's document.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ScreenFixture {
+    snapshot: alcedo_app::contract::Snapshot,
+    window: alcedo_app::contract::ListWindow,
+    /// Prepared HTML by `doc_url`.
+    documents: std::collections::BTreeMap<String, String>,
+}
+
+const SCREEN_FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../src/test/fixtures/standard.json"
+);
+
+/// `ALCEDO_EXPORT_SCREEN_FIXTURE=1 cargo test export_screen_fixture` rewrites
+/// the file. Date labels depend on the local time zone, so it is not compared
+/// on every run; the next test checks it still matches the contract.
+#[tokio::test(flavor = "multi_thread")]
+async fn export_screen_fixture_when_asked() {
+    if std::env::var_os("ALCEDO_EXPORT_SCREEN_FIXTURE").is_none() {
+        return;
+    }
+    let mut app = start_with(
+        MockFixture::standard(base()),
+        crate::settings_store::mock_defaults(),
+    );
+    let opened = app
+        .wait_for(|kind| match kind {
+            PatchKind::Reader {
+                reader: Some(reader),
+            } if reader.doc_url.is_some() => Some(reader.clone()),
+            _ => None,
+        })
+        .await;
+    let snapshot = app.bridge.app_ready().await.unwrap();
+    let window = app
+        .bridge
+        .list_window(snapshot.view, 0, snapshot.list.total)
+        .await
+        .unwrap();
+    let doc_url = opened.doc_url.unwrap();
+    let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    let fixture = ScreenFixture {
+        snapshot,
+        window,
+        documents: [(doc_url, html)].into(),
+    };
+    let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
+    std::fs::write(SCREEN_FIXTURE, text).unwrap();
+}
+
+#[test]
+fn committed_screen_fixture_matches_the_contract() {
+    let text = std::fs::read_to_string(SCREEN_FIXTURE).expect("screen fixture exists");
+    let fixture: ScreenFixture = serde_json::from_str(&text).expect("fixture matches the types");
+    let reader = fixture.snapshot.reader.expect("a message is open");
+    assert!(fixture.documents.contains_key(&reader.doc_url.unwrap()));
+    assert_eq!(
+        fixture.window.rows.len() as u32,
+        fixture.snapshot.list.total
+    );
 }

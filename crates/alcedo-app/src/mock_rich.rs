@@ -283,6 +283,34 @@ pub fn hostile_mails_reaching(origin: &str) -> Vec<MockMail> {
         .collect()
 }
 
+/// Subject of [`remote_image_control_mail`].
+pub const REMOTE_IMAGE_CONTROL_SUBJECT: &str = "Control: one remote image";
+
+/// A harmless mail with one remote image on `origin`, older than every
+/// hostile mail. The end-to-end sandbox test expects no request from it until
+/// "Load remote images" is pressed, and one after: proof that the request
+/// counter would have seen a leak.
+pub fn remote_image_control_mail(origin: &str) -> MockMail {
+    let origin = origin.trim_end_matches('/');
+    MockMail {
+        subject: REMOTE_IMAGE_CONTROL_SUBJECT.to_string(),
+        from: Address {
+            name: Some("Control".to_string()),
+            email: "control@example.invalid".to_string(),
+        },
+        snippet: "One remote image".to_string(),
+        age: Duration::minutes(HOSTILE_CASES.len() as i64 * 5 + 5),
+        has_attachments: false,
+        body: MockBody {
+            html: format!(
+                "<p>One remote image below.</p><img src=\"{origin}/control.png\" width=\"200\" height=\"100\" alt=\"control\">"
+            ),
+            text: "One remote image.".to_string(),
+            ..MockBody::default()
+        },
+    }
+}
+
 /// The hostile set as mails, newest first, one per case.
 pub fn hostile_mails() -> Vec<MockMail> {
     HOSTILE_CASES
@@ -359,6 +387,18 @@ mod tests {
             );
             assert!(!mail.body.html.contains("tracker.invalid"), "{}", case.name);
         }
+    }
+
+    #[test]
+    fn control_mail_is_older_than_every_hostile_mail() {
+        let control = remote_image_control_mail("https://127.0.0.1:18443/");
+        assert!(
+            control
+                .body
+                .html
+                .contains("https://127.0.0.1:18443/control.png")
+        );
+        assert!(hostile_mails().iter().all(|mail| mail.age < control.age));
     }
 
     #[test]

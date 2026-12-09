@@ -162,6 +162,23 @@ mod tests {
     }
 
     #[test]
+    fn control_mail_image_is_kept_only_when_allowed() {
+        let mail = crate::mock_rich::remote_image_control_mail("https://127.0.0.1:18443");
+        let body = MailBody::new(mail.body.html.clone(), mail.body.text.clone(), &[]);
+        let url = "https://127.0.0.1:18443/control.png";
+        assert!(
+            !prepare_mail_document(&body, false, &look())
+                .html
+                .contains(url)
+        );
+        assert!(
+            prepare_mail_document(&body, true, &look())
+                .html
+                .contains(url)
+        );
+    }
+
+    #[test]
     fn remote_images_stay_out_until_allowed() {
         let mail = &rich_standard_mails()[0];
         let body = MailBody::new(mail.body.html.clone(), mail.body.text.clone(), &[]);

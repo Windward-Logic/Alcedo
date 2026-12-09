@@ -1,0 +1,26 @@
+#!/bin/bash
+# Runs one end-to-end check (hostile.mjs, large.mjs or shot.mjs) against the
+# real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
+# WebKitWebDriver (webkit2gtk-driver). Build first:
+#   npx tauri build --debug --no-bundle
+# Run inside the private headless shell:
+#   ALCEDO_MOCK=large dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh large.mjs
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+SCRIPT=$1
+shift
+APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}
+WORK=$(mktemp -d)
+python3 -I "$HERE/counter.py" 18080 18443 >"$WORK/counter.log" 2>&1 &
+COUNTER_PID=$!
+# Mock engine and throwaway settings only: the real mail store is never opened.
+export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
+export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"
+tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &
+DRIVER_PID=$!
+trap 'kill $DRIVER_PID $COUNTER_PID 2>/dev/null; rm -rf "$WORK"' EXIT
+for _ in $(seq 1 50); do
+  curl -sf http://127.0.0.1:4444/status >/dev/null && break
+  sleep 0.1
+done
+timeout 300 node "$HERE/$SCRIPT" "$APP" "$WORK/counter.log" "$@"

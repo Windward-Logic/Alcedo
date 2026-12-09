@@ -22,7 +22,12 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    files: ['scripts/**'],
+    // Tests index into known fixtures; a wrong index fails the test anyway.
+    files: ['**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+  },
+  {
+    files: ['scripts/**', 'e2e/**'],
     languageOptions: { globals: globals.node },
   },
 );

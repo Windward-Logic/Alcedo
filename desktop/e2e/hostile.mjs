@@ -1,0 +1,74 @@
+// Opens every hostile mock mail in the real app with remote images blocked
+// and checks that nothing reached the request counter, no dialog opened and
+// the window did not navigate. Then, as a positive control, loads the remote
+// image of the control mail and checks the counter does see that request.
+// Run with run-hostile.sh.
+import { readFileSync } from 'node:fs';
+
+import { openApp, pause, waitUntil } from './webdriver.mjs';
+
+const CONTROL_SUBJECT = 'Control: one remote image';
+const HOSTILE_COUNT = 10;
+const ARROW_DOWN = '';
+const [application, counterLog] = process.argv.slice(2);
+
+/** Requests the counter saw so far. */
+const hits = () => readFileSync(counterLog, 'utf8').split('\n').filter(Boolean);
+
+const app = await openApp(application);
+/** Subject and frame address of the open mail, once its body has loaded. */
+const readerState = () =>
+  app.run(`const frame = document.querySelector('iframe.mail-frame');
+           const subject = document.querySelector('.reader-subject')?.textContent ?? null;
+           return frame ? { subject, src: frame.src } : null;`);
+
+const failures = [];
+const opened = [];
+try {
+  await waitUntil('the first mail', readerState, 20_000);
+  const startUrl = await app.url();
+  const first = await app.run("return document.querySelector('.row')?.getAttribute('aria-selected')");
+  if (first !== 'true') failures.push('the newest mail was not the one open at start');
+  // Focus without clicking: a click would open whichever row it lands on.
+  const list = await app.find('css selector', '.list-scroll');
+  await app.run("document.querySelector('.list-scroll').focus()");
+  let previous = null;
+  for (let step = 0; step <= HOSTILE_COUNT; step++) {
+    const state = await waitUntil('a new mail body', async () => {
+      const current = await readerState();
+      return current && current.src !== previous?.src ? current : null;
+    });
+    // Let the frame load everything it is going to try to load.
+    await pause(1500);
+    opened.push(state.subject);
+    if (await app.alertOpen()) failures.push(`dialog opened on ${state.subject}`);
+    if (state.subject === CONTROL_SUBJECT) break;
+    previous = state;
+    await app.type(list, ARROW_DOWN);
+  }
+  const hostile = opened.filter((subject) => subject !== CONTROL_SUBJECT).length;
+  if (hostile !== HOSTILE_COUNT) failures.push(`opened ${hostile} hostile mails, expected ${HOSTILE_COUNT}`);
+  if (opened.at(-1) !== CONTROL_SUBJECT) failures.push('never reached the control mail');
+  const blockedHits = hits();
+  if (blockedHits.length > 0) failures.push(`requests with images blocked: ${blockedHits.join(', ')}`);
+  const url = await app.url();
+  if (url !== startUrl) failures.push(`window navigated to ${url}`);
+  const windows = (await app.windows()).length;
+  if (windows !== 1) failures.push(`${windows} windows open`);
+
+  // Positive control: the counter must see the control mail's image once
+  // remote images are loaded for it.
+  await app.click(await app.find('xpath', "//button[normalize-space()='Load remote images']"));
+  const controlHits = await waitUntil('the control image request', () => (hits().length > 0 ? hits() : null)).catch(
+    () => [],
+  );
+  if (controlHits.length === 0) failures.push('positive control: the counter saw no request after loading images');
+  console.log(JSON.stringify({ opened, blockedHits: blockedHits.length, controlHits, windows, url }, null, 2));
+} finally {
+  await app.close();
+}
+if (failures.length > 0) {
+  console.error('FAILED:\n- ' + failures.join('\n- '));
+  process.exit(1);
+}
+console.log(`PASSED: ${HOSTILE_COUNT} hostile mails, 0 requests; control request seen.`);
