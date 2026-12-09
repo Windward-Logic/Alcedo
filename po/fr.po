@@ -2972,23 +2972,23 @@ msgstr "Les messages jusqu’à la date choisie incluse seront déplacés vers {
 msgid "Delete messages through this date?"
 msgstr "Supprimer les messages jusqu’à cette date ?"
 
-#: crates/alcedo-ui/src/mail/invite_response.rs:211
+#: crates/alcedo-ui/src/mail/invite_response.rs:227
 msgid "Meeting"
 msgstr "Réunion"
 
-#: crates/alcedo-ui/src/mail/invite_response.rs:24
+#: crates/alcedo-ui/src/mail/invite_response.rs:33
 #: crates/alcedo-ui/src/mail/reactions.rs:272
 msgid "Wait until the current message finishes sending."
 msgstr "Attendez la fin de l’envoi du message en cours."
 
-#: crates/alcedo-ui/src/mail/invite_response.rs:35
-#: crates/alcedo-ui/src/mail/invite_response.rs:46
+#: crates/alcedo-ui/src/mail/invite_response.rs:44
+#: crates/alcedo-ui/src/mail/invite_response.rs:55
 msgid "Couldn't send a response to this invitation"
 msgstr "Impossible d’envoyer une réponse à cette invitation"
 
-#: crates/alcedo-ui/src/mail/invite_response.rs:54
-#: crates/alcedo-ui/src/mail/invite_response.rs:62
-#: crates/alcedo-ui/src/meeting_invite.rs:387
+#: crates/alcedo-ui/src/mail/invite_response.rs:63
+#: crates/alcedo-ui/src/mail/invite_response.rs:71
+#: crates/alcedo-ui/src/meeting_invite.rs:485
 msgid "Could not read this calendar invitation"
 msgstr "Impossible de lire cette invitation d’agenda"
 
@@ -3119,31 +3119,31 @@ msgstr "Clé publique copiée ({fingerprint})"
 msgid "{name} reacted {emoji}"
 msgstr "{name} a réagi {emoji}"
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:110
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:112
 msgid "Response sent to {organizer}"
 msgstr "Réponse envoyée à {organizer}"
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:172
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:176
 msgid "Send failed"
 msgstr "Échec de l’envoi"
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:185
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:189
 msgid "Send failed: {reason}"
 msgstr "Échec de l’envoi : {reason}"
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:214
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:218
 msgid "Kept the newer copy of this draft from the other mail program."
 msgstr "La copie plus récente de ce brouillon, venant de l’autre logiciel de messagerie, a été conservée."
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:219
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:223
 msgid "Replaced a newer copy of this draft on the server."
 msgstr "Une copie plus récente de ce brouillon a été remplacée sur le serveur."
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:224
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:228
 msgid "Original draft was removed; saved a new copy."
 msgstr "Le brouillon d’origine a été supprimé ; une nouvelle copie a été enregistrée."
 
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:235
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:239
 msgid "Couldn't save to Drafts: {reason}"
 msgstr "Impossible d’enregistrer dans Brouillons : {reason}"
 
@@ -3159,59 +3159,84 @@ msgstr "Réponse à l’invitation envoyée"
 msgid "Sent reaction {emoji}"
 msgstr "Réaction {emoji} envoyée"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:139
+#. TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
+#: crates/alcedo-ui/src/meeting_invite.rs:166
+msgid "Change"
+msgstr "{'de': 'Ändern', 'fr': 'Modifier', 'es': 'Cambiar', 'it': 'Modifica'}"
+
+#: crates/alcedo-ui/src/meeting_invite.rs:168
+msgid "Send a different response"
+msgstr "{'de': 'Eine andere Antwort senden', 'fr': 'Envoyer une autre réponse', 'es': 'Enviar otra respuesta', 'it': 'Invia una risposta diversa'}"
+
+#: crates/alcedo-ui/src/meeting_invite.rs:195
 msgid "Add to Calendar"
 msgstr "Ajouter à l’agenda"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:141
-#: crates/alcedo-ui/src/meeting_invite.rs:358
+#: crates/alcedo-ui/src/meeting_invite.rs:197
+#: crates/alcedo-ui/src/meeting_invite.rs:456
 msgid "Add this meeting to a calendar"
 msgstr "Ajouter cette réunion à un agenda"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:259
+#: crates/alcedo-ui/src/meeting_invite.rs:353
 msgid "Calendar invitation"
 msgstr "Invitation d’agenda"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:260
-#: crates/alcedo-ui/src/meeting_invite.rs:267
+#: crates/alcedo-ui/src/meeting_invite.rs:354
+#: crates/alcedo-ui/src/meeting_invite.rs:361
 msgid "Loading calendar file…"
 msgstr "Chargement du fichier d’agenda…"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:294
+#: crates/alcedo-ui/src/meeting_invite.rs:388
 msgid "{title} (+{n} more)"
 msgid_plural "{title} (+{n} more)"
 msgstr[0] "{title} (+{n} autre)"
 msgstr[1] "{title} (+{n} autres)"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:347
+#: crates/alcedo-ui/src/meeting_invite.rs:445
 msgid "Respond using the buttons"
 msgstr "Répondez à l’aide des boutons"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:354
+#: crates/alcedo-ui/src/meeting_invite.rs:452
 msgid "Add this cancelled meeting to a calendar"
 msgstr "Ajouter cette réunion annulée à un agenda"
 
+#: crates/alcedo-ui/src/meeting_invite.rs:49
+msgid "You accepted · reply sent"
+msgstr "{'de': 'Zugesagt · Antwort gesendet', 'fr': 'Vous avez accepté · réponse envoyée', 'es': 'Ha aceptado · respuesta enviada', 'it': 'Ha accettato · risposta inviata'}"
+
+#: crates/alcedo-ui/src/meeting_invite.rs:50
+msgid "You replied tentative · reply sent"
+msgstr "{'de': 'Vorläufig zugesagt · Antwort gesendet', 'fr': 'Vous avez répondu « Peut-être » · réponse envoyée', 'es': 'Ha respondido «Provisional» · respuesta enviada', 'it': 'Ha risposto «Provvisorio» · risposta inviata'}"
+
 #: crates/alcedo-ui/src/meeting_invite.rs:51
+msgid "You declined · reply sent"
+msgstr "{'de': 'Abgesagt · Antwort gesendet', 'fr': 'Vous avez refusé · réponse envoyée', 'es': 'Ha rechazado · respuesta enviada', 'it': 'Ha rifiutato · risposta inviata'}"
+
+#: crates/alcedo-ui/src/meeting_invite.rs:53
+msgid "Reply sent"
+msgstr "{'de': 'Antwort gesendet', 'fr': 'Réponse envoyée', 'es': 'Respuesta enviada', 'it': 'Risposta inviata'}"
+
+#: crates/alcedo-ui/src/meeting_invite.rs:73
 msgctxt "strftime pattern: short month, day"
 msgid "%b %d"
 msgstr "%-d %b"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:53
+#: crates/alcedo-ui/src/meeting_invite.rs:75
 msgid "{date} (all day)"
 msgstr "{date} (toute la journée)"
 
-#: crates/alcedo-ui/src/meeting_invite.rs:59
+#: crates/alcedo-ui/src/meeting_invite.rs:81
 msgctxt "strftime pattern: short weekday, month, day"
 msgid "%a, %b %d"
 msgstr "%a %-d %b"
 
 #. TRANSLATORS: a meeting on one day, e.g. "Mon, Sep 07, 9:00 AM – 10:00 AM · CEST".
-#: crates/alcedo-ui/src/meeting_invite.rs:63
+#: crates/alcedo-ui/src/meeting_invite.rs:85
 msgid "{date}, {start} – {end} · {zone}"
 msgstr "{date}, {start} – {end} · {zone}"
 
 #. TRANSLATORS: a meeting across days, e.g. "Mon, Sep 07, 9:00 AM – Tue, Sep 08, 10:00 AM · CEST".
-#: crates/alcedo-ui/src/meeting_invite.rs:72
+#: crates/alcedo-ui/src/meeting_invite.rs:94
 msgid "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
 msgstr "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
 
@@ -3220,24 +3245,24 @@ msgid "Accept"
 msgstr "Accepter"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:80
-msgid "Accept this invitation"
-msgstr "Accepter cette invitation"
+msgid "Reply that you will attend and add the meeting to your calendar"
+msgstr "{'de': 'Zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez et ajouter la réunion à votre agenda', 'es': 'Responder que asistirá y añadir la reunión a su calendario', 'it': 'Rispondere che parteciperà e aggiungere la riunione al Suo calendario'}"
 
-#: crates/alcedo-ui/src/meeting_rsvp.rs:83
+#: crates/alcedo-ui/src/meeting_rsvp.rs:85
 msgid "Tentative"
 msgstr "Peut-être"
 
-#: crates/alcedo-ui/src/meeting_rsvp.rs:84
-msgid "Reply that you might attend"
-msgstr "Répondre que vous viendrez peut-être"
+#: crates/alcedo-ui/src/meeting_rsvp.rs:86
+msgid "Reply that you might attend and add the meeting to your calendar"
+msgstr "{'de': 'Vorläufig zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez peut-être et ajouter la réunion à votre agenda', 'es': 'Responder que quizá asista y añadir la reunión a su calendario', 'it': 'Rispondere che forse parteciperà e aggiungere la riunione al Suo calendario'}"
 
-#: crates/alcedo-ui/src/meeting_rsvp.rs:87
+#: crates/alcedo-ui/src/meeting_rsvp.rs:91
 msgid "Decline"
 msgstr "Refuser"
 
-#: crates/alcedo-ui/src/meeting_rsvp.rs:88
-msgid "Decline this invitation"
-msgstr "Refuser cette invitation"
+#: crates/alcedo-ui/src/meeting_rsvp.rs:92
+msgid "Reply that you won't attend"
+msgstr "{'de': 'Absagen', 'fr': 'Répondre que vous ne participerez pas', 'es': 'Responder que no asistirá', 'it': 'Rispondere che non parteciperà'}"
 
 #: crates/alcedo-ui/src/menu.rs:177
 #: crates/alcedo-ui/src/menu.rs:181

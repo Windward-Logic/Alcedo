@@ -21,7 +21,7 @@ impl MailModel {
                             .as_ref()
                             .and_then(|draft| draft.reaction_emoji.as_ref())
                             .is_some();
-                        let invite_organizer_toast = self.pending_invite_response_organizer.take();
+                        let invite_response = self.pending_invite_response.take();
 
                         if let Some(draft) = pending.as_ref() {
                             let from = self
@@ -32,7 +32,7 @@ impl MailModel {
                                 .unwrap_or("");
                             let success_kind = if is_reaction {
                                 trs!("Reaction sent")
-                            } else if invite_organizer_toast.is_some() {
+                            } else if invite_response.is_some() {
                                 trs!("Invite response sent")
                             } else {
                                 trs!("Message sent")
@@ -106,10 +106,12 @@ impl MailModel {
                                 pending.as_ref().map(|draft| draft.account_id),
                                 message_id_hdr,
                             );
-                            if let Some(label) = invite_organizer_toast {
+                            if let Some(response) = invite_response {
+                                self.invite_banner(response.message_id)
+                                    .mark_responded(response.message_id, response.status);
                                 self.toasts.add_toast(crate::toast::plain(&trf!(
                                     "Response sent to {organizer}",
-                                    organizer = label
+                                    organizer = response.organizer
                                 )));
                             }
                         }
@@ -118,7 +120,9 @@ impl MailModel {
                     self.send_in_flight.set(false);
                 }
                 SendState::Failed(msg) => {
-                    self.pending_invite_response_organizer = None;
+                    if let Some(response) = self.pending_invite_response.take() {
+                        self.invite_banner(response.message_id).mark_rsvp_idle();
+                    }
                     // Always unlock compose surfaces; a detached-window send must not leave
                     // the inline composer stuck in "Sending…" with fields disabled.
                     self.composer_send.set_sending(&self.composer, false);

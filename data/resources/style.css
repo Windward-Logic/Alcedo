@@ -442,6 +442,7 @@ columnview.alcedo-msg-list.alcedo-last-col-drag .alcedo-msg-drag-cell {
 }
 .alcedo-meeting-banner-title { font-weight: 600; }
 .alcedo-meeting-banner-meta { font-size: 0.9em; opacity: 0.65; }
+.alcedo-meeting-banner-response { font-weight: 600; }
 .alcedo-meeting-banner-cancelled {
   opacity: 0.85;
 }

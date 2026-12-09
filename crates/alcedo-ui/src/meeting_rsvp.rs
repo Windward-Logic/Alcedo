@@ -77,15 +77,19 @@ pub fn build_rsvp_buttons(on_choice: Rc<dyn Fn(ParticipationStatus)>) -> gtk::Bo
     let accept = gtk::Button::builder()
         .label(tr!("Accept"))
         .css_classes(["suggested-action"])
-        .tooltip_text(tr!("Accept this invitation"))
+        .tooltip_text(tr!(
+            "Reply that you will attend and add the meeting to your calendar"
+        ))
         .build();
     let tentative = gtk::Button::builder()
         .label(tr!("Tentative"))
-        .tooltip_text(tr!("Reply that you might attend"))
+        .tooltip_text(tr!(
+            "Reply that you might attend and add the meeting to your calendar"
+        ))
         .build();
     let decline = gtk::Button::builder()
         .label(tr!("Decline"))
-        .tooltip_text(tr!("Decline this invitation"))
+        .tooltip_text(tr!("Reply that you won't attend"))
         .build();
 
     accept.connect_clicked({
