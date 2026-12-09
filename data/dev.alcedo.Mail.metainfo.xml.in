@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-09">
+      <description>
+        <p>Undo and redo now work properly while you write. Ctrl+Z steps back one change at a time, and Ctrl+Shift+Z (or Ctrl+Y) steps forward again, in both the rich text and Markdown editors. This covers typing, formatting, line spacing, links, tables and resizing an image. If you delete an inline image and then undo, the image comes back. Drafts no longer keep an image reference whose picture is gone.</p>
+      </description>
+    </release>
     <release version="1.0.24" date="2026-12-09">
       <description>
         <p>After you reply to a meeting invitation, the message shows your answer (accepted, tentative or declined) with a Change button, instead of the reply buttons. Accepting also opens your calendar app with the event when no calendar extension is installed.</p>

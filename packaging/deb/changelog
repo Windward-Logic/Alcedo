@@ -1,3 +1,12 @@
+alcedo (1.0.25-1) resolute; urgency=medium
+
+  * Undo and redo work properly in the rich text and Markdown editors,
+    including formatting, links, tables and image resizing. A deleted
+    inline image comes back on undo. Drafts drop image references whose
+    picture is gone.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Wed, 09 Dec 2026 15:00:00 +0000
+
 alcedo (1.0.24-1) resolute; urgency=medium
 
   * After you reply to a meeting invitation, the message shows your answer
