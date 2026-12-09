@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs one end-to-end check (hostile.mjs, large.mjs or shot.mjs) against the
-# real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
+# Runs one end-to-end check (hostile.mjs, large.mjs, links.mjs, reload.mjs or
+# shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
 # Run inside the private headless shell:
@@ -13,6 +13,16 @@ APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}
 WORK=$(mktemp -d)
 python3 -I "$HERE/counter.py" 18080 18443 >"$WORK/counter.log" 2>&1 &
 COUNTER_PID=$!
+# Links never reach a real browser: xdg-open (what the opener runs first) and
+# gio are stubs that only write their arguments to opened.log.
+mkdir -p "$WORK/bin"
+for opener in xdg-open gio; do
+  printf '#!/bin/sh\necho "$*" >> "%s/opened.log"\n' "$WORK" >"$WORK/bin/$opener"
+  chmod +x "$WORK/bin/$opener"
+done
+touch "$WORK/opened.log"
+export PATH="$WORK/bin:$PATH"
+export E2E_OPENED_LOG="$WORK/opened.log"
 # Mock engine and throwaway settings only: the real mail store is never opened.
 export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
 export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"

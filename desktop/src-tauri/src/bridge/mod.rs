@@ -275,6 +275,7 @@ impl<H: Host> Bridge<H> {
             }
             Request::Flush { reply } => {
                 if let Some((width, height)) = self.pending_window_size.take() {
+                    tracing::debug!(width, height, "remembering the window size");
                     let outcome = self.state.remember_window_size(width, height);
                     self.carry_out(outcome);
                 }

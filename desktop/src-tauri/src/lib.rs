@@ -101,6 +101,7 @@ pub fn run() {
         if let RunEvent::Exit = event
             && let Some(bridge) = handle.try_state::<BridgeHandle>()
         {
+            tracing::debug!("saving pending settings before exit");
             tauri::async_runtime::block_on(bridge.flush());
         }
     });
