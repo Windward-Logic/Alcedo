@@ -1,5 +1,9 @@
 //! Translated UI text through the system gettext in glibc, linked dynamically.
 //!
+//! That is the Linux back end. Windows and macOS have no glibc, so there the
+//! lookups return the English text (see `fallback`); real catalogues for them
+//! come in Phase 8 of the desktop plan.
+//!
 //! Each crate that shows text declares its gettext domain once at its root:
 //!
 //! ```ignore
@@ -14,7 +18,6 @@
 //! store translated text.
 
 use std::collections::HashMap;
-use std::ffi::{CStr, CString, c_char, c_int, c_ulong};
 use std::fmt::Display;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -28,25 +31,18 @@ const DEFAULT_LOCALE_DIR: &str = match option_env!("ALCEDO_INSTALL_LOCALEDIR") {
     None => "/usr/share/locale",
 };
 
-/// glibc's value for `LC_ALL`.
-const LC_ALL: c_int = 6;
-
 /// gettext separates a message context from its msgid with EOT.
 const CONTEXT_SEPARATOR: char = '\u{4}';
 
-unsafe extern "C" {
-    // All of these live in glibc, so no extra library is linked.
-    fn setlocale(category: c_int, locale: *const c_char) -> *mut c_char;
-    fn bindtextdomain(domain: *const c_char, dir: *const c_char) -> *mut c_char;
-    fn bind_textdomain_codeset(domain: *const c_char, codeset: *const c_char) -> *mut c_char;
-    fn dgettext(domain: *const c_char, msgid: *const c_char) -> *mut c_char;
-    fn dngettext(
-        domain: *const c_char,
-        msgid: *const c_char,
-        plural: *const c_char,
-        n: c_ulong,
-    ) -> *mut c_char;
-}
+#[cfg(any(not(target_os = "linux"), test))]
+mod fallback;
+#[cfg(target_os = "linux")]
+mod glibc;
+
+#[cfg(not(target_os = "linux"))]
+use fallback as backend;
+#[cfg(target_os = "linux")]
+use glibc as backend;
 
 /// Why an app's text stays in English after [`init`].
 #[derive(Debug, thiserror::Error)]
@@ -76,45 +72,15 @@ pub fn locale_dir() -> PathBuf {
 /// would set the locale itself. The language comes from `LANGUAGE`, `LC_ALL`,
 /// `LC_MESSAGES` and `LANG`. Calling it again for another domain is fine.
 /// Logging may not be set up yet, so the caller reports the error.
+/// Outside Linux this always succeeds and text stays in English.
 pub fn init(domain: &str) -> Result<(), InitError> {
-    // SAFETY: the argument is a valid NUL-terminated string. setlocale is not
-    // thread-safe; callers run this before other threads exist (see above).
-    let locale_applied = unsafe { !setlocale(LC_ALL, c"".as_ptr()).is_null() };
-
-    let dir = locale_dir();
-    let dir_c = dir
-        .to_str()
-        .and_then(|text| CString::new(text).ok())
-        .ok_or_else(|| InitError::LocaleDirNotText(dir.clone()))?;
-    let domain_c = CString::new(domain).map_err(|_| InitError::BadDomain(domain.to_string()))?;
-    // SAFETY: all pointers are valid NUL-terminated strings for the duration of
-    // the calls, gettext copies what it keeps, and only the returned pointers'
-    // nullness is read.
-    let bound = unsafe {
-        let dir_result = bindtextdomain(domain_c.as_ptr(), dir_c.as_ptr());
-        let codeset_result = bind_textdomain_codeset(domain_c.as_ptr(), c"UTF-8".as_ptr());
-        !dir_result.is_null() && !codeset_result.is_null()
-    };
-    if !bound {
-        return Err(InitError::BindFailed(domain.to_string()));
-    }
-    if !locale_applied {
-        return Err(InitError::LocaleUnavailable);
-    }
-    Ok(())
+    backend::init(domain)
 }
 
 /// Translate `msgid` in `domain`; returns it unchanged when there is no
 /// translation.
 pub fn translate(domain: &str, msgid: &str) -> String {
-    let (Ok(domain_c), Ok(msgid_c)) = (CString::new(domain), CString::new(msgid)) else {
-        return msgid.to_string();
-    };
-    // SAFETY: both arguments are valid NUL-terminated strings. The result is
-    // either `msgid_c` (alive here) or a string in the loaded catalogue, which
-    // gettext keeps for the life of the process; it is copied at once.
-    unsafe { owned(dgettext(domain_c.as_ptr(), msgid_c.as_ptr())) }
-        .unwrap_or_else(|| msgid.to_string())
+    backend::translate(domain, msgid)
 }
 
 /// Translate `msgid` within a context that tells translators how it is used
@@ -131,39 +97,7 @@ pub fn translate_in_context(domain: &str, context: &str, msgid: &str) -> String 
 
 /// Pick the singular or plural form for `count` in the user's language.
 pub fn translate_plural(domain: &str, singular: &str, plural: &str, count: u64) -> String {
-    let english = if count == 1 { singular } else { plural };
-    let (Ok(domain_c), Ok(singular_c), Ok(plural_c)) = (
-        CString::new(domain),
-        CString::new(singular),
-        CString::new(plural),
-    ) else {
-        return english.to_string();
-    };
-    let n = c_ulong::try_from(count).unwrap_or(c_ulong::MAX);
-    // SAFETY: as in `translate`; the result is one of the two arguments or a
-    // catalogue string, copied at once.
-    unsafe {
-        owned(dngettext(
-            domain_c.as_ptr(),
-            singular_c.as_ptr(),
-            plural_c.as_ptr(),
-            n,
-        ))
-    }
-    .unwrap_or_else(|| english.to_string())
-}
-
-/// Copy a string gettext returned.
-///
-/// # Safety
-/// `ptr` must be null or point to a valid NUL-terminated string.
-unsafe fn owned(ptr: *const c_char) -> Option<String> {
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: non-null and NUL-terminated per this function's contract.
-    let text = unsafe { CStr::from_ptr(ptr) };
-    text.to_str().ok().map(str::to_string)
+    backend::translate_plural(domain, singular, plural, count)
 }
 
 /// Translations already leaked by [`translate_static`], by domain and English

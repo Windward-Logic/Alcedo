@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 //! Compiles the real catalogues with `scripts/i18n.py` and reads them back
 //! through glibc gettext, starting from `alcedo_i18n::init` so the locale it
 //! applies is part of the test. This is the only test in the binary, so no

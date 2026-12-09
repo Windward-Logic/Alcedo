@@ -763,6 +763,51 @@ pub(super) fn mock_html_bodies(
         .collect()
 }
 
+/// Give the demo messages that carry HTML, inline pictures or attachments their
+/// real parts, in place of the generic demo body: the same registration a
+/// `BodyReady` event does for a live message.
+pub(super) fn mock_seed_rich_messages(
+    rich: &HashMap<MessageId, alcedo_app::mock_rich::MockBody>,
+    html_bodies: &mut HashMap<MessageId, String>,
+    attachments_by_id: &mut HashMap<MessageId, Vec<BodyAttachment>>,
+    inline_cid_sha: &mut HashMap<MessageId, HashMap<String, String>>,
+    cid_cache: &CidCache,
+) {
+    let mut cache = cid_cache.borrow_mut();
+    for (id, body) in rich {
+        if body.html.trim().is_empty() {
+            html_bodies.remove(id);
+        } else {
+            html_bodies.insert(*id, body.html.clone());
+        }
+        let mut cid_sha = HashMap::new();
+        for inline in &body.cids {
+            if let Some(cid) = inline.cid.as_deref() {
+                cid_sha.insert(cid_map_key(cid), inline.sha256.clone());
+            }
+            cache.insert(
+                inline.sha256.clone(),
+                (inline.bytes.clone(), inline.mime.clone()),
+            );
+        }
+        if !cid_sha.is_empty() {
+            inline_cid_sha.insert(*id, cid_sha);
+        }
+        if !body.attachments.is_empty() {
+            for attachment in &body.attachments {
+                cache.insert(
+                    attachment.meta.sha256.clone(),
+                    (attachment.bytes.clone(), attachment.meta.mime.clone()),
+                );
+            }
+            attachments_by_id.insert(
+                *id,
+                body.attachments.iter().map(|a| a.meta.clone()).collect(),
+            );
+        }
+    }
+}
+
 pub(super) fn reader_body_is_ready(text: Option<&String>, html: Option<&String>) -> bool {
     text.is_some() || html.is_some()
 }

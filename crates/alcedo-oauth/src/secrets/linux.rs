@@ -1,4 +1,4 @@
-//! oo7 keyring integration (P5).
+//! The Linux back end: the Secret Service or portal keyring through oo7.
 
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -14,38 +14,13 @@ tokio::task_local! {
 
 use alcedo_core::{Error, Result};
 
-/// Secret Service / portal application identifier.
-pub const APPLICATION: &str = "dev.alcedo.Mail";
+use super::{APPLICATION, SecretKind};
 
 /// Serialize unlock prompts so parallel account workers don't stack dialogs.
 static UNLOCK_GATE: Mutex<()> = Mutex::const_new(());
 /// After a dismissed unlock prompt, skip prompting again for a short time.
 static DISMISSED_UNTIL: Mutex<Option<Instant>> = Mutex::const_new(None);
 const DISMISS_COOLDOWN: Duration = Duration::from_secs(30);
-
-/// Kind of credential stored in the keyring.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SecretKind {
-    RefreshToken,
-    AccessToken,
-    Password,
-    SmtpPassword,
-    PgpSecretKey,
-    PgpPassphrase,
-}
-
-impl SecretKind {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::RefreshToken => "refresh_token",
-            Self::AccessToken => "access_token",
-            Self::Password => "password",
-            Self::SmtpPassword => "smtp_password",
-            Self::PgpSecretKey => "pgp_secret_key",
-            Self::PgpPassphrase => "pgp_passphrase",
-        }
-    }
-}
 
 fn label_for(email: &str) -> String {
     format!("Alcedo: {email}")
@@ -71,7 +46,7 @@ async fn keyring() -> Result<Keyring> {
 ///
 /// Used when a previous sign-in already failed because the keyring was locked.
 /// The desktop may unlock it later; those retries only succeed if it is already open.
-pub async fn with_quiet_keyring<T>(fut: impl std::future::Future<Output = T>) -> T {
+pub(super) async fn with_quiet_keyring<T>(fut: impl std::future::Future<Output = T>) -> T {
     KEYRING_QUIET.scope(true, fut).await
 }
 
@@ -117,7 +92,7 @@ fn is_locked(result: oo7::Result<bool>) -> bool {
 }
 
 /// Store a secret for an account (replaces any existing item with the same attributes).
-pub async fn store_secret(
+pub(super) async fn store_secret(
     owner_id: uuid::Uuid,
     email: &str,
     kind: SecretKind,
@@ -135,7 +110,7 @@ pub async fn store_secret(
 }
 
 /// Retrieve a stored secret, if present.
-pub async fn get_secret(owner_id: uuid::Uuid, kind: SecretKind) -> Result<Option<String>> {
+pub(super) async fn get_secret(owner_id: uuid::Uuid, kind: SecretKind) -> Result<Option<String>> {
     let attrs = attributes(owner_id, kind);
     let ring = keyring().await?;
     let items = ring
@@ -189,7 +164,7 @@ fn app_attributes(kind: &str) -> HashMap<String, String> {
 }
 
 /// Store an application-scoped secret (replaces any existing item with the same attributes).
-pub async fn store_app_secret(kind: &str, label: &str, value: &str) -> Result<()> {
+pub(super) async fn store_app_secret(kind: &str, label: &str, value: &str) -> Result<()> {
     let attrs = app_attributes(kind);
     let ring = keyring().await?;
     ring.delete(&attrs)
@@ -202,7 +177,7 @@ pub async fn store_app_secret(kind: &str, label: &str, value: &str) -> Result<()
 }
 
 /// Retrieve an application-scoped secret, if present.
-pub async fn get_app_secret(kind: &str) -> Result<Option<String>> {
+pub(super) async fn get_app_secret(kind: &str) -> Result<Option<String>> {
     let attrs = app_attributes(kind);
     let ring = keyring().await?;
     let items = ring
@@ -222,7 +197,7 @@ pub async fn get_app_secret(kind: &str) -> Result<Option<String>> {
 }
 
 /// Delete an application-scoped secret.
-pub async fn delete_app_secret(kind: &str) -> Result<()> {
+pub(super) async fn delete_app_secret(kind: &str) -> Result<()> {
     let attrs = app_attributes(kind);
     let ring = keyring().await?;
     ring.delete(&attrs)
@@ -234,7 +209,7 @@ pub async fn delete_app_secret(kind: &str) -> Result<()> {
 /// Point existing keyring items for this account at the current mailbox address.
 ///
 /// Lookup is by account id. The label is only what the keyring shows.
-pub async fn relabel_account_secrets(owner_id: uuid::Uuid, email: &str) -> Result<()> {
+pub(super) async fn relabel_account_secrets(owner_id: uuid::Uuid, email: &str) -> Result<()> {
     let label = label_for(email);
     let ring = keyring().await?;
     for kind in [
@@ -259,7 +234,7 @@ pub async fn relabel_account_secrets(owner_id: uuid::Uuid, email: &str) -> Resul
 }
 
 /// Delete a stored secret for an account.
-pub async fn delete_secret(owner_id: uuid::Uuid, kind: SecretKind) -> Result<()> {
+pub(super) async fn delete_secret(owner_id: uuid::Uuid, kind: SecretKind) -> Result<()> {
     let attrs = attributes(owner_id, kind);
     let ring = keyring().await?;
     ring.delete(&attrs)
@@ -311,13 +286,6 @@ mod tests {
         })
         .await;
         assert!(!keyring_is_quiet());
-    }
-
-    #[test]
-    fn pgp_secret_kinds_as_str() {
-        assert_eq!(SecretKind::PgpSecretKey.as_str(), "pgp_secret_key");
-        assert_eq!(SecretKind::PgpPassphrase.as_str(), "pgp_passphrase");
-        assert_eq!(SecretKind::SmtpPassword.as_str(), "smtp_password");
     }
 
     #[test]

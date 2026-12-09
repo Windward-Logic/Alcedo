@@ -75,6 +75,15 @@ struct DraftDir {
 }
 
 impl DraftDir {
+    /// Drafts live under the machine-local data folder (not the roaming
+    /// profile on Windows); `started_nanos` and `pid` name this session.
+    fn new(data_local_dir: &Path, started_nanos: u128, pid: u32) -> Self {
+        Self {
+            root: data_local_dir.join("alcedo").join("compose-drafts"),
+            session: format!("{started_nanos:x}{pid:x}"),
+        }
+    }
+
     fn path_for(&self, slot: DraftSlot) -> PathBuf {
         self.root.join(format!("{}-{}.json", self.session, slot.0))
     }
@@ -171,15 +180,18 @@ enum Job {
 fn draft_dir() -> Option<&'static DraftDir> {
     static DIR: OnceLock<Option<DraftDir>> = OnceLock::new();
     DIR.get_or_init(|| {
+        // The only place that reads the clock and the environment; everything
+        // else takes them as parameters.
         let base = directories::BaseDirs::new()?;
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or_default();
-        Some(DraftDir {
-            root: base.data_dir().join("alcedo").join("compose-drafts"),
-            session: format!("{nanos:x}{:x}", std::process::id()),
-        })
+        Some(DraftDir::new(
+            base.data_local_dir(),
+            nanos,
+            std::process::id(),
+        ))
     })
     .as_ref()
 }
@@ -266,6 +278,16 @@ mod tests {
 
     fn save_sync(dir: &DraftDir, slot: DraftSlot, d: &ComposeDraft) {
         DraftDir::write(&dir.path_for(slot), &DraftDir::encode(d).unwrap());
+    }
+
+    #[test]
+    fn drafts_go_under_the_local_data_folder_with_a_session_named_by_time_and_pid() {
+        let dir = DraftDir::new(Path::new("/data"), 255, 16);
+        assert_eq!(
+            dir.root,
+            Path::new("/data").join("alcedo").join("compose-drafts")
+        );
+        assert_eq!(dir.session, "ff10");
     }
 
     #[test]

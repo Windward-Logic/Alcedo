@@ -1,8 +1,12 @@
 //! Sort comparators and sort-key change detection for message rows.
 
-use super::*;
+use std::cmp::Ordering;
 
-pub(crate) fn cmp_from(a: &MessageRow, b: &MessageRow) -> Ordering {
+use alcedo_core::Envelope;
+
+use super::row::MessageRow;
+
+pub fn cmp_from(a: &MessageRow, b: &MessageRow) -> Ordering {
     cmp_keep_thread(
         a,
         b,
@@ -11,7 +15,7 @@ pub(crate) fn cmp_from(a: &MessageRow, b: &MessageRow) -> Ordering {
     )
 }
 
-pub(super) fn from_thread_sort_key(row: &MessageRow) -> String {
+pub fn from_thread_sort_key(row: &MessageRow) -> String {
     if row.message_count > 1 || row.depth == 1 {
         row.participants
             .first()
@@ -23,7 +27,7 @@ pub(super) fn from_thread_sort_key(row: &MessageRow) -> String {
     }
 }
 
-pub(super) fn sender_sort_key(envelope: &Envelope) -> String {
+pub fn sender_sort_key(envelope: &Envelope) -> String {
     envelope
         .from
         .first()
@@ -32,7 +36,7 @@ pub(super) fn sender_sort_key(envelope: &Envelope) -> String {
         .to_lowercase()
 }
 
-pub(crate) fn cmp_subject(a: &MessageRow, b: &MessageRow) -> Ordering {
+pub fn cmp_subject(a: &MessageRow, b: &MessageRow) -> Ordering {
     cmp_keep_thread(
         a,
         b,
@@ -43,11 +47,11 @@ pub(crate) fn cmp_subject(a: &MessageRow, b: &MessageRow) -> Ordering {
     )
 }
 
-pub(super) fn subject_sort_key(envelope: &Envelope) -> String {
+pub fn subject_sort_key(envelope: &Envelope) -> String {
     envelope.display_subject().to_lowercase()
 }
 
-pub(super) fn cmp_keep_thread(
+pub fn cmp_keep_thread(
     a: &MessageRow,
     b: &MessageRow,
     primary: Ordering,
@@ -69,15 +73,15 @@ pub(super) fn cmp_keep_thread(
     })
 }
 
-pub(crate) fn cmp_date(a: &MessageRow, b: &MessageRow) -> Ordering {
+pub fn cmp_date(a: &MessageRow, b: &MessageRow) -> Ordering {
     cmp_keep_thread(a, b, a.sort_date.cmp(&b.sort_date), true)
 }
 
-pub(crate) fn cmp_size(a: &MessageRow, b: &MessageRow) -> Ordering {
+pub fn cmp_size(a: &MessageRow, b: &MessageRow) -> Ordering {
     cmp_keep_thread(a, b, a.sort_size.cmp(&b.sort_size), true)
 }
 
-pub(super) fn envelope_sort_keys_changed(old: &Envelope, new: &Envelope) -> bool {
+pub fn envelope_sort_keys_changed(old: &Envelope, new: &Envelope) -> bool {
     old.date != new.date
         || old.deleted_at != new.deleted_at
         || old.folder_id != new.folder_id
@@ -86,7 +90,7 @@ pub(super) fn envelope_sort_keys_changed(old: &Envelope, new: &Envelope) -> bool
         || subject_sort_key(old) != subject_sort_key(new)
 }
 
-pub(super) fn row_sort_keys_changed(old: &MessageRow, new: &MessageRow) -> bool {
+pub fn row_sort_keys_changed(old: &MessageRow, new: &MessageRow) -> bool {
     envelope_sort_keys_changed(&old.envelope, &new.envelope)
         || old.sort_date != new.sort_date
         || old.sort_size != new.sort_size

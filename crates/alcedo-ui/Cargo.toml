@@ -11,6 +11,7 @@ description = "Relm4 UI for Alcedo"
 test-support = []
 
 [dependencies]
+alcedo-app = { workspace = true }
 alcedo-core = { workspace = true }
 alcedo-html = { workspace = true }
 alcedo-i18n = { workspace = true }

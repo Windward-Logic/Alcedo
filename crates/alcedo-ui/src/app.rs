@@ -309,7 +309,7 @@ impl Component for AppModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let (accounts, folders, envelopes, source_envelopes, bodies) = if init.mock {
+        let (accounts, folders, envelopes, source_envelopes, bodies, mock_rich) = if init.mock {
             let mock = MockData::new();
             let source_envelopes = mock.envelopes.clone();
             (
@@ -318,6 +318,7 @@ impl Component for AppModel {
                 mock.envelopes,
                 source_envelopes,
                 mock.bodies,
+                mock.rich,
             )
         } else {
             (
@@ -325,6 +326,7 @@ impl Component for AppModel {
                 HashMap::new(),
                 Vec::new(),
                 Vec::new(),
+                HashMap::new(),
                 HashMap::new(),
             )
         };
@@ -410,6 +412,7 @@ impl Component for AppModel {
                 envelopes: envelopes.clone(),
                 source_envelopes: source_envelopes.clone(),
                 bodies: bodies.clone(),
+                mock_rich,
                 app_sender: sender.input_sender().clone(),
                 activity: activity.clone(),
             })

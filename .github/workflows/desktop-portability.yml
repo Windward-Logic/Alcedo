@@ -1,0 +1,35 @@
+# Proves the engine crates (everything except the GTK front end) build and
+# pass their tests on Windows, macOS and Linux. Phase 0 of the Tauri port.
+name: desktop-portability
+
+# Started by hand until it has passed once on every system; only then add
+# `main` pushes and pull requests, so an untried job never marks a GNOME
+# release push as failed.
+on:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  ENGINE_PACKAGES: >-
+    -p alcedo-core -p alcedo-html -p alcedo-store -p alcedo-imap
+    -p alcedo-smtp -p alcedo-oauth -p alcedo-sync -p alcedo-pgp
+    -p alcedo-app -p alcedo-i18n
+
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux system packages (Sequoia uses Nettle here)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config cmake nasm nettle-dev
+      - name: Test engine crates
+        run: cargo test ${{ env.ENGINE_PACKAGES }}

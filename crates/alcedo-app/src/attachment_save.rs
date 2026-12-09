@@ -17,7 +17,7 @@ use unicode_general_category::{GeneralCategory, get_general_category};
 
 /// One attachment ready to be written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SaveItem {
+pub struct SaveItem {
     pub filename: String,
     pub mime: String,
     pub sha256: String,
@@ -26,7 +26,7 @@ pub(crate) struct SaveItem {
 
 /// Why cached bytes are not safe to hand to the user as the file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CorruptReason {
+pub enum CorruptReason {
     Empty,
     /// Bytes no longer match the content hash they were stored under.
     HashMismatch,
@@ -46,7 +46,7 @@ impl fmt::Display for CorruptReason {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum SaveError {
+pub enum SaveError {
     NotLoaded {
         filename: String,
     },
@@ -58,7 +58,7 @@ pub(crate) enum SaveError {
 
 impl SaveError {
     /// Toast text for the reader.
-    pub(crate) fn user_message(&self) -> String {
+    pub fn user_message(&self) -> String {
         match self {
             Self::NotLoaded { filename } => {
                 trf!("“{filename}” is still downloading", filename = filename)
@@ -72,7 +72,7 @@ impl SaveError {
 }
 
 /// Check that cached attachment bytes are the complete decoded file.
-pub(crate) fn verify_attachment_bytes(
+pub fn verify_attachment_bytes(
     sha256: &str,
     mime: &str,
     bytes: &[u8],
@@ -101,7 +101,7 @@ fn is_sha256_hex(value: &str) -> bool {
 /// All-or-nothing: the first missing or corrupt attachment is reported and
 /// nothing is written, so "Save all" never leaves a mix of good and bad
 /// files behind. `lookup` returns `(bytes, mime)` from the reader's cache.
-pub(crate) fn prepare_save_items(
+pub fn prepare_save_items(
     requested: &[(String, String)],
     lookup: impl Fn(&str) -> Option<(Vec<u8>, String)>,
 ) -> Result<Vec<SaveItem>, SaveError> {
@@ -144,7 +144,7 @@ const MAX_TEMP_NAME_BYTES: usize = 100;
 /// Write `bytes` to `path` atomically: a hidden temp file in the same
 /// directory is written, flushed to disk and renamed over `path`. Readers of
 /// `path` see either the old file or the complete new one, never a prefix.
-pub(crate) fn write_file_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_file_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path
         .parent()
         .filter(|dir| !dir.as_os_str().is_empty())
@@ -197,13 +197,13 @@ fn create_temp_file(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
 
 /// Outcome of writing several attachments into one folder.
 #[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct SaveSummary {
+pub struct SaveSummary {
     pub saved: usize,
     pub total: usize,
 }
 
 impl SaveSummary {
-    pub(crate) fn user_message(&self) -> String {
+    pub fn user_message(&self) -> String {
         if self.saved == self.total {
             if self.saved == 1 {
                 tr!("Attachment saved")
@@ -225,7 +225,7 @@ impl SaveSummary {
 
 /// Write verified items into `dir` under sanitized names, never replacing
 /// an existing file (`name.ext`, `name_1.ext`, …).
-pub(crate) fn write_items_to_dir(dir: &Path, items: &[SaveItem]) -> SaveSummary {
+pub fn write_items_to_dir(dir: &Path, items: &[SaveItem]) -> SaveSummary {
     let mut summary = SaveSummary {
         saved: 0,
         total: items.len(),
@@ -243,7 +243,7 @@ pub(crate) fn write_items_to_dir(dir: &Path, items: &[SaveItem]) -> SaveSummary 
 }
 
 /// Candidate names for `safe_name`: itself, then `stem_1.ext`, `stem_2.ext`, ….
-pub(crate) fn destination_candidates(safe_name: &str) -> impl Iterator<Item = String> + '_ {
+pub fn destination_candidates(safe_name: &str) -> impl Iterator<Item = String> + '_ {
     let (stem, ext) = match safe_name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() => (stem, format!(".{ext}")),
         _ => (safe_name, String::new()),
@@ -256,11 +256,7 @@ pub(crate) fn destination_candidates(safe_name: &str) -> impl Iterator<Item = St
 /// appears complete and atomically (temp file + `link`, which fails instead
 /// of overwriting); on filesystems without hard links it falls back to
 /// `create_new`, which still never clobbers.
-pub(crate) fn write_file_no_clobber(
-    dir: &Path,
-    safe_name: &str,
-    bytes: &[u8],
-) -> io::Result<PathBuf> {
+pub fn write_file_no_clobber(dir: &Path, safe_name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
     let (temp_path, mut file) = create_temp_file(dir, safe_name)?;
     let written = (|| {
         file.write_all(bytes)?;
@@ -318,7 +314,7 @@ pub(crate) fn write_file_no_clobber(
 /// at 255 bytes; this leaves room for the 8-character hash and `_` that the
 /// opened-attachment cache prefixes (9 bytes), and also for `.eml` (4) and the
 /// `_9999` collision suffix (5).
-pub(crate) const MAX_FILENAME_BYTES: usize = 255 - 9;
+pub const MAX_FILENAME_BYTES: usize = 255 - 9;
 
 /// What `sanitize_filename` does with one character.
 enum CharClass {
@@ -377,7 +373,7 @@ fn is_invisible_filler(ch: char) -> bool {
 /// else with `_`. Strips leading dots (no hidden or `..` names), caps the
 /// result at 120 chars and `MAX_FILENAME_BYTES` bytes (never splitting a
 /// character), and uses `fallback` when nothing is left.
-pub(crate) fn sanitize_filename(name: &str, fallback: &str) -> String {
+pub fn sanitize_filename(name: &str, fallback: &str) -> String {
     let base = Path::new(name)
         .file_name()
         .and_then(|value| value.to_str())
