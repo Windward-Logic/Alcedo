@@ -19,7 +19,8 @@
   --badge-bg: rgba(53, 132, 228, 0.22);
   --badge-fg: #1c5aa8;
   --link: #1c71d8;
-  --warning-bg: #fdf0c9;
+  --warning-bg: #fdf0d5;
+  --warning-border: #f6d28b;
   --error-bg: #fbd9d9;
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -45,6 +46,7 @@
     --badge-fg: #a8cbf4;
     --link: #78aeed;
     --warning-bg: #4d4020;
+    --warning-border: #7a6224;
     --error-bg: #5a2a2a;
     --star: #ffffff;
   }
@@ -300,17 +302,15 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 8px;
-  padding: 8px 12px;
+  margin: 8px 0 0;
+  padding: 6px 12px;
   border-radius: 8px;
-  background: var(--accent-soft);
-}
-
-.banner.warning {
+  border: 1px solid var(--warning-border);
   background: var(--warning-bg);
 }
 
 .banner.error {
+  border-color: transparent;
   background: var(--error-bg);
 }
 
@@ -587,4 +587,8 @@ button:disabled {
 
 .status-spacer {
   flex: 1;
+}
+
+.content > .banner {
+  margin: 8px;
 }
