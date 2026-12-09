@@ -10,7 +10,6 @@ description = "OAuth PKCE and secrets for Alcedo"
 alcedo-i18n = { workspace = true }
 alcedo-core = { workspace = true }
 base64 = { workspace = true }
-oo7 = { workspace = true }
 oauth2 = { workspace = true }
 reqwest = { workspace = true }
 tokio = { workspace = true }
@@ -24,3 +23,8 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+
+# The Secret Service keyring exists on Linux only; other systems use the
+# session-only store in `secrets/session.rs`.
+[target.'cfg(target_os = "linux")'.dependencies]
+oo7 = { workspace = true }
