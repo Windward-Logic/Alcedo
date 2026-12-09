@@ -11,11 +11,13 @@ import { sendIntent, useIpc } from './ipc/context';
 import type { Screen } from './state/screen';
 import { useScreen } from './state/useScreen';
 import { watchTheme } from './theme';
+import { watchWindowFrame } from './windowFrame';
 
 export function App() {
   const ipc = useIpc();
   const screen = useScreen(ipc);
   useEffect(() => watchTheme((paint) => sendIntent(ipc, { type: 'SetTheme', paint })), [ipc]);
+  useEffect(() => watchWindowFrame(ipc), [ipc]);
   if (!screen) return <div className="starting">{t('Loading…')}</div>;
   return <MainWindow screen={screen} send={(intent) => sendIntent(ipc, intent)} />;
 }

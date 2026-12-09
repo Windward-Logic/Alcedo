@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { Patch } from '../bindings/Patch';
 import type { Snapshot } from '../bindings/Snapshot';
-import type { Ipc } from '../ipc/types';
+import type { Ipc, WindowFrame } from '../ipc/types';
 import { standardScreen } from './screenFixture';
 
 /** An Ipc whose answers come from the recorded screen; `emit` plays a patch. */
@@ -24,6 +24,11 @@ export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot) {
       return () => {
         listener = null;
       };
+    }),
+    windowFrame: vi.fn(async (): Promise<WindowFrame> => ({ rounded: false, radius_px: 15 })),
+    onWindowFrame: vi.fn(async (onFrame: (frame: WindowFrame) => void) => {
+      void onFrame;
+      return () => {};
     }),
   } satisfies Ipc;
   return {

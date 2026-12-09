@@ -6,6 +6,7 @@ use alcedo_app::contract::{Intent, ListWindow, Snapshot, ViewKey};
 use tauri::State;
 
 use crate::bridge::BridgeHandle;
+use crate::window_frame::{FrameState, WindowFrame};
 
 /// The whole screen. Called at start, after a page reload and whenever the
 /// webview sees a gap in the patch numbers.
@@ -31,4 +32,11 @@ pub async fn list_window(
         .list_window(view, start, len)
         .await
         .map_err(|err| err.to_string())
+}
+
+/// Whether the page rounds its bottom corners now; later changes arrive as
+/// `alcedo://window-frame` events.
+#[tauri::command]
+pub fn window_frame(frame: State<'_, FrameState>) -> WindowFrame {
+    frame.current()
 }

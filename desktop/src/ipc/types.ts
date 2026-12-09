@@ -4,6 +4,12 @@ import type { Patch } from '../bindings/Patch';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { ViewKey } from '../bindings/ViewKey';
 
+/** Whether the window's bottom corners are rounded (Linux, floating window). */
+export interface WindowFrame {
+  rounded: boolean;
+  radius_px: number;
+}
+
 /** Everything the front end asks of the Rust side. Components receive it
  * through context, so tests and the screenshot run swap in a fake. */
 export interface Ipc {
@@ -12,4 +18,7 @@ export interface Ipc {
   listWindow(view: ViewKey, start: number, len: number): Promise<ListWindow>;
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
+  windowFrame(): Promise<WindowFrame>;
+  /** Calls `onFrame` whenever the corners change; resolves to a function that stops it. */
+  onWindowFrame(onFrame: (frame: WindowFrame) => void): Promise<() => void>;
 }

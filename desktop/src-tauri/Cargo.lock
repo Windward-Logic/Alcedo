@@ -106,6 +106,7 @@ dependencies = [
  "chrono",
  "directories",
  "flume",
+ "gtk",
  "rfd",
  "rustls",
  "serde",

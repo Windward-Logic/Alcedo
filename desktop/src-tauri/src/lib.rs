@@ -11,6 +11,7 @@ mod host;
 pub mod protocol;
 mod settings_store;
 pub mod webview_policy;
+mod window_frame;
 
 use alcedo_app::contract::SettingsDto;
 use alcedo_app::state::{AppConfig, AppState};
@@ -30,6 +31,7 @@ use host::TauriHost;
 use webview_policy::{
     MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_origin, mail_origin, may_load,
 };
+use window_frame::FrameState;
 
 /// gettext domain shared with the GNOME app, so the same strings stay
 /// translated.
@@ -113,8 +115,12 @@ pub fn run() {
 fn origin_guarded_commands(
     trusted: TrustedOrigins,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
-    let commands: fn(Invoke<Wry>) -> bool =
-        tauri::generate_handler![commands::app_ready, commands::intent, commands::list_window,];
+    let commands: fn(Invoke<Wry>) -> bool = tauri::generate_handler![
+        commands::app_ready,
+        commands::intent,
+        commands::list_window,
+        commands::window_frame,
+    ];
     move |invoke| {
         let origin = invoke
             .message
@@ -232,6 +238,10 @@ fn open_main_window(
             NewWindowResponse::Deny
         })
         .build()?;
+    let frame = FrameState::default();
+    app.manage(frame.clone());
+    #[cfg(target_os = "linux")]
+    window_frame::install(&window, frame)?;
     let sized = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Resized(size) = event

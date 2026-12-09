@@ -34,6 +34,8 @@ export function fixtureIpc(): Ipc {
         }
         case 'intent':
           return null;
+        case 'window_frame':
+          return { rounded: false, radius_px: 15 };
         default:
           return undefined;
       }
