@@ -25,10 +25,7 @@ use crate::overflow_tooltip::install_overflow_tooltip;
 use crate::rail::set_badge_count;
 use crate::settings::LastFolder;
 
-/// Title of the unified inbox ("Everything") in the sidebar, status bar and search.
-pub fn everything_title() -> String {
-    tr!("Everything")
-}
+pub use alcedo_app::status_text::everything_title;
 
 const ROW_EXTENSION_PREFIX: &str = "alcedo-ext-";
 const ROW_UNIFIED: &str = "alcedo-unified";

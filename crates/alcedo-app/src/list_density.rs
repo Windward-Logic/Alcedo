@@ -1,8 +1,11 @@
 //! How tightly the message list and reader are spaced.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
 pub enum ListDensity {
     Compact,
+    #[default]
     Comfortable,
     Relaxed,
 }

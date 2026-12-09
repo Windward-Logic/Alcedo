@@ -17,7 +17,6 @@
 mod fixture;
 
 use std::collections::{BTreeSet, HashSet};
-use std::fmt::Write as _;
 
 use alcedo_core::{
     AccountId, Envelope, EnvelopeListKind, MessageId, MessageListMode, PgpStatus, SpecialUse,
@@ -281,32 +280,13 @@ fn list_event(list: Vec<Envelope>, mode: MessageListMode, kind: EnvelopeListKind
 }
 
 /// Log which command was ignored, by variant name only: the fields can hold
-/// passwords or message text. The name is cut from the `Debug` output as it is
-/// written, so the rest is never stored.
+/// passwords or message text.
 fn log_ignored(command: &UiCommand) {
     if !tracing::enabled!(tracing::Level::DEBUG) {
         return;
     }
-    let mut name = VariantName::default();
-    // The error only means the writer stopped after the name.
-    let _ = write!(name, "{command:?}");
-    tracing::debug!(command = name.0, "mock engine ignores this command");
-}
-
-/// A `fmt::Write` that keeps the leading word and then refuses more text.
-#[derive(Default)]
-struct VariantName(String);
-
-impl std::fmt::Write for VariantName {
-    fn write_str(&mut self, text: &str) -> std::fmt::Result {
-        for c in text.chars() {
-            if !c.is_alphanumeric() && c != '_' {
-                return Err(std::fmt::Error);
-            }
-            self.0.push(c);
-        }
-        Ok(())
-    }
+    let name = crate::variant_name::variant_name(command);
+    tracing::debug!(command = name, "mock engine ignores this command");
 }
 
 #[cfg(test)]

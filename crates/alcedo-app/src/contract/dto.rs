@@ -1,0 +1,244 @@
+//! Screen-shaped data the web front end draws. Built from engine types by
+//! [`crate::state::AppState`]; never carries secrets or raw bytes.
+
+use alcedo_core::{AccountId, FolderId, MessageId, SpecialUse};
+use serde::{Deserialize, Serialize};
+
+use crate::date_label::DateLabelKind;
+
+/// Which message collection is on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ViewKey {
+    /// The unified inbox: every account's inbox.
+    Everything,
+    Folder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: FolderId,
+    },
+}
+
+/// A date and the shape its label takes. The front end writes the text in the
+/// user's language; Rust only picks the shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DateDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub utc_ms: i64,
+    pub kind: DateKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum DateKind {
+    TimeToday,
+    Weekday,
+    Date,
+    FullDate,
+}
+
+impl From<DateLabelKind> for DateKind {
+    fn from(kind: DateLabelKind) -> Self {
+        match kind {
+            DateLabelKind::TimeToday => Self::TimeToday,
+            DateLabelKind::WeekdayThisWeek => Self::Weekday,
+            DateLabelKind::DateThisYear => Self::Date,
+            DateLabelKind::FullDate => Self::FullDate,
+        }
+    }
+}
+
+/// An account as the folder pane shows it. Login details stay in Rust.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AccountDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: AccountId,
+    pub label: String,
+    pub email: String,
+    /// CSS colour of the account chip.
+    pub accent: String,
+    pub avatar_text: String,
+}
+
+/// One account's folders in tree order, ready to draw.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderTreeDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub account: AccountId,
+    /// The whole account is folded away in the folder pane.
+    pub collapsed: bool,
+    pub nodes: Vec<FolderNodeDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderNodeDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: FolderId,
+    /// Server path; identifies the folder for collapse state.
+    pub path: String,
+    pub name: String,
+    pub kind: FolderKind,
+    pub depth: u32,
+    pub unread: u32,
+    /// Unread inside collapsed subfolders.
+    pub hidden_unread: u32,
+    pub has_children: bool,
+    pub expanded: bool,
+    pub selectable: bool,
+}
+
+/// Folder role, for its icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum FolderKind {
+    Inbox,
+    Drafts,
+    Sent,
+    Archive,
+    Junk,
+    Trash,
+    All,
+    Other,
+}
+
+impl From<&SpecialUse> for FolderKind {
+    fn from(special: &SpecialUse) -> Self {
+        match special {
+            SpecialUse::Inbox => Self::Inbox,
+            SpecialUse::Drafts => Self::Drafts,
+            SpecialUse::Sent => Self::Sent,
+            SpecialUse::Archive => Self::Archive,
+            SpecialUse::Junk => Self::Junk,
+            SpecialUse::Trash => Self::Trash,
+            SpecialUse::All => Self::All,
+            SpecialUse::Snoozed | SpecialUse::Outbox | SpecialUse::Other => Self::Other,
+        }
+    }
+}
+
+/// Unread counts the engine reports for one account.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct UnreadDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub account: AccountId,
+    pub inbox: u32,
+    pub total: u32,
+}
+
+/// The list on screen, without its rows (those come from `list_window`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ListMeta {
+    pub view: ViewKey,
+    /// Grows by one on every change to the rows.
+    pub version: u32,
+    pub total: u32,
+    pub selection: Option<SelectionDto>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SelectionDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: MessageId,
+    /// Zero-based row position.
+    pub index: u32,
+}
+
+/// A slice of the list, for the rows on screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ListWindow {
+    pub view: ViewKey,
+    pub version: u32,
+    pub total: u32,
+    pub start: u32,
+    pub rows: Vec<RowDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RowDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: MessageId,
+    pub sender: String,
+    pub subject: String,
+    pub preview: String,
+    pub date: DateDto,
+    pub size_label: String,
+    pub seen: bool,
+    pub flagged: bool,
+    pub has_attachments: bool,
+    pub account_accent: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AddressDto {
+    /// Name if the address has one, else the email.
+    pub display: String,
+    pub email: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AttachmentDto {
+    pub name: String,
+    pub mime: String,
+    pub size_label: String,
+    pub sha256: String,
+}
+
+/// The open message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ReaderDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: MessageId,
+    pub subject: String,
+    pub from: Vec<AddressDto>,
+    pub to: Vec<AddressDto>,
+    pub cc: Vec<AddressDto>,
+    pub date: DateDto,
+    pub seen: bool,
+    pub flagged: bool,
+    /// Address of the prepared body on the `alcedo-mail` origin; `None` while
+    /// the body is still loading.
+    pub doc_url: Option<String>,
+    pub has_blocked_remote_images: bool,
+    pub attachments: Vec<AttachmentDto>,
+    pub attachments_pending: bool,
+    pub unsubscribe_available: bool,
+}
+
+/// Status bar. Text is already written in the user's language, except the
+/// last-sync time, which the front end words relative to now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct StatusDto {
+    pub folder_text: String,
+    pub stats_text: String,
+    pub selection_text: Option<String>,
+    pub sync_text: String,
+    pub sync_busy: bool,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub last_sync_utc_ms: Option<i64>,
+}
+
+/// An account that needs signing in again (shown as a banner; signing in is
+/// a later phase).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AuthNoticeDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub account: AccountId,
+    pub account_label: String,
+    pub message: String,
+}

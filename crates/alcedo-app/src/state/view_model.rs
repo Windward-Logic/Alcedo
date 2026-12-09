@@ -1,0 +1,255 @@
+//! Turning [`AppState`] into the DTOs the front end draws. Read-only.
+
+use std::collections::HashSet;
+
+use alcedo_core::{Address, Envelope, folder_display_name};
+use alcedo_i18n::tr;
+use chrono::{DateTime, TimeZone, Utc};
+
+use super::AppState;
+use crate::contract::{
+    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FolderKind, FolderNodeDto,
+    FolderTreeDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
+};
+use crate::date_label::label_kind;
+use crate::folder_bar::build_folder_tree;
+use crate::size_label::{format_message_size, format_size};
+use crate::status_text::{
+    FolderStats, StatusFolder, everything_title, format_folder, format_selection, format_stats,
+    format_sync_status, sync_is_busy,
+};
+
+pub(super) fn date_dto<Tz: TimeZone>(date: DateTime<Utc>, now: &DateTime<Tz>) -> DateDto {
+    let zone = now.timezone();
+    let kind = label_kind(date.with_timezone(&zone).date_naive(), now.date_naive());
+    DateDto {
+        utc_ms: date.timestamp_millis(),
+        kind: kind.into(),
+    }
+}
+
+fn address_dtos(addresses: &[Address]) -> Vec<AddressDto> {
+    addresses
+        .iter()
+        .map(|address| AddressDto {
+            display: address.display_name(),
+            email: address.email.clone(),
+        })
+        .collect()
+}
+
+impl AppState {
+    /// Accounts in the user's saved order, then the rest in engine order.
+    pub(super) fn ordered_accounts(&self) -> Vec<&alcedo_core::Account> {
+        let mut ordered: Vec<&alcedo_core::Account> = self
+            .settings
+            .account_order
+            .iter()
+            .filter_map(|id| self.accounts.iter().find(|account| account.id == *id))
+            .collect();
+        let placed: HashSet<_> = ordered.iter().map(|account| account.id).collect();
+        ordered.extend(self.accounts.iter().filter(|a| !placed.contains(&a.id)));
+        ordered
+    }
+
+    pub(super) fn account_dtos(&self) -> Vec<AccountDto> {
+        self.ordered_accounts()
+            .into_iter()
+            .map(|account| AccountDto {
+                id: account.id,
+                label: account.label().to_string(),
+                email: account.email.clone(),
+                accent: account.accent_color.clone(),
+                avatar_text: account.avatar_text.clone(),
+            })
+            .collect()
+    }
+
+    pub(super) fn folder_tree_dto(&self, account: alcedo_core::AccountId) -> FolderTreeDto {
+        let collapsed: HashSet<String> = self
+            .settings
+            .collapsed_folders
+            .iter()
+            .filter(|folder| folder.account == account)
+            .map(|folder| folder.path.clone())
+            .collect();
+        let folders = self.folders.get(&account).map(Vec::as_slice).unwrap_or(&[]);
+        let nodes = build_folder_tree(folders, &collapsed)
+            .into_iter()
+            .map(|entry| FolderNodeDto {
+                id: entry.folder.id,
+                name: folder_display_name(&entry.folder),
+                kind: FolderKind::from(&entry.folder.special),
+                path: entry.folder.imap_name,
+                depth: entry.depth,
+                unread: entry.folder.unread,
+                hidden_unread: entry.hidden_unread,
+                has_children: entry.has_children,
+                expanded: entry.is_expanded,
+                selectable: entry.folder.selectable,
+            })
+            .collect();
+        FolderTreeDto {
+            account,
+            collapsed: self.settings.collapsed_accounts.contains(&account),
+            nodes,
+        }
+    }
+
+    pub(super) fn folder_tree_dtos(&self) -> Vec<FolderTreeDto> {
+        self.ordered_accounts()
+            .into_iter()
+            .map(|account| self.folder_tree_dto(account.id))
+            .collect()
+    }
+
+    pub(super) fn unread_dtos(&self) -> Vec<UnreadDto> {
+        self.ordered_accounts()
+            .into_iter()
+            .filter_map(|account| {
+                let (inbox, total) = *self.unread.get(&account.id)?;
+                Some(UnreadDto {
+                    account: account.id,
+                    inbox,
+                    total,
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn auth_dtos(&self) -> Vec<AuthNoticeDto> {
+        self.ordered_accounts()
+            .into_iter()
+            .filter_map(|account| {
+                let message = self.auth_required.get(&account.id)?;
+                Some(AuthNoticeDto {
+                    account: account.id,
+                    account_label: account.label().to_string(),
+                    message: message.clone(),
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn selected_index(&self) -> Option<usize> {
+        self.list.position(self.selected?)
+    }
+
+    pub(super) fn list_meta(&self) -> ListMeta {
+        let selection = self.selected.and_then(|id| {
+            Some(SelectionDto {
+                id,
+                index: u32::try_from(self.list.position(id)?).ok()?,
+            })
+        });
+        ListMeta {
+            view: self.view,
+            version: self.list.version(),
+            total: self.list.len() as u32,
+            selection,
+        }
+    }
+
+    fn status_folder(&self) -> StatusFolder {
+        let ViewKey::Folder { id } = self.view else {
+            return StatusFolder::UnifiedInbox;
+        };
+        let Some((account, folder)) = self.folders.iter().find_map(|(account, folders)| {
+            Some((*account, folders.iter().find(|folder| folder.id == id)?))
+        }) else {
+            return StatusFolder::None;
+        };
+        let account_label = (self.accounts.len() > 1)
+            .then(|| self.accounts.iter().find(|a| a.id == account))
+            .flatten()
+            .map(|a| a.label().to_string());
+        StatusFolder::Folder {
+            name: folder_display_name(folder),
+            account: account_label,
+        }
+    }
+
+    pub(super) fn status_dto(&self) -> StatusDto {
+        let folder_text = match self.status_folder() {
+            StatusFolder::UnifiedInbox => everything_title(),
+            other => format_folder(&other),
+        };
+        let total = self.list.len() as u32;
+        let selection_text = self
+            .selected_index()
+            .and_then(|index| format_selection(index as u32 + 1, total));
+        let raw_sync = self.sync_status.as_deref();
+        StatusDto {
+            folder_text,
+            stats_text: format_stats(FolderStats {
+                total,
+                unread: self.list.unread(),
+                starred: self.list.starred(),
+            }),
+            selection_text,
+            sync_text: format_sync_status(raw_sync),
+            sync_busy: sync_is_busy(raw_sync),
+            last_sync_utc_ms: self.last_sync.map(|at| at.timestamp_millis()),
+        }
+    }
+
+    pub(super) fn row_dto<Tz: TimeZone>(&self, envelope: &Envelope, now: &DateTime<Tz>) -> RowDto {
+        RowDto {
+            id: envelope.id,
+            sender: envelope
+                .from
+                .first()
+                .map(Address::display_name)
+                .unwrap_or_else(|| tr!("Unknown")),
+            subject: envelope.display_subject(),
+            preview: if self.settings.show_message_preview {
+                envelope.display_snippet()
+            } else {
+                String::new()
+            },
+            date: date_dto(envelope.date, now),
+            size_label: format_message_size(envelope.size_bytes),
+            seen: envelope.seen,
+            flagged: envelope.flagged,
+            has_attachments: envelope.has_attachments,
+            account_accent: envelope.account_accent.clone(),
+        }
+    }
+
+    pub(super) fn reader_dto<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Option<ReaderDto> {
+        let reader = self.reader.as_ref()?;
+        let envelope = self.list.find(reader.id)?;
+        let body = reader.body.as_ref();
+        let allow_remote = self.allows_remote_images(envelope, body);
+        Some(ReaderDto {
+            id: envelope.id,
+            subject: envelope.display_subject(),
+            from: address_dtos(&envelope.from),
+            to: address_dtos(&envelope.to),
+            cc: address_dtos(&envelope.cc),
+            date: date_dto(envelope.date, now),
+            seen: envelope.seen,
+            flagged: envelope.flagged,
+            doc_url: body
+                .and_then(|body| body.document.as_ref())
+                .map(|doc| doc.url.clone()),
+            has_blocked_remote_images: body
+                .is_some_and(|body| body.has_remote_images && !allow_remote),
+            attachments: body
+                .map(|body| {
+                    body.attachments
+                        .iter()
+                        .map(|attachment| AttachmentDto {
+                            name: attachment.filename.clone(),
+                            mime: attachment.mime.clone(),
+                            size_label: format_size(attachment.size),
+                            sha256: attachment.sha256.clone(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            attachments_pending: body.is_some_and(|body| body.attachments_pending),
+            unsubscribe_available: body.is_some_and(|body| body.unsubscribe_available),
+        })
+    }
+}

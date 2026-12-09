@@ -1,0 +1,135 @@
+//! Preferences the desktop app keeps in its JSON settings file. Field defaults
+//! match the GNOME app's GSettings schema (`data/dev.alcedo.Mail.gschema.xml`).
+//! Unknown keys are ignored and missing keys take their default, so older and
+//! newer files both load.
+
+use alcedo_core::AccountId;
+use serde::{Deserialize, Serialize};
+
+use super::dto::ViewKey;
+use crate::list_density::ListDensity;
+
+/// Smallest and largest window and pane sizes a settings file may set; values
+/// outside are clamped on load.
+const MIN_WINDOW_WIDTH: u32 = 640;
+const MIN_WINDOW_HEIGHT: u32 = 480;
+const MAX_WINDOW_SIDE: u32 = 16_384;
+const MIN_FOLDER_PANE_WIDTH: u32 = 160;
+const MAX_FOLDER_PANE_WIDTH: u32 = 600;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(default)]
+pub struct SettingsDto {
+    pub reading_pane: ReadingPane,
+    /// Only `stacked` is drawn so far; `picker` falls back to it.
+    pub folder_pane_accounts: FolderPaneAccounts,
+    pub show_message_preview: bool,
+    pub list_density: ListDensity,
+    pub collapsed_folders: Vec<FolderPath>,
+    #[cfg_attr(feature = "ts", ts(type = "Array<string>"))]
+    pub collapsed_accounts: Vec<AccountId>,
+    /// Accounts in the user's order; accounts not listed follow in engine order.
+    #[cfg_attr(feature = "ts", ts(type = "Array<string>"))]
+    pub account_order: Vec<AccountId>,
+    pub folder_pane_width: u32,
+    pub window_width: u32,
+    pub window_height: u32,
+    pub load_remote_images: bool,
+    /// The view to reopen at start.
+    pub last_folder: Option<ViewKey>,
+}
+
+impl Default for SettingsDto {
+    fn default() -> Self {
+        Self {
+            reading_pane: ReadingPane::Right,
+            folder_pane_accounts: FolderPaneAccounts::Picker,
+            show_message_preview: true,
+            list_density: ListDensity::Comfortable,
+            collapsed_folders: Vec::new(),
+            collapsed_accounts: Vec::new(),
+            account_order: Vec::new(),
+            folder_pane_width: 240,
+            window_width: 1280,
+            window_height: 800,
+            load_remote_images: false,
+            last_folder: None,
+        }
+    }
+}
+
+impl SettingsDto {
+    /// Bring sizes from a hand-edited or damaged file into a usable range.
+    pub fn clamped(mut self) -> Self {
+        self.window_width = self.window_width.clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_SIDE);
+        self.window_height = self.window_height.clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_SIDE);
+        self.folder_pane_width = self
+            .folder_pane_width
+            .clamp(MIN_FOLDER_PANE_WIDTH, MAX_FOLDER_PANE_WIDTH);
+        self
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ReadingPane {
+    Bottom,
+    Right,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum FolderPaneAccounts {
+    Stacked,
+    Picker,
+}
+
+/// A folder by account and server path (folder ids can change when an
+/// account is re-added; paths do not).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderPath {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub account: AccountId,
+    pub path: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_keys_take_gsettings_defaults() {
+        let settings: SettingsDto = serde_json::from_str(r#"{"show_message_preview": false}"#)
+            .expect("partial settings parse");
+        assert!(!settings.show_message_preview);
+        assert_eq!(settings.reading_pane, ReadingPane::Right);
+        assert_eq!(settings.folder_pane_width, 240);
+        assert!(!settings.load_remote_images);
+    }
+
+    #[test]
+    fn unknown_keys_are_ignored() {
+        let settings: SettingsDto =
+            serde_json::from_str(r#"{"reading_pane": "bottom", "from_a_newer_version": 1}"#)
+                .expect("newer settings parse");
+        assert_eq!(settings.reading_pane, ReadingPane::Bottom);
+    }
+
+    #[test]
+    fn clamped_keeps_sizes_in_range() {
+        let settings = SettingsDto {
+            window_width: 10,
+            window_height: 1_000_000,
+            folder_pane_width: 5_000,
+            ..SettingsDto::default()
+        }
+        .clamped();
+        assert_eq!(settings.window_width, MIN_WINDOW_WIDTH);
+        assert_eq!(settings.window_height, MAX_WINDOW_SIDE);
+        assert_eq!(settings.folder_pane_width, MAX_FOLDER_PANE_WIDTH);
+    }
+}

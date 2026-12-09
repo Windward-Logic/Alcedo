@@ -1,0 +1,729 @@
+use std::time::Instant;
+
+use alcedo_core::{
+    BodyAttachment, EnvelopeListKind, Folder, FolderId, MessageId, PgpStatus, SpecialUse,
+    SyncEvent, UiCommand,
+};
+use chrono::{DateTime, TimeZone, Utc};
+
+use super::*;
+use crate::contract::{Intent, PatchKind, ThemePaintDto, ViewKey};
+use crate::mock_engine::MockFixture;
+use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
+
+fn base() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 9, 9, 12, 0, 0).unwrap()
+}
+
+fn config() -> AppConfig {
+    AppConfig {
+        mail_origin: "alcedo-mail://localhost".into(),
+    }
+}
+
+/// A state that knows the fixture's accounts and folders, showing `view`.
+fn state_with(fixture: &MockFixture, view: ViewKey) -> AppState {
+    let settings = SettingsDto {
+        last_folder: Some(view),
+        ..SettingsDto::default()
+    };
+    let mut state = AppState::new(config(), settings);
+    for account in &fixture.accounts {
+        state.apply_event(SyncEvent::AccountAdded(account.clone()), &base());
+    }
+    for (account, folders) in &fixture.folders {
+        state.apply_event(
+            SyncEvent::FoldersUpdated {
+                account: *account,
+                folders: folders.clone(),
+            },
+            &base(),
+        );
+    }
+    state
+}
+
+fn inbox_of(fixture: &MockFixture, index: usize) -> &Folder {
+    fixture.folders[index]
+        .1
+        .iter()
+        .find(|folder| folder.special == SpecialUse::Inbox)
+        .expect("fixture inbox")
+}
+
+fn folder_list(fixture: &MockFixture, folder: FolderId) -> Vec<alcedo_core::Envelope> {
+    fixture
+        .envelopes
+        .iter()
+        .filter(|envelope| envelope.folder_id == folder)
+        .cloned()
+        .collect()
+}
+
+/// State showing the first account's inbox, list delivered (first row open).
+fn inbox_state() -> (MockFixture, AppState, FolderId) {
+    let fixture = MockFixture::standard(base());
+    let inbox = inbox_of(&fixture, 0).id;
+    let mut state = state_with(&fixture, ViewKey::Folder { id: inbox });
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: folder_list(&fixture, inbox),
+            kind: EnvelopeListKind::Folder(inbox),
+        },
+        &base(),
+    );
+    (fixture, state, inbox)
+}
+
+fn body_ready(id: MessageId, html: &str) -> SyncEvent {
+    SyncEvent::BodyReady {
+        id,
+        html: html.into(),
+        text: String::new(),
+        cids: Vec::new(),
+        attachments: Vec::new(),
+        allow_remote_images: false,
+        list_unsubscribe: None,
+        message_id_hdr: None,
+        in_reply_to: None,
+        references_hdr: None,
+        pgp: PgpStatus::default(),
+        attachments_pending: false,
+        attachments_failed: false,
+    }
+}
+
+/// `UiCommand` has no `PartialEq`; compare by its serialised form.
+fn json(command: &UiCommand) -> serde_json::Value {
+    serde_json::to_value(command).expect("commands serialise")
+}
+
+fn sent(out: &Outcome, command: UiCommand) -> bool {
+    out.commands.iter().any(|c| json(c) == json(&command))
+}
+
+fn sent_exactly(out: &Outcome, commands: Vec<UiCommand>) -> bool {
+    out.commands.iter().map(json).collect::<Vec<_>>()
+        == commands.iter().map(json).collect::<Vec<_>>()
+}
+
+fn reader_patch(out: &Outcome) -> Option<&crate::contract::ReaderDto> {
+    out.patches.iter().rev().find_map(|patch| match patch {
+        PatchKind::Reader { reader } => reader.as_ref(),
+        _ => None,
+    })
+}
+
+fn stored_documents(out: &Outcome) -> Vec<&crate::mail_document::PreparedDocument> {
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::StoreDocument { document, .. } => Some(document),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn replaced_list_for_other_folder_is_ignored() {
+    let (fixture, mut state, inbox) = inbox_state();
+    let before = state.list_meta();
+    let sent = fixture.folders[0]
+        .1
+        .iter()
+        .find(|f| f.special == SpecialUse::Sent)
+        .unwrap()
+        .id;
+    let out = state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: folder_list(&fixture, sent),
+            kind: EnvelopeListKind::Folder(sent),
+        },
+        &base(),
+    );
+    assert!(out.patches.is_empty());
+    assert_eq!(state.list_meta(), before);
+    // Nor does the unified inbox's list while a folder is on screen.
+    let out = state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: Vec::new(),
+            kind: EnvelopeListKind::UnifiedInbox,
+        },
+        &base(),
+    );
+    assert!(out.patches.is_empty());
+    assert_eq!(state.list.len(), folder_list(&fixture, inbox).len());
+}
+
+#[test]
+fn first_message_opens_when_list_arrives() {
+    let fixture = MockFixture::standard(base());
+    let inbox = inbox_of(&fixture, 0).id;
+    let mut state = state_with(&fixture, ViewKey::Folder { id: inbox });
+    let out = state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: folder_list(&fixture, inbox),
+            kind: EnvelopeListKind::Folder(inbox),
+        },
+        &base(),
+    );
+    let first = state.list.get(0).unwrap().id;
+    assert_eq!(state.selected, Some(first));
+    assert!(sent(&out, UiCommand::OpenMessage(first)));
+    assert_eq!(reader_patch(&out).map(|r| r.id), Some(first));
+}
+
+#[test]
+fn opening_a_message_marks_it_read_and_prefetches_the_next() {
+    let (_, mut state, _) = inbox_state();
+    let unread = (0..state.list.len())
+        .map(|i| state.list.get(i).unwrap().clone())
+        .find(|envelope| !envelope.seen && Some(envelope.id) != state.selected)
+        .expect("fixture has another unread message");
+    let index = state.list.position(unread.id).unwrap();
+    let out = state
+        .apply_intent(Intent::OpenMessage { id: unread.id }, &base())
+        .unwrap();
+    assert!(sent(
+        &out,
+        UiCommand::SetFlag {
+            id: unread.id,
+            seen: Some(true),
+            flagged: None,
+        }
+    ));
+    assert!(state.list.find(unread.id).unwrap().seen);
+    let expected_next = state
+        .list
+        .get(index + 1)
+        .or_else(|| state.list.get(index - 1))
+        .unwrap()
+        .id;
+    assert!(sent(&out, UiCommand::PrefetchMessage(expected_next)));
+}
+
+#[test]
+fn appended_envelopes_merge_in_date_order() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let first_inbox = inbox_of(&fixture, 0).id;
+    let second_inbox = inbox_of(&fixture, 1).id;
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: folder_list(&fixture, first_inbox),
+            kind: EnvelopeListKind::UnifiedInbox,
+        },
+        &base(),
+    );
+    let mut second = folder_list(&fixture, second_inbox);
+    // The engine resends the folder's whole list; send it twice to check
+    // rows are swapped, not added again.
+    for _ in 0..2 {
+        state.apply_event(
+            SyncEvent::EnvelopesAppended {
+                folder: second_inbox,
+                envelopes: second.clone(),
+            },
+            &base(),
+        );
+    }
+    let expected = folder_list(&fixture, first_inbox).len() + second.len();
+    assert_eq!(state.list.len(), expected);
+    let dates: Vec<_> = (0..state.list.len())
+        .map(|i| state.list.get(i).unwrap().date)
+        .collect();
+    assert!(
+        dates.windows(2).all(|pair| pair[0] >= pair[1]),
+        "newest first"
+    );
+
+    // A newer message arriving in that inbox lands at the top.
+    let mut newest = second[0].clone();
+    newest.id = MessageId(9_999);
+    newest.date = base() + chrono::Duration::minutes(5);
+    second.push(newest);
+    state.apply_event(
+        SyncEvent::EnvelopesAppended {
+            folder: second_inbox,
+            envelopes: second,
+        },
+        &base(),
+    );
+    assert_eq!(state.list.get(0).unwrap().id, MessageId(9_999));
+}
+
+#[test]
+fn appended_envelopes_of_a_non_inbox_folder_stay_out_of_everything() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let sent = fixture.folders[0]
+        .1
+        .iter()
+        .find(|f| f.special == SpecialUse::Sent)
+        .unwrap()
+        .id;
+    let out = state.apply_event(
+        SyncEvent::EnvelopesAppended {
+            folder: sent,
+            envelopes: folder_list(&fixture, sent),
+        },
+        &base(),
+    );
+    assert!(out.patches.is_empty());
+    assert_eq!(state.list.len(), 0);
+}
+
+#[test]
+fn updated_envelope_patches_row_in_place() {
+    let (_, mut state, _) = inbox_state();
+    let target = state.list.get(2).unwrap().clone();
+    let version = state.list.version();
+    let mut changed = target.clone();
+    changed.flagged = !target.flagged;
+    let out = state.apply_event(SyncEvent::EnvelopeUpdated(changed), &base());
+    assert_eq!(
+        state.list.position(target.id),
+        Some(2),
+        "row keeps its place"
+    );
+    assert_eq!(state.list.get(2).unwrap().flagged, !target.flagged);
+    assert!(state.list.version() > version);
+    assert!(
+        out.patches
+            .iter()
+            .any(|p| matches!(p, PatchKind::ListChanged { .. }))
+    );
+}
+
+#[test]
+fn removed_envelope_moves_selection_to_neighbour() {
+    let (_, mut state, _) = inbox_state();
+    let middle = state.list.get(1).unwrap().id;
+    let below = state.list.get(2).unwrap().id;
+    state
+        .apply_intent(Intent::OpenMessage { id: middle }, &base())
+        .unwrap();
+    let out = state.apply_event(SyncEvent::EnvelopeRemoved { id: middle }, &base());
+    assert_eq!(state.selected, Some(below));
+    assert!(sent(&out, UiCommand::OpenMessage(below)));
+
+    // At the bottom, the row above takes over.
+    let last = state.list.get(state.list.len() - 1).unwrap().id;
+    let above = state.list.get(state.list.len() - 2).unwrap().id;
+    state
+        .apply_intent(Intent::OpenMessage { id: last }, &base())
+        .unwrap();
+    state.apply_event(SyncEvent::EnvelopeRemoved { id: last }, &base());
+    assert_eq!(state.selected, Some(above));
+}
+
+#[test]
+fn unread_counts_update_folder_badges() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let account = fixture.accounts[0].id;
+    let out = state.apply_event(
+        SyncEvent::UnreadCounts {
+            account,
+            inbox: 4,
+            total: 9,
+        },
+        &base(),
+    );
+    let Some(PatchKind::Unread { unread }) = out.patches.first() else {
+        panic!("expected an unread patch, got {:?}", out.patches);
+    };
+    assert_eq!(unread.len(), 1);
+    assert_eq!(
+        (unread[0].account, unread[0].inbox, unread[0].total),
+        (account, 4, 9)
+    );
+    // Folder rows take their badge from the folder list the engine sends.
+    let mut folders = fixture.folders[0].1.clone();
+    folders.iter_mut().for_each(|f| f.unread = 7);
+    let out = state.apply_event(SyncEvent::FoldersUpdated { account, folders }, &base());
+    let Some(PatchKind::FolderTree { tree }) = out.patches.first() else {
+        panic!("expected a folder tree patch");
+    };
+    assert!(tree.nodes.iter().all(|node| node.unread == 7));
+}
+
+#[test]
+fn body_for_closed_message_is_ignored() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let other = state.list.get(3).unwrap().id;
+    assert_ne!(open, other);
+    let out = state.apply_event(body_ready(other, "<p>prefetched</p>"), &base());
+    assert!(out.patches.is_empty() && out.effects.is_empty());
+    assert!(state.reader.as_ref().unwrap().body.is_none());
+}
+
+#[test]
+fn body_for_open_message_stores_document_and_shows_its_address() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let out = state.apply_event(body_ready(open, "<p>Hello</p>"), &base());
+    let reader = reader_patch(&out).expect("reader patch");
+    let url = reader.doc_url.as_deref().expect("document address");
+    assert!(url.starts_with(&format!("alcedo-mail://localhost/msg/{}?k=", open.0)));
+    let Some(Effect::StoreDocument { key, document }) = out.effects.first() else {
+        panic!("expected the document to be stored");
+    };
+    assert!(url.ends_with(key.as_str()));
+    assert!(document.html.contains("Hello"));
+}
+
+#[test]
+fn load_remote_images_reprepares_without_engine_reply() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let newsletter = &rich_standard_mails()[0].body.html;
+    let first = state.apply_event(body_ready(open, newsletter), &base());
+    let blocked = reader_patch(&first).unwrap().clone();
+    assert!(blocked.has_blocked_remote_images);
+    assert!(
+        !stored_documents(&first)[0]
+            .html
+            .contains(NEWSLETTER_IMAGE_URL)
+    );
+
+    let out = state
+        .apply_intent(Intent::LoadRemoteImages { id: open }, &base())
+        .unwrap();
+    assert!(sent_exactly(&out, vec![UiCommand::LoadRemoteImages(open)]));
+    let allowed = reader_patch(&out).expect("new reader patch without engine reply");
+    assert!(!allowed.has_blocked_remote_images);
+    assert_ne!(allowed.doc_url, blocked.doc_url, "frame must reload");
+    let documents = stored_documents(&out);
+    assert!(documents[0].allows_remote_images);
+    assert!(documents[0].html.contains(NEWSLETTER_IMAGE_URL));
+}
+
+#[test]
+fn sender_allowed_elsewhere_reloads_the_open_document() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let sender = state.list.find(open).unwrap().from[0].email.to_uppercase();
+    let newsletter = &rich_standard_mails()[0].body.html;
+    state.apply_event(body_ready(open, newsletter), &base());
+    let out = state.apply_event(
+        SyncEvent::RemoteImageSendersChanged {
+            emails: vec![sender],
+        },
+        &base(),
+    );
+    assert!(!reader_patch(&out).unwrap().has_blocked_remote_images);
+    // The same list again changes nothing.
+    let sender = state.list.find(open).unwrap().from[0].email.clone();
+    let again = state.apply_event(
+        SyncEvent::RemoteImageSendersChanged {
+            emails: vec![sender],
+        },
+        &base(),
+    );
+    assert!(again.effects.is_empty());
+}
+
+#[test]
+fn always_load_from_asks_the_engine_and_shows_images_at_once() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let sender = state.list.find(open).unwrap().from[0].email.clone();
+    state.apply_event(
+        body_ready(open, &rich_standard_mails()[0].body.html),
+        &base(),
+    );
+    let out = state
+        .apply_intent(
+            Intent::AlwaysLoadFrom {
+                emails: vec![format!("  {sender} ")],
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetSenderRemoteImages {
+            emails: vec![sender.to_ascii_lowercase()],
+            allow: true,
+        }]
+    ));
+    assert!(!reader_patch(&out).unwrap().has_blocked_remote_images);
+    assert_eq!(
+        state
+            .apply_intent(
+                Intent::AlwaysLoadFrom {
+                    emails: vec![" ".into()]
+                },
+                &base()
+            )
+            .unwrap_err(),
+        IntentError::NoSenderAddress
+    );
+}
+
+#[test]
+fn attachments_in_body_show_as_chips_and_mark_the_row() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    state.list.edit(open, |e| e.has_attachments = false);
+    let mut event = body_ready(open, "<p>files</p>");
+    if let SyncEvent::BodyReady { attachments, .. } = &mut event {
+        attachments.push(BodyAttachment {
+            filename: "contract.pdf".into(),
+            mime: "application/pdf".into(),
+            sha256: "ab".into(),
+            size: 48_213,
+        });
+    }
+    let out = state.apply_event(event, &base());
+    let reader = reader_patch(&out).unwrap();
+    assert_eq!(reader.attachments[0].name, "contract.pdf");
+    assert_eq!(reader.attachments[0].size_label, "48.2\u{a0}kB");
+    assert!(state.list.find(open).unwrap().has_attachments);
+}
+
+#[test]
+fn theme_change_remakes_the_document_and_rejects_bad_colours() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    state.apply_event(body_ready(open, "<p>x</p>"), &base());
+    let dark = ThemePaintDto {
+        dark: true,
+        canvas: "#1E1E1E".into(),
+        text: "#ffffff".into(),
+        link: "#78aeed".into(),
+    };
+    let out = state
+        .apply_intent(
+            Intent::SetTheme {
+                paint: dark.clone(),
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(
+        stored_documents(&out)[0]
+            .html
+            .contains("color-scheme: dark")
+    );
+    let bad = ThemePaintDto {
+        canvas: "red;} body{background:url(https://x)".into(),
+        ..dark
+    };
+    assert_eq!(
+        state
+            .apply_intent(Intent::SetTheme { paint: bad }, &base())
+            .unwrap_err(),
+        IntentError::InvalidColour { field: "canvas" }
+    );
+}
+
+#[test]
+fn open_link_lets_only_web_and_mail_links_out() {
+    let (_, mut state, _) = inbox_state();
+    let open = |state: &mut AppState, url: &str| {
+        state.apply_intent(Intent::OpenLink { url: url.into() }, &base())
+    };
+    let out = open(&mut state, "https://example.com/a?b=c").unwrap();
+    assert!(
+        matches!(&out.effects[..], [Effect::OpenExternal { url }] if url == "https://example.com/a?b=c")
+    );
+    let out = open(&mut state, "mailto:ada@example.com").unwrap();
+    assert!(matches!(&out.effects[..], [Effect::ComposeMailto { .. }]));
+    for refused in [
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "alcedo-mail://localhost/msg/1",
+    ] {
+        assert!(matches!(
+            open(&mut state, refused),
+            Err(IntentError::LinkSchemeRefused { .. })
+        ));
+    }
+    assert_eq!(
+        open(&mut state, "not a url").unwrap_err(),
+        IntentError::InvalidLink
+    );
+}
+
+#[test]
+fn select_view_asks_for_the_list_and_remembers_it() {
+    let (fixture, mut state, _) = inbox_state();
+    let out = state
+        .apply_intent(
+            Intent::SelectView {
+                view: ViewKey::Everything,
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(matches!(
+        out.commands[..],
+        [UiCommand::SelectUnifiedInbox {
+            mode: MessageListMode::Flat
+        }]
+    ));
+    assert_eq!(state.list.len(), 0);
+    assert!(state.reader.is_none());
+    assert!(out.effects.iter().any(|e| matches!(
+        e,
+        Effect::SaveSettings { settings } if settings.last_folder == Some(ViewKey::Everything)
+    )));
+    let _ = fixture;
+    assert_eq!(
+        state
+            .apply_intent(
+                Intent::SelectView {
+                    view: ViewKey::Folder {
+                        id: FolderId(424_242)
+                    }
+                },
+                &base()
+            )
+            .unwrap_err(),
+        IntentError::UnknownFolder
+    );
+}
+
+#[test]
+fn arrow_keys_open_the_next_and_previous_rows() {
+    let (_, mut state, _) = inbox_state();
+    assert_eq!(state.selected_index(), Some(0));
+    state
+        .apply_intent(Intent::OpenAdjacent { step: 1 }, &base())
+        .unwrap();
+    assert_eq!(state.selected_index(), Some(1));
+    state
+        .apply_intent(Intent::OpenAdjacent { step: -1 }, &base())
+        .unwrap();
+    assert_eq!(state.selected_index(), Some(0));
+    // Already at the top: nothing to do.
+    let out = state
+        .apply_intent(Intent::OpenAdjacent { step: -1 }, &base())
+        .unwrap();
+    assert!(out.commands.is_empty());
+}
+
+#[test]
+fn account_removed_leaves_its_folder() {
+    let (fixture, mut state, _) = inbox_state();
+    let out = state.apply_event(SyncEvent::AccountRemoved(fixture.accounts[0].id), &base());
+    assert_eq!(state.view, ViewKey::Everything);
+    assert!(
+        out.commands
+            .iter()
+            .any(|c| matches!(c, UiCommand::SelectUnifiedInbox { .. }))
+    );
+    assert!(
+        out.patches
+            .iter()
+            .any(|p| matches!(p, PatchKind::FolderTreeRemoved { .. }))
+    );
+}
+
+#[test]
+fn collapsing_a_folder_hides_its_children_and_is_saved() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let (account, folders) = &fixture.folders[0];
+    let parent = folders
+        .iter()
+        .find(|f| {
+            folders.iter().any(|c| {
+                c.imap_name
+                    .starts_with(&format!("{}{}", f.imap_name, f.delimiter))
+            })
+        })
+        .expect("fixture has a nested folder");
+    let visible_before = state.folder_tree_dto(*account).nodes.len();
+    let out = state
+        .apply_intent(
+            Intent::ToggleFolder {
+                account: *account,
+                path: parent.imap_name.clone(),
+            },
+            &base(),
+        )
+        .unwrap();
+    let Some(PatchKind::FolderTree { tree }) = out.patches.first() else {
+        panic!("expected a folder tree patch");
+    };
+    assert!(tree.nodes.len() < visible_before);
+    assert!(
+        out.effects
+            .iter()
+            .any(|e| matches!(e, Effect::SaveSettings { .. }))
+    );
+}
+
+#[test]
+fn sign_in_notice_shows_until_the_account_syncs_again() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let account = fixture.accounts[0].id;
+    let out = state.apply_event(
+        SyncEvent::AuthRequired {
+            account,
+            message: "Sign in again".into(),
+        },
+        &base(),
+    );
+    assert!(
+        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }] if notices.len() == 1)
+    );
+    let out = state.apply_event(
+        SyncEvent::Status {
+            account,
+            text: "IDLE".into(),
+        },
+        &base(),
+    );
+    assert!(
+        out.patches
+            .iter()
+            .any(|p| matches!(p, PatchKind::AuthRequired { notices } if notices.is_empty()))
+    );
+    assert_eq!(
+        state.status_dto().last_sync_utc_ms,
+        Some(base().timestamp_millis())
+    );
+}
+
+#[test]
+fn window_beyond_end_is_clamped() {
+    let (_, state, inbox) = inbox_state();
+    let total = state.list.len() as u32;
+    let view = ViewKey::Folder { id: inbox };
+    let tail = state.list_window(view, total - 2, 50, &base());
+    assert_eq!(tail.rows.len(), 2);
+    let past = state.list_window(view, total + 10, 50, &base());
+    assert!(past.rows.is_empty());
+    assert_eq!(past.total, total);
+    let stale = state.list_window(ViewKey::Everything, 0, 50, &base());
+    assert!(stale.rows.is_empty(), "rows only for the view on screen");
+    assert_eq!(stale.view, view);
+}
+
+#[test]
+fn list_window_of_200_rows_is_fast_on_a_50000_message_folder() {
+    let fixture = MockFixture::large(50_000, base());
+    let inbox = inbox_of(&fixture, 0).id;
+    let mut state = state_with(&fixture, ViewKey::Folder { id: inbox });
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: fixture.envelopes.clone(),
+            kind: EnvelopeListKind::Folder(inbox),
+        },
+        &base(),
+    );
+    let view = ViewKey::Folder { id: inbox };
+    let started = Instant::now();
+    let window = state.list_window(view, 25_000, 200, &base());
+    let took = started.elapsed();
+    assert_eq!(window.rows.len(), 200);
+    // The plan's budget is 5 ms in release builds; debug builds get slack.
+    let budget_ms = if cfg!(debug_assertions) { 50 } else { 5 };
+    assert!(took.as_millis() < budget_ms, "took {took:?}");
+}

@@ -246,14 +246,6 @@ fn set_flags_reports_each_message_then_one_count_per_account() {
 }
 
 #[test]
-fn ignored_command_name_stops_at_the_first_non_word_character() {
-    use std::fmt::Write as _;
-    let mut name = super::VariantName::default();
-    let _ = write!(name, "Login {{ password: \"secret\" }}");
-    assert_eq!(name.0, "Login");
-}
-
-#[test]
 fn load_remote_images_sends_nothing_but_later_opens_allow_them() {
     let mut state = engine();
     let id = state.fixture.envelopes[0].id;

@@ -1,0 +1,240 @@
+//! How engine events change the screen. Phase 1 claims the account, folder,
+//! list, body, remote-image, status, error and sign-in events; every other
+//! event is logged by name and dropped.
+
+use alcedo_core::{AccountId, CidInline, MessageId, SyncEvent, normalize_sender_email};
+use chrono::{DateTime, TimeZone};
+
+use super::list::list_kind_matches_view;
+use super::reader::LoadedBody;
+use super::{AppState, Effect, Outcome};
+use crate::contract::{PatchKind, ViewKey};
+use crate::mail_document::MailBody;
+use crate::variant_name::variant_name;
+
+/// Raw status the sync worker sends when an account is up to date.
+const IDLE_STATUS: &str = "IDLE";
+
+pub(super) fn apply<Tz: TimeZone>(
+    state: &mut AppState,
+    event: SyncEvent,
+    now: &DateTime<Tz>,
+) -> Outcome {
+    let mut out = Outcome::default();
+    match event {
+        SyncEvent::AccountAdded(account) | SyncEvent::AccountUpdated(account) => {
+            match state.accounts.iter_mut().find(|a| a.id == account.id) {
+                Some(slot) => *slot = account,
+                None => state.accounts.push(account),
+            }
+            out.patch(PatchKind::Accounts {
+                accounts: state.account_dtos(),
+            });
+        }
+        SyncEvent::AccountRemoved(account) => remove_account(state, account, now, &mut out),
+        SyncEvent::FoldersUpdated { account, folders } => {
+            state.folders.insert(account, folders);
+            out.patch(PatchKind::FolderTree {
+                tree: state.folder_tree_dto(account),
+            });
+            out.patch(PatchKind::Status {
+                status: state.status_dto(),
+            });
+        }
+        SyncEvent::EnvelopesReplaced { envelopes, kind } => {
+            if !list_kind_matches_view(state.view, kind) {
+                return out;
+            }
+            state.list.replace(envelopes);
+            state.settle_list(now, &mut out);
+        }
+        SyncEvent::EnvelopesAppended { folder, envelopes } => {
+            // The engine sends the folder's whole list again, not only new mail.
+            match state.view {
+                ViewKey::Everything if state.is_inbox(folder) => {
+                    state.list.merge_folder(folder, envelopes);
+                }
+                ViewKey::Folder { id } if id == folder => state.list.replace(envelopes),
+                _ => return out,
+            }
+            state.settle_list(now, &mut out);
+        }
+        SyncEvent::EnvelopeUpdated(envelope) => {
+            let id = envelope.id;
+            if !state.list.update(envelope) {
+                return out;
+            }
+            out.patch(PatchKind::ListChanged {
+                list: state.list_meta(),
+            });
+            out.patch(PatchKind::Status {
+                status: state.status_dto(),
+            });
+            if state.reader.as_ref().is_some_and(|r| r.id == id) {
+                out.patch(PatchKind::Reader {
+                    reader: state.reader_dto(now),
+                });
+            }
+        }
+        SyncEvent::EnvelopeRemoved { id } => {
+            let next = (state.selected == Some(id))
+                .then(|| state.list.neighbour_of(id))
+                .flatten();
+            if !state.list.remove(id) {
+                return out;
+            }
+            if state.selected == Some(id) {
+                state.selected = None;
+                state.reader = None;
+                match next {
+                    Some(next) => state.open_message(next, now, &mut out),
+                    None => out.patch(PatchKind::Reader { reader: None }),
+                }
+            }
+            state.settle_list(now, &mut out);
+        }
+        SyncEvent::UnreadCounts {
+            account,
+            inbox,
+            total,
+        } => {
+            state.unread.insert(account, (inbox, total));
+            out.patch(PatchKind::Unread {
+                unread: state.unread_dtos(),
+            });
+        }
+        SyncEvent::BodyReady {
+            id,
+            html,
+            text,
+            cids,
+            attachments,
+            allow_remote_images,
+            list_unsubscribe,
+            attachments_pending,
+            ..
+        } => {
+            let Some(reader) = state.reader.as_mut().filter(|reader| reader.id == id) else {
+                // A prefetched body, or the user moved on.
+                return out;
+            };
+            let mail = MailBody::new(html, text, &cid_pairs(&cids));
+            reader.body = Some(LoadedBody {
+                has_remote_images: mail.has_remote_images(),
+                mail,
+                attachments_pending: attachments_pending && attachments.is_empty(),
+                attachments,
+                unsubscribe_available: list_unsubscribe.is_some_and(|list| list.has_action()),
+                engine_allows_remote: allow_remote_images,
+                document: None,
+            });
+            if !cids.is_empty() {
+                out.effects.push(Effect::StoreInlineImages { images: cids });
+            }
+            if mark_listed_attachments(state, id) {
+                out.patch(PatchKind::ListChanged {
+                    list: state.list_meta(),
+                });
+            }
+            state.refresh_document(now, &mut out);
+        }
+        SyncEvent::RemoteImageSendersChanged { emails } => {
+            state.remote_senders = emails
+                .iter()
+                .filter_map(|email| normalize_sender_email(email))
+                .collect();
+            state.refresh_document(now, &mut out);
+        }
+        SyncEvent::Status { account, text } => {
+            if text.trim().eq_ignore_ascii_case(IDLE_STATUS) {
+                state.last_sync = Some(now.to_utc());
+                if state.auth_required.remove(&account).is_some() {
+                    out.patch(PatchKind::AuthRequired {
+                        notices: state.auth_dtos(),
+                    });
+                }
+            }
+            state.sync_status = Some(text);
+            out.patch(PatchKind::Status {
+                status: state.status_dto(),
+            });
+        }
+        SyncEvent::Error { message, .. } => {
+            out.patch(PatchKind::Error { message });
+        }
+        SyncEvent::AuthRequired { account, message } => {
+            state.auth_required.insert(account, message);
+            out.patch(PatchKind::AuthRequired {
+                notices: state.auth_dtos(),
+            });
+        }
+        other => {
+            tracing::debug!(
+                event = variant_name(&other),
+                "desktop: event not handled yet"
+            );
+        }
+    }
+    out
+}
+
+fn cid_pairs(cids: &[CidInline]) -> Vec<(Option<String>, String)> {
+    cids.iter()
+        .map(|inline| (inline.cid.clone(), inline.sha256.clone()))
+        .collect()
+}
+
+/// The body showed attachments the list row did not know about (GNOME's
+/// `set_listed_has_attachments`). Returns true when the row changed.
+fn mark_listed_attachments(state: &mut AppState, id: MessageId) -> bool {
+    let has_files = state
+        .reader
+        .as_ref()
+        .and_then(|reader| reader.body.as_ref())
+        .is_some_and(|body| !body.attachments.is_empty() || body.attachments_pending);
+    let row_knows = state.list.find(id).is_some_and(|e| e.has_attachments);
+    has_files
+        && !row_knows
+        && state
+            .list
+            .edit(id, |envelope| envelope.has_attachments = true)
+}
+
+fn remove_account<Tz: TimeZone>(
+    state: &mut AppState,
+    account: AccountId,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    let folder_ids: Vec<_> = state
+        .folders
+        .remove(&account)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|folder| folder.id)
+        .collect();
+    state.accounts.retain(|a| a.id != account);
+    state.unread.remove(&account);
+    let had_notice = state.auth_required.remove(&account).is_some();
+    out.patch(PatchKind::Accounts {
+        accounts: state.account_dtos(),
+    });
+    out.patch(PatchKind::FolderTreeRemoved { account });
+    out.patch(PatchKind::Unread {
+        unread: state.unread_dtos(),
+    });
+    if had_notice {
+        out.patch(PatchKind::AuthRequired {
+            notices: state.auth_dtos(),
+        });
+    }
+    match state.view {
+        ViewKey::Folder { id } if folder_ids.contains(&id) => {
+            super::intents::switch_view(state, ViewKey::Everything, out);
+        }
+        _ => {
+            state.list.retain(|envelope| envelope.account_id != account);
+            state.settle_list(now, out);
+        }
+    }
+}

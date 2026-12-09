@@ -1,0 +1,342 @@
+//! The screen's state, in Rust: what the front end shows and how engine
+//! events and user actions change it.
+//!
+//! [`AppState`] is pure. It takes a [`SyncEvent`] or an [`Intent`] (plus the
+//! time, where it matters) and returns an [`Outcome`]: patches for the front
+//! end, commands for the engine and [`Effect`]s for its owner to carry out
+//! (store a document, open a link, save settings). It does no I/O and reads no
+//! clock, so every rule is tested without a runtime. Its owner (the desktop
+//! bridge) keeps it in one task and is the only one to touch it.
+//!
+//! Extension point: each phase adds `Intent` and `PatchKind` variants and the
+//! `SyncEvent` variants it claims; everything else is logged and dropped.
+
+mod events;
+mod intents;
+mod list;
+mod reader;
+mod view_model;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::{HashMap, HashSet};
+
+use alcedo_core::{
+    Account, AccountId, CidInline, Envelope, Folder, FolderId, MessageId, MessageListMode,
+    SpecialUse, SyncEvent, UiCommand, should_load_remote_images,
+};
+use chrono::{DateTime, TimeZone, Utc};
+
+use crate::contract::{Intent, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
+use crate::mail_document::{DocumentLook, PreparedDocument};
+use crate::reader_body::CanvasPaint;
+use list::ViewList;
+use reader::{LoadedBody, OpenReader};
+
+/// Most rows one `list_window` call returns.
+pub const MAX_WINDOW_ROWS: usize = 500;
+
+/// Reader text size; the GNOME app's `reader-font-size` default.
+const DEFAULT_FONT_PX: i32 = 14;
+
+/// Facts about the host the state needs but cannot work out itself.
+#[derive(Clone, Debug)]
+pub struct AppConfig {
+    /// Origin the mail documents are served from, without a trailing slash
+    /// (`alcedo-mail://localhost`, or `http://alcedo-mail.localhost` on Windows).
+    pub mail_origin: String,
+}
+
+/// Something the state's owner must do; the state itself does no I/O.
+#[derive(Clone, Debug)]
+pub enum Effect {
+    /// Keep this document so the protocol handler can serve it under `key`.
+    StoreDocument {
+        key: String,
+        document: PreparedDocument,
+    },
+    /// Keep these inline images so `/cid/<sha256>` can serve them.
+    StoreInlineImages { images: Vec<CidInline> },
+    /// Open an `http` or `https` link in the system browser.
+    OpenExternal { url: String },
+    /// A `mailto:` link was clicked (the composer arrives in a later phase).
+    ComposeMailto { url: String },
+    /// Write the settings file.
+    SaveSettings { settings: SettingsDto },
+}
+
+/// What one event or intent caused, in the order it should happen.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub commands: Vec<UiCommand>,
+    pub patches: Vec<PatchKind>,
+    pub effects: Vec<Effect>,
+}
+
+impl Outcome {
+    fn patch(&mut self, patch: PatchKind) {
+        self.patches.push(patch);
+    }
+}
+
+/// Why an intent was refused. The front end only sends what it was shown, so
+/// these mean a stale screen or a bug, not a user mistake.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum IntentError {
+    #[error("no such folder")]
+    UnknownFolder,
+    #[error("no such account")]
+    UnknownAccount,
+    #[error("message is not in the list on screen")]
+    UnknownMessage,
+    #[error("links with scheme {scheme:?} are not opened")]
+    LinkSchemeRefused { scheme: String },
+    #[error("not a valid link")]
+    InvalidLink,
+    #[error("theme colour {field} is not #rrggbb")]
+    InvalidColour { field: &'static str },
+    #[error("no sender address given")]
+    NoSenderAddress,
+}
+
+pub struct AppState {
+    config: AppConfig,
+    settings: SettingsDto,
+    /// In the order the engine announced them.
+    accounts: Vec<Account>,
+    folders: HashMap<AccountId, Vec<Folder>>,
+    /// `(inbox, total)` unread per account, from the engine.
+    unread: HashMap<AccountId, (u32, u32)>,
+    view: ViewKey,
+    list: ViewList,
+    selected: Option<MessageId>,
+    reader: Option<OpenReader>,
+    /// Senders whose remote images always load (normalised lower case).
+    remote_senders: HashSet<String>,
+    /// Messages whose remote images the user loaded this session.
+    remote_allowed: HashSet<MessageId>,
+    paint: CanvasPaint,
+    sync_status: Option<String>,
+    last_sync: Option<DateTime<Utc>>,
+    auth_required: HashMap<AccountId, String>,
+}
+
+impl AppState {
+    pub fn new(config: AppConfig, settings: SettingsDto) -> Self {
+        Self {
+            view: settings.last_folder.unwrap_or(ViewKey::Everything),
+            config,
+            settings,
+            accounts: Vec::new(),
+            folders: HashMap::new(),
+            unread: HashMap::new(),
+            list: ViewList::default(),
+            selected: None,
+            reader: None,
+            remote_senders: HashSet::new(),
+            remote_allowed: HashSet::new(),
+            paint: CanvasPaint {
+                scheme: "light",
+                canvas: "#ffffff".into(),
+                text: "#1e1e1e".into(),
+                link: "#1c71d8".into(),
+            },
+            sync_status: None,
+            last_sync: None,
+            auth_required: HashMap::new(),
+        }
+    }
+
+    pub fn settings(&self) -> &SettingsDto {
+        &self.settings
+    }
+
+    /// Ask the engine for the list of the view restored from settings. Folder
+    /// ids are not checked here: folders may not have arrived yet.
+    pub fn start(&mut self) -> Outcome {
+        let mut out = Outcome::default();
+        out.commands.push(self.select_command(self.view));
+        out
+    }
+
+    pub fn snapshot<Tz: TimeZone>(&self, seq: u64, now: &DateTime<Tz>) -> Snapshot {
+        Snapshot {
+            seq,
+            accounts: self.account_dtos(),
+            folder_trees: self.folder_tree_dtos(),
+            unread: self.unread_dtos(),
+            view: self.view,
+            list: self.list_meta(),
+            reader: self.reader_dto(now),
+            status: self.status_dto(),
+            auth_required: self.auth_dtos(),
+            settings: self.settings.clone(),
+        }
+    }
+
+    /// Rows `start..start + len` of `view` (at most [`MAX_WINDOW_ROWS`]). A
+    /// window for a view no longer on screen comes back empty, with the
+    /// current view, so the front end can tell it is stale.
+    pub fn list_window<Tz: TimeZone>(
+        &self,
+        view: ViewKey,
+        start: u32,
+        len: u32,
+        now: &DateTime<Tz>,
+    ) -> ListWindow {
+        let rows = if view == self.view {
+            self.list
+                .window(start as usize, (len as usize).min(MAX_WINDOW_ROWS))
+                .iter()
+                .map(|envelope| self.row_dto(envelope, now))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        ListWindow {
+            view: self.view,
+            version: self.list.version(),
+            total: self.list.len() as u32,
+            start,
+            rows,
+        }
+    }
+
+    pub fn apply_event<Tz: TimeZone>(&mut self, event: SyncEvent, now: &DateTime<Tz>) -> Outcome {
+        events::apply(self, event, now)
+    }
+
+    pub fn apply_intent<Tz: TimeZone>(
+        &mut self,
+        intent: Intent,
+        now: &DateTime<Tz>,
+    ) -> Result<Outcome, IntentError> {
+        intents::apply(self, intent, now)
+    }
+
+    fn select_command(&self, view: ViewKey) -> UiCommand {
+        match view {
+            ViewKey::Everything => UiCommand::SelectUnifiedInbox {
+                mode: MessageListMode::Flat,
+            },
+            ViewKey::Folder { id } => UiCommand::SelectFolder {
+                folder: id,
+                mode: MessageListMode::Flat,
+                sync: true,
+            },
+        }
+    }
+
+    fn folder(&self, id: FolderId) -> Option<&Folder> {
+        self.folders
+            .values()
+            .flatten()
+            .find(|folder| folder.id == id)
+    }
+
+    fn is_inbox(&self, id: FolderId) -> bool {
+        self.folder(id)
+            .is_some_and(|folder| folder.special == SpecialUse::Inbox)
+    }
+
+    fn look(&self) -> DocumentLook {
+        DocumentLook {
+            paint: self.paint.clone(),
+            density: self.settings.list_density,
+            font_px: DEFAULT_FONT_PX,
+        }
+    }
+
+    fn allows_remote_images(&self, envelope: &Envelope, body: Option<&LoadedBody>) -> bool {
+        should_load_remote_images(
+            self.settings.load_remote_images,
+            self.remote_allowed.contains(&envelope.id)
+                || body.is_some_and(|body| body.engine_allows_remote),
+            &envelope.from,
+            &self.remote_senders,
+        )
+    }
+
+    /// Show `id` in the reader: ask the engine for its body, warm up the next
+    /// row's body, and mark it read (the GNOME app does all three on open).
+    fn open_message<Tz: TimeZone>(&mut self, id: MessageId, now: &DateTime<Tz>, out: &mut Outcome) {
+        let Some(envelope) = self.list.find(id) else {
+            return;
+        };
+        let unseen = !envelope.seen;
+        self.selected = Some(id);
+        self.reader = Some(OpenReader::new(id));
+        out.commands.push(UiCommand::OpenMessage(id));
+        if let Some(next) = self.list.neighbour_of(id) {
+            out.commands.push(UiCommand::PrefetchMessage(next));
+        }
+        if unseen {
+            self.list.edit(id, |envelope| envelope.seen = true);
+            out.commands.push(UiCommand::SetFlag {
+                id,
+                seen: Some(true),
+                flagged: None,
+            });
+        }
+        out.patch(PatchKind::ListChanged {
+            list: self.list_meta(),
+        });
+        out.patch(PatchKind::Reader {
+            reader: self.reader_dto(now),
+        });
+        out.patch(PatchKind::Status {
+            status: self.status_dto(),
+        });
+    }
+
+    /// After the rows changed: drop a selection that left the list, open the
+    /// first row when nothing is open (as GNOME does), and tell the front end.
+    fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
+        if self.selected.is_some_and(|id| self.list.find(id).is_none()) {
+            self.selected = None;
+            self.reader = None;
+            out.patch(PatchKind::Reader { reader: None });
+        }
+        if self.selected.is_none()
+            && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
+        {
+            self.open_message(first, now, out);
+            return;
+        }
+        out.patch(PatchKind::ListChanged {
+            list: self.list_meta(),
+        });
+        out.patch(PatchKind::Status {
+            status: self.status_dto(),
+        });
+    }
+
+    /// Make a new document for the open message if remote images or the look
+    /// changed, and tell the front end its new address.
+    fn refresh_document<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
+        let Some(id) = self.reader.as_ref().map(|reader| reader.id) else {
+            return;
+        };
+        let Some(envelope) = self.list.find(id) else {
+            return;
+        };
+        let body = self.reader.as_ref().and_then(|reader| reader.body.as_ref());
+        let allow_remote = self.allows_remote_images(envelope, body);
+        let look = self.look();
+        let origin = self.config.mail_origin.clone();
+        let Some(reader) = self.reader.as_mut() else {
+            return;
+        };
+        let Some(new) = reader.refresh_document(allow_remote, &look, &origin) else {
+            return;
+        };
+        out.effects.push(Effect::StoreDocument {
+            key: new.key,
+            document: new.document,
+        });
+        out.patch(PatchKind::Reader {
+            reader: self.reader_dto(now),
+        });
+    }
+}

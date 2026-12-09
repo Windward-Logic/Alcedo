@@ -1,0 +1,23 @@
+//! The contract between the app and the web front end: small, screen-shaped
+//! types that are safe to show the webview. Engine types (`UiCommand`,
+//! `SyncEvent`) never cross it.
+//!
+//! With feature `ts`, `ALCEDO_EXPORT_BINDINGS=1 cargo test -p alcedo-app
+//! --features ts export_bindings` writes the TypeScript types to
+//! `desktop/src/bindings/`; without the variable the same test fails when the
+//! files there differ from a fresh export.
+
+mod dto;
+mod messages;
+mod settings;
+
+pub use dto::{
+    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, DateKind, FolderKind,
+    FolderNodeDto, FolderTreeDto, ListMeta, ListWindow, ReaderDto, RowDto, SelectionDto, StatusDto,
+    UnreadDto, ViewKey,
+};
+pub use messages::{Intent, Patch, PatchKind, Snapshot, ThemePaintDto};
+pub use settings::{FolderPaneAccounts, FolderPath, ReadingPane, SettingsDto};
+
+#[cfg(all(test, feature = "ts"))]
+mod bindings;
