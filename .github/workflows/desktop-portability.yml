@@ -2,10 +2,11 @@
 # pass their tests on Windows, macOS and Linux. Phase 0 of the Tauri port.
 name: desktop-portability
 
+# Started by hand until it has passed once on every system; only then add
+# `main` pushes and pull requests, so an untried job never marks a GNOME
+# release push as failed.
 on:
-  pull_request:
-  push:
-    branches: [main, tauri-port]
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
