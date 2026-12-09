@@ -2,7 +2,10 @@
 //!
 //! No GTK, no Tauri. Modules here were moved out of `alcedo-ui` as they were;
 //! `alcedo-ui` re-exports them at their old paths. Rules take time and ids as
-//! parameters. The only module that runs a loop is `mock_engine`.
+//! parameters, with these exceptions: `mock_engine` runs a loop;
+//! `compose_draft_store` runs a writer thread, writes files and reads the clock
+//! once to name the session; `attachments_temp::wipe_opened_attachments` deletes
+//! files; `MockData::new()` reads the clock (`new_at` takes it).
 
 /// gettext domain of the text in this crate, read by the `alcedo_i18n` macros.
 /// It is the app's domain, so moved strings keep their translations.
