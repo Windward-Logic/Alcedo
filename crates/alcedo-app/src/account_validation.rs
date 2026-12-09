@@ -8,7 +8,7 @@ use alcedo_i18n::tr;
 
 /// `message` from core validation, translated for display. Text this table
 /// does not know (for example from another program) is shown as it came.
-pub(crate) fn validation_text(message: &str) -> String {
+pub fn validation_text(message: &str) -> String {
     match message {
         "Email is required" => tr!("Email is required"),
         "Email must contain @" => tr!("Email must contain @"),

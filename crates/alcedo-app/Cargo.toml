@@ -1,0 +1,24 @@
+[package]
+name = "alcedo-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Screen rules and mock engine shared by every Alcedo front end (no GTK, no Tauri)"
+
+[dependencies]
+alcedo-core = { workspace = true }
+alcedo-html = { workspace = true }
+alcedo-i18n = { workspace = true }
+chrono = { workspace = true }
+directories = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tracing = { workspace = true }
+unicode-general-category = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

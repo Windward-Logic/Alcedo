@@ -10,7 +10,7 @@ pub mod sanitize;
 pub mod signature;
 pub mod trackers;
 
-pub use cid::{cid_map_key, rewrite_cids};
+pub use cid::{cid_map_key, rewrite_cid_urls_with_prefix, rewrite_cids};
 pub use compose::{
     OutboundBodies, StyledRun, cid_imgs_for_display, cid_imgs_for_send, convert_compose_format,
     html_to_plain_email, html_to_styled_runs, looks_like_markdown, markdown_to_html,

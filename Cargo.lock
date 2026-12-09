@@ -75,6 +75,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "alcedo-app"
+version = "1.0.25"
+dependencies = [
+ "alcedo-core",
+ "alcedo-html",
+ "alcedo-i18n",
+ "chrono",
+ "directories",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tracing",
+ "unicode-general-category",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "alcedo-core"
 version = "1.0.25"
 dependencies = [
@@ -281,6 +300,7 @@ dependencies = [
 name = "alcedo-ui"
 version = "1.0.25"
 dependencies = [
+ "alcedo-app",
  "alcedo-core",
  "alcedo-html",
  "alcedo-i18n",

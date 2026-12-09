@@ -68,6 +68,7 @@ alcedo-html = { path = "crates/alcedo-html" }
 alcedo-widgets = { path = "crates/alcedo-widgets" }
 alcedo-i18n = { path = "crates/alcedo-i18n" }
 alcedo-ui = { path = "crates/alcedo-ui" }
+alcedo-app = { path = "crates/alcedo-app" }
 alcedo-pgp = { path = "crates/alcedo-pgp" }
 alcedo-pgp-api = { path = "crates/alcedo-pgp-api" }
 alcedo-pgp-shared = { path = "crates/alcedo-pgp-shared" }

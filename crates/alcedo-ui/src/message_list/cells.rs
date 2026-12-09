@@ -1,6 +1,7 @@
 //! Row cell factories (`RelmColumn` impls) and the per-row visual updates they share.
 
 use super::*;
+use alcedo_app::date_label::{DateLabelKind, label_kind};
 use alcedo_i18n::{ntr, tr, trc, trs};
 
 /// Ellipsized labels otherwise report their full text as min width, so
@@ -1318,22 +1319,25 @@ pub(super) fn apply_preview_visibility(root: &impl IsA<gtk::Widget>) {
 
 pub(super) fn format_relative_time(date: DateTime<Utc>) -> String {
     let local = date.with_timezone(&Local);
-    let now = Local::now();
     let time = crate::calendar_clock::format_time_of_day(&local);
-    if local.date_naive() == now.date_naive() {
-        time
-    } else if local.year() == now.year() {
-        let date = crate::local_time::format_date(
-            local.date_naive(),
-            &trc!("strftime pattern: short month, day", "%b %-d"),
-        );
-        format!("{date} · {time}")
-    } else {
-        let date = crate::local_time::format_date(
-            local.date_naive(),
-            &trc!("strftime pattern: short month, day, year", "%b %-d, %Y"),
-        );
-        format!("{date} · {time}")
+    // This list never shows weekday names, so "this week" reads like any
+    // other date from this year.
+    match label_kind(local.date_naive(), Local::now().date_naive()) {
+        DateLabelKind::TimeToday => time,
+        DateLabelKind::WeekdayThisWeek | DateLabelKind::DateThisYear => {
+            let date = crate::local_time::format_date(
+                local.date_naive(),
+                &trc!("strftime pattern: short month, day", "%b %-d"),
+            );
+            format!("{date} · {time}")
+        }
+        DateLabelKind::FullDate => {
+            let date = crate::local_time::format_date(
+                local.date_naive(),
+                &trc!("strftime pattern: short month, day, year", "%b %-d, %Y"),
+            );
+            format!("{date} · {time}")
+        }
     }
 }
 
