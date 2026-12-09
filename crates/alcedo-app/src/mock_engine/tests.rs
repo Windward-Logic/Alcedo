@@ -229,17 +229,18 @@ fn set_flags_reports_each_message_then_one_count_per_account() {
 }
 
 #[test]
-fn load_remote_images_replies_with_body_that_allows_them() {
+fn load_remote_images_sends_nothing_but_later_opens_allow_them() {
     let mut state = engine();
     let id = state.fixture.envelopes[0].id;
-    let events = state.handle(UiCommand::LoadRemoteImages(id));
+    let before = state.handle(UiCommand::OpenMessage(id));
     assert!(matches!(
-        &events[0],
+        &before[0],
         SyncEvent::BodyReady {
-            allow_remote_images: true,
+            allow_remote_images: false,
             ..
         }
     ));
+    assert!(state.handle(UiCommand::LoadRemoteImages(id)).is_empty());
     // The choice sticks for later opens.
     let reopened = state.handle(UiCommand::OpenMessage(id));
     assert!(matches!(

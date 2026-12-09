@@ -104,9 +104,12 @@ impl EngineState {
             }
             UiCommand::SetFlag { id, seen, flagged } => self.set_flags(&[id], seen, flagged),
             UiCommand::SetFlags { ids, seen, flagged } => self.set_flags(&ids, seen, flagged),
+            // Like the real engine: remember the choice and send nothing. The
+            // front end re-prepares the body it already has; a later open
+            // reports `allow_remote_images: true`.
             UiCommand::LoadRemoteImages(id) => {
                 self.images_allowed.insert(id);
-                self.body_ready(id).into_iter().collect()
+                Vec::new()
             }
             UiCommand::SetSenderRemoteImages { emails, allow } => {
                 for email in emails {
