@@ -16,8 +16,10 @@ export function fixtureIpc(): Ipc {
     const html = url === null ? undefined : documents[url];
     return html === undefined ? null : URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   };
+  const readingPane = import.meta.env.VITE_SCREENSHOT_READING_PANE === 'right' ? 'right' : snapshot.settings.reading_pane;
   const shown = {
     ...snapshot,
+    settings: { ...snapshot.settings, reading_pane: readingPane },
     reader: snapshot.reader && { ...snapshot.reader, doc_url: blobUrl(snapshot.reader.doc_url) },
   };
   mockIPC(

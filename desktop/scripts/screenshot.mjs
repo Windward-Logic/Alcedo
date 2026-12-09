@@ -13,7 +13,10 @@ const out = fileURLToPath(new URL('../test-screens/', import.meta.url));
 // Light only: the recorded mail document was prepared with light colours
 // (the real app re-prepares it on SetTheme; see e2e/shot.mjs for dark).
 const colorScheme = 'light';
-const name = '01-main.png';
+// --right: reading pane beside the list (checked by eye only).
+const right = process.argv.includes('--right');
+const name = right ? '01-main-right.png' : '01-main.png';
+if (right) process.env.VITE_SCREENSHOT_READING_PANE = 'right';
 
 process.env.VITE_SCREENSHOT_FIXTURE = '1';
 const server = await createServer({ root, server: { port: 1430, strictPort: true }, logLevel: 'error' });
