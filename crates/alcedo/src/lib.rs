@@ -64,9 +64,18 @@ pub fn run(extensions: Extensions) {
 
     // Mock mode runs on fixture data only: never open (or migrate) the real
     // mail database.
-    if !mock {
-        let store = match StoreHandle::try_open_xdg() {
-            Ok(store) => store,
+    let store = if mock {
+        None
+    } else {
+        match StoreHandle::try_open_xdg() {
+            Ok(store) => Some(store),
+            // A second launch (icon click, mailto: link) must still reach the
+            // running window: GApplication hands it over once the app starts,
+            // and this process then exits without touching the database.
+            Err(alcedo_store::StoreError::AlreadyOpen { .. }) if gnome_instance_is_running() => {
+                tracing::info!("another Alcedo window owns the database; handing over to it");
+                None
+            }
             Err(err) => {
                 tracing::error!(%err, "could not open the mail store");
                 if matches!(err, alcedo_store::StoreError::AlreadyOpen { .. }) {
@@ -77,7 +86,9 @@ pub fn run(extensions: Extensions) {
                 drop(rt);
                 std::process::exit(1);
             }
-        };
+        }
+    };
+    if let Some(store) = store {
         let (sync_event_tx, sync_event_rx) = flume::unbounded::<SyncEvent>();
         let (sync_cmd_tx, sync_cmd_rx) = flume::unbounded::<alcedo_core::UiCommand>();
 
@@ -124,6 +135,29 @@ pub fn run(extensions: Extensions) {
     });
 
     drop(rt);
+}
+
+/// Whether the GNOME app (this app's own application id) already owns its
+/// name on the session bus, so GApplication will forward a second launch to it.
+fn gnome_instance_is_running() -> bool {
+    use relm4::gtk::gio;
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
+        return false;
+    };
+    bus.call_sync(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "NameHasOwner",
+        Some(&("dev.alcedo.Mail",).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        1000,
+        gio::Cancellable::NONE,
+    )
+    .ok()
+    .and_then(|reply| reply.child_value(0).get::<bool>())
+    .unwrap_or(false)
 }
 
 /// Another Alcedo app already holds the mail database.

@@ -6,6 +6,8 @@
 //! lock file is harmless.
 
 use std::fs::{File, OpenOptions, TryLockError};
+
+use alcedo_core::private_fs::{create_new_private_file, create_private_dir_all};
 use std::path::{Path, PathBuf};
 
 use crate::{StoreError, StoreResult};
@@ -28,14 +30,17 @@ impl StoreLock {
     /// handle or process already holds it.
     pub fn acquire(db_path: &Path) -> StoreResult<Self> {
         if let Some(parent) = db_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent)?;
+            // Same private folder the database will live in (0700 on Unix).
+            create_private_dir_all(parent)?;
         }
         let lock_path = lock_path_for(db_path);
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&lock_path)?;
+        let file = match create_new_private_file(&lock_path) {
+            Ok(file) => file,
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                OpenOptions::new().write(true).open(&lock_path)?
+            }
+            Err(err) => return Err(err.into()),
+        };
         match file.try_lock() {
             Ok(()) => Ok(Self { _file: file }),
             Err(TryLockError::WouldBlock) => Err(StoreError::AlreadyOpen {
