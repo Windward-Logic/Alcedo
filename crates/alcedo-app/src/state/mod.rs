@@ -51,8 +51,10 @@ pub struct AppConfig {
 /// Something the state's owner must do; the state itself does no I/O.
 #[derive(Clone, Debug)]
 pub enum Effect {
-    /// Keep this document so the protocol handler can serve it under `key`.
+    /// Keep this document so the protocol handler can serve it under `key`
+    /// (at `/msg/<message>?k=<key>`).
     StoreDocument {
+        message: MessageId,
         key: String,
         document: PreparedDocument,
     },
@@ -150,6 +152,24 @@ impl AppState {
 
     pub fn settings(&self) -> &SettingsDto {
         &self.settings
+    }
+
+    /// Remember the window size for the next start.
+    pub fn remember_window_size(&mut self, width: u32, height: u32) -> Outcome {
+        let mut out = Outcome::default();
+        let resized = SettingsDto {
+            window_width: width,
+            window_height: height,
+            ..self.settings.clone()
+        }
+        .clamped();
+        if resized != self.settings {
+            self.settings = resized;
+            out.effects.push(Effect::SaveSettings {
+                settings: self.settings.clone(),
+            });
+        }
+        out
     }
 
     /// Ask the engine for the list of the view restored from settings. Folder
@@ -332,6 +352,7 @@ impl AppState {
             return;
         };
         out.effects.push(Effect::StoreDocument {
+            message: id,
             key: new.key,
             document: new.document,
         });

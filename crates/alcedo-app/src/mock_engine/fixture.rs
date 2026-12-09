@@ -8,7 +8,7 @@ use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, Messa
 use chrono::{DateTime, Duration, Utc};
 
 use crate::mock::{MockData, mock_accounts, mock_folders, mock_thread_id};
-use crate::mock_rich::{MockBody, MockMail, hostile_mails};
+use crate::mock_rich::{MockBody, MockMail, hostile_mails, hostile_mails_reaching};
 
 /// Accounts, folders, messages and bodies for the mock engine.
 #[derive(Clone, Debug)]
@@ -66,6 +66,16 @@ impl MockFixture {
     /// [`crate::mock_rich::HOSTILE_CASES`]. Kept apart from [`Self::standard`]
     /// so demo screens never show them.
     pub fn hostile(base: DateTime<Utc>) -> Self {
+        Self::from_hostile_mails(base, hostile_mails())
+    }
+
+    /// [`Self::hostile`] with every tracker address on `origin`, so an
+    /// end-to-end test can count the requests that get through (none should).
+    pub fn hostile_reaching(base: DateTime<Utc>, origin: &str) -> Self {
+        Self::from_hostile_mails(base, hostile_mails_reaching(origin))
+    }
+
+    fn from_hostile_mails(base: DateTime<Utc>, mails: Vec<MockMail>) -> Self {
         let accounts: Vec<Account> = mock_accounts().into_iter().take(1).collect();
         let folders_by_account = mock_folders(&accounts);
         let account = &accounts[0];
@@ -76,7 +86,7 @@ impl MockFixture {
         let inbox = inbox_of(&folders);
         let mut envelopes = Vec::new();
         let mut bodies = HashMap::new();
-        for (index, mail) in hostile_mails().into_iter().enumerate() {
+        for (index, mail) in mails.into_iter().enumerate() {
             let id = MessageId(index as i64 + 1);
             envelopes.push(mail.envelope(account, inbox, id, base - mail.age));
             bodies.insert(id, mail.body);

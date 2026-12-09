@@ -367,9 +367,15 @@ fn body_for_open_message_stores_document_and_shows_its_address() {
     let reader = reader_patch(&out).expect("reader patch");
     let url = reader.doc_url.as_deref().expect("document address");
     assert!(url.starts_with(&format!("alcedo-mail://localhost/msg/{}?k=", open.0)));
-    let Some(Effect::StoreDocument { key, document }) = out.effects.first() else {
+    let Some(Effect::StoreDocument {
+        message,
+        key,
+        document,
+    }) = out.effects.first()
+    else {
         panic!("expected the document to be stored");
     };
+    assert_eq!(*message, open);
     assert!(url.ends_with(key.as_str()));
     assert!(document.html.contains("Hello"));
 }
@@ -726,4 +732,15 @@ fn list_window_of_200_rows_is_fast_on_a_50000_message_folder() {
     // The plan's budget is 5 ms in release builds; debug builds get slack.
     let budget_ms = if cfg!(debug_assertions) { 50 } else { 5 };
     assert!(took.as_millis() < budget_ms, "took {took:?}");
+}
+
+#[test]
+fn window_size_is_saved_only_when_it_changes() {
+    let mut state = AppState::new(config(), SettingsDto::default());
+    let out = state.remember_window_size(1600, 900);
+    assert!(matches!(
+        &out.effects[..],
+        [Effect::SaveSettings { settings }] if (settings.window_width, settings.window_height) == (1600, 900)
+    ));
+    assert!(state.remember_window_size(1600, 900).effects.is_empty());
 }

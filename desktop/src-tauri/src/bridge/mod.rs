@@ -1,0 +1,350 @@
+//! The bridge between the mail engine and the webview.
+//!
+//! **Ownership.** One Tokio task owns the [`AppState`], the patch counter
+//! (`seq`), the document and inline-image caches and the pending window size.
+//! Nothing else touches them, so there is no lock: engine events arrive on the
+//! engine's channel, and everything else (commands from the webview, protocol
+//! requests, link clicks, window resizes) arrives as a [`Request`] on one
+//! channel, each with a one-shot reply where an answer is needed. The task
+//! handles one message at a time, in arrival order.
+//!
+//! The task talks to the outside world only through [`Host`] (emit a patch,
+//! open a link, save settings) and the engine command channel, so tests drive
+//! it with a fake host and the mock engine.
+
+mod resources;
+
+#[cfg(test)]
+mod tests;
+
+use alcedo_app::contract::{Intent, ListWindow, Patch, PatchKind, SettingsDto, Snapshot, ViewKey};
+use alcedo_app::state::{AppState, Effect, IntentError, Outcome};
+use alcedo_core::{SyncEvent, UiCommand};
+use chrono::{DateTime, Local};
+use tauri::http::Response;
+use tokio::sync::{mpsc, oneshot};
+
+use crate::engine::EngineLink;
+use crate::protocol;
+pub use resources::ResourceCache;
+
+/// Event name the webview listens on for patches.
+pub const PATCH_EVENT: &str = "alcedo://patch";
+
+/// What the bridge needs from the app around it.
+pub trait Host: Send + 'static {
+    /// Send one numbered patch to the webview.
+    fn emit_patch(&self, patch: &Patch);
+    /// Open an `http`/`https` link in the system browser. The URL is already
+    /// checked by `AppState`.
+    fn open_external(&self, url: &str);
+    /// Write the settings file. Called rarely (a toggle, the window closing).
+    fn save_settings(&self, settings: &SettingsDto);
+}
+
+/// Reads the wall clock; a parameter so tests can fix the time.
+pub type Clock = fn() -> DateTime<Local>;
+
+pub struct BridgeConfig {
+    /// Origins allowed to embed a mail document (`frame-ancestors`).
+    pub frame_ancestors: String,
+    pub clock: Clock,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum BridgeError {
+    #[error("the app is shutting down")]
+    Gone,
+    #[error(transparent)]
+    Intent(#[from] IntentError),
+}
+
+enum Request {
+    AppReady {
+        reply: oneshot::Sender<Snapshot>,
+    },
+    Intent {
+        intent: Intent,
+        reply: oneshot::Sender<Result<(), IntentError>>,
+    },
+    ListWindow {
+        view: ViewKey,
+        start: u32,
+        len: u32,
+        reply: oneshot::Sender<ListWindow>,
+    },
+    Resource {
+        path_and_query: String,
+        reply: oneshot::Sender<Response<Vec<u8>>>,
+    },
+    LinkClicked {
+        url: String,
+    },
+    WindowResized {
+        width: u32,
+        height: u32,
+    },
+    Flush {
+        reply: oneshot::Sender<()>,
+    },
+}
+
+/// A cheap, clonable way to reach the bridge task from any thread.
+#[derive(Clone)]
+pub struct BridgeHandle {
+    requests: mpsc::UnboundedSender<Request>,
+}
+
+impl BridgeHandle {
+    /// The whole screen, numbered with the last patch sent.
+    pub async fn app_ready(&self) -> Result<Snapshot, BridgeError> {
+        self.ask(|reply| Request::AppReady { reply }).await
+    }
+
+    pub async fn intent(&self, intent: Intent) -> Result<(), BridgeError> {
+        Ok(self
+            .ask(|reply| Request::Intent { intent, reply })
+            .await??)
+    }
+
+    pub async fn list_window(
+        &self,
+        view: ViewKey,
+        start: u32,
+        len: u32,
+    ) -> Result<ListWindow, BridgeError> {
+        self.ask(|reply| Request::ListWindow {
+            view,
+            start,
+            len,
+            reply,
+        })
+        .await
+    }
+
+    /// Answer an `alcedo-mail` request.
+    pub async fn resource(&self, path_and_query: String) -> Result<Response<Vec<u8>>, BridgeError> {
+        self.ask(|reply| Request::Resource {
+            path_and_query,
+            reply,
+        })
+        .await
+    }
+
+    /// A link in a mail asked for a new window. Goes through the same checks
+    /// as an `OpenLink` intent.
+    pub fn link_clicked(&self, url: String) {
+        self.tell(Request::LinkClicked { url });
+    }
+
+    /// The window changed size (logical pixels). Saved by [`Self::flush`].
+    pub fn window_resized(&self, width: u32, height: u32) {
+        self.tell(Request::WindowResized { width, height });
+    }
+
+    /// Save anything pending (the window size); returns once written.
+    pub async fn flush(&self) {
+        let _ = self.ask(|reply| Request::Flush { reply }).await;
+    }
+
+    async fn ask<T>(
+        &self,
+        request: impl FnOnce(oneshot::Sender<T>) -> Request,
+    ) -> Result<T, BridgeError> {
+        let (reply, answer) = oneshot::channel();
+        self.requests
+            .send(request(reply))
+            .map_err(|_| BridgeError::Gone)?;
+        answer.await.map_err(|_| BridgeError::Gone)
+    }
+
+    fn tell(&self, request: Request) {
+        if self.requests.send(request).is_err() {
+            tracing::debug!("bridge is gone; request dropped");
+        }
+    }
+}
+
+/// Start the bridge task on `runtime`. It asks the engine for the first list
+/// right away and runs until every [`BridgeHandle`] is dropped.
+pub fn spawn<H: Host>(
+    runtime: &tokio::runtime::Handle,
+    state: AppState,
+    host: H,
+    engine: EngineLink,
+    config: BridgeConfig,
+) -> BridgeHandle {
+    let (requests_tx, requests_rx) = mpsc::unbounded_channel();
+    let bridge = Bridge {
+        state,
+        host,
+        engine_commands: engine.commands,
+        resources: ResourceCache::default(),
+        seq: 0,
+        frame_ancestors: config.frame_ancestors,
+        clock: config.clock,
+        pending_window_size: None,
+    };
+    runtime.spawn(bridge.run(engine.events, requests_rx));
+    BridgeHandle {
+        requests: requests_tx,
+    }
+}
+
+struct Bridge<H> {
+    state: AppState,
+    host: H,
+    engine_commands: flume::Sender<UiCommand>,
+    resources: ResourceCache,
+    /// Number of the last patch sent.
+    seq: u64,
+    frame_ancestors: String,
+    clock: Clock,
+    pending_window_size: Option<(u32, u32)>,
+}
+
+impl<H: Host> Bridge<H> {
+    async fn run(
+        mut self,
+        events: flume::Receiver<SyncEvent>,
+        mut requests: mpsc::UnboundedReceiver<Request>,
+    ) {
+        let start = self.state.start();
+        self.carry_out(start);
+        let mut engine_running = true;
+        loop {
+            tokio::select! {
+                event = events.recv_async(), if engine_running => match event {
+                    Ok(event) => self.on_event(event),
+                    Err(_) => {
+                        tracing::warn!("mail engine stopped; the screen no longer updates");
+                        engine_running = false;
+                    }
+                },
+                request = requests.recv() => match request {
+                    Some(request) => self.on_request(request),
+                    None => break,
+                },
+            }
+        }
+        tracing::debug!("bridge stopped");
+    }
+
+    fn on_event(&mut self, event: SyncEvent) {
+        let now = (self.clock)();
+        let outcome = self.state.apply_event(event, &now);
+        self.carry_out(outcome);
+    }
+
+    fn on_request(&mut self, request: Request) {
+        let now = (self.clock)();
+        match request {
+            Request::AppReady { reply } => {
+                let _ = reply.send(self.state.snapshot(self.seq, &now));
+            }
+            Request::Intent { intent, reply } => {
+                let result = self.apply_intent(intent, &now);
+                let _ = reply.send(result);
+            }
+            Request::ListWindow {
+                view,
+                start,
+                len,
+                reply,
+            } => {
+                let _ = reply.send(self.state.list_window(view, start, len, &now));
+            }
+            Request::Resource {
+                path_and_query,
+                reply,
+            } => {
+                let _ = reply.send(protocol::build_response(
+                    &path_and_query,
+                    &self.resources,
+                    &self.frame_ancestors,
+                ));
+            }
+            Request::LinkClicked { url } => {
+                // The refusal reason names only the scheme, never the URL.
+                if let Err(err) = self.apply_intent(Intent::OpenLink { url }, &now) {
+                    tracing::info!(%err, "link in a mail not opened");
+                }
+            }
+            Request::WindowResized { width, height } => {
+                self.pending_window_size = Some((width, height));
+            }
+            Request::Flush { reply } => {
+                if let Some((width, height)) = self.pending_window_size.take() {
+                    let outcome = self.state.remember_window_size(width, height);
+                    self.carry_out(outcome);
+                }
+                let _ = reply.send(());
+            }
+        }
+    }
+
+    fn apply_intent(&mut self, intent: Intent, now: &DateTime<Local>) -> Result<(), IntentError> {
+        let outcome = self.state.apply_intent(intent, now).inspect_err(|err| {
+            tracing::debug!(%err, "intent refused");
+        })?;
+        self.carry_out(outcome);
+        Ok(())
+    }
+
+    /// Effects first, so a document is stored before the patch that names its
+    /// address reaches the webview; then engine commands; then the patches.
+    fn carry_out(&mut self, outcome: Outcome) {
+        let Outcome {
+            commands,
+            patches,
+            effects,
+        } = outcome;
+        for effect in effects {
+            self.carry_out_effect(effect);
+        }
+        for command in commands {
+            if self.engine_commands.send(command).is_err() {
+                tracing::warn!("mail engine is gone; command dropped");
+            }
+        }
+        for kind in patches {
+            self.emit(kind);
+        }
+    }
+
+    fn carry_out_effect(&mut self, effect: Effect) {
+        match effect {
+            Effect::StoreDocument {
+                message,
+                key,
+                document,
+            } => self.resources.store_document(message, key, document),
+            Effect::StoreInlineImages { images } => {
+                let dropped = self.resources.store_inline_images(images);
+                if dropped > 0 {
+                    tracing::debug!(dropped, "inline parts that are not raster images not kept");
+                }
+            }
+            Effect::OpenExternal { url } => {
+                tracing::info!(scheme = scheme_of(&url), "opening a link in the browser");
+                self.host.open_external(&url);
+            }
+            Effect::ComposeMailto { .. } => {
+                tracing::info!("mailto link clicked; the composer comes in Phase 3");
+            }
+            Effect::SaveSettings { settings } => self.host.save_settings(&settings),
+        }
+    }
+
+    fn emit(&mut self, kind: PatchKind) {
+        self.seq += 1;
+        self.host.emit_patch(&Patch {
+            seq: self.seq,
+            kind,
+        });
+    }
+}
+
+fn scheme_of(url: &str) -> &str {
+    url.split_once(':').map_or("", |(scheme, _)| scheme)
+}

@@ -1,0 +1,46 @@
+[package]
+name = "alcedo-desktop"
+version = "1.0.25"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.93"
+description = "Alcedo desktop app (Tauri front end over the shared mail engine)"
+publish = false
+
+# Its own workspace: Tauri's crates stay out of the GNOME app's Cargo.lock.
+[workspace]
+
+[lib]
+name = "alcedo_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alcedo-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+alcedo-app = { path = "../../crates/alcedo-app" }
+alcedo-core = { path = "../../crates/alcedo-core" }
+alcedo-i18n = { path = "../../crates/alcedo-i18n" }
+alcedo-store = { path = "../../crates/alcedo-store" }
+alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-opener = "2.7"
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6"
+flume = "0.11"
+# Native error dialog at start-up (the Tauri dialog plugin needs Rust 1.94).
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3"

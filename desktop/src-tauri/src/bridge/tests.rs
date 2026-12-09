@@ -1,0 +1,295 @@
+//! The bridge driven end to end: mock engine in, a fake host out.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use alcedo_app::contract::{Intent, Patch, PatchKind, ReaderDto, SettingsDto, ViewKey};
+use alcedo_app::mock_engine::{MockEngine, MockFixture};
+use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
+use alcedo_app::state::{AppConfig, AppState};
+use alcedo_core::{MessageId, SyncEvent, UiCommand};
+use chrono::{DateTime, Local, TimeZone, Utc};
+use tauri::http::{StatusCode, header};
+use tokio::sync::mpsc;
+
+use super::{BridgeConfig, BridgeError, BridgeHandle, Host, spawn};
+use crate::engine::EngineLink;
+
+const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
+const WAIT: Duration = Duration::from_secs(10);
+
+#[derive(Default)]
+struct Recorded {
+    opened: Vec<String>,
+    saved: Vec<SettingsDto>,
+}
+
+struct FakeHost {
+    patches: mpsc::UnboundedSender<Patch>,
+    recorded: Arc<Mutex<Recorded>>,
+}
+
+impl Host for FakeHost {
+    fn emit_patch(&self, patch: &Patch) {
+        let _ = self.patches.send(patch.clone());
+    }
+    fn open_external(&self, url: &str) {
+        self.recorded.lock().unwrap().opened.push(url.to_string());
+    }
+    fn save_settings(&self, settings: &SettingsDto) {
+        self.recorded.lock().unwrap().saved.push(settings.clone());
+    }
+}
+
+fn fixed_now() -> DateTime<Local> {
+    Local.from_utc_datetime(&base().naive_utc())
+}
+
+fn base() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 3, 10, 12, 0, 0).unwrap()
+}
+
+struct Running {
+    bridge: BridgeHandle,
+    patches: mpsc::UnboundedReceiver<Patch>,
+    recorded: Arc<Mutex<Recorded>>,
+    fixture: MockFixture,
+}
+
+fn start(fixture: MockFixture) -> Running {
+    let runtime = tokio::runtime::Handle::current();
+    let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
+    let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
+    MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture.clone());
+    let (patch_tx, patch_rx) = mpsc::unbounded_channel();
+    let recorded = Arc::new(Mutex::new(Recorded::default()));
+    let state = AppState::new(
+        AppConfig {
+            mail_origin: MAIL_ORIGIN.into(),
+        },
+        SettingsDto::default(),
+    );
+    let bridge = spawn(
+        &runtime,
+        state,
+        FakeHost {
+            patches: patch_tx,
+            recorded: recorded.clone(),
+        },
+        EngineLink {
+            events: event_rx,
+            commands: cmd_tx,
+        },
+        BridgeConfig {
+            frame_ancestors: "tauri://localhost".into(),
+            clock: fixed_now,
+        },
+    );
+    Running {
+        bridge,
+        patches: patch_rx,
+        recorded,
+        fixture,
+    }
+}
+
+impl Running {
+    /// Patches up to and including the first one `found` accepts.
+    async fn wait_for<T>(&mut self, mut found: impl FnMut(&PatchKind) -> Option<T>) -> T {
+        tokio::time::timeout(WAIT, async {
+            loop {
+                let patch = self.patches.recv().await.expect("bridge alive");
+                if let Some(value) = found(&patch.kind) {
+                    return value;
+                }
+            }
+        })
+        .await
+        .expect("patch arrived in time")
+    }
+
+    async fn wait_for_document(&mut self, id: MessageId, not: Option<&str>) -> ReaderDto {
+        self.wait_for(|kind| match kind {
+            PatchKind::Reader {
+                reader: Some(reader),
+            } if reader.id == id
+                && reader.doc_url.is_some()
+                && reader.doc_url.as_deref() != not =>
+            {
+                Some(reader.clone())
+            }
+            _ => None,
+        })
+        .await
+    }
+
+    /// Show `id`'s folder, then open it. Call before reading other patches.
+    async fn open(&mut self, id: MessageId) -> ReaderDto {
+        let folder = self
+            .fixture
+            .envelopes
+            .iter()
+            .find(|envelope| envelope.id == id)
+            .expect("message in fixture")
+            .folder_id;
+        // The engine announces folders first; a view can only be chosen after.
+        self.wait_for(|kind| match kind {
+            PatchKind::FolderTree { tree } if tree.nodes.iter().any(|n| n.id == folder) => Some(()),
+            _ => None,
+        })
+        .await;
+        let view = ViewKey::Folder { id: folder };
+        self.bridge
+            .intent(Intent::SelectView { view })
+            .await
+            .unwrap();
+        self.wait_for(|kind| match kind {
+            PatchKind::ListChanged { list } if list.view == view && list.total > 0 => Some(()),
+            _ => None,
+        })
+        .await;
+        self.bridge
+            .intent(Intent::OpenMessage { id })
+            .await
+            .unwrap();
+        self.wait_for_document(id, None).await
+    }
+
+    async fn fetch(&self, doc_url: &str) -> tauri::http::Response<Vec<u8>> {
+        let path = doc_url.strip_prefix(MAIL_ORIGIN).expect("mail origin url");
+        self.bridge.resource(path.to_string()).await.unwrap()
+    }
+}
+
+fn newsletter(fixture: &MockFixture) -> MessageId {
+    *fixture
+        .bodies
+        .iter()
+        .find(|(_, body)| body.html.contains(NEWSLETTER_IMAGE_URL))
+        .expect("standard fixture has the newsletter")
+        .0
+}
+
+fn csp(response: &tauri::http::Response<Vec<u8>>) -> String {
+    response
+        .headers()
+        .get(header::CONTENT_SECURITY_POLICY)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn load_remote_images_reprepares_without_engine_reply() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = newsletter(&app.fixture);
+    let blocked = app.open(id).await;
+    assert!(blocked.has_blocked_remote_images);
+    let blocked_url = blocked.doc_url.clone().unwrap();
+    let response = app.fetch(&blocked_url).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(!csp(&response).contains("https:"));
+    let html = String::from_utf8(response.into_body()).unwrap();
+    assert!(!html.contains(NEWSLETTER_IMAGE_URL));
+
+    // The mock engine, like the real one, answers LoadRemoteImages with
+    // nothing; the bridge must re-prepare on its own.
+    app.bridge
+        .intent(Intent::LoadRemoteImages { id })
+        .await
+        .unwrap();
+    let allowed = app.wait_for_document(id, Some(&blocked_url)).await;
+    assert!(!allowed.has_blocked_remote_images);
+    let response = app.fetch(allowed.doc_url.as_deref().unwrap()).await;
+    assert!(csp(&response).contains(" https:"));
+    assert!(!csp(&response).contains("script-src"));
+    let html = String::from_utf8(response.into_body()).unwrap();
+    assert!(html.contains(NEWSLETTER_IMAGE_URL));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn patches_are_numbered_without_gaps_and_snapshot_carries_the_last() {
+    let mut app = start(MockFixture::standard(base()));
+    let mut seen = Vec::new();
+    tokio::time::timeout(WAIT, async {
+        loop {
+            let patch = app.patches.recv().await.unwrap();
+            seen.push(patch.seq);
+            if matches!(&patch.kind, PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some()) {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("first message opened");
+    let before = *seen.last().unwrap();
+    let snapshot = app.bridge.app_ready().await.unwrap();
+    while let Ok(patch) = app.patches.try_recv() {
+        seen.push(patch.seq);
+    }
+    let expected: Vec<u64> = (1..=seen.len() as u64).collect();
+    assert_eq!(seen, expected, "one number per patch, no gaps");
+    assert!(snapshot.seq >= before && snapshot.seq <= *seen.last().unwrap());
+    assert!(snapshot.reader.is_some(), "snapshot shows the open message");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_web_links_from_a_mail_open_in_the_browser() {
+    let app = start(MockFixture::standard(base()));
+    for url in [
+        "https://example.com/a",
+        "javascript:alert(1)",
+        "file:///etc/passwd",
+        "mailto:someone@example.com",
+        "alcedo-mail://localhost/msg/1",
+        "http://example.com/b",
+    ] {
+        app.bridge.link_clicked(url.to_string());
+    }
+    // Requests are handled in order, so this returns after every click.
+    app.bridge.flush().await;
+    assert_eq!(
+        app.recorded.lock().unwrap().opened,
+        ["https://example.com/a", "http://example.com/b"]
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn window_size_is_saved_on_flush_not_on_every_resize() {
+    let app = start(MockFixture::standard(base()));
+    for width in [900, 1000, 1100] {
+        app.bridge.window_resized(width, 700);
+    }
+    app.bridge
+        .list_window(ViewKey::Everything, 0, 1)
+        .await
+        .unwrap();
+    assert!(app.recorded.lock().unwrap().saved.is_empty());
+    app.bridge.flush().await;
+    let saved = &app.recorded.lock().unwrap().saved;
+    assert_eq!(saved.len(), 1);
+    assert_eq!((saved[0].window_width, saved[0].window_height), (1100, 700));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn opening_a_message_not_on_screen_is_refused() {
+    let app = start(MockFixture::standard(base()));
+    let result = app
+        .bridge
+        .intent(Intent::OpenMessage {
+            id: MessageId(987_654),
+        })
+        .await;
+    assert!(matches!(result, Err(BridgeError::Intent(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unknown_document_is_not_served() {
+    let app = start(MockFixture::standard(base()));
+    let response = app
+        .bridge
+        .resource("/msg/1?k=0123456789abcdef0123456789abcdef".into())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}

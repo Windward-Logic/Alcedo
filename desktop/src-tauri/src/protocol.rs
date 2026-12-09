@@ -1,0 +1,289 @@
+//! The `alcedo-mail` scheme: serves prepared mail documents and their inline
+//! images to the reader's sandboxed frame.
+//!
+//! [`build_response`] is pure: it reads only the [`ResourceStore`] it is given
+//! (never the file system), so every header is unit-tested. The headers are
+//! the second wall around mail HTML, after the sanitiser: no `script-src`, so
+//! no script runs even if one slips through, and no remote loads unless the
+//! document was prepared with remote images allowed.
+
+use alcedo_app::mail_document::PreparedDocument;
+use alcedo_core::MessageId;
+use tauri::http::{Response, StatusCode, header};
+
+/// Both platform forms of the mail origin. The sandboxed frame has an opaque
+/// origin, so `'self'` would match nothing (spike finding); they are named.
+const MAIL_ORIGINS: &str = "alcedo-mail://localhost http://alcedo-mail.localhost";
+
+/// Length of the document key `AppState` puts in `?k=`.
+const DOCUMENT_KEY_LEN: usize = 32;
+
+/// Length of a hex SHA-256, the name of an inline image.
+const SHA256_HEX_LEN: usize = 64;
+
+/// What the protocol may serve.
+pub trait ResourceStore {
+    fn document(&self, message: MessageId, key: &str) -> Option<&PreparedDocument>;
+    fn inline_image(&self, sha256: &str) -> Option<&[u8]>;
+}
+
+/// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
+/// `frame_ancestors` is the list of origins allowed to embed the document.
+pub fn build_response(
+    path_and_query: &str,
+    store: &impl ResourceStore,
+    frame_ancestors: &str,
+) -> Response<Vec<u8>> {
+    let (path, query) = path_and_query
+        .split_once('?')
+        .unwrap_or((path_and_query, ""));
+    if let Some(id) = path.strip_prefix("/msg/") {
+        return message_response(id, query, store, frame_ancestors);
+    }
+    if let Some(sha) = path.strip_prefix("/cid/") {
+        return inline_image_response(sha, store);
+    }
+    not_found()
+}
+
+fn message_response(
+    id: &str,
+    query: &str,
+    store: &impl ResourceStore,
+    frame_ancestors: &str,
+) -> Response<Vec<u8>> {
+    let Ok(id) = id.parse::<i64>() else {
+        return not_found();
+    };
+    let Some(key) = query_value(query, "k").filter(|key| is_hex(key, DOCUMENT_KEY_LEN)) else {
+        return not_found();
+    };
+    let Some(document) = store.document(MessageId(id), key) else {
+        return not_found();
+    };
+    with_common_headers(Response::builder())
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            mail_csp(document.allows_remote_images, frame_ancestors),
+        )
+        .body(document.html.clone().into_bytes())
+        .unwrap_or_else(|_| not_found())
+}
+
+/// Bytes go out only when their content is a raster image, whatever was
+/// stored: a sender can label an SVG (which can carry script) as a PNG.
+fn inline_image_response(sha: &str, store: &impl ResourceStore) -> Response<Vec<u8>> {
+    if !is_hex(sha, SHA256_HEX_LEN) {
+        return not_found();
+    }
+    let Some(bytes) = store.inline_image(sha) else {
+        return not_found();
+    };
+    let Some(mime) = alcedo_core::raster_image_mime(bytes) else {
+        return not_found();
+    };
+    with_common_headers(Response::builder())
+        .header(header::CONTENT_TYPE, mime)
+        .body(bytes.to_vec())
+        .unwrap_or_else(|_| not_found())
+}
+
+/// The policy of one mail document. `https:` images only when the document
+/// was prepared with remote images allowed; never scripts, forms or frames.
+pub fn mail_csp(allows_remote_images: bool, frame_ancestors: &str) -> String {
+    let remote = if allows_remote_images { " https:" } else { "" };
+    format!(
+        "default-src 'none'; img-src {MAIL_ORIGINS} data:{remote}; style-src 'unsafe-inline'; \
+         font-src {MAIL_ORIGINS} data:; base-uri 'none'; form-action 'none'; \
+         frame-ancestors {frame_ancestors}"
+    )
+}
+
+fn with_common_headers(builder: tauri::http::response::Builder) -> tauri::http::response::Builder {
+    builder
+        .header(header::REFERRER_POLICY, "no-referrer")
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(header::CACHE_CONTROL, "no-store")
+}
+
+fn not_found() -> Response<Vec<u8>> {
+    let mut response = Response::new(Vec::new());
+    *response.status_mut() = StatusCode::NOT_FOUND;
+    response.headers_mut().insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::HeaderValue::from_static("nosniff"),
+    );
+    response
+}
+
+fn query_value<'a>(query: &'a str, name: &str) -> Option<&'a str> {
+    query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find_map(|(key, value)| (key == name).then_some(value))
+}
+
+fn is_hex(text: &str, len: usize) -> bool {
+    text.len() == len
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    const KEY: &str = "0123456789abcdef0123456789abcdef";
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\nrest";
+    const ANCESTORS: &str = "tauri://localhost http://tauri.localhost";
+
+    #[derive(Default)]
+    struct Store {
+        documents: HashMap<(MessageId, String), PreparedDocument>,
+        images: HashMap<String, Vec<u8>>,
+    }
+
+    impl ResourceStore for Store {
+        fn document(&self, message: MessageId, key: &str) -> Option<&PreparedDocument> {
+            self.documents.get(&(message, key.to_string()))
+        }
+        fn inline_image(&self, sha256: &str) -> Option<&[u8]> {
+            self.images.get(sha256).map(Vec::as_slice)
+        }
+    }
+
+    fn store_with_document(allows_remote_images: bool) -> Store {
+        let mut store = Store::default();
+        store.documents.insert(
+            (MessageId(7), KEY.to_string()),
+            PreparedDocument {
+                html: "<p>hi</p>".into(),
+                allows_remote_images,
+            },
+        );
+        store
+    }
+
+    fn header_of(response: &Response<Vec<u8>>, name: header::HeaderName) -> &str {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+    }
+
+    fn sha(fill: char) -> String {
+        std::iter::repeat_n(fill, SHA256_HEX_LEN).collect()
+    }
+
+    #[test]
+    fn msg_response_has_strict_csp() {
+        let response = build_response(
+            &format!("/msg/7?k={KEY}"),
+            &store_with_document(false),
+            ANCESTORS,
+        );
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.body(), b"<p>hi</p>");
+        let csp = header_of(&response, header::CONTENT_SECURITY_POLICY);
+        assert!(csp.starts_with("default-src 'none';"), "{csp}");
+        assert!(!csp.contains("script-src"), "{csp}");
+        assert!(!csp.contains("https:"), "{csp}");
+        assert!(
+            !csp.contains("'self'"),
+            "the sandboxed frame has no self: {csp}"
+        );
+        assert!(csp.contains("form-action 'none'"), "{csp}");
+        assert!(csp.contains("base-uri 'none'"), "{csp}");
+        assert!(
+            csp.contains(&format!("frame-ancestors {ANCESTORS}")),
+            "{csp}"
+        );
+        assert_eq!(
+            header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+            "nosniff"
+        );
+    }
+
+    #[test]
+    fn csp_allows_https_images_only_when_allowed() {
+        let allowed = build_response(
+            &format!("/msg/7?k={KEY}"),
+            &store_with_document(true),
+            ANCESTORS,
+        );
+        let csp = header_of(&allowed, header::CONTENT_SECURITY_POLICY);
+        let img_src = csp
+            .split(';')
+            .find(|part| part.trim().starts_with("img-src"))
+            .unwrap();
+        assert!(img_src.contains(" https:"), "{csp}");
+        assert!(!csp.contains("script-src"), "{csp}");
+        let default_src = csp.split(';').next().unwrap();
+        assert_eq!(default_src, "default-src 'none'");
+    }
+
+    #[test]
+    fn referrer_policy_is_no_referrer() {
+        let response = build_response(
+            &format!("/msg/7?k={KEY}"),
+            &store_with_document(false),
+            ANCESTORS,
+        );
+        assert_eq!(header_of(&response, header::REFERRER_POLICY), "no-referrer");
+        let mut store = Store::default();
+        store.images.insert(sha('a'), PNG.to_vec());
+        let image = build_response(&format!("/cid/{}", sha('a')), &store, ANCESTORS);
+        assert_eq!(header_of(&image, header::REFERRER_POLICY), "no-referrer");
+    }
+
+    #[test]
+    fn cid_serves_raster_image_with_sniffed_type() {
+        let mut store = Store::default();
+        store.images.insert(sha('a'), PNG.to_vec());
+        let response = build_response(&format!("/cid/{}", sha('a')), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(header_of(&response, header::CONTENT_TYPE), "image/png");
+        assert_eq!(response.body(), PNG);
+    }
+
+    #[test]
+    fn cid_rejects_non_image_mime() {
+        let mut store = Store::default();
+        store
+            .images
+            .insert(sha('b'), b"<svg onload=\"alert(1)\"></svg>".to_vec());
+        store
+            .images
+            .insert(sha('c'), b"<html><script>1</script>".to_vec());
+        for name in [sha('b'), sha('c')] {
+            let response = build_response(&format!("/cid/{name}"), &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{name}");
+            assert!(response.body().is_empty());
+        }
+    }
+
+    #[test]
+    fn unknown_path_is_404() {
+        let store = store_with_document(false);
+        for path in [
+            "/",
+            "/index.html",
+            "/msg/7",
+            "/msg/7?k=wrong",
+            "/msg/8?k=0123456789abcdef0123456789abcdef",
+            "/msg/x?k=0123456789abcdef0123456789abcdef",
+            "/msg/7/../../etc/passwd",
+            "/cid/../../etc/passwd",
+            "/cid/ABC",
+            "/etc/passwd",
+        ] {
+            let response = build_response(path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+}

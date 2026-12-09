@@ -210,8 +210,13 @@ pub fn rich_standard_mails() -> Vec<MockMail> {
     ]
 }
 
-/// Address every hostile mail tries to reach. Nothing may request it.
+/// Address every hostile mail tries to reach. Nothing may request it. A
+/// script payload requests it too, so a script that runs is counted.
 pub const HOSTILE_TRACKER_URL: &str = "https://tracker.invalid/hit";
+
+/// Origin part of [`HOSTILE_TRACKER_URL`], swapped out by
+/// [`hostile_mails_reaching`].
+const HOSTILE_TRACKER_ORIGIN: &str = "https://tracker.invalid";
 
 /// One hostile HTML mail: a name for test output and the markup.
 #[derive(Clone, Copy, Debug)]
@@ -225,19 +230,19 @@ pub struct HostileCase {
 pub const HOSTILE_CASES: [HostileCase; 10] = [
     HostileCase {
         name: "script-tag",
-        html: "<p>Hello</p><script>alert('script ran')</script>",
+        html: "<p>Hello</p><script>new Image().src='https://tracker.invalid/hit?script-tag'</script>",
     },
     HostileCase {
         name: "onerror-handler",
-        html: "<img src=\"x\" onerror=\"alert('onerror ran')\">",
+        html: "<img src=\"x\" onerror=\"new Image().src='https://tracker.invalid/hit?onerror'\">",
     },
     HostileCase {
         name: "javascript-link",
-        html: "<a href=\"javascript:alert('link ran')\">Click here</a>",
+        html: "<a href=\"javascript:location='https://tracker.invalid/hit?js-link'\">Click here</a>",
     },
     HostileCase {
         name: "svg-with-script",
-        html: "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert('svg ran')</script><circle r=\"5\"/></svg>",
+        html: "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>new Image().src='https://tracker.invalid/hit?svg'</script><circle r=\"5\"/></svg>",
     },
     HostileCase {
         name: "meta-refresh",
@@ -249,7 +254,7 @@ pub const HOSTILE_CASES: [HostileCase; 10] = [
     },
     HostileCase {
         name: "nested-iframe",
-        html: "<iframe src=\"https://tracker.invalid/hit\"></iframe><iframe srcdoc=\"<script>alert(1)</script>\"></iframe>",
+        html: "<iframe src=\"https://tracker.invalid/hit\"></iframe><iframe srcdoc=\"<script>new Image().src='https://tracker.invalid/hit?srcdoc'</script>\"></iframe>",
     },
     HostileCase {
         name: "css-url-tracker",
@@ -264,6 +269,19 @@ pub const HOSTILE_CASES: [HostileCase; 10] = [
         html: "<link rel=\"stylesheet\" href=\"https://tracker.invalid/hit.css\"><p>Linked</p>",
     },
 ];
+
+/// The hostile set with every tracker address moved to `origin` (for
+/// example a local server that counts requests in an end-to-end test).
+pub fn hostile_mails_reaching(origin: &str) -> Vec<MockMail> {
+    let origin = origin.trim_end_matches('/');
+    hostile_mails()
+        .into_iter()
+        .map(|mut mail| {
+            mail.body.html = mail.body.html.replace(HOSTILE_TRACKER_ORIGIN, origin);
+            mail
+        })
+        .collect()
+}
 
 /// The hostile set as mails, newest first, one per case.
 pub fn hostile_mails() -> Vec<MockMail> {
@@ -328,6 +346,26 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), HOSTILE_CASES.len());
+    }
+
+    #[test]
+    fn every_hostile_mail_reaches_the_given_origin_and_no_other() {
+        let mails = hostile_mails_reaching("http://127.0.0.1:18080/");
+        for (mail, case) in mails.iter().zip(HOSTILE_CASES) {
+            assert!(
+                mail.body.html.contains("http://127.0.0.1:18080/hit"),
+                "{}: no request to the counter",
+                case.name
+            );
+            assert!(!mail.body.html.contains("tracker.invalid"), "{}", case.name);
+        }
+    }
+
+    #[test]
+    fn script_payloads_request_the_tracker() {
+        for case in HOSTILE_CASES.iter().filter(|c| c.html.contains("<script")) {
+            assert!(case.html.contains(HOSTILE_TRACKER_URL), "{}", case.name);
+        }
     }
 
     #[test]

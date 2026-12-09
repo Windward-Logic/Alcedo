@@ -1,5 +1,7 @@
 [workspace]
 members = ["crates/*"]
+# The Tauri desktop app has its own workspace and lock file.
+exclude = ["desktop"]
 resolver = "2"
 
 [workspace.package]

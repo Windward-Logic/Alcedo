@@ -1,0 +1,34 @@
+//! Tauri commands the webview calls. Thin: each passes its arguments to the
+//! bridge and returns the answer. Only the app's own pages get here (see the
+//! origin guard in `lib.rs`).
+
+use alcedo_app::contract::{Intent, ListWindow, Snapshot, ViewKey};
+use tauri::State;
+
+use crate::bridge::BridgeHandle;
+
+/// The whole screen. Called at start, after a page reload and whenever the
+/// webview sees a gap in the patch numbers.
+#[tauri::command]
+pub async fn app_ready(bridge: State<'_, BridgeHandle>) -> Result<Snapshot, String> {
+    bridge.app_ready().await.map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+pub async fn intent(bridge: State<'_, BridgeHandle>, intent: Intent) -> Result<(), String> {
+    bridge.intent(intent).await.map_err(|err| err.to_string())
+}
+
+/// Rows `start..start + len` of the list on screen.
+#[tauri::command]
+pub async fn list_window(
+    bridge: State<'_, BridgeHandle>,
+    view: ViewKey,
+    start: u32,
+    len: u32,
+) -> Result<ListWindow, String> {
+    bridge
+        .list_window(view, start, len)
+        .await
+        .map_err(|err| err.to_string())
+}
