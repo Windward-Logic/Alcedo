@@ -9,7 +9,9 @@ use alcedo_ui::composer::{
 use alcedo_ui::{App, AppInit, present_main_window};
 use relm4::adw;
 use relm4::adw::prelude::*;
+use relm4::gtk;
 use relm4::gtk::glib;
+use std::cell::Cell;
 use std::rc::Rc;
 
 use alcedo_i18n::{tr, trf};
@@ -62,69 +64,33 @@ pub fn run(extensions: Extensions) {
     let (ui_event_tx, ui_event_rx) = relm4::channel::<SyncEvent>();
     let (ui_cmd_tx, ui_cmd_rx) = relm4::channel::<alcedo_core::UiCommand>();
 
-    // Mock mode runs on fixture data only: never open (or migrate) the real
-    // mail database.
-    let store = if mock {
-        None
-    } else {
-        match StoreHandle::try_open_xdg() {
-            Ok(store) => Some(store),
-            // A second launch (icon click, mailto: link) must still reach the
-            // running window: GApplication hands it over once the app starts,
-            // and this process then exits without touching the database.
-            Err(alcedo_store::StoreError::AlreadyOpen { .. }) if gnome_instance_is_running() => {
-                tracing::info!("another Alcedo window owns the database; handing over to it");
-                None
-            }
-            Err(err) => {
-                tracing::error!(%err, "could not open the mail store");
-                if matches!(err, alcedo_store::StoreError::AlreadyOpen { .. }) {
-                    show_already_running_error();
-                } else {
-                    show_startup_error(&err.to_string());
-                }
-                drop(rt);
-                std::process::exit(1);
-            }
-        }
-    };
-    if let Some(store) = store {
-        let (sync_event_tx, sync_event_rx) = flume::unbounded::<SyncEvent>();
-        let (sync_cmd_tx, sync_cmd_rx) = flume::unbounded::<alcedo_core::UiCommand>();
-
-        SyncRuntime::start(
-            handle.clone(),
-            store.clone(),
-            sync_event_tx,
-            sync_cmd_rx,
-            sync_cmd_tx.clone(),
-            extensions.sync,
-        );
-
-        handle.spawn(async move {
-            while let Ok(event) = sync_event_rx.recv_async().await {
-                let _ = ui_event_tx.send(event);
-            }
-        });
-
-        handle.spawn(async move {
-            while let Some(cmd) = ui_cmd_rx.recv().await {
-                let _ = sync_cmd_tx.send_async(cmd).await;
-            }
-        });
-    }
-
     if let Some(prefill) = mailto_from_args {
         set_mailto_launch(prefill);
     }
 
-    for extension in extensions.ui {
+    let Extensions { ui, sync } = extensions;
+    for extension in ui {
         alcedo_ui::extension::register(extension);
     }
 
     alcedo_ui::theme::install_xdg_app_icon();
     let app = relm4::RelmApp::new("dev.alcedo.Mail");
     alcedo_ui::theme::init();
+
+    // Mock mode runs on fixture data only: never open (or migrate) the real
+    // mail database.
+    let startup_failed = Rc::new(Cell::new(false));
+    if !mock {
+        install_engine_startup(
+            Engine {
+                runtime: handle.clone(),
+                ui_events: ui_event_tx,
+                ui_commands: ui_cmd_rx,
+                extensions: sync,
+            },
+            startup_failed.clone(),
+        );
+    }
     install_mailto_handlers();
 
     app.run::<App>(AppInit {
@@ -135,34 +101,105 @@ pub fn run(extensions: Extensions) {
     });
 
     drop(rt);
+    if startup_failed.get() {
+        std::process::exit(1);
+    }
 }
 
-/// Whether the GNOME app (this app's own application id) already owns its
-/// name on the session bus, so GApplication will forward a second launch to it.
-fn gnome_instance_is_running() -> bool {
-    use relm4::gtk::gio;
-    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
-        return false;
-    };
-    bus.call_sync(
-        Some("org.freedesktop.DBus"),
-        "/org/freedesktop/DBus",
-        "org.freedesktop.DBus",
-        "NameHasOwner",
-        Some(&("dev.alcedo.Mail",).to_variant()),
-        None,
-        gio::DBusCallFlags::NONE,
-        1000,
-        gio::Cancellable::NONE,
-    )
-    .ok()
-    .and_then(|reply| reply.child_value(0).get::<bool>())
-    .unwrap_or(false)
+/// What the main instance needs to start the sync engine once it owns the store.
+struct Engine {
+    runtime: tokio::runtime::Handle,
+    ui_events: relm4::Sender<SyncEvent>,
+    ui_commands: relm4::Receiver<alcedo_core::UiCommand>,
+    extensions: SyncExtensions,
+}
+
+/// Open the mail store and start the engine when this process becomes the
+/// main Alcedo instance.
+///
+/// GApplication emits `startup` only in the main instance. A second launch
+/// (icon click, mailto: link) is handed over to the running window and never
+/// touches the database, and two launches at the same moment cannot both get
+/// here. The store is opened before the window is built, so a failure shows
+/// its dialog in place of the main window, inside this same application.
+fn install_engine_startup(engine: Engine, failed: Rc<Cell<bool>>) {
+    let engine = Cell::new(Some(engine));
+    relm4::main_application().connect_startup(move |app| {
+        let Some(engine) = engine.take() else {
+            return;
+        };
+        let opened = StoreHandle::try_open_xdg();
+        if let Err(err) = &opened {
+            tracing::error!(%err, "could not open the mail store");
+        }
+        match classify_store_open(opened) {
+            StoreOpen::Opened(store) => {
+                start_engine(engine, store);
+                return;
+            }
+            StoreOpen::AlreadyRunning => show_already_running_error(app),
+            StoreOpen::Failed(details) => show_startup_error(app, &details),
+        }
+        failed.set(true);
+        // Later `startup` handlers build the main window; skip them.
+        app.stop_signal_emission_by_name("startup");
+    });
+}
+
+/// What startup does with the result of opening the mail store.
+#[derive(Debug, PartialEq, Eq)]
+enum StoreOpen<T> {
+    Opened(T),
+    /// Another Alcedo app (for example the desktop app) holds the database.
+    AlreadyRunning,
+    /// Any other failure, with the text shown to the user.
+    Failed(String),
+}
+
+fn classify_store_open<T>(result: Result<T, alcedo_store::StoreError>) -> StoreOpen<T> {
+    match result {
+        Ok(store) => StoreOpen::Opened(store),
+        Err(alcedo_store::StoreError::AlreadyOpen { .. }) => StoreOpen::AlreadyRunning,
+        Err(err) => StoreOpen::Failed(err.to_string()),
+    }
+}
+
+fn start_engine(engine: Engine, store: StoreHandle) {
+    let Engine {
+        runtime,
+        ui_events,
+        ui_commands,
+        extensions,
+    } = engine;
+    let (sync_event_tx, sync_event_rx) = flume::unbounded::<SyncEvent>();
+    let (sync_cmd_tx, sync_cmd_rx) = flume::unbounded::<alcedo_core::UiCommand>();
+
+    SyncRuntime::start(
+        runtime.clone(),
+        store,
+        sync_event_tx,
+        sync_cmd_rx,
+        sync_cmd_tx.clone(),
+        extensions,
+    );
+
+    runtime.spawn(async move {
+        while let Ok(event) = sync_event_rx.recv_async().await {
+            let _ = ui_events.send(event);
+        }
+    });
+
+    runtime.spawn(async move {
+        while let Some(cmd) = ui_commands.recv().await {
+            let _ = sync_cmd_tx.send_async(cmd).await;
+        }
+    });
 }
 
 /// Another Alcedo app already holds the mail database.
-fn show_already_running_error() {
+fn show_already_running_error(app: &gtk::Application) {
     show_error_dialog(
+        app,
         tr!("Alcedo is already running"),
         tr!(
             "Another Alcedo window or app is already using this mail database. Close it first, then start Alcedo again."
@@ -170,39 +207,34 @@ fn show_already_running_error() {
     );
 }
 
-/// Show a store-open failure in a dialog instead of panicking, then exit.
-fn show_startup_error(details: &str) {
+/// Show a store-open failure in a dialog instead of panicking.
+fn show_startup_error(app: &gtk::Application, details: &str) {
     let body = trf!(
         "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance.",
         details = details
     );
-    show_error_dialog(tr!("Could not open mail database"), body);
+    show_error_dialog(app, tr!("Could not open mail database"), body);
 }
 
-fn show_error_dialog(heading: String, body: String) {
-    let app = adw::Application::builder()
-        .application_id("dev.alcedo.Mail")
+/// A small window with an alert, owned by `app`; closing it quits the app.
+fn show_error_dialog(app: &gtk::Application, heading: String, body: String) {
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("Alcedo")
+        .default_width(480)
+        .default_height(200)
         .build();
-    app.connect_activate(move |app| {
-        let window = adw::ApplicationWindow::builder()
-            .application(app)
-            .title("Alcedo")
-            .default_width(480)
-            .default_height(200)
-            .build();
-        window.present();
-        let dialog = adw::AlertDialog::builder()
-            .heading(&heading)
-            .body(&body)
-            .build();
-        dialog.add_response("quit", &tr!("Quit"));
-        dialog.set_default_response(Some("quit"));
-        dialog.set_close_response("quit");
-        let parent = window.clone();
-        dialog.connect_response(None, move |_, _| parent.close());
-        dialog.present(Some(&window));
-    });
-    app.run_with_args::<&str>(&[]);
+    window.present();
+    let dialog = adw::AlertDialog::builder()
+        .heading(&heading)
+        .body(&body)
+        .build();
+    dialog.add_response("quit", &tr!("Quit"));
+    dialog.set_default_response(Some("quit"));
+    dialog.set_close_response("quit");
+    let parent = window.clone();
+    dialog.connect_response(None, move |_, _| parent.close());
+    dialog.present(Some(&window));
 }
 
 /// Dev-only: the compiled schema dir baked in at build time exists only on the
@@ -318,5 +350,39 @@ mod schema_dir_tests {
         let dir = scratch_dir("schema-without");
         assert!(!build_schema_dir_usable(&dir));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod store_open_tests {
+    use super::{StoreOpen, classify_store_open};
+    use alcedo_store::StoreError;
+
+    #[test]
+    fn opened_store_starts_the_engine() {
+        assert_eq!(
+            classify_store_open(Ok::<_, StoreError>(7)),
+            StoreOpen::Opened(7)
+        );
+    }
+
+    #[test]
+    fn database_held_by_another_app_reports_already_running() {
+        let err = StoreError::AlreadyOpen {
+            path: "/tmp/mail.db".into(),
+        };
+        assert_eq!(
+            classify_store_open::<()>(Err(err)),
+            StoreOpen::AlreadyRunning
+        );
+    }
+
+    #[test]
+    fn other_failure_keeps_its_details() {
+        let err = StoreError::Other("disk full".to_string());
+        assert_eq!(
+            classify_store_open::<()>(Err(err)),
+            StoreOpen::Failed("disk full".to_string())
+        );
     }
 }
