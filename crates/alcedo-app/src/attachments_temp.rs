@@ -4,7 +4,7 @@
 //! | System  | Folder                                              |
 //! |---------|-----------------------------------------------------|
 //! | Linux   | `$XDG_RUNTIME_DIR/alcedo/opened-attachments`        |
-//! | Windows | `%LOCALAPPDATA%\Alcedo\opened-attachments`          |
+//! | Windows | `%LOCALAPPDATA%\alcedo\opened-attachments`          |
 //! | macOS   | `~/Library/Caches/dev.alcedo.Mail/opened-attachments` |
 //!
 //! On Linux with no runtime directory the cache folder (`~/.cache`) stands in,
@@ -76,7 +76,7 @@ pub fn opened_attachments_dir_for(platform: Platform, base: &BaseFolders) -> Pat
             .unwrap_or(&base.cache)
             .join("alcedo")
             .join("opened-attachments"),
-        Platform::Windows => base.local_data.join("Alcedo").join("opened-attachments"),
+        Platform::Windows => base.local_data.join("alcedo").join("opened-attachments"),
         Platform::MacOs => base
             .cache
             .join("dev.alcedo.Mail")
@@ -137,7 +137,7 @@ mod tests {
         assert_eq!(
             opened_attachments_dir_for(Platform::Windows, &base(None)),
             PathBuf::from("/home/ana/local")
-                .join("Alcedo")
+                .join("alcedo")
                 .join("opened-attachments")
         );
     }
