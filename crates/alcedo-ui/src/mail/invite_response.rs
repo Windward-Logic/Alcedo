@@ -11,6 +11,15 @@ use alcedo_core::{
 };
 use alcedo_i18n::{tr, trs};
 
+/// An RSVP reply waiting for its send to finish.
+#[derive(Clone, Debug)]
+pub(super) struct PendingInviteResponse {
+    /// Organizer name (or address) for the "Response sent" toast.
+    pub(super) organizer: String,
+    pub(super) message_id: alcedo_core::MessageId,
+    pub(super) status: ParticipationStatus,
+}
+
 #[derive(Clone, Debug)]
 pub struct InviteResponsePayload {
     pub message_id: alcedo_core::MessageId,
@@ -104,8 +113,11 @@ impl MailModel {
                 sha256: String::new(),
                 filename: String::new(),
             };
-            let anchor = self.invite_banner(message_id).calendar_destination_anchor();
-            add_to_calendar_with_extension(&anchor, &invite);
+            let banner = self.invite_banner(message_id);
+            let anchor = banner.calendar_destination_anchor();
+            if !add_to_calendar_with_extension(&anchor, &invite) {
+                banner.open_invitation_file();
+            }
         }
         self.invite_banner(message_id).mark_rsvp_in_progress();
 
@@ -131,14 +143,18 @@ impl MailModel {
             apply_reply_from(&mut draft, &ReplyFrom::Alias(responder_email), &account);
         }
 
-        self.pending_invite_response_organizer = Some(organizer_label);
+        self.pending_invite_response = Some(PendingInviteResponse {
+            organizer: organizer_label,
+            message_id,
+            status,
+        });
         if !self.queue_outgoing_send(draft, None) {
-            self.pending_invite_response_organizer = None;
+            self.pending_invite_response = None;
             self.invite_banner(message_id).mark_rsvp_idle();
         }
     }
 
-    fn invite_banner(
+    pub(super) fn invite_banner(
         &self,
         message_id: alcedo_core::MessageId,
     ) -> &crate::meeting_invite::MeetingBanner {

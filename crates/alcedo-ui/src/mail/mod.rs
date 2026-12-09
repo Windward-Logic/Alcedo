@@ -724,8 +724,8 @@ pub struct MailModel {
     /// wipe a compose the user started while this one was going out.
     send_surface_released: bool,
     pending_reaction_target: Option<MessageId>,
-    /// Organizer display name for a successful invite RSVP toast (cleared on send fail).
-    pending_invite_response_organizer: Option<String>,
+    /// RSVP reply being sent: for its toast and the banner's reply state (cleared on send fail).
+    pending_invite_response: Option<invite_response::PendingInviteResponse>,
     /// Set while a send is queued. An autosave flush is async and can land after
     /// Send; its callback bails out while this is set.
     send_in_flight: Rc<Cell<bool>>,
@@ -1483,7 +1483,7 @@ impl Component for MailModel {
             reopen_reader_after_send: false,
             send_surface_released: false,
             pending_reaction_target: None,
-            pending_invite_response_organizer: None,
+            pending_invite_response: None,
             send_in_flight: Rc::new(Cell::new(false)),
             list_view,
             folder_lists: FolderPaneLists {

@@ -2,9 +2,13 @@
 
 use alcedo_i18n::{ntr, tr, trc, trf};
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
-use alcedo_core::{BodyAttachment, is_calendar_part, parse_ics_with_method, zone_abbreviation};
+use alcedo_core::{
+    BodyAttachment, MessageId, ParticipationStatus, is_calendar_part, parse_ics_with_method,
+    zone_abbreviation,
+};
 use alcedo_widgets::CidCache;
 use chrono::{DateTime, Utc};
 use relm4::Sender;
@@ -25,12 +29,30 @@ pub struct MeetingBanner {
     when: gtk::Label,
     where_label: gtk::Label,
     rsvp_box: gtk::Box,
+    /// Replaces the RSVP buttons once a reply has gone out.
+    response_box: gtk::Box,
+    response_label: gtk::Label,
     add_btn: gtk::Button,
     state: Rc<RefCell<Option<CalendarInvite>>>,
     cid_cache: Rc<RefCell<Option<CidCache>>>,
     button_ready: Rc<RefCell<bool>>,
-    message_id: Rc<RefCell<Option<alcedo_core::MessageId>>>,
+    message_id: Rc<RefCell<Option<MessageId>>>,
     account_email: Rc<RefCell<String>>,
+    /// Replies sent this session, so the banner keeps showing them when the
+    /// reader is redrawn. Owned by this banner (one per reader), GTK thread only.
+    responses: Rc<RefCell<HashMap<MessageId, ParticipationStatus>>>,
+}
+
+/// The line that replaces the RSVP buttons after a reply is sent.
+pub fn response_summary(status: ParticipationStatus) -> String {
+    match status {
+        ParticipationStatus::Accepted => tr!("You accepted · reply sent"),
+        ParticipationStatus::Tentative => tr!("You replied tentative · reply sent"),
+        ParticipationStatus::Declined => tr!("You declined · reply sent"),
+        ParticipationStatus::NeedsAction | ParticipationStatus::Delegated => {
+            tr!("Reply sent")
+        }
+    }
 }
 
 /// Format event start/end for the reader banner (viewer zone, with abbreviation).
@@ -135,6 +157,40 @@ pub fn build_meeting_banner() -> MeetingBanner {
         .visible(false)
         .build();
 
+    let response_label = gtk::Label::builder()
+        .css_classes(["alcedo-meeting-banner-response"])
+        .valign(gtk::Align::Center)
+        .build();
+    let change_btn = gtk::Button::builder()
+        // TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
+        .label(tr!("Change"))
+        .css_classes(["flat"])
+        .tooltip_text(tr!("Send a different response"))
+        .valign(gtk::Align::Center)
+        .build();
+    let response_box = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .spacing(6)
+        .valign(gtk::Align::Center)
+        .visible(false)
+        .build();
+    response_box.append(&response_label);
+    response_box.append(&change_btn);
+    // Weak: the button lives inside `response_box`, so strong captures would
+    // keep the reader page alive after its window closes.
+    change_btn.connect_clicked({
+        let rsvp_box = rsvp_box.downgrade();
+        let response_box = response_box.downgrade();
+        move |_| {
+            let (Some(rsvp_box), Some(response_box)) = (rsvp_box.upgrade(), response_box.upgrade())
+            else {
+                return;
+            };
+            response_box.set_visible(false);
+            rsvp_box.set_visible(true);
+        }
+    });
+
     let add_btn = gtk::Button::builder()
         .label(tr!("Add to Calendar"))
         .css_classes(["suggested-action"])
@@ -162,6 +218,7 @@ pub fn build_meeting_banner() -> MeetingBanner {
     root.append(&icon);
     root.append(&labels);
     root.append(&rsvp_box);
+    root.append(&response_box);
     root.append(&add_btn);
 
     let state = Rc::new(RefCell::new(None));
@@ -169,6 +226,7 @@ pub fn build_meeting_banner() -> MeetingBanner {
     let button_ready = Rc::new(RefCell::new(false));
     let message_id = Rc::new(RefCell::new(None));
     let account_email = Rc::new(RefCell::new(String::new()));
+    let responses = Rc::new(RefCell::new(HashMap::new()));
 
     add_btn.connect_clicked({
         let state = state.clone();
@@ -191,26 +249,61 @@ pub fn build_meeting_banner() -> MeetingBanner {
         when,
         where_label,
         rsvp_box,
+        response_box,
+        response_label,
         add_btn,
         state,
         cid_cache,
         button_ready,
         message_id,
         account_email,
+        responses,
     }
 }
 
 impl MeetingBanner {
     /// Widget the calendar chooser should point at.
     ///
-    /// Accept hides "Add to Calendar". A popover parented to that hidden
-    /// button never appears, so the chooser uses the RSVP row instead.
+    /// The banner itself: Accept disables the RSVP row while the reply sends,
+    /// and a popover parented there would be disabled with it, leaving the
+    /// calendar choices greyed out. "Add to Calendar" is hidden while the
+    /// RSVP buttons show, and a popover on a hidden widget never appears.
     pub fn calendar_destination_anchor(&self) -> gtk::Widget {
-        if self.rsvp_box.is_visible() {
-            self.rsvp_box.clone().upcast()
-        } else {
-            self.add_btn.clone().upcast()
+        self.root.clone().upcast()
+    }
+
+    /// Record a sent reply and show it in place of the RSVP buttons.
+    pub(crate) fn mark_responded(&self, message_id: MessageId, status: ParticipationStatus) {
+        self.responses.borrow_mut().insert(message_id, status);
+        if *self.message_id.borrow() == Some(message_id) {
+            self.show_response(status);
         }
+    }
+
+    fn show_response(&self, status: ParticipationStatus) {
+        self.response_label.set_label(&response_summary(status));
+        self.rsvp_box.set_sensitive(true);
+        self.rsvp_box.set_visible(false);
+        self.response_box.set_visible(true);
+    }
+
+    /// Open the invitation file in the system's calendar app (used when no
+    /// extension has calendars of its own).
+    pub(crate) fn open_invitation_file(&self) {
+        let Some(invite) = self.state.borrow().clone() else {
+            return;
+        };
+        let Some(cache) = self.cid_cache.borrow().clone() else {
+            return;
+        };
+        if invite.sha256.is_empty() {
+            return;
+        }
+        let parent = self
+            .root
+            .root()
+            .and_then(|root| root.downcast::<gtk::Window>().ok());
+        crate::reader::open_attachment_file(&cache, &invite.sha256, &invite.filename, parent);
     }
 
     pub(crate) fn mark_rsvp_in_progress(&self) {
@@ -229,7 +322,7 @@ impl MeetingBanner {
 /// Show or hide the banner based on calendar attachments in the current message.
 pub fn update_meeting_banner(
     banner: &MeetingBanner,
-    message_id: alcedo_core::MessageId,
+    message_id: MessageId,
     account_email: &str,
     attachments: &[BodyAttachment],
     cid_cache: &CidCache,
@@ -242,6 +335,7 @@ pub fn update_meeting_banner(
     while let Some(c) = banner.rsvp_box.first_child() {
         banner.rsvp_box.remove(&c);
     }
+    banner.response_box.set_visible(false);
 
     let Some(att) = attachments
         .iter()
@@ -342,6 +436,10 @@ pub fn update_meeting_banner(
                 });
                 let row = build_rsvp_buttons(on_choice);
                 banner.rsvp_box.append(&row);
+                let sent = banner.responses.borrow().get(&message_id).copied();
+                if let Some(status) = sent {
+                    banner.show_response(status);
+                }
                 banner
                     .add_btn
                     .set_tooltip_text(Some(&tr!("Respond using the buttons")));
@@ -406,6 +504,73 @@ mod tests {
     use chrono::TimeZone;
     use chrono_tz::America::Los_Angeles;
     use chrono_tz::Europe::Paris;
+
+    fn banner_showing_rsvp_for(message_id: MessageId) -> MeetingBanner {
+        let banner = build_meeting_banner();
+        *banner.message_id.borrow_mut() = Some(message_id);
+        banner.rsvp_box.set_visible(true);
+        banner
+    }
+
+    #[test]
+    fn calendar_chooser_stays_usable_while_reply_sends() {
+        crate::test_support::gtk_test_run(|| {
+            let banner = banner_showing_rsvp_for(MessageId(1));
+            let anchor = banner.calendar_destination_anchor();
+            let popover = gtk::Popover::new();
+            let choice = gtk::Button::with_label("Work");
+            popover.set_child(Some(&choice));
+            popover.set_parent(&anchor);
+
+            banner.mark_rsvp_in_progress();
+
+            assert!(
+                choice.is_sensitive(),
+                "calendar choices must stay clickable after Accept"
+            );
+            popover.unparent();
+        });
+    }
+
+    #[test]
+    fn sent_reply_replaces_rsvp_buttons() {
+        crate::test_support::gtk_test_run(|| {
+            let banner = banner_showing_rsvp_for(MessageId(1));
+            banner.mark_rsvp_in_progress();
+
+            banner.mark_responded(MessageId(1), ParticipationStatus::Accepted);
+
+            assert!(!banner.rsvp_box.get_visible());
+            assert!(banner.rsvp_box.is_sensitive());
+            assert!(banner.response_box.get_visible());
+            assert_eq!(
+                banner.response_label.label(),
+                response_summary(ParticipationStatus::Accepted)
+            );
+        });
+    }
+
+    #[test]
+    fn reply_to_another_message_keeps_rsvp_buttons() {
+        crate::test_support::gtk_test_run(|| {
+            let banner = banner_showing_rsvp_for(MessageId(1));
+
+            banner.mark_responded(MessageId(2), ParticipationStatus::Declined);
+
+            assert!(banner.rsvp_box.get_visible());
+            assert!(!banner.response_box.get_visible());
+        });
+    }
+
+    #[test]
+    fn response_summary_names_each_reply() {
+        let accepted = response_summary(ParticipationStatus::Accepted);
+        let tentative = response_summary(ParticipationStatus::Tentative);
+        let declined = response_summary(ParticipationStatus::Declined);
+        assert_ne!(accepted, tentative);
+        assert_ne!(accepted, declined);
+        assert_ne!(tentative, declined);
+    }
 
     #[test]
     fn format_invite_when_all_day() {
