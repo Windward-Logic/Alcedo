@@ -6,8 +6,25 @@ use alcedo_core::{
     Account, AccountId, Address, AuthMethod, Envelope, Folder, FolderId, MessageId, OAuthProvider,
     SpecialUse, ThreadId,
 };
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;
+
+use crate::mock_rich::{MockBody, rich_standard_mails};
+
+/// Fixed namespace for the ids of mock data, so the same input always gives
+/// the same ids.
+const MOCK_NAMESPACE: Uuid = Uuid::from_u128(0x6d6f_636b_5f61_6c63_6564_6f5f_6461_7461);
+
+/// Generated messages in each mock account, before the rich mails.
+const MOCK_MESSAGES_PER_ACCOUNT: usize = 10;
+
+/// A stable thread id for mock message `id`.
+pub fn mock_thread_id(id: MessageId) -> ThreadId {
+    ThreadId(Uuid::new_v5(
+        &MOCK_NAMESPACE,
+        format!("thread-{}", id.0).as_bytes(),
+    ))
+}
 
 /// Mock accounts, folders, envelopes, and message bodies for `ALCEDO_MOCK=1`.
 pub struct MockData {
@@ -15,6 +32,9 @@ pub struct MockData {
     pub folders: HashMap<AccountId, Vec<Folder>>,
     pub envelopes: Vec<Envelope>,
     pub bodies: HashMap<MessageId, String>,
+    /// Messages with an HTML body, inline images or attachments. Each also has
+    /// a plain-text entry in `bodies`.
+    pub rich: HashMap<MessageId, MockBody>,
 }
 
 impl Default for MockData {
@@ -24,15 +44,22 @@ impl Default for MockData {
 }
 
 impl MockData {
+    /// The data as of now: message dates count back from the current time.
     pub fn new() -> Self {
+        Self::new_at(Utc::now())
+    }
+
+    /// The same data with message dates counting back from `now`.
+    pub fn new_at(now: DateTime<Utc>) -> Self {
         let accounts = mock_accounts();
         let folders = mock_folders(&accounts);
-        let (envelopes, bodies) = mock_envelopes(&accounts);
+        let (envelopes, bodies, rich) = mock_envelopes(&accounts, now);
         Self {
             accounts,
             folders,
             envelopes,
             bodies,
+            rich,
         }
     }
 }
@@ -73,7 +100,7 @@ fn is_gmail(account: &Account) -> bool {
     account.imap_host == OAuthProvider::Google.imap_host() || account.email.ends_with("@gmail.com")
 }
 
-fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folder>> {
+pub(crate) fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folder>> {
     accounts
         .iter()
         .enumerate()
@@ -107,8 +134,9 @@ fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folder>> {
                 "Junk".to_string()
             };
 
-            let inbox_unread = if account_index == 0 { 7 } else { 10 };
-            let inbox_total = if account_index == 0 { 8 } else { 10 };
+            // The first account's inbox also holds the rich mails (all unread).
+            let inbox_unread = 10;
+            let inbox_total = if account_index == 0 { 11 } else { 10 };
             let sent_unread = if account_index == 0 { 2 } else { 0 };
             let sent_total = if account_index == 0 { 2 } else { 0 };
 
@@ -216,7 +244,7 @@ fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folder>> {
         .collect()
 }
 
-fn mock_accounts() -> Vec<Account> {
+pub(crate) fn mock_accounts() -> Vec<Account> {
     vec![
         Account {
             id: AccountId(Uuid::parse_str("11111111-1111-1111-1111-111111111111").unwrap()),
@@ -279,8 +307,13 @@ fn mock_accounts() -> Vec<Account> {
     ]
 }
 
-fn mock_envelopes(accounts: &[Account]) -> (Vec<Envelope>, HashMap<MessageId, String>) {
-    let now = Utc::now();
+type MockEnvelopes = (
+    Vec<Envelope>,
+    HashMap<MessageId, String>,
+    HashMap<MessageId, MockBody>,
+);
+
+fn mock_envelopes(accounts: &[Account], now: DateTime<Utc>) -> MockEnvelopes {
     let subjects = [
         "Project kickoff notes",
         "Re: Design review feedback",
@@ -315,7 +348,7 @@ fn mock_envelopes(accounts: &[Account]) -> (Vec<Envelope>, HashMap<MessageId, St
     for (account_index, account) in accounts.iter().enumerate() {
         let inbox_id = inbox_folder_id(account_index);
         let sent_id = sent_folder_id(account_index);
-        let per_account = 10usize;
+        let per_account = MOCK_MESSAGES_PER_ACCOUNT;
 
         for offset in 0..per_account {
             let folder_id = if account_index == 0 && offset < 2 {
@@ -409,7 +442,7 @@ fn mock_envelopes(accounts: &[Account]) -> (Vec<Envelope>, HashMap<MessageId, St
                 account_id: account.id,
                 folder_id,
                 uid: (offset + 1) as u32,
-                thread_id: ThreadId(Uuid::new_v4()),
+                thread_id: mock_thread_id(id),
                 date,
                 subject: subject.to_string(),
                 from,
@@ -432,8 +465,22 @@ fn mock_envelopes(accounts: &[Account]) -> (Vec<Envelope>, HashMap<MessageId, St
         }
     }
 
+    let mut rich = HashMap::new();
+    if let Some(account) = accounts.first() {
+        let inbox = inbox_folder_id(0);
+        for (offset, mail) in rich_standard_mails().into_iter().enumerate() {
+            let id = MessageId(message_id);
+            message_id += 1;
+            let mut envelope = mail.envelope(account, inbox, id, now - mail.age);
+            envelope.uid = (MOCK_MESSAGES_PER_ACCOUNT + offset + 1) as u32;
+            bodies.insert(id, mail.body.text.clone());
+            rich.insert(id, mail.body);
+            envelopes.push(envelope);
+        }
+    }
+
     envelopes.sort_by(|a, b| b.date.cmp(&a.date));
-    (envelopes, bodies)
+    (envelopes, bodies, rich)
 }
 
 #[cfg(test)]

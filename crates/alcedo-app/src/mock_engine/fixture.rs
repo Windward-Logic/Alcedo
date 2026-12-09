@@ -1,0 +1,169 @@
+//! The mail a [`super::MockEngine`] serves: accounts, folders, messages and
+//! their bodies. Every constructor takes the base time and builds ids from a
+//! fixed namespace, so the same call always gives the same fixture.
+
+use std::collections::HashMap;
+
+use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, SpecialUse};
+use chrono::{DateTime, Duration, Utc};
+
+use crate::mock::{MockData, mock_accounts, mock_folders, mock_thread_id};
+use crate::mock_rich::{MockBody, MockMail, hostile_mails};
+
+/// Accounts, folders, messages and bodies for the mock engine.
+#[derive(Clone, Debug)]
+pub struct MockFixture {
+    pub accounts: Vec<Account>,
+    /// Folders per account, in the same order as `accounts`.
+    pub folders: Vec<(AccountId, Vec<Folder>)>,
+    pub envelopes: Vec<Envelope>,
+    /// Bodies by message. A message without an entry opens with its snippet
+    /// as plain text, which keeps large fixtures small.
+    pub bodies: HashMap<MessageId, MockBody>,
+}
+
+impl MockFixture {
+    /// Today's demo data plus the rich mails (newsletter with remote images,
+    /// inline image, two attachments). Folder counts are recomputed from the
+    /// messages, so they always match what the engine serves.
+    pub fn standard(base: DateTime<Utc>) -> Self {
+        let data = MockData::new_at(base);
+        let mut bodies: HashMap<MessageId, MockBody> = data
+            .bodies
+            .into_iter()
+            .map(|(id, text)| {
+                (
+                    id,
+                    MockBody {
+                        text,
+                        ..MockBody::default()
+                    },
+                )
+            })
+            .collect();
+        bodies.extend(data.rich);
+        let folders = data
+            .accounts
+            .iter()
+            .map(|account| {
+                (
+                    account.id,
+                    data.folders.get(&account.id).cloned().unwrap_or_default(),
+                )
+            })
+            .collect();
+        let mut fixture = Self {
+            accounts: data.accounts,
+            folders,
+            envelopes: data.envelopes,
+            bodies,
+        };
+        fixture.recount_folders();
+        fixture
+    }
+
+    /// One account whose inbox holds only the hostile mails from
+    /// [`crate::mock_rich::HOSTILE_CASES`]. Kept apart from [`Self::standard`]
+    /// so demo screens never show them.
+    pub fn hostile(base: DateTime<Utc>) -> Self {
+        let accounts: Vec<Account> = mock_accounts().into_iter().take(1).collect();
+        let folders_by_account = mock_folders(&accounts);
+        let account = &accounts[0];
+        let folders = folders_by_account
+            .get(&account.id)
+            .cloned()
+            .unwrap_or_default();
+        let inbox = inbox_of(&folders);
+        let mut envelopes = Vec::new();
+        let mut bodies = HashMap::new();
+        for (index, mail) in hostile_mails().into_iter().enumerate() {
+            let id = MessageId(index as i64 + 1);
+            envelopes.push(mail.envelope(account, inbox, id, base - mail.age));
+            bodies.insert(id, mail.body);
+        }
+        let mut fixture = Self {
+            folders: vec![(account.id, folders)],
+            accounts,
+            envelopes,
+            bodies,
+        };
+        fixture.recount_folders();
+        fixture
+    }
+
+    /// One account with `count` generated messages in its inbox, one minute
+    /// apart, for checking list performance.
+    pub fn large(count: usize, base: DateTime<Utc>) -> Self {
+        let accounts: Vec<Account> = mock_accounts().into_iter().take(1).collect();
+        let folders = mock_folders(&accounts)
+            .remove(&accounts[0].id)
+            .unwrap_or_default();
+        let inbox = inbox_of(&folders);
+        let account = &accounts[0];
+        let envelopes = (0..count)
+            .map(|index| {
+                let id = MessageId(index as i64 + 1);
+                let mail = generated_mail(index);
+                let mut envelope =
+                    mail.envelope(account, inbox, id, base - Duration::minutes(index as i64));
+                envelope.uid = index as u32 + 1;
+                envelope.seen = !index.is_multiple_of(3);
+                envelope.thread_id = mock_thread_id(id);
+                envelope
+            })
+            .collect();
+        let mut fixture = Self {
+            folders: vec![(account.id, folders)],
+            accounts,
+            envelopes,
+            bodies: HashMap::new(),
+        };
+        fixture.recount_folders();
+        fixture
+    }
+
+    /// Set every folder's `unread` and `total` from the messages in it.
+    pub(super) fn recount_folders(&mut self) {
+        for (_, folders) in &mut self.folders {
+            for folder in folders {
+                let (mut unread, mut total) = (0u32, 0u32);
+                for envelope in self.envelopes.iter().filter(|e| e.folder_id == folder.id) {
+                    total += 1;
+                    unread += u32::from(!envelope.seen);
+                }
+                folder.unread = unread;
+                folder.total = total;
+            }
+        }
+    }
+}
+
+fn inbox_of(folders: &[Folder]) -> FolderId {
+    folders
+        .iter()
+        .find(|folder| folder.special == SpecialUse::Inbox)
+        .map(|folder| folder.id)
+        .expect("mock folders always include an inbox")
+}
+
+/// A plain generated mail for the large fixture.
+fn generated_mail(index: usize) -> MockMail {
+    const SENDERS: [(&str, &str); 4] = [
+        ("Jordan Lee", "jordan@example.com"),
+        ("Priya Shah", "priya@company.io"),
+        ("Notifications", "noreply@service.dev"),
+        ("Sam Rivera", "sam@client.org"),
+    ];
+    let (name, email) = SENDERS[index % SENDERS.len()];
+    MockMail {
+        subject: format!("Generated message {}", index + 1),
+        from: Address {
+            name: Some(name.to_string()),
+            email: email.to_string(),
+        },
+        snippet: format!("Body of generated message {}.", index + 1),
+        age: Duration::zero(),
+        has_attachments: index.is_multiple_of(5),
+        body: MockBody::default(),
+    }
+}

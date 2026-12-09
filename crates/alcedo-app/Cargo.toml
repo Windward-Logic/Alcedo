@@ -12,10 +12,12 @@ alcedo-html = { workspace = true }
 alcedo-i18n = { workspace = true }
 chrono = { workspace = true }
 directories = { workspace = true }
+flume = "0.11"
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 tracing = { workspace = true }
+tokio = { workspace = true }
 unicode-general-category = { workspace = true }
 url = { workspace = true }
 uuid = { workspace = true }

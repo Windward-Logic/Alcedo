@@ -18,5 +18,7 @@ pub mod folder_bar;
 pub mod list_density;
 pub mod message_list;
 pub mod mock;
+pub mod mock_engine;
+pub mod mock_rich;
 pub mod notifications;
 pub mod reader_body;
