@@ -51,11 +51,18 @@ fn startup_announces_every_account_before_any_folder() {
         .take_while(|e| matches!(e, SyncEvent::AccountAdded(_)))
         .count();
     assert_eq!(accounts, 3);
-    for pair in events[accounts..].chunks(2) {
-        assert!(matches!(pair[0], SyncEvent::FoldersUpdated { .. }));
-        assert!(matches!(pair[1], SyncEvent::UnreadCounts { .. }));
-    }
-    assert_eq!(events.len(), 3 + 3 * 2);
+    let (folders, counts) = events[accounts..].split_at(3);
+    assert!(
+        folders
+            .iter()
+            .all(|e| matches!(e, SyncEvent::FoldersUpdated { .. }))
+    );
+    assert!(
+        counts
+            .iter()
+            .all(|e| matches!(e, SyncEvent::UnreadCounts { .. }))
+    );
+    assert_eq!(counts.len(), 3);
 }
 
 #[test]
@@ -221,11 +228,29 @@ fn set_flags_reports_each_message_then_one_count_per_account() {
         .filter(|e| ids.contains(&e.id))
         .map(|e| e.account_id)
         .collect();
-    let counts = events
+    let kinds: Vec<&str> = events
         .iter()
-        .filter(|e| matches!(e, SyncEvent::UnreadCounts { .. }))
-        .count();
-    assert_eq!(counts, accounts.len());
+        .map(|e| match e {
+            SyncEvent::EnvelopeUpdated(_) => "envelope",
+            SyncEvent::FoldersUpdated { .. } => "folders",
+            SyncEvent::UnreadCounts { .. } => "counts",
+            _ => "other",
+        })
+        .collect();
+    // Messages, then one folder list per touched account, then counts for all.
+    let expected: Vec<&str> = std::iter::repeat_n("envelope", ids.len())
+        .chain(std::iter::repeat_n("folders", accounts.len()))
+        .chain(std::iter::repeat_n("counts", 3))
+        .collect();
+    assert_eq!(kinds, expected);
+}
+
+#[test]
+fn ignored_command_name_stops_at_the_first_non_word_character() {
+    use std::fmt::Write as _;
+    let mut name = super::VariantName::default();
+    let _ = write!(name, "Login {{ password: \"secret\" }}");
+    assert_eq!(name.0, "Login");
 }
 
 #[test]

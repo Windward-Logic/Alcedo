@@ -3,7 +3,13 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands a reading screen needs are answered; every other command
-//! is ignored (logged at debug level). The rules live in [`EngineState`], which
+//! is ignored (logged at debug level).
+//!
+//! Differences from `SyncRuntime`, on purpose: at startup it does not send the
+//! unified-inbox list (that needs the user's list mode, so the front end asks
+//! with `SelectUnifiedInbox`) nor the contact, snippet and PGP events; and it
+//! sends `UnreadCounts` right after the folder lists, standing in for the
+//! account workers that send them a little later in the real engine. The rules live in [`EngineState`], which
 //! takes a command and returns the events to send, so they are tested without a
 //! runtime. `MockEngine::start` only moves commands and events between the
 //! channels and that state.
@@ -11,6 +17,7 @@
 mod fixture;
 
 use std::collections::{BTreeSet, HashSet};
+use std::fmt::Write as _;
 
 use alcedo_core::{
     AccountId, Envelope, EnvelopeListKind, MessageId, MessageListMode, PgpStatus, SpecialUse,
@@ -70,7 +77,8 @@ impl EngineState {
     }
 
     /// Every account first (so the app knows them all before any folder
-    /// arrives), then each account's folders and unread counts.
+    /// arrives), then each account's folders (only when it has some, as the
+    /// real engine does), then the unread counts of every account.
     fn startup_events(&self) -> Vec<SyncEvent> {
         let mut events: Vec<SyncEvent> = self
             .fixture
@@ -80,12 +88,14 @@ impl EngineState {
             .map(SyncEvent::AccountAdded)
             .collect();
         for (account, folders) in &self.fixture.folders {
-            events.push(SyncEvent::FoldersUpdated {
-                account: *account,
-                folders: folders.clone(),
-            });
-            events.push(self.unread_counts(*account));
+            if !folders.is_empty() {
+                events.push(SyncEvent::FoldersUpdated {
+                    account: *account,
+                    folders: folders.clone(),
+                });
+            }
         }
+        events.extend(self.all_unread_counts());
         events
     }
 
@@ -176,8 +186,17 @@ impl EngineState {
         }
     }
 
-    /// Update the flags, then report each changed message and, last, the new
-    /// unread counts of every account touched.
+    fn all_unread_counts(&self) -> Vec<SyncEvent> {
+        self.fixture
+            .accounts
+            .iter()
+            .map(|account| self.unread_counts(account.id))
+            .collect()
+    }
+
+    /// Update the flags, then report in the real engine's order: each changed
+    /// message, the folder list of each account touched (new badges), and the
+    /// unread counts of every account.
     fn set_flags(
         &mut self,
         ids: &[MessageId],
@@ -203,11 +222,15 @@ impl EngineState {
             events.push(SyncEvent::EnvelopeUpdated(envelope.clone()));
         }
         self.fixture.recount_folders();
-        events.extend(
-            accounts
-                .into_iter()
-                .map(|account| self.unread_counts(account)),
-        );
+        for account in accounts {
+            if let Some((_, folders)) = self.fixture.folders.iter().find(|(a, _)| *a == account) {
+                events.push(SyncEvent::FoldersUpdated {
+                    account,
+                    folders: folders.clone(),
+                });
+            }
+        }
+        events.extend(self.all_unread_counts());
         events
     }
 
@@ -258,17 +281,32 @@ fn list_event(list: Vec<Envelope>, mode: MessageListMode, kind: EnvelopeListKind
 }
 
 /// Log which command was ignored, by variant name only: the fields can hold
-/// passwords or message text.
+/// passwords or message text. The name is cut from the `Debug` output as it is
+/// written, so the rest is never stored.
 fn log_ignored(command: &UiCommand) {
     if !tracing::enabled!(tracing::Level::DEBUG) {
         return;
     }
-    let debug = format!("{command:?}");
-    let name = debug
-        .split(|c: char| !c.is_alphanumeric())
-        .next()
-        .unwrap_or("?");
-    tracing::debug!(command = name, "mock engine ignores this command");
+    let mut name = VariantName::default();
+    // The error only means the writer stopped after the name.
+    let _ = write!(name, "{command:?}");
+    tracing::debug!(command = name.0, "mock engine ignores this command");
+}
+
+/// A `fmt::Write` that keeps the leading word and then refuses more text.
+#[derive(Default)]
+struct VariantName(String);
+
+impl std::fmt::Write for VariantName {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        for c in text.chars() {
+            if !c.is_alphanumeric() && c != '_' {
+                return Err(std::fmt::Error);
+            }
+            self.0.push(c);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
