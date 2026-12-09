@@ -263,16 +263,249 @@
         });
       }
 
-      function postHtml() {
+      // `html` lets a caller that already serialized the body avoid doing it twice.
+      function postHtml(html) {
         if (
           window.webkit &&
           window.webkit.messageHandlers &&
           window.webkit.messageHandlers.compose
         ) {
           window.webkit.messageHandlers.compose.postMessage(
-            JSON.stringify({ type: "html", html: editor.innerHTML })
+            JSON.stringify({
+              type: "html",
+              html: html === undefined ? editor.innerHTML : html,
+            })
           );
         }
+      }
+
+      // Undo history. WebKit's own undo stack points at DOM nodes, and this
+      // script replaces nodes directly (setHtml, line spacing, image resize),
+      // which breaks that stack. So the page keeps full-body snapshots and
+      // handles undo and redo itself. WebKit's own history* inputs are cancelled.
+      // The state is not named `history`: that is window.history.
+      var HISTORY_MAX_STEPS = 200;
+      var HISTORY_MAX_BYTES = 8 * 1024 * 1024; // undo + redo together
+      var TYPING_COALESCE_MS = 1000;
+      var undoHistory = {
+        undo: [],
+        redo: [],
+        current: null,
+        bytes: 0,
+        lastGroup: null,
+        lastTime: 0,
+      };
+      var historyMuted = false; // true while alcedoCompose runs a command
+
+      function historyNow() {
+        return Date.now();
+      }
+
+      function entrySize(entry) {
+        return entry.html.length * 2;
+      }
+
+      function nodePath(node) {
+        var path = [];
+        while (node && node !== editor) {
+          var parent = node.parentNode;
+          if (!parent) {
+            return null;
+          }
+          path.unshift(Array.prototype.indexOf.call(parent.childNodes, node));
+          node = parent;
+        }
+        return node === editor ? path : null;
+      }
+
+      function serializePoint(node, offset) {
+        var path = nodePath(node);
+        return path ? [path, offset] : null;
+      }
+
+      function serializeSelection() {
+        var sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0) {
+          return null;
+        }
+        var range = sel.getRangeAt(0);
+        if (!inEditor(range.startContainer) || !inEditor(range.endContainer)) {
+          return null;
+        }
+        var start = serializePoint(range.startContainer, range.startOffset);
+        var end = serializePoint(range.endContainer, range.endOffset);
+        return start && end ? { start: start, end: end } : null;
+      }
+
+      function resolvePoint(point) {
+        var node = editor;
+        for (var i = 0; i < point[0].length; i += 1) {
+          node = node.childNodes[point[0][i]];
+          if (!node) {
+            return null;
+          }
+        }
+        var max = node.nodeType === 3 ? node.length : node.childNodes.length;
+        return { node: node, offset: Math.min(point[1], max) };
+      }
+
+      // A path that no longer exists puts the caret at the end of the body.
+      function restoreSelection(saved) {
+        var sel = window.getSelection();
+        if (!sel) {
+          return;
+        }
+        var range = document.createRange();
+        var start = saved ? resolvePoint(saved.start) : null;
+        var end = saved ? resolvePoint(saved.end) : null;
+        try {
+          if (start && end) {
+            range.setStart(start.node, start.offset);
+            range.setEnd(end.node, end.offset);
+          } else {
+            range.selectNodeContents(editor);
+            range.collapse(false);
+          }
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch (e) {}
+      }
+
+      function captureState(html) {
+        return { html: html, sel: serializeSelection() };
+      }
+
+      // current.sel must hold the caret from just before the next change.
+      function refreshCurrentCaret() {
+        var sel = serializeSelection();
+        if (undoHistory.current && sel) {
+          undoHistory.current.sel = sel;
+        }
+      }
+
+      function historyReset(html) {
+        undoHistory.undo = [];
+        undoHistory.redo = [];
+        undoHistory.bytes = 0;
+        undoHistory.lastGroup = null;
+        undoHistory.lastTime = 0;
+        undoHistory.current = captureState(html === undefined ? editor.innerHTML : html);
+      }
+
+      function trimHistory() {
+        var h = undoHistory;
+        while (
+          h.undo.length > 1 &&
+          (h.undo.length > HISTORY_MAX_STEPS || h.bytes > HISTORY_MAX_BYTES)
+        ) {
+          h.bytes -= entrySize(h.undo.shift());
+        }
+      }
+
+      // group is "insert", "delete" or "command". Typing bursts of the same
+      // group share one step. Returns the body HTML it serialized.
+      function commitChange(group) {
+        var h = undoHistory;
+        var next = captureState(editor.innerHTML);
+        if (next.html === h.current.html) {
+          if (next.sel) {
+            h.current.sel = next.sel;
+          }
+          return next.html;
+        }
+        var now = historyNow();
+        var joinsBurst =
+          group !== "command" &&
+          group === h.lastGroup &&
+          now - h.lastTime < TYPING_COALESCE_MS;
+        if (!joinsBurst) {
+          h.undo.push(h.current);
+          h.bytes += entrySize(h.current);
+        }
+        h.current = next;
+        h.redo.forEach(function (entry) {
+          h.bytes -= entrySize(entry);
+        });
+        h.redo = [];
+        h.lastGroup = group;
+        h.lastTime = now;
+        trimHistory();
+        return next.html;
+      }
+
+      function historyGroupFor(inputType) {
+        switch (inputType) {
+          case "insertText":
+          case "insertCompositionText":
+          case "insertFromComposition":
+          case "deleteCompositionText":
+            return "insert";
+          case "deleteContentBackward":
+          case "deleteContentForward":
+          case "deleteWordBackward":
+          case "deleteWordForward":
+            return "delete";
+          default:
+            return "command";
+        }
+      }
+
+      // One undo step per toolbar action: execCommand fires input events of
+      // its own, so they are muted while fn runs.
+      function runAsCommand(fn) {
+        refreshCurrentCaret();
+        historyMuted = true;
+        try {
+          fn();
+        } finally {
+          historyMuted = false;
+        }
+        postHtml(commitChange("command"));
+      }
+
+      function applyState(state) {
+        endImgResize(false);
+        editor.innerHTML = state.html;
+        savedRange = null;
+        hideImgOverlay();
+        restoreSelection(state.sel);
+        editor.focus({ preventScroll: true });
+        var sel = window.getSelection();
+        var node = sel && sel.rangeCount > 0 ? sel.focusNode : null;
+        var el = node && node.nodeType === 1 ? node : node && node.parentElement;
+        if (el && el.scrollIntoView) {
+          el.scrollIntoView({ block: "nearest" });
+        }
+        undoHistory.lastGroup = null;
+        postHtml(state.html);
+      }
+
+      function historyUndo() {
+        var h = undoHistory;
+        if (h.undo.length === 0) {
+          return false;
+        }
+        refreshCurrentCaret();
+        var previous = h.undo.pop();
+        h.redo.push(h.current);
+        h.bytes += entrySize(h.current) - entrySize(previous);
+        h.current = previous;
+        applyState(previous);
+        return true;
+      }
+
+      function historyRedo() {
+        var h = undoHistory;
+        if (h.redo.length === 0) {
+          return false;
+        }
+        refreshCurrentCaret();
+        var next = h.redo.pop();
+        h.undo.push(h.current);
+        h.bytes += entrySize(h.current) - entrySize(next);
+        h.current = next;
+        applyState(next);
+        return true;
       }
 
       function scrollEditorToTop() {
@@ -442,6 +675,8 @@
         if (event.button !== 0 || !activeImg) {
           return;
         }
+        // Clicking the image fires no beforeinput, so the caret is saved here.
+        refreshCurrentCaret();
         var img = activeImg;
         var orig = {
           width: img.getAttribute("width"),
@@ -510,7 +745,7 @@
           }
         }
         if (widthChanged) {
-          postHtml();
+          postHtml(commitChange("command"));
         } else {
           restoreImgOrig(img, state.orig);
         }
@@ -528,6 +763,8 @@
         if (!had) {
           return;
         }
+        selectImgNode(img);
+        refreshCurrentCaret();
         img.removeAttribute("width");
         img.removeAttribute("height");
         img.style.removeProperty("width");
@@ -536,69 +773,77 @@
         if (img.style.length === 0) {
           img.removeAttribute("style");
         }
-        selectImgNode(img);
         updateImgOverlay();
-        postHtml();
+        postHtml(commitChange("command"));
       }
 
       window.alcedoCompose = {
         exec: function (cmd, value) {
-          document.execCommand(cmd, false, value || null);
-          editor.focus();
-          postHtml();
+          runAsCommand(function () {
+            document.execCommand(cmd, false, value || null);
+            editor.focus();
+          });
         },
         insertHTML: function (html) {
-          document.execCommand("insertHTML", false, html);
-          editor.focus();
-          postHtml();
+          runAsCommand(function () {
+            document.execCommand("insertHTML", false, html);
+            editor.focus();
+          });
         },
         wrapTag: function (tag) {
-          var sel = window.getSelection();
-          document.execCommand(
-            "insertHTML",
-            false,
-            "<" + tag + ">" + sel + "</" + tag + ">"
-          );
-          editor.focus();
-          postHtml();
+          runAsCommand(function () {
+            var sel = window.getSelection();
+            document.execCommand(
+              "insertHTML",
+              false,
+              "<" + tag + ">" + sel + "</" + tag + ">"
+            );
+            editor.focus();
+          });
         },
         applyLineSpacing: function (mult) {
           if (mult !== "1" && mult !== "1.15" && mult !== "1.5" && mult !== "2") {
             return;
           }
+          // Restored before runAsCommand saves the caret, so undo brings back
+          // the selection the menu acted on, not the one the blur collapsed.
           var range = rangeForSpacing();
           editor.focus();
           if (range) {
             restoreRange(range);
           }
-          var blocks = blocksForRange(range);
-          if (blocks.length === 0) {
-            document.execCommand("formatBlock", false, "div");
-            var sel = window.getSelection();
-            if (sel && sel.rangeCount > 0) {
-              blocks = blocksForRange(sel.getRangeAt(0));
+          runAsCommand(function () {
+            var blocks = blocksForRange(range);
+            if (blocks.length === 0) {
+              document.execCommand("formatBlock", false, "div");
+              var sel = window.getSelection();
+              if (sel && sel.rangeCount > 0) {
+                blocks = blocksForRange(sel.getRangeAt(0));
+              }
             }
-          }
-          blocks.forEach(function (block) {
-            if (isMarker(block)) {
-              return;
-            }
-            block.style.margin = "0";
-            block.style.lineHeight = mult;
+            blocks.forEach(function (block) {
+              if (isMarker(block)) {
+                return;
+              }
+              block.style.margin = "0";
+              block.style.lineHeight = mult;
+            });
+            editorSelecting = true;
+            rememberSelection();
+            editorSelecting = false;
           });
-          editorSelecting = true;
-          rememberSelection();
-          editorSelecting = false;
-          postHtml();
         },
         getHtml: function () {
           return editor.innerHTML;
         },
         setHtml: function (html, focusStart) {
+          endImgResize(false);
           savedRange = null;
           hideImgOverlay();
           editor.innerHTML = html || "";
-          postHtml();
+          var loaded = editor.innerHTML;
+          historyReset(loaded);
+          postHtml(loaded);
           scrollEditorToTop();
           if (focusStart) {
             focusAtStart();
@@ -620,6 +865,11 @@
         },
         scrollToStart: function () {
           scrollEditorToTop();
+        },
+        undo: historyUndo,
+        redo: historyRedo,
+        historyDepth: function () {
+          return { undo: undoHistory.undo.length, redo: undoHistory.redo.length };
         },
       };
 
@@ -646,12 +896,36 @@
         }
       });
 
-      editor.addEventListener("input", function () {
+      editor.addEventListener("input", function (event) {
         var sel = window.getSelection();
         if (sel && sel.rangeCount > 0) {
           stampDefaultLineHeight(blockForNode(sel.getRangeAt(0).startContainer));
         }
-        postHtml();
+        // Commands commit once when they finish; a composition commits when
+        // it ends. Committing after the stamp keeps the stamped style in the
+        // same step.
+        if (historyMuted || event.isComposing) {
+          postHtml();
+          return;
+        }
+        postHtml(commitChange(historyGroupFor(event.inputType)));
+      });
+      editor.addEventListener("compositionstart", refreshCurrentCaret);
+      editor.addEventListener("compositionend", function () {
+        if (!historyMuted) {
+          postHtml(commitChange("insert"));
+        }
+      });
+      editor.addEventListener("beforeinput", function (event) {
+        if (event.inputType === "historyUndo") {
+          event.preventDefault();
+          historyUndo();
+        } else if (event.inputType === "historyRedo") {
+          event.preventDefault();
+          historyRedo();
+        } else if (!historyMuted && !event.isComposing) {
+          refreshCurrentCaret();
+        }
       });
       editor.addEventListener("paste", function (event) {
         if (event.clipboardData && event.clipboardData.files.length > 0) {
@@ -681,12 +955,47 @@
         });
       });
 
+      // `key` first, so Ctrl+Z follows the printed Z on Latin layouts such as
+      // QWERTZ. A non-Latin layout (Cyrillic, Greek) gives no Latin `key`, so
+      // the physical key decides there.
+      function historyLetter(event) {
+        var key = (event.key || "").toLowerCase();
+        if (/^[a-z]$/.test(key)) {
+          return key;
+        }
+        var code = /^Key([A-Z])$/.exec(event.code || "");
+        return code ? code[1].toLowerCase() : "";
+      }
+
+      function historyKeyAction(event) {
+        if (!event.ctrlKey || event.altKey || event.metaKey || event.isComposing) {
+          return null;
+        }
+        var key = historyLetter(event);
+        if (key === "z") {
+          return event.shiftKey ? "redo" : "undo";
+        }
+        return key === "y" && !event.shiftKey ? "redo" : null;
+      }
+
       document.addEventListener(
         "keydown",
         function (event) {
           if (resizeState && event.key === "Escape") {
             event.preventDefault();
             endImgResize(false);
+            return;
+          }
+          var action = historyKeyAction(event);
+          if (action && inEditor(event.target)) {
+            event.preventDefault();
+            event.stopPropagation();
+            endImgResize(false);
+            if (action === "undo") {
+              historyUndo();
+            } else {
+              historyRedo();
+            }
           }
         },
         true
@@ -756,6 +1065,7 @@
       });
 
       document.execCommand("defaultParagraphSeparator", false, "div");
+      historyReset();
     </script>
   </body>
 </html>
