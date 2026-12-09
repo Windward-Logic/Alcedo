@@ -6,6 +6,7 @@ pub mod contacts;
 pub mod folders;
 pub mod handle;
 pub mod identities;
+pub mod lock;
 pub mod messages;
 pub mod pgp;
 pub mod queued_sends;
@@ -37,6 +38,8 @@ pub enum StoreError {
     Uuid(#[from] uuid::Error),
     #[error("chrono: {0}")]
     Chrono(#[from] chrono::ParseError),
+    #[error("the mail database {} is already open in another Alcedo", path.display())]
+    AlreadyOpen { path: std::path::PathBuf },
     #[error("attachment rejected: {0}")]
     AttachmentRejected(String),
     #[error("{0}")]

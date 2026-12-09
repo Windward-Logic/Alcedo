@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::thread;
 
 use tokio::sync::oneshot;
@@ -14,6 +14,7 @@ use alcedo_core::{
     RoutingHeaders, RuleExecution, RuleId, SmtpEnvelopePolicy, Snippet, SnippetId, ThreadId,
 };
 
+use crate::lock::StoreLock;
 use crate::schema;
 use crate::{AttachmentMeta, MessageLocator, StoreError, StoreResult, StoredMessage, map_core_err};
 
@@ -116,7 +117,10 @@ fn spawn_reader(
 fn xdg_alcedo_dir() -> StoreResult<PathBuf> {
     let base = directories::BaseDirs::new()
         .ok_or_else(|| StoreError::Other("could not resolve XDG base directories".to_string()))?;
-    Ok(base.data_dir().join("alcedo"))
+    // `data_local_dir`, not `data_dir`: on Windows the second is the roaming
+    // profile, which some offices sync between machines, and a mail database
+    // does not belong there. On Linux both are `~/.local/share`.
+    Ok(base.data_local_dir().join("alcedo"))
 }
 
 fn attachments_dir_for_db(db_path: &Path) -> PathBuf {
@@ -176,27 +180,74 @@ where
 pub struct StoreHandle {
     write_tx: mpsc::Sender<Queued<WriteRequest>>,
     read_tx: mpsc::Sender<Queued<ReadRequest>>,
+    /// Keeps the database lock until the last clone is dropped.
+    _lock: Arc<StoreLock>,
 }
 
 impl StoreHandle {
     pub fn open_xdg() -> Result<Self> {
+        Self::try_open_xdg().map_err(map_core_err)
+    }
+
+    /// Like [`Self::open_xdg`], but keeps the typed error so callers can tell
+    /// [`StoreError::AlreadyOpen`] from other failures.
+    pub fn try_open_xdg() -> StoreResult<Self> {
         let db_path = if let Ok(path) = std::env::var("ALCEDO_DB") {
             PathBuf::from(path)
         } else {
-            xdg_alcedo_dir().map_err(map_core_err)?.join("mail.db")
+            xdg_alcedo_dir()?.join("mail.db")
         };
-        Self::open_path(&db_path)
+        Self::try_open_path(&db_path)
     }
 
     pub fn open_path(p: &Path) -> Result<Self> {
-        let writer_conn = schema::open_connection(p).map_err(map_core_err)?;
-        let reader_conn = schema::open_reader(p).map_err(map_core_err)?;
+        Self::try_open_path(p).map_err(map_core_err)
+    }
+
+    /// Like [`Self::open_path`], but keeps the typed error.
+    pub fn try_open_path(p: &Path) -> StoreResult<Self> {
+        // Lock first: opening SQLite runs migrations, which another running
+        // app must not see us start halfway.
+        let lock = StoreLock::acquire(p)?;
+        let writer_conn = schema::open_connection(p)?;
+        let reader_conn = schema::open_reader(p)?;
         let attachments_dir = attachments_dir_for_db(p);
         if let Err(err) = crate::attachments::secure_attachments_dir(&attachments_dir) {
             tracing::warn!(?err, "could not restrict attachment directory permissions");
         }
         let write_tx = spawn_writer(writer_conn, attachments_dir.clone());
         let read_tx = spawn_reader(reader_conn, attachments_dir);
-        Ok(Self { write_tx, read_tx })
+        Ok(Self {
+            write_tx,
+            read_tx,
+            _lock: Arc::new(lock),
+        })
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn second_open_of_same_db_is_refused() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = dir.path().join("mail.db");
+        let _first = StoreHandle::try_open_path(&db).expect("first open");
+        let second = StoreHandle::try_open_path(&db);
+        assert!(matches!(second, Err(StoreError::AlreadyOpen { .. })));
+    }
+
+    #[test]
+    fn lock_is_released_when_handle_dropped() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = dir.path().join("mail.db");
+        let first = StoreHandle::try_open_path(&db).expect("first open");
+        let clone = first.clone();
+        drop(first);
+        // A clone still holds the lock.
+        assert!(StoreHandle::try_open_path(&db).is_err());
+        drop(clone);
+        StoreHandle::try_open_path(&db).expect("open again after every handle dropped");
     }
 }

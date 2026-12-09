@@ -65,11 +65,15 @@ pub fn run(extensions: Extensions) {
     // Mock mode runs on fixture data only: never open (or migrate) the real
     // mail database.
     if !mock {
-        let store = match StoreHandle::open_xdg() {
+        let store = match StoreHandle::try_open_xdg() {
             Ok(store) => store,
             Err(err) => {
                 tracing::error!(%err, "could not open the mail store");
-                show_startup_error(&err.to_string());
+                if matches!(err, alcedo_store::StoreError::AlreadyOpen { .. }) {
+                    show_already_running_error();
+                } else {
+                    show_startup_error(&err.to_string());
+                }
                 drop(rt);
                 std::process::exit(1);
             }
@@ -122,12 +126,26 @@ pub fn run(extensions: Extensions) {
     drop(rt);
 }
 
+/// Another Alcedo app already holds the mail database.
+fn show_already_running_error() {
+    show_error_dialog(
+        tr!("Alcedo is already running"),
+        tr!(
+            "Another Alcedo window or app is already using this mail database. Close it first, then start Alcedo again."
+        ),
+    );
+}
+
 /// Show a store-open failure in a dialog instead of panicking, then exit.
 fn show_startup_error(details: &str) {
     let body = trf!(
         "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance.",
         details = details
     );
+    show_error_dialog(tr!("Could not open mail database"), body);
+}
+
+fn show_error_dialog(heading: String, body: String) {
     let app = adw::Application::builder()
         .application_id("dev.alcedo.Mail")
         .build();
@@ -140,7 +158,7 @@ fn show_startup_error(details: &str) {
             .build();
         window.present();
         let dialog = adw::AlertDialog::builder()
-            .heading(tr!("Could not open mail database"))
+            .heading(&heading)
             .body(&body)
             .build();
         dialog.add_response("quit", &tr!("Quit"));
