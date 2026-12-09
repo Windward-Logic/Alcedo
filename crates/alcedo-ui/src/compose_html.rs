@@ -22,6 +22,7 @@ use webkit6::{
     PolicyDecisionType, UserContentManager, WebContext, WebView,
 };
 
+use crate::compose_toolbar::install_redo_shortcut;
 use crate::settings::{clamp_font_size, editor_font_size};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +90,7 @@ impl ComposeHtmlEditor {
             .wrap_mode(gtk::WrapMode::Word)
             .editable(true)
             .build();
+        install_redo_shortcut(&source_view);
         source_view.update_property(&[gtk::accessible::Property::Label(&tr!("HTML source"))]);
         source_view.buffer().connect_changed({
             let on_html_input = on_html_input.clone();
@@ -748,8 +750,17 @@ fn js_string_literal(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{js_string_literal, paste_as_plain_text_insert_at, preview_wrapper_css};
+    use super::{
+        ComposeHtmlEditor, js_string_literal, paste_as_plain_text_insert_at, preview_wrapper_css,
+    };
+    use relm4::gtk;
+    use relm4::gtk::gio;
+    use relm4::gtk::prelude::*;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::{Duration, Instant};
     use webkit6::ContextMenuAction;
+    use webkit6::prelude::*;
 
     #[test]
     fn paste_as_plain_text_insert_at_already_present() {
@@ -801,5 +812,578 @@ mod tests {
     fn preview_wrapper_css_uses_editor_font() {
         let css = preview_wrapper_css(18);
         assert!(css.contains("font: 18px/1.45"));
+    }
+
+    const PAGE_DEADLINE: Duration = Duration::from_secs(5);
+
+    /// Run the main loop until `done` is true, or fail after the deadline.
+    fn pump_until(what: &str, mut done: impl FnMut() -> bool) {
+        let context = gtk::glib::MainContext::default();
+        let deadline = Instant::now() + PAGE_DEADLINE;
+        while !done() {
+            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            context.iteration(false);
+        }
+    }
+
+    /// An editor whose page has loaded, kept alive with its window.
+    struct LoadedEditor {
+        editor: ComposeHtmlEditor,
+        window: gtk::Window,
+    }
+
+    /// GTK keeps a toplevel window, and its web process, until it is destroyed.
+    impl Drop for LoadedEditor {
+        fn drop(&mut self) {
+            self.window.destroy();
+        }
+    }
+
+    /// `editor.html` is served from the compiled resource bundle, which the
+    /// app registers at startup.
+    fn register_resources() {
+        static REGISTERED: std::sync::Once = std::sync::Once::new();
+        REGISTERED.call_once(|| {
+            gio::resources_register_include!("alcedo-resources.gresource")
+                .expect("register Alcedo resources gresource");
+        });
+    }
+
+    fn loaded_editor() -> LoadedEditor {
+        register_resources();
+        let editor = ComposeHtmlEditor::new(&gtk::TextView::new());
+        editor.show_html();
+        let window = gtk::Window::new();
+        window.set_child(Some(&editor.stack));
+        pump_until("the compose page to load", || editor.compose_ready.get());
+        LoadedEditor { editor, window }
+    }
+
+    /// Run `js` in the page and return its result as text.
+    fn eval(editor: &ComposeHtmlEditor, js: &str) -> String {
+        let result: Rc<RefCell<Option<Result<String, String>>>> = Rc::new(RefCell::new(None));
+        editor
+            .web_view
+            .evaluate_javascript(js, None, None, None::<&gio::Cancellable>, {
+                let result = result.clone();
+                move |outcome| {
+                    *result.borrow_mut() = Some(
+                        outcome
+                            .map(|value| value.to_str().to_string())
+                            .map_err(|err| err.to_string()),
+                    );
+                }
+            });
+        pump_until(&format!("script: {js}"), || result.borrow().is_some());
+        let outcome = result.borrow_mut().take().expect("script finished");
+        outcome.unwrap_or_else(|err| panic!("script failed ({err}): {js}"))
+    }
+
+    /// Fix the page clock, so typing bursts do not depend on real time.
+    fn freeze_clock(editor: &ComposeHtmlEditor) {
+        eval(
+            editor,
+            "window.__now = 0; historyNow = function () { return window.__now; }; 'ok'",
+        );
+    }
+
+    fn advance_clock(editor: &ComposeHtmlEditor, ms: u32) {
+        eval(editor, &format!("window.__now += {ms}; 'ok'"));
+    }
+
+    /// Real typing: `execCommand('insertText')` fires `beforeinput` and
+    /// `input` events with inputType `insertText`.
+    fn type_text(editor: &ComposeHtmlEditor, text: &str) {
+        eval(
+            editor,
+            &format!(
+                "document.getElementById('editor').focus(); \
+                 document.execCommand('insertText', false, {}); 'ok'",
+                js_string_literal(text)
+            ),
+        );
+    }
+
+    fn body_html(editor: &ComposeHtmlEditor) -> String {
+        eval(editor, "window.alcedoCompose.getHtml()")
+    }
+
+    fn undo_depth(editor: &ComposeHtmlEditor) -> String {
+        eval(
+            editor,
+            "JSON.stringify(window.alcedoCompose.historyDepth())",
+        )
+    }
+
+    /// The editor holds `html` as a fresh body: history reset, caret at the end.
+    fn load_body(editor: &ComposeHtmlEditor, html: &str) {
+        eval(
+            editor,
+            &format!(
+                "window.alcedoCompose.setHtml({}, false); \
+                 document.getElementById('editor').focus(); 'ok'",
+                js_string_literal(html)
+            ),
+        );
+    }
+
+    #[test]
+    fn undo_reverts_typing_burst_as_one_step() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "a");
+            type_text(editor, "b");
+            type_text(editor, "c");
+            assert_eq!(body_html(editor), "abc");
+            assert_eq!(undo_depth(editor), r#"{"undo":1,"redo":0}"#);
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "");
+        });
+    }
+
+    #[test]
+    fn typing_after_pause_is_a_separate_step() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "one");
+            advance_clock(editor, 2000);
+            type_text(editor, " two");
+            assert_eq!(body_html(editor), "one two");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "one");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "");
+        });
+    }
+
+    #[test]
+    fn undo_reverts_line_spacing() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            advance_clock(editor, 2000);
+            eval(editor, "window.alcedoCompose.applyLineSpacing('2'); 'ok'");
+            assert!(body_html(editor).contains("line-height: 2"));
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "hello");
+        });
+    }
+
+    #[test]
+    fn undo_reverts_bold_command_as_one_step() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_body(editor, "hello world");
+            eval(
+                editor,
+                "document.execCommand('selectAll'); \
+                 window.alcedoCompose.exec('bold'); 'ok'",
+            );
+            assert!(body_html(editor).contains("<b>"));
+            assert_eq!(undo_depth(editor), r#"{"undo":1,"redo":0}"#);
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "hello world");
+        });
+    }
+
+    #[test]
+    fn redo_reapplies_after_undo() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), "");
+            eval(editor, "window.alcedoCompose.redo(); 'ok'");
+            assert_eq!(body_html(editor), "hello");
+        });
+    }
+
+    #[test]
+    fn new_edit_clears_redo() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(undo_depth(editor), r#"{"undo":0,"redo":1}"#);
+            type_text(editor, "other");
+            assert_eq!(undo_depth(editor), r#"{"undo":1,"redo":0}"#);
+            eval(editor, "window.alcedoCompose.redo(); 'ok'");
+            assert_eq!(body_html(editor), "other");
+        });
+    }
+
+    #[test]
+    fn set_html_clears_history() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "old draft");
+            load_body(editor, "<div>new draft</div>");
+            assert_eq!(undo_depth(editor), r#"{"undo":0,"redo":0}"#);
+            assert_eq!(eval(editor, "String(window.alcedoCompose.undo())"), "false");
+            assert_eq!(body_html(editor), "<div>new draft</div>");
+        });
+    }
+
+    #[test]
+    fn undo_posts_html_to_snapshot() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            let snapshot = editor.snapshot();
+            pump_until("typing to reach the snapshot", || {
+                *snapshot.borrow() == "hello"
+            });
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            pump_until("undo to reach the snapshot", || {
+                snapshot.borrow().is_empty()
+            });
+        });
+    }
+
+    fn press(editor: &ComposeHtmlEditor, key: &str, shift: bool) {
+        eval(
+            editor,
+            &format!(
+                "document.getElementById('editor').dispatchEvent(new KeyboardEvent('keydown', \
+                 {{key: {}, ctrlKey: true, shiftKey: {shift}, bubbles: true, cancelable: true}})); 'ok'",
+                js_string_literal(key)
+            ),
+        );
+    }
+
+    #[test]
+    fn ctrl_z_keydown_runs_undo() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            press(editor, "z", false);
+            assert_eq!(body_html(editor), "");
+            press(editor, "Z", true);
+            assert_eq!(body_html(editor), "hello");
+            press(editor, "z", false);
+            assert_eq!(body_html(editor), "");
+            press(editor, "y", false);
+            assert_eq!(body_html(editor), "hello");
+        });
+    }
+
+    /// Ctrl+`key` on the physical key `code`, as a non-Latin layout sends it.
+    fn press_on_layout(editor: &ComposeHtmlEditor, key: &str, code: &str, shift: bool) {
+        eval(
+            editor,
+            &format!(
+                "document.getElementById('editor').dispatchEvent(new KeyboardEvent('keydown', \
+                 {{key: {}, code: {}, ctrlKey: true, shiftKey: {shift}, bubbles: true, \
+                 cancelable: true}})); 'ok'",
+                js_string_literal(key),
+                js_string_literal(code)
+            ),
+        );
+    }
+
+    #[test]
+    fn ctrl_z_works_on_non_latin_layouts() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            press_on_layout(editor, "я", "KeyZ", false);
+            assert_eq!(body_html(editor), "");
+            press_on_layout(editor, "Я", "KeyZ", true);
+            assert_eq!(body_html(editor), "hello");
+            press_on_layout(editor, "я", "KeyZ", false);
+            press_on_layout(editor, "н", "KeyY", false);
+            assert_eq!(body_html(editor), "hello");
+        });
+    }
+
+    #[test]
+    fn latin_layouts_follow_the_printed_letter() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            // QWERTZ: the printed Z sits on the physical Y key.
+            press_on_layout(editor, "z", "KeyY", false);
+            assert_eq!(body_html(editor), "");
+            // ...and the printed Y on the physical Z key redoes.
+            press_on_layout(editor, "y", "KeyZ", false);
+            assert_eq!(body_html(editor), "hello");
+        });
+    }
+
+    #[test]
+    fn native_history_input_is_cancelled() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            freeze_clock(editor);
+            type_text(editor, "hello");
+            let prevented = eval(
+                editor,
+                "var e = new InputEvent('beforeinput', {inputType: 'historyUndo', \
+                 cancelable: true, bubbles: true}); \
+                 document.getElementById('editor').dispatchEvent(e); String(e.defaultPrevented)",
+            );
+            assert_eq!(prevented, "true");
+            assert_eq!(body_html(editor), "");
+        });
+    }
+
+    #[test]
+    fn undo_restores_caret_from_before_the_change() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_body(editor, "<div>top</div><div>bottom</div>");
+            freeze_clock(editor);
+            let place = |div: u32, offset: u32| {
+                format!(
+                    "var t = document.getElementById('editor').childNodes[{div}].firstChild; \
+                     getSelection().setBaseAndExtent(t, {offset}, t, {offset}); 'ok'"
+                )
+            };
+            eval(editor, &place(0, 0));
+            type_text(editor, "X");
+            let after_x = body_html(editor);
+            advance_clock(editor, 2000);
+            eval(editor, &place(1, 6));
+            type_text(editor, "Y");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(body_html(editor), after_x);
+            let caret = eval(
+                editor,
+                "var s = getSelection(); s.anchorNode.textContent + '@' + s.anchorOffset",
+            );
+            assert_eq!(caret, "bottom@6");
+        });
+    }
+
+    #[test]
+    fn composition_end_posts_html_to_snapshot() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_body(editor, "<div>start</div>");
+            let snapshot = editor.snapshot();
+            pump_until("the load to reach the snapshot", || {
+                *snapshot.borrow() == "<div>start</div>"
+            });
+            // An input method that writes the text and then ends the
+            // composition without a later input event.
+            eval(
+                editor,
+                "var ed = document.getElementById('editor'); \
+                 ed.innerHTML = '<div>typed</div>'; \
+                 ed.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true})); 'ok'",
+            );
+            pump_until("the composition to reach the snapshot", || {
+                *snapshot.borrow() == "<div>typed</div>"
+            });
+        });
+    }
+
+    /// Text of the anchor and focus nodes with their offsets.
+    fn selection_ends(editor: &ComposeHtmlEditor) -> String {
+        eval(
+            editor,
+            "var s = getSelection(); s.anchorNode.textContent + '@' + s.anchorOffset + \
+             '..' + s.focusNode.textContent + '@' + s.focusOffset",
+        )
+    }
+
+    #[test]
+    fn undo_line_spacing_restores_the_selection_the_menu_saw() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_body(editor, "<div>one</div><div>two</div><div>three</div>");
+            // Select across all three blocks, let the page remember it, then
+            // collapse it the way opening the spacing menu does.
+            eval(
+                editor,
+                "var ed = document.getElementById('editor'); \
+                 getSelection().setBaseAndExtent(ed.childNodes[0].firstChild, 0, \
+                   ed.childNodes[2].firstChild, 5); \
+                 ed.dispatchEvent(new MouseEvent('mouseup', {bubbles: true})); \
+                 getSelection().collapse(ed.childNodes[0].firstChild, 0); 'ok'",
+            );
+            eval(editor, "window.alcedoCompose.applyLineSpacing('2'); 'ok'");
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(selection_ends(editor), "one@0..three@5");
+        });
+    }
+
+    /// A body with text and one image, a typed "X" committed, and the clock
+    /// moved on so the next change is its own step.
+    fn load_text_and_image(editor: &ComposeHtmlEditor) {
+        load_body(editor, r#"<div>text</div><div><img width="50"></div>"#);
+        freeze_clock(editor);
+        eval(
+            editor,
+            "var t = document.getElementById('editor').childNodes[0].firstChild; \
+             getSelection().setBaseAndExtent(t, 4, t, 4); 'ok'",
+        );
+        type_text(editor, "X");
+        advance_clock(editor, 2000);
+    }
+
+    /// Click the image and drag a resize handle. The pointer is a stand-in:
+    /// synthetic events cannot take a real pointer capture.
+    fn start_image_resize(editor: &ComposeHtmlEditor) {
+        eval(
+            editor,
+            "var img = document.querySelector('#editor img'); \
+             selectImgNode(img); activeImg = img; \
+             var handle = {setPointerCapture: function () {}, \
+                           releasePointerCapture: function () {}}; \
+             beginImgResize({button: 0, target: handle, pointerId: 1, clientX: 100}, 'se'); \
+             moveImgResize({clientX: 60}); 'ok'",
+        );
+    }
+
+    fn image_is_selected(editor: &ComposeHtmlEditor) -> String {
+        eval(
+            editor,
+            "String(getSelection().getRangeAt(0).cloneContents().querySelector('img') !== null)",
+        )
+    }
+
+    #[test]
+    fn undo_image_resize_keeps_the_image_selected() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_text_and_image(editor);
+            start_image_resize(editor);
+            eval(editor, "endImgResize(true); 'ok'");
+            assert!(!body_html(editor).contains(r#"width="50""#));
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert!(body_html(editor).contains(r#"width="50""#));
+            assert_eq!(image_is_selected(editor), "true");
+        });
+    }
+
+    #[test]
+    fn undo_image_size_reset_keeps_the_image_selected() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_text_and_image(editor);
+            eval(
+                editor,
+                "var img = document.querySelector('#editor img'); \
+                 selectImgNode(img); resetImgSize(img); 'ok'",
+            );
+            assert!(!body_html(editor).contains("width"));
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert!(body_html(editor).contains(r#"width="50""#));
+            assert_eq!(image_is_selected(editor), "true");
+        });
+    }
+
+    #[test]
+    fn replacing_the_body_cancels_an_image_resize() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            load_text_and_image(editor);
+            start_image_resize(editor);
+            eval(editor, "window.alcedoCompose.undo(); 'ok'");
+            assert_eq!(eval(editor, "String(resizeState === null)"), "true");
+
+            load_text_and_image(editor);
+            start_image_resize(editor);
+            load_body(editor, "<div>new draft</div>");
+            assert_eq!(eval(editor, "String(resizeState === null)"), "true");
+        });
+    }
+
+    #[test]
+    fn history_drops_oldest_beyond_step_cap() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            eval(
+                editor,
+                "document.getElementById('editor').focus(); \
+                 for (var i = 0; i < 205; i += 1) { \
+                   window.alcedoCompose.exec('insertText', 'x'); } 'ok'",
+            );
+            assert_eq!(undo_depth(editor), r#"{"undo":200,"redo":0}"#);
+            eval(
+                editor,
+                "for (var i = 0; i < 300; i += 1) { window.alcedoCompose.undo(); } 'ok'",
+            );
+            // 205 commands, 200 kept: the five oldest states are gone.
+            assert_eq!(body_html(editor), "xxxxx");
+        });
+    }
+
+    #[test]
+    fn history_bytes_cover_undo_and_redo() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            // Each state is a few dozen bytes; the cap forces trimming.
+            let violations = eval(
+                editor,
+                r#"
+                HISTORY_MAX_BYTES = 400;
+                var problems = [];
+                function total() {
+                  var sum = 0;
+                  undoHistory.undo.concat(undoHistory.redo).forEach(function (e) {
+                    sum += e.html.length * 2;
+                  });
+                  return sum;
+                }
+                function check(label, capped) {
+                  if (undoHistory.bytes !== total()) {
+                    problems.push(label + ': bytes ' + undoHistory.bytes + ' != ' + total());
+                  }
+                  if (capped && undoHistory.undo.length > 1 && undoHistory.bytes > HISTORY_MAX_BYTES) {
+                    problems.push(label + ': over the cap');
+                  }
+                }
+                for (var i = 0; i < 12; i += 1) {
+                  window.alcedoCompose.exec('insertText', 'word' + i);
+                  check('commit ' + i, true);
+                }
+                for (var j = 0; j < 4; j += 1) {
+                  window.alcedoCompose.undo();
+                  check('undo ' + j, false);
+                }
+                if (undoHistory.redo.length === 0) { problems.push('redo list empty'); }
+                window.alcedoCompose.exec('insertText', 'fresh');
+                check('new edit', true);
+                if (undoHistory.redo.length !== 0) { problems.push('redo not cleared'); }
+                window.alcedoCompose.undo();
+                window.alcedoCompose.redo();
+                check('undo then redo', false);
+                JSON.stringify(problems);
+                "#,
+            );
+            assert_eq!(violations, "[]");
+        });
     }
 }

@@ -2,7 +2,7 @@
 
 use alcedo_i18n::{n_, tr, trf, trm, trs};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,12 +28,15 @@ pub(crate) const SEND_ACCEL: &str = "<Primary>Return";
 
 use crate::compose_attachments::{
     ComposePartsState, build_attachments_box, build_remove_handler, install_file_drop,
-    is_inline_image_path, open_attach_dialog, place_markdown_cursor_at, refresh_attachment_chips,
-    show_composer_toast, split_dropped_paths,
+    is_inline_image_path, open_attach_dialog, place_markdown_cursor_at, referenced_only,
+    refresh_attachment_chips, remove_markdown_inline_tokens, show_composer_toast,
+    split_dropped_paths,
 };
 use crate::compose_draft_store::{DraftSlot, clear_compose_draft, save_compose_draft};
 use crate::compose_html::{ComposeHtmlEditor, ComposeViewMode, disable_viewport_scroll_to_focus};
-use crate::compose_toolbar::{ComposeToolbar, ToolbarTool, build_compose_toolbar};
+use crate::compose_toolbar::{
+    ComposeToolbar, ToolbarTool, build_compose_toolbar, install_redo_shortcut,
+};
 use crate::help::{self, TOPIC_COMPOSE};
 use crate::icons;
 use crate::recipient_row::{ContactBook, RecipientField};
@@ -1426,6 +1429,7 @@ fn build_composer_form(
         .wrap_mode(gtk::WrapMode::Word)
         .build();
     apply_compose_plain_spacing(&body_view, settings::editor_font_size());
+    install_redo_shortcut(&body_view);
     body_view.update_property(&[gtk::accessible::Property::Label(&tr!("Message body"))]);
 
     let html_editor = Rc::new(ComposeHtmlEditor::new(&body_view));
@@ -2172,13 +2176,17 @@ fn apply_prefill_fields(widgets: &ComposerWidgets, prefill: &MailtoPrefill) {
 /// Build a send payload from the composer widgets.
 pub fn compose_draft_from_widgets(widgets: &ComposerWidgets) -> ComposeDraft {
     let format = widgets.toolbar.current_format();
-    widgets
-        .parts
-        .prune_unreferenced_inlines(&widgets.body_view, format, &widgets.html_editor);
+    let referenced =
+        widgets
+            .parts
+            .park_unreferenced_inlines(&widgets.body_view, format, &widgets.html_editor);
+    // The display cache keeps parked images, so an undo shows them again.
     widgets
         .html_editor
         .sync_cid_cache(&widgets.parts.inlines.borrow());
-    let inlines = widgets.parts.inlines.borrow().values().cloned().collect();
+    let inlines = referenced_only(&widgets.parts.inlines.borrow(), &referenced);
+    let body_text = widgets.toolbar.body_text_for_send(&widgets.body_view);
+    let body_text = without_unsendable_inline_refs(body_text, format, &referenced, &inlines);
 
     ensure_compose_draft_identity(widgets);
     let choice = widgets.from_choice.borrow().clone();
@@ -2207,7 +2215,7 @@ pub fn compose_draft_from_widgets(widgets: &ComposerWidgets) -> ComposeDraft {
         cc: widgets.cc_field.strings(),
         bcc: widgets.bcc_field.strings(),
         subject: widgets.subject_entry.text().to_string(),
-        body_text: widgets.toolbar.body_text_for_send(&widgets.body_view),
+        body_text,
         format,
         request_mdn: settings::request_mdn(),
         tracking_pixel_url: settings::effective_tracking_pixel_url(),
@@ -2225,6 +2233,34 @@ pub fn compose_draft_from_widgets(widgets: &ComposerWidgets) -> ComposeDraft {
         custom_from,
         imap_draft: widgets.imap_draft.borrow().clone(),
         reaction_emoji: None,
+    }
+}
+
+/// An undo can bring back an image reference whose bytes were dropped (see
+/// `update_parked`). Sending that would show recipients a broken image, so the
+/// outgoing body loses references that have no matching part. The editor is
+/// left alone.
+fn without_unsendable_inline_refs(
+    body_text: String,
+    format: ComposeFormat,
+    referenced: &HashSet<String>,
+    sendable: &[ComposeInline],
+) -> String {
+    let sendable_ids: HashSet<&str> = sendable.iter().map(|i| i.content_id.as_str()).collect();
+    let mut missing: Vec<String> = referenced
+        .iter()
+        .filter(|cid| !sendable_ids.contains(cid.as_str()))
+        .cloned()
+        .collect();
+    if missing.is_empty() || format == ComposeFormat::Plain {
+        return body_text;
+    }
+    missing.sort();
+    tracing::debug!(count = missing.len(), "left unsendable inline images out");
+    match format {
+        ComposeFormat::Html => alcedo_html::remove_inline_imgs(&body_text, &missing),
+        ComposeFormat::Markdown => remove_markdown_inline_tokens(&body_text, &missing),
+        ComposeFormat::Plain => body_text,
     }
 }
 
@@ -2518,7 +2554,7 @@ pub fn focus_composer_to(widgets: &ComposerWidgets) {
 }
 
 pub fn composer_has_draft(widgets: &ComposerWidgets) -> bool {
-    widgets.parts.prune_unreferenced_inlines(
+    widgets.parts.park_unreferenced_inlines(
         &widgets.body_view,
         widgets.toolbar.current_format(),
         &widgets.html_editor,
@@ -2530,7 +2566,7 @@ pub fn composer_has_draft(widgets: &ComposerWidgets) -> bool {
         || !widgets.subject_entry.text().trim().is_empty()
         || !body.trim().is_empty()
         || !widgets.parts.attachments.borrow().is_empty()
-        || !widgets.parts.inlines.borrow().is_empty()
+        || widgets.parts.live_inline_count() > 0
 }
 
 pub fn confirm_discard_composer(
@@ -2959,7 +2995,7 @@ mod header_tests {
     /// Adwaita, plus spacing).
     const WINDOW_CONTROLS_ALLOWANCE: i32 = 120;
 
-    fn build_test_page(runtime: &tokio::runtime::Runtime) -> ComposerPage {
+    pub(super) fn build_test_page(runtime: &tokio::runtime::Runtime) -> ComposerPage {
         build_composer_page(
             Rc::new(RefCell::new(ContactBook {
                 contacts: Vec::new(),
@@ -2975,7 +3011,7 @@ mod header_tests {
         )
     }
 
-    fn test_runtime() -> tokio::runtime::Runtime {
+    pub(super) fn test_runtime() -> tokio::runtime::Runtime {
         tokio::runtime::Builder::new_current_thread()
             .build()
             .expect("test runtime")
@@ -3016,5 +3052,116 @@ mod header_tests {
             assert!(page.widgets.cc_revealer.reveals_child());
             assert!(page.widgets.bcc_revealer.reveals_child());
         });
+    }
+}
+
+#[cfg(test)]
+mod undo_image_tests {
+    use super::header_tests::{build_test_page, test_runtime};
+    use super::*;
+
+    fn inline(cid: &str) -> ComposeInline {
+        ComposeInline {
+            content_id: cid.to_string(),
+            filename: format!("{cid}.png"),
+            mime: "image/png".to_string(),
+            bytes: vec![1, 2, 3],
+        }
+    }
+
+    fn load_markdown(widgets: &ComposerWidgets, text: &str) {
+        widgets.toolbar.apply_body(
+            &widgets.body_view,
+            &widgets.body_frame,
+            ComposeFormat::Markdown,
+            text,
+            false,
+        );
+    }
+
+    fn set_body_text(widgets: &ComposerWidgets, text: &str) {
+        widgets.body_view.buffer().set_text(text);
+    }
+
+    #[test]
+    fn unreferenced_inline_survives_autosave_until_reset() {
+        crate::test_helpers::gtk_test_run(|| {
+            let runtime = test_runtime();
+            let page = build_test_page(&runtime);
+            let widgets = &page.widgets;
+            widgets.inlines_mut().insert("img1".into(), inline("img1"));
+            load_markdown(widgets, "![a](cid:img1)");
+            assert_eq!(compose_draft_from_widgets(widgets).inlines.len(), 1);
+
+            // The user deletes the image and autosave runs.
+            set_body_text(widgets, "no image any more");
+            let draft = compose_draft_from_widgets(widgets);
+            assert!(
+                draft.inlines.is_empty(),
+                "an unreferenced image is not sent"
+            );
+            assert!(
+                widgets.inlines_mut().contains_key("img1"),
+                "its bytes stay so an undo can bring it back"
+            );
+
+            // Undo puts the reference back: it is sent again.
+            set_body_text(widgets, "![a](cid:img1)");
+            assert_eq!(compose_draft_from_widgets(widgets).inlines.len(), 1);
+
+            // A new body is a reset point.
+            load_markdown(widgets, "fresh");
+            assert!(widgets.inlines_mut().is_empty());
+        });
+    }
+
+    #[test]
+    fn signature_images_survive_toggle_on() {
+        crate::test_helpers::gtk_test_run(|| {
+            let runtime = test_runtime();
+            let page = build_test_page(&runtime);
+            let widgets = &page.widgets;
+            load_markdown(widgets, "plain old body");
+            // The signature code adds its images, then loads the new body.
+            widgets.inlines_mut().insert("sig1".into(), inline("sig1"));
+            load_markdown(widgets, "plain old body\n![logo](cid:sig1)");
+            assert!(widgets.inlines_mut().contains_key("sig1"));
+        });
+    }
+
+    #[test]
+    fn draft_strips_html_img_with_missing_bytes() {
+        let html = alcedo_html::cid_imgs_for_send(
+            r#"<p>hi</p><img src="alcedo-cid://aaa" alt="" data-cid="gone"><img src="alcedo-cid://bbb" alt="" data-cid="kept">"#,
+        );
+        let referenced = crate::compose_attachments::referenced_inline_cids_html(&html);
+        let sendable = vec![inline("kept")];
+        let out = without_unsendable_inline_refs(html, ComposeFormat::Html, &referenced, &sendable);
+        assert!(!out.contains("cid:gone"), "{out}");
+        assert!(out.contains("cid:kept"), "{out}");
+        assert!(out.contains("<p>hi</p>"), "{out}");
+    }
+
+    #[test]
+    fn draft_strips_markdown_token_with_missing_bytes() {
+        let text = "a ![x](cid:gone) b ![y](cid:kept) c".to_string();
+        let referenced = crate::compose_attachments::referenced_inline_cids_markdown(&text);
+        let sendable = vec![inline("kept")];
+        let out =
+            without_unsendable_inline_refs(text, ComposeFormat::Markdown, &referenced, &sendable);
+        assert_eq!(out, "a  b ![y](cid:kept) c");
+    }
+
+    #[test]
+    fn draft_keeps_body_when_every_image_has_bytes() {
+        let text = "![y](cid:kept)".to_string();
+        let referenced = crate::compose_attachments::referenced_inline_cids_markdown(&text);
+        let out = without_unsendable_inline_refs(
+            text.clone(),
+            ComposeFormat::Markdown,
+            &referenced,
+            &[inline("kept")],
+        );
+        assert_eq!(out, text);
     }
 }

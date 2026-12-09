@@ -16,7 +16,7 @@ use relm4::gtk::gdk::Key;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{ButtonExt, Cast, TextBufferExt, ToggleButtonExt, WidgetExt};
 
-use crate::compose_attachments::drain_html_inline_images;
+use crate::compose_attachments::{drain_html_inline_images, referenced_inline_cids_in_text};
 use crate::compose_html::{ComposeHtmlEditor, ComposeViewMode, pin_ancestor_vscroll_to_top};
 use crate::compose_snippets::build_snippets_popover;
 use crate::icons;
@@ -104,6 +104,13 @@ impl ComposeToolbar {
         self.source_btn.set_active(false);
         self.preview_btn.set_active(false);
         self.set_format(body_frame, format);
+        // A new body is a reset point for undo, so images it does not mention
+        // can go for good. This scans the incoming `text`, not the editor,
+        // which still holds the old body.
+        let referenced = referenced_inline_cids_in_text(format, text);
+        self.inlines
+            .borrow_mut()
+            .retain(|cid, _| referenced.contains(cid));
         let buffer = body_view.buffer();
         buffer.delete(&mut buffer.start_iter(), &mut buffer.end_iter());
         if format == ComposeFormat::Html {
@@ -1252,6 +1259,26 @@ fn update_body_frame_class(frame: &gtk::Frame, format: ComposeFormat) {
     }
 }
 
+/// Make everything `edit` does to `buffer` one undo step. A toolbar action
+/// deletes the selection and then inserts its replacement; without this it
+/// would take two undo presses.
+pub(crate) fn as_one_undo_step(buffer: &gtk::TextBuffer, edit: impl FnOnce()) {
+    buffer.begin_user_action();
+    edit();
+    buffer.end_user_action();
+}
+
+/// Ctrl+Y redoes in a text body, like Ctrl+Shift+Z. GTK only binds the
+/// second one.
+pub(crate) fn install_redo_shortcut(view: &gtk::TextView) {
+    let controller = gtk::ShortcutController::new();
+    controller.add_shortcut(gtk::Shortcut::new(
+        gtk::ShortcutTrigger::parse_string("<Control>y"),
+        Some(gtk::NamedAction::new("text.redo")),
+    ));
+    view.add_controller(controller);
+}
+
 fn wrap_selection(body_view: &gtk::TextView, before: &str, after: &str) {
     let buffer = body_view.buffer();
     let Some((mut start, mut end)) = buffer.selection_bounds() else {
@@ -1262,8 +1289,10 @@ fn wrap_selection(body_view: &gtk::TextView, before: &str, after: &str) {
     }
     let selected = buffer.text(&start, &end, false).to_string();
     let wrapped = wrap_with(&selected, before, after);
-    buffer.delete(&mut start, &mut end);
-    buffer.insert(&mut start, &wrapped);
+    as_one_undo_step(&buffer, || {
+        buffer.delete(&mut start, &mut end);
+        buffer.insert(&mut start, &wrapped);
+    });
 }
 
 pub fn wrap_with(selection: &str, before: &str, after: &str) -> String {
@@ -1280,8 +1309,10 @@ fn apply_markdown_prefix(body_view: &gtk::TextView, prefix: &str, numbered: bool
     }
     let selected = buffer.text(&start, &end, false).to_string();
     let prefixed = prefix_lines(&selected, prefix, numbered);
-    buffer.delete(&mut start, &mut end);
-    buffer.insert(&mut start, &prefixed);
+    as_one_undo_step(&buffer, || {
+        buffer.delete(&mut start, &mut end);
+        buffer.insert(&mut start, &prefixed);
+    });
 }
 
 pub fn prefix_lines(selection: &str, prefix: &str, numbered: bool) -> String {
@@ -1343,16 +1374,20 @@ fn prompt_link_url(parent: &gtk::TextView, on_insert: impl Fn(String) + 'static)
 
 fn insert_markdown_link(body_view: &gtk::TextView) {
     let view = body_view.clone();
-    prompt_link_url(body_view, move |trimmed| {
-        let buffer = view.buffer();
-        let Some((mut start, mut end)) = buffer.selection_bounds() else {
-            return;
-        };
-        if start.offset() == end.offset() {
-            return;
-        }
-        let selected = buffer.text(&start, &end, false).to_string();
-        let linked = format!("[{selected}]({trimmed})");
+    prompt_link_url(body_view, move |url| link_selection(&view, &url));
+}
+
+fn link_selection(body_view: &gtk::TextView, url: &str) {
+    let buffer = body_view.buffer();
+    let Some((mut start, mut end)) = buffer.selection_bounds() else {
+        return;
+    };
+    if start.offset() == end.offset() {
+        return;
+    }
+    let selected = buffer.text(&start, &end, false).to_string();
+    let linked = format!("[{selected}]({url})");
+    as_one_undo_step(&buffer, || {
         buffer.delete(&mut start, &mut end);
         buffer.insert(&mut start, &linked);
     });
@@ -1492,10 +1527,12 @@ fn insert_markdown_table(body_view: &gtk::TextView, rows: u32, cols: u32, header
         }
     };
     let table = build_markdown_table(rows, cols, header_row);
-    if start.offset() != end.offset() {
-        buffer.delete(&mut start, &mut end);
-    }
-    buffer.insert(&mut start, &table);
+    as_one_undo_step(&buffer, || {
+        if start.offset() != end.offset() {
+            buffer.delete(&mut start, &mut end);
+        }
+        buffer.insert(&mut start, &table);
+    });
 }
 
 fn build_markdown_table(rows: u32, cols: u32, header_row: bool) -> String {
@@ -1522,7 +1559,103 @@ fn build_markdown_table(rows: u32, cols: u32, header_row: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{prefix_lines, wrap_with};
+    use super::{
+        apply_markdown_prefix, build_markdown_table, insert_markdown_table, install_redo_shortcut,
+        link_selection, prefix_lines, wrap_selection, wrap_with,
+    };
+    use relm4::gtk;
+    use relm4::gtk::prelude::*;
+
+    /// A text view holding `text` with all of it selected and a clean undo
+    /// history, as after the user typed it and selected it.
+    fn view_with_selection(text: &str) -> gtk::TextView {
+        let view = gtk::TextView::new();
+        let buffer = view.buffer();
+        buffer.set_text(text);
+        buffer.select_range(&buffer.start_iter(), &buffer.end_iter());
+        view
+    }
+
+    fn text_of(view: &gtk::TextView) -> String {
+        let buffer = view.buffer();
+        buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .to_string()
+    }
+
+    #[test]
+    fn markdown_bold_undoes_in_one_step() {
+        crate::test_helpers::gtk_test_run(|| {
+            let view = view_with_selection("hello");
+            wrap_selection(&view, "**", "**");
+            assert_eq!(text_of(&view), "**hello**");
+            view.buffer().undo();
+            assert_eq!(text_of(&view), "hello");
+        });
+    }
+
+    #[test]
+    fn markdown_link_undoes_in_one_step() {
+        crate::test_helpers::gtk_test_run(|| {
+            let view = view_with_selection("site");
+            link_selection(&view, "https://example.com");
+            assert_eq!(text_of(&view), "[site](https://example.com)");
+            view.buffer().undo();
+            assert_eq!(text_of(&view), "site");
+        });
+    }
+
+    #[test]
+    fn markdown_quote_undoes_in_one_step() {
+        crate::test_helpers::gtk_test_run(|| {
+            let view = view_with_selection("one\ntwo");
+            apply_markdown_prefix(&view, "> ", false);
+            assert_eq!(text_of(&view), "> one\n> two");
+            view.buffer().undo();
+            assert_eq!(text_of(&view), "one\ntwo");
+        });
+    }
+
+    #[test]
+    fn markdown_table_insert_undoes_in_one_step() {
+        crate::test_helpers::gtk_test_run(|| {
+            let view = view_with_selection("replace me");
+            insert_markdown_table(&view, 2, 2, true);
+            assert_eq!(text_of(&view), build_markdown_table(2, 2, true));
+            view.buffer().undo();
+            assert_eq!(text_of(&view), "replace me");
+        });
+    }
+
+    #[test]
+    fn ctrl_y_shortcut_redoes() {
+        crate::test_helpers::gtk_test_run(|| {
+            let view = view_with_selection("hello");
+            install_redo_shortcut(&view);
+            wrap_selection(&view, "**", "**");
+            view.buffer().undo();
+            assert_eq!(text_of(&view), "hello");
+
+            let controllers = view.observe_controllers();
+            let shortcuts = (0..controllers.n_items())
+                .filter_map(|i| controllers.item(i))
+                .find_map(|item| item.downcast::<gtk::ShortcutController>().ok())
+                .expect("redo shortcut controller");
+            let shortcut = shortcuts
+                .item(0)
+                .and_then(|item| item.downcast::<gtk::Shortcut>().ok())
+                .expect("redo shortcut");
+            let key = gtk::ShortcutTrigger::parse_string("<Control>y").expect("trigger");
+            assert!(
+                shortcut
+                    .trigger()
+                    .is_some_and(|t| t.to_str() == key.to_str())
+            );
+            let action = shortcut.action().expect("redo action");
+            assert!(action.activate(gtk::ShortcutActionFlags::empty(), &view, None));
+            assert_eq!(text_of(&view), "**hello**");
+        });
+    }
 
     #[test]
     fn wrap_with_adds_delimiters() {

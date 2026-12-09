@@ -510,6 +510,10 @@ impl MailModel {
         let mut dropped = false;
         {
             let mut inlines = widgets.inlines_mut();
+            // Images parked for undo must not use up the per-message limit.
+            // `apply_body` drops them for good right after this anyway.
+            let kept = crate::compose_attachments::referenced_inline_cids_in_text(format, &updated);
+            inlines.retain(|cid, _| kept.contains(cid));
             let updated_lower = updated.to_ascii_lowercase();
             for cid in &foreign_cids {
                 let needle = format!("cid:{cid}").to_ascii_lowercase();
