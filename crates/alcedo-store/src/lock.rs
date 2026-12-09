@@ -71,4 +71,48 @@ mod tests {
         drop(StoreLock::acquire(&db).expect("first lock"));
         StoreLock::acquire(&db).expect("lock again after drop");
     }
+
+    const HOLD_ENV: &str = "ALCEDO_LOCK_TEST_HOLD_DB";
+
+    /// Runs only as the child of the crash test below: takes the lock, says so,
+    /// and waits to be killed. A plain run of the suite skips it.
+    #[test]
+    fn hold_lock_until_killed_helper() {
+        let Some(db) = std::env::var_os(HOLD_ENV) else {
+            return;
+        };
+        let _lock = StoreLock::acquire(std::path::Path::new(&db)).expect("child lock");
+        println!("LOCKED");
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+
+    #[test]
+    fn lock_is_released_when_the_holding_process_is_killed() {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = dir.path().join("mail.db");
+        let mut child = Command::new(std::env::current_exe().expect("test binary"))
+            .args([
+                "--exact",
+                "lock::tests::hold_lock_until_killed_helper",
+                "--nocapture",
+            ])
+            .env(HOLD_ENV, &db)
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("start child");
+        let mut lines = BufReader::new(child.stdout.take().expect("child stdout")).lines();
+        let locked = lines.any(|line| line.is_ok_and(|l| l.contains("LOCKED")));
+        assert!(locked, "child never took the lock");
+
+        assert!(matches!(
+            StoreLock::acquire(&db),
+            Err(StoreError::AlreadyOpen { .. })
+        ));
+        child.kill().expect("kill child");
+        child.wait().expect("reap child");
+        StoreLock::acquire(&db).expect("the operating system dropped the dead process's lock");
+    }
 }
