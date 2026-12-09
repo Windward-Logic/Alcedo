@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.24" date="2026-12-09">
+      <description>
+        <p>After you reply to a meeting invitation, the message shows your answer (accepted, tentative or declined) with a Change button, instead of the reply buttons. Accepting also opens your calendar app with the event when no calendar extension is installed.</p>
+      </description>
+    </release>
     <release version="1.0.23" date="2026-12-08">
       <description>
         <p>Attachments show an icon for their file type in the composer and the reader. Image attachments show a small thumbnail.</p>
