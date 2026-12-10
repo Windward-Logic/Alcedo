@@ -190,7 +190,15 @@ fn message_list_column_visible_decode() {
 
 #[test]
 fn message_list_sort_column_decode() {
-    for kept in ["date", "from", "subject", "size"] {
+    for kept in [
+        "date",
+        "from",
+        "subject",
+        "size",
+        "folder",
+        "account",
+        "account-chip",
+    ] {
         assert_eq!(decode_sort_column(kept), kept);
     }
     for other in ["", "flags", "deleted"] {

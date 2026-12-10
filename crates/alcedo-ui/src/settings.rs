@@ -1896,9 +1896,11 @@ pub fn folder_column_effective_visible(searching: bool, saved: &HashSet<String>)
     message_list_context_column_effective_visible("folder", searching, saved)
 }
 
+/// Folder and Account sorts are kept too: saving them as Date kept their
+/// direction, so an A–Z folder sort reopened oldest mail first.
 pub fn decode_message_list_sort_column(value: &str) -> String {
     match value {
-        "from" | "subject" | "date" | "size" => value.to_string(),
+        "from" | "subject" | "date" | "size" | "folder" | "account" => value.to_string(),
         _ => "date".to_string(),
     }
 }
@@ -2621,6 +2623,8 @@ mod tests {
         assert_eq!(decode_message_list_sort_column("from"), "from");
         assert_eq!(decode_message_list_sort_column("subject"), "subject");
         assert_eq!(decode_message_list_sort_column("size"), "size");
+        assert_eq!(decode_message_list_sort_column("folder"), "folder");
+        assert_eq!(decode_message_list_sort_column("account"), "account");
         assert_eq!(decode_message_list_sort_column(""), "date");
         assert_eq!(decode_message_list_sort_column("flags"), "date");
         assert_eq!(decode_message_list_sort_column("deleted"), "date");

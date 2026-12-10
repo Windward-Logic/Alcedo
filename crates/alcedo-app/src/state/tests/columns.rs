@@ -184,7 +184,7 @@ fn trash_has_its_own_sort_and_leaving_it_restores_the_saved_one() {
 }
 
 #[test]
-fn a_folder_sort_orders_by_name_and_is_saved_as_date() {
+fn a_folder_sort_orders_by_name_and_is_saved_as_folder() {
     let fixture = MockFixture::standard(base());
     let mut state = state_with(&fixture, ViewKey::Everything);
     state.apply_event(
@@ -204,7 +204,7 @@ fn a_folder_sort_orders_by_name_and_is_saved_as_date() {
         .collect();
     assert!(labels.first() != labels.last(), "needs two folders");
     assert!(is_sorted(&labels));
-    assert_eq!(saved_settings(&out).unwrap().sort_column, "date");
+    assert_eq!(saved_settings(&out).unwrap().sort_column, "folder");
 }
 
 #[test]

@@ -297,11 +297,14 @@ pub fn decode_visible(entries: impl IntoIterator<Item = impl AsRef<str>>) -> Has
     visible
 }
 
-/// The sort column as it is saved. Folder, Account and Deleted sorts are not
-/// kept (GNOME saves them as Date).
+/// The sort column as it is saved. Only Trash's Deleted sort is not kept;
+/// anything unknown is read as Date.
 pub fn decode_sort_column(value: &str) -> &'static str {
     match value {
         "from" => "from",
+        "folder" => "folder",
+        "account" => "account",
+        "account-chip" => "account-chip",
         "subject" => "subject",
         "size" => "size",
         _ => "date",

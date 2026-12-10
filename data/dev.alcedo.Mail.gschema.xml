@@ -380,7 +380,7 @@
     <key name="message-list-sort-column" type="s">
       <default>'date'</default>
       <summary>Message list sort column</summary>
-      <description>from, subject, date, or size. Trash Deleted sort is not stored.</description>
+      <description>from, subject, date, size, folder or account. Trash Deleted sort is not stored.</description>
     </key>
     <key name="message-list-sort-order" type="s">
       <default>'descending'</default>
