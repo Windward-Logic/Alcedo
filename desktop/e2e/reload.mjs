@@ -18,9 +18,10 @@ try {
   const first = await waitUntil('the first mail', screenState, 30_000);
   await app.run("document.querySelector('.list-scroll').focus()");
   await app.type(await app.find('css selector', '.list-scroll'), ARROW_DOWN);
+  // The reader can change before the list marks the new row, so wait for both.
   const before = await waitUntil('the second mail', async () => {
     const state = await screenState();
-    return state && state.src !== first.src ? state : null;
+    return state && state.src !== first.src && state.selected === '2' ? state : null;
   });
   await app.request('POST', '/refresh', {});
   const after = await waitUntil('the screen after reload', screenState, 30_000);
