@@ -471,16 +471,21 @@ impl MailModel {
         self.mail_actions
             .folder_ctx_toggle_expand
             .set_enabled(spec.expand.is_some());
-        let delete_on_or_before_blocked = matches!(view, MailView::Folder(folder_id) if {
+        let folder_busy = matches!(view, MailView::Folder(folder_id) if {
             self.pending_delete_folder == Some(folder_id)
                 || self.context_sync_target == Some(MailView::Folder(folder_id))
         });
+        let selectable = spec.kind == FolderMenuKind::Selectable;
         self.mail_actions
             .folder_ctx_empty
-            .set_enabled(spec.kind == FolderMenuKind::Selectable && !delete_on_or_before_blocked);
+            .set_enabled(selectable && !folder_busy);
         self.mail_actions
             .folder_ctx_delete_on_or_before
-            .set_enabled(spec.kind == FolderMenuKind::Selectable && !delete_on_or_before_blocked);
+            .set_enabled(delete_on_or_before_allowed(
+                selectable,
+                folder_busy,
+                self.pending_delete_folder.is_some(),
+            ));
     }
 
     pub(super) fn inbox_folder_ids(&self) -> Vec<FolderId> {
@@ -759,10 +764,160 @@ pub(super) fn owning_account_folders(
         .map(Vec::as_slice)
 }
 
+/// What a new folder list for one account means for the open folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OpenFolderChange {
+    Unaffected,
+    /// Same id, new IMAP path: the saved reopen folder must follow it.
+    Renamed,
+    Removed,
+}
+
+/// `before` is the account's folder list before the update, `None` when it
+/// was not known. `assume_owned` treats the open folder as this account's
+/// even when `before` does not list it; the selected account owns the open
+/// folder, because selecting a folder makes its account current.
+pub(super) fn open_folder_change(
+    open: FolderId,
+    before: Option<&[Folder]>,
+    after: &[Folder],
+    assume_owned: bool,
+) -> OpenFolderChange {
+    let old = before.and_then(|folders| folders.iter().find(|folder| folder.id == open));
+    if old.is_none() && !assume_owned {
+        return OpenFolderChange::Unaffected;
+    }
+    match after.iter().find(|folder| folder.id == open) {
+        None => OpenFolderChange::Removed,
+        Some(new) if old.is_some_and(|old| old.imap_name != new.imap_name) => {
+            OpenFolderChange::Renamed
+        }
+        Some(_) => OpenFolderChange::Unaffected,
+    }
+}
+
+/// How much of a folder-list update to act on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FolderUpdateScope {
+    /// The current account, or the first account to report.
+    SelectedAccount,
+    /// Another account whose folders are on screen (stacked accounts): its
+    /// new or removed folders still matter, but it does not take over.
+    OtherStackedAccount,
+    Ignore,
+}
+
+pub(super) fn folder_update_scope(
+    selected: Option<AccountId>,
+    account: AccountId,
+    stacked: bool,
+) -> FolderUpdateScope {
+    match selected {
+        None => FolderUpdateScope::SelectedAccount,
+        Some(current) if current == account => FolderUpdateScope::SelectedAccount,
+        Some(_) if stacked => FolderUpdateScope::OtherStackedAccount,
+        Some(_) => FolderUpdateScope::Ignore,
+    }
+}
+
+/// An engine error for the account (or for no account) ends a folder create
+/// that is waiting to select its new folder: a failed create would otherwise
+/// leave the path waiting, and a later folder of that name would be opened.
+pub(super) fn error_ends_pending_create(
+    pending_account: AccountId,
+    error_account: Option<AccountId>,
+) -> bool {
+    error_account.is_none_or(|account| account == pending_account)
+}
+
+/// Only one date delete runs at a time: its toast, folder and date are kept
+/// in single fields, so a second one would take them over.
+pub(super) fn delete_on_or_before_allowed(
+    selectable: bool,
+    folder_busy: bool,
+    date_delete_running: bool,
+) -> bool {
+    selectable && !folder_busy && !date_delete_running
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mail::test_support::sample_folder;
+
+    fn named(id: i64, imap_name: &str) -> Folder {
+        Folder {
+            imap_name: imap_name.to_string(),
+            ..sample_folder(id, SpecialUse::Other, true)
+        }
+    }
+
+    #[test]
+    fn renamed_open_folder_is_reported_as_renamed() {
+        let before = [named(5, "Projects")];
+        let after = [named(5, "Clients")];
+
+        let change = open_folder_change(FolderId(5), Some(&before), &after, true);
+
+        assert_eq!(change, OpenFolderChange::Renamed);
+    }
+
+    #[test]
+    fn open_folder_missing_from_its_account_list_is_removed() {
+        let before = [named(5, "Projects"), named(6, "Work")];
+        let after = [named(6, "Work")];
+
+        let change = open_folder_change(FolderId(5), Some(&before), &after, false);
+
+        assert_eq!(change, OpenFolderChange::Removed);
+    }
+
+    #[test]
+    fn another_accounts_list_leaves_the_open_folder_alone() {
+        let before = [named(6, "Work")];
+        let after = [named(6, "Work")];
+
+        let change = open_folder_change(FolderId(5), Some(&before), &after, false);
+
+        assert_eq!(change, OpenFolderChange::Unaffected);
+    }
+
+    #[test]
+    fn stacked_accounts_act_on_another_accounts_folder_list() {
+        let current = AccountId(Uuid::from_u128(1));
+        let other = AccountId(Uuid::from_u128(2));
+
+        assert_eq!(
+            folder_update_scope(Some(current), other, true),
+            FolderUpdateScope::OtherStackedAccount
+        );
+        assert_eq!(
+            folder_update_scope(Some(current), other, false),
+            FolderUpdateScope::Ignore
+        );
+        assert_eq!(
+            folder_update_scope(Some(current), current, true),
+            FolderUpdateScope::SelectedAccount
+        );
+    }
+
+    #[test]
+    fn error_for_the_creating_account_ends_the_pending_create() {
+        let creating = AccountId(Uuid::from_u128(1));
+        let other = AccountId(Uuid::from_u128(2));
+
+        assert!(error_ends_pending_create(creating, Some(creating)));
+        assert!(error_ends_pending_create(creating, None));
+        assert!(!error_ends_pending_create(creating, Some(other)));
+    }
+
+    #[test]
+    fn second_date_delete_waits_for_the_first() {
+        assert!(delete_on_or_before_allowed(true, false, false));
+        assert!(!delete_on_or_before_allowed(true, false, true));
+        assert!(!delete_on_or_before_allowed(true, true, false));
+        assert!(!delete_on_or_before_allowed(false, false, false));
+    }
 
     fn two_account_folders() -> HashMap<AccountId, Vec<Folder>> {
         let first = AccountId(Uuid::from_u128(1));

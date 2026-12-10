@@ -151,8 +151,8 @@ msgstr "Segna come non letto"
 #: crates/alcedo-ui/src/contacts.rs:273
 #: crates/alcedo-ui/src/contacts.rs:744
 #: crates/alcedo-ui/src/contacts.rs:1185
-#: crates/alcedo-ui/src/mail/folder_ops.rs:600
-#: crates/alcedo-ui/src/mail/folder_ops.rs:802
+#: crates/alcedo-ui/src/mail/folder_ops.rs:608
+#: crates/alcedo-ui/src/mail/folder_ops.rs:810
 #: crates/alcedo-ui/src/message_list/pane.rs:150
 #: crates/alcedo-ui/src/reader.rs:587
 #: crates/alcedo-ui/src/reader.rs:588
@@ -357,7 +357,7 @@ msgstr "«{filename}» non è stato scaricato completamente, quindi non è stato
 #: crates/alcedo-app/src/delete_text.rs:100
 #: crates/alcedo-app/src/folder_text.rs:137
 #: crates/alcedo-ui/src/mail/delete.rs:795
-#: crates/alcedo-ui/src/mail/folder_ops.rs:387
+#: crates/alcedo-ui/src/mail/folder_ops.rs:395
 msgid "Permanently deleted {n} message."
 msgid_plural "Permanently deleted {n} messages."
 msgstr[0] "{n} messaggio eliminato definitivamente."
@@ -487,7 +487,7 @@ msgstr "Spostato nel cestino."
 #: crates/alcedo-app/src/delete_text.rs:90
 #: crates/alcedo-app/src/folder_text.rs:131
 #: crates/alcedo-ui/src/mail/delete.rs:785
-#: crates/alcedo-ui/src/mail/folder_ops.rs:381
+#: crates/alcedo-ui/src/mail/folder_ops.rs:389
 msgid "Moved {n} message to Trash."
 msgid_plural "Moved {n} messages to Trash."
 msgstr[0] "{n} messaggio spostato nel cestino."
@@ -571,19 +571,19 @@ msgstr "Recenti"
 
 #. TRANSLATORS: strftime pattern for a date like "Monday 7 September 2026".
 #: crates/alcedo-app/src/folder_text.rs:103
-#: crates/alcedo-ui/src/mail/folder_ops.rs:754
+#: crates/alcedo-ui/src/mail/folder_ops.rs:762
 msgctxt "strftime pattern: weekday, day, month, year"
 msgid "%A %-d %B %Y"
 msgstr "%A %-d %B %Y"
 
 #: crates/alcedo-app/src/folder_text.rs:117
-#: crates/alcedo-ui/src/mail/folder_ops.rs:174
+#: crates/alcedo-ui/src/mail/folder_ops.rs:182
 msgid "Deleting messages on or before {date}…"
 msgstr "Eliminazione dei messaggi fino al {date} compreso…"
 
 #: crates/alcedo-app/src/folder_text.rs:126
 #: crates/alcedo-sync/src/worker/folders.rs:556
-#: crates/alcedo-ui/src/mail/folder_ops.rs:379
+#: crates/alcedo-ui/src/mail/folder_ops.rs:387
 msgid "No messages on or before {date}."
 msgstr "Nessun messaggio fino al {date} compreso."
 
@@ -614,38 +614,38 @@ msgid "Empty {folder}"
 msgstr "Svuota {folder}"
 
 #: crates/alcedo-app/src/folder_text.rs:64
-#: crates/alcedo-ui/src/mail/folder_ops.rs:589
+#: crates/alcedo-ui/src/mail/folder_ops.rs:597
 msgid "This folder and its subfolders, including all messages, will be permanently deleted from the server."
 msgstr "Questa cartella e le sue sottocartelle, con tutti i messaggi, verranno eliminate definitivamente dal server."
 
 #: crates/alcedo-app/src/folder_text.rs:68
-#: crates/alcedo-ui/src/mail/folder_ops.rs:593
+#: crates/alcedo-ui/src/mail/folder_ops.rs:601
 msgid "All messages in this folder will be permanently deleted from the server."
 msgstr "Tutti i messaggi in questa cartella verranno eliminati definitivamente dal server."
 
 #: crates/alcedo-app/src/folder_text.rs:71
-#: crates/alcedo-ui/src/mail/folder_ops.rs:596
+#: crates/alcedo-ui/src/mail/folder_ops.rs:604
 msgid "Delete “{folder}”?"
 msgstr "Eliminare «{folder}»?"
 
 #: crates/alcedo-app/src/folder_text.rs:81
-#: crates/alcedo-ui/src/mail/folder_ops.rs:788
+#: crates/alcedo-ui/src/mail/folder_ops.rs:796
 msgid "Messages on or before the selected date will be moved to {trash}, the same as deleting them in the list."
 msgstr "I messaggi fino alla data selezionata compresa verranno spostati in {trash}, come quando li si elimina nell’elenco."
 
 #: crates/alcedo-app/src/folder_text.rs:85
-#: crates/alcedo-ui/src/mail/folder_ops.rs:786
-#: crates/alcedo-ui/src/mail/folder_ops.rs:793
+#: crates/alcedo-ui/src/mail/folder_ops.rs:794
+#: crates/alcedo-ui/src/mail/folder_ops.rs:801
 msgid "Messages on or before the selected date will be permanently deleted."
 msgstr "I messaggi fino alla data selezionata compresa verranno eliminati definitivamente."
 
 #: crates/alcedo-app/src/folder_text.rs:88
-#: crates/alcedo-ui/src/mail/folder_ops.rs:797
+#: crates/alcedo-ui/src/mail/folder_ops.rs:805
 msgid "Delete messages through this date?"
 msgstr "Eliminare i messaggi fino a questa data?"
 
 #: crates/alcedo-app/src/folder_text.rs:96
-#: crates/alcedo-ui/src/mail/folder_ops.rs:777
+#: crates/alcedo-ui/src/mail/folder_ops.rs:785
 msgid "Delete through date"
 msgstr "Elimina fino a una data"
 
@@ -702,8 +702,8 @@ msgstr[1] "{n} byte"
 #: crates/alcedo-ui/src/mail/compose.rs:359
 #: crates/alcedo-ui/src/mail/delete.rs:412
 #: crates/alcedo-ui/src/mail/folder_ops.rs:52
-#: crates/alcedo-ui/src/mail/folder_ops.rs:599
-#: crates/alcedo-ui/src/mail/folder_ops.rs:801
+#: crates/alcedo-ui/src/mail/folder_ops.rs:607
+#: crates/alcedo-ui/src/mail/folder_ops.rs:809
 #: crates/alcedo-ui/src/mail/reader.rs:638
 #: crates/alcedo-ui/src/reader.rs:2280
 #: crates/alcedo-ui/src/recipient_picker.rs:241
@@ -1469,7 +1469,7 @@ msgid "Emptying {folder}…"
 msgstr "Svuotamento di {folder}…"
 
 #: crates/alcedo-sync/src/worker/folders.rs:541
-#: crates/alcedo-ui/src/mail/folder_ops.rs:182
+#: crates/alcedo-ui/src/mail/folder_ops.rs:190
 msgid "Deleting older mail…"
 msgstr "Eliminazione della posta meno recente…"
 
@@ -1626,7 +1626,7 @@ msgstr "La posta di {email} verrà eliminata da questo computer. La casella sul 
 #: crates/alcedo-ui/src/composer.rs:899
 #: crates/alcedo-ui/src/composer.rs:902
 #: crates/alcedo-ui/src/mail/accounts.rs:470
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:167
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:190
 #: crates/alcedo-ui/src/message_list/cells.rs:815
 #: crates/alcedo-ui/src/message_list/column_picker.rs:11
 #: crates/alcedo-ui/src/rule_editor.rs:233
@@ -3207,9 +3207,9 @@ msgstr "Selezioni un comando per cambiarne la scorciatoia."
 #: crates/alcedo-ui/src/mail/accounts.rs:179
 #: crates/alcedo-ui/src/mail/accounts.rs:182
 #: crates/alcedo-ui/src/mail/accounts.rs:187
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:143
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:151
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:166
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:169
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:174
 msgid "Account removed"
 msgstr "Account rimosso"
 
@@ -3223,8 +3223,8 @@ msgstr "In attesa del browser…"
 
 #: crates/alcedo-ui/src/mail/accounts.rs:72
 #: crates/alcedo-ui/src/mail/accounts.rs:76
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:119
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:123
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
 msgid "Account saved"
 msgstr "Account salvato"
 
@@ -3280,6 +3280,10 @@ msgstr[1] "Ripristinare {n} messaggi non inviati?"
 #: crates/alcedo-ui/src/mail/drafts.rs:48
 msgid "Alcedo saved drafts from your last session."
 msgstr "Alcedo ha salvato delle bozze dalla sua ultima sessione."
+
+#: crates/alcedo-ui/src/mail/folder_ops.rs:176
+msgid "Older mail is still being deleted. Try again when it finishes."
+msgstr "La posta meno recente è ancora in fase di eliminazione. Riprovi al termine."
 
 #: crates/alcedo-ui/src/mail/invite_response.rs:227
 msgid "Meeting"
@@ -3399,15 +3403,15 @@ msgstr "Continua a modificare"
 msgid "Send Anyway"
 msgstr "Invia comunque"
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:169
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:192
 msgid "{email} is offline until the keyring is unlocked"
 msgstr "{email} non è in linea finché il portachiavi non viene sbloccato"
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:174
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:197
 msgid "{email} is offline — reconnect required"
 msgstr "{email} non è in linea: è necessario riconnettersi"
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:309
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:339
 msgid "Public key copied ({fingerprint})"
 msgstr "Chiave pubblica copiata ({fingerprint})"
 

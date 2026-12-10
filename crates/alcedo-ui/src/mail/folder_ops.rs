@@ -170,6 +170,14 @@ impl MailModel {
                     self.show_delete_folder_result_toast(through, removed, moved_to_trash);
                     return;
                 }
+                // The question may have opened before another date delete
+                // started; its toast and folder would be taken over.
+                if self.pending_delete_folder.is_some() {
+                    self.toasts.add_toast(crate::toast::plain(&tr!(
+                        "Older mail is still being deleted. Try again when it finishes."
+                    )));
+                    return;
+                }
                 let date_text = format_local_date(through);
                 let title = trf!("Deleting messages on or before {date}…", date = date_text);
                 let toast = crate::toast::plain_with_timeout(&title, 0);

@@ -1,6 +1,10 @@
 //! Account, folder-tree, auth, status, rules, PGP and identity updates from sync.
 
 use super::*;
+use crate::mail::folders::{
+    FolderUpdateScope, OpenFolderChange, error_ends_pending_create, folder_update_scope,
+    open_folder_change,
+};
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
@@ -48,6 +52,16 @@ impl MailModel {
                 );
             }
             SyncEvent::FoldersUpdated { account, folders } => {
+                let open_change = match self.mail_view {
+                    MailView::Folder(open) => open_folder_change(
+                        open,
+                        self.folders.get(&account).map(Vec::as_slice),
+                        &folders,
+                        self.selected_account
+                            .is_none_or(|current| current == account),
+                    ),
+                    _ => OpenFolderChange::Unaffected,
+                };
                 self.folders.insert(account, folders.clone());
                 *self.search_complete_folders.borrow_mut() = self.command_palette_spec().folders;
                 if let Some((restore_account, imap_name)) = self.pending_restore.clone()
@@ -63,19 +77,22 @@ impl MailModel {
                         FolderRestoreMatch::Wait => {}
                     }
                 }
-                if self.selected_account.is_none() {
-                    self.selected_account = Some(account);
-                } else if self.selected_account != Some(account) {
-                    if self.stacked_accounts_active() {
-                        self.rebuild_folder_bar(sender);
+                match folder_update_scope(
+                    self.selected_account,
+                    account,
+                    self.stacked_accounts_active(),
+                ) {
+                    FolderUpdateScope::Ignore => return,
+                    FolderUpdateScope::OtherStackedAccount => {}
+                    FolderUpdateScope::SelectedAccount => {
+                        self.selected_account = Some(account);
+                        if self.pending_account_folder_select == Some(account)
+                            && let Some(folder_id) = find_default_folder(&folders)
+                        {
+                            sender.input(MailMsg::SelectFolder(folder_id));
+                            return;
+                        }
                     }
-                    return;
-                }
-                if self.pending_account_folder_select == Some(account)
-                    && let Some(folder_id) = find_default_folder(&folders)
-                {
-                    sender.input(MailMsg::SelectFolder(folder_id));
-                    return;
                 }
                 if let Some((pending_account, imap_name)) = &self.pending_select_imap
                     && *pending_account == account
@@ -86,12 +103,18 @@ impl MailModel {
                     sender.input(MailMsg::SelectFolder(folder.id));
                     return;
                 }
-                if let MailView::Folder(folder_id) = self.mail_view {
-                    let folder_missing = !folders.iter().any(|folder| folder.id == folder_id);
-                    if folder_missing && let Some(inbox_id) = find_default_folder(&folders) {
-                        sender.input(MailMsg::SelectFolder(inbox_id));
-                        return;
+                match open_change {
+                    OpenFolderChange::Removed => {
+                        if let Some(inbox_id) = find_default_folder(&folders) {
+                            sender.input(MailMsg::SelectFolder(inbox_id));
+                            return;
+                        }
                     }
+                    // The view keeps its id; only the saved reopen path is stale.
+                    OpenFolderChange::Renamed if self.pending_restore.is_none() => {
+                        self.persist_current_folder();
+                    }
+                    OpenFolderChange::Renamed | OpenFolderChange::Unaffected => {}
                 }
                 self.rebuild_folder_bar(sender);
             }
@@ -189,6 +212,13 @@ impl MailModel {
                 self.refresh_auth_chrome(sender);
             }
             SyncEvent::Error { account, message } => {
+                if self
+                    .pending_select_imap
+                    .as_ref()
+                    .is_some_and(|(pending, _)| error_ends_pending_create(*pending, account))
+                {
+                    self.pending_select_imap = None;
+                }
                 if let Some(folder_id) = self.pending_delete_folder {
                     let pending_account = self.folder_for_id(folder_id).map(|f| f.account_id);
                     let for_pending = account.is_none()
