@@ -3,8 +3,8 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands the desktop screen sends so far are answered (reading,
-//! flags, delete and undo, move and copy); every other command is ignored
-//! (logged at debug level).
+//! flags, delete and undo, move and copy, folder operations); every other
+//! command is ignored (logged at debug level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
@@ -17,6 +17,7 @@
 
 mod delete;
 mod fixture;
+mod folders;
 mod moves;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -116,6 +117,12 @@ impl EngineState {
         self.fixture.failing_deletes.insert(id);
     }
 
+    /// Refuse to delete the folder `id`.
+    #[cfg(test)]
+    pub(crate) fn fail_folder_deletes_of(&mut self, id: FolderId) {
+        self.fixture.failing_folder_deletes.insert(id);
+    }
+
     /// Refuse to move or copy `id`.
     #[cfg(test)]
     pub(crate) fn fail_moves_of(&mut self, id: MessageId) {
@@ -169,6 +176,20 @@ impl EngineState {
                     emails: self.image_senders.iter().cloned().collect(),
                 }]
             }
+            UiCommand::CreateFolder {
+                account,
+                parent,
+                name,
+            } => self.create_folder(account, parent, &name),
+            UiCommand::RenameFolder { id, parent, name } => self.rename_folder(id, parent, &name),
+            UiCommand::DeleteFolder(id) => self.delete_folder(id),
+            UiCommand::EmptyFolder(id) => self.empty_folder(id),
+            UiCommand::DeleteFolderOnOrBefore { folder, through } => {
+                self.delete_folder_on_or_before(folder, through)
+            }
+            UiCommand::MarkFolderRead(id) => self.mark_folder_read(id),
+            UiCommand::SyncFolder(id) => self.sync_folder(id),
+            UiCommand::RefreshAccount(account) => self.refresh_account(account),
             other => {
                 log_ignored(&other);
                 Vec::new()

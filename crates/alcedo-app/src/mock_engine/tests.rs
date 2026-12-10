@@ -340,9 +340,10 @@ fn sender_remote_image_choice_is_reported_sorted_and_can_be_undone() {
 #[test]
 fn other_commands_are_ignored() {
     let mut state = engine();
+    let account = state.fixture.accounts[0].id;
     assert!(
         state
-            .handle(UiCommand::SyncFolder(alcedo_core::FolderId(1)))
+            .handle(UiCommand::AdoptServerRules(account))
             .is_empty()
     );
 }
@@ -447,4 +448,5 @@ fn engine_answers_over_channels_after_the_startup_events() {
 }
 
 mod delete;
+mod folders;
 mod moves;

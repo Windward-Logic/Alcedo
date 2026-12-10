@@ -29,6 +29,8 @@ pub struct MockFixture {
     pub failing_deletes: HashSet<MessageId>,
     /// Messages the server refuses to move or copy.
     pub failing_moves: HashSet<MessageId>,
+    /// Folders the server refuses to delete.
+    pub failing_folder_deletes: HashSet<FolderId>,
 }
 
 impl MockFixture {
@@ -68,6 +70,7 @@ impl MockFixture {
             bodies,
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
+            failing_folder_deletes: HashSet::new(),
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
@@ -133,6 +136,7 @@ impl MockFixture {
             bodies,
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
+            failing_folder_deletes: HashSet::new(),
         };
         fixture.recount_folders();
         fixture
@@ -166,6 +170,7 @@ impl MockFixture {
             bodies: HashMap::new(),
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
+            failing_folder_deletes: HashSet::new(),
         };
         fixture.recount_folders();
         fixture

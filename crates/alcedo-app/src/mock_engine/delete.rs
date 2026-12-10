@@ -19,7 +19,7 @@ use crate::mock::is_gmail;
 const MOVE_FAILED: &str = "UID MOVE left all messages in the source folder";
 
 #[derive(Clone, Copy)]
-enum Removal {
+pub(super) enum Removal {
     /// To Trash, or for good when already there or the account has none.
     Delete,
     Expunge,
@@ -58,7 +58,7 @@ impl EngineState {
         events
     }
 
-    fn remove_from_folder(
+    pub(super) fn remove_from_folder(
         &mut self,
         account: AccountId,
         source: FolderId,
@@ -239,12 +239,12 @@ impl EngineState {
         }
     }
 
-    fn list_of(&self, folder: FolderId) -> SyncEvent {
+    pub(super) fn list_of(&self, folder: FolderId) -> SyncEvent {
         let list = self.sorted(|envelope| envelope.folder_id == folder);
         list_event(list, self.list_mode, EnvelopeListKind::Folder(folder))
     }
 
-    fn unified_list(&self) -> SyncEvent {
+    pub(super) fn unified_list(&self) -> SyncEvent {
         let list = self.sorted(|envelope| self.is_in_inbox(envelope));
         list_event(list, self.list_mode, EnvelopeListKind::UnifiedInbox)
     }

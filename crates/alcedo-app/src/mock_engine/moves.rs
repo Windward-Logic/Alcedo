@@ -145,7 +145,7 @@ impl EngineState {
     }
 }
 
-fn error(account: Option<AccountId>, message: &str) -> SyncEvent {
+pub(super) fn error(account: Option<AccountId>, message: &str) -> SyncEvent {
     SyncEvent::Error {
         account,
         message: message.to_string(),
