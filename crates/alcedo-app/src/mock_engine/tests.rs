@@ -279,13 +279,12 @@ fn star_only_change_sends_no_folder_list() {
 }
 
 #[test]
-fn flags_for_unknown_or_deleted_messages_send_nothing() {
+fn flags_for_unknown_or_erased_messages_send_nothing() {
     let mut state = engine();
-    let deleted = state.fixture.envelopes[0].id;
-    state.fixture.envelopes[0].deleted_at = Some(base());
+    let erased = state.fixture.envelopes.remove(0).id;
 
     let events = state.handle(UiCommand::SetFlags {
-        ids: vec![deleted, MessageId(999_999)],
+        ids: vec![erased, MessageId(999_999)],
         seen: Some(false),
         flagged: None,
     });
@@ -446,3 +445,5 @@ fn engine_answers_over_channels_after_the_startup_events() {
         ));
     });
 }
+
+mod delete;

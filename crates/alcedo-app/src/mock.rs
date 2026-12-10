@@ -153,7 +153,7 @@ fn projects_home_folder_id(account_index: usize) -> FolderId {
     FolderId(402 + account_index as i64)
 }
 
-fn is_gmail(account: &Account) -> bool {
+pub(crate) fn is_gmail(account: &Account) -> bool {
     account.imap_host == OAuthProvider::Google.imap_host() || account.email.ends_with("@gmail.com")
 }
 

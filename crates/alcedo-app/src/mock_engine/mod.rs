@@ -2,8 +2,9 @@
 //! from fixed data, over the same channels. Front-end work and tests run
 //! against it with no network, database or keyring.
 //!
-//! Only the commands a reading screen needs are answered; every other command
-//! is ignored (logged at debug level).
+//! Only the commands the desktop screen sends so far are answered (reading,
+//! flags, delete and undo); every other command is ignored (logged at debug
+//! level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
@@ -14,6 +15,7 @@
 //! runtime. `MockEngine::start` only moves commands and events between the
 //! channels and that state.
 
+mod delete;
 mod fixture;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -22,6 +24,7 @@ use alcedo_core::{
     AccountId, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, PgpStatus,
     SpecialUse, SyncEvent, UiCommand, group_envelopes,
 };
+use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
 
 pub use fixture::MockFixture;
@@ -64,6 +67,11 @@ struct EngineState {
     images_allowed: HashSet<MessageId>,
     /// Senders whose remote images always load (lower case, sorted).
     image_senders: BTreeSet<String>,
+    /// The list mode of the last view asked for, used when the engine sends a
+    /// list on its own (after a delete).
+    list_mode: MessageListMode,
+    /// When a message moved to Trash; tests fix it.
+    clock: fn() -> DateTime<Utc>,
 }
 
 impl EngineState {
@@ -72,6 +80,8 @@ impl EngineState {
             fixture,
             images_allowed: HashSet::new(),
             image_senders: BTreeSet::new(),
+            list_mode: MessageListMode::Flat,
+            clock: Utc::now,
         }
     }
 
@@ -101,10 +111,12 @@ impl EngineState {
     fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
         match command {
             UiCommand::SelectFolder { folder, mode, .. } => {
+                self.list_mode = mode;
                 let list = self.sorted(|envelope| envelope.folder_id == folder);
                 vec![list_event(list, mode, EnvelopeListKind::Folder(folder))]
             }
             UiCommand::SelectUnifiedInbox { mode } => {
+                self.list_mode = mode;
                 let list = self.sorted(|envelope| self.is_in_inbox(envelope));
                 vec![list_event(list, mode, EnvelopeListKind::UnifiedInbox)]
             }
@@ -113,6 +125,9 @@ impl EngineState {
             }
             UiCommand::SetFlag { id, seen, flagged } => self.set_flags(&[id], seen, flagged),
             UiCommand::SetFlags { ids, seen, flagged } => self.set_flags(&ids, seen, flagged),
+            UiCommand::DeleteMessages { ids } => self.delete_messages(&ids),
+            UiCommand::ExpungeMessages { ids } => self.expunge_messages(&ids),
+            UiCommand::UndeleteMessage { id, dest } => self.undelete(id, dest),
             // Like the real engine: remember the choice and send nothing. The
             // front end re-prepares the body it already has; a later open
             // reports `allow_remote_images: true`.
@@ -140,16 +155,23 @@ impl EngineState {
         }
     }
 
-    /// Messages matching `keep`, newest first (ties by id, newest id first).
+    /// Messages matching `keep`, as the store lists them: those moved to Trash
+    /// by when they were deleted, then newest first (ties by id, newest id
+    /// first).
     fn sorted(&self, keep: impl Fn(&Envelope) -> bool) -> Vec<Envelope> {
         let mut list: Vec<Envelope> = self
             .fixture
             .envelopes
             .iter()
-            .filter(|envelope| envelope.deleted_at.is_none() && keep(envelope))
+            .filter(|envelope| keep(envelope))
             .cloned()
             .collect();
-        list.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.id.0.cmp(&a.id.0)));
+        list.sort_by(|a, b| {
+            b.deleted_at
+                .cmp(&a.deleted_at)
+                .then_with(|| b.date.cmp(&a.date))
+                .then_with(|| b.id.0.cmp(&a.id.0))
+        });
         list
     }
 
@@ -173,7 +195,7 @@ impl EngineState {
             .fixture
             .envelopes
             .iter()
-            .filter(|e| e.account_id == account && e.deleted_at.is_none() && !e.seen)
+            .filter(|e| e.account_id == account && !e.seen)
         {
             total += 1;
             inbox += u32::from(self.is_in_inbox(envelope));
@@ -196,7 +218,7 @@ impl EngineState {
     /// Update the flags and report them in the real engine's order: account by
     /// account, folder by folder, each changed message and then that account's
     /// folder list if the folder's unread count moved; after each account, the
-    /// unread counts of every account. Unknown and deleted ids are skipped.
+    /// unread counts of every account. Unknown and erased ids are skipped.
     fn set_flags(
         &mut self,
         ids: &[MessageId],
@@ -231,7 +253,6 @@ impl EngineState {
             .envelopes
             .iter()
             .enumerate()
-            .filter(|(_, envelope)| envelope.deleted_at.is_none())
             .map(|(position, envelope)| (envelope.id, position))
             .collect();
         let mut batches: Vec<AccountBatch> = Vec::new();

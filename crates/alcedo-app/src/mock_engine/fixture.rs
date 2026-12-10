@@ -2,7 +2,7 @@
 //! their bodies. Every constructor takes the base time and builds ids from a
 //! fixed namespace, so the same call always gives the same fixture.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, SpecialUse};
 use chrono::{DateTime, Duration, Utc};
@@ -22,6 +22,8 @@ pub struct MockFixture {
     /// Bodies by message. A message without an entry opens with its snippet
     /// as plain text, which keeps large fixtures small.
     pub bodies: HashMap<MessageId, MockBody>,
+    /// Messages the server refuses to delete, so that failure can be tried.
+    pub failing_deletes: HashSet<MessageId>,
 }
 
 impl MockFixture {
@@ -59,6 +61,7 @@ impl MockFixture {
             folders,
             envelopes: data.envelopes,
             bodies,
+            failing_deletes: HashSet::new(),
         };
         fixture.recount_folders();
         fixture
@@ -102,6 +105,7 @@ impl MockFixture {
             accounts,
             envelopes,
             bodies,
+            failing_deletes: HashSet::new(),
         };
         fixture.recount_folders();
         fixture
@@ -133,6 +137,7 @@ impl MockFixture {
             accounts,
             envelopes,
             bodies: HashMap::new(),
+            failing_deletes: HashSet::new(),
         };
         fixture.recount_folders();
         fixture
