@@ -146,6 +146,25 @@ fn classify_store_error(err: StoreError) -> StartError {
 mod tests {
     use super::*;
 
+    /// The real start's check, on a throwaway store and a runtime built the
+    /// way `main` builds one, called from outside it as `main` does.
+    #[test]
+    fn a_store_reports_whether_it_holds_accounts() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = StoreHandle::try_open_path(&dir.path().join("mail.db")).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        assert!(!store_has_accounts(&store, runtime.handle()));
+
+        let account = MockFixture::standard(Utc::now()).accounts.remove(0);
+        runtime.block_on(store.upsert_account(&account)).unwrap();
+
+        assert!(store_has_accounts(&store, runtime.handle()));
+    }
+
     #[test]
     fn unset_mock_variable_starts_the_real_engine() {
         assert_eq!(
