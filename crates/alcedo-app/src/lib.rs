@@ -12,6 +12,7 @@
 const I18N_DOMAIN: &str = "alcedo";
 
 pub mod account_validation;
+pub mod actions;
 pub mod attachment_save;
 pub mod attachments_temp;
 pub mod compose_draft_store;

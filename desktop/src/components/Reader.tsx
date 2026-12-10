@@ -7,6 +7,8 @@ import { RemoteImagesBanner } from './RemoteImagesBanner';
 
 interface Props {
   reader: ReaderDto | null;
+  /** Shown instead of a message when several rows are selected. */
+  placeholder?: string | null;
   onLoadRemoteImages(id: number): void;
   onAlwaysLoadFrom(emails: string[]): void;
 }
@@ -16,11 +18,11 @@ interface Props {
  * navigation. */
 export const MAIL_FRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
 
-export function Reader({ reader, onLoadRemoteImages, onAlwaysLoadFrom }: Props) {
+export function Reader({ reader, placeholder, onLoadRemoteImages, onAlwaysLoadFrom }: Props) {
   if (!reader) {
     return (
       <section className="reader empty" aria-label={t('Message')}>
-        <p>{t('No message selected')}</p>
+        {placeholder ? <p className="reader-placeholder">{placeholder}</p> : <p>{t('No message selected')}</p>}
       </section>
     );
   }

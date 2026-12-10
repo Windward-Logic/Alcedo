@@ -1,10 +1,12 @@
 //! How user actions from the front end change the screen and what they ask
 //! of the engine. Each intent is checked against what the screen shows.
 
-use alcedo_core::{AccountId, MessageId, UiCommand, normalize_sender_email};
+use alcedo_core::{AccountId, UiCommand, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
+use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
+use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::reader_body::CanvasPaint;
 
@@ -23,33 +25,29 @@ pub(super) fn apply<Tz: TimeZone>(
             state.settings.last_folder = Some(view);
             save_settings(state, &mut out);
         }
-        Intent::OpenMessage { id } => {
-            state.list.find(id).ok_or(IntentError::UnknownMessage)?;
-            state.open_message(id, now, &mut out);
+        Intent::Select { ids, mode } => {
+            select(state, &ids, mode)?;
+            state.list.touch();
+            state.show_selection(now, &mut out);
         }
-        Intent::OpenAdjacent { step } => {
-            if let Some(id) = adjacent_id(state, step) {
-                state.open_message(id, now, &mut out);
-            }
+        Intent::SelectAll => {
+            state.selection.select_all(state.list.ids());
+            state.list.touch();
+            state.show_selection(now, &mut out);
         }
-        Intent::SetSeen { id, seen } => {
-            state.list.find(id).ok_or(IntentError::UnknownMessage)?;
-            state.list.edit(id, |envelope| envelope.seen = seen);
-            out.commands.push(UiCommand::SetFlag {
-                id,
-                seen: Some(seen),
-                flagged: None,
-            });
-            out.patch(PatchKind::ListChanged {
-                list: state.list_meta(),
-            });
-            out.patch(PatchKind::Status {
-                status: state.status_dto(),
-            });
-            if is_open(state, id) {
-                out.patch(PatchKind::Reader {
-                    reader: state.reader_dto(now),
-                });
+        Intent::SetSeen { target, seen } => {
+            change_flags(state, target, FlagChange::Seen(seen), now, &mut out)?;
+        }
+        Intent::SetFlagged { target, flagged } => {
+            change_flags(state, target, FlagChange::Flagged(flagged), now, &mut out)?;
+        }
+        Intent::RunAction { id } => {
+            let action = actions::find(&id).ok_or(IntentError::UnknownAction)?;
+            let context = action_context(state);
+            if (action.enabled_when)(&context)
+                && let Some(intent) = (action.intent)(&context)
+            {
+                return apply(state, intent, now);
             }
         }
         Intent::LoadRemoteImages { id } => {
@@ -119,7 +117,7 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     state.view = view;
     state.restoring_folder = None;
     state.list.clear();
-    state.selected = None;
+    state.selection.clear();
     state.reader = None;
     out.commands.push(state.select_command(view));
     out.patch(PatchKind::ListChanged {
@@ -145,22 +143,6 @@ fn open_message_senders(state: &AppState) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
-}
-
-fn is_open(state: &AppState, id: MessageId) -> bool {
-    state.reader.as_ref().is_some_and(|reader| reader.id == id)
-}
-
-/// The row `step` away from the open one, kept inside the list; the first row
-/// when nothing is open.
-fn adjacent_id(state: &AppState, step: i32) -> Option<MessageId> {
-    let last = state.list.len().checked_sub(1)?;
-    let target = match state.selected_index() {
-        Some(index) => index.saturating_add_signed(step as isize).min(last),
-        None => 0,
-    };
-    let id = state.list.get(target)?.id;
-    (Some(id) != state.selected).then_some(id)
 }
 
 /// Only web and mail links leave the app; everything else is refused.

@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use alcedo_app::contract::{Intent, Patch, PatchKind, ReaderDto, SettingsDto, ViewKey};
+use alcedo_app::contract::{Intent, Patch, PatchKind, ReaderDto, SelectMode, SettingsDto, ViewKey};
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
 use alcedo_app::state::{AppConfig, AppState};
@@ -153,7 +153,7 @@ impl Running {
         })
         .await;
         self.bridge
-            .intent(Intent::OpenMessage { id })
+            .intent(select(id, SelectMode::Replace))
             .await
             .unwrap();
         self.wait_for_document(id, None).await
@@ -162,6 +162,13 @@ impl Running {
     async fn fetch(&self, doc_url: &str) -> tauri::http::Response<Vec<u8>> {
         let path = doc_url.strip_prefix(MAIL_ORIGIN).expect("mail origin url");
         self.bridge.resource(path.to_string()).await.unwrap()
+    }
+}
+
+fn select(id: MessageId, mode: SelectMode) -> Intent {
+    Intent::Select {
+        ids: vec![id],
+        mode,
     }
 }
 
@@ -280,9 +287,7 @@ async fn opening_a_message_not_on_screen_is_refused() {
     let app = start(MockFixture::standard(base()));
     let result = app
         .bridge
-        .intent(Intent::OpenMessage {
-            id: MessageId(987_654),
-        })
+        .intent(select(MessageId(987_654), SelectMode::Replace))
         .await;
     assert!(matches!(result, Err(BridgeError::Intent(_))));
 }
@@ -298,6 +303,41 @@ async fn unknown_document_is_not_served() {
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn star_on_a_selection_reaches_the_engine() {
+    let mut app = start(MockFixture::standard(base()));
+    let listed = |kind: &PatchKind| match kind {
+        PatchKind::ListChanged { list } => Some(list.total),
+        _ => None,
+    };
+    let total = app
+        .wait_for(|kind| listed(kind).filter(|total| *total > 0))
+        .await;
+    for intent in [
+        Intent::SelectAll,
+        Intent::RunAction {
+            id: "win.mail-star".into(),
+        },
+        // Ask the engine for its own list again: it empties first.
+        Intent::SelectView {
+            view: ViewKey::Everything,
+        },
+    ] {
+        app.bridge.intent(intent).await.unwrap();
+    }
+    app.wait_for(|kind| listed(kind).filter(|total| *total == 0))
+        .await;
+    app.wait_for(|kind| listed(kind).filter(|total| *total > 0))
+        .await;
+    let window = app
+        .bridge
+        .list_window(ViewKey::Everything, 0, total)
+        .await
+        .unwrap();
+    assert_eq!(window.rows.len() as u32, total);
+    assert!(window.rows.iter().all(|row| row.flagged));
+}
+
 /// What the screenshot check draws: a snapshot of the standard mock data
 /// with the first message open, its list rows and the open mail's document.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -306,6 +346,15 @@ struct ScreenFixture {
     window: alcedo_app::contract::ListWindow,
     /// Prepared HTML by `doc_url`.
     documents: std::collections::BTreeMap<String, String>,
+    /// The same list with three rows selected (Ctrl+click on the third and
+    /// fourth), as GNOME's `41-multi-select`.
+    multi_select: ScreenState,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ScreenState {
+    snapshot: alcedo_app::contract::Snapshot,
+    window: alcedo_app::contract::ListWindow,
 }
 
 const SCREEN_FIXTURE: &str = concat!(
@@ -341,10 +390,26 @@ async fn export_screen_fixture_when_asked() {
         .unwrap();
     let doc_url = opened.doc_url.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    for row in [2, 3] {
+        app.bridge
+            .intent(select(window.rows[row].id, SelectMode::Toggle))
+            .await
+            .unwrap();
+    }
+    let selected = app.bridge.app_ready().await.unwrap();
+    let selected_window = app
+        .bridge
+        .list_window(selected.view, 0, selected.list.total)
+        .await
+        .unwrap();
     let fixture = ScreenFixture {
         snapshot,
         window,
         documents: [(doc_url, html)].into(),
+        multi_select: ScreenState {
+            snapshot: selected,
+            window: selected_window,
+        },
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -360,4 +425,7 @@ fn committed_screen_fixture_matches_the_contract() {
         fixture.window.rows.len() as u32,
         fixture.snapshot.list.total
     );
+    let multi = fixture.multi_select;
+    assert_eq!(multi.snapshot.list.selection.count, 3);
+    assert_eq!(multi.window.rows.iter().filter(|r| r.selected).count(), 3);
 }

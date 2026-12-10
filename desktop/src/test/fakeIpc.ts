@@ -6,9 +6,8 @@ import type { Ipc, WindowFrame } from '../ipc/types';
 import { standardScreen } from './screenFixture';
 
 /** An Ipc whose answers come from the recorded screen; `emit` plays a patch. */
-export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot) {
+export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot, rows = standardScreen.window.rows) {
   let listener: ((patch: Patch) => void) | null = null;
-  const rows = standardScreen.window.rows;
   const ipc = {
     appReady: vi.fn(async () => snapshot),
     intent: vi.fn(async () => {}),

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 import type { Intent } from './bindings/Intent';
 import { AppRail } from './components/AppRail';
@@ -9,6 +9,7 @@ import { StatusBar } from './components/StatusBar';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
 import type { Screen } from './state/screen';
+import { useShortcuts } from './state/shortcuts';
 import { useScreen } from './state/useScreen';
 import { watchTheme } from './theme';
 import { watchWindowFrame } from './windowFrame';
@@ -18,12 +19,15 @@ export function App() {
   const screen = useScreen(ipc);
   useEffect(() => watchTheme((paint) => sendIntent(ipc, { type: 'SetTheme', paint })), [ipc]);
   useEffect(() => watchWindowFrame(ipc), [ipc]);
+  const send = useCallback((intent: Intent) => sendIntent(ipc, intent), [ipc]);
   if (!screen) return <div className="starting">{t('Loading…')}</div>;
-  return <MainWindow screen={screen} send={(intent) => sendIntent(ipc, intent)} />;
+  return <MainWindow screen={screen} send={send} />;
 }
 
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const { settings } = screen;
+  const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
+  useShortcuts(screen.actions, runAction);
   return (
     <div className="window">
       <div className="window-body">
@@ -53,11 +57,13 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               list={screen.list}
               showPreview={settings.show_message_preview}
               density={settings.list_density}
-              onOpen={(id) => send({ type: 'OpenMessage', id })}
-              onStep={(step) => send({ type: 'OpenAdjacent', step })}
+              onSelect={(id, mode) => send({ type: 'Select', ids: [id], mode })}
+              onSetSeen={(id, seen) => send({ type: 'SetSeen', target: { kind: 'message', id }, seen })}
+              onSetFlagged={(id, flagged) => send({ type: 'SetFlagged', target: { kind: 'message', id }, flagged })}
             />
             <Reader
               reader={screen.reader}
+              placeholder={screen.list.selection.placeholder}
               onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
               onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
             />

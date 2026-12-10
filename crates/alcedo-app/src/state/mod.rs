@@ -15,6 +15,8 @@ mod events;
 mod intents;
 mod list;
 mod reader;
+mod selecting;
+mod selection;
 mod view_model;
 
 #[cfg(test)]
@@ -33,6 +35,7 @@ use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::reader_body::CanvasPaint;
 use list::ViewList;
 use reader::{LoadedBody, OpenReader};
+use selection::Selection;
 
 /// Most rows one `list_window` call returns.
 pub const MAX_WINDOW_ROWS: usize = 500;
@@ -100,6 +103,8 @@ pub enum IntentError {
     InvalidColour { field: &'static str },
     #[error("no sender address of the open message given")]
     NoSenderAddress,
+    #[error("no such action")]
+    UnknownAction,
 }
 
 pub struct AppState {
@@ -112,7 +117,7 @@ pub struct AppState {
     unread: HashMap<AccountId, (u32, u32)>,
     view: ViewKey,
     list: ViewList,
-    selected: Option<MessageId>,
+    selection: Selection,
     reader: Option<OpenReader>,
     /// Senders whose remote images always load (normalised lower case).
     remote_senders: HashSet<String>,
@@ -143,7 +148,7 @@ impl AppState {
             folders: HashMap::new(),
             unread: HashMap::new(),
             list: ViewList::default(),
-            selected: None,
+            selection: Selection::default(),
             reader: None,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
@@ -201,6 +206,7 @@ impl AppState {
             status: self.status_dto(),
             auth_required: self.auth_dtos(),
             settings: self.settings.clone(),
+            actions: crate::actions::action_dtos(),
         }
     }
 
@@ -294,7 +300,6 @@ impl AppState {
             return;
         };
         let unseen = !envelope.seen;
-        self.selected = Some(id);
         self.reader = Some(OpenReader::new(id));
         out.commands.push(UiCommand::OpenMessage(id));
         if let Some(next) = self.list.neighbour_of(id) {
@@ -319,19 +324,18 @@ impl AppState {
         });
     }
 
-    /// After the rows changed: drop a selection that left the list, open the
-    /// first row when nothing is open (as GNOME does), and tell the front end.
-    fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
-        if self.selected.is_some_and(|id| self.list.find(id).is_none()) {
-            self.selected = None;
-            self.reader = None;
-            out.patch(PatchKind::Reader { reader: None });
-        }
-        if self.selected.is_none()
-            && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
-        {
-            self.open_message(first, now, out);
-            return;
+    /// Bring the reader in line with the selection, as the GNOME window does:
+    /// one selected row is opened (and marked read), several show a
+    /// placeholder and none leaves it empty.
+    fn show_selection<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
+        match self.selection.single() {
+            Some(id) if self.open_id() != Some(id) => return self.open_message(id, now, out),
+            Some(_) => {}
+            None => {
+                if self.reader.take().is_some() {
+                    out.patch(PatchKind::Reader { reader: None });
+                }
+            }
         }
         out.patch(PatchKind::ListChanged {
             list: self.list_meta(),
@@ -339,6 +343,40 @@ impl AppState {
         out.patch(PatchKind::Status {
             status: self.status_dto(),
         });
+    }
+
+    /// After the rows changed: drop selected rows that left the list, select
+    /// the first row when nothing is selected (as GNOME does), and tell the
+    /// front end.
+    fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
+        let list = &self.list;
+        self.selection
+            .retain_listed(|id| list.position(id).is_some());
+        if self.selection.is_empty()
+            && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
+        {
+            self.selection.replace(&[first]);
+        }
+        self.show_selection(now, out);
+    }
+
+    /// The message in the reader.
+    fn open_id(&self) -> Option<MessageId> {
+        self.reader.as_ref().map(|reader| reader.id)
+    }
+
+    /// The selected messages, in list order.
+    fn selected_rows(&self) -> Vec<&Envelope> {
+        let mut rows: Vec<usize> = self
+            .selection
+            .ids()
+            .iter()
+            .filter_map(|id| self.list.position(*id))
+            .collect();
+        rows.sort_unstable();
+        rows.into_iter()
+            .filter_map(|row| self.list.get(row))
+            .collect()
     }
 
     /// Make a new document for the open message if remote images or the look

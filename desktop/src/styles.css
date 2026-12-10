@@ -378,6 +378,8 @@ button:disabled {
   flex: 1;
   overflow-y: auto;
   outline: none;
+  /* Shift+click selects rows, not text. */
+  user-select: none;
 }
 
 .list-sizer {
@@ -416,6 +418,23 @@ button:disabled {
 .cell.dot {
   display: grid;
   place-items: center;
+}
+
+/* The whole cell is the click target of a dot or a star. */
+.cell-button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.cell.dot,
+.cell.star {
+  align-self: stretch;
 }
 
 .unread-dot {
@@ -478,6 +497,12 @@ button:disabled {
   display: grid;
   place-items: center;
   color: var(--dim-fg);
+}
+
+.reader-placeholder {
+  color: var(--fg);
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .reader-header {

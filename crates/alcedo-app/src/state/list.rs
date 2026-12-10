@@ -4,6 +4,7 @@
 
 use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId};
 use std::cmp::Ordering;
+use std::collections::HashMap;
 
 use crate::contract::ViewKey;
 use crate::message_list::sort::envelope_sort_keys_changed;
@@ -12,6 +13,8 @@ use crate::message_list::sort::envelope_sort_keys_changed;
 #[derive(Debug, Default)]
 pub(super) struct ViewList {
     envelopes: Vec<Envelope>,
+    /// Row of every listed message, so a lookup never scans the list.
+    positions: HashMap<MessageId, usize>,
     /// Grows by one on every change, so the front end knows its rows are stale.
     version: u32,
     unread: u32,
@@ -55,11 +58,23 @@ impl ViewList {
     }
 
     pub(super) fn position(&self, id: MessageId) -> Option<usize> {
-        self.envelopes.iter().position(|envelope| envelope.id == id)
+        self.positions.get(&id).copied()
     }
 
     pub(super) fn find(&self, id: MessageId) -> Option<&Envelope> {
-        self.envelopes.iter().find(|envelope| envelope.id == id)
+        self.envelopes.get(self.position(id)?)
+    }
+
+    pub(super) fn ids(&self) -> impl Iterator<Item = MessageId> {
+        self.envelopes.iter().map(|envelope| envelope.id)
+    }
+
+    /// The ids between two rows, both included, in list order.
+    pub(super) fn ids_between(&self, a: usize, b: usize) -> impl Iterator<Item = MessageId> {
+        let (first, last) = (a.min(b), a.max(b));
+        self.window(first, last - first + 1)
+            .iter()
+            .map(|envelope| envelope.id)
     }
 
     /// Rows `start..start + len`, cut to the list's end.
@@ -72,13 +87,13 @@ impl ViewList {
     /// Empty the list for a new view.
     pub(super) fn clear(&mut self) {
         self.envelopes.clear();
-        self.changed();
+        self.rows_moved();
     }
 
     pub(super) fn replace(&mut self, mut envelopes: Vec<Envelope>) {
         envelopes.sort_by(newest_first);
         self.envelopes = envelopes;
-        self.changed();
+        self.rows_moved();
     }
 
     /// Swap in a fresh copy of one folder's messages (the engine sends the
@@ -88,50 +103,58 @@ impl ViewList {
             .retain(|envelope| envelope.folder_id != folder);
         self.envelopes.extend(envelopes);
         self.envelopes.sort_by(newest_first);
-        self.changed();
+        self.rows_moved();
     }
 
     /// Update a listed message in place; re-sort only when its sort keys
-    /// changed. Returns false when the message is not listed.
+    /// changed. Returns false when nothing changed: the message is not listed,
+    /// or the copy equals the row (the engine echoing a change made here).
     pub(super) fn update(&mut self, envelope: Envelope) -> bool {
-        let Some(slot) = self.envelopes.iter_mut().find(|e| e.id == envelope.id) else {
+        let Some(position) = self.position(envelope.id) else {
             return false;
         };
-        let resort = envelope_sort_keys_changed(slot, &envelope);
-        *slot = envelope;
+        if self.envelopes[position] == envelope {
+            return false;
+        }
+        let resort = envelope_sort_keys_changed(&self.envelopes[position], &envelope);
+        self.edit_row(position, |slot| *slot = envelope);
         if resort {
             self.envelopes.sort_by(newest_first);
+            self.rows_moved();
         }
-        self.changed();
         true
     }
 
     /// Change one listed message with `edit`. Returns false when not listed.
     pub(super) fn edit(&mut self, id: MessageId, edit: impl FnOnce(&mut Envelope)) -> bool {
-        let Some(envelope) = self.envelopes.iter_mut().find(|e| e.id == id) else {
+        let Some(position) = self.position(id) else {
             return false;
         };
-        edit(envelope);
-        self.changed();
+        self.edit_row(position, edit);
         true
     }
 
     pub(super) fn remove(&mut self, id: MessageId) -> bool {
-        let before = self.envelopes.len();
-        self.envelopes.retain(|envelope| envelope.id != id);
-        let removed = self.envelopes.len() != before;
-        if removed {
-            self.changed();
-        }
-        removed
+        let Some(position) = self.position(id) else {
+            return false;
+        };
+        self.envelopes.remove(position);
+        self.rows_moved();
+        true
     }
 
     pub(super) fn retain(&mut self, keep: impl Fn(&Envelope) -> bool) {
         let before = self.envelopes.len();
         self.envelopes.retain(keep);
         if self.envelopes.len() != before {
-            self.changed();
+            self.rows_moved();
         }
+    }
+
+    /// The rows look different (their selection changed): the front end's copy
+    /// is stale.
+    pub(super) fn touch(&mut self) {
+        self.version = self.version.wrapping_add(1);
     }
 
     /// The row to move to when `id` goes away: the next one below, else the
@@ -144,9 +167,27 @@ impl ViewList {
             .map(|envelope| envelope.id)
     }
 
-    fn changed(&mut self) {
-        self.version = self.version.wrapping_add(1);
+    /// Change the message in one row, moving the counts by its difference so
+    /// that many changes in a row stay cheap.
+    fn edit_row(&mut self, position: usize, edit: impl FnOnce(&mut Envelope)) {
+        let envelope = &mut self.envelopes[position];
+        let (was_unread, was_starred) = (!envelope.seen, envelope.flagged);
+        edit(envelope);
+        self.unread = self.unread + u32::from(!envelope.seen) - u32::from(was_unread);
+        self.starred = self.starred + u32::from(envelope.flagged) - u32::from(was_starred);
+        self.touch();
+    }
+
+    /// Rows were added, removed or reordered: index and count them again.
+    fn rows_moved(&mut self) {
+        self.positions = self
+            .envelopes
+            .iter()
+            .enumerate()
+            .map(|(position, envelope)| (envelope.id, position))
+            .collect();
         self.unread = self.envelopes.iter().filter(|e| !e.seen).count() as u32;
         self.starred = self.envelopes.iter().filter(|e| e.flagged).count() as u32;
+        self.touch();
     }
 }

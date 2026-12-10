@@ -9,4 +9,4 @@ export type ListMeta = { view: ViewKey,
 /**
  * Grows by one on every change to the rows.
  */
-version: number, total: number, selection: SelectionDto | null, };
+version: number, total: number, selection: SelectionDto, };

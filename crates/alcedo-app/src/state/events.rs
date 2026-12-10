@@ -78,19 +78,16 @@ pub(super) fn apply<Tz: TimeZone>(
             }
         }
         SyncEvent::EnvelopeRemoved { id } => {
-            let next = (state.selected == Some(id))
-                .then(|| state.list.neighbour_of(id))
-                .flatten();
+            let next = state.list.neighbour_of(id);
+            let was_only = state.selection.single() == Some(id);
+            let had_focus = state.selection.focus() == Some(id);
             if !state.list.remove(id) {
                 return out;
             }
-            if state.selected == Some(id) {
-                state.selected = None;
-                state.reader = None;
-                match next {
-                    Some(next) => state.open_message(next, now, &mut out),
-                    None => out.patch(PatchKind::Reader { reader: None }),
-                }
+            if was_only && let Some(next) = next {
+                state.selection.replace(&[next]);
+            } else if had_focus {
+                state.selection.set_focus(next);
             }
             state.settle_list(now, &mut out);
         }

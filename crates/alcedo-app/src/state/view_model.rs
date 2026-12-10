@@ -10,15 +10,16 @@ use chrono::{DateTime, TimeZone, Utc};
 
 use super::AppState;
 use crate::contract::{
-    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FolderKind, FolderNodeDto,
-    FolderTreeDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
+    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
+    FolderNodeDto, FolderTreeDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto,
+    ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::build_folder_tree;
 use crate::size_label::{format_message_size, format_size};
 use crate::status_text::{
-    FolderStats, StatusFolder, everything_title, format_folder, format_selection, format_stats,
-    format_sync_status, sync_is_busy,
+    FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder,
+    format_selection_info, format_stats, format_sync_status, multi_placeholder_title, sync_is_busy,
 };
 
 pub(super) fn date_dto<Tz: TimeZone>(date: DateTime<Utc>, now: &DateTime<Tz>) -> DateDto {
@@ -133,13 +134,15 @@ impl AppState {
             .collect()
     }
 
+    /// The row of the selected message when there is exactly one.
     pub(super) fn selected_index(&self) -> Option<usize> {
-        self.list.position(self.selected?)
+        self.list.position(self.selection.single()?)
     }
 
     pub(super) fn list_meta(&self) -> ListMeta {
-        let selection = self.selected.and_then(|id| {
-            Some(SelectionDto {
+        let count = self.selection.len() as u32;
+        let focus = self.selection.focus().and_then(|id| {
+            Some(FocusDto {
                 id,
                 index: u32::try_from(self.list.position(id)?).ok()?,
             })
@@ -148,7 +151,11 @@ impl AppState {
             view: self.view,
             version: self.list.version(),
             total: self.list.len() as u32,
-            selection,
+            selection: SelectionDto {
+                count,
+                focus,
+                placeholder: (count > 1).then(|| multi_placeholder_title(count)),
+            },
         }
     }
 
@@ -171,15 +178,25 @@ impl AppState {
         }
     }
 
+    /// "3 of 40" for one selected message, "3 selected" for several.
+    fn selection_text(&self, total: u32) -> Option<String> {
+        let info = match self.selected_index() {
+            Some(index) => SelectionInfo::Position {
+                index: index as u32 + 1,
+                total,
+            },
+            None => SelectionInfo::Count(self.selection.len() as u32),
+        };
+        format_selection_info(info)
+    }
+
     pub(super) fn status_dto(&self) -> StatusDto {
         let folder_text = match self.status_folder() {
             StatusFolder::UnifiedInbox => everything_title(),
             other => format_folder(&other),
         };
         let total = self.list.len() as u32;
-        let selection_text = self
-            .selected_index()
-            .and_then(|index| format_selection(index as u32 + 1, total));
+        let selection_text = self.selection_text(total);
         let raw_sync = self.sync_status.as_deref();
         StatusDto {
             folder_text,
@@ -215,6 +232,7 @@ impl AppState {
             flagged: envelope.flagged,
             has_attachments: envelope.has_attachments,
             account_accent: envelope.account_accent.clone(),
+            selected: self.selection.contains(envelope.id),
         }
     }
 

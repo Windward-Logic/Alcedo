@@ -7,9 +7,25 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::*;
-use crate::contract::{Intent, PatchKind, ThemePaintDto, ViewKey};
+use crate::contract::{Intent, PatchKind, SelectMode, Target, ThemePaintDto, ViewKey};
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
+
+mod selection;
+
+/// A plain click on a row.
+fn click(id: MessageId) -> Intent {
+    Intent::Select {
+        ids: vec![id],
+        mode: SelectMode::Replace,
+    }
+}
+
+fn run(state: &mut AppState, action: &str) -> Outcome {
+    state
+        .apply_intent(Intent::RunAction { id: action.into() }, &base())
+        .unwrap()
+}
 
 fn base() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 9, 9, 12, 0, 0).unwrap()
@@ -168,7 +184,7 @@ fn first_message_opens_when_list_arrives() {
         &base(),
     );
     let first = state.list.get(0).unwrap().id;
-    assert_eq!(state.selected, Some(first));
+    assert_eq!(state.open_id(), Some(first));
     assert!(sent(&out, UiCommand::OpenMessage(first)));
     assert_eq!(reader_patch(&out).map(|r| r.id), Some(first));
 }
@@ -178,12 +194,10 @@ fn opening_a_message_marks_it_read_and_prefetches_the_next() {
     let (_, mut state, _) = inbox_state();
     let unread = (0..state.list.len())
         .map(|i| state.list.get(i).unwrap().clone())
-        .find(|envelope| !envelope.seen && Some(envelope.id) != state.selected)
+        .find(|envelope| !envelope.seen && Some(envelope.id) != state.open_id())
         .expect("fixture has another unread message");
     let index = state.list.position(unread.id).unwrap();
-    let out = state
-        .apply_intent(Intent::OpenMessage { id: unread.id }, &base())
-        .unwrap();
+    let out = state.apply_intent(click(unread.id), &base()).unwrap();
     assert!(sent(
         &out,
         UiCommand::SetFlag {
@@ -300,21 +314,17 @@ fn removed_envelope_moves_selection_to_neighbour() {
     let (_, mut state, _) = inbox_state();
     let middle = state.list.get(1).unwrap().id;
     let below = state.list.get(2).unwrap().id;
-    state
-        .apply_intent(Intent::OpenMessage { id: middle }, &base())
-        .unwrap();
+    state.apply_intent(click(middle), &base()).unwrap();
     let out = state.apply_event(SyncEvent::EnvelopeRemoved { id: middle }, &base());
-    assert_eq!(state.selected, Some(below));
+    assert_eq!(state.open_id(), Some(below));
     assert!(sent(&out, UiCommand::OpenMessage(below)));
 
     // At the bottom, the row above takes over.
     let last = state.list.get(state.list.len() - 1).unwrap().id;
     let above = state.list.get(state.list.len() - 2).unwrap().id;
-    state
-        .apply_intent(Intent::OpenMessage { id: last }, &base())
-        .unwrap();
+    state.apply_intent(click(last), &base()).unwrap();
     state.apply_event(SyncEvent::EnvelopeRemoved { id: last }, &base());
-    assert_eq!(state.selected, Some(above));
+    assert_eq!(state.open_id(), Some(above));
 }
 
 #[test]
@@ -351,7 +361,7 @@ fn unread_counts_update_folder_badges() {
 #[test]
 fn body_for_closed_message_is_ignored() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let other = state.list.get(3).unwrap().id;
     assert_ne!(open, other);
     let out = state.apply_event(body_ready(other, "<p>prefetched</p>"), &base());
@@ -362,7 +372,7 @@ fn body_for_closed_message_is_ignored() {
 #[test]
 fn body_for_open_message_stores_document_and_shows_its_address() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let out = state.apply_event(body_ready(open, "<p>Hello</p>"), &base());
     let reader = reader_patch(&out).expect("reader patch");
     let url = reader.doc_url.as_deref().expect("document address");
@@ -383,7 +393,7 @@ fn body_for_open_message_stores_document_and_shows_its_address() {
 #[test]
 fn load_remote_images_reprepares_without_engine_reply() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let newsletter = &rich_standard_mails()[0].body.html;
     let first = state.apply_event(body_ready(open, newsletter), &base());
     let blocked = reader_patch(&first).unwrap().clone();
@@ -409,7 +419,7 @@ fn load_remote_images_reprepares_without_engine_reply() {
 #[test]
 fn sender_allowed_elsewhere_reloads_the_open_document() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let sender = state.list.find(open).unwrap().from[0].email.to_uppercase();
     let newsletter = &rich_standard_mails()[0].body.html;
     state.apply_event(body_ready(open, newsletter), &base());
@@ -434,7 +444,7 @@ fn sender_allowed_elsewhere_reloads_the_open_document() {
 #[test]
 fn always_load_from_asks_the_engine_and_shows_images_at_once() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let sender = state.list.find(open).unwrap().from[0].email.clone();
     state.apply_event(
         body_ready(open, &rich_standard_mails()[0].body.html),
@@ -472,7 +482,7 @@ fn always_load_from_asks_the_engine_and_shows_images_at_once() {
 #[test]
 fn attachments_in_body_show_as_chips_and_mark_the_row() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     state.list.edit(open, |e| e.has_attachments = false);
     let mut event = body_ready(open, "<p>files</p>");
     if let SyncEvent::BodyReady { attachments, .. } = &mut event {
@@ -493,7 +503,7 @@ fn attachments_in_body_show_as_chips_and_mark_the_row() {
 #[test]
 fn theme_change_remakes_the_document_and_rejects_bad_colours() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     state.apply_event(body_ready(open, "<p>x</p>"), &base());
     let dark = ThemePaintDto {
         dark: true,
@@ -597,19 +607,14 @@ fn select_view_asks_for_the_list_and_remembers_it() {
 fn arrow_keys_open_the_next_and_previous_rows() {
     let (_, mut state, _) = inbox_state();
     assert_eq!(state.selected_index(), Some(0));
-    state
-        .apply_intent(Intent::OpenAdjacent { step: 1 }, &base())
-        .unwrap();
+    run(&mut state, "win.mail-next-message");
     assert_eq!(state.selected_index(), Some(1));
-    state
-        .apply_intent(Intent::OpenAdjacent { step: -1 }, &base())
-        .unwrap();
+    run(&mut state, "win.mail-previous-message");
     assert_eq!(state.selected_index(), Some(0));
-    // Already at the top: nothing to do.
-    let out = state
-        .apply_intent(Intent::OpenAdjacent { step: -1 }, &base())
-        .unwrap();
+    // Already at the top: nothing to open.
+    let out = run(&mut state, "win.mail-previous-message");
     assert!(out.commands.is_empty());
+    assert_eq!(state.selected_index(), Some(0));
 }
 
 #[test]
@@ -873,7 +878,7 @@ fn choosing_a_view_ends_the_restore_check() {
 #[test]
 fn always_load_from_accepts_only_the_open_message_sender() {
     let (_, mut state, _) = inbox_state();
-    let open = state.selected.unwrap();
+    let open = state.open_id().unwrap();
     let sender = state.list.find(open).unwrap().from[0].email.clone();
     let out = state
         .apply_intent(

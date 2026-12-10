@@ -133,19 +133,31 @@ pub struct UnreadDto {
 }
 
 /// The list on screen, without its rows (those come from `list_window`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ListMeta {
     pub view: ViewKey,
     /// Grows by one on every change to the rows.
     pub version: u32,
     pub total: u32,
-    pub selection: Option<SelectionDto>,
+    pub selection: SelectionDto,
+}
+
+/// The selection, in brief. Which rows are selected comes with the rows
+/// ([`RowDto::selected`]), so no list of ids crosses to the front end.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SelectionDto {
+    pub count: u32,
+    /// The row the keyboard is on.
+    pub focus: Option<FocusDto>,
+    /// What the reader says instead of a message when several are selected.
+    pub placeholder: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct SelectionDto {
+pub struct FocusDto {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub id: MessageId,
     /// Zero-based row position.
@@ -177,6 +189,7 @@ pub struct RowDto {
     pub flagged: bool,
     pub has_attachments: bool,
     pub account_accent: String,
+    pub selected: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -241,4 +254,38 @@ pub struct AuthNoticeDto {
     pub account: AccountId,
     pub account_label: String,
     pub message: String,
+}
+
+/// One entry of the action table, for the key handler (and later the menus).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ActionDto {
+    /// Sent back in `Intent::RunAction`.
+    pub id: String,
+    pub label: String,
+    pub scope: ActionScope,
+    pub keys: Vec<KeyDto>,
+}
+
+/// Where an action's keys work (GNOME's `ShortcutScope`). Neither works while
+/// typing in a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum ActionScope {
+    /// Only while the message list has the keyboard.
+    List,
+    /// Anywhere in the window.
+    Window,
+}
+
+/// A key press that runs an action.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KeyDto {
+    /// `KeyboardEvent.key`; a letter's case does not matter.
+    pub key: String,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
 }

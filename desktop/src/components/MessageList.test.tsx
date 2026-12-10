@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,19 +8,23 @@ import { fakeIpc } from '../test/fakeIpc';
 import { standardScreen } from '../test/screenFixture';
 import { MessageList, rowHeight } from './MessageList';
 
-function renderList(list: ListMeta, onStep = vi.fn()) {
-  const fake = fakeIpc();
+function renderList(list: ListMeta, rows = standardScreen.window.rows) {
+  const fake = fakeIpc({ ...standardScreen.snapshot, list }, rows);
+  const actions = { onSelect: vi.fn(), onSetSeen: vi.fn(), onSetFlagged: vi.fn() };
   render(
     <IpcContext.Provider value={fake.ipc}>
-      <MessageList list={list} showPreview density="comfortable" onOpen={vi.fn()} onStep={onStep} />
+      <MessageList list={list} showPreview density="comfortable" {...actions} />
     </IpcContext.Provider>,
   );
-  return { ...fake, onStep };
+  return { ...fake, ...actions };
 }
+
+const rowOf = async (subject: string) => (await screen.findByText(subject)).closest<HTMLElement>('.row')!;
 
 describe('MessageList', () => {
   it('asks Rust only for the rows on screen plus a margin, even for a huge list', async () => {
-    const list: ListMeta = { ...standardScreen.snapshot.list, total: 50_000, selection: null };
+    const nothing = { count: 0, focus: null, placeholder: null };
+    const list: ListMeta = { ...standardScreen.snapshot.list, total: 50_000, selection: nothing };
     const { ipc } = renderList(list);
     await waitFor(() => expect(ipc.listWindow).toHaveBeenCalled());
     const visible = Math.ceil(640 / rowHeight(true, 'comfortable'));
@@ -39,10 +43,38 @@ describe('MessageList', () => {
     expect(screen.getAllByLabelText('Unread').length).toBeGreaterThanOrEqual(Math.min(unread, 1));
   });
 
-  it('moves the selection with the arrow keys', async () => {
-    const { onStep } = renderList(standardScreen.snapshot.list);
-    await userEvent.click(screen.getByTestId('list-scroll'));
-    await userEvent.keyboard('{ArrowDown}{ArrowUp}');
-    expect(onStep.mock.calls).toEqual([[1], [-1]]);
+  it('marks every selected row', async () => {
+    const { snapshot, window } = standardScreen.multi_select;
+    renderList(snapshot.list, window.rows);
+    await screen.findByText(window.rows[0]!.subject);
+    const marked = screen.getAllByRole('row').filter((row) => row.getAttribute('aria-selected') === 'true');
+    expect(marked.map((row) => row.getAttribute('aria-rowindex'))).toEqual(['1', '3', '4']);
+  });
+
+  it('asks to replace, toggle or extend the selection by the keys held at a click', async () => {
+    const { onSelect } = renderList(standardScreen.snapshot.list);
+    const { id, subject } = standardScreen.window.rows[1]!;
+    const user = userEvent.setup();
+    await user.click(await rowOf(subject));
+    await user.keyboard('{Control>}');
+    await user.click(await rowOf(subject));
+    await user.keyboard('{/Control}{Shift>}');
+    await user.click(await rowOf(subject));
+    expect(onSelect.mock.calls).toEqual([
+      [id, 'replace'],
+      [id, 'toggle'],
+      [id, 'range'],
+    ]);
+  });
+
+  it('changes only that row from its star and dot, without selecting it', async () => {
+    const { onSelect, onSetFlagged, onSetSeen } = renderList(standardScreen.snapshot.list);
+    const row = standardScreen.window.rows[1]!;
+    const element = within(await rowOf(row.subject));
+    await userEvent.click(element.getByRole('button', { name: row.flagged ? 'Unstar' : 'Star' }));
+    await userEvent.click(element.getByRole('button', { name: row.seen ? 'Mark as Unread' : 'Mark as Read' }));
+    expect(onSetFlagged.mock.calls).toEqual([[row.id, !row.flagged]]);
+    expect(onSetSeen.mock.calls).toEqual([[row.id, !row.seen]]);
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });

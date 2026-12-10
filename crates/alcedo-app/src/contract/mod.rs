@@ -12,11 +12,11 @@ mod messages;
 mod settings;
 
 pub use dto::{
-    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, DateKind, FolderKind,
-    FolderNodeDto, FolderTreeDto, ListMeta, ListWindow, ReaderDto, RowDto, SelectionDto, StatusDto,
-    UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, DateDto,
+    DateKind, FocusDto, FolderKind, FolderNodeDto, FolderTreeDto, KeyDto, ListMeta, ListWindow,
+    ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
 };
-pub use messages::{Intent, Patch, PatchKind, Snapshot, ThemePaintDto};
+pub use messages::{Intent, Patch, PatchKind, SelectMode, Snapshot, Target, ThemePaintDto};
 pub use settings::{FolderPaneAccounts, FolderPath, ReadingPane, SettingsDto};
 
 #[cfg(all(test, feature = "ts"))]

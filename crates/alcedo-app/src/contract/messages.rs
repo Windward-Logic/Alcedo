@@ -4,7 +4,8 @@ use alcedo_core::{AccountId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, AuthNoticeDto, FolderTreeDto, ListMeta, ReaderDto, StatusDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, AuthNoticeDto, FolderTreeDto, ListMeta, ReaderDto, StatusDto, UnreadDto,
+    ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -16,19 +17,26 @@ pub enum Intent {
     SelectView {
         view: ViewKey,
     },
-    OpenMessage {
-        #[cfg_attr(feature = "ts", ts(type = "number"))]
-        id: MessageId,
+    /// A click or an arrow key in the list. With [`SelectMode::Range`] the
+    /// last id is the far end; the near end is the anchor held in Rust.
+    Select {
+        #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+        ids: Vec<MessageId>,
+        mode: SelectMode,
     },
-    /// Open the message `step` rows below (positive) or above (negative) the
-    /// open one; the arrow keys.
-    OpenAdjacent {
-        step: i32,
-    },
+    /// Every message of the view, whether or not its row was ever fetched.
+    SelectAll,
     SetSeen {
-        #[cfg_attr(feature = "ts", ts(type = "number"))]
-        id: MessageId,
+        target: Target,
         seen: bool,
+    },
+    SetFlagged {
+        target: Target,
+        flagged: bool,
+    },
+    /// Run one entry of the action table (a shortcut, later a menu item).
+    RunAction {
+        id: String,
     },
     LoadRemoteImages {
         #[cfg_attr(feature = "ts", ts(type = "number"))]
@@ -51,6 +59,32 @@ pub enum Intent {
     ToggleAccount {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         account: AccountId,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SelectMode {
+    /// Only these (a plain click).
+    Replace,
+    /// Add or remove each (Ctrl+click).
+    Toggle,
+    /// Everything from the anchor to the last id (Shift+click).
+    Range,
+}
+
+/// What a read or star change applies to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Target {
+    /// Every selected message.
+    Selection,
+    /// One row, as a click on its dot or star; the selection stays as it is.
+    Message {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
     },
 }
 
@@ -81,6 +115,8 @@ pub struct Snapshot {
     pub status: StatusDto,
     pub auth_required: Vec<AuthNoticeDto>,
     pub settings: SettingsDto,
+    /// The action table; the front end has no keys of its own.
+    pub actions: Vec<ActionDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front

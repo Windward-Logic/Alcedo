@@ -42,6 +42,13 @@ describe('Reader', () => {
     expect(frame).toHaveAttribute('src', opened.doc_url);
   });
 
+  it('says how many messages are selected instead of showing one', () => {
+    const { placeholder } = standardScreen.multi_select.snapshot.list.selection;
+    render(<Reader reader={null} placeholder={placeholder} onLoadRemoteImages={vi.fn()} onAlwaysLoadFrom={vi.fn()} />);
+    expect(screen.getByText('3 messages selected')).toBeInTheDocument();
+    expect(screen.queryByText('No message selected')).toBeNull();
+  });
+
   it('shows loading text until the body is ready', () => {
     renderReader({ ...opened, doc_url: null });
     expect(screen.queryByTitle('Message body')).toBeNull();

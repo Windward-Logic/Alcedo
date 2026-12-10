@@ -13,6 +13,7 @@ use alcedo_app::reader_body::{
     mailto_address, prepare_body, reader_body_cache_key, reader_should_load_images,
     wrap_mail_document,
 };
+use alcedo_app::status_text::multi_placeholder_title;
 
 use crate::a11y;
 use crate::address_popover::attach_address_copy_context_menu;
@@ -159,10 +160,6 @@ fn reaction_name(emoji: &str) -> Option<&'static str> {
         "😢" => trs!("Sad"),
         _ => return None,
     })
-}
-
-pub fn multi_placeholder_title(count: u32) -> String {
-    ntr!("{n} message selected", "{n} messages selected", count)
 }
 
 fn show_pending_attachment_chip(box_: &adw::WrapBox) {
@@ -2602,12 +2599,6 @@ fn apply_web_view_background(web_view: &WebView, color: &gdk::RGBA) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn multi_placeholder_title_pluralizes() {
-        assert_eq!(multi_placeholder_title(2), "2 messages selected");
-        assert_eq!(multi_placeholder_title(10), "10 messages selected");
-    }
 
     #[test]
     fn attachment_details_lead_with_the_file_type() {

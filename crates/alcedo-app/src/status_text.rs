@@ -137,6 +137,11 @@ pub fn format_selection_info(info: SelectionInfo) -> Option<String> {
     }
 }
 
+/// Reader placeholder title when several messages are selected.
+pub fn multi_placeholder_title(count: u32) -> String {
+    ntr!("{n} message selected", "{n} messages selected", count)
+}
+
 /// Relative last-sync caption.
 pub fn format_last_sync(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
     let secs = (now - at).num_seconds().max(0);
@@ -248,6 +253,12 @@ mod tests {
         assert_eq!(format_selection(0, 12), None);
         assert_eq!(format_selection(13, 12), None);
         assert_eq!(format_selection(1, 0), None);
+    }
+
+    #[test]
+    fn multi_placeholder_title_pluralizes() {
+        assert_eq!(multi_placeholder_title(2), "2 messages selected");
+        assert_eq!(multi_placeholder_title(10), "10 messages selected");
     }
 
     #[test]

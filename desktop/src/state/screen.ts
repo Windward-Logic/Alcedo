@@ -1,6 +1,7 @@
 // The screen as the front end holds it: the last snapshot with every patch
 // since applied. Pure functions, so the rules are tested without React.
 import type { AccountDto } from '../bindings/AccountDto';
+import type { ActionDto } from '../bindings/ActionDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
@@ -24,6 +25,8 @@ export interface Screen {
   status: StatusDto;
   authRequired: AuthNoticeDto[];
   settings: SettingsDto;
+  /** The key bindings and their actions; fixed for the run. */
+  actions: ActionDto[];
   /** Last error the engine reported, shown until the next one. */
   error: string | null;
 }
@@ -47,6 +50,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     status: snapshot.status,
     authRequired: snapshot.auth_required,
     settings: snapshot.settings,
+    actions: snapshot.actions,
     error: null,
   };
 }

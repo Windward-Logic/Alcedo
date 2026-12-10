@@ -9,6 +9,8 @@ export interface ScreenFixture {
   window: ListWindow;
   /** Prepared mail HTML by `doc_url`. */
   documents: Record<string, string>;
+  /** The same list with three rows selected. */
+  multi_select: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;
