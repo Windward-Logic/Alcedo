@@ -349,15 +349,20 @@ impl AppState {
     /// the first row when nothing is selected (as GNOME does), and tell the
     /// front end.
     fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
-        let list = &self.list;
-        self.selection
-            .retain_listed(|id| list.position(id).is_some());
+        self.drop_unlisted_selection();
         if self.selection.is_empty()
             && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
         {
             self.selection.replace(&[first]);
         }
         self.show_selection(now, out);
+    }
+
+    /// Forget selected rows that are no longer in the list.
+    fn drop_unlisted_selection(&mut self) {
+        let list = &self.list;
+        self.selection
+            .retain_listed(|id| list.position(id).is_some());
     }
 
     /// The message in the reader.

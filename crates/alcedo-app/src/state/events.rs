@@ -89,7 +89,10 @@ pub(super) fn apply<Tz: TimeZone>(
             } else if had_focus {
                 state.selection.set_focus(next);
             }
-            state.settle_list(now, &mut out);
+            // Not `settle_list`: as in GNOME, a removal never selects a row for
+            // someone who cleared the selection, which would mark it read.
+            state.drop_unlisted_selection();
+            state.show_selection(now, &mut out);
         }
         SyncEvent::UnreadCounts {
             account,

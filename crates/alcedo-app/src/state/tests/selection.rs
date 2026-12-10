@@ -427,3 +427,16 @@ fn action_that_does_not_apply_does_nothing() {
     let out = run(&mut state, "win.mail-collapse-selection");
     assert!(out.commands.is_empty() && out.patches.is_empty());
 }
+
+#[test]
+fn removal_elsewhere_leaves_a_cleared_selection_cleared() {
+    let (_, mut state, _) = inbox_state();
+    let (first, third) = (id_at(&state, 0), id_at(&state, 2));
+    apply(&mut state, ctrl_click(first));
+
+    let out = state.apply_event(SyncEvent::EnvelopeRemoved { id: third }, &base());
+
+    assert!(selected(&state).is_empty());
+    assert_eq!(state.open_id(), None);
+    assert!(!opens_or_marks_anything(&out));
+}
