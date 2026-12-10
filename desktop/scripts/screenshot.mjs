@@ -15,7 +15,8 @@ const out = fileURLToPath(new URL('../test-screens/', import.meta.url));
 // Light only: the recorded mail document was prepared with light colours
 // (the real app re-prepares it on SetTheme; see e2e/shot.mjs for dark).
 const colorScheme = 'light';
-// --right: reading pane beside the list (checked by eye only).
+// --right: reading pane beside the list (checked by eye only), also 900 px
+// wide, where the list scrolls sideways.
 const right = process.argv.includes('--right');
 /** Waits for what each screen shows last: the open mail, or the placeholder. */
 async function openMailShown(page) {
@@ -60,7 +61,10 @@ async function folderEditorShown(page) {
 }
 
 const shots = right
-  ? [{ name: '01-main-right.png', query: '', ready: openMailShown }]
+  ? [
+      { name: '01-main-right.png', query: '', ready: openMailShown },
+      { name: '01-main-right-900.png', query: '', ready: openMailShown, width: 900 },
+    ]
   : [
       { name: '01-main.png', query: '', ready: openMailShown },
       { name: '41-multi-select.png', query: '?shot=multi', ready: (page) => page.waitForSelector('.reader-placeholder') },
@@ -79,9 +83,9 @@ await server.listen();
 const browser = await chromium.launch();
 try {
   await mkdir(out, { recursive: true });
-  for (const { name, query, ready } of shots) {
+  for (const { name, query, ready, width = 1600 } of shots) {
     const page = await browser.newPage({
-      viewport: { width: 1600, height: 900 },
+      viewport: { width, height: 900 },
       locale: 'en-US',
       timezoneId: 'UTC',
       colorScheme,

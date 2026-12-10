@@ -20,6 +20,7 @@ const PATHS = {
   add: 'M8 3v10M3 8h10',
   file: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3',
   sidebar: 'M2.5 3.5h11v9h-11zM6.5 3.5v9',
+  columns: 'M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9',
 } as const;
 
 export type IconName = keyof typeof PATHS;

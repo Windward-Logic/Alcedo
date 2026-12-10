@@ -119,7 +119,8 @@ describe('MessageList', () => {
     const { list } = standardScreen.snapshot;
     renderList({ ...list, sort: { column: 'from', ascending: true } });
     const names = screen.getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label'));
-    expect(names).toEqual(list.columns.map((column) => column.label));
+    // The Columns button ends the row.
+    expect(names).toEqual([...list.columns.map((column) => column.label), 'Columns']);
     expect(header('From')).toHaveAttribute('aria-sort', 'ascending');
     expect(header('Date')).not.toHaveAttribute('aria-sort');
   });
@@ -137,6 +138,27 @@ describe('MessageList', () => {
     expect(passedOn).toBe(false);
     expect(onOpenColumnMenu.mock.calls).toEqual([[{ x: 50, y: 8 }]]);
     expect(onOpenMenu).not.toHaveBeenCalled();
+  });
+
+  it('opens the same column menu from the Columns button', async () => {
+    const { onOpenColumnMenu, onSort } = renderList(standardScreen.snapshot.list);
+    await userEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    expect(onOpenColumnMenu).toHaveBeenCalledTimes(1);
+    expect(onSort).not.toHaveBeenCalled();
+  });
+
+  it('scrolls the header and the rows sideways together', () => {
+    renderList(standardScreen.snapshot.list);
+    const rows = screen.getByTestId('list-scroll');
+    const cells = header('From').parentElement!;
+
+    rows.scrollLeft = 40;
+    fireEvent.scroll(rows);
+    expect(cells.scrollLeft).toBe(40);
+
+    cells.scrollLeft = 12;
+    fireEvent.scroll(cells);
+    expect(rows.scrollLeft).toBe(12);
   });
 
   it('moves a header dropped on another one', () => {

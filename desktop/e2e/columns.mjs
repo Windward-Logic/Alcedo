@@ -1,7 +1,9 @@
 // Columns and sort in the real app, on ALCEDO_MOCK=large (50,000 rows) with the
 // reading pane on the right: sort by sender, hide Size from the header menu,
 // drag Date in front of From and widen From; restart and check all of it came
-// back; then restart 900 px wide and check Subject keeps its room. Run with
+// back. Then 900 px wide and as narrow as the window goes: every column stays,
+// Subject keeps its minimum and the list scrolls sideways, and the Columns
+// button shows and hides columns, which a restart keeps. Run with
 // ALCEDO_MOCK=large ... run-e2e.sh columns.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +25,10 @@ const WIDEN = 30;
 /** Wide enough for every column, but inside the 1600x900 screen: a window
  * that fills it opens maximised from then on and cannot be resized. */
 const WIDE = 1560;
+/** The smallest window the app allows. */
+const NARROWEST = 640;
+/** Subject's minimum, from the column table. */
+const SUBJECT_MIN = 120;
 
 /** What the header and the first rows show. */
 const screen = (app) =>
@@ -30,6 +36,8 @@ const screen = (app) =>
     const cells = [...document.querySelectorAll('.list-header [role="columnheader"]')];
     const width = (selector) => Math.round(document.querySelector(selector)?.getBoundingClientRect().width ?? 0);
     const reader = document.querySelector('.reader');
+    const rows = document.querySelector('.list-scroll');
+    const button = document.querySelector('.columns-button')?.getBoundingClientRect();
     return {
       window: window.innerWidth,
       columns: cells.map((c) => c.className.match(/col-([a-z-]+)/)[1]),
@@ -39,7 +47,36 @@ const screen = (app) =>
       subject: width('.list-header .col-subject'),
       senders: [...document.querySelectorAll('.row .col-from')].map((c) => c.textContent),
       readerOverflow: reader ? reader.scrollWidth - reader.clientWidth : 0,
+      // How far the list can scroll sideways.
+      hidden: rows.scrollWidth - rows.clientWidth,
+      hasButton: Boolean(button) && button.width > 0 && button.left >= 0 && button.right <= window.innerWidth,
     };`);
+
+/** Scrolls the rows to their far end and measures how far each header is from
+ * the cells under it. */
+async function misalignment(app) {
+  await app.run("const rows = document.querySelector('.list-scroll'); rows.scrollLeft = rows.scrollWidth;");
+  // The header follows on the rows' scroll event.
+  await pause(300);
+  return app.run(`
+    const row = document.querySelector('.row:not(.placeholder)');
+    const gaps = [...document.querySelectorAll('.list-header [role="columnheader"]')].map((header) => {
+      const id = header.className.match(/col-([a-z-]+)/)[0];
+      return Math.abs(header.getBoundingClientRect().left - row.querySelector('.' + id).getBoundingClientRect().left);
+    });
+    return Math.max(...gaps);`);
+}
+
+/** The column menu from the header's button, and one of its switches. */
+async function toggleColumn(app, label) {
+  await app.click(await app.find('css selector', '.columns-button'));
+  const place = await waitUntil(`the column menu with ${label}`, () =>
+    app.run(`return [...document.querySelectorAll('[role="menuitemcheckbox"]')]
+      .findIndex((i) => i.textContent.endsWith(${JSON.stringify(label)})) + 1`),
+  );
+  await app.click(await app.find('css selector', `.menu [role="menuitemcheckbox"]:nth-of-type(${place})`));
+  await waitUntil('the menu to close', async () => !(await app.run("return document.querySelector('.menu') !== null")));
+}
 
 const rowsShown = (app) =>
   waitUntil('rows', () => app.run("return document.querySelectorAll('.row:not(.placeholder)').length > 0"), 30_000);
@@ -158,13 +195,44 @@ await withApp(WIDE, async (app) => {
   result.restart = { columns: after.columns, sorted: after.sorted, fromWidth: after.from };
 });
 
-await withApp(900, async (app) => {
+/** Every column is there, Subject has its minimum, the list scrolls sideways
+ * with the header over its cells, and the Columns button is on screen. */
+async function checkNarrow(app, width, columns) {
   const narrow = await screen(app);
-  expect('a 900 px window', narrow.window === 900, narrow.window);
-  expect('Subject keeps its room', narrow.columns.includes('subject') && narrow.subject >= 120, narrow);
+  expect(`a ${width} px window`, narrow.window === width, narrow.window);
+  expect('no column is left out', narrow.columns.join() === columns.join(), narrow);
+  expect('Subject keeps its minimum', narrow.subject >= SUBJECT_MIN, narrow);
+  expect('the list scrolls sideways', narrow.hidden > 0, narrow);
+  expect('the Columns button is on screen', narrow.hasButton, narrow);
   expect('the reader fits', narrow.readerOverflow <= 0, narrow);
-  result.narrow = { window: narrow.window, columns: narrow.columns, subjectWidth: narrow.subject };
-  if (process.env.E2E_SCREENSHOT) writeFileSync(process.env.E2E_SCREENSHOT, Buffer.from(await app.screenshot(), 'base64'));
+  const gap = await misalignment(app);
+  expect('the header stays over its cells when scrolled', gap <= 1, gap);
+  result[`at${width}`] = { columns: narrow.columns, subjectWidth: narrow.subject, hiddenPx: narrow.hidden };
+}
+
+let chosen;
+
+await withApp(900, async (app) => {
+  await checkNarrow(app, 900, before.columns);
+  if (process.env.E2E_SCREENSHOT) {
+    await app.run("document.querySelector('.list-scroll').scrollLeft = 0;");
+    await pause(300);
+    writeFileSync(process.env.E2E_SCREENSHOT, Buffer.from(await app.screenshot(), 'base64'));
+  }
+});
+
+await withApp(NARROWEST, async (app) => {
+  await checkNarrow(app, NARROWEST, before.columns);
+  await toggleColumn(app, 'Size');
+  await waitUntil('Size back', async () => (await screen(app)).columns.includes('size'));
+  await toggleColumn(app, 'Starred');
+  await waitUntil('no Starred column', async () => !(await screen(app)).columns.includes('star'));
+  chosen = (await screen(app)).columns;
+});
+
+await withApp(900, async (app) => {
+  const after = await screen(app);
+  expect("the button's choices after a restart", after.columns.join() === chosen.join(), after);
 });
 
 console.log(JSON.stringify({ result: 'PASSED', ...result }, null, 2));

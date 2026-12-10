@@ -169,9 +169,6 @@ pub struct ColumnDto {
     pub sortable: bool,
     /// Takes the width the others leave.
     pub expand: bool,
-    /// In a list too narrow for every column, columns with a rank are left
-    /// out, lowest first.
-    pub drop_rank: Option<u8>,
 }
 
 /// The selection, in brief. Which rows are selected comes with the rows

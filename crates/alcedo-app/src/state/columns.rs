@@ -129,7 +129,6 @@ impl AppState {
                 resizable: column.is_resizable,
                 sortable: column.sort_key.is_some(),
                 expand: expand == Some(column.id),
-                drop_rank: column.drop_rank,
             })
             .collect()
     }

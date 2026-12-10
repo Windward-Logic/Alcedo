@@ -302,11 +302,15 @@ button:disabled {
 }
 
 .reading-bottom .panes {
+  /* The list's columns scroll inside it; they never widen the window. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(140px, 38%) minmax(0, 1fr);
 }
 
 .reading-right .panes {
-  grid-template-columns: minmax(360px, 45%) minmax(0, 1fr);
+  /* In the narrowest windows the list gives up some of its 360px, so that all
+     of it, and its Columns button, stays inside the window. */
+  grid-template-columns: minmax(min(360px, 65%), 45%) minmax(0, 1fr);
 }
 
 .banner {
@@ -339,7 +343,8 @@ button:disabled {
 }
 
 .banner-actions button {
-  white-space: nowrap;
+  /* A button wraps its words only when it is wider than the whole pane. */
+  min-width: 0;
   padding: 4px 10px;
   border-radius: 6px;
   background: rgba(127, 127, 127, 0.18);
@@ -350,31 +355,65 @@ button:disabled {
 .message-list {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   background: var(--view-bg);
   color: var(--view-fg);
   border-bottom: 1px solid var(--border);
 }
 
-/* The template comes from `fitColumns`; padding sits in the cells so that the
-   column widths are GNOME's. */
+/* The template comes from `layoutColumns`; padding sits in the cells so that
+   the column widths are GNOME's. */
 .list-header,
 .row {
   display: grid;
-  grid-template-columns: var(--list-columns);
   align-items: center;
 }
 
 .list-header {
+  flex: 1;
+  min-width: 0;
+  /* Scrolled sideways with the rows, never by hand. */
+  overflow: hidden;
+  grid-template-columns: var(--list-columns);
+  height: 100%;
+  border-left: 3px solid transparent;
+}
+
+.row {
+  grid-template-columns: var(--list-columns) var(--button-slot);
+}
+
+.list-head {
+  display: flex;
   height: 30px;
   flex: none;
   background: var(--header-bg);
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
   color: var(--dim-fg);
   font-size: 12px;
   font-weight: 700;
   user-select: none;
+}
+
+.columns-slot {
+  display: flex;
+  flex: none;
+  width: var(--button-slot);
+}
+
+.columns-button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.columns-button:hover {
+  background: var(--border);
 }
 
 .list-header .cell {
@@ -447,7 +486,7 @@ button:disabled {
 
 .list-scroll {
   flex: 1;
-  overflow-y: auto;
+  overflow: auto;
   outline: none;
   /* Shift+click selects rows, not text. */
   user-select: none;
@@ -649,8 +688,9 @@ button:disabled {
   gap: 8px;
   color: var(--dim-fg);
   margin-left: auto;
+  min-width: 0;
   font-size: 13px;
-  white-space: nowrap;
+  text-align: right;
 }
 
 .link-button {

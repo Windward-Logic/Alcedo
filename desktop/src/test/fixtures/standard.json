@@ -294,8 +294,7 @@
           "min_width": 24,
           "resizable": false,
           "sortable": false,
-          "expand": false,
-          "drop_rank": null
+          "expand": false
         },
         {
           "id": "from",
@@ -304,8 +303,7 @@
           "min_width": 80,
           "resizable": true,
           "sortable": true,
-          "expand": false,
-          "drop_rank": null
+          "expand": false
         },
         {
           "id": "subject",
@@ -314,8 +312,7 @@
           "min_width": 120,
           "resizable": false,
           "sortable": true,
-          "expand": true,
-          "drop_rank": null
+          "expand": true
         },
         {
           "id": "attachments",
@@ -324,8 +321,7 @@
           "min_width": 24,
           "resizable": false,
           "sortable": false,
-          "expand": false,
-          "drop_rank": 5
+          "expand": false
         },
         {
           "id": "star",
@@ -334,8 +330,7 @@
           "min_width": 24,
           "resizable": false,
           "sortable": false,
-          "expand": false,
-          "drop_rank": 6
+          "expand": false
         },
         {
           "id": "size",
@@ -344,8 +339,7 @@
           "min_width": 96,
           "resizable": true,
           "sortable": true,
-          "expand": false,
-          "drop_rank": 4
+          "expand": false
         },
         {
           "id": "date",
@@ -354,8 +348,7 @@
           "min_width": 96,
           "resizable": true,
           "sortable": true,
-          "expand": false,
-          "drop_rank": null
+          "expand": false
         }
       ]
     },
@@ -1757,8 +1750,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -1767,8 +1759,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -1777,8 +1768,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -1787,8 +1777,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -1797,8 +1786,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -1807,8 +1795,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -1817,8 +1804,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -3189,8 +3175,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -3199,8 +3184,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -3209,8 +3193,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -3219,8 +3202,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -3229,8 +3211,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -3239,8 +3220,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -3249,8 +3229,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -4648,8 +4627,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -4658,8 +4636,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -4668,8 +4645,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -4678,8 +4654,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -4688,8 +4663,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -4698,8 +4672,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -4708,8 +4681,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -6198,8 +6170,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -6208,8 +6179,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -6218,8 +6188,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -6228,8 +6197,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -6238,8 +6206,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -6248,8 +6215,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -6258,8 +6224,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -7773,8 +7738,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -7783,8 +7747,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -7793,8 +7756,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -7803,8 +7765,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -7813,8 +7774,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -7823,8 +7783,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -7833,8 +7792,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -9292,8 +9250,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -9302,8 +9259,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -9312,8 +9268,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -9322,8 +9277,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -9332,8 +9286,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -9342,8 +9295,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -9352,8 +9304,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },
@@ -10845,8 +10796,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "from",
@@ -10855,8 +10805,7 @@
             "min_width": 80,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           },
           {
             "id": "subject",
@@ -10865,8 +10814,7 @@
             "min_width": 120,
             "resizable": false,
             "sortable": true,
-            "expand": true,
-            "drop_rank": null
+            "expand": true
           },
           {
             "id": "attachments",
@@ -10875,8 +10823,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 5
+            "expand": false
           },
           {
             "id": "star",
@@ -10885,8 +10832,7 @@
             "min_width": 24,
             "resizable": false,
             "sortable": false,
-            "expand": false,
-            "drop_rank": 6
+            "expand": false
           },
           {
             "id": "size",
@@ -10895,8 +10841,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": 4
+            "expand": false
           },
           {
             "id": "date",
@@ -10905,8 +10850,7 @@
             "min_width": 96,
             "resizable": true,
             "sortable": true,
-            "expand": false,
-            "drop_rank": null
+            "expand": false
           }
         ]
       },

@@ -15,9 +15,4 @@ width: number, min_width: number, resizable: boolean, sortable: boolean,
 /**
  * Takes the width the others leave.
  */
-expand: boolean, 
-/**
- * In a list too narrow for every column, columns with a rank are left
- * out, lowest first.
- */
-drop_rank: number | null, };
+expand: boolean, };

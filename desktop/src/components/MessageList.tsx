@@ -9,7 +9,7 @@ import type { SelectMode } from '../bindings/SelectMode';
 import { t } from '../i18n/t';
 import { useIpc } from '../ipc/context';
 import { startMessageDrag } from '../state/dragMessages';
-import { fitColumns, type Layout } from '../state/fitColumns';
+import { BUTTON_SLOT, layoutColumns, type Layout } from '../state/layoutColumns';
 import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
 import type { Point } from './ContextMenu';
@@ -48,7 +48,7 @@ function useWidth(element: RefObject<HTMLElement | null>): number {
   return width;
 }
 
-/** The columns that fit, with a width being dragged shown before it is saved.
+/** The columns laid out, with a width being dragged shown before it is saved.
  * The drag's width is forgotten once Rust sends the columns again. */
 function useColumnLayout(columns: ColumnDto[], width: number) {
   const [preview, setPreview] = useState<{ of: ColumnDto[]; column: string; width: number } | null>(null);
@@ -56,7 +56,7 @@ function useColumnLayout(columns: ColumnDto[], width: number) {
     preview?.of === columns
       ? columns.map((column) => (column.id === preview.column ? { ...column, width: preview.width } : column))
       : columns;
-  const layout: Layout = fitColumns(sized, width);
+  const layout: Layout = layoutColumns(sized, width);
   const previewWidth = (column: string, dragged: number | null) =>
     setPreview(dragged === null ? null : { of: columns, column, width: dragged });
   return { layout, previewWidth };
@@ -76,6 +76,7 @@ export function MessageList({
 }: Props) {
   const ipc = useIpc();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
   const width = useWidth(scrollRef);
   const { layout, previewWidth } = useColumnLayout(list.columns, width);
   const height = rowHeight(showPreview, density);
@@ -105,21 +106,29 @@ export function MessageList({
       aria-rowcount={list.total}
       aria-multiselectable
       {...{ [LIST_SCOPE_ATTRIBUTE]: true }}
-      style={{ '--list-columns': layout.template } as CSSProperties}
+      style={{ '--list-columns': layout.template, '--button-slot': `${BUTTON_SLOT}px` } as CSSProperties}
     >
       <ListHeader
         columns={layout.columns}
         sort={list.sort}
         hasGutter={layout.hasGutter}
         width={Number.isFinite(width) ? width : undefined}
+        cellsRef={headerRef}
+        onScrollSideways={(left) => scrollSideways(scrollRef.current, left)}
         onPreviewWidth={previewWidth}
         onSort={onSort}
         onMoveColumn={onMoveColumn}
         onResizeColumn={onResizeColumn}
         onOpenColumnMenu={onOpenColumnMenu}
       />
-      <div className="list-scroll" ref={scrollRef} tabIndex={0} data-testid="list-scroll">
-        <div className="list-sizer" style={{ height: virtualizer.getTotalSize() }}>
+      <div
+        className="list-scroll"
+        ref={scrollRef}
+        tabIndex={0}
+        data-testid="list-scroll"
+        onScroll={(event) => scrollSideways(headerRef.current, event.currentTarget.scrollLeft)}
+      >
+        <div className="list-sizer" style={{ height: virtualizer.getTotalSize(), minWidth: layout.minWidth }}>
           {items.map((item) => {
             const row = rows.get(item.index);
             return (
@@ -140,6 +149,11 @@ export function MessageList({
       </div>
     </div>
   );
+}
+
+/** The header and the rows scroll sideways together; each tells the other. */
+function scrollSideways(element: HTMLElement | null, left: number) {
+  if (element && element.scrollLeft !== left) element.scrollLeft = left;
 }
 
 /** Ctrl adds or removes one row, Shift takes everything up to it. */

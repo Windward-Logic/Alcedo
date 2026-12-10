@@ -1,7 +1,8 @@
-import { useRef, type MouseEvent as ReactMouseEvent } from 'react';
+import { useRef, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 
 import type { ColumnDto } from '../bindings/ColumnDto';
 import type { SortDto } from '../bindings/SortDto';
+import { t } from '../i18n/t';
 import { carriesColumn, draggedColumn, dropPlace, startColumnDrag } from '../state/dragColumns';
 import type { Point } from './ContextMenu';
 import { Icon, type IconName } from './Icon';
@@ -24,7 +25,7 @@ export interface HeaderActions {
   /** In front of `before`, or to the end with `null`. */
   onMoveColumn(column: string, before: string | null): void;
   onResizeColumn(column: string, width: number): void;
-  /** A right-click on the header. */
+  /** A right-click on the header, or its Columns button. */
   onOpenColumnMenu(at: Point): void;
 }
 
@@ -36,9 +37,12 @@ interface Props extends HeaderActions {
   width: number | undefined;
   /** A width being dragged, before it is saved. */
   onPreviewWidth(column: string, width: number | null): void;
+  /** The part that scrolls sideways with the rows; the button does not. */
+  cellsRef: RefObject<HTMLDivElement | null>;
+  onScrollSideways(left: number): void;
 }
 
-export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ...actions }: Props) {
+export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, cellsRef, onScrollSideways, ...actions }: Props) {
   // A resize ends in a click that must not sort, and must not start a drag.
   const resized = useRef(false);
   const movable = columns.map((column) => column.id).filter((id) => id !== FIXED_COLUMN);
@@ -81,7 +85,7 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ..
 
   return (
     <div
-      className="list-header"
+      className="list-head"
       role="row"
       style={{ width }}
       onContextMenu={(event) => {
@@ -89,57 +93,87 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ..
         actions.onOpenColumnMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      {hasGutter && <span className="cell gutter" />}
-      {columns.map((column, index) => {
-        const icon = HEADER_ICONS[column.id];
-        const isSorted = sort.column === column.id;
-        const isMovable = column.id !== FIXED_COLUMN;
-        const growsLeftwards = index > expandAt;
-        return (
-          <span
-            key={column.id}
-            // GNOME ends Date's title only while nothing follows it.
-            className={`cell col-${column.id}` + (column.id === 'date' && index === columns.length - 1 ? ' header-end' : '')}
-            role="columnheader"
-            aria-label={column.label}
-            aria-sort={isSorted ? (sort.ascending ? 'ascending' : 'descending') : undefined}
-            draggable={isMovable}
-            onMouseDown={() => (resized.current = false)}
-            onKeyDown={() => (resized.current = false)}
-            onClick={() => {
-              if (column.sortable && !resized.current) actions.onSort(column.id);
-            }}
-            onDragStart={(event) => {
-              if (resized.current) event.preventDefault();
-              else startColumnDrag(event, column.id);
-            }}
-            onDragOver={(event) => {
-              if (isMovable && carriesColumn(event)) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              const moved = draggedColumn(event);
-              if (!isMovable || !moved) return;
-              event.preventDefault();
-              if (moved !== column.id) actions.onMoveColumn(moved, dropPlace(movable, moved, column.id));
-            }}
-          >
-            <button type="button" className="header-button" aria-label={column.label} aria-disabled={!column.sortable}>
-              {icon ? <Icon name={icon} /> : !BLANK_HEADERS.has(column.id) && <span>{column.label}</span>}
-              {isSorted && <Icon name={sort.ascending ? 'chevronUp' : 'chevronDown'} />}
-            </button>
-            {column.resizable && !column.expand && (
-              <span
-                className={'resize-handle ' + (growsLeftwards ? 'start' : 'end')}
-                role="separator"
-                aria-orientation="vertical"
-                draggable={false}
-                onMouseDown={(event) => startResize(event, column, growsLeftwards)}
-                onClick={(event) => event.stopPropagation()}
-              />
-            )}
-          </span>
-        );
-      })}
+      <div
+        className="list-header"
+        role="presentation"
+        ref={cellsRef}
+        // Tabbing to a header off to the side scrolls this part first.
+        onScroll={(event) => onScrollSideways(event.currentTarget.scrollLeft)}
+      >
+        {hasGutter && <span className="cell gutter" />}
+        {columns.map((column, index) => {
+          const icon = HEADER_ICONS[column.id];
+          const isSorted = sort.column === column.id;
+          const isMovable = column.id !== FIXED_COLUMN;
+          const growsLeftwards = index > expandAt;
+          return (
+            <span
+              key={column.id}
+              // GNOME ends Date's title only while nothing follows it.
+              className={`cell col-${column.id}` + (column.id === 'date' && index === columns.length - 1 ? ' header-end' : '')}
+              role="columnheader"
+              aria-label={column.label}
+              aria-sort={isSorted ? (sort.ascending ? 'ascending' : 'descending') : undefined}
+              draggable={isMovable}
+              onMouseDown={() => (resized.current = false)}
+              onKeyDown={() => (resized.current = false)}
+              onClick={() => {
+                if (column.sortable && !resized.current) actions.onSort(column.id);
+              }}
+              onDragStart={(event) => {
+                if (resized.current) event.preventDefault();
+                else startColumnDrag(event, column.id);
+              }}
+              onDragOver={(event) => {
+                if (isMovable && carriesColumn(event)) event.preventDefault();
+              }}
+              onDrop={(event) => {
+                const moved = draggedColumn(event);
+                if (!isMovable || !moved) return;
+                event.preventDefault();
+                if (moved !== column.id) actions.onMoveColumn(moved, dropPlace(movable, moved, column.id));
+              }}
+            >
+              <button type="button" className="header-button" aria-label={column.label} aria-disabled={!column.sortable}>
+                {icon ? <Icon name={icon} /> : !BLANK_HEADERS.has(column.id) && <span>{column.label}</span>}
+                {isSorted && <Icon name={sort.ascending ? 'chevronUp' : 'chevronDown'} />}
+              </button>
+              {column.resizable && !column.expand && (
+                <span
+                  className={'resize-handle ' + (growsLeftwards ? 'start' : 'end')}
+                  role="separator"
+                  aria-orientation="vertical"
+                  draggable={false}
+                  onMouseDown={(event) => startResize(event, column, growsLeftwards)}
+                  onClick={(event) => event.stopPropagation()}
+                />
+              )}
+            </span>
+          );
+        })}
+      </div>
+      <ColumnsButton onOpen={actions.onOpenColumnMenu} />
     </div>
+  );
+}
+
+/** Opens the header's column menu, for those who do not think to right-click. */
+function ColumnsButton({ onOpen }: { onOpen(at: Point): void }) {
+  return (
+    <span className="columns-slot" role="columnheader" aria-label={t('Columns')}>
+      <button
+        type="button"
+        className="columns-button"
+        aria-label={t('Columns')}
+        aria-haspopup="menu"
+        title={t('Columns')}
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          onOpen({ x: box.right, y: box.bottom });
+        }}
+      >
+        <Icon name="columns" />
+      </button>
+    </span>
   );
 }
