@@ -109,10 +109,11 @@ pub(super) fn toggle_thread<Tz: TimeZone>(
     if state.list.thread(thread).is_none() {
         return Ok(());
     }
-    if !state.expanded.remove(&thread) {
+    let expand = !state.expanded.remove(&thread);
+    if expand {
         state.expanded.insert(thread);
     }
-    state.list.set_order(state.list_order());
+    state.list.set_expanded(thread, expand);
     // As in GNOME, a reply folded away stays in the reader, and is selected
     // again when its conversation is opened.
     state.drop_unlisted_selection();

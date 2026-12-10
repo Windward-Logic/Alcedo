@@ -143,6 +143,73 @@ impl ViewList {
         true
     }
 
+    /// Open or close one conversation in place: its replies move between the
+    /// folded set and the rows right under its first message, which is where
+    /// a full regroup puts them (oldest first, whatever the sort). The rest of
+    /// the list is not grouped again, so this stays cheap in a large view.
+    /// Falls back to a full regroup when the rows are not laid out as
+    /// expected.
+    pub(super) fn set_expanded(&mut self, thread: ThreadId, expand: bool) {
+        let Some(expanded) = self.order.conversations.as_mut() else {
+            return;
+        };
+        let changed = if expand {
+            expanded.insert(thread)
+        } else {
+            expanded.remove(&thread)
+        };
+        if changed && !self.splice_replies(thread, expand) {
+            self.arrange();
+        }
+    }
+
+    /// Move a conversation's replies in or out of the rows. False, with
+    /// nothing changed, when they are not where a regroup would have put them.
+    fn splice_replies(&mut self, thread: ThreadId, expand: bool) -> bool {
+        let Some(summary) = self.threads.get(&thread) else {
+            return false;
+        };
+        let Some(root_row) = self.position(summary.root) else {
+            return false;
+        };
+        let replies = summary.members.get(1..).unwrap_or_default();
+        let start = root_row + 1;
+        if expand {
+            if !replies.iter().all(|id| self.folded.contains_key(id)) {
+                return false;
+            }
+            let rows: Vec<Envelope> = replies
+                .iter()
+                .filter_map(|id| self.folded.remove(id))
+                .collect();
+            self.envelopes.splice(start..start, rows);
+        } else {
+            let end = start + replies.len();
+            let in_place = self.envelopes.get(start..end).is_some_and(|rows| {
+                rows.iter()
+                    .map(|envelope| envelope.id)
+                    .eq(replies.iter().copied())
+            });
+            if !in_place {
+                return false;
+            }
+            for envelope in self.envelopes.drain(start..end) {
+                self.positions.remove(&envelope.id);
+                self.folded.insert(envelope.id, envelope);
+            }
+        }
+        self.reindex_from(start);
+        self.touch();
+        true
+    }
+
+    /// Rows from `start` on moved; the messages and their counts did not.
+    fn reindex_from(&mut self, start: usize) {
+        for (position, envelope) in self.envelopes.iter().enumerate().skip(start) {
+            self.positions.insert(envelope.id, position);
+        }
+    }
+
     pub(super) fn replace(&mut self, envelopes: Vec<Envelope>, order: ListOrder) {
         self.order = order;
         self.folded.clear();
@@ -316,5 +383,148 @@ impl ViewList {
         self.unread = self.messages().filter(|e| !e.seen).count() as u32;
         self.starred = self.messages().filter(|e| e.flagged).count() as u32;
         self.touch();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use chrono::{TimeZone, Utc};
+
+    use super::*;
+    use crate::mock_engine::MockFixture;
+
+    /// Messages in conversations of `size`, each one minute apart.
+    fn threaded(count: usize, size: usize) -> Vec<Envelope> {
+        let base = Utc.with_ymd_and_hms(2026, 12, 10, 12, 0, 0).unwrap();
+        let mut envelopes = MockFixture::large(count, base).envelopes;
+        let threads: Vec<ThreadId> = envelopes.iter().map(|e| e.thread_id).collect();
+        for (index, envelope) in envelopes.iter_mut().enumerate() {
+            envelope.thread_id = threads[index - index % size];
+        }
+        envelopes
+    }
+
+    fn grouped(sort: Sort, expanded: HashSet<ThreadId>) -> ListOrder {
+        ListOrder {
+            sort,
+            labels: SortLabels::default(),
+            conversations: Some(expanded),
+        }
+    }
+
+    fn row_ids(list: &ViewList) -> Vec<MessageId> {
+        list.ids().collect()
+    }
+
+    fn folded_ids(list: &ViewList) -> HashSet<MessageId> {
+        list.folded.keys().copied().collect()
+    }
+
+    /// The list as a full regroup with the same order would make it.
+    fn regrouped(list: &ViewList) -> ViewList {
+        let mut fresh = ViewList::default();
+        fresh.replace(list.messages().cloned().collect(), list.order.clone());
+        fresh
+    }
+
+    fn assert_same_as_regrouped(list: &ViewList) {
+        let fresh = regrouped(list);
+        assert_eq!(row_ids(list), row_ids(&fresh));
+        assert_eq!(folded_ids(list), folded_ids(&fresh));
+        let threads: HashSet<&ThreadId> = list.threads.keys().collect();
+        assert_eq!(threads, fresh.threads.keys().collect());
+        assert_eq!(
+            (list.unread(), list.starred()),
+            (fresh.unread(), fresh.starred())
+        );
+        for (index, id) in list.ids().enumerate() {
+            assert_eq!(list.position(id), Some(index));
+        }
+    }
+
+    #[test]
+    fn expanding_and_collapsing_in_place_matches_a_full_regroup() {
+        for sort in [
+            Sort::saved("date", "descending"),
+            Sort::saved("date", "ascending"),
+            Sort::saved("from", "ascending"),
+        ] {
+            let mut list = ViewList::default();
+            list.replace(threaded(60, 4), grouped(sort, HashSet::new()));
+            let thread = list.get(5).expect("a row").thread_id;
+            let other = list.get(9).expect("a row").thread_id;
+
+            list.set_expanded(thread, true);
+            assert_same_as_regrouped(&list);
+            list.set_expanded(other, true);
+            assert_same_as_regrouped(&list);
+            list.set_expanded(thread, false);
+            assert_same_as_regrouped(&list);
+
+            assert_eq!(list.order.conversations, Some(HashSet::from([other])));
+            assert_eq!(list.message_count(), 60);
+        }
+    }
+
+    #[test]
+    fn an_in_place_toggle_leaves_the_order_matching_the_state() {
+        let mut list = ViewList::default();
+        list.replace(threaded(20, 4), grouped(Sort::default(), HashSet::new()));
+        let thread = list.get(0).expect("a row").thread_id;
+
+        list.set_expanded(thread, true);
+
+        // What `AppState::list_order` gives once `expanded` holds the thread.
+        let order = grouped(Sort::default(), HashSet::from([thread]));
+        assert!(!list.set_order(order), "no regroup needed");
+    }
+
+    /// `cargo test --release -p alcedo-app grouping_50000 -- --nocapture`
+    /// gives the numbers for the report.
+    #[test]
+    fn grouping_50000_messages_and_expanding_one_conversation() {
+        let messages = threaded(50_000, 5);
+        let mut list = ViewList::default();
+        let started = Instant::now();
+        list.replace(messages, grouped(Sort::default(), HashSet::new()));
+        let group = started.elapsed();
+        let thread = list.get(25_000 / 5).expect("a row").thread_id;
+
+        let started = Instant::now();
+        list.set_expanded(thread, true);
+        let expand = started.elapsed();
+        let started = Instant::now();
+        list.set_expanded(thread, false);
+        let collapse = started.elapsed();
+        let reply = list.threads[&thread].members[2];
+        let started = Instant::now();
+        list.remove(reply);
+        let remove = started.elapsed();
+
+        // The `ALCEDO_MOCK=large` inbox: every message alone in its thread.
+        let mut alone = ViewList::default();
+        let started = Instant::now();
+        alone.replace(
+            threaded(50_000, 1),
+            grouped(Sort::default(), HashSet::new()),
+        );
+        let group_alone = started.elapsed();
+
+        println!(
+            "50,000 messages in conversations of 5: group {group:?}, expand {expand:?}, \
+             collapse {collapse:?}, remove a reply {remove:?}; \
+             50,000 alone in their thread: group {group_alone:?}"
+        );
+        assert_eq!(list.len(), 10_000);
+        // A full regroup is the slow path this avoids; expand and collapse
+        // touch one conversation and reindex the rows below it.
+        let budget_ms = if cfg!(debug_assertions) { 200 } else { 20 };
+        assert!(expand.as_millis() < budget_ms, "expand took {expand:?}");
+        assert!(
+            collapse.as_millis() < budget_ms,
+            "collapse took {collapse:?}"
+        );
     }
 }
