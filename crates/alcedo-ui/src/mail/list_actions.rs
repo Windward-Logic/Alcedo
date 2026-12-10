@@ -62,6 +62,9 @@ impl MailModel {
                 });
                 self.continue_account_move(&sender);
             }
+            MailMsg::CancelAccountMove => {
+                self.pending_account_moves = None;
+            }
             MailMsg::ApplySelectionToFolder { dest, copy } => {
                 let ids = if let Some(queue) = &self.pending_account_moves {
                     queue
@@ -385,9 +388,22 @@ impl MailModel {
             recents,
         };
         let copy = matches!(mode, FolderPickerMode::Copy);
-        let sender = sender.clone();
-        open_folder_picker(root, spec, move |dest| {
-            sender.input(MailMsg::ApplySelectionToFolder { dest, copy });
+        let chosen = Rc::new(Cell::new(false));
+        let dialog = open_folder_picker(root, spec, {
+            let chosen = chosen.clone();
+            let sender = sender.clone();
+            move |dest| {
+                chosen.set(true);
+                sender.input(MailMsg::ApplySelectionToFolder { dest, copy });
+            }
+        });
+        // Cancel and Escape end here, but so does closing after a choice.
+        // `emit`, not `input`: the model may be gone if the app is closing.
+        let sender = sender.input_sender().clone();
+        dialog.connect_closed(move |_| {
+            if !chosen.get() {
+                sender.emit(MailMsg::CancelAccountMove);
+            }
         });
     }
 
