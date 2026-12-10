@@ -46,27 +46,37 @@ export class ScreenSync {
   }
 
   /** Apply `patches` in order. On a gap, live patches keep the rest and
-   * resync; patches replayed after a snapshot are dropped instead (the next
-   * live patch shows whether anything is still missing), so a patch that
-   * never fits cannot fetch snapshots forever. */
-  private apply(patches: Patch[], onGap: 'resync' | 'drop'): void {
+   * resync; patches replayed after a snapshot are dropped instead. Returns
+   * true when a dropped patch was newer than the screen, so a patch went
+   * missing while the snapshot loaded. */
+  private apply(patches: Patch[], onGap: 'resync' | 'drop'): boolean {
+    let dropped = false;
     for (const [index, patch] of patches.entries()) {
-      if (!this.screen) return;
+      if (!this.screen) return dropped;
       const result = applyPatch(this.screen, patch);
       if (result.kind === 'gap') {
-        if (onGap === 'drop') continue;
+        if (onGap === 'drop') {
+          dropped = true;
+          continue;
+        }
         this.queue.push(...patches.slice(index));
         void this.resync();
-        return;
+        return dropped;
       }
       if (result.kind === 'applied') {
         this.screen = result.screen;
         this.publish(result.screen);
       }
     }
+    return dropped;
   }
 
-  async resync(): Promise<void> {
+  /** Fetch a snapshot and replay the patches queued meanwhile. If one of
+   * them still does not fit, a patch was lost while loading: fetch once more
+   * (Rust numbers the snapshot with the last patch sent, so the next one
+   * covers it) rather than wait for a live patch that may not come. One retry
+   * only, so a patch that never fits cannot fetch snapshots forever. */
+  async resync(isRetry = false): Promise<void> {
     if (this.loading || this.stopped) return;
     this.loading = true;
     try {
@@ -81,6 +91,7 @@ export class ScreenSync {
       this.loading = false;
     }
     const queued = this.queue.splice(0).sort((a, b) => a.seq - b.seq);
-    this.apply(queued, 'drop');
+    const lostOne = this.apply(queued, 'drop');
+    if (lostOne && !isRetry) await this.resync(true);
   }
 }

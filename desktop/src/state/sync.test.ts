@@ -76,9 +76,31 @@ describe('ScreenSync after a resync', () => {
   it('drops a patch that still does not fit instead of resyncing forever', async () => {
     const { ipc, emit, latest } = await started();
     emit(errorPatch(base.seq + 5));
-    await vi.waitFor(() => expect(ipc.appReady).toHaveBeenCalledTimes(2));
+    // The gap, then one retry; a snapshot that never catches up stops there.
+    await vi.waitFor(() => expect(ipc.appReady).toHaveBeenCalledTimes(3));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(ipc.appReady).toHaveBeenCalledTimes(2);
+    expect(ipc.appReady).toHaveBeenCalledTimes(3);
     expect(latest().error).toBeNull();
+  });
+
+  it('fetches one more snapshot when a patch was lost while the snapshot loaded', async () => {
+    const fake = fakeIpc();
+    let release: () => void = () => {};
+    fake.ipc.appReady.mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve(base))),
+    );
+    const caughtUp = { ...base, seq: base.seq + 2 };
+    fake.ipc.appReady.mockImplementationOnce(async () => caughtUp);
+    const published: Screen[] = [];
+    const sync = new ScreenSync(fake.ipc, (screen) => published.push(screen));
+    const starting = sync.start();
+    await vi.waitFor(() => expect(fake.ipc.appReady).toHaveBeenCalled());
+    // Patch base+1 never arrives; base+2 does, while the first snapshot loads.
+    fake.emit(errorPatch(base.seq + 2, 'after the lost one'));
+    release();
+    await starting;
+    // No live patch follows (an idle account): the screen must still catch up.
+    await vi.waitFor(() => expect(published[published.length - 1]!.seq).toBe(base.seq + 2));
+    expect(fake.ipc.appReady).toHaveBeenCalledTimes(2);
   });
 });
