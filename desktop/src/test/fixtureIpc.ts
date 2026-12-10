@@ -1,8 +1,10 @@
 // The front end over a recorded screen instead of Rust, through Tauri's own
 // IPC mocks, so the real `ipc/tauri.ts` path is what runs. Used by the
 // screenshot check (`npm run screens`).
+import { emit } from '@tauri-apps/api/event';
 import { mockIPC } from '@tauri-apps/api/mocks';
 
+import type { Intent } from '../bindings/Intent';
 import type { ListWindow } from '../bindings/ListWindow';
 import { tauriIpc } from '../ipc/tauri';
 import type { Ipc } from '../ipc/types';
@@ -10,7 +12,12 @@ import { standardScreen } from './screenFixture';
 
 export function fixtureIpc(): Ipc {
   // `?shot=…` draws another recorded screen than the first.
-  const shots = { multi: standardScreen.multi_select, toast: standardScreen.toast_undo };
+  const shots = {
+    multi: standardScreen.multi_select,
+    toast: standardScreen.toast_undo,
+    picker: standardScreen.move_picker,
+    menu: standardScreen.row_menu,
+  };
   const shot = new URLSearchParams(location.search).get('shot');
   const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;
   const { documents } = standardScreen;
@@ -23,6 +30,8 @@ export function fixtureIpc(): Ipc {
   const readingPane = import.meta.env.VITE_SCREENSHOT_READING_PANE === 'right' ? 'right' : snapshot.settings.reading_pane;
   const shown = {
     ...snapshot,
+    // The menu opens where the pointer is, so it arrives after a right-click.
+    row_menu: null,
     settings: { ...snapshot.settings, reading_pane: readingPane },
     reader: snapshot.reader && { ...snapshot.reader, doc_url: blobUrl(snapshot.reader.doc_url) },
   };
@@ -36,8 +45,14 @@ export function fixtureIpc(): Ipc {
           const slice: ListWindow = { ...window, start, rows: window.rows.slice(start, start + len) };
           return slice;
         }
-        case 'intent':
+        case 'intent': {
+          const { intent } = args as { intent: Intent };
+          if (intent.type === 'OpenRowMenu') {
+            const kind = { type: 'RowMenu', menu: snapshot.row_menu };
+            void emit('alcedo://patch', { seq: shown.seq + 1, kind });
+          }
           return null;
+        }
         case 'window_frame':
           return { rounded: false, radius_px: 15 };
         default:

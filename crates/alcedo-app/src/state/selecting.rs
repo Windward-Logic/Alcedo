@@ -1,7 +1,7 @@
 //! What selecting rows, marking them read or starred, and the action table's
 //! view of the selection do to the screen.
 
-use alcedo_core::{Envelope, MessageId, UiCommand};
+use alcedo_core::{Envelope, MessageId, SpecialUse, UiCommand};
 use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome};
@@ -130,6 +130,11 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         .focus()
         .and_then(|id| state.list.position(id));
     let id_at = |row: Option<usize>| state.list.get(row.unwrap_or(0)).map(|e| e.id);
+    let roles: Vec<SpecialUse> = rows
+        .iter()
+        .filter_map(|envelope| state.folder(envelope.folder_id))
+        .map(|folder| folder.special.clone())
+        .collect();
     ActionContext {
         total: total as u32,
         selected: rows.len() as u32,
@@ -137,7 +142,10 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         any_seen: rows.iter().any(|envelope| envelope.seen),
         any_unstarred: rows.iter().any(|envelope| !envelope.flagged),
         any_starred: rows.iter().any(|envelope| envelope.flagged),
-        can_undo: state.deletes.can_undo(),
+        any_junk: roles.contains(&SpecialUse::Junk),
+        any_not_junk: roles.iter().any(|role| *role != SpecialUse::Junk),
+        any_not_archive: roles.iter().any(|role| *role != SpecialUse::Archive),
+        can_undo: state.removals.can_undo(),
         focus: state
             .selection
             .focus()

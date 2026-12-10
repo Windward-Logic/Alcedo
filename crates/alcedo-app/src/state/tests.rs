@@ -12,7 +12,9 @@ use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
 mod delete;
+mod moves;
 mod selection;
+mod session;
 
 /// A plain click on a row.
 fn click(id: MessageId) -> Intent {

@@ -1,16 +1,17 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ListMeta } from '../bindings/ListMeta';
 import { IpcContext } from '../ipc/context';
+import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { fakeIpc } from '../test/fakeIpc';
 import { standardScreen } from '../test/screenFixture';
 import { MessageList, rowHeight } from './MessageList';
 
 function renderList(list: ListMeta, rows = standardScreen.window.rows) {
   const fake = fakeIpc({ ...standardScreen.snapshot, list }, rows);
-  const actions = { onSelect: vi.fn(), onSetSeen: vi.fn(), onSetFlagged: vi.fn() };
+  const actions = { onSelect: vi.fn(), onSetSeen: vi.fn(), onSetFlagged: vi.fn(), onOpenMenu: vi.fn() };
   render(
     <IpcContext.Provider value={fake.ipc}>
       <MessageList list={list} showPreview density="comfortable" {...actions} />
@@ -76,5 +77,27 @@ describe('MessageList', () => {
     expect(onSetFlagged.mock.calls).toEqual([[row.id, !row.flagged]]);
     expect(onSetSeen.mock.calls).toEqual([[row.id, !row.seen]]);
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('asks for the menu where a row is right-clicked, in place of the webview menu', async () => {
+    const { onOpenMenu, onSelect } = renderList(standardScreen.snapshot.list);
+    const { id, subject } = standardScreen.window.rows[1]!;
+
+    const passedOn = fireEvent.contextMenu(await rowOf(subject), { clientX: 30, clientY: 40 });
+
+    expect(passedOn).toBe(false);
+    expect(onOpenMenu.mock.calls).toEqual([[id, { x: 30, y: 40 }]]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('puts only the id of the dragged row into the drag', async () => {
+    renderList(standardScreen.snapshot.list);
+    const { id, subject } = standardScreen.window.rows[1]!;
+    const dataTransfer = fakeDataTransfer();
+
+    fireEvent.dragStart(await rowOf(subject), { dataTransfer });
+
+    expect(dataTransfer.types).toEqual(['application/x-alcedo-message']);
+    expect(dataTransfer.getData('application/x-alcedo-message')).toBe(String(id));
   });
 });

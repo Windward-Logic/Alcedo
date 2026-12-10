@@ -2,11 +2,13 @@
 import type { AccountDto } from "./AccountDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ConfirmDto } from "./ConfirmDto";
+import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { ReaderDto } from "./ReaderDto";
+import type { RowMenuDto } from "./RowMenuDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
 
-export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "Error", message: string, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, };
+export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "Error", message: string, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, } | { "type": "Picker", picker: FolderPickerDto | null, } | { "type": "RowMenu", menu: RowMenuDto | null, };

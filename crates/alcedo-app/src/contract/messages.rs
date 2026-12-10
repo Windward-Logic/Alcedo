@@ -1,11 +1,11 @@
 //! What crosses the IPC channel: user actions in, snapshots and patches out.
 
-use alcedo_core::{AccountId, MessageId};
+use alcedo_core::{AccountId, FolderId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderTreeDto, ListMeta, ReaderDto,
-    StatusDto, ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderPickerDto, FolderTreeDto, ListMeta,
+    ReaderDto, RowMenuDto, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -39,7 +39,57 @@ pub enum Intent {
     Delete,
     /// Erase the selection from the server, after a question.
     DeletePermanently,
-    /// Take back the delete the toast offers to undo.
+    /// Move the selection to each account's Archive folder.
+    Archive,
+    /// Move the selection to Junk, or from Junk back to the inbox.
+    MarkJunk {
+        junk: bool,
+    },
+    /// Move the selection to a folder.
+    MoveTo {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    CopyTo {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    /// The row `id` was dropped on a folder; the whole selection goes with it
+    /// when the row is part of it.
+    DropOnFolder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+        copy: bool,
+    },
+    /// Ask which folder the selection goes to.
+    OpenFolderPicker {
+        mode: PickerMode,
+    },
+    /// The text typed in the picker `id`.
+    FilterPicker {
+        id: u32,
+        query: String,
+    },
+    /// Open or close a folder's subfolders in the picker `id`.
+    TogglePickerFolder {
+        id: u32,
+        path: String,
+    },
+    /// The folder chosen in picker `id`, or `None` when it was cancelled.
+    AnswerPicker {
+        id: u32,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        folder: Option<FolderId>,
+    },
+    /// A right-click on a row.
+    OpenRowMenu {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+    },
+    CloseRowMenu,
+    /// Take back the delete or move the toast offers to undo.
     Undo,
     /// The answer to the question `id`.
     AnswerConfirm {
@@ -90,6 +140,15 @@ pub enum SelectMode {
     Range,
 }
 
+/// What the folder picker does with the folder chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PickerMode {
+    Move,
+    Copy,
+}
+
 /// What a read or star change applies to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -133,6 +192,8 @@ pub struct Snapshot {
     pub settings: SettingsDto,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
+    pub picker: Option<FolderPickerDto>,
+    pub row_menu: Option<RowMenuDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
 }
@@ -187,5 +248,13 @@ pub enum PatchKind {
     /// The question on screen now, if any.
     Confirm {
         confirm: Option<ConfirmDto>,
+    },
+    /// The folder picker on screen now, if any.
+    Picker {
+        picker: Option<FolderPickerDto>,
+    },
+    /// The row menu on screen now, if any.
+    RowMenu {
+        menu: Option<RowMenuDto>,
     },
 }

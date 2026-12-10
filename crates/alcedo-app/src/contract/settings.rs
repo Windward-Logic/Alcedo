@@ -3,7 +3,7 @@
 //! Unknown keys are ignored and missing keys take their default, so older and
 //! newer files both load.
 
-use alcedo_core::AccountId;
+use alcedo_core::{AccountId, FolderId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::ViewKey;
@@ -38,6 +38,9 @@ pub struct SettingsDto {
     pub load_remote_images: bool,
     /// The view to reopen at start.
     pub last_folder: Option<ViewKey>,
+    /// Folders mail was last moved or copied to, newest first.
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub recent_move_folders: Vec<FolderId>,
 }
 
 impl Default for SettingsDto {
@@ -55,6 +58,7 @@ impl Default for SettingsDto {
             window_height: 800,
             load_remote_images: false,
             last_folder: None,
+            recent_move_folders: Vec::new(),
         }
     }
 }

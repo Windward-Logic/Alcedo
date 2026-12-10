@@ -1,14 +1,15 @@
 //! How user actions from the front end change the screen and what they ask
 //! of the engine. Each intent is checked against what the screen shows.
 
-use alcedo_core::{AccountId, UiCommand, normalize_sender_email};
+use alcedo_core::{AccountId, MessageId, UiCommand, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
-use super::deleting;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
+use super::{deleting, moving, overlays};
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
+use crate::move_rules::SpecialMove;
 use crate::reader_body::CanvasPaint;
 
 pub(super) fn apply<Tz: TimeZone>(
@@ -51,13 +52,47 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
         Intent::RunAction { id } => {
             let action = actions::find(&id).ok_or(IntentError::UnknownAction)?;
+            overlays::close_row_menu(state, &mut out);
             let context = action_context(state);
             if (action.enabled_when)(&context)
                 && let Some(intent) = (action.intent)(&context)
             {
-                return apply(state, intent, now);
+                let ran = apply(state, intent, now)?;
+                out.append(ran);
             }
         }
+        Intent::Archive => moving::special_move(state, SpecialMove::Archive, now, &mut out),
+        Intent::MarkJunk { junk } => {
+            let movement = if junk {
+                SpecialMove::Junk
+            } else {
+                SpecialMove::NotJunk
+            };
+            moving::special_move(state, movement, now, &mut out);
+        }
+        Intent::MoveTo { folder } => {
+            let ids = selected_ids(state);
+            moving::move_to_folder(state, &ids, folder, now, &mut out)?;
+        }
+        Intent::CopyTo { folder } => {
+            let ids = selected_ids(state);
+            moving::copy_to_folder(state, &ids, folder, &mut out)?;
+        }
+        Intent::DropOnFolder { folder, id, copy } => {
+            moving::drop_on_folder(state, folder, id, copy, now, &mut out)?;
+        }
+        Intent::OpenFolderPicker { mode } => overlays::open_picker(state, mode, &mut out),
+        Intent::FilterPicker { id, query } => {
+            overlays::filter_picker(state, id, query, &mut out);
+        }
+        Intent::TogglePickerFolder { id, path } => {
+            overlays::toggle_picker_folder(state, id, path, &mut out);
+        }
+        Intent::AnswerPicker { id, folder } => {
+            overlays::answer_picker(state, id, folder, now, &mut out)?;
+        }
+        Intent::OpenRowMenu { id } => overlays::open_row_menu(state, id, now, &mut out)?,
+        Intent::CloseRowMenu => overlays::close_row_menu(state, &mut out),
         Intent::LoadRemoteImages { id } => {
             state.list.find(id).ok_or(IntentError::UnknownMessage)?;
             state.remote_allowed.insert(id);
@@ -122,6 +157,7 @@ pub(super) fn apply<Tz: TimeZone>(
 
 /// Show another view: empty list until the engine answers, nothing open.
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
+    overlays::close_row_menu(state, out);
     state.view = view;
     state.restoring_folder = None;
     state.list.clear();
@@ -137,6 +173,10 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     out.patch(PatchKind::Status {
         status: state.status_dto(),
     });
+}
+
+fn selected_ids(state: &AppState) -> Vec<MessageId> {
+    state.selected_rows().iter().map(|e| e.id).collect()
 }
 
 /// Normalised From addresses of the message in the reader.

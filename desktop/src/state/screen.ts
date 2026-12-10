@@ -4,10 +4,12 @@ import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
+import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
 import type { Patch } from '../bindings/Patch';
 import type { ReaderDto } from '../bindings/ReaderDto';
+import type { RowMenuDto } from '../bindings/RowMenuDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
@@ -34,6 +36,10 @@ export interface Screen {
   toasts: ToastDto[];
   /** The question that waits for an answer, if any. */
   confirm: ConfirmDto | null;
+  /** The folder picker, while it is open. */
+  picker: FolderPickerDto | null;
+  /** The menu of a right-clicked row, while it is open. */
+  rowMenu: RowMenuDto | null;
 }
 
 export type PatchResult =
@@ -59,6 +65,8 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     error: null,
     toasts: snapshot.toasts,
     confirm: snapshot.confirm,
+    picker: snapshot.picker,
+    rowMenu: snapshot.row_menu,
   };
 }
 
@@ -101,6 +109,12 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'Confirm':
       next.confirm = kind.confirm;
+      break;
+    case 'Picker':
+      next.picker = kind.picker;
+      break;
+    case 'RowMenu':
+      next.rowMenu = kind.menu;
       break;
   }
   return { kind: 'applied', screen: next };

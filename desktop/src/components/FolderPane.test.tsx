@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { standardScreen } from '../test/screenFixture';
 import { FolderPane } from './FolderPane';
 
@@ -16,6 +17,7 @@ function renderPane(overrides: Partial<Parameters<typeof FolderPane>[0]> = {}) {
     onSelect: vi.fn(),
     onToggleFolder: vi.fn(),
     onToggleAccount: vi.fn(),
+    onDropMessage: vi.fn(),
     ...overrides,
   };
   render(<FolderPane {...props} />);
@@ -52,6 +54,44 @@ describe('FolderPane', () => {
     expect(props.onSelect).toHaveBeenCalledWith({ kind: 'folder', id: inbox.id });
     await userEvent.click(within(section).getByRole('button', { name: new RegExp(first.label) }));
     expect(props.onToggleAccount).toHaveBeenCalledWith(first.id);
+  });
+
+  it('takes a dragged message on a folder, as a copy when Ctrl is held', () => {
+    const props = renderPane();
+    const inbox = snapshot.folder_trees[0]!.nodes.find((n) => n.kind === 'inbox')!;
+    const section = screen.getByRole('region', { name: snapshot.accounts[0]!.label });
+    const folder = within(section).getByRole('button', { name: new RegExp(`^${inbox.name}`) }).closest('li')!;
+    const dataTransfer = fakeDataTransfer({ 'application/x-alcedo-message': '7' });
+
+    expect(fireEvent.dragOver(folder, { dataTransfer })).toBe(false);
+    expect(folder).toHaveClass('drop-target');
+    // jsdom has no DragEvent, so the modifier keys are set by hand.
+    for (const ctrlKey of [false, true]) {
+      const drop = createEvent.drop(folder, { dataTransfer });
+      Object.defineProperties(drop, { ctrlKey: { value: ctrlKey }, metaKey: { value: false } });
+      fireEvent(folder, drop);
+    }
+
+    expect(folder).not.toHaveClass('drop-target');
+    expect(vi.mocked(props.onDropMessage).mock.calls).toEqual([
+      [inbox.id, 7, false],
+      [inbox.id, 7, true],
+    ]);
+  });
+
+  it('ignores a drag that carries no message, and folders that cannot hold mail', () => {
+    const tree = snapshot.folder_trees[0]!;
+    const nodes = [{ ...tree.nodes[0]!, selectable: false, has_children: false, name: 'Group' }];
+    const props = renderPane({ trees: [{ ...tree, nodes }], accounts: [snapshot.accounts[0]!] });
+    const folder = screen.getByText('Group').closest('li')!;
+
+    const message = fakeDataTransfer({ 'application/x-alcedo-message': '7' });
+    expect(fireEvent.dragOver(folder, { dataTransfer: message })).toBe(true);
+    fireEvent.drop(folder, { dataTransfer: message });
+    const files = fakeDataTransfer({ Files: '' });
+    expect(fireEvent.dragOver(folder, { dataTransfer: files })).toBe(true);
+
+    expect(props.onDropMessage).not.toHaveBeenCalled();
   });
 
   it('hides the folders of a collapsed account', () => {

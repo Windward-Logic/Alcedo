@@ -68,4 +68,30 @@ describe('App', () => {
     emit({ type: 'Confirm', confirm: null });
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  it('shows the row menu, runs its items and lets no key act meanwhile', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({
+      type: 'RowMenu',
+      menu: {
+        sections: [
+          [{ action: 'win.mail-reply', label: 'Reply', enabled: false }],
+          [
+            { action: 'win.mail-archive', label: 'Archive', enabled: true },
+            { action: 'win.mail-delete', label: 'Delete', enabled: true },
+          ],
+        ],
+      },
+    });
+    expect(screen.getByRole('menuitem', { name: 'Reply' })).toBeDisabled();
+    pressDelete();
+    expect(ipc.intent).not.toHaveBeenCalled();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}{Escape}');
+    expect(ipc.intent.mock.calls).toEqual([
+      [{ type: 'RunAction', id: 'win.mail-delete' }],
+      [{ type: 'CloseRowMenu' }],
+    ]);
+  });
 });

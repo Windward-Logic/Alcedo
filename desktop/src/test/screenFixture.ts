@@ -13,6 +13,10 @@ export interface ScreenFixture {
   multi_select: { snapshot: Snapshot; window: ListWindow };
   /** Just after a delete, with Undo offered. */
   toast_undo: { snapshot: Snapshot; window: ListWindow };
+  /** "Move to Folder" open over the second row. */
+  move_picker: { snapshot: Snapshot; window: ListWindow };
+  /** The third row's menu open. */
+  row_menu: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;

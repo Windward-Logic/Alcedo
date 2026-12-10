@@ -11,12 +11,14 @@
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
-mod deletes;
 mod deleting;
 mod events;
 mod intents;
 mod list;
+mod moving;
+mod overlays;
 mod reader;
+mod removals;
 mod restoring;
 mod selecting;
 mod selection;
@@ -35,10 +37,12 @@ use chrono::{DateTime, TimeZone, Utc};
 
 use crate::contract::{Intent, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
+use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
-use deletes::Deletes;
 use list::{ListOrder, ViewList};
+use overlays::Overlays;
 use reader::{LoadedBody, OpenReader};
+use removals::Removals;
 use restoring::Restoring;
 use selection::Selection;
 
@@ -88,6 +92,13 @@ impl Outcome {
     fn patch(&mut self, patch: PatchKind) {
         self.patches.push(patch);
     }
+
+    /// Add what `later` caused after what is here.
+    fn append(&mut self, later: Outcome) {
+        self.commands.extend(later.commands);
+        self.patches.extend(later.patches);
+        self.effects.extend(later.effects);
+    }
 }
 
 /// Why an intent was refused. The front end only sends what it was shown, so
@@ -124,8 +135,9 @@ pub struct AppState {
     list: ViewList,
     selection: Selection,
     reader: Option<OpenReader>,
-    deletes: Deletes,
+    removals: Removals,
     restoring: Restoring,
+    overlays: Overlays,
     /// The view whose first list from the engine has not arrived. An empty one
     /// may come before the fetch finishes and proves nothing.
     awaiting_list: Option<ViewKey>,
@@ -160,8 +172,9 @@ impl AppState {
             list: ViewList::default(),
             selection: Selection::default(),
             reader: None,
-            deletes: Deletes::default(),
+            removals: Removals::default(),
             restoring: Restoring::default(),
+            overlays: Overlays::default(),
             awaiting_list: None,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
@@ -220,8 +233,10 @@ impl AppState {
             status: self.status_dto(),
             auth_required: self.auth_dtos(),
             settings: self.settings.clone(),
-            toasts: self.deletes.toasts(),
-            confirm: self.deletes.confirm(),
+            toasts: self.removals.toasts(),
+            confirm: self.removals.confirm(),
+            picker: self.picker_dto(),
+            row_menu: self.row_menu_dto(),
             actions: crate::actions::action_dtos(),
         }
     }
@@ -393,6 +408,29 @@ impl AppState {
         out.patch(PatchKind::Status {
             status: self.status_dto(),
         });
+    }
+
+    /// Take rows out of the list at once and move to the neighbouring row, as
+    /// a delete or a move does.
+    fn drop_rows<Tz: TimeZone>(
+        &mut self,
+        ids: &HashSet<MessageId>,
+        now: &DateTime<Tz>,
+        out: &mut Outcome,
+    ) {
+        let rows: Vec<MessageId> = self.list.ids().collect();
+        let next = adjacent_after_removed(&rows, ids);
+        self.restoring
+            .release(&ids.iter().copied().collect::<Vec<_>>());
+        self.list.retain(|envelope| !ids.contains(&envelope.id));
+        self.drop_unlisted_selection();
+        if self.selection.is_empty()
+            && let Some(next) = next
+        {
+            self.selection.replace(&[next]);
+        }
+        self.list.touch();
+        self.show_selection(now, out);
     }
 
     /// After the rows changed: drop selected rows that left the list, select

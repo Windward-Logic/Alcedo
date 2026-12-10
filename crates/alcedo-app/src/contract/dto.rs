@@ -313,3 +313,52 @@ pub struct ConfirmDto {
     pub accept_label: String,
     pub cancel_label: String,
 }
+
+/// The "Move to Folder" or "Copy to Folder" dialog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderPickerDto {
+    pub id: u32,
+    pub title: String,
+    pub accept_label: String,
+    pub cancel_label: String,
+    pub filter_label: String,
+    pub query: String,
+    pub rows: Vec<PickerRowDto>,
+    /// What to say when there are no rows.
+    pub empty_title: String,
+    pub empty_detail: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PickerRowDto {
+    /// `None` for a heading.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub id: Option<FolderId>,
+    pub label: String,
+    pub depth: u32,
+    pub kind: Option<FolderKind>,
+    /// Whether it can be chosen.
+    pub enabled: bool,
+    pub has_children: bool,
+    pub expanded: bool,
+    /// Server path, for opening and closing the row.
+    pub path: Option<String>,
+}
+
+/// The menu of a right-clicked row: sections of items.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RowMenuDto {
+    pub sections: Vec<Vec<MenuItemDto>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MenuItemDto {
+    /// The action it runs.
+    pub action: String,
+    pub label: String,
+    pub enabled: bool,
+}

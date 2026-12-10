@@ -1,6 +1,7 @@
 //! The one table of actions: id, label, default keys, when an action applies
-//! and what it does. Shortcuts use it now; menus and the command palette will.
-//! A new action is a new entry in [`ACTIONS`], not a new branch.
+//! and what it does. Shortcuts and the row menu use it; the command palette
+//! will. A new action is a new entry in [`ACTIONS`], not a new branch, and
+//! [`ROW_MENU`] says where the menu shows it.
 //!
 //! Ids, labels, keys and scopes are those of the GNOME command catalog
 //! (`alcedo-ui/src/commands.rs`), so the `keyboard-shortcut-overrides` setting
@@ -10,7 +11,9 @@
 use alcedo_core::MessageId;
 use alcedo_i18n::trs;
 
-use crate::contract::{ActionDto, ActionScope, Intent, KeyDto, SelectMode, Target};
+use crate::contract::{
+    ActionDto, ActionScope, Intent, KeyDto, MenuItemDto, PickerMode, RowMenuDto, SelectMode, Target,
+};
 
 /// What the actions need to know about the list and its selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -21,7 +24,10 @@ pub struct ActionContext {
     pub any_seen: bool,
     pub any_unstarred: bool,
     pub any_starred: bool,
-    /// A delete can still be taken back.
+    pub any_junk: bool,
+    pub any_not_junk: bool,
+    pub any_not_archive: bool,
+    /// A delete or move can still be taken back.
     pub can_undo: bool,
     /// The row the keyboard is on, when it is selected.
     pub focus: Option<MessageId>,
@@ -62,6 +68,15 @@ fn has_rows(context: &ActionContext) -> bool {
 
 fn has_selection(context: &ActionContext) -> bool {
     context.selected > 0
+}
+
+/// For actions whose feature has not arrived yet: listed, never enabled.
+fn not_yet(_: &ActionContext) -> bool {
+    false
+}
+
+fn open_picker(mode: PickerMode) -> Option<Intent> {
+    Some(Intent::OpenFolderPicker { mode })
 }
 
 pub const ACTIONS: &[ActionSpec] = &[
@@ -168,6 +183,94 @@ pub const ACTIONS: &[ActionSpec] = &[
         enabled_when: has_selection,
         intent: |_| Some(Intent::DeletePermanently),
     },
+    ActionSpec {
+        id: "win.mail-archive",
+        label: || trs!("Archive"),
+        scope: ActionScope::List,
+        default_keys: &["e"],
+        enabled_when: |context| context.any_not_archive,
+        intent: |_| Some(Intent::Archive),
+    },
+    ActionSpec {
+        id: "win.mail-mark-spam",
+        label: || trs!("Mark as Spam"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: |context| context.any_not_junk,
+        intent: |_| Some(Intent::MarkJunk { junk: true }),
+    },
+    ActionSpec {
+        id: "win.mail-mark-not-spam",
+        label: || trs!("Mark as Not Spam"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: |context| context.any_junk,
+        intent: |_| Some(Intent::MarkJunk { junk: false }),
+    },
+    ActionSpec {
+        id: "win.mail-choose-move-folder",
+        label: || trs!("Move to Folder…"),
+        scope: ActionScope::List,
+        default_keys: &["v"],
+        enabled_when: has_selection,
+        intent: |_| open_picker(PickerMode::Move),
+    },
+    ActionSpec {
+        id: "win.mail-choose-copy-folder",
+        label: || trs!("Copy to Folder…"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: has_selection,
+        intent: |_| open_picker(PickerMode::Copy),
+    },
+    // The star key above toggles; the menu also has a plain Unstar.
+    ActionSpec {
+        id: "win.mail-unstar",
+        label: || trs!("Unstar"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: |context| context.any_starred,
+        intent: |_| {
+            Some(Intent::SetFlagged {
+                target: Target::Selection,
+                flagged: false,
+            })
+        },
+    },
+    // Writing mail arrives in Phase 3 and rules in Phase 5. The keys come with
+    // them, so a disabled action holds none.
+    ActionSpec {
+        id: "win.mail-reply",
+        label: || trs!("Reply"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
+    ActionSpec {
+        id: "win.mail-reply-all",
+        label: || trs!("Reply All"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
+    ActionSpec {
+        id: "win.mail-forward",
+        label: || trs!("Forward"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
+    ActionSpec {
+        id: "win.mail-create-rule",
+        label: || trs!("Create Rule…"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
     // GNOME has no command or key for this: its Undo is the toast's button.
     ActionSpec {
         id: "win.mail-undo",
@@ -178,6 +281,58 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |_| Some(Intent::Undo),
     },
 ];
+
+/// An item of the row menu: an action id, and a narrower rule than the
+/// action's own for offering it, where the menu needs one.
+type MenuEntry = (&'static str, Option<fn(&ActionContext) -> bool>);
+
+/// The row menu, section by section, in the order of GNOME's
+/// `mail_selection_menu`.
+const ROW_MENU: &[&[MenuEntry]] = &[
+    &[
+        ("win.mail-reply", None),
+        ("win.mail-reply-all", None),
+        ("win.mail-forward", None),
+    ],
+    &[
+        ("win.mail-mark-read", None),
+        ("win.mail-mark-unread", None),
+        // The action also unstars; the menu item only adds stars.
+        ("win.mail-star", Some(|context| context.any_unstarred)),
+        ("win.mail-unstar", None),
+    ],
+    &[
+        ("win.mail-mark-spam", None),
+        ("win.mail-mark-not-spam", None),
+    ],
+    &[
+        ("win.mail-choose-move-folder", None),
+        ("win.mail-choose-copy-folder", None),
+        ("win.mail-create-rule", None),
+    ],
+    &[
+        ("win.mail-archive", None),
+        ("win.mail-delete", None),
+        ("win.mail-delete-permanently", None),
+    ],
+];
+
+pub fn row_menu_dto(context: &ActionContext) -> RowMenuDto {
+    let item = |&(id, narrower): &MenuEntry| {
+        let action = find(id)?;
+        Some(MenuItemDto {
+            action: action.id.to_string(),
+            label: (action.label)().to_string(),
+            enabled: narrower.unwrap_or(action.enabled_when)(context),
+        })
+    };
+    RowMenuDto {
+        sections: ROW_MENU
+            .iter()
+            .map(|section| section.iter().filter_map(item).collect())
+            .collect(),
+    }
+}
 
 pub fn find(id: &str) -> Option<&'static ActionSpec> {
     ACTIONS.iter().find(|action| action.id == id)
@@ -293,6 +448,34 @@ mod tests {
                 assert!(keys.insert(format!("{parsed:?}")), "{accelerator} is taken");
             }
         }
+    }
+
+    #[test]
+    fn every_row_menu_item_is_an_action() {
+        let menu = row_menu_dto(&ActionContext::default());
+        let shown: usize = menu.sections.iter().map(Vec::len).sum();
+        let listed: usize = ROW_MENU.iter().map(|section| section.len()).sum();
+        assert_eq!(shown, listed);
+    }
+
+    #[test]
+    fn row_menu_offers_star_only_while_something_has_none() {
+        let enabled = |any_unstarred| {
+            row_menu_dto(&ActionContext {
+                selected: 1,
+                any_unstarred,
+                any_starred: true,
+                ..ActionContext::default()
+            })
+            .sections
+            .into_iter()
+            .flatten()
+            .find(|item| item.action == "win.mail-star")
+            .expect("star item")
+            .enabled
+        };
+        assert!(enabled(true));
+        assert!(!enabled(false));
     }
 
     #[test]

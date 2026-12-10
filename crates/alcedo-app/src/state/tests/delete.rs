@@ -5,104 +5,8 @@
 
 use alcedo_core::{AccountId, Envelope};
 
+use super::session::{Session, select_rows, special_folder};
 use super::*;
-use crate::contract::{ConfirmDto, ToastDto};
-use crate::mock_engine::EngineState;
-
-/// The state and an engine, with the commands between them held until
-/// [`Session::answer`], as over a slow connection.
-struct Session {
-    engine: EngineState,
-    state: AppState,
-    unsent: Vec<UiCommand>,
-}
-
-impl Session {
-    fn new(fixture: MockFixture, view: ViewKey) -> Self {
-        let mut session = Self {
-            state: state_with(&fixture, view),
-            engine: EngineState::new(fixture),
-            unsent: Vec::new(),
-        };
-        let start = session.state.start();
-        session.unsent.extend(start.commands);
-        session.answer();
-        session
-    }
-
-    /// The first account's inbox of the demo data, first row open.
-    fn inbox() -> Self {
-        let fixture = MockFixture::standard(base());
-        let inbox = inbox_of(&fixture, 0).id;
-        Self::new(fixture, ViewKey::Folder { id: inbox })
-    }
-
-    fn apply(&mut self, intent: Intent) -> Outcome {
-        let out = self.state.apply_intent(intent, &base()).unwrap();
-        self.unsent.extend(out.commands.iter().cloned());
-        out
-    }
-
-    /// Deliver every held command, and those the replies cause.
-    fn answer(&mut self) -> Vec<Outcome> {
-        let mut outcomes = Vec::new();
-        while !self.unsent.is_empty() {
-            for command in std::mem::take(&mut self.unsent) {
-                for event in self.engine.handle(command) {
-                    let out = self.state.apply_event(event, &base());
-                    self.unsent.extend(out.commands.iter().cloned());
-                    outcomes.push(out);
-                }
-            }
-        }
-        outcomes
-    }
-
-    fn ids(&self) -> Vec<MessageId> {
-        self.state.list.ids().collect()
-    }
-
-    fn row(&self, row: usize) -> MessageId {
-        self.state.list.get(row).expect("a row").id
-    }
-
-    fn selected(&self) -> Vec<MessageId> {
-        self.state.selected_rows().iter().map(|e| e.id).collect()
-    }
-
-    fn toasts(&self) -> Vec<ToastDto> {
-        self.state.snapshot(0, &base()).toasts
-    }
-
-    fn toast_texts(&self) -> Vec<String> {
-        self.toasts().into_iter().map(|t| t.text).collect()
-    }
-
-    fn question(&self) -> Option<ConfirmDto> {
-        self.state.snapshot(0, &base()).confirm
-    }
-
-    /// Answer the question on screen.
-    fn reply(&mut self, accept: bool) -> Outcome {
-        let id = self.question().expect("a question").id;
-        self.apply(Intent::AnswerConfirm { id, accept })
-    }
-}
-
-fn select_rows(session: &mut Session, rows: &[usize]) {
-    let ids: Vec<MessageId> = rows.iter().map(|row| session.row(*row)).collect();
-    session.apply(Intent::Select {
-        ids: vec![ids[0]],
-        mode: SelectMode::Replace,
-    });
-    for id in &ids[1..] {
-        session.apply(Intent::Select {
-            ids: vec![*id],
-            mode: SelectMode::Toggle,
-        });
-    }
-    session.answer();
-}
 
 fn removed_of(out: &Outcome) -> Vec<MessageId> {
     out.commands
@@ -114,15 +18,6 @@ fn removed_of(out: &Outcome) -> Vec<MessageId> {
             _ => None,
         })
         .unwrap_or_default()
-}
-
-fn special_folder(fixture: &MockFixture, account: usize, special: SpecialUse) -> FolderId {
-    fixture.folders[account]
-        .1
-        .iter()
-        .find(|folder| folder.special == special)
-        .expect("fixture folder")
-        .id
 }
 
 #[test]
@@ -272,7 +167,7 @@ fn a_restored_message_removed_later_by_someone_else_goes() {
 }
 
 /// GNOME offers Undo only for the part confirmed last; see
-/// `Deletes::released`.
+/// `Removals::released`.
 #[test]
 fn undo_after_a_delete_across_accounts_restores_every_message() {
     let mut session = Session::new(MockFixture::standard(base()), ViewKey::Everything);

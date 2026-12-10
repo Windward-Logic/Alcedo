@@ -1,9 +1,16 @@
-//! What a delete leaves outstanding: the rows to keep hidden until the engine
-//! confirms, what Undo would bring back, the permanent-delete question and the
-//! toasts. It keeps ids and text; `deleting` applies it to the screen.
+//! What taking mail out of a list leaves outstanding: the rows a delete keeps
+//! hidden until the engine confirms, what Undo would bring back (after a delete
+//! or a move), the permanent-delete question and the toasts. It keeps ids and
+//! text; `deleting` and `moving` apply it to the screen.
 //!
-//! Ported from the GNOME window (`mail/delete.rs` and the delete arms of
-//! `mail/sync_events/list.rs`), with one change: see [`Deletes::released`].
+//! There is one Undo: the latest delete or move owns it.
+//!
+//! Moves hide nothing: the engine sends no confirmation for one that worked,
+//! and lists the source folder again for one that failed.
+//!
+//! Ported from the GNOME window (`mail/delete.rs`, `undo_move.rs` and the
+//! delete arms of `mail/sync_events/list.rs`), with one change: see
+//! [`Removals::released`].
 
 use std::collections::{HashMap, HashSet};
 
@@ -28,11 +35,22 @@ struct Batch {
     /// All of them that have not failed: moved to Trash, or erased for good.
     moved: HashSet<MessageId>,
     permanent: HashSet<MessageId>,
+    /// False once a later move has taken the toast and Undo.
+    owns_toast: bool,
+}
+
+/// How the messages Undo restores left their folders.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum UndoKind {
+    #[default]
+    Delete,
+    Move,
 }
 
 /// What Undo would restore.
 #[derive(Debug, Default)]
 pub(super) struct Undoable {
+    pub kind: UndoKind,
     /// Each message with the folder to put it back in.
     pub items: Vec<(MessageId, FolderId)>,
     /// Their rows, to show at once.
@@ -46,20 +64,22 @@ struct Question {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct Deletes {
+pub(super) struct Removals {
     /// Rows hidden until the engine confirms, with the folder each was in.
     pub pending: HashMap<MessageId, FolderId>,
     batch: Option<Batch>,
     undo: Undoable,
+    /// Moved messages the engine has listed in their old folder again.
+    listed_again: HashSet<MessageId>,
     question: Option<Question>,
-    /// The running or finished delete; it carries Undo.
+    /// The latest delete or move; it carries Undo.
     toast: Option<ToastDto>,
-    /// A delete that failed.
+    /// Anything else to say: a failed delete, a copy, a move that cannot be.
     notice: Option<ToastDto>,
     last_id: u32,
 }
 
-impl Deletes {
+impl Removals {
     pub fn can_undo(&self) -> bool {
         self.toast.as_ref().is_some_and(|toast| toast.undo)
     }
@@ -117,9 +137,62 @@ impl Deletes {
             unconfirmed: ids.iter().copied().collect(),
             moved,
             permanent,
+            owns_toast: true,
         });
-        self.undo = undoable;
+        self.offer(undoable);
         self.show_running();
+    }
+
+    /// Messages were moved: say so, with Undo. A delete still running keeps
+    /// its rows hidden but no longer shows.
+    pub fn moved(&mut self, title: String, undoable: Undoable) {
+        if let Some(batch) = &mut self.batch {
+            batch.owns_toast = false;
+        }
+        self.offer(undoable);
+        self.toast = Some(self.toast_dto(title, true, Some(TOAST_MS)));
+    }
+
+    /// Say something that has no Undo.
+    pub fn notify(&mut self, text: String) {
+        self.notice = Some(self.toast_dto(text, false, Some(TOAST_MS)));
+    }
+
+    /// The engine listed `envelopes`. A move that failed lists the messages in
+    /// their old folder before it reports the error.
+    pub fn listed(&mut self, envelopes: &[Envelope]) {
+        if self.undo.kind != UndoKind::Move || self.undo.items.is_empty() {
+            return;
+        }
+        let old: HashMap<MessageId, FolderId> = self.undo.items.iter().copied().collect();
+        self.listed_again.extend(
+            envelopes
+                .iter()
+                .filter(|envelope| old.get(&envelope.id) == Some(&envelope.folder_id))
+                .map(|envelope| envelope.id),
+        );
+    }
+
+    /// The engine reported an error: the messages it has listed in their old
+    /// folder never moved, so there is nothing to undo for them. Returns true
+    /// when the toasts changed.
+    pub fn move_failed(&mut self) -> bool {
+        let stayed = std::mem::take(&mut self.listed_again);
+        if stayed.is_empty() {
+            return false;
+        }
+        self.undo.items.retain(|(id, _)| !stayed.contains(id));
+        self.undo.envelopes.retain(|env| !stayed.contains(&env.id));
+        if !self.undo.items.is_empty() {
+            return false;
+        }
+        self.toast = None;
+        true
+    }
+
+    fn offer(&mut self, undoable: Undoable) {
+        self.undo = undoable;
+        self.listed_again.clear();
     }
 
     /// The ids of the last delete that the engine has not confirmed.
@@ -168,6 +241,7 @@ impl Deletes {
         }
         let moved_hit = hit.iter().filter(|id| batch.moved.contains(id)).count();
         let title = delete_failure_title(batch.kind, moved_hit, reason);
+        let owns_toast = batch.owns_toast;
         for id in &hit {
             batch.unconfirmed.remove(id);
             batch.moved.remove(id);
@@ -175,12 +249,16 @@ impl Deletes {
         }
         let nothing_left = batch.moved.is_empty() && batch.permanent.is_empty();
         let all_confirmed = batch.unconfirmed.is_empty();
-        let hit: HashSet<MessageId> = hit.into_iter().collect();
-        self.undo.items.retain(|(id, _)| !hit.contains(id));
-        self.undo.envelopes.retain(|env| !hit.contains(&env.id));
+        if owns_toast {
+            let hit: HashSet<MessageId> = hit.into_iter().collect();
+            self.undo.items.retain(|(id, _)| !hit.contains(id));
+            self.undo.envelopes.retain(|env| !hit.contains(&env.id));
+        }
         if nothing_left {
             self.batch = None;
-            self.toast = None;
+            if owns_toast {
+                self.toast = None;
+            }
         } else if all_confirmed {
             self.show_result();
         } else {
@@ -196,10 +274,13 @@ impl Deletes {
             return None;
         }
         let undo = std::mem::take(&mut self.undo);
-        for (id, _) in &undo.items {
-            self.pending.remove(id);
+        self.listed_again.clear();
+        if undo.kind == UndoKind::Delete {
+            for (id, _) in &undo.items {
+                self.pending.remove(id);
+            }
+            self.batch = None;
         }
-        self.batch = None;
         self.toast = None;
         Some(undo)
     }
@@ -220,7 +301,7 @@ impl Deletes {
 
     /// The toast that stays up until the engine answers.
     fn show_running(&mut self) {
-        let Some(batch) = &self.batch else {
+        let Some(batch) = self.batch.as_ref().filter(|batch| batch.owns_toast) else {
             return;
         };
         let title = delete_pending_title(batch.kind, batch.moved.len(), batch.permanent.len());
@@ -233,6 +314,9 @@ impl Deletes {
         let Some(batch) = self.batch.take() else {
             return;
         };
+        if !batch.owns_toast {
+            return;
+        }
         let title = delete_success_title(batch.kind, batch.moved.len(), batch.permanent.len());
         let undo = !self.undo.items.is_empty();
         self.toast = Some(self.toast_dto(title, undo, Some(TOAST_MS)));

@@ -8,9 +8,11 @@ import type { SelectMode } from '../bindings/SelectMode';
 import { t } from '../i18n/t';
 import { useIpc } from '../ipc/context';
 import { rowDateLabel } from '../state/dates';
+import { startMessageDrag } from '../state/dragMessages';
 import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
 import { Icon } from './Icon';
+import type { Point } from './RowMenu';
 
 /** What a row can ask for; the keyboard goes through the action table. */
 export interface RowActions {
@@ -18,6 +20,8 @@ export interface RowActions {
   /** A click on one row's dot or star; the selection stays as it is. */
   onSetSeen(id: number, seen: boolean): void;
   onSetFlagged(id: number, flagged: boolean): void;
+  /** A right-click on a row. */
+  onOpenMenu(id: number, at: Point): void;
 }
 
 interface Props extends RowActions {
@@ -115,6 +119,7 @@ function Row({
   onSelect,
   onSetSeen,
   onSetFlagged,
+  onOpenMenu,
 }: { row: RowDto; index: number; showPreview: boolean } & RowActions) {
   const classes = ['row', row.seen ? 'seen' : 'unread', row.selected ? 'selected' : ''].join(' ');
   return (
@@ -123,7 +128,13 @@ function Row({
       role="row"
       aria-rowindex={index + 1}
       aria-selected={row.selected}
+      draggable
       onClick={(event) => onSelect(row.id, selectMode(event))}
+      onDragStart={(event) => startMessageDrag(event, row.id)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onOpenMenu(row.id, { x: event.clientX, y: event.clientY });
+      }}
     >
       <span className="cell dot">
         <CellButton label={row.seen ? t('Mark as Unread') : t('Mark as Read')} onClick={() => onSetSeen(row.id, !row.seen)}>

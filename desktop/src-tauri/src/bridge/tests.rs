@@ -3,7 +3,9 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use alcedo_app::contract::{Intent, Patch, PatchKind, ReaderDto, SelectMode, SettingsDto, ViewKey};
+use alcedo_app::contract::{
+    Intent, Patch, PatchKind, PickerMode, ReaderDto, SelectMode, SettingsDto, ViewKey,
+};
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
 use alcedo_app::state::{AppConfig, AppState};
@@ -352,6 +354,11 @@ struct ScreenFixture {
     /// Just after the second row was deleted: the toast with Undo, as
     /// GNOME's `38-toast-undo`. Its open mail is in `documents` too.
     toast_undo: ScreenState,
+    /// "Move to Folder" open over the second row, as GNOME's
+    /// `36-move-picker`.
+    move_picker: ScreenState,
+    /// The third row's menu open, as GNOME's `24-row-menu`.
+    row_menu: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -385,12 +392,7 @@ async fn export_screen_fixture_when_asked() {
             _ => None,
         })
         .await;
-    let snapshot = app.bridge.app_ready().await.unwrap();
-    let window = app
-        .bridge
-        .list_window(snapshot.view, 0, snapshot.list.total)
-        .await
-        .unwrap();
+    let ScreenState { snapshot, window } = screen_now(&app).await;
     let doc_url = opened.doc_url.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
     for row in [2, 3] {
@@ -399,25 +401,81 @@ async fn export_screen_fixture_when_asked() {
             .await
             .unwrap();
     }
-    let selected = app.bridge.app_ready().await.unwrap();
-    let selected_window = app
-        .bridge
-        .list_window(selected.view, 0, selected.list.total)
-        .await
-        .unwrap();
+    let multi_select = screen_now(&app).await;
     let (toast_undo, toast_document) = screen_after_a_delete().await;
+    let (move_picker, picker_document) = screen_on_row(1, |_| Intent::OpenFolderPicker {
+        mode: PickerMode::Move,
+    })
+    .await;
+    let (row_menu, menu_document) = screen_on_row(2, |id| Intent::OpenRowMenu { id }).await;
     let fixture = ScreenFixture {
         snapshot,
         window,
-        documents: [(doc_url, html), toast_document].into(),
-        multi_select: ScreenState {
-            snapshot: selected,
-            window: selected_window,
-        },
+        documents: [
+            (doc_url, html),
+            toast_document,
+            picker_document,
+            menu_document,
+        ]
+        .into(),
+        multi_select,
         toast_undo,
+        move_picker,
+        row_menu,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
+}
+
+/// The screen once the engine has nothing more to say. Its answers (lists,
+/// unread counts) are still arriving when the awaited patch does, and nothing
+/// marks the last one, so this waits until a short while changes nothing.
+async fn screen_now(app: &Running) -> ScreenState {
+    let mut snapshot = app.bridge.app_ready().await.unwrap();
+    loop {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let later = app.bridge.app_ready().await.unwrap();
+        let window = app
+            .bridge
+            .list_window(later.view, 0, later.list.total)
+            .await
+            .unwrap();
+        if later == snapshot && window.version == later.list.version {
+            return ScreenState {
+                snapshot: later,
+                window,
+            };
+        }
+        snapshot = later;
+    }
+}
+
+/// The screen with row `row` selected and its mail open, after `intent` on it,
+/// and that mail's document.
+async fn screen_on_row(
+    row: usize,
+    intent: fn(MessageId) -> Intent,
+) -> (ScreenState, (String, String)) {
+    let mut app = start_with(
+        MockFixture::standard(base()),
+        crate::settings_store::mock_defaults(),
+    );
+    app.wait_for(|kind| match kind {
+        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
+        _ => None,
+    })
+    .await;
+    let view = app.bridge.app_ready().await.unwrap().view;
+    let id = app.bridge.list_window(view, 0, 10).await.unwrap().rows[row].id;
+    app.bridge
+        .intent(select(id, SelectMode::Replace))
+        .await
+        .unwrap();
+    let doc_url = app.wait_for_document(id, None).await.doc_url.unwrap();
+    app.bridge.intent(intent(id)).await.unwrap();
+    let screen = screen_now(&app).await;
+    let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    (screen, (doc_url, html))
 }
 
 /// The screen after deleting the second row, once Undo is offered, and the
@@ -456,15 +514,10 @@ async fn screen_after_a_delete() -> (ScreenState, (String, String)) {
         (moved && opened.is_some()).then_some(())
     })
     .await;
-    let snapshot = app.bridge.app_ready().await.unwrap();
-    let window = app
-        .bridge
-        .list_window(snapshot.view, 0, snapshot.list.total)
-        .await
-        .unwrap();
+    let screen = screen_now(&app).await;
     let doc_url = opened.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
-    (ScreenState { snapshot, window }, (doc_url, html))
+    (screen, (doc_url, html))
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -513,6 +566,18 @@ fn committed_screen_fixture_matches_the_contract() {
     let multi = fixture.multi_select;
     assert_eq!(multi.snapshot.list.selection.count, 3);
     assert_eq!(multi.window.rows.iter().filter(|r| r.selected).count(), 3);
+    // The front end drops rows of another list version than the snapshot's.
+    for screen in [
+        &multi,
+        &fixture.toast_undo,
+        &fixture.move_picker,
+        &fixture.row_menu,
+    ] {
+        assert_eq!(screen.window.version, screen.snapshot.list.version);
+    }
+    assert_eq!(fixture.window.version, fixture.snapshot.list.version);
+    assert!(fixture.move_picker.snapshot.picker.is_some());
+    assert!(fixture.row_menu.snapshot.row_menu.is_some());
     let toast = fixture.toast_undo;
     assert!(toast.snapshot.toasts.iter().any(|toast| toast.undo));
     let reader = toast.snapshot.reader.expect("the next message is open");

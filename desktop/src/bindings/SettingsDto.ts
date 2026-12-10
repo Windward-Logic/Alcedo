@@ -17,4 +17,8 @@ account_order: Array<string>, folder_pane_width: number, window_width: number, w
 /**
  * The view to reopen at start.
  */
-last_folder: ViewKey | null, };
+last_folder: ViewKey | null, 
+/**
+ * Folders mail was last moved or copied to, newest first.
+ */
+recent_move_folders: Array<number>, };

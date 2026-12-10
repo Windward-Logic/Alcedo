@@ -236,6 +236,10 @@ fn open_main_window(
         .title("Alcedo")
         .inner_size(f64::from(width), f64::from(height))
         .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
+        // Rows are dragged onto folders with the page's own drag and drop, which
+        // Windows only delivers with Tauri's file-drop handler off. A dropped
+        // file is refused by the page and by `may_load`.
+        .disable_drag_drop_handler()
         .on_navigation(move |url| {
             let allowed = may_load(url, &trusted);
             if !allowed {

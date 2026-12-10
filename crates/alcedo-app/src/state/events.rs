@@ -5,7 +5,7 @@
 use alcedo_core::{AccountId, CidInline, MessageId, SyncEvent, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
-use super::deleting;
+use super::deleting::{self, toasts_patch};
 use super::list::list_kind_matches_view;
 use super::reader::LoadedBody;
 use super::{AppState, Effect, Outcome};
@@ -50,6 +50,7 @@ pub(super) fn apply<Tz: TimeZone>(
             // Before the view check: a list for another view can still show
             // that a delete is done.
             deleting::confirm_from_replacement(state, kind, &envelopes, &mut out);
+            state.removals.listed(&envelopes);
             if !list_kind_matches_view(state.view, kind) {
                 return out;
             }
@@ -67,6 +68,7 @@ pub(super) fn apply<Tz: TimeZone>(
             mut envelopes,
         } => {
             // The engine sends the folder's whole list again, not only new mail.
+            state.removals.listed(&envelopes);
             if !state.view_covers(folder) {
                 return out;
             }
@@ -189,6 +191,9 @@ pub(super) fn apply<Tz: TimeZone>(
             // An undo the engine could not do sends no list; stop holding its
             // rows so the next list decides.
             state.restoring.clear();
+            if state.removals.move_failed() {
+                out.patch(toasts_patch(state));
+            }
             out.patch(PatchKind::Error { message });
         }
         SyncEvent::MessageDeleteFailed { ids, reason } => {

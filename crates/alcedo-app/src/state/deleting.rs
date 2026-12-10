@@ -1,20 +1,20 @@
 //! Delete, permanent delete, undo and the engine's answers to them: what each
 //! does to the rows, the selection and the engine. The bookkeeping is in
-//! `deletes`.
+//! `removals`; moves are in `moving`.
 
 use std::collections::HashSet;
 
 use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, SpecialUse, UiCommand};
 use chrono::{DateTime, TimeZone};
 
-use super::deletes::Undoable;
-use super::{AppState, Outcome};
+use super::removals::{UndoKind, Undoable};
+use super::{AppState, Outcome, moving};
 use crate::contract::{PatchKind, ViewKey};
 use crate::delete_text::DeleteToast;
 use crate::pending_delete::{
-    DeleteDisposition, adjacent_after_removed, delete_disposition, list_replacement_is_placeholder,
-    pending_ids_released, release_pending_absent, release_pending_replaced,
-    scope_for_delete_confirm, strip_pending_envelopes,
+    DeleteDisposition, delete_disposition, list_replacement_is_placeholder, pending_ids_released,
+    release_pending_absent, release_pending_replaced, scope_for_delete_confirm,
+    strip_pending_envelopes,
 };
 
 /// Delete the selected messages: to Trash at once, except those only a
@@ -36,7 +36,7 @@ pub(super) fn delete_selection<Tz: TimeZone>(
         }
     }
     if !permanent.is_empty() {
-        state.deletes.ask(permanent);
+        state.removals.ask(permanent);
         out.patch(confirm_patch(state));
     }
     if !to_trash.is_empty() {
@@ -50,7 +50,7 @@ pub(super) fn ask_to_expunge_selection(state: &mut AppState, out: &mut Outcome) 
     if ids.is_empty() {
         return;
     }
-    state.deletes.ask(ids);
+    state.removals.ask(ids);
     out.patch(confirm_patch(state));
 }
 
@@ -61,7 +61,7 @@ pub(super) fn answer_confirm<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    let accepted = state.deletes.answer(id, accept);
+    let accepted = state.removals.answer(id, accept);
     out.patch(confirm_patch(state));
     if let Some(ids) = accepted {
         remove(state, &ids, DeleteToast::Permanent, now, out);
@@ -77,9 +77,6 @@ fn remove<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    let delete_set: HashSet<MessageId> = ids.iter().copied().collect();
-    let rows: Vec<MessageId> = state.list.ids().collect();
-    let next = adjacent_after_removed(&rows, &delete_set);
     let envelopes: Vec<Envelope> = ids
         .iter()
         .filter_map(|id| state.list.find(*id).cloned())
@@ -91,58 +88,62 @@ fn remove<Tz: TimeZone>(
         (Undoable::default(), command)
     } else {
         let undoable = Undoable {
+            kind: UndoKind::Delete,
             items: sources.clone(),
             envelopes,
         };
         (undoable, UiCommand::DeleteMessages { ids: ids.to_vec() })
     };
-    state.restoring.release(ids);
-    state.deletes.begin(kind, ids, sources, undoable);
-    state.list.retain(|e| !delete_set.contains(&e.id));
+    state.removals.begin(kind, ids, sources, undoable);
     out.commands.push(command);
-
-    state.drop_unlisted_selection();
-    if state.selection.is_empty()
-        && let Some(next) = next
-    {
-        state.selection.replace(&[next]);
-    }
-    state.list.touch();
-    state.show_selection(now, out);
+    state.drop_rows(&ids.iter().copied().collect(), now, out);
     out.patch(toasts_patch(state));
 }
 
-/// Restore the last delete and select what came back. (GNOME restores the
-/// rows but leaves the neighbour selected.)
+/// Take back the last delete or move and select what came back. (GNOME
+/// restores the rows but leaves the neighbour selected.)
 pub(super) fn undo<Tz: TimeZone>(state: &mut AppState, now: &DateTime<Tz>, out: &mut Outcome) {
-    let Some(undo) = state.deletes.take_undo() else {
+    let Some(undo) = state.removals.take_undo() else {
         return;
     };
+    if undo.kind == UndoKind::Move {
+        return moving::undo_move(state, undo, now, out);
+    }
     out.commands.extend(
         undo.items
             .iter()
             .map(|&(id, dest)| UiCommand::UndeleteMessage { id, dest }),
     );
     out.patch(toasts_patch(state));
-    let restored: Vec<Envelope> = undo
-        .envelopes
+    let ids = restore_rows(state, undo.envelopes, now, out);
+    state.restoring.hold(ids);
+}
+
+/// Put back the rows this view shows and select them. Returns their ids.
+pub(super) fn restore_rows<Tz: TimeZone>(
+    state: &mut AppState,
+    envelopes: Vec<Envelope>,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> HashSet<MessageId> {
+    let restored: Vec<Envelope> = envelopes
         .into_iter()
         .filter(|envelope| state.view_covers(envelope.folder_id))
         .collect();
-    if restored.is_empty() {
-        return;
-    }
     let ids: HashSet<MessageId> = restored.iter().map(|e| e.id).collect();
-    state.restoring.hold(ids.iter().copied());
+    if ids.is_empty() {
+        return ids;
+    }
     state.list.insert(restored);
     let in_list_order: Vec<MessageId> = state.list.ids().filter(|id| ids.contains(id)).collect();
     state.selection.replace(&in_list_order);
     state.list.touch();
     state.show_selection(now, out);
+    ids
 }
 
 pub(super) fn dismiss_toast(state: &mut AppState, id: u32, out: &mut Outcome) {
-    if state.deletes.dismiss(id) {
+    if state.removals.dismiss(id) {
         out.patch(toasts_patch(state));
     }
 }
@@ -155,7 +156,7 @@ pub(super) fn confirm_from_replacement(
     envelopes: &[Envelope],
     out: &mut Outcome,
 ) {
-    if state.deletes.pending.is_empty() {
+    if state.removals.pending.is_empty() {
         return;
     }
     let (awaited_folder, awaited_virtual) = match state.awaiting_list {
@@ -169,14 +170,14 @@ pub(super) fn confirm_from_replacement(
     let snapshot_ids: HashSet<MessageId> = envelopes.iter().map(|e| e.id).collect();
     let snapshot_folders: HashSet<FolderId> = envelopes.iter().map(|e| e.folder_id).collect();
     let pending_inboxes: Vec<FolderId> = state
-        .deletes
+        .removals
         .pending
         .values()
         .copied()
         .filter(|folder| state.is_inbox(*folder))
         .collect();
     let scope = scope_for_delete_confirm(kind, snapshot_folders, pending_inboxes);
-    release_pending_replaced(&mut state.deletes.pending, &snapshot_ids, &scope);
+    release_pending_replaced(&mut state.removals.pending, &snapshot_ids, &scope);
     confirm_released(state, out);
 }
 
@@ -187,25 +188,25 @@ pub(super) fn confirm_from_folder(
     envelopes: &[Envelope],
     out: &mut Outcome,
 ) {
-    if state.deletes.pending.is_empty() {
+    if state.removals.pending.is_empty() {
         return;
     }
     let snapshot_ids: HashSet<MessageId> = envelopes.iter().map(|e| e.id).collect();
     let scope = HashSet::from([folder]);
-    release_pending_absent(&mut state.deletes.pending, &snapshot_ids, &scope);
+    release_pending_absent(&mut state.removals.pending, &snapshot_ids, &scope);
     confirm_released(state, out);
 }
 
 /// The engine removed a message that was waiting to be deleted.
 pub(super) fn confirm_removed(state: &mut AppState, id: MessageId, out: &mut Outcome) {
-    if state.deletes.pending.remove(&id).is_some() && state.deletes.released(&[id]) {
+    if state.removals.pending.remove(&id).is_some() && state.removals.released(&[id]) {
         out.patch(toasts_patch(state));
     }
 }
 
 fn confirm_released(state: &mut AppState, out: &mut Outcome) {
-    let released = pending_ids_released(&state.deletes.unconfirmed(), &state.deletes.pending);
-    if state.deletes.released(&released) {
+    let released = pending_ids_released(&state.removals.unconfirmed(), &state.removals.pending);
+    if state.removals.released(&released) {
         out.patch(toasts_patch(state));
     }
 }
@@ -218,7 +219,7 @@ pub(super) fn prepare_rows(
     envelopes: &mut Vec<Envelope>,
     only: Option<FolderId>,
 ) {
-    strip_pending_envelopes(envelopes, &state.deletes.pending);
+    strip_pending_envelopes(envelopes, &state.removals.pending);
     let restored_rows: Vec<Envelope> = state
         .restoring
         .ids()
@@ -239,22 +240,22 @@ pub(super) fn delete_failed(
     state.restoring.release(ids);
     // The reason can hold server text, so only the ids are counted.
     tracing::info!(count = ids.len(), "desktop: delete failed");
-    let changed = state.deletes.failed(ids, reason);
+    let changed = state.removals.failed(ids, reason);
     out.commands.push(state.reselect_command());
     if changed {
         out.patch(toasts_patch(state));
     }
 }
 
-fn toasts_patch(state: &AppState) -> PatchKind {
+pub(super) fn toasts_patch(state: &AppState) -> PatchKind {
     PatchKind::Toasts {
-        toasts: state.deletes.toasts(),
+        toasts: state.removals.toasts(),
     }
 }
 
 fn confirm_patch(state: &AppState) -> PatchKind {
     PatchKind::Confirm {
-        confirm: state.deletes.confirm(),
+        confirm: state.removals.confirm(),
     }
 }
 
