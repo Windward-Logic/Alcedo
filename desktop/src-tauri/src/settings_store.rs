@@ -38,6 +38,7 @@ pub fn mock_defaults() -> SettingsDto {
         folder_pane_accounts: FolderPaneAccounts::Stacked,
         window_width: 1600,
         window_height: 900,
+        message_list_mode: "flat".into(),
         ..SettingsDto::default()
     }
 }

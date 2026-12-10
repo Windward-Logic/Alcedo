@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 29,
+    "seq": 28,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -272,9 +272,9 @@
       "view": {
         "kind": "everything"
       },
-      "version": 3,
-      "total": 31,
-      "conversations": true,
+      "version": 2,
+      "total": 33,
+      "conversations": false,
       "selection": {
         "count": 1,
         "focus": {
@@ -425,7 +425,7 @@
       "column_widths": [],
       "sort_column": "date",
       "sort_order": "descending",
-      "message_list_mode": "conversation"
+      "message_list_mode": "flat"
     },
     "toasts": [],
     "confirm": null,
@@ -794,8 +794,8 @@
     "view": {
       "kind": "everything"
     },
-    "version": 3,
-    "total": 31,
+    "version": 2,
+    "total": 33,
     "start": 0,
     "rows": [
       {
@@ -825,17 +825,17 @@
         "unread_label": null
       },
       {
-        "id": 8,
-        "sender": "Notifications, Priya Shah, Sam Rivera",
-        "subject": "Team lunch on Friday?",
-        "preview": "Top stories from your subscriptions this week.",
+        "id": 35,
+        "sender": "Sam Rivera",
+        "subject": "Re: Team lunch on Friday?",
+        "preview": "Count me in. I can book a table for noon.",
         "date": {
           "utc_ms": 1773140400000,
           "kind": "time_today"
         },
         "size_label": "—",
         "seen": true,
-        "flagged": true,
+        "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
         "selected": false,
@@ -844,9 +844,9 @@
         "account_label": "Alice Gmail",
         "account_chip": "AG",
         "deleted": null,
-        "thread_count": 3,
+        "thread_count": 1,
         "indent": 0,
-        "expanded": false,
+        "expanded": null,
         "unread_count": 0,
         "unread_label": null
       },
@@ -874,6 +874,32 @@
         "indent": 0,
         "expanded": null,
         "unread_count": 1,
+        "unread_label": null
+      },
+      {
+        "id": 34,
+        "sender": "Priya Shah",
+        "subject": "Re: Team lunch on Friday?",
+        "preview": "Friday works for me. The Thai place on Fourth?",
+        "date": {
+          "utc_ms": 1773136800000,
+          "kind": "time_today"
+        },
+        "size_label": "—",
+        "seen": true,
+        "flagged": false,
+        "has_attachments": false,
+        "account_accent": "#3584e4",
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null,
+        "thread_count": 1,
+        "indent": 0,
+        "expanded": null,
+        "unread_count": 0,
         "unread_label": null
       },
       {
@@ -1030,6 +1056,32 @@
         "indent": 0,
         "expanded": null,
         "unread_count": 1,
+        "unread_label": null
+      },
+      {
+        "id": 8,
+        "sender": "Notifications",
+        "subject": "Team lunch on Friday?",
+        "preview": "Top stories from your subscriptions this week.",
+        "date": {
+          "utc_ms": 1773068400000,
+          "kind": "weekday"
+        },
+        "size_label": "—",
+        "seen": true,
+        "flagged": true,
+        "has_attachments": false,
+        "account_accent": "#3584e4",
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null,
+        "thread_count": 1,
+        "indent": 0,
+        "expanded": null,
+        "unread_count": 0,
         "unread_label": null
       },
       {
@@ -1609,11 +1661,11 @@
   "documents": {
     "alcedo-mail://localhost/msg/31?k=9db85ae3fa4920adf695c044c7f8c8eb": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><h1>Spring sale</h1><p>Take 40% off everything this week.</p><p><a href=\"https://shop.newsletter.invalid/spring\" rel=\"noopener noreferrer\">Shop the sale</a></p></body>\n</html>",
     "alcedo-mail://localhost/msg/32?k=591a576f5f6a887137a7547f4eb279fc": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><p>Here is the photo from the offsite.</p><img src=\"/cid/b721c00f755392326e14930071fc5c4478dcd21cb5e9970cdf7b409ed2eacba4\" width=\"120\" height=\"60\" alt=\"Offsite photo\"><p>See you next time!</p></body>\n</html>",
-    "alcedo-mail://localhost/msg/8?k=0d64daff8f6739a968b4cada5a02f2d5": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><div class=\"alcedo-plain\">From: Notifications &lt;<a href=\"mailto:noreply@service.dev\" rel=\"noopener noreferrer\">noreply@service.dev</a>&gt;<br>To: Alice Gmail &lt;<a href=\"mailto:alice@gmail.com\" rel=\"noopener noreferrer\">alice@gmail.com</a>&gt;<br>Subject: Team lunch on Friday?<br>Date: 2026-03-09 15:00:00 UTC<br><br>Top stories from your subscriptions this week.<br><br>Visit <a href=\"https://example.com/mock\" rel=\"noopener noreferrer\">https://example.com/mock</a> or email <a href=\"mailto:mock-links@example.com\" rel=\"noopener noreferrer\">mock-links@example.com</a> for details.<br><br>This is mock message body #7 from the Alice Gmail account.</div></body>\n</html>"
+    "alcedo-mail://localhost/msg/35?k=ce8b3a5952f498ae85412c212e41475d": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><div class=\"alcedo-plain\">Count me in. I can book a table for noon.</div></body>\n</html>"
   },
   "multi_select": {
     "snapshot": {
-      "seq": 34,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -1885,13 +1937,13 @@
         "view": {
           "kind": "everything"
         },
-        "version": 5,
-        "total": 31,
-        "conversations": true,
+        "version": 4,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 3,
           "focus": {
-            "id": 33,
+            "id": 34,
             "index": 3
           },
           "placeholder": "3 messages selected"
@@ -2011,7 +2063,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -2380,8 +2432,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 5,
-      "total": 31,
+      "version": 4,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -2411,17 +2463,17 @@
           "unread_label": null
         },
         {
-          "id": 8,
-          "sender": "Notifications, Priya Shah, Sam Rivera",
-          "subject": "Team lunch on Friday?",
-          "preview": "Top stories from your subscriptions this week.",
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
           "date": {
             "utc_ms": 1773140400000,
             "kind": "time_today"
           },
           "size_label": "—",
           "seen": true,
-          "flagged": true,
+          "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": false,
@@ -2430,9 +2482,9 @@
           "account_label": "Alice Gmail",
           "account_chip": "AG",
           "deleted": null,
-          "thread_count": 3,
+          "thread_count": 1,
           "indent": 0,
-          "expanded": false,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },
@@ -2463,6 +2515,32 @@
           "unread_label": null
         },
         {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
           "id": 33,
           "sender": "Sam Rivera",
           "subject": "Contract and brief attached",
@@ -2476,7 +2554,7 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": true,
+          "selected": false,
           "folder_label": "Inbox",
           "folder_kind": "inbox",
           "account_label": "Alice Gmail",
@@ -2616,6 +2694,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -3195,7 +3299,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 56,
+      "seq": 55,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3467,14 +3571,14 @@
         "view": {
           "kind": "everything"
         },
-        "version": 9,
-        "total": 31,
-        "conversations": true,
+        "version": 8,
+        "total": 32,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
             "id": 32,
-            "index": 2
+            "index": 1
           },
           "placeholder": null
         },
@@ -3578,8 +3682,8 @@
       },
       "status": {
         "folder_text": "Everything",
-        "stats_text": "32 messages · 10 unread · 3 starred",
-        "selection_text": "3 of 32",
+        "stats_text": "32 messages · 10 unread · 4 starred",
+        "selection_text": "2 of 32",
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_utc_ms": null
@@ -3620,7 +3724,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [
         {
@@ -3997,8 +4101,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 9,
-      "total": 31,
+      "version": 8,
+      "total": 32,
       "start": 0,
       "rows": [
         {
@@ -4028,32 +4132,6 @@
           "unread_label": null
         },
         {
-          "id": 34,
-          "sender": "Priya Shah, Sam Rivera",
-          "subject": "Re: Team lunch on Friday?",
-          "preview": "Friday works for me. The Thai place on Fourth?",
-          "date": {
-            "utc_ms": 1773140400000,
-            "kind": "time_today"
-          },
-          "size_label": "—",
-          "seen": true,
-          "flagged": false,
-          "has_attachments": false,
-          "account_accent": "#3584e4",
-          "selected": false,
-          "folder_label": "Inbox",
-          "folder_kind": "inbox",
-          "account_label": "Alice Gmail",
-          "account_chip": "AG",
-          "deleted": null,
-          "thread_count": 2,
-          "indent": 0,
-          "expanded": false,
-          "unread_count": 0,
-          "unread_label": null
-        },
-        {
           "id": 32,
           "sender": "Priya Shah",
           "subject": "Photos from the offsite",
@@ -4068,6 +4146,32 @@
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
           "folder_label": "Inbox",
           "folder_kind": "inbox",
           "account_label": "Alice Gmail",
@@ -4233,6 +4337,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -4812,7 +4942,7 @@
   },
   "move_picker": {
     "snapshot": {
-      "seq": 34,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -5084,13 +5214,13 @@
         "view": {
           "kind": "everything"
         },
-        "version": 4,
-        "total": 31,
-        "conversations": true,
+        "version": 3,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
-            "id": 8,
+            "id": 35,
             "index": 1
           },
           "placeholder": null
@@ -5166,12 +5296,12 @@
         ]
       },
       "reader": {
-        "id": 8,
-        "subject": "Team lunch on Friday?",
+        "id": 35,
+        "subject": "Re: Team lunch on Friday?",
         "from": [
           {
-            "display": "Notifications",
-            "email": "noreply@service.dev"
+            "display": "Sam Rivera",
+            "email": "sam@client.org"
           }
         ],
         "to": [
@@ -5182,12 +5312,12 @@
         ],
         "cc": [],
         "date": {
-          "utc_ms": 1773068400000,
-          "kind": "weekday"
+          "utc_ms": 1773140400000,
+          "kind": "time_today"
         },
         "seen": true,
-        "flagged": true,
-        "doc_url": "alcedo-mail://localhost/msg/8?k=0d64daff8f6739a968b4cada5a02f2d5",
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/35?k=ce8b3a5952f498ae85412c212e41475d",
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
@@ -5237,7 +5367,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -5697,8 +5827,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 4,
-      "total": 31,
+      "version": 3,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -5728,17 +5858,17 @@
           "unread_label": null
         },
         {
-          "id": 8,
-          "sender": "Notifications, Priya Shah, Sam Rivera",
-          "subject": "Team lunch on Friday?",
-          "preview": "Top stories from your subscriptions this week.",
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
           "date": {
             "utc_ms": 1773140400000,
             "kind": "time_today"
           },
           "size_label": "—",
           "seen": true,
-          "flagged": true,
+          "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true,
@@ -5747,9 +5877,9 @@
           "account_label": "Alice Gmail",
           "account_chip": "AG",
           "deleted": null,
-          "thread_count": 3,
+          "thread_count": 1,
           "indent": 0,
-          "expanded": false,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },
@@ -5777,6 +5907,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -5933,6 +6089,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -6512,7 +6694,7 @@
   },
   "row_menu": {
     "snapshot": {
-      "seq": 40,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -6784,9 +6966,9 @@
         "view": {
           "kind": "everything"
         },
-        "version": 5,
-        "total": 31,
-        "conversations": true,
+        "version": 4,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
@@ -6937,7 +7119,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -7409,8 +7591,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 5,
-      "total": 31,
+      "version": 4,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -7440,17 +7622,17 @@
           "unread_label": null
         },
         {
-          "id": 8,
-          "sender": "Notifications, Priya Shah, Sam Rivera",
-          "subject": "Team lunch on Friday?",
-          "preview": "Top stories from your subscriptions this week.",
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
           "date": {
             "utc_ms": 1773140400000,
             "kind": "time_today"
           },
           "size_label": "—",
           "seen": true,
-          "flagged": true,
+          "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": false,
@@ -7459,9 +7641,9 @@
           "account_label": "Alice Gmail",
           "account_chip": "AG",
           "deleted": null,
-          "thread_count": 3,
+          "thread_count": 1,
           "indent": 0,
-          "expanded": false,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },
@@ -7480,6 +7662,32 @@
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
           "folder_label": "Inbox",
           "folder_kind": "inbox",
           "account_label": "Alice Gmail",
@@ -7645,6 +7853,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -8224,7 +8458,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 40,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -8496,9 +8730,9 @@
         "view": {
           "kind": "everything"
         },
-        "version": 5,
-        "total": 31,
-        "conversations": true,
+        "version": 4,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
@@ -8649,7 +8883,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -9065,8 +9299,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 5,
-      "total": 31,
+      "version": 4,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -9096,17 +9330,17 @@
           "unread_label": null
         },
         {
-          "id": 8,
-          "sender": "Notifications, Priya Shah, Sam Rivera",
-          "subject": "Team lunch on Friday?",
-          "preview": "Top stories from your subscriptions this week.",
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
           "date": {
             "utc_ms": 1773140400000,
             "kind": "time_today"
           },
           "size_label": "—",
           "seen": true,
-          "flagged": true,
+          "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": false,
@@ -9115,9 +9349,9 @@
           "account_label": "Alice Gmail",
           "account_chip": "AG",
           "deleted": null,
-          "thread_count": 3,
+          "thread_count": 1,
           "indent": 0,
-          "expanded": false,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },
@@ -9136,6 +9370,32 @@
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
           "folder_label": "Inbox",
           "folder_kind": "inbox",
           "account_label": "Alice Gmail",
@@ -9301,6 +9561,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -9880,7 +10166,7 @@
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 34,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -10152,13 +10438,13 @@
         "view": {
           "kind": "everything"
         },
-        "version": 4,
-        "total": 31,
-        "conversations": true,
+        "version": 3,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
-            "id": 8,
+            "id": 35,
             "index": 1
           },
           "placeholder": null
@@ -10234,12 +10520,12 @@
         ]
       },
       "reader": {
-        "id": 8,
-        "subject": "Team lunch on Friday?",
+        "id": 35,
+        "subject": "Re: Team lunch on Friday?",
         "from": [
           {
-            "display": "Notifications",
-            "email": "noreply@service.dev"
+            "display": "Sam Rivera",
+            "email": "sam@client.org"
           }
         ],
         "to": [
@@ -10250,12 +10536,12 @@
         ],
         "cc": [],
         "date": {
-          "utc_ms": 1773068400000,
-          "kind": "weekday"
+          "utc_ms": 1773140400000,
+          "kind": "time_today"
         },
         "seen": true,
-        "flagged": true,
-        "doc_url": "alcedo-mail://localhost/msg/8?k=0d64daff8f6739a968b4cada5a02f2d5",
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/35?k=ce8b3a5952f498ae85412c212e41475d",
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
@@ -10305,7 +10591,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -10768,8 +11054,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 4,
-      "total": 31,
+      "version": 3,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -10799,17 +11085,17 @@
           "unread_label": null
         },
         {
-          "id": 8,
-          "sender": "Notifications, Priya Shah, Sam Rivera",
-          "subject": "Team lunch on Friday?",
-          "preview": "Top stories from your subscriptions this week.",
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
           "date": {
             "utc_ms": 1773140400000,
             "kind": "time_today"
           },
           "size_label": "—",
           "seen": true,
-          "flagged": true,
+          "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true,
@@ -10818,9 +11104,9 @@
           "account_label": "Alice Gmail",
           "account_chip": "AG",
           "deleted": null,
-          "thread_count": 3,
+          "thread_count": 1,
           "indent": 0,
-          "expanded": false,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },
@@ -10848,6 +11134,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -11004,6 +11316,32 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {
@@ -11583,7 +11921,7 @@
   },
   "column_menu": {
     "snapshot": {
-      "seq": 34,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -11855,13 +12193,13 @@
         "view": {
           "kind": "everything"
         },
-        "version": 4,
-        "total": 31,
-        "conversations": true,
+        "version": 3,
+        "total": 33,
+        "conversations": false,
         "selection": {
           "count": 1,
           "focus": {
-            "id": 8,
+            "id": 35,
             "index": 1
           },
           "placeholder": null
@@ -11937,12 +12275,12 @@
         ]
       },
       "reader": {
-        "id": 8,
-        "subject": "Team lunch on Friday?",
+        "id": 35,
+        "subject": "Re: Team lunch on Friday?",
         "from": [
           {
-            "display": "Notifications",
-            "email": "noreply@service.dev"
+            "display": "Sam Rivera",
+            "email": "sam@client.org"
           }
         ],
         "to": [
@@ -11953,12 +12291,12 @@
         ],
         "cc": [],
         "date": {
-          "utc_ms": 1773068400000,
-          "kind": "weekday"
+          "utc_ms": 1773140400000,
+          "kind": "time_today"
         },
         "seen": true,
-        "flagged": true,
-        "doc_url": "alcedo-mail://localhost/msg/8?k=0d64daff8f6739a968b4cada5a02f2d5",
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/35?k=ce8b3a5952f498ae85412c212e41475d",
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
@@ -12008,7 +12346,7 @@
         "column_widths": [],
         "sort_column": "date",
         "sort_order": "descending",
-        "message_list_mode": "conversation"
+        "message_list_mode": "flat"
       },
       "toasts": [],
       "confirm": null,
@@ -12442,8 +12780,8 @@
       "view": {
         "kind": "everything"
       },
-      "version": 4,
-      "total": 31,
+      "version": 3,
+      "total": 33,
       "start": 0,
       "rows": [
         {
@@ -12473,6 +12811,1667 @@
           "unread_label": null
         },
         {
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
+          "date": {
+            "utc_ms": 1773140400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 32,
+          "sender": "Priya Shah",
+          "subject": "Photos from the offsite",
+          "preview": "Here is the photo from the offsite.",
+          "date": {
+            "utc_ms": 1773138600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 33,
+          "sender": "Sam Rivera",
+          "subject": "Contract and brief attached",
+          "preview": "Please review both files and send me your notes.",
+          "date": {
+            "utc_ms": 1773135000000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 3,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773122400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 4,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773111600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 5,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773100800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 6,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773090000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 7,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773079200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 9,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773057600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 10,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773046800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 11,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773032400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 12,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773021600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 13,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773010800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 14,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773000000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 15,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772989200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 16,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772978400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 17,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772967600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 18,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772956800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 19,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772946000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 20,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772935200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 21,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772920800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 22,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772910000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 23,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772899200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 24,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772888400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 25,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772877600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 26,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772866800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 27,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772856000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 28,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772845200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 29,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772834400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 30,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772823600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        }
+      ]
+    }
+  },
+  "conversations": {
+    "snapshot": {
+      "seq": 37,
+      "accounts": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "label": "Alice Gmail",
+          "email": "alice@gmail.com",
+          "accent": "#3584e4",
+          "avatar_text": "AG"
+        },
+        {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "label": "Bob Outlook",
+          "email": "bob@outlook.com",
+          "accent": "#8661c5",
+          "avatar_text": "BO"
+        },
+        {
+          "id": "33333333-3333-3333-3333-333333333333",
+          "label": "Carol Yahoo",
+          "email": "carol@yahoo.com",
+          "accent": "#720e9e",
+          "avatar_text": "CY"
+        }
+      ],
+      "folder_trees": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 1,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 5,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 200,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 400,
+              "path": "Projects",
+              "name": "Projects",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 402,
+              "path": "Projects/Home",
+              "name": "Home",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 401,
+              "path": "Projects/Work",
+              "name": "Work",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 300,
+              "path": "[Gmail]",
+              "name": "[Gmail]",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": false
+            },
+            {
+              "id": 100,
+              "path": "[Gmail]/Sent Mail",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 1,
+              "unread": 1,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 500,
+              "path": "[Gmail]/Spam",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 2,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 101,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 501,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 201,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 3,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 102,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 600,
+              "path": "Archive",
+              "name": "Archive",
+              "kind": "archive",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 502,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 202,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        }
+      ],
+      "unread": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "inbox": 5,
+          "total": 6
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "inbox": 3,
+          "total": 3
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "inbox": 3,
+          "total": 3
+        }
+      ],
+      "view": {
+        "kind": "everything"
+      },
+      "list": {
+        "view": {
+          "kind": "everything"
+        },
+        "version": 5,
+        "total": 33,
+        "conversations": true,
+        "selection": {
+          "count": 1,
+          "focus": {
+            "id": 31,
+            "index": 0
+          },
+          "placeholder": null
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          }
+        ]
+      },
+      "reader": {
+        "id": 31,
+        "subject": "Spring sale: 40% off everything",
+        "from": [
+          {
+            "display": "Northwind Deals",
+            "email": "deals@newsletter.invalid"
+          }
+        ],
+        "to": [
+          {
+            "display": "Alice Gmail",
+            "email": "alice@gmail.com"
+          }
+        ],
+        "cc": [],
+        "date": {
+          "utc_ms": 1773142200000,
+          "kind": "time_today"
+        },
+        "seen": true,
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/31?k=9db85ae3fa4920adf695c044c7f8c8eb",
+        "has_blocked_remote_images": true,
+        "attachments": [],
+        "attachments_pending": false,
+        "unsubscribe_available": false
+      },
+      "status": {
+        "folder_text": "Everything",
+        "stats_text": "33 messages · 11 unread · 4 starred",
+        "selection_text": "1 of 33",
+        "sync_text": "Ready",
+        "sync_busy": false,
+        "last_sync_utc_ms": null
+      },
+      "auth_required": [],
+      "settings": {
+        "reading_pane": "bottom",
+        "folder_pane_accounts": "stacked",
+        "show_message_preview": true,
+        "list_density": "comfortable",
+        "collapsed_folders": [],
+        "collapsed_accounts": [],
+        "account_order": [],
+        "folder_pane_width": 240,
+        "window_width": 1600,
+        "window_height": 900,
+        "load_remote_images": false,
+        "last_folder": null,
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending",
+        "message_list_mode": "conversation"
+      },
+      "toasts": [],
+      "confirm": null,
+      "picker": null,
+      "menu": null,
+      "folder_editor": null,
+      "actions": [
+        {
+          "id": "win.mail-next-message",
+          "label": "Next Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-previous-message",
+          "label": "Previous Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-next",
+          "label": "Extend Selection Down",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-previous",
+          "label": "Extend Selection Up",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-select-all",
+          "label": "Select All",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "a",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-collapse-selection",
+          "label": "Clear Selection",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "Escape",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-star",
+          "label": "Star",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "s",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-read",
+          "label": "Mark as Read",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "i",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-unread",
+          "label": "Mark as Unread",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "u",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete",
+          "label": "Delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "#",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            },
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete-permanently",
+          "label": "Delete Permanently…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-archive",
+          "label": "Archive",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "e",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-spam",
+          "label": "Mark as Spam",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-mark-not-spam",
+          "label": "Mark as Not Spam",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-choose-move-folder",
+          "label": "Move to Folder…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "v",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-choose-copy-folder",
+          "label": "Copy to Folder…",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-unstar",
+          "label": "Unstar",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-reply",
+          "label": "Reply",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-reply-all",
+          "label": "Reply All",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-forward",
+          "label": "Forward",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-create-rule",
+          "label": "Create Rule…",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-undo",
+          "label": "Undo",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-new",
+          "label": "New Folder…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-rename",
+          "label": "Rename…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-delete",
+          "label": "Delete…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-sync",
+          "label": "Sync This Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-mark-read",
+          "label": "Mark All as Read",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-search",
+          "label": "Search This Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-toggle-expand",
+          "label": "Expand",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-empty",
+          "label": "Empty Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-delete-on-or-before",
+          "label": "Delete All From Date…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-account-settings",
+          "label": "Account Settings…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-toggle-account-hidden",
+          "label": "Hide Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
+        }
+      ]
+    },
+    "window": {
+      "view": {
+        "kind": "everything"
+      },
+      "version": 5,
+      "total": 33,
+      "start": 0,
+      "rows": [
+        {
+          "id": 31,
+          "sender": "Northwind Deals",
+          "subject": "Spring sale: 40% off everything",
+          "preview": "Take 40% off everything this week.",
+          "date": {
+            "utc_ms": 1773142200000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
           "id": 8,
           "sender": "Notifications, Priya Shah, Sam Rivera",
           "subject": "Team lunch on Friday?",
@@ -12486,7 +14485,7 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": true,
+          "selected": false,
           "folder_label": "Inbox",
           "folder_kind": "inbox",
           "account_label": "Alice Gmail",
@@ -12494,7 +14493,59 @@
           "deleted": null,
           "thread_count": 3,
           "indent": 0,
-          "expanded": false,
+          "expanded": true,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 1,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 35,
+          "sender": "Sam Rivera",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Count me in. I can book a table for noon.",
+          "date": {
+            "utc_ms": 1773140400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 1,
+          "expanded": null,
           "unread_count": 0,
           "unread_label": null
         },

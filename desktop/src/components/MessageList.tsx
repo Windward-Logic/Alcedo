@@ -17,7 +17,7 @@ import { CELLS, type CellProps } from './ListCells';
 import { ListHeader, type HeaderActions } from './ListHeader';
 
 /** What a row can ask for; the keyboard goes through the action table. */
-export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged'> {
+export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged' | 'onToggleThread'> {
   onSelect(id: number, mode: SelectMode): void;
   /** A right-click on a row. */
   onOpenMenu(id: number, at: Point): void;
@@ -170,9 +170,15 @@ function Row({
   onSelect,
   onSetSeen,
   onSetFlagged,
+  onToggleThread,
   onOpenMenu,
 }: { row: RowDto; index: number; layout: Layout; showPreview: boolean } & RowActions) {
-  const classes = ['row', row.seen ? 'seen' : 'unread', row.selected ? 'selected' : ''].join(' ');
+  const classes = [
+    'row',
+    row.seen ? 'seen' : 'unread',
+    row.selected ? 'selected' : '',
+    row.indent > 0 ? 'thread-child' : '',
+  ].join(' ');
   return (
     <div
       className={classes}
@@ -190,7 +196,7 @@ function Row({
       {layout.hasGutter && <span className="cell gutter" />}
       {layout.columns.map((column) => {
         const Cell = CELLS[column.id];
-        return Cell && <Cell key={column.id} {...{ row, showPreview, onSetSeen, onSetFlagged }} />;
+        return Cell && <Cell key={column.id} {...{ row, showPreview, onSetSeen, onSetFlagged, onToggleThread }} />;
       })}
     </div>
   );

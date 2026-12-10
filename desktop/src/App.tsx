@@ -79,6 +79,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               onSelect={(id, mode) => send({ type: 'Select', ids: [id], mode })}
               onSetSeen={(id, seen) => send({ type: 'SetSeen', target: { kind: 'message', id }, seen })}
               onSetFlagged={(id, flagged) => send({ type: 'SetFlagged', target: { kind: 'message', id }, flagged })}
+              onToggleThread={(id) => send({ type: 'ToggleThread', id })}
               onOpenMenu={(id, at) => {
                 setMenuAt(at);
                 send({ type: 'OpenRowMenu', id });

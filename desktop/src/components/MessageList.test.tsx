@@ -15,6 +15,7 @@ function renderList(list: ListMeta, rows = standardScreen.window.rows) {
     onSelect: vi.fn(),
     onSetSeen: vi.fn(),
     onSetFlagged: vi.fn(),
+    onToggleThread: vi.fn(),
     onOpenMenu: vi.fn(),
     onSort: vi.fn(),
     onMoveColumn: vi.fn(),
@@ -28,6 +29,11 @@ function renderList(list: ListMeta, rows = standardScreen.window.rows) {
   );
   return { ...fake, ...actions };
 }
+
+/** A row below the first whose subject no other row shares, to find it by. */
+const plainRow = standardScreen.window.rows.find(
+  (row, index, rows) => index > 0 && rows.filter((other) => other.subject === row.subject).length === 1,
+)!;
 
 const rowOf = async (subject: string) => (await screen.findByText(subject)).closest<HTMLElement>('.row')!;
 
@@ -66,7 +72,7 @@ describe('MessageList', () => {
 
   it('asks to replace, toggle or extend the selection by the keys held at a click', async () => {
     const { onSelect } = renderList(standardScreen.snapshot.list);
-    const { id, subject } = standardScreen.window.rows[1]!;
+    const { id, subject } = plainRow;
     const user = userEvent.setup();
     await user.click(await rowOf(subject));
     await user.keyboard('{Control>}');
@@ -82,7 +88,7 @@ describe('MessageList', () => {
 
   it('changes only that row from its star and dot, without selecting it', async () => {
     const { onSelect, onSetFlagged, onSetSeen } = renderList(standardScreen.snapshot.list);
-    const row = standardScreen.window.rows[1]!;
+    const row = plainRow;
     const element = within(await rowOf(row.subject));
     await userEvent.click(element.getByRole('button', { name: row.flagged ? 'Unstar' : 'Star' }));
     await userEvent.click(element.getByRole('button', { name: row.seen ? 'Mark as Unread' : 'Mark as Read' }));
@@ -93,7 +99,7 @@ describe('MessageList', () => {
 
   it('asks for the menu where a row is right-clicked, in place of the webview menu', async () => {
     const { onOpenMenu, onSelect } = renderList(standardScreen.snapshot.list);
-    const { id, subject } = standardScreen.window.rows[1]!;
+    const { id, subject } = plainRow;
 
     const passedOn = fireEvent.contextMenu(await rowOf(subject), { clientX: 30, clientY: 40 });
 
@@ -104,7 +110,7 @@ describe('MessageList', () => {
 
   it('puts only the id of the dragged row into the drag', async () => {
     renderList(standardScreen.snapshot.list);
-    const { id, subject } = standardScreen.window.rows[1]!;
+    const { id, subject } = plainRow;
     const dataTransfer = fakeDataTransfer();
 
     fireEvent.dragStart(await rowOf(subject), { dataTransfer });
@@ -208,5 +214,30 @@ describe('MessageList', () => {
     expect(screen.getAllByLabelText(row.account_label).length).toBeGreaterThan(0);
     expect(screen.queryByText(row.subject)).not.toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('opens a conversation from its expander without selecting the row', async () => {
+    const { snapshot, window } = standardScreen.conversations;
+    const first = { ...window.rows.find((row) => row.expanded !== null)!, expanded: false };
+    const { onToggleThread, onSelect } = renderList({ ...snapshot.list, total: 1 }, [first]);
+    const row = await rowOf(first.subject);
+
+    await userEvent.click(within(row).getByRole('button', { name: 'Expand thread' }));
+
+    expect(onToggleThread).toHaveBeenCalledExactlyOnceWith(first.id);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('marks a reply as one and shows how many messages are unread', async () => {
+    const { snapshot, window } = standardScreen.conversations;
+    const first = window.rows.find((row) => row.expanded !== null)!;
+    const reply = { ...first, id: 9001, subject: 'Re: reply', expanded: null, indent: 1, unread_label: null };
+    const unread = { ...first, expanded: true, seen: false, unread_count: 2, unread_label: '2 unread' };
+    renderList({ ...snapshot.list, total: 2 }, [unread, reply]);
+
+    const open = await rowOf(unread.subject);
+    expect(within(open).getByRole('button', { name: 'Collapse thread' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(open).getByLabelText('2 unread')).toHaveTextContent('2');
+    expect(await rowOf(reply.subject)).toHaveClass('thread-child');
   });
 });

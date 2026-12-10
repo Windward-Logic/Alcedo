@@ -365,6 +365,9 @@ struct ScreenFixture {
     folder_editor: ScreenState,
     /// The list header's menu open, as GNOME's `40-column-picker`.
     column_menu: ScreenState,
+    /// Grouped into conversations, one of them open, as GNOME's
+    /// `35-conversations`.
+    conversations: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -428,6 +431,7 @@ async fn export_screen_fixture_when_asked() {
     })
     .await;
     let (column_menu, column_menu_document) = screen_on_row(1, |_| Intent::OpenColumnMenu).await;
+    let (conversations, conversations_document) = screen_with_a_conversation_open().await;
     let fixture = ScreenFixture {
         snapshot,
         window,
@@ -439,6 +443,7 @@ async fn export_screen_fixture_when_asked() {
             folder_menu_document,
             editor_document,
             column_menu_document,
+            conversations_document,
         ]
         .into(),
         multi_select,
@@ -448,6 +453,7 @@ async fn export_screen_fixture_when_asked() {
         folder_menu,
         folder_editor,
         column_menu,
+        conversations,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -511,6 +517,38 @@ async fn screen_on_row(
     let doc_url = app.wait_for_document(id, None).await.doc_url.unwrap();
     app.bridge.intent(intent(id)).await.unwrap();
     let screen = screen_now(&app).await;
+    let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    (screen, (doc_url, html))
+}
+
+/// The list grouped into conversations with the demo one opened, and the
+/// document of the mail in the reader.
+async fn screen_with_a_conversation_open() -> (ScreenState, (String, String)) {
+    let mut app = start_with(
+        MockFixture::standard(base()),
+        crate::settings_store::mock_defaults(),
+    );
+    app.wait_for(|kind| match kind {
+        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
+        _ => None,
+    })
+    .await;
+    let group = Intent::SetConversationMode { enabled: true };
+    app.bridge.intent(group).await.unwrap();
+    let grouped = screen_now(&app).await;
+    let conversation = grouped
+        .window
+        .rows
+        .iter()
+        .find(|row| row.expanded.is_some())
+        .expect("the demo conversation");
+    let open = Intent::ToggleThread {
+        id: conversation.id,
+    };
+    app.bridge.intent(open).await.unwrap();
+    let screen = screen_now(&app).await;
+    let reader = screen.snapshot.reader.clone().expect("a message is open");
+    let doc_url = reader.doc_url.expect("its document");
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
     (screen, (doc_url, html))
 }

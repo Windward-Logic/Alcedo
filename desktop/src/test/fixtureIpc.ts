@@ -20,6 +20,7 @@ export function fixtureIpc(): Ipc {
     'folder-menu': standardScreen.folder_menu,
     'folder-editor': standardScreen.folder_editor,
     columns: standardScreen.column_menu,
+    conversations: standardScreen.conversations,
   };
   const shot = new URLSearchParams(location.search).get('shot');
   const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;

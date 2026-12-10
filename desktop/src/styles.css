@@ -510,6 +510,17 @@ button:disabled {
   cursor: default;
 }
 
+/* A reply under its conversation's first row, indented as in GNOME. */
+.row.thread-child {
+  background: var(--header-bg);
+  border-left-color: var(--border);
+}
+
+.row.thread-child .cell.col-from,
+.row.thread-child .cell.col-subject {
+  padding-left: 22px;
+}
+
 .row.selected {
   background: var(--selected-row);
   border-left-color: var(--accent);
@@ -582,8 +593,33 @@ button:disabled {
 
 .cell.col-subject {
   display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.subject-text {
+  display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+}
+
+/* The expander sits beside the first line; a reply keeps its space empty. */
+.thread-slot {
+  display: flex;
+  flex: none;
+  width: 16px;
+  height: 18px;
+}
+
+.cell.col-unread .cell-button {
+  align-content: center;
+  gap: 2px;
+}
+
+.unread-count {
+  font-size: 11px;
+  line-height: 1;
 }
 
 .subject-line,

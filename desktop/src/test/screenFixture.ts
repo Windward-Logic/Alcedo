@@ -23,6 +23,8 @@ export interface ScreenFixture {
   folder_editor: { snapshot: Snapshot; window: ListWindow };
   /** The list header's menu open. */
   column_menu: { snapshot: Snapshot; window: ListWindow };
+  /** Grouped into conversations, one of them open. */
+  conversations: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;
