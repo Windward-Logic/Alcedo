@@ -142,8 +142,8 @@ msgstr ""
 #: crates/alcedo-ui/src/contacts.rs:273
 #: crates/alcedo-ui/src/contacts.rs:744
 #: crates/alcedo-ui/src/contacts.rs:1185
-#: crates/alcedo-ui/src/mail/folder_ops.rs:600
-#: crates/alcedo-ui/src/mail/folder_ops.rs:802
+#: crates/alcedo-ui/src/mail/folder_ops.rs:608
+#: crates/alcedo-ui/src/mail/folder_ops.rs:810
 #: crates/alcedo-ui/src/message_list/pane.rs:150
 #: crates/alcedo-ui/src/reader.rs:590
 #: crates/alcedo-ui/src/reader.rs:591
@@ -283,13 +283,13 @@ msgid "Trash"
 msgstr ""
 
 #: crates/alcedo-core/src/folder_ops.rs:19
-#: crates/alcedo-ui/src/mail/list_actions.rs:158
+#: crates/alcedo-ui/src/mail/list_actions.rs:161
 msgid "Junk"
 msgstr ""
 
 #: crates/alcedo-core/src/folder_ops.rs:20
 #: crates/alcedo-ui/src/commands.rs:310
-#: crates/alcedo-ui/src/mail/list_actions.rs:159
+#: crates/alcedo-ui/src/mail/list_actions.rs:162
 #: crates/alcedo-ui/src/message_list/pane.rs:152
 #: crates/alcedo-ui/src/reader.rs:550
 #: crates/alcedo-ui/src/reader.rs:551
@@ -696,7 +696,7 @@ msgstr ""
 #: crates/alcedo-sync/src/worker/folders.rs:144
 #: crates/alcedo-sync/src/worker/folders.rs:236
 #: crates/alcedo-sync/src/worker/moves.rs:81
-#: crates/alcedo-ui/src/mail/list_actions.rs:424
+#: crates/alcedo-ui/src/mail/list_actions.rs:440
 msgid "Folder not found"
 msgstr ""
 
@@ -749,12 +749,12 @@ msgid "Emptying {folder}…"
 msgstr ""
 
 #: crates/alcedo-sync/src/worker/folders.rs:541
-#: crates/alcedo-ui/src/mail/folder_ops.rs:182
+#: crates/alcedo-ui/src/mail/folder_ops.rs:190
 msgid "Deleting older mail…"
 msgstr ""
 
 #: crates/alcedo-sync/src/worker/folders.rs:556
-#: crates/alcedo-ui/src/mail/folder_ops.rs:379
+#: crates/alcedo-ui/src/mail/folder_ops.rs:387
 msgid "No messages on or before {date}."
 msgstr ""
 
@@ -793,7 +793,7 @@ msgid "No {folder} folder on this account"
 msgstr ""
 
 #: crates/alcedo-sync/src/worker/moves.rs:86
-#: crates/alcedo-ui/src/mail/list_actions.rs:429
+#: crates/alcedo-ui/src/mail/list_actions.rs:445
 msgid "Folder cannot hold messages"
 msgstr ""
 
@@ -920,14 +920,14 @@ msgstr ""
 #: crates/alcedo-ui/src/contacts.rs:769
 #: crates/alcedo-ui/src/contacts.rs:1184
 #: crates/alcedo-ui/src/folder_editor.rs:496
-#: crates/alcedo-ui/src/folder_picker.rs:288
+#: crates/alcedo-ui/src/folder_picker.rs:290
 #: crates/alcedo-ui/src/keyboard_prefs.rs:120
 #: crates/alcedo-ui/src/keyboard_prefs.rs:159
 #: crates/alcedo-ui/src/mail/compose.rs:359
-#: crates/alcedo-ui/src/mail/delete.rs:446
+#: crates/alcedo-ui/src/mail/delete.rs:412
 #: crates/alcedo-ui/src/mail/folder_ops.rs:52
-#: crates/alcedo-ui/src/mail/folder_ops.rs:599
-#: crates/alcedo-ui/src/mail/folder_ops.rs:801
+#: crates/alcedo-ui/src/mail/folder_ops.rs:607
+#: crates/alcedo-ui/src/mail/folder_ops.rs:809
 #: crates/alcedo-ui/src/mail/reader.rs:638
 #: crates/alcedo-ui/src/reader.rs:2283
 #: crates/alcedo-ui/src/recipient_picker.rs:241
@@ -957,7 +957,7 @@ msgstr ""
 #: crates/alcedo-ui/src/composer.rs:899
 #: crates/alcedo-ui/src/composer.rs:902
 #: crates/alcedo-ui/src/mail/accounts.rs:470
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:167
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:190
 #: crates/alcedo-ui/src/message_list/cells.rs:815
 #: crates/alcedo-ui/src/message_list/column_picker.rs:11
 #: crates/alcedo-ui/src/rule_editor.rs:233
@@ -1570,10 +1570,10 @@ msgid "Email copied"
 msgstr ""
 
 #: crates/alcedo-ui/src/app.rs:206
-#: crates/alcedo-ui/src/app.rs:363
-#: crates/alcedo-ui/src/app.rs:364
-#: crates/alcedo-ui/src/app.rs:541
-#: crates/alcedo-ui/src/app.rs:542
+#: crates/alcedo-ui/src/app.rs:365
+#: crates/alcedo-ui/src/app.rs:366
+#: crates/alcedo-ui/src/app.rs:544
+#: crates/alcedo-ui/src/app.rs:545
 #: crates/alcedo-ui/src/commands.rs:34
 #: crates/alcedo-ui/src/composer.rs:674
 #: crates/alcedo-ui/src/composer.rs:1926
@@ -2654,20 +2654,20 @@ msgstr ""
 msgid "Run"
 msgstr ""
 
-#: crates/alcedo-ui/src/folder_picker.rs:269
+#: crates/alcedo-ui/src/folder_picker.rs:271
 msgid "Filter folders"
 msgstr ""
 
-#: crates/alcedo-ui/src/folder_picker.rs:278
-#: crates/alcedo-ui/src/folder_picker.rs:353
+#: crates/alcedo-ui/src/folder_picker.rs:280
+#: crates/alcedo-ui/src/folder_picker.rs:355
 msgid "No folders"
 msgstr ""
 
-#: crates/alcedo-ui/src/folder_picker.rs:356
+#: crates/alcedo-ui/src/folder_picker.rs:358
 msgid "No matching folders"
 msgstr ""
 
-#: crates/alcedo-ui/src/folder_picker.rs:357
+#: crates/alcedo-ui/src/folder_picker.rs:359
 msgid "Try a different folder name."
 msgstr ""
 
@@ -2720,9 +2720,9 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/accounts.rs:179
 #: crates/alcedo-ui/src/mail/accounts.rs:182
 #: crates/alcedo-ui/src/mail/accounts.rs:187
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:143
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:151
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:166
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:169
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:174
 msgid "Account removed"
 msgstr ""
 
@@ -2736,8 +2736,8 @@ msgstr ""
 
 #: crates/alcedo-ui/src/mail/accounts.rs:72
 #: crates/alcedo-ui/src/mail/accounts.rs:76
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:119
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:123
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
 msgid "Account saved"
 msgstr ""
 
@@ -2768,125 +2768,125 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:552
-#: crates/alcedo-ui/src/mail/delete.rs:557
+#: crates/alcedo-ui/src/mail/delete.rs:520
+#: crates/alcedo-ui/src/mail/delete.rs:525
 #: crates/alcedo-ui/src/mail/notify.rs:39
 #: crates/alcedo-ui/src/verification_code.rs:103
 msgid "Code copied"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:674
+#: crates/alcedo-ui/src/mail/delete.rs:710
 msgid "Delete this message permanently?"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:675
+#: crates/alcedo-ui/src/mail/delete.rs:711
 msgid "This cannot be undone. The message is erased from the mail server."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:679
+#: crates/alcedo-ui/src/mail/delete.rs:715
 msgid "Delete {n} message permanently?"
 msgid_plural "Delete {n} messages permanently?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:684
+#: crates/alcedo-ui/src/mail/delete.rs:720
 msgid "This cannot be undone. These messages are erased from the mail server."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:687
+#: crates/alcedo-ui/src/mail/delete.rs:723
 msgid "Delete Permanently"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:697
-#: crates/alcedo-ui/src/mail/delete.rs:722
+#: crates/alcedo-ui/src/mail/delete.rs:733
+#: crates/alcedo-ui/src/mail/delete.rs:758
 msgid "Deleting permanently…"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:699
-#: crates/alcedo-ui/src/mail/delete.rs:724
+#: crates/alcedo-ui/src/mail/delete.rs:735
+#: crates/alcedo-ui/src/mail/delete.rs:760
 msgid "Deleting {n} message permanently…"
 msgid_plural "Deleting {n} messages permanently…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:707
-#: crates/alcedo-ui/src/mail/delete.rs:711
+#: crates/alcedo-ui/src/mail/delete.rs:743
+#: crates/alcedo-ui/src/mail/delete.rs:747
 msgid "Moving to Trash…"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:713
+#: crates/alcedo-ui/src/mail/delete.rs:749
 msgid "Moving {n} message to Trash…"
 msgid_plural "Moving {n} messages to Trash…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:731
+#: crates/alcedo-ui/src/mail/delete.rs:767
 msgid "Deleting {n} message…"
 msgid_plural "Deleting {n} messages…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:744
+#: crates/alcedo-ui/src/mail/delete.rs:780
 msgid "Code copied. Moved to Trash."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:747
+#: crates/alcedo-ui/src/mail/delete.rs:783
 msgid "Moved to Trash."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:749
-#: crates/alcedo-ui/src/mail/folder_ops.rs:381
+#: crates/alcedo-ui/src/mail/delete.rs:785
+#: crates/alcedo-ui/src/mail/folder_ops.rs:389
 msgid "Moved {n} message to Trash."
 msgid_plural "Moved {n} messages to Trash."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:757
+#: crates/alcedo-ui/src/mail/delete.rs:793
 msgid "Permanently deleted."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:759
-#: crates/alcedo-ui/src/mail/folder_ops.rs:387
+#: crates/alcedo-ui/src/mail/delete.rs:795
+#: crates/alcedo-ui/src/mail/folder_ops.rs:395
 msgid "Permanently deleted {n} message."
 msgid_plural "Permanently deleted {n} messages."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:766
+#: crates/alcedo-ui/src/mail/delete.rs:802
 msgid "Deleted {n} message."
 msgid_plural "Deleted {n} messages."
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:778
+#: crates/alcedo-ui/src/mail/delete.rs:814
 msgid "Couldn't permanently delete — connection lost"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:780
+#: crates/alcedo-ui/src/mail/delete.rs:816
 msgid "Couldn't permanently delete."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:785
+#: crates/alcedo-ui/src/mail/delete.rs:821
 msgid "Code copied. Couldn't move to Trash — connection lost"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:787
+#: crates/alcedo-ui/src/mail/delete.rs:823
 msgid "Code copied. Couldn't move to Trash."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:792
+#: crates/alcedo-ui/src/mail/delete.rs:828
 msgid "Couldn't move to Trash — connection lost"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:794
+#: crates/alcedo-ui/src/mail/delete.rs:830
 msgid "Couldn't move to Trash."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:798
+#: crates/alcedo-ui/src/mail/delete.rs:834
 msgid "Couldn't delete message — connection lost"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/delete.rs:800
+#: crates/alcedo-ui/src/mail/delete.rs:836
 msgid "Couldn't delete message."
 msgstr ""
 
@@ -2916,7 +2916,11 @@ msgstr[1] ""
 msgid "Alcedo saved drafts from your last session."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:174
+#: crates/alcedo-ui/src/mail/folder_ops.rs:176
+msgid "Older mail is still being deleted. Try again when it finishes."
+msgstr ""
+
+#: crates/alcedo-ui/src/mail/folder_ops.rs:182
 msgid "Deleting messages on or before {date}…"
 msgstr ""
 
@@ -2941,38 +2945,38 @@ msgstr ""
 msgid "All messages in {folder} will be permanently deleted."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:589
+#: crates/alcedo-ui/src/mail/folder_ops.rs:597
 msgid "This folder and its subfolders, including all messages, will be permanently deleted from the server."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:593
+#: crates/alcedo-ui/src/mail/folder_ops.rs:601
 msgid "All messages in this folder will be permanently deleted from the server."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:596
+#: crates/alcedo-ui/src/mail/folder_ops.rs:604
 msgid "Delete “{folder}”?"
 msgstr ""
 
 #. TRANSLATORS: strftime pattern for a date like "Monday 7 September 2026".
-#: crates/alcedo-ui/src/mail/folder_ops.rs:754
+#: crates/alcedo-ui/src/mail/folder_ops.rs:762
 msgctxt "strftime pattern: weekday, day, month, year"
 msgid "%A %-d %B %Y"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:777
+#: crates/alcedo-ui/src/mail/folder_ops.rs:785
 msgid "Delete through date"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:786
-#: crates/alcedo-ui/src/mail/folder_ops.rs:793
+#: crates/alcedo-ui/src/mail/folder_ops.rs:794
+#: crates/alcedo-ui/src/mail/folder_ops.rs:801
 msgid "Messages on or before the selected date will be permanently deleted."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:788
+#: crates/alcedo-ui/src/mail/folder_ops.rs:796
 msgid "Messages on or before the selected date will be moved to {trash}, the same as deleting them in the list."
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/folder_ops.rs:797
+#: crates/alcedo-ui/src/mail/folder_ops.rs:805
 msgid "Delete messages through this date?"
 msgstr ""
 
@@ -3009,15 +3013,15 @@ msgid "Show Folders"
 msgstr ""
 
 #. TRANSLATORS: {name} is a folder name, "Junk" or "Archive".
-#: crates/alcedo-ui/src/mail/list_actions.rs:179
+#: crates/alcedo-ui/src/mail/list_actions.rs:182
 msgid "No {name} folder on this account"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/list_actions.rs:452
+#: crates/alcedo-ui/src/mail/list_actions.rs:468
 msgid "Cannot copy messages to another account"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/list_actions.rs:454
+#: crates/alcedo-ui/src/mail/list_actions.rs:470
 msgid "Cannot move messages from another account"
 msgstr ""
 
@@ -3107,15 +3111,15 @@ msgstr ""
 msgid "Send Anyway"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:169
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:192
 msgid "{email} is offline until the keyring is unlocked"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:174
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:197
 msgid "{email} is offline — reconnect required"
 msgstr ""
 
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:309
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:339
 msgid "Public key copied ({fingerprint})"
 msgstr ""
 
@@ -4678,23 +4682,23 @@ msgstr ""
 msgid "Verification code"
 msgstr ""
 
-#: crates/alcedo/src/lib.rs:166
+#: crates/alcedo/src/lib.rs:203
 msgid "Alcedo is already running"
 msgstr ""
 
-#: crates/alcedo/src/lib.rs:167
+#: crates/alcedo/src/lib.rs:204
 msgid "Another Alcedo window or app is already using this mail database. Close it first, then start Alcedo again."
 msgstr ""
 
-#: crates/alcedo/src/lib.rs:175
+#: crates/alcedo/src/lib.rs:212
 msgid "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance."
 msgstr ""
 
-#: crates/alcedo/src/lib.rs:179
+#: crates/alcedo/src/lib.rs:216
 msgid "Could not open mail database"
 msgstr ""
 
-#: crates/alcedo/src/lib.rs:198
+#: crates/alcedo/src/lib.rs:232
 #: crates/alcedo-ui/src/commands.rs:562
 #: crates/alcedo-ui/src/menu.rs:451
 #: crates/alcedo-ui/src/tray.rs:113
