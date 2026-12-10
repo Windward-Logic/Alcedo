@@ -38,7 +38,8 @@ impl MockFixture {
     /// inline image, two attachments). Folder counts are recomputed from the
     /// messages, so they always match what the engine serves.
     pub fn standard(base: DateTime<Utc>) -> Self {
-        let data = MockData::new_at(base);
+        let mut data = MockData::new_at(base);
+        data.add_conversation_replies();
         let mut bodies: HashMap<MessageId, MockBody> = data
             .bodies
             .into_iter()
