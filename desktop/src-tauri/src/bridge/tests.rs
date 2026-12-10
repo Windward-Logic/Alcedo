@@ -85,6 +85,7 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
         EngineLink {
             events: event_rx,
             commands: cmd_tx,
+            has_accounts: true,
         },
         BridgeConfig {
             frame_ancestors: "tauri://localhost".into(),

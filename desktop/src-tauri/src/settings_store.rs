@@ -5,7 +5,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use alcedo_app::contract::{FolderPaneAccounts, ReadingPane, SettingsDto};
+use alcedo_app::contract::{FolderPaneAccounts, ReadingPane, SettingsDto, first_run_list_mode};
 
 /// Folder name under the config directory.
 const CONFIG_FOLDER: &str = "alcedo-desktop";
@@ -67,6 +67,40 @@ pub fn load(path: Option<&Path>, defaults: SettingsDto) -> SettingsDto {
     }
 }
 
+/// The file's key for the list mode; a file written before conversations
+/// existed (2.6) has none.
+const LIST_MODE_KEY: &str = "message_list_mode";
+
+/// On a first run, or with a file from before conversations, choose the list
+/// mode once as GNOME does ([`first_run_list_mode`]) and save it, so it does
+/// not change when accounts are added later. A mode already in the file is
+/// kept. Returns true when it chose one.
+pub fn settle_list_mode(
+    path: Option<&Path>,
+    settings: &mut SettingsDto,
+    has_accounts: bool,
+) -> bool {
+    if path.is_some_and(has_saved_list_mode) {
+        return false;
+    }
+    settings.message_list_mode = first_run_list_mode(has_accounts).as_str().to_string();
+    if let Some(path) = path
+        && let Err(err) = save(path, settings)
+    {
+        tracing::warn!(%err, "could not save the chosen list mode");
+    }
+    true
+}
+
+/// Whether the file at `path` holds a list mode. A missing or unreadable file
+/// holds none.
+fn has_saved_list_mode(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .is_some_and(|value| value.get(LIST_MODE_KEY).is_some())
+}
+
 /// Write `settings` to `path`, through a temporary file so a crash mid-write
 /// never leaves half a file.
 pub fn save(path: &Path, settings: &SettingsDto) -> io::Result<()> {
@@ -85,6 +119,46 @@ mod tests {
     use alcedo_core::{AccountId, FolderId};
 
     use super::*;
+
+    /// A settings file as builds before conversations wrote it.
+    const OLD_FILE: &str = r#"{"show_message_preview": false, "window_width": 1400}"#;
+
+    #[test]
+    fn old_settings_file_with_accounts_opens_a_flat_list_and_saves_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, OLD_FILE).unwrap();
+        let mut settings = load(Some(&path), SettingsDto::default());
+
+        let chose = settle_list_mode(Some(&path), &mut settings, true);
+
+        assert!(chose);
+        assert_eq!(settings.message_list_mode, "flat");
+        assert_eq!(load(Some(&path), SettingsDto::default()), settings);
+    }
+
+    #[test]
+    fn first_run_without_accounts_groups_conversations() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let mut settings = load(Some(&path), SettingsDto::default());
+
+        assert!(settle_list_mode(Some(&path), &mut settings, false));
+
+        assert_eq!(settings.message_list_mode, "conversation");
+    }
+
+    #[test]
+    fn a_saved_list_mode_is_kept_whatever_the_accounts() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, r#"{"message_list_mode": "conversation"}"#).unwrap();
+        let mut settings = load(Some(&path), SettingsDto::default());
+
+        assert!(!settle_list_mode(Some(&path), &mut settings, true));
+
+        assert_eq!(settings.message_list_mode, "conversation");
+    }
 
     #[test]
     fn missing_file_gives_the_defaults() {

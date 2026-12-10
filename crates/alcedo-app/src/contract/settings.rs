@@ -3,7 +3,7 @@
 //! Unknown keys are ignored and missing keys take their default, so older and
 //! newer files both load.
 
-use alcedo_core::{AccountId, FolderId};
+use alcedo_core::{AccountId, FolderId, MessageListMode};
 use serde::{Deserialize, Serialize};
 
 use crate::list_density::ListDensity;
@@ -90,6 +90,17 @@ fn default_columns() -> Vec<String> {
         .collect()
 }
 
+/// The list mode for someone who has never chosen one, as GNOME decides it
+/// once (`ensure_message_list_mode_default`): people who already have
+/// accounts keep the flat list they know; a new user starts grouped.
+pub fn first_run_list_mode(has_accounts: bool) -> MessageListMode {
+    if has_accounts {
+        MessageListMode::Flat
+    } else {
+        MessageListMode::Conversation
+    }
+}
+
 impl SettingsDto {
     /// Bring sizes from a hand-edited or damaged file into a usable range.
     pub fn clamped(mut self) -> Self {
@@ -150,6 +161,12 @@ pub struct FolderPath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_run_with_accounts_lists_flat_and_without_groups() {
+        assert_eq!(first_run_list_mode(true), MessageListMode::Flat);
+        assert_eq!(first_run_list_mode(false), MessageListMode::Conversation);
+    }
 
     #[test]
     fn missing_keys_take_gsettings_defaults() {

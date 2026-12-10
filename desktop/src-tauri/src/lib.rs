@@ -201,7 +201,18 @@ fn start_app(
     } else {
         SettingsDto::default()
     };
-    let settings = settings_store::load(settings_path.as_deref(), defaults);
+    let mut settings = settings_store::load(settings_path.as_deref(), defaults);
+    if settings_store::settle_list_mode(
+        settings_path.as_deref(),
+        &mut settings,
+        engine.has_accounts,
+    ) {
+        tracing::info!(
+            mode = %settings.message_list_mode,
+            has_accounts = engine.has_accounts,
+            "first run: list mode chosen"
+        );
+    }
     let size = (settings.window_width, settings.window_height);
     let state = AppState::new(
         AppConfig {

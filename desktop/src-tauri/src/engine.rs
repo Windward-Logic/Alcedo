@@ -63,6 +63,9 @@ impl EngineChoice {
 pub struct EngineLink {
     pub events: flume::Receiver<SyncEvent>,
     pub commands: flume::Sender<UiCommand>,
+    /// Whether the store held accounts when the engine started; decides the
+    /// first run's list mode.
+    pub has_accounts: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -79,9 +82,10 @@ pub enum StartError {
 pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, StartError> {
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
-    match choice {
+    let has_accounts = match choice {
         EngineChoice::Real => {
             let store = StoreHandle::try_open_xdg().map_err(classify_store_error)?;
+            let has_accounts = store_has_accounts(&store, runtime);
             SyncRuntime::start(
                 runtime.clone(),
                 store,
@@ -90,15 +94,33 @@ pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, Star
                 cmd_tx.clone(),
                 SyncExtensions::default(),
             );
+            has_accounts
         }
         EngineChoice::Mock(kind) => {
-            MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture(kind));
+            let fixture = fixture(kind);
+            let has_accounts = !fixture.accounts.is_empty();
+            MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture);
+            has_accounts
         }
-    }
+    };
     Ok(EngineLink {
         events: event_rx,
         commands: cmd_tx,
+        has_accounts,
     })
+}
+
+/// Called before any window, from the main thread. A store that cannot list
+/// its accounts counts as having some, so an existing user is never switched
+/// to the grouped list by a read error.
+fn store_has_accounts(store: &StoreHandle, runtime: &Handle) -> bool {
+    match runtime.block_on(store.list_accounts()) {
+        Ok(accounts) => !accounts.is_empty(),
+        Err(err) => {
+            tracing::warn!(%err, "could not list accounts at start; assuming some exist");
+            true
+        }
+    }
 }
 
 fn fixture(kind: &MockKind) -> MockFixture {
