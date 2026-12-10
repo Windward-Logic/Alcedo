@@ -13,6 +13,31 @@ async function wd(method, path, body) {
 }
 
 const elementId = (element) => Object.values(element)[0];
+const ELEMENT_KEY = 'element-6066-11e4-a52e-4f735466cecf';
+const SHIFT = '\uE008';
+
+/** Input sources for a click on `element` with Shift held, tick by tick. */
+function shiftClickActions(element) {
+  const pause = { type: 'pause' };
+  return [
+    {
+      type: 'key',
+      id: 'keyboard',
+      actions: [{ type: 'keyDown', value: SHIFT }, pause, pause, pause, { type: 'keyUp', value: SHIFT }],
+    },
+    {
+      type: 'pointer',
+      id: 'mouse',
+      actions: [
+        pause,
+        { type: 'pointerMove', origin: { [ELEMENT_KEY]: element }, x: 0, y: 0 },
+        { type: 'pointerDown', button: 0 },
+        { type: 'pointerUp', button: 0 },
+        pause,
+      ],
+    },
+  ];
+}
 
 /** Start the app at `application` and return helpers bound to its session. */
 export async function openApp(application) {
@@ -25,6 +50,7 @@ export async function openApp(application) {
     run: (script) => wd('POST', at('/execute/sync'), { script, args: [] }),
     find: async (using, value) => elementId(await wd('POST', at('/element'), { using, value })),
     click: (element) => wd('POST', at(`/element/${element}/click`), {}),
+    shiftClick: (element) => wd('POST', at('/actions'), { actions: shiftClickActions(element) }),
     type: (element, text) => wd('POST', at(`/element/${element}/value`), { text }),
     url: () => wd('GET', at('/url')),
     windows: () => wd('GET', at('/window/handles')),
