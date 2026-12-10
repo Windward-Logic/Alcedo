@@ -11,9 +11,7 @@ use alcedo_app::mail_document::PreparedDocument;
 use alcedo_core::MessageId;
 use tauri::http::{Response, StatusCode, header};
 
-/// Both platform forms of the mail origin. The sandboxed frame has an opaque
-/// origin, so `'self'` would match nothing (spike finding); they are named.
-const MAIL_ORIGINS: &str = "alcedo-mail://localhost http://alcedo-mail.localhost";
+use crate::webview_policy::mail_origin;
 
 /// Length of the document key `AppState` puts in `?k=`.
 const DOCUMENT_KEY_LEN: usize = 32;
@@ -91,11 +89,16 @@ fn inline_image_response(sha: &str, store: &impl ResourceStore) -> Response<Vec<
 
 /// The policy of one mail document. `https:` images only when the document
 /// was prepared with remote images allowed; never scripts, forms or frames.
+/// The sandboxed frame has an opaque origin, so `'self'` would match nothing
+/// (spike finding): the mail origin is named, in this platform's form only.
+/// The other form would be a real web address here (`http://…localhost` on
+/// Linux is the loopback web server, not this scheme).
 pub fn mail_csp(allows_remote_images: bool, frame_ancestors: &str) -> String {
     let remote = if allows_remote_images { " https:" } else { "" };
+    let mail = mail_origin();
     format!(
-        "default-src 'none'; img-src {MAIL_ORIGINS} data:{remote}; style-src 'unsafe-inline'; \
-         font-src {MAIL_ORIGINS} data:; base-uri 'none'; form-action 'none'; \
+        "default-src 'none'; img-src {mail} data:{remote}; style-src 'unsafe-inline'; \
+         font-src {mail} data:; base-uri 'none'; form-action 'none'; \
          frame-ancestors {frame_ancestors}"
     )
 }
@@ -207,6 +210,21 @@ mod tests {
             header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
             "nosniff"
         );
+    }
+
+    #[test]
+    fn csp_names_only_this_platforms_mail_origin() {
+        let csp = mail_csp(false, ANCESTORS);
+        let other = if cfg!(windows) {
+            "alcedo-mail://localhost"
+        } else {
+            "http://alcedo-mail.localhost"
+        };
+        assert!(
+            csp.contains(&format!("img-src {} data:", mail_origin())),
+            "{csp}"
+        );
+        assert!(!csp.contains(other), "{csp}");
     }
 
     #[test]

@@ -88,9 +88,10 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
     is_mail_origin(&origin) && url.path().starts_with(MESSAGE_PATH_PREFIX)
 }
 
-/// True for either platform form of the mail origin.
+/// True for this platform's form of the mail origin only: on Linux the
+/// Windows form is a loopback web address, which must never load.
 fn is_mail_origin(origin: &str) -> bool {
-    origin == "alcedo-mail://localhost" || origin == "http://alcedo-mail.localhost"
+    origin == mail_origin()
 }
 
 /// `scheme://host[:port]`. `Url::origin` is opaque for custom schemes such as
@@ -169,14 +170,20 @@ mod tests {
         let trusted = built();
         assert!(may_load(&url("tauri://localhost/index.html"), &trusted));
         assert!(may_load(
-            &url("alcedo-mail://localhost/msg/4?k=ab"),
-            &trusted
-        ));
-        assert!(may_load(
-            &url("http://alcedo-mail.localhost/msg/4?k=ab"),
+            &url(&format!("{}/msg/4?k=ab", mail_origin())),
             &trusted
         ));
         assert!(may_load(&url("about:blank"), &trusted));
+    }
+
+    #[test]
+    fn other_platforms_mail_origin_may_not_load() {
+        let other = if cfg!(windows) {
+            "alcedo-mail://localhost/msg/4?k=ab"
+        } else {
+            "http://alcedo-mail.localhost/msg/4?k=ab"
+        };
+        assert!(!may_load(&url(other), &built()));
     }
 
     #[test]
