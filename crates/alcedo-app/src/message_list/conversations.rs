@@ -99,5 +99,37 @@ pub fn group_rows(
     }
 }
 
+/// The messages a click on a row's star changes to `star`.
+///
+/// The first row of a conversation shows a star when any of its messages is
+/// starred, so a click that unstars it unstars every starred message;
+/// otherwise the star could never be cleared from that row. Starring it stars
+/// the first message only, as the menu does for a selected row. Any other row
+/// changes its own message. `conversation` is the clicked row's conversation
+/// with each message's starred state, oldest first, when the row is its first.
+pub fn star_click_targets(
+    clicked: MessageId,
+    star: bool,
+    conversation: &[(MessageId, bool)],
+) -> Vec<MessageId> {
+    if star
+        || conversation
+            .first()
+            .is_none_or(|(first, _)| *first != clicked)
+    {
+        return vec![clicked];
+    }
+    let starred: Vec<MessageId> = conversation
+        .iter()
+        .filter(|(_, is_starred)| *is_starred)
+        .map(|(id, _)| *id)
+        .collect();
+    if starred.is_empty() {
+        vec![clicked]
+    } else {
+        starred
+    }
+}
+
 #[cfg(test)]
 mod tests;

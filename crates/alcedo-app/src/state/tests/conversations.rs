@@ -180,6 +180,63 @@ fn a_reply_marked_unread_counts_on_the_first_row() {
     assert_eq!(row.unread_label.as_deref(), Some("2 unread"));
 }
 
+/// The first row shows a star when a reply is starred; clicking it must clear
+/// it, not unstar the first message alone (which changes nothing).
+#[test]
+fn unstarring_a_conversation_row_unstars_its_starred_replies() {
+    let (mut session, [first, second, third]) = grouped();
+    expand(&mut session, first);
+    session.apply(Intent::SetFlagged {
+        target: Target::Message { id: second },
+        flagged: true,
+    });
+    expand(&mut session, first);
+    assert!(row_of(&session, first).flagged);
+    let starred: Vec<MessageId> = [first, second, third]
+        .into_iter()
+        .filter(|id| session.state.list.find(*id).unwrap().flagged)
+        .collect();
+    assert!(starred.contains(&second));
+
+    let out = session.apply(Intent::SetFlagged {
+        target: Target::Message { id: first },
+        flagged: false,
+    });
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: starred,
+            seen: None,
+            flagged: Some(false),
+        }]
+    ));
+    for id in [first, second, third] {
+        assert!(!session.state.list.find(id).unwrap().flagged);
+    }
+    assert!(!row_of(&session, first).flagged);
+}
+
+#[test]
+fn starring_a_conversation_row_stars_its_first_message_only() {
+    let (mut session, [first, second, _]) = grouped();
+
+    let out = session.apply(Intent::SetFlagged {
+        target: Target::Message { id: first },
+        flagged: true,
+    });
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlag {
+            id: first,
+            seen: None,
+            flagged: Some(true),
+        }]
+    ));
+    assert!(!session.state.list.find(second).unwrap().flagged);
+}
+
 #[test]
 fn marking_the_folder_read_marks_the_folded_replies() {
     let (mut session, [first, second, _]) = grouped();

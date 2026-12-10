@@ -7,6 +7,7 @@ use chrono::{DateTime, TimeZone};
 use super::{AppState, IntentError, Outcome, folder_menus};
 use crate::actions::ActionContext;
 use crate::contract::{PatchKind, SelectMode, Target};
+use crate::message_list::conversations::star_click_targets;
 
 /// One read or star change.
 #[derive(Clone, Copy, Debug)]
@@ -70,8 +71,10 @@ pub(super) fn select(
 }
 
 /// Mark rows read or starred, here at once and then in the engine. A single row
-/// is always sent (GNOME's `ToggleFlag`); a selection sends only the messages
-/// that differ (GNOME's `apply_flags_to_selection`).
+/// is always sent (GNOME's `ToggleFlag`), except that unstarring a
+/// conversation's first row unstars its starred messages
+/// ([`star_click_targets`]); a selection sends only the messages that differ
+/// (GNOME's `apply_flags_to_selection`).
 pub(super) fn change_flags<Tz: TimeZone>(
     state: &mut AppState,
     target: Target,
@@ -83,8 +86,16 @@ pub(super) fn change_flags<Tz: TimeZone>(
     let ids = match target {
         Target::Message { id } => {
             state.list.position(id).ok_or(IntentError::UnknownMessage)?;
-            out.commands.push(UiCommand::SetFlag { id, seen, flagged });
-            vec![id]
+            let ids = row_targets(state, id, change);
+            out.commands.push(match ids[..] {
+                [id] => UiCommand::SetFlag { id, seen, flagged },
+                _ => UiCommand::SetFlags {
+                    ids: ids.clone(),
+                    seen,
+                    flagged,
+                },
+            });
+            ids
         }
         Target::Selection => {
             let ids: Vec<MessageId> = state
@@ -120,6 +131,27 @@ pub(super) fn change_flags<Tz: TimeZone>(
         });
     }
     Ok(())
+}
+
+/// The messages a change on one row's own button changes.
+fn row_targets(state: &AppState, id: MessageId, change: FlagChange) -> Vec<MessageId> {
+    let FlagChange::Flagged(star) = change else {
+        return vec![id];
+    };
+    let conversation: Vec<(MessageId, bool)> = state
+        .list
+        .find(id)
+        .and_then(|envelope| state.list.thread(envelope.thread_id))
+        .map(|thread| {
+            thread
+                .members
+                .iter()
+                .filter_map(|member| state.list.find(*member))
+                .map(|envelope| (envelope.id, envelope.flagged))
+                .collect()
+        })
+        .unwrap_or_default();
+    star_click_targets(id, star, &conversation)
 }
 
 pub(super) fn action_context(state: &AppState) -> ActionContext {

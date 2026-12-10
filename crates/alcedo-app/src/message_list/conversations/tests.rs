@@ -213,3 +213,35 @@ fn the_first_row_speaks_for_the_whole_conversation() {
         .collect();
     assert_eq!(names, ["Al", "Bea", "Cy"]);
 }
+
+#[test]
+fn unstarring_a_conversation_row_unstars_every_starred_message() {
+    let conversation = [
+        (MessageId(1), false),
+        (MessageId(2), true),
+        (MessageId(3), true),
+    ];
+    assert_eq!(
+        star_click_targets(MessageId(1), false, &conversation),
+        [MessageId(2), MessageId(3)]
+    );
+}
+
+#[test]
+fn starring_a_conversation_row_stars_its_first_message() {
+    let conversation = [(MessageId(1), false), (MessageId(2), false)];
+    assert_eq!(
+        star_click_targets(MessageId(1), true, &conversation),
+        [MessageId(1)]
+    );
+}
+
+#[test]
+fn a_reply_or_a_single_message_changes_only_itself() {
+    let conversation = [(MessageId(1), true), (MessageId(2), true)];
+    assert_eq!(
+        star_click_targets(MessageId(2), false, &conversation),
+        [MessageId(2)]
+    );
+    assert_eq!(star_click_targets(MessageId(7), false, &[]), [MessageId(7)]);
+}
