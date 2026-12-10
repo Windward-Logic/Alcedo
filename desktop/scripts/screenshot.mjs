@@ -1,8 +1,8 @@
 // Screenshot check: draws the front end in a plain browser over the screens
 // recorded from the mock engine (src/test/fixtures/standard.json) and saves
 // test-screens/01-main.png, 24-row-menu.png, 25-folder-menu.png,
-// 36-move-picker.png, 37-folder-editor.png, 38-toast-undo.png and
-// 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
+// 36-move-picker.png, 37-folder-editor.png, 38-toast-undo.png,
+// 40-column-picker.png and 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
 // pixel diff.
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,13 @@ async function folderMenuShown(page) {
   await page.waitForSelector('.menu');
 }
 
+/** Right-clicks the Subject header where GNOME's capture has the pointer. */
+async function columnMenuShown(page) {
+  await openMailShown(page);
+  await page.mouse.click(724, 84, { button: 'right' });
+  await page.waitForSelector('.menu');
+}
+
 async function folderEditorShown(page) {
   await openMailShown(page);
   await page.waitForSelector('.folder-editor .picker-row');
@@ -62,6 +69,7 @@ const shots = right
       { name: '24-row-menu.png', query: '?shot=menu', ready: rowMenuShown },
       { name: '25-folder-menu.png', query: '?shot=folder-menu', ready: folderMenuShown },
       { name: '37-folder-editor.png', query: '?shot=folder-editor', ready: folderEditorShown },
+      { name: '40-column-picker.png', query: '?shot=columns', ready: columnMenuShown },
     ];
 if (right) process.env.VITE_SCREENSHOT_READING_PANE = 'right';
 

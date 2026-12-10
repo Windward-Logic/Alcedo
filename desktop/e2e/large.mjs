@@ -1,7 +1,8 @@
 // Long-list check on ALCEDO_MOCK=large (50,000 rows): scrolls the list from
 // top to bottom and back, and reports how many row elements exist, the
 // longest gap between animation frames while scrolling, and the app's memory
-// before and after. Run with run-e2e.sh large.mjs.
+// before and after. Then it sorts by sender and scrolls again. Run with
+// run-e2e.sh large.mjs.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -67,7 +68,33 @@ try {
   );
   await pause(1000);
   const after = memoryMiB();
-  console.log(JSON.stringify({ ...result, lastRowLoaded: Boolean(lastRow), memoryMiB: { before, afterFirstPass, afterSecondPass: after } }, null, 2));
+
+  // Sorted by sender: how long until the first row on screen is the new one,
+  // then the same scrolling.
+  await app.run("document.querySelector('.list-scroll').scrollTop = 0;");
+  const sender = (row) => app.run(`return document.querySelector('.row[aria-rowindex="${row}"] .col-from')?.textContent ?? null`);
+  await waitUntil('the first row', () => sender(1));
+  const started = Date.now();
+  await app.click(await app.find('css selector', '.list-header .col-from .header-button'));
+  // Newest first alternates between senders; sorted, neighbours share one.
+  const first = await waitUntil('rows in sender order', async () => {
+    const [one, two, three] = [await sender(1), await sender(2), await sender(3)];
+    return one && one === two && two === three ? one : null;
+  });
+  const sortBySenderMs = Date.now() - started;
+  const sorted = await scrollDownAndUp();
+  await app.run("const l = document.querySelector('.list-scroll'); l.scrollTop = l.scrollHeight;");
+  const lastSender = await waitUntil('the last row', () =>
+    app.run("return document.querySelector('.row[aria-rowindex=\"50000\"] .col-from')?.textContent ?? null"),
+  );
+  if (first.toLowerCase() > lastSender.toLowerCase()) throw new Error(`not sorted: ${first} to ${lastSender}`);
+
+  console.log(JSON.stringify({
+    ...result,
+    lastRowLoaded: Boolean(lastRow),
+    memoryMiB: { before, afterFirstPass, afterSecondPass: after, afterSorting: memoryMiB() },
+    sortedBySender: { sortBySenderMs, worstFrameMs: sorted.worstFrameMs, maxRowElements: sorted.maxRowElements },
+  }, null, 2));
 } finally {
   await app.close();
 }
