@@ -12,6 +12,9 @@ use crate::mock_rich::{
     MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
 };
 
+/// Outside the ranges [`mock_folders`] uses.
+const ARCHIVE_FOLDER: FolderId = FolderId(600);
+
 /// Accounts, folders, messages and bodies for the mock engine.
 #[derive(Clone, Debug)]
 pub struct MockFixture {
@@ -24,6 +27,8 @@ pub struct MockFixture {
     pub bodies: HashMap<MessageId, MockBody>,
     /// Messages the server refuses to delete, so that failure can be tried.
     pub failing_deletes: HashSet<MessageId>,
+    /// Messages the server refuses to move or copy.
+    pub failing_moves: HashSet<MessageId>,
 }
 
 impl MockFixture {
@@ -62,9 +67,30 @@ impl MockFixture {
             envelopes: data.envelopes,
             bodies,
             failing_deletes: HashSet::new(),
+            failing_moves: HashSet::new(),
         };
+        fixture.add_archive_folder();
         fixture.recount_folders();
         fixture
+    }
+
+    /// Give the last account an Archive folder, so Archive can be tried both
+    /// where it works and where it does not. Not in [`mock_folders`], which the
+    /// GNOME demo shares.
+    fn add_archive_folder(&mut self) {
+        let Some((account, folders)) = self.folders.last_mut() else {
+            return;
+        };
+        let Some(inbox) = folders.iter().find(|f| f.special == SpecialUse::Inbox) else {
+            return;
+        };
+        folders.push(Folder {
+            id: ARCHIVE_FOLDER,
+            account_id: *account,
+            imap_name: "Archive".into(),
+            special: SpecialUse::Archive,
+            ..inbox.clone()
+        });
     }
 
     /// One account whose inbox holds only the hostile mails from
@@ -106,6 +132,7 @@ impl MockFixture {
             envelopes,
             bodies,
             failing_deletes: HashSet::new(),
+            failing_moves: HashSet::new(),
         };
         fixture.recount_folders();
         fixture
@@ -138,6 +165,7 @@ impl MockFixture {
             envelopes,
             bodies: HashMap::new(),
             failing_deletes: HashSet::new(),
+            failing_moves: HashSet::new(),
         };
         fixture.recount_folders();
         fixture

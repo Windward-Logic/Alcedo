@@ -12,15 +12,11 @@ use alcedo_core::{
     AccountId, EnvelopeListKind, Folder, FolderId, MessageId, SpecialUse, SyncEvent,
 };
 
-use super::{EngineState, entry_of, list_event};
+use super::{EngineState, list_event};
 use crate::mock::is_gmail;
 
 /// Why a delete the fixture marks as failing did not happen.
 const MOVE_FAILED: &str = "UID MOVE left all messages in the source folder";
-
-/// One account's share of a delete: its folders, in the order first named,
-/// with the ids to delete from each.
-type Batch = (AccountId, Vec<(FolderId, Vec<MessageId>)>);
 
 #[derive(Clone, Copy)]
 enum Removal {
@@ -39,7 +35,7 @@ impl EngineState {
     }
 
     fn remove_messages(&mut self, ids: &[MessageId], removal: Removal) -> Vec<SyncEvent> {
-        let batches = self.delete_batches(ids);
+        let batches = self.ids_by_account_and_folder(ids);
         if batches.is_empty() && !ids.is_empty() {
             return vec![SyncEvent::MessageDeleteFailed {
                 ids: ids.to_vec(),
@@ -60,21 +56,6 @@ impl EngineState {
             }
         }
         events
-    }
-
-    fn delete_batches(&self, ids: &[MessageId]) -> Vec<Batch> {
-        let mut batches: Vec<Batch> = Vec::new();
-        for (account, folders) in self.group_by_account_and_folder(ids) {
-            let account_batch = entry_of(&mut batches, account);
-            for (folder, positions) in folders {
-                entry_of(account_batch, folder).extend(
-                    positions
-                        .iter()
-                        .map(|position| self.fixture.envelopes[*position].id),
-                );
-            }
-        }
-        batches
     }
 
     fn remove_from_folder(
@@ -132,10 +113,7 @@ impl EngineState {
         events: &mut Vec<SyncEvent>,
     ) {
         if fails {
-            events.push(SyncEvent::EnvelopesAppended {
-                folder: source,
-                envelopes: self.sorted(|envelope| envelope.folder_id == source),
-            });
+            events.extend(self.restored_list(source));
             events.push(SyncEvent::MessageDeleteFailed {
                 ids,
                 reason: MOVE_FAILED.into(),
@@ -182,7 +160,7 @@ impl EngineState {
         events
     }
 
-    fn move_to(
+    pub(super) fn move_to(
         &mut self,
         ids: &[MessageId],
         dest: FolderId,
@@ -206,7 +184,7 @@ impl EngineState {
         self.fixture.recount_folders();
     }
 
-    fn folder(&self, id: FolderId) -> Option<&Folder> {
+    pub(super) fn folder(&self, id: FolderId) -> Option<&Folder> {
         self.fixture
             .folders
             .iter()
@@ -218,7 +196,11 @@ impl EngineState {
         self.folder(id).map(|folder| folder.special.clone())
     }
 
-    fn special_folder(&self, account: AccountId, special: &SpecialUse) -> Option<FolderId> {
+    pub(super) fn special_folder(
+        &self,
+        account: AccountId,
+        special: &SpecialUse,
+    ) -> Option<FolderId> {
         self.fixture
             .folders
             .iter()

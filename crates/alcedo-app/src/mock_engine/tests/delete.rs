@@ -52,7 +52,8 @@ fn shape(state: &EngineState, events: &[SyncEvent]) -> Vec<String> {
     events
         .iter()
         .map(|event| match event {
-            SyncEvent::EnvelopesReplaced { kind: k, .. } => format!("list {}", kind(k)),
+            SyncEvent::EnvelopesReplaced { kind: k, .. }
+            | SyncEvent::ConversationsReplaced { kind: k, .. } => format!("list {}", kind(k)),
             SyncEvent::EnvelopesAppended { folder, .. } => format!("append {}", name(*folder)),
             SyncEvent::FoldersUpdated { .. } => "folders".into(),
             SyncEvent::UnreadCounts { .. } => "counts".into(),
@@ -220,6 +221,25 @@ fn failing_delete_lists_the_row_still_there_then_reports_the_failure() {
     assert_eq!(
         shape(&state, &events).last(),
         Some(&format!("failed [{}]", mail.id.0))
+    );
+}
+
+#[test]
+fn failing_gmail_permanent_delete_also_regroups_a_conversation_list() {
+    let mut state = engine_at_base();
+    let mail = unread_inbox_mail(&state);
+    state.fixture.failing_deletes.insert(mail.id);
+    select_inbox(&mut state, MessageListMode::Conversation);
+
+    let events = state.handle(UiCommand::ExpungeMessages { ids: vec![mail.id] });
+
+    assert_eq!(
+        shape(&state, &events),
+        [
+            "append inbox",
+            "list inbox",
+            format!("failed [{}]", mail.id.0).as_str(),
+        ]
     );
 }
 

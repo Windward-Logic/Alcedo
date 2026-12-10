@@ -3,8 +3,8 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands the desktop screen sends so far are answered (reading,
-//! flags, delete and undo); every other command is ignored (logged at debug
-//! level).
+//! flags, delete and undo, move and copy); every other command is ignored
+//! (logged at debug level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
@@ -17,6 +17,7 @@
 
 mod delete;
 mod fixture;
+mod moves;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -28,6 +29,7 @@ use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
 
 pub use fixture::MockFixture;
+use moves::Destination;
 
 use crate::mock_rich::MockBody;
 
@@ -114,6 +116,12 @@ impl EngineState {
         self.fixture.failing_deletes.insert(id);
     }
 
+    /// Refuse to move or copy `id`.
+    #[cfg(test)]
+    pub(crate) fn fail_moves_of(&mut self, id: MessageId) {
+        self.fixture.failing_moves.insert(id);
+    }
+
     pub(crate) fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
         match command {
             UiCommand::SelectFolder { folder, mode, .. } => {
@@ -134,6 +142,13 @@ impl EngineState {
             UiCommand::DeleteMessages { ids } => self.delete_messages(&ids),
             UiCommand::ExpungeMessages { ids } => self.expunge_messages(&ids),
             UiCommand::UndeleteMessage { id, dest } => self.undelete(id, dest),
+            UiCommand::MoveMessages { ids, dest } => {
+                self.move_messages(&ids, Destination::Special(dest))
+            }
+            UiCommand::MoveMessagesToFolder { ids, dest } => {
+                self.move_messages(&ids, Destination::Folder(dest))
+            }
+            UiCommand::CopyMessageToFolder { id, dest } => self.copy_message(id, dest),
             // Like the real engine: remember the choice and send nothing. The
             // front end re-prepares the body it already has; a later open
             // reports `allow_remote_images: true`.
@@ -270,6 +285,44 @@ impl EngineState {
         batches
     }
 
+    /// The ids of `ids` the engine has, grouped like
+    /// [`Self::group_by_account_and_folder`].
+    fn ids_by_account_and_folder(&self, ids: &[MessageId]) -> Vec<IdBatch> {
+        self.group_by_account_and_folder(ids)
+            .into_iter()
+            .map(|(account, folders)| {
+                let folders = folders
+                    .into_iter()
+                    .map(|(folder, positions)| {
+                        let ids = positions
+                            .iter()
+                            .map(|position| self.fixture.envelopes[*position].id)
+                            .collect();
+                        (folder, ids)
+                    })
+                    .collect();
+                (account, folders)
+            })
+            .collect()
+    }
+
+    /// A folder's whole list again, as the engine sends it to bring back rows
+    /// it could not act on: the messages, and in conversation mode the grouped
+    /// list too.
+    fn restored_list(&self, folder: FolderId) -> Vec<SyncEvent> {
+        let envelopes = self.sorted(|envelope| envelope.folder_id == folder);
+        let grouped = (self.list_mode == MessageListMode::Conversation).then(|| {
+            list_event(
+                envelopes.clone(),
+                self.list_mode,
+                EnvelopeListKind::Folder(folder),
+            )
+        });
+        let mut events = vec![SyncEvent::EnvelopesAppended { folder, envelopes }];
+        events.extend(grouped);
+        events
+    }
+
     fn folder_list(&self, account: AccountId) -> Option<SyncEvent> {
         let (_, folders) = self.fixture.folders.iter().find(|(a, _)| *a == account)?;
         Some(SyncEvent::FoldersUpdated {
@@ -309,6 +362,10 @@ impl EngineState {
         })
     }
 }
+
+/// One account's share of a move or delete: its folders, in the order first
+/// named, with the ids to act on in each.
+type IdBatch = (AccountId, Vec<(FolderId, Vec<MessageId>)>);
 
 /// One account's share of a flag change: per folder, the positions of the
 /// messages in the fixture.
