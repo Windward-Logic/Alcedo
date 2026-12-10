@@ -98,7 +98,7 @@ pub enum IntentError {
     InvalidLink,
     #[error("theme colour {field} is not #rrggbb")]
     InvalidColour { field: &'static str },
-    #[error("no sender address given")]
+    #[error("no sender address of the open message given")]
     NoSenderAddress,
 }
 

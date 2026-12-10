@@ -61,9 +61,13 @@ pub(super) fn apply<Tz: TimeZone>(
             state.refresh_document(now, &mut out);
         }
         Intent::AlwaysLoadFrom { emails } => {
+            // Only the open message's own senders: the choice is saved in the
+            // mail store for good, so no other address may slip in.
+            let senders = open_message_senders(state);
             let emails: Vec<String> = emails
                 .iter()
                 .filter_map(|email| normalize_sender_email(email))
+                .filter(|email| senders.contains(email))
                 .collect();
             if emails.is_empty() {
                 return Err(IntentError::NoSenderAddress);
@@ -125,6 +129,22 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     out.patch(PatchKind::Status {
         status: state.status_dto(),
     });
+}
+
+/// Normalised From addresses of the message in the reader.
+fn open_message_senders(state: &AppState) -> Vec<String> {
+    state
+        .reader
+        .as_ref()
+        .and_then(|reader| state.list.find(reader.id))
+        .map(|envelope| {
+            envelope
+                .from
+                .iter()
+                .filter_map(|address| normalize_sender_email(&address.email))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn is_open(state: &AppState, id: MessageId) -> bool {

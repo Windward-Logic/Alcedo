@@ -869,3 +869,37 @@ fn choosing_a_view_ends_the_restore_check() {
     }
     assert_eq!(state.view, ViewKey::Folder { id: first_inbox });
 }
+
+#[test]
+fn always_load_from_accepts_only_the_open_message_sender() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.selected.unwrap();
+    let sender = state.list.find(open).unwrap().from[0].email.clone();
+    let out = state
+        .apply_intent(
+            Intent::AlwaysLoadFrom {
+                emails: vec![sender.clone(), "stranger@elsewhere.invalid".into()],
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetSenderRemoteImages {
+            emails: vec![sender.to_ascii_lowercase()],
+            allow: true,
+        }]
+    ));
+    assert!(!state.remote_senders.contains("stranger@elsewhere.invalid"));
+    assert_eq!(
+        state
+            .apply_intent(
+                Intent::AlwaysLoadFrom {
+                    emails: vec!["stranger@elsewhere.invalid".into()]
+                },
+                &base()
+            )
+            .unwrap_err(),
+        IntentError::NoSenderAddress
+    );
+}
