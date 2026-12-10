@@ -98,6 +98,14 @@ pub(super) fn toggle(state: &mut AppState, id: u32, path: String, out: &mut Outc
     out.patch(editor_patch(state));
 }
 
+/// Whether the dialog lists `parent` as a place, however far its tree is
+/// closed. The account root is always one.
+fn is_offered(mode: &FolderEditorMode, folders: &[Folder], parent: Option<FolderId>) -> bool {
+    location_rows(mode, folders, &HashSet::new())
+        .iter()
+        .any(|row| row.id == parent)
+}
+
 /// Create or Save, or Cancel when `name` is `None`. A name that cannot be used
 /// keeps the dialog open and says why.
 pub(super) fn answer(
@@ -106,12 +114,15 @@ pub(super) fn answer(
     name: Option<String>,
     parent: Option<FolderId>,
     out: &mut Outcome,
-) {
+) -> Result<(), IntentError> {
     let Some(editor) = state.overlays.editor.as_ref().filter(|e| e.id == id) else {
-        return;
+        return Ok(());
     };
     let (mode, account) = (editor.mode.clone(), editor.account);
     let folders = state.account_folders(account);
+    if name.is_some() && !is_offered(&mode, folders, parent) {
+        return Err(IntentError::FolderNotAllowed);
+    }
     let submit = match name {
         Some(name) if !submit_unchanged(&mode, folders, &name, parent) => {
             Some(validate_submit(&mode, folders, &name, parent))
@@ -140,6 +151,7 @@ pub(super) fn answer(
         None => state.overlays.editor = None,
     }
     out.patch(editor_patch(state));
+    Ok(())
 }
 
 fn editor_patch(state: &AppState) -> PatchKind {

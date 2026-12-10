@@ -647,3 +647,27 @@ fn the_pane_menu_over_everything_creates_in_the_first_account() {
 
     assert_eq!(editor(&session).expect("the dialog").title, "New Folder");
 }
+
+#[test]
+fn a_place_the_dialog_does_not_offer_is_refused() {
+    let (mut session, _) = inbox();
+    let folder = create(&mut session, "Receipts");
+    let elsewhere = special_folder(&MockFixture::standard(base()), 1, SpecialUse::Inbox);
+    session.apply(Intent::RenameFolder { folder });
+    let id = editor(&session).expect("the dialog").id;
+
+    // Another account's folder, and the folder being moved itself.
+    for parent in [elsewhere, folder] {
+        let refused = session.state.apply_intent(
+            Intent::AnswerFolderEditor {
+                id,
+                name: Some("Bills".into()),
+                parent: Some(parent),
+            },
+            &base(),
+        );
+        assert_eq!(refused.unwrap_err(), IntentError::FolderNotAllowed);
+    }
+
+    assert!(editor(&session).is_some());
+}

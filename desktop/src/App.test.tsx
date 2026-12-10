@@ -95,4 +95,29 @@ describe('App', () => {
       [{ type: 'CloseMenu' }],
     ]);
   });
+
+  it('lets typing a folder name act on no mail', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({
+      type: 'FolderEditor',
+      editor: {
+        id: 6,
+        title: 'New Folder',
+        accept_label: 'Create',
+        cancel_label: 'Cancel',
+        name_label: 'Name',
+        name: '',
+        location_label: 'Location',
+        rows: [],
+        location: null,
+        details: [],
+        error: null,
+      },
+    });
+    // "v" moves and "e" archives when the list has the keys.
+    await userEvent.keyboard('ve');
+    pressDelete();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('ve');
+    expect(ipc.intent).not.toHaveBeenCalled();
+  });
 });

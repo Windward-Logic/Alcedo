@@ -106,7 +106,7 @@ pub(super) fn apply<Tz: TimeZone>(
             folder_editing::toggle(state, id, path, &mut out);
         }
         Intent::AnswerFolderEditor { id, name, parent } => {
-            folder_editing::answer(state, id, name, parent, &mut out);
+            folder_editing::answer(state, id, name, parent, &mut out)?;
         }
         Intent::DeleteFolder { folder } => {
             require_folder(state, folder, folder_is_mutable)?;
