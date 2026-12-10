@@ -1664,18 +1664,19 @@ impl Component for MailModel {
             move |id, x, y| sender.input(MailMsg::RowContextMenu { id, x, y })
         }));
 
-        if let MailView::Folder(folder_id) = model.mail_view {
-            if model.mock {
-                model.apply_mock_list();
-            } else {
-                model.pending_folder_sync = Some(folder_id);
-                model.start_sync_anim_hold(&sender);
-                model.cmd.emit(UiCommand::SelectFolder {
-                    folder: folder_id,
-                    mode: model.list_mode,
-                    sync: true,
-                });
-            }
+        // Demo mode builds its first list here for every view, so a saved
+        // conversation mode groups it from the start; the engine does that
+        // for real accounts.
+        if model.mock {
+            model.apply_mock_list();
+        } else if let MailView::Folder(folder_id) = model.mail_view {
+            model.pending_folder_sync = Some(folder_id);
+            model.start_sync_anim_hold(&sender);
+            model.cmd.emit(UiCommand::SelectFolder {
+                folder: folder_id,
+                mode: model.list_mode,
+                sync: true,
+            });
         }
 
         model.search_filter_bar.wire_save_menu(&[], {
