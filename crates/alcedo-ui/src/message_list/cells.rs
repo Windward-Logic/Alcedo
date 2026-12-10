@@ -716,7 +716,7 @@ impl RelmColumn for FromColumn {
     }
 
     fn sort_fn() -> relm4::typed_view::OrdFn<Self::Item> {
-        Some(Box::new(cmp_from))
+        Some(Box::new(|a, b| cmp_from(a, b, list_sorts_descending)))
     }
 }
 
@@ -794,7 +794,7 @@ pub(super) fn cmp_folder(a: &MessageRow, b: &MessageRow) -> Ordering {
                 .unwrap_or_else(|| "unknown".to_string())
         })
     };
-    cmp_keep_thread(a, b, name(a).cmp(&name(b)), false)
+    cmp_keep_thread(a, b, name(a).cmp(&name(b)), list_sorts_descending)
 }
 
 pub(super) struct AccountWidgets {
@@ -849,7 +849,7 @@ pub(super) fn cmp_account(a: &MessageRow, b: &MessageRow) -> Ordering {
                 .unwrap_or_else(|| "unknown".to_string())
         })
     };
-    cmp_keep_thread(a, b, name(a).cmp(&name(b)), false)
+    cmp_keep_thread(a, b, name(a).cmp(&name(b)), list_sorts_descending)
 }
 
 pub(super) struct AccountChipWidgets {
@@ -1023,7 +1023,7 @@ impl RelmColumn for SubjectColumn {
     }
 
     fn sort_fn() -> relm4::typed_view::OrdFn<Self::Item> {
-        Some(Box::new(cmp_subject))
+        Some(Box::new(|a, b| cmp_subject(a, b, list_sorts_descending)))
     }
 }
 
@@ -1195,7 +1195,7 @@ impl RelmColumn for SizeColumn {
     }
 
     fn sort_fn() -> relm4::typed_view::OrdFn<Self::Item> {
-        Some(Box::new(cmp_size))
+        Some(Box::new(|a, b| cmp_size(a, b, list_sorts_descending)))
     }
 }
 
@@ -1239,7 +1239,7 @@ impl RelmColumn for DateColumn {
     }
 
     fn sort_fn() -> relm4::typed_view::OrdFn<Self::Item> {
-        Some(Box::new(cmp_date))
+        Some(Box::new(|a, b| cmp_date(a, b, list_sorts_descending)))
     }
 }
 
@@ -1292,7 +1292,7 @@ pub(crate) fn cmp_deleted(a: &MessageRow, b: &MessageRow) -> Ordering {
         a,
         b,
         a.envelope.deleted_at.cmp(&b.envelope.deleted_at),
-        false,
+        list_sorts_descending,
     )
 }
 

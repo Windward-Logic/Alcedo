@@ -123,6 +123,20 @@ thread_local! {
     static ACCOUNT_CHIPS: RefCell<HashMap<AccountId, AccountChipSnap>> = RefCell::new(HashMap::new());
     static COLUMN_PICKER_ACTIONS: RefCell<Option<Rc<RefCell<HashMap<String, gio::SimpleAction>>>>> =
         const { RefCell::new(None) };
+    /// The message list's sorter, for the comparators to read its direction.
+    static LIST_SORTER: glib::WeakRef<gtk::ColumnViewSorter> = glib::WeakRef::new();
+}
+
+/// Whether the message list sorts its primary column descending. The column
+/// comparators need it to keep a conversation's first message on top (see
+/// `cmp_keep_thread`). With no list yet, the default newest-first order is
+/// descending.
+pub(super) fn list_sorts_descending() -> bool {
+    LIST_SORTER.with(|sorter| {
+        sorter
+            .upgrade()
+            .is_none_or(|sorter| sorter.primary_sort_order() == gtk::SortType::Descending)
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -560,6 +574,8 @@ pub fn new_list_view() -> MessageListView {
             col.set_visible(false);
         }
     }
+    let sorter = list.view.sorter().and_downcast::<gtk::ColumnViewSorter>();
+    LIST_SORTER.with(|slot| slot.set(sorter.as_ref()));
     list.view.set_reorderable(true);
     list.view.set_hexpand(true);
     list.view.set_halign(gtk::Align::Fill);
@@ -1289,6 +1305,43 @@ mod tests {
         assert_eq!(preferred_expand_column(&only_date).as_deref(), Some("date"));
     }
 
+    /// The real GTK list, sorted by a column either way, keeps an expanded
+    /// conversation's first message on top with its replies oldest first,
+    /// also when the direction flips after the rows are in.
+    #[test]
+    fn an_expanded_conversation_keeps_its_order_whichever_way_a_column_sorts() {
+        gtk_test_run(|| {
+            let mut list = new_list_view();
+            let conversation = sample_conversation(&[1, 2, 3], 10);
+            let mut rows = flatten_conversation_rows(
+                std::slice::from_ref(&conversation),
+                &HashSet::from([conversation.thread_id]),
+            );
+            let mut alone = sample_envelope(9, false, false);
+            alone.subject = "Zulu".to_string();
+            rows.push(MessageRow::from_envelope(alone));
+            let shown = |list: &MessageListView| -> Vec<i64> {
+                (0..list.len())
+                    .filter_map(|i| message_at(list, i))
+                    .map(|id| id.0)
+                    .filter(|id| *id != 9)
+                    .collect()
+            };
+            populate_list(&mut list, &rows);
+            for column in ["date", "from", "subject", "size"] {
+                let col = column_by_id(&list.view, column).expect("column");
+                for order in [
+                    gtk::SortType::Ascending,
+                    gtk::SortType::Descending,
+                    gtk::SortType::Ascending,
+                ] {
+                    list.view.sort_by_column(Some(&col), order);
+                    assert_eq!(shown(&list), [1, 2, 3], "{column} {order:?}");
+                }
+            }
+        });
+    }
+
     #[test]
     fn message_list_multi_selection() {
         gtk_test_run(message_list_multi_selection_body);
@@ -1873,7 +1926,11 @@ mod tests {
             email: "b@example.com".to_string(),
         }];
         assert_eq!(
-            cmp_from(&MessageRow::from_envelope(a), &MessageRow::from_envelope(b)),
+            cmp_from(
+                &MessageRow::from_envelope(a),
+                &MessageRow::from_envelope(b),
+                || false
+            ),
             Ordering::Equal
         );
     }
@@ -1885,7 +1942,11 @@ mod tests {
         a.subject = "Hello".to_string();
         b.subject = "hello".to_string();
         assert_eq!(
-            cmp_subject(&MessageRow::from_envelope(a), &MessageRow::from_envelope(b)),
+            cmp_subject(
+                &MessageRow::from_envelope(a),
+                &MessageRow::from_envelope(b),
+                || false
+            ),
             Ordering::Equal,
         );
     }
@@ -1900,32 +1961,18 @@ mod tests {
             cmp_date(
                 &MessageRow::from_envelope(older.clone()),
                 &MessageRow::from_envelope(newer.clone()),
+                || false,
             ),
             Ordering::Less,
         );
         assert_eq!(
             cmp_date(
                 &MessageRow::from_envelope(newer),
-                &MessageRow::from_envelope(older)
+                &MessageRow::from_envelope(older),
+                || false,
             ),
             Ordering::Greater,
         );
-    }
-
-    #[test]
-    fn cmp_date_keeps_parent_above_children_when_inverted() {
-        let conversation = sample_conversation(&[1, 2, 3], 10);
-        let rows = flatten_conversation_rows(
-            std::slice::from_ref(&conversation),
-            &HashSet::from([conversation.thread_id]),
-        );
-        let parent = &rows[0];
-        let child1 = &rows[1];
-        let child2 = &rows[2];
-
-        assert_eq!(cmp_date(parent, child1).reverse(), Ordering::Less);
-        assert_eq!(cmp_date(parent, child2).reverse(), Ordering::Less);
-        assert_eq!(cmp_date(child1, child2).reverse(), Ordering::Less);
     }
 
     #[test]
@@ -1950,24 +1997,11 @@ mod tests {
         larger.size_bytes = 500;
         let small_row = MessageRow::from_envelope(smaller);
         let large_row = MessageRow::from_envelope(larger);
-        assert_eq!(cmp_size(&small_row, &large_row), Ordering::Less);
-        assert_eq!(cmp_size(&large_row, &small_row), Ordering::Greater);
-    }
-
-    #[test]
-    fn cmp_size_keeps_parent_above_children_when_inverted() {
-        let conversation = sample_conversation(&[1, 2, 3], 10);
-        let rows = flatten_conversation_rows(
-            std::slice::from_ref(&conversation),
-            &HashSet::from([conversation.thread_id]),
+        assert_eq!(cmp_size(&small_row, &large_row, || false), Ordering::Less);
+        assert_eq!(
+            cmp_size(&large_row, &small_row, || false),
+            Ordering::Greater
         );
-        let parent = &rows[0];
-        let child1 = &rows[1];
-        let child2 = &rows[2];
-
-        assert_eq!(cmp_size(parent, child1).reverse(), Ordering::Less);
-        assert_eq!(cmp_size(parent, child2).reverse(), Ordering::Less);
-        assert_eq!(cmp_size(child1, child2).reverse(), Ordering::Less);
     }
 
     #[test]
@@ -1982,8 +2016,8 @@ mod tests {
 
         assert_eq!(from_thread_sort_key(parent), from_thread_sort_key(child),);
         assert_eq!(parent.sort_subject, child.sort_subject);
-        assert_eq!(cmp_from(parent, child), Ordering::Less);
-        assert_eq!(cmp_subject(parent, child), Ordering::Less);
+        assert_eq!(cmp_from(parent, child, || false), Ordering::Less);
+        assert_eq!(cmp_subject(parent, child, || false), Ordering::Less);
     }
 
     fn sample_conversation(ids: &[i64], thread: u128) -> Conversation {
