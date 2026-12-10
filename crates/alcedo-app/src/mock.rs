@@ -62,7 +62,64 @@ impl MockData {
             rich,
         }
     }
+
+    /// Two replies to one demo mail, so a front end has a conversation to
+    /// group. Apart from [`Self::new_at`], so the lists recorded from the
+    /// demo data keep their rows.
+    pub fn add_conversation_replies(&mut self) {
+        let Some(original) = self
+            .envelopes
+            .iter()
+            .find(|env| env.subject == CONVERSATION_SUBJECT)
+            .cloned()
+        else {
+            return;
+        };
+        let first_id = self.envelopes.iter().map(|env| env.id.0).max().unwrap_or(0) + 1;
+        let first_uid = self
+            .envelopes
+            .iter()
+            .filter(|env| env.folder_id == original.folder_id)
+            .map(|env| env.uid)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        let replies = [
+            (
+                ("Priya Shah", "priya@company.io"),
+                Duration::hours(19),
+                "Friday works for me. The Thai place on Fourth?",
+            ),
+            (
+                ("Sam Rivera", "sam@client.org"),
+                Duration::hours(20),
+                "Count me in. I can book a table for noon.",
+            ),
+        ];
+        for (offset, ((name, email), after, snippet)) in replies.into_iter().enumerate() {
+            let mut reply = original.clone();
+            reply.id = MessageId(first_id + offset as i64);
+            reply.uid = first_uid + offset as u32;
+            reply.date = original.date + after;
+            reply.subject = format!("Re: {CONVERSATION_SUBJECT}");
+            reply.from = vec![Address {
+                name: Some(name.to_string()),
+                email: email.to_string(),
+            }];
+            reply.snippet = snippet.to_string();
+            reply.seen = true;
+            reply.flagged = false;
+            reply.has_attachments = false;
+            self.bodies.insert(reply.id, snippet.to_string());
+            self.envelopes.push(reply);
+        }
+        self.envelopes.sort_by(|a, b| b.date.cmp(&a.date));
+    }
 }
+
+/// Subject of the demo mail that [`MockData::add_conversation_replies`]
+/// answers.
+const CONVERSATION_SUBJECT: &str = "Team lunch on Friday?";
 
 fn inbox_folder_id(account_index: usize) -> FolderId {
     FolderId((account_index + 1) as i64)
@@ -508,6 +565,31 @@ mod tests {
                 envelope.folder_id
             );
         }
+    }
+
+    #[test]
+    fn replies_make_one_conversation_of_three_in_one_folder() {
+        let now = Utc::now();
+        let mut mock = MockData::new_at(now);
+        let before = mock.envelopes.len();
+        mock.add_conversation_replies();
+
+        let threads = alcedo_core::group_envelopes(&mock.envelopes);
+        let long: Vec<_> = threads.iter().filter(|t| t.message_count > 1).collect();
+        assert_eq!(long.len(), 1);
+        let thread = long[0];
+        assert_eq!(thread.message_count, 3);
+        assert_eq!(mock.envelopes.len(), before + 2);
+        let original = &thread.members[0];
+        assert_eq!(original.subject, CONVERSATION_SUBJECT);
+        for reply in &thread.members[1..] {
+            assert_eq!(reply.folder_id, original.folder_id);
+            assert!(reply.date > original.date && reply.date < now);
+            assert!(mock.bodies.contains_key(&reply.id));
+        }
+        let ids: HashSet<_> = mock.envelopes.iter().map(|env| env.id).collect();
+        assert_eq!(ids.len(), mock.envelopes.len(), "ids stay unique");
+        assert!(mock.envelopes.windows(2).all(|p| p[0].date >= p[1].date));
     }
 
     #[test]

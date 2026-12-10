@@ -310,7 +310,8 @@ impl Component for AppModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let (accounts, folders, envelopes, source_envelopes, bodies, mock_rich) = if init.mock {
-            let mock = MockData::new();
+            let mut mock = MockData::new();
+            mock.add_conversation_replies();
             let source_envelopes = mock.envelopes.clone();
             (
                 mock.accounts,
