@@ -84,20 +84,43 @@ fn flatten_root_uses_oldest_member_envelope() {
     assert_eq!(rows[0].sort_date, conversations[0].latest.date);
 }
 
-#[test]
-fn cmp_date_keeps_parent_above_children_when_inverted() {
-    let rows = expanded_rows(&sample_conversation(&[1, 2, 3], 10));
-    assert_eq!(cmp_date(&rows[0], &rows[1]).reverse(), Ordering::Less);
-    assert_eq!(cmp_date(&rows[0], &rows[2]).reverse(), Ordering::Less);
-    assert_eq!(cmp_date(&rows[1], &rows[2]).reverse(), Ordering::Less);
+/// A column comparator, given which way the list sorts.
+type Compare = fn(&MessageRow, &MessageRow, fn() -> bool) -> Ordering;
+
+/// As GTK's column view sorts: the comparison as it is when ascending,
+/// reversed when descending.
+fn sorted_like_gtk(rows: &[MessageRow], compare: Compare, is_descending: bool) -> Vec<i64> {
+    let mut rows = rows.to_vec();
+    let direction: fn() -> bool = if is_descending { || true } else { || false };
+    rows.sort_by(|a, b| {
+        let order = compare(a, b, direction);
+        if is_descending {
+            order.reverse()
+        } else {
+            order
+        }
+    });
+    rows.iter().map(|row| row.envelope.id.0).collect()
 }
 
 #[test]
-fn cmp_size_keeps_parent_above_children_when_inverted() {
+fn a_conversation_keeps_its_first_message_on_top_whichever_way_it_sorts() {
     let rows = expanded_rows(&sample_conversation(&[1, 2, 3], 10));
-    assert_eq!(cmp_size(&rows[0], &rows[1]).reverse(), Ordering::Less);
-    assert_eq!(cmp_size(&rows[0], &rows[2]).reverse(), Ordering::Less);
-    assert_eq!(cmp_size(&rows[1], &rows[2]).reverse(), Ordering::Less);
+    let columns: [(&str, Compare); 4] = [
+        ("date", cmp_date),
+        ("size", cmp_size),
+        ("from", cmp_from),
+        ("subject", cmp_subject),
+    ];
+    for (column, compare) in columns {
+        for is_descending in [false, true] {
+            assert_eq!(
+                sorted_like_gtk(&rows, compare, is_descending),
+                [1, 2, 3],
+                "{column} descending={is_descending}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -106,8 +129,8 @@ fn cmp_from_and_subject_share_thread_sort_keys() {
     let (parent, child) = (&rows[0], &rows[1]);
     assert_eq!(from_thread_sort_key(parent), from_thread_sort_key(child));
     assert_eq!(parent.sort_subject, child.sort_subject);
-    assert_eq!(cmp_from(parent, child), Ordering::Less);
-    assert_eq!(cmp_subject(parent, child), Ordering::Less);
+    assert_eq!(cmp_from(parent, child, || false), Ordering::Less);
+    assert_eq!(cmp_subject(parent, child, || false), Ordering::Less);
 }
 
 /// A conversation of three (Al first, newest reply at hour 9) and a single

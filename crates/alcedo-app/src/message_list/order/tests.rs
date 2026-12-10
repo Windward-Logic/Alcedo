@@ -48,21 +48,22 @@ fn sorted(column: &'static str, is_ascending: bool) -> Vec<i64> {
 }
 
 /// The GNOME list's own comparator, over its model (newest first).
-fn gnome_order(compare: fn(&MessageRow, &MessageRow) -> Ordering, ascending: bool) -> Vec<i64> {
+fn gnome_order(compare: GnomeCompare, ascending: bool) -> Vec<i64> {
     let mut envelopes = mail();
     envelopes.sort_by(newest_first);
     let mut rows: Vec<MessageRow> = envelopes
         .into_iter()
         .map(MessageRow::from_envelope)
         .collect();
+    let is_descending: fn() -> bool = if ascending { || false } else { || true };
     rows.sort_by(|a, b| {
-        let order = compare(a, b);
+        let order = compare(a, b, is_descending);
         if ascending { order } else { order.reverse() }
     });
     rows.iter().map(|row| row.envelope.id.0).collect()
 }
 
-type GnomeCompare = fn(&MessageRow, &MessageRow) -> Ordering;
+type GnomeCompare = fn(&MessageRow, &MessageRow, fn() -> bool) -> Ordering;
 
 #[test]
 fn columns_sort_as_the_gnome_list_does_both_ways() {

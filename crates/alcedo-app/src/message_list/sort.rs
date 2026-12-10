@@ -6,12 +6,12 @@ use alcedo_core::Envelope;
 
 use super::row::MessageRow;
 
-pub fn cmp_from(a: &MessageRow, b: &MessageRow) -> Ordering {
+pub fn cmp_from(a: &MessageRow, b: &MessageRow, is_descending: impl FnOnce() -> bool) -> Ordering {
     cmp_keep_thread(
         a,
         b,
         from_thread_sort_key(a).cmp(&from_thread_sort_key(b)),
-        false,
+        is_descending,
     )
 }
 
@@ -36,14 +36,18 @@ pub fn sender_sort_key(envelope: &Envelope) -> String {
         .to_lowercase()
 }
 
-pub fn cmp_subject(a: &MessageRow, b: &MessageRow) -> Ordering {
+pub fn cmp_subject(
+    a: &MessageRow,
+    b: &MessageRow,
+    is_descending: impl FnOnce() -> bool,
+) -> Ordering {
     cmp_keep_thread(
         a,
         b,
         a.sort_subject
             .to_lowercase()
             .cmp(&b.sort_subject.to_lowercase()),
-        false,
+        is_descending,
     )
 }
 
@@ -51,11 +55,18 @@ pub fn subject_sort_key(envelope: &Envelope) -> String {
     envelope.display_subject().to_lowercase()
 }
 
+/// Compare by `primary`, keeping a conversation's rows together: its first
+/// message on top, then its replies oldest first.
+///
+/// A list that sorts descending (GTK's column view) reverses the whole
+/// comparison, this tie included, so the tie must be given the other way round
+/// to come out the same. `is_descending` says which way the list sorts; it is
+/// asked only on that tie, which is rare, so reading it may cost a little.
 pub fn cmp_keep_thread(
     a: &MessageRow,
     b: &MessageRow,
     primary: Ordering,
-    invert_tree: bool,
+    is_descending: impl FnOnce() -> bool,
 ) -> Ordering {
     primary.then_with(|| {
         if a.thread_id != b.thread_id {
@@ -69,16 +80,20 @@ pub fn cmp_keep_thread(
             .cmp(&b.depth)
             .then_with(|| a.envelope.date.cmp(&b.envelope.date))
             .then_with(|| a.envelope.id.0.cmp(&b.envelope.id.0));
-        if invert_tree { tree.reverse() } else { tree }
+        if is_descending() {
+            tree.reverse()
+        } else {
+            tree
+        }
     })
 }
 
-pub fn cmp_date(a: &MessageRow, b: &MessageRow) -> Ordering {
-    cmp_keep_thread(a, b, a.sort_date.cmp(&b.sort_date), true)
+pub fn cmp_date(a: &MessageRow, b: &MessageRow, is_descending: impl FnOnce() -> bool) -> Ordering {
+    cmp_keep_thread(a, b, a.sort_date.cmp(&b.sort_date), is_descending)
 }
 
-pub fn cmp_size(a: &MessageRow, b: &MessageRow) -> Ordering {
-    cmp_keep_thread(a, b, a.sort_size.cmp(&b.sort_size), true)
+pub fn cmp_size(a: &MessageRow, b: &MessageRow, is_descending: impl FnOnce() -> bool) -> Ordering {
+    cmp_keep_thread(a, b, a.sort_size.cmp(&b.sort_size), is_descending)
 }
 
 pub fn envelope_sort_keys_changed(old: &Envelope, new: &Envelope) -> bool {
