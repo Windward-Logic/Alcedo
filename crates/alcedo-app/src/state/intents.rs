@@ -113,6 +113,7 @@ pub(super) fn apply<Tz: TimeZone>(
 /// Show another view: empty list until the engine answers, nothing open.
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
     state.view = view;
+    state.restoring_folder = None;
     state.list.clear();
     state.selected = None;
     state.reader = None;

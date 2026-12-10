@@ -122,12 +122,21 @@ pub struct AppState {
     sync_status: Option<String>,
     last_sync: Option<DateTime<Utc>>,
     auth_required: HashMap<AccountId, String>,
+    /// The folder restored from settings, until the engine shows it exists.
+    /// Stored by id, which a later start (a new database, another mock
+    /// fixture, a folder deleted elsewhere) may no longer know.
+    restoring_folder: Option<FolderId>,
 }
 
 impl AppState {
     pub fn new(config: AppConfig, settings: SettingsDto) -> Self {
+        let view = settings.last_folder.unwrap_or(ViewKey::Everything);
         Self {
-            view: settings.last_folder.unwrap_or(ViewKey::Everything),
+            view,
+            restoring_folder: match view {
+                ViewKey::Folder { id } => Some(id),
+                ViewKey::Everything => None,
+            },
             config,
             settings,
             accounts: Vec::new(),

@@ -37,6 +37,7 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::FolderTree {
                 tree: state.folder_tree_dto(account),
             });
+            check_restored_folder(state, &mut out);
             out.patch(PatchKind::Status {
                 status: state.status_dto(),
             });
@@ -176,6 +177,31 @@ pub(super) fn apply<Tz: TimeZone>(
         }
     }
     out
+}
+
+/// The folder reopened from settings may be gone. Once every account has
+/// sent its folders and none has it, show "Everything" instead of an empty,
+/// unnamed list (GNOME's `resolve_startup_selection` falls back the same way).
+/// An account with no folders at all never sends a list, so the check then
+/// waits; one click still recovers.
+fn check_restored_folder(state: &mut AppState, out: &mut Outcome) {
+    let Some(id) = state.restoring_folder else {
+        return;
+    };
+    if state.folder(id).is_some() {
+        state.restoring_folder = None;
+        return;
+    }
+    let all_known = !state.accounts.is_empty()
+        && state
+            .accounts
+            .iter()
+            .all(|account| state.folders.contains_key(&account.id));
+    if all_known {
+        state.restoring_folder = None;
+        tracing::debug!("the reopened folder no longer exists; showing Everything");
+        super::intents::switch_view(state, ViewKey::Everything, out);
+    }
 }
 
 fn cid_pairs(cids: &[CidInline]) -> Vec<(Option<String>, String)> {

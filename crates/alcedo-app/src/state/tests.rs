@@ -760,3 +760,112 @@ fn account_chip_falls_back_to_initials_of_the_label() {
     assert!(!snapshot.accounts[0].avatar_text.is_empty());
     assert_eq!(snapshot.accounts[1].avatar_text, "ZQ");
 }
+
+/// A fresh state restoring `view` from settings, before any engine event.
+fn restoring(view: ViewKey) -> AppState {
+    let settings = SettingsDto {
+        last_folder: Some(view),
+        ..SettingsDto::default()
+    };
+    AppState::new(config(), settings)
+}
+
+fn announce_accounts(state: &mut AppState, fixture: &MockFixture) {
+    for account in &fixture.accounts {
+        state.apply_event(SyncEvent::AccountAdded(account.clone()), &base());
+    }
+}
+
+fn announce_folders(state: &mut AppState, fixture: &MockFixture, index: usize) -> Outcome {
+    let (account, folders) = &fixture.folders[index];
+    state.apply_event(
+        SyncEvent::FoldersUpdated {
+            account: *account,
+            folders: folders.clone(),
+        },
+        &base(),
+    )
+}
+
+#[test]
+fn restored_folder_that_no_longer_exists_falls_back_to_everything() {
+    let fixture = MockFixture::standard(base());
+    let mut state = restoring(ViewKey::Folder {
+        id: FolderId(424_242),
+    });
+    announce_accounts(&mut state, &fixture);
+    let mut last = Outcome::default();
+    for index in 0..fixture.folders.len() {
+        last = announce_folders(&mut state, &fixture, index);
+    }
+    assert_eq!(state.view, ViewKey::Everything);
+    assert!(sent(
+        &last,
+        UiCommand::SelectUnifiedInbox {
+            mode: MessageListMode::Flat
+        }
+    ));
+}
+
+#[test]
+fn restored_folder_waits_until_every_account_sent_its_folders() {
+    let fixture = MockFixture::standard(base());
+    assert!(fixture.folders.len() > 1, "fixture has two accounts");
+    let second_inbox = inbox_of(&fixture, 1).id;
+    let mut state = restoring(ViewKey::Folder { id: second_inbox });
+    announce_accounts(&mut state, &fixture);
+    announce_folders(&mut state, &fixture, 0);
+    assert_eq!(state.view, ViewKey::Folder { id: second_inbox });
+    let out = announce_folders(&mut state, &fixture, 1);
+    assert_eq!(state.view, ViewKey::Folder { id: second_inbox });
+    assert!(
+        out.commands.is_empty(),
+        "no second select for a found folder"
+    );
+}
+
+#[test]
+fn restored_folder_check_ends_once_the_folder_was_found() {
+    let fixture = MockFixture::standard(base());
+    let inbox = inbox_of(&fixture, 0).id;
+    let mut state = restoring(ViewKey::Folder { id: inbox });
+    announce_accounts(&mut state, &fixture);
+    for index in 0..fixture.folders.len() {
+        announce_folders(&mut state, &fixture, index);
+    }
+    // Later the folder disappears (deleted elsewhere): folder operations
+    // are Phase 2's; the start-up check must not move the view now.
+    let (account, folders) = &fixture.folders[0];
+    let without: Vec<_> = folders.iter().filter(|f| f.id != inbox).cloned().collect();
+    state.apply_event(
+        SyncEvent::FoldersUpdated {
+            account: *account,
+            folders: without,
+        },
+        &base(),
+    );
+    assert_eq!(state.view, ViewKey::Folder { id: inbox });
+}
+
+#[test]
+fn choosing_a_view_ends_the_restore_check() {
+    let fixture = MockFixture::standard(base());
+    let first_inbox = inbox_of(&fixture, 0).id;
+    let mut state = restoring(ViewKey::Folder {
+        id: FolderId(424_242),
+    });
+    announce_accounts(&mut state, &fixture);
+    announce_folders(&mut state, &fixture, 0);
+    state
+        .apply_intent(
+            Intent::SelectView {
+                view: ViewKey::Folder { id: first_inbox },
+            },
+            &base(),
+        )
+        .unwrap();
+    for index in 1..fixture.folders.len() {
+        announce_folders(&mut state, &fixture, index);
+    }
+    assert_eq!(state.view, ViewKey::Folder { id: first_inbox });
+}
