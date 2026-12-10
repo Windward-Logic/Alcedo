@@ -5,9 +5,11 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::HashMap;
 
-use alcedo_core::{AccountId, Envelope, FolderId};
+use alcedo_core::{AccountId, Conversation, Envelope, FolderId};
+use chrono::{DateTime, Utc};
 
 use super::columns::{DELETED, column, decode_sort_column, decode_sort_order};
+use super::row::conversation_members_ordered;
 use super::sort::{sender_sort_key, subject_sort_key};
 
 /// What a sortable column compares.
@@ -102,34 +104,98 @@ pub fn newest_first(a: &Envelope, b: &Envelope) -> Ordering {
     b.date.cmp(&a.date).then_with(|| b.id.0.cmp(&a.id.0))
 }
 
+/// What the column sorts compare of one list entry: a message, or a whole
+/// conversation.
+trait SortEntry {
+    /// The envelope the entry's first row draws.
+    fn first_row(&self) -> &Envelope;
+    fn date(&self) -> DateTime<Utc>;
+    fn size(&self) -> i64;
+    fn sender(&self) -> String;
+}
+
+impl SortEntry for Envelope {
+    fn first_row(&self) -> &Envelope {
+        self
+    }
+
+    fn date(&self) -> DateTime<Utc> {
+        self.date
+    }
+
+    fn size(&self) -> i64 {
+        self.size_bytes
+    }
+
+    fn sender(&self) -> String {
+        sender_sort_key(self)
+    }
+}
+
+/// As GNOME's grouped rows compare: date and size are the newest reply's, the
+/// rest the first message's, but a thread's sender is whoever started it.
+impl SortEntry for Conversation {
+    fn first_row(&self) -> &Envelope {
+        &conversation_members_ordered(self)[0]
+    }
+
+    fn date(&self) -> DateTime<Utc> {
+        self.latest.date
+    }
+
+    fn size(&self) -> i64 {
+        self.latest.size_bytes
+    }
+
+    fn sender(&self) -> String {
+        match self.participants.first() {
+            Some(first) if self.message_count > 1 => first.display_name().to_lowercase(),
+            _ => sender_sort_key(self.first_row()),
+        }
+    }
+}
+
 /// Sort in place, O(n log n). Each row's key is worked out once.
 pub fn sort_envelopes(envelopes: &mut [Envelope], sort: Sort, labels: &SortLabels) {
     envelopes.sort_by(newest_first);
+    sort_entries(envelopes, sort, labels);
+}
+
+/// Sort whole conversations, given newest first as `group_envelopes` makes
+/// them. O(n log n).
+pub fn sort_conversations(conversations: &mut [Conversation], sort: Sort, labels: &SortLabels) {
+    sort_entries(conversations, sort, labels);
+}
+
+/// Sort entries that are newest first by the column.
+fn sort_entries<T: SortEntry>(entries: &mut [T], sort: Sort, labels: &SortLabels) {
     let Some(key) = sort.key() else {
         return;
     };
     let up = sort.is_ascending;
-    // Every sort below is stable, so ties keep the order just made.
+    // Every sort below is stable, so ties keep the newest-first order.
     match key {
         // Descending by date is that order already.
         SortKey::Date if !up => {}
-        SortKey::Date => by_key(envelopes, up, |e| e.date),
-        SortKey::Deleted => by_key(envelopes, up, |e| e.deleted_at),
-        SortKey::Size => by_key(envelopes, up, |e| e.size_bytes),
-        SortKey::Sender => by_key(envelopes, up, sender_sort_key),
-        SortKey::Subject => by_key(envelopes, up, subject_sort_key),
-        SortKey::Folder => by_key(envelopes, up, |e| label_key(&labels.folders, &e.folder_id)),
-        SortKey::Account => by_key(envelopes, up, |e| {
-            label_key(&labels.accounts, &e.account_id)
+        SortKey::Date => by_key(entries, up, T::date),
+        SortKey::Deleted => by_key(entries, up, |e| e.first_row().deleted_at),
+        SortKey::Size => by_key(entries, up, T::size),
+        SortKey::Sender => by_key(entries, up, T::sender),
+        SortKey::Subject => by_key(entries, up, |e| subject_sort_key(e.first_row())),
+        SortKey::Folder => by_key(entries, up, |e| {
+            label_key(&labels.folders, &e.first_row().folder_id)
+        }),
+        SortKey::Account => by_key(entries, up, |e| {
+            label_key(&labels.accounts, &e.first_row().account_id)
         }),
     }
 }
 
-fn by_key<K: Ord>(envelopes: &mut [Envelope], is_ascending: bool, key: impl Fn(&Envelope) -> K) {
+fn by_key<T, K: Ord>(entries: &mut [T], is_ascending: bool, key: impl Fn(&T) -> K) {
     if is_ascending {
-        envelopes.sort_by_cached_key(key);
+        entries.sort_by_cached_key(key);
     } else {
-        envelopes.sort_by_cached_key(|envelope| Reverse(key(envelope)));
+        entries.sort_by_cached_key(|entry| Reverse(key(entry)));
     }
 }
 

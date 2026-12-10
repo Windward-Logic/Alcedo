@@ -75,11 +75,7 @@ impl MessageRow {
         } else {
             envelope.has_attachments
         };
-        let sort_subject = conversation
-            .members
-            .first()
-            .unwrap_or(&conversation.latest)
-            .display_subject();
+        let sort_subject = conversation_members_ordered(conversation)[0].display_subject();
         Self {
             envelope: envelope.clone(),
             thread_id: conversation.thread_id,
@@ -121,9 +117,6 @@ pub fn flatten_conversation_rows(
     let mut rows = Vec::new();
     for conversation in conversations {
         let members = conversation_members_ordered(conversation);
-        if members.is_empty() {
-            continue;
-        }
         let sort_date = conversation.latest.date;
         let sort_size = conversation.latest.size_bytes;
         let is_expanded = expanded.contains(&conversation.thread_id);
@@ -154,9 +147,10 @@ pub fn flatten_conversation_rows(
     rows
 }
 
-pub fn conversation_members_ordered(conversation: &Conversation) -> Vec<Envelope> {
-    if !conversation.members.is_empty() {
-        return conversation.members.clone();
+/// The conversation's messages, oldest first; never empty.
+pub fn conversation_members_ordered(conversation: &Conversation) -> &[Envelope] {
+    if conversation.members.is_empty() {
+        return std::slice::from_ref(&conversation.latest);
     }
-    vec![conversation.latest.clone()]
+    &conversation.members
 }
