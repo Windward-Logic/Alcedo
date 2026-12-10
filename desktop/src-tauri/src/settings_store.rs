@@ -80,6 +80,9 @@ pub fn save(path: &Path, settings: &SettingsDto) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use alcedo_app::contract::LastFolder;
+    use alcedo_core::{AccountId, FolderId};
+
     use super::*;
 
     #[test]
@@ -101,6 +104,39 @@ mod tests {
         save(&path, &settings).unwrap();
         assert_eq!(load(Some(&path), mock_defaults()), settings);
         assert!(!path.with_extension("json.tmp").exists());
+    }
+
+    #[test]
+    fn the_reopened_folder_loads_in_both_its_saved_forms() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        let account = "11111111-2222-3333-4444-555555555555";
+        let forms = [
+            (
+                r#"{"kind":"everything"}"#.to_string(),
+                LastFolder::Everything,
+            ),
+            // As versions before this one wrote it.
+            (
+                r#"{"kind":"folder","id":7}"#.to_string(),
+                LastFolder::Folder { id: FolderId(7) },
+            ),
+            (
+                format!(r#"{{"kind":"mailbox","account":"{account}","path":"Sent"}}"#),
+                LastFolder::Mailbox {
+                    account: AccountId(account.parse().unwrap()),
+                    path: "Sent".into(),
+                },
+            ),
+        ];
+        for (json, expected) in forms {
+            let text = format!(r#"{{"window_width":1111,"last_folder":{json}}}"#);
+            std::fs::write(&path, text).unwrap();
+            let loaded = load(Some(&path), mock_defaults());
+            assert_eq!(loaded.last_folder, Some(expected));
+            // The rest of the file is kept, not replaced by the defaults.
+            assert_eq!(loaded.window_width, 1111);
+        }
     }
 
     #[test]

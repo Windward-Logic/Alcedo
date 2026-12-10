@@ -11,8 +11,12 @@
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
+mod asking;
 mod deleting;
 mod events;
+mod folder_editing;
+mod folder_menus;
+mod folding;
 mod intents;
 mod list;
 mod moving;
@@ -35,10 +39,12 @@ use alcedo_core::{
 };
 use chrono::{DateTime, TimeZone, Utc};
 
-use crate::contract::{Intent, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
+use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
+use crate::startup_selection::resolve_startup_selection;
+use folding::FolderWork;
 use list::{ListOrder, ViewList};
 use overlays::Overlays;
 use reader::{LoadedBody, OpenReader};
@@ -121,6 +127,10 @@ pub enum IntentError {
     NoSenderAddress,
     #[error("no such action")]
     UnknownAction,
+    #[error("not a date")]
+    InvalidDate,
+    #[error("this folder does not allow that")]
+    FolderNotAllowed,
 }
 
 pub struct AppState {
@@ -153,17 +163,23 @@ pub struct AppState {
     /// Stored by id, which a later start (a new database, another mock
     /// fixture, a folder deleted elsewhere) may no longer know.
     restoring_folder: Option<FolderId>,
+    folder_work: FolderWork,
 }
 
 impl AppState {
     pub fn new(config: AppConfig, settings: SettingsDto) -> Self {
-        let view = settings.last_folder.unwrap_or(ViewKey::Everything);
+        // No account or folder is known yet, so a folder saved by account and
+        // path is waited for.
+        let last = settings.last_folder.clone();
+        let last = last.unwrap_or(LastFolder::Everything);
+        let start = resolve_startup_selection(&last, &[], &HashMap::new());
         Self {
-            view,
-            restoring_folder: match view {
+            view: start.view,
+            restoring_folder: match start.view {
                 ViewKey::Folder { id } => Some(id),
                 ViewKey::Everything => None,
             },
+            folder_work: FolderWork::restoring(start.pending_restore),
             config,
             settings,
             accounts: Vec::new(),
@@ -234,9 +250,10 @@ impl AppState {
             auth_required: self.auth_dtos(),
             settings: self.settings.clone(),
             toasts: self.removals.toasts(),
-            confirm: self.removals.confirm(),
+            confirm: self.confirm_dto(),
             picker: self.picker_dto(),
-            row_menu: self.row_menu_dto(),
+            menu: self.menu_dto(),
+            folder_editor: self.folder_editor_dto(),
             actions: crate::actions::action_dtos(),
         }
     }
@@ -333,6 +350,37 @@ impl AppState {
             .values()
             .flatten()
             .find(|folder| folder.id == id)
+    }
+
+    fn account_folders(&self, account: AccountId) -> &[Folder] {
+        self.folders.get(&account).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Server paths of the account's folded folders.
+    fn collapsed_paths(&self, account: AccountId) -> HashSet<String> {
+        self.settings
+            .collapsed_folders
+            .iter()
+            .filter(|folder| folder.account == account)
+            .map(|folder| folder.path.clone())
+            .collect()
+    }
+
+    /// Every account's inbox that can be opened.
+    fn inbox_folders(&self) -> impl Iterator<Item = &Folder> {
+        self.folders
+            .values()
+            .flatten()
+            .filter(|folder| folder.selectable && folder.special == SpecialUse::Inbox)
+    }
+
+    /// The account of the folder on screen, else the first one.
+    fn account_on_screen(&self) -> Option<AccountId> {
+        match self.view {
+            ViewKey::Folder { id } => self.folder(id).map(|folder| folder.account_id),
+            ViewKey::Everything => None,
+        }
+        .or_else(|| self.ordered_accounts().first().map(|account| account.id))
     }
 
     fn is_inbox(&self, id: FolderId) -> bool {
@@ -439,6 +487,9 @@ impl AppState {
     fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
         self.drop_unlisted_selection();
         if self.selection.is_empty()
+            // The saved folder is still to come; opening a mail here would
+            // mark it read in a view the user did not leave.
+            && !self.folder_work.is_restore_pending()
             && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
         {
             self.selection.replace(&[first]);

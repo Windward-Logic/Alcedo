@@ -80,7 +80,11 @@ impl Session {
     /// Answer the question on screen.
     pub fn reply(&mut self, accept: bool) -> Outcome {
         let id = self.question().expect("a question").id;
-        self.apply(Intent::AnswerConfirm { id, accept })
+        self.apply(Intent::AnswerConfirm {
+            id,
+            accept,
+            date: None,
+        })
     }
 }
 

@@ -1,12 +1,20 @@
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 
+interface Props {
+  confirm: ConfirmDto;
+  /** `date` is the date field's value when the question has one. */
+  onAnswer(accept: boolean, date: string | null): void;
+}
+
 /** A question before something that cannot be undone. As in GNOME, Cancel
- * has the focus, so Enter and Escape both cancel. */
-export function ConfirmDialog({ confirm, onAnswer }: { confirm: ConfirmDto; onAnswer(accept: boolean): void }) {
+ * has the focus, so Enter and Escape both cancel. Give it the question's id as
+ * `key`: the chosen date is held here. */
+export function ConfirmDialog({ confirm, onAnswer }: Props) {
+  const [date, setDate] = useState(confirm.date?.value ?? null);
+  const dialog = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  const accept = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const before = document.activeElement;
     cancel.current?.focus();
@@ -17,11 +25,13 @@ export function ConfirmDialog({ confirm, onAnswer }: { confirm: ConfirmDto; onAn
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onAnswer(false);
+      onAnswer(false, null);
     } else if (event.key === 'Tab') {
-      // Two buttons: Tab stays between them.
+      // Tab stays inside the dialog.
       event.preventDefault();
-      (document.activeElement === cancel.current ? accept : cancel).current?.focus();
+      const stops = Array.from(dialog.current?.querySelectorAll<HTMLElement>('input, button:enabled') ?? []);
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
     }
   };
   return (
@@ -33,15 +43,31 @@ export function ConfirmDialog({ confirm, onAnswer }: { confirm: ConfirmDto; onAn
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-body"
+        ref={dialog}
         onKeyDown={onKeyDown}
       >
         <h2 id="confirm-title">{confirm.title}</h2>
         <p id="confirm-body">{confirm.body}</p>
+        {confirm.date && (
+          <input
+            type="date"
+            className="date-field"
+            aria-label={confirm.date.label}
+            value={date ?? ''}
+            onChange={(event) => setDate(event.target.value)}
+          />
+        )}
         <div className="dialog-buttons">
-          <button type="button" ref={cancel} onClick={() => onAnswer(false)}>
+          <button type="button" ref={cancel} onClick={() => onAnswer(false, null)}>
             {confirm.cancel_label}
           </button>
-          <button type="button" ref={accept} className="destructive" onClick={() => onAnswer(true)}>
+          <button
+            type="button"
+            className="destructive"
+            // A cleared date field has nothing to delete up to.
+            disabled={confirm.date !== null && !date}
+            onClick={() => onAnswer(true, date)}
+          >
             {confirm.accept_label}
           </button>
         </div>

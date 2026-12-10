@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use alcedo_core::{
-    AccountId, Folder, FolderId, folder_delimiter_for_parent, folder_display_name,
+    AccountId, Folder, FolderId, SpecialUse, folder_delimiter_for_parent, folder_display_name,
     imap_name_exists, join_mailbox_path, validate_folder_leaf,
 };
 use alcedo_i18n::{tr, trs};
@@ -39,6 +39,10 @@ pub struct FolderEditorLocRow {
     pub label: String,
     pub depth: usize,
     pub imap_name: Option<String>,
+    /// `None` for the account root.
+    pub special: Option<SpecialUse>,
+    pub has_children: bool,
+    pub is_expanded: bool,
 }
 
 fn account_for_mode(mode: &FolderEditorMode, folders: &[Folder]) -> Option<AccountId> {
@@ -96,7 +100,7 @@ fn should_exclude_from_location(
 
 /// The folder tree to choose a location from. A folder being edited cannot go
 /// inside itself, so it and its subfolders are left out.
-pub fn location_tree(
+fn location_tree(
     mode: &FolderEditorMode,
     folders: &[Folder],
     collapsed: &HashSet<String>,
@@ -136,6 +140,9 @@ pub fn location_rows(
         label: tr!("Account root"),
         depth: 0,
         imap_name: None,
+        special: None,
+        has_children: false,
+        is_expanded: true,
     }];
     rows.extend(
         location_tree(mode, folders, collapsed)
@@ -144,6 +151,9 @@ pub fn location_rows(
                 id: Some(entry.folder.id),
                 label: folder_display_name(&entry.folder),
                 depth: entry.depth as usize,
+                special: Some(entry.folder.special),
+                has_children: entry.has_children,
+                is_expanded: entry.is_expanded,
                 imap_name: Some(entry.folder.imap_name),
             }),
     );
@@ -237,7 +247,6 @@ pub fn submit_unchanged(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alcedo_core::SpecialUse;
     use uuid::Uuid;
 
     fn sample_folder(id: i64, imap_name: &str, selectable: bool) -> Folder {

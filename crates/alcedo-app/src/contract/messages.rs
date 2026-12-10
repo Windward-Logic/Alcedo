@@ -4,8 +4,9 @@ use alcedo_core::{AccountId, FolderId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderPickerDto, FolderTreeDto, ListMeta,
-    ReaderDto, RowMenuDto, StatusDto, ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderEditorDto, FolderPickerDto,
+    FolderTreeDto, ListMeta, MenuDto, MenuTarget, ReaderDto, StatusDto, ToastDto, UnreadDto,
+    ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -88,13 +89,68 @@ pub enum Intent {
         #[cfg_attr(feature = "ts", ts(type = "number"))]
         id: MessageId,
     },
-    CloseRowMenu,
+    /// A right-click in the folder pane.
+    OpenFolderMenu {
+        target: MenuTarget,
+    },
+    /// Close whichever menu is open.
+    CloseMenu,
+    /// Open the New Folder dialog.
+    NewFolder {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        parent: Option<FolderId>,
+    },
+    /// Open the Edit Folder dialog.
+    RenameFolder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    /// Ask before deleting the folder and its mail.
+    DeleteFolder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    /// Ask before emptying the folder.
+    EmptyFolder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    /// Ask for a date, then delete the folder's mail up to it.
+    DeleteFolderBefore {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        folder: FolderId,
+    },
+    /// Mark every message of the view read.
+    MarkViewRead {
+        view: ViewKey,
+    },
+    /// Ask the server for the view's new mail.
+    SyncView {
+        view: ViewKey,
+    },
+    /// Open or close a folder's subfolders in the folder dialog `id`.
+    ToggleEditorFolder {
+        id: u32,
+        path: String,
+    },
+    /// The folder dialog `id` was saved with `name` under `parent`, or
+    /// cancelled (`name` is `None`).
+    AnswerFolderEditor {
+        id: u32,
+        name: Option<String>,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+        parent: Option<FolderId>,
+    },
     /// Take back the delete or move the toast offers to undo.
     Undo,
     /// The answer to the question `id`.
     AnswerConfirm {
         id: u32,
         accept: bool,
+        /// The date field's value, when the question has one.
+        date: Option<String>,
     },
     /// A toast timed out or was closed.
     DismissToast {
@@ -193,7 +249,8 @@ pub struct Snapshot {
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
     pub picker: Option<FolderPickerDto>,
-    pub row_menu: Option<RowMenuDto>,
+    pub menu: Option<MenuDto>,
+    pub folder_editor: Option<FolderEditorDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
 }
@@ -253,8 +310,12 @@ pub enum PatchKind {
     Picker {
         picker: Option<FolderPickerDto>,
     },
-    /// The row menu on screen now, if any.
-    RowMenu {
-        menu: Option<RowMenuDto>,
+    /// The row or folder menu on screen now, if any.
+    Menu {
+        menu: Option<MenuDto>,
+    },
+    /// The New Folder or Edit Folder dialog on screen now, if any.
+    FolderEditor {
+        editor: Option<FolderEditorDto>,
     },
 }

@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, SpecialUse, UiCommand};
 use chrono::{DateTime, TimeZone};
 
+use super::asking::{self, Ask};
 use super::removals::{UndoKind, Undoable};
 use super::{AppState, Outcome, moving};
 use crate::contract::{PatchKind, ViewKey};
@@ -36,8 +37,7 @@ pub(super) fn delete_selection<Tz: TimeZone>(
         }
     }
     if !permanent.is_empty() {
-        state.removals.ask(permanent);
-        out.patch(confirm_patch(state));
+        asking::ask(state, Ask::Expunge(permanent), out);
     }
     if !to_trash.is_empty() {
         remove(state, &to_trash, DeleteToast::Default, now, out);
@@ -50,22 +50,17 @@ pub(super) fn ask_to_expunge_selection(state: &mut AppState, out: &mut Outcome) 
     if ids.is_empty() {
         return;
     }
-    state.removals.ask(ids);
-    out.patch(confirm_patch(state));
+    asking::ask(state, Ask::Expunge(ids), out);
 }
 
-pub(super) fn answer_confirm<Tz: TimeZone>(
+/// The permanent delete asked about was accepted.
+pub(super) fn expunge<Tz: TimeZone>(
     state: &mut AppState,
-    id: u32,
-    accept: bool,
+    ids: &[MessageId],
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    let accepted = state.removals.answer(id, accept);
-    out.patch(confirm_patch(state));
-    if let Some(ids) = accepted {
-        remove(state, &ids, DeleteToast::Permanent, now, out);
-    }
+    remove(state, ids, DeleteToast::Permanent, now, out);
 }
 
 /// Take the rows out of the list at once, move to the neighbouring row and
@@ -250,12 +245,6 @@ pub(super) fn delete_failed(
 pub(super) fn toasts_patch(state: &AppState) -> PatchKind {
     PatchKind::Toasts {
         toasts: state.removals.toasts(),
-    }
-}
-
-fn confirm_patch(state: &AppState) -> PatchKind {
-    PatchKind::Confirm {
-        confirm: state.removals.confirm(),
     }
 }
 

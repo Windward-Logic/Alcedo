@@ -4,7 +4,7 @@
 use alcedo_core::{Envelope, MessageId, SpecialUse, UiCommand};
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, IntentError, Outcome};
+use super::{AppState, IntentError, Outcome, folder_menus};
 use crate::actions::ActionContext;
 use crate::contract::{PatchKind, SelectMode, Target};
 
@@ -152,5 +152,9 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
             .filter(|id| state.selection.contains(*id)),
         next: id_at(cursor.map(|row| (row + 1).min(total.saturating_sub(1)))),
         previous: id_at(cursor.map(|row| row.saturating_sub(1))),
+        folder: state
+            .overlays
+            .folder_menu_target()
+            .and_then(|target| folder_menus::facts(state, target)),
     }
 }

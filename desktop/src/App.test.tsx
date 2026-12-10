@@ -14,6 +14,7 @@ const question = {
   body: 'This cannot be undone.',
   accept_label: 'Delete Permanently',
   cancel_label: 'Cancel',
+  date: null,
 };
 
 async function renderApp() {
@@ -55,7 +56,7 @@ describe('App', () => {
     pressDelete();
     expect(ipc.intent).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
-    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: false }]]);
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: false, date: null }]]);
   });
 
   it('accepts only from the destructive button', async () => {
@@ -64,7 +65,7 @@ describe('App', () => {
     await userEvent.keyboard('{Tab}');
     expect(screen.getByRole('button', { name: 'Delete Permanently' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: true }]]);
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: true, date: null }]]);
     emit({ type: 'Confirm', confirm: null });
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -72,7 +73,7 @@ describe('App', () => {
   it('shows the row menu, runs its items and lets no key act meanwhile', async () => {
     const { ipc, emit } = await renderApp();
     emit({
-      type: 'RowMenu',
+      type: 'Menu',
       menu: {
         sections: [
           [{ action: 'win.mail-reply', label: 'Reply', enabled: false }],
@@ -91,7 +92,7 @@ describe('App', () => {
     await userEvent.keyboard('{Enter}{Escape}');
     expect(ipc.intent.mock.calls).toEqual([
       [{ type: 'RunAction', id: 'win.mail-delete' }],
-      [{ type: 'CloseRowMenu' }],
+      [{ type: 'CloseMenu' }],
     ]);
   });
 });

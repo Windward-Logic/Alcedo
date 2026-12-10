@@ -6,7 +6,6 @@
 use alcedo_core::{AccountId, FolderId};
 use serde::{Deserialize, Serialize};
 
-use super::dto::ViewKey;
 use crate::list_density::ListDensity;
 
 /// Smallest and largest window and pane sizes a settings file may set; values
@@ -37,7 +36,7 @@ pub struct SettingsDto {
     pub window_height: u32,
     pub load_remote_images: bool,
     /// The view to reopen at start.
-    pub last_folder: Option<ViewKey>,
+    pub last_folder: Option<LastFolder>,
     /// Folders mail was last moved or copied to, newest first.
     #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
     pub recent_move_folders: Vec<FolderId>,

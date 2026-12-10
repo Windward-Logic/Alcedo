@@ -285,6 +285,7 @@ fn an_answer_to_an_old_question_does_nothing() {
     let out = session.apply(Intent::AnswerConfirm {
         id: old,
         accept: true,
+        date: None,
     });
 
     assert!(out.commands.is_empty());

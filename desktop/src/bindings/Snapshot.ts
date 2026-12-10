@@ -3,11 +3,12 @@ import type { AccountDto } from "./AccountDto";
 import type { ActionDto } from "./ActionDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ConfirmDto } from "./ConfirmDto";
+import type { FolderEditorDto } from "./FolderEditorDto";
 import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
+import type { MenuDto } from "./MenuDto";
 import type { ReaderDto } from "./ReaderDto";
-import type { RowMenuDto } from "./RowMenuDto";
 import type { SettingsDto } from "./SettingsDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
@@ -21,7 +22,7 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, picker: FolderPickerDto | null, row_menu: RowMenuDto | null, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, 
 /**
  * The action table; the front end has no keys of its own.
  */

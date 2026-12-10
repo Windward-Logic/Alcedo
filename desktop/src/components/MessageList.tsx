@@ -12,7 +12,7 @@ import { startMessageDrag } from '../state/dragMessages';
 import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
 import { Icon } from './Icon';
-import type { Point } from './RowMenu';
+import type { Point } from './ContextMenu';
 
 /** What a row can ask for; the keyboard goes through the action table. */
 export interface RowActions {

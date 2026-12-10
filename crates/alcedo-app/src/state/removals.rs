@@ -1,7 +1,7 @@
 //! What taking mail out of a list leaves outstanding: the rows a delete keeps
 //! hidden until the engine confirms, what Undo would bring back (after a delete
-//! or a move), the permanent-delete question and the toasts. It keeps ids and
-//! text; `deleting` and `moving` apply it to the screen.
+//! or a move) and the toasts, a folder's date delete among them. It keeps ids
+//! and text; `deleting`, `moving` and `folding` apply it to the screen.
 //!
 //! There is one Undo: the latest delete or move owns it.
 //!
@@ -17,14 +17,15 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{Envelope, FolderId, MessageId};
 use alcedo_i18n::tr;
 
-use crate::contract::{ConfirmDto, ToastDto};
+use crate::contract::ToastDto;
 use crate::delete_text::{
     DeleteToast, delete_failure_title, delete_pending_title, delete_success_title,
-    permanent_delete_dialog_copy,
 };
 
 /// How long a finished or failed delete stays on screen.
 const TOAST_MS: u32 = 8_000;
+/// How long the result of a date delete stays, as in GNOME.
+const FOLDER_TOAST_MS: u32 = 4_000;
 
 /// The messages of the last delete.
 #[derive(Debug)]
@@ -57,12 +58,6 @@ pub(super) struct Undoable {
     pub envelopes: Vec<Envelope>,
 }
 
-#[derive(Debug)]
-struct Question {
-    id: u32,
-    ids: Vec<MessageId>,
-}
-
 #[derive(Debug, Default)]
 pub(super) struct Removals {
     /// Rows hidden until the engine confirms, with the folder each was in.
@@ -71,11 +66,12 @@ pub(super) struct Removals {
     undo: Undoable,
     /// Moved messages the engine has listed in their old folder again.
     listed_again: HashSet<MessageId>,
-    question: Option<Question>,
     /// The latest delete or move; it carries Undo.
     toast: Option<ToastDto>,
     /// Anything else to say: a failed delete, a copy, a move that cannot be.
     notice: Option<ToastDto>,
+    /// A folder's date delete that has not finished.
+    running: Option<ToastDto>,
     last_id: u32,
 }
 
@@ -85,35 +81,12 @@ impl Removals {
     }
 
     pub fn toasts(&self) -> Vec<ToastDto> {
-        self.toast.iter().chain(&self.notice).cloned().collect()
-    }
-
-    pub fn confirm(&self) -> Option<ConfirmDto> {
-        let question = self.question.as_ref()?;
-        let (title, body, accept_label) = permanent_delete_dialog_copy(question.ids.len());
-        Some(ConfirmDto {
-            id: question.id,
-            title,
-            body,
-            accept_label,
-            cancel_label: tr!("Cancel"),
-        })
-    }
-
-    /// Ask before erasing `ids`.
-    pub fn ask(&mut self, ids: Vec<MessageId>) {
-        let id = self.next_id();
-        self.question = Some(Question { id, ids });
-    }
-
-    /// The answer to question `id`: the messages to erase, if it was accepted.
-    /// An answer to a question no longer asked does nothing.
-    pub fn answer(&mut self, id: u32, accept: bool) -> Option<Vec<MessageId>> {
-        if self.question.as_ref()?.id != id {
-            return None;
-        }
-        let question = self.question.take()?;
-        accept.then_some(question.ids)
+        self.running
+            .iter()
+            .chain(&self.toast)
+            .chain(&self.notice)
+            .cloned()
+            .collect()
     }
 
     /// A delete was sent to the engine. `sources` are the rows it took from the
@@ -156,6 +129,22 @@ impl Removals {
     /// Say something that has no Undo.
     pub fn notify(&mut self, text: String) {
         self.notice = Some(self.toast_dto(text, false, Some(TOAST_MS)));
+    }
+
+    /// Say that a date delete is running, until [`Self::finished`] or
+    /// [`Self::running_ended`].
+    pub fn running(&mut self, text: String) {
+        self.running = Some(self.toast_dto(text, false, None));
+    }
+
+    pub fn running_ended(&mut self) {
+        self.running = None;
+    }
+
+    /// A date delete finished.
+    pub fn finished(&mut self, text: String) {
+        self.running = None;
+        self.notice = Some(self.toast_dto(text, false, Some(FOLDER_TOAST_MS)));
     }
 
     /// The engine listed `envelopes`. A move that failed lists the messages in
@@ -294,6 +283,10 @@ impl Removals {
         }
         if self.notice.as_ref().is_some_and(|toast| toast.id == id) {
             self.notice = None;
+            return true;
+        }
+        if self.running.as_ref().is_some_and(|toast| toast.id == id) {
+            self.running = None;
             return true;
         }
         false

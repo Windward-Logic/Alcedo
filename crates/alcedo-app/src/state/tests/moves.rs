@@ -5,7 +5,7 @@ use alcedo_core::Envelope;
 
 use super::session::{Session, select_rows, special_folder};
 use super::*;
-use crate::contract::{FolderPickerDto, PickerMode, RowMenuDto, ToastDto};
+use crate::contract::{FolderPickerDto, MenuDto, PickerMode, ToastDto};
 
 /// The demo account with an Archive folder.
 const CAROL: usize = 2;
@@ -51,8 +51,8 @@ fn picker(session: &Session) -> FolderPickerDto {
         .expect("a folder picker")
 }
 
-fn menu(session: &Session) -> Option<RowMenuDto> {
-    session.state.snapshot(0, &base()).row_menu
+fn menu(session: &Session) -> Option<MenuDto> {
+    session.state.snapshot(0, &base()).menu
 }
 
 fn undo_flags(toasts: &[ToastDto]) -> Vec<bool> {

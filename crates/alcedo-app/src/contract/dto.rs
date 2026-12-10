@@ -312,6 +312,77 @@ pub struct ConfirmDto {
     pub body: String,
     pub accept_label: String,
     pub cancel_label: String,
+    /// A date to choose before accepting.
+    pub date: Option<DateFieldDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DateFieldDto {
+    pub label: String,
+    /// `YYYY-MM-DD`, as a date input holds it.
+    pub value: String,
+}
+
+/// What a right-click in the folder pane was on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MenuTarget {
+    /// "Everything" or a folder row.
+    View { view: ViewKey },
+    /// An account's heading.
+    Account {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// Empty space in the pane.
+    Pane,
+}
+
+/// The New Folder or Edit Folder dialog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FolderEditorDto {
+    pub id: u32,
+    pub title: String,
+    pub accept_label: String,
+    pub cancel_label: String,
+    pub name_label: String,
+    /// What the name field holds when the dialog opens.
+    pub name: String,
+    pub location_label: String,
+    /// The account root, then the account's folders.
+    pub rows: Vec<EditorRowDto>,
+    /// The place picked when the dialog opens; `None` is the account root.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub location: Option<FolderId>,
+    /// Facts about the folder being edited; empty for a new one.
+    pub details: Vec<DetailDto>,
+    /// Why the last try was refused.
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct EditorRowDto {
+    /// `None` for the account root.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub id: Option<FolderId>,
+    pub label: String,
+    pub depth: u32,
+    pub kind: Option<FolderKind>,
+    pub has_children: bool,
+    pub expanded: bool,
+    /// Server path, to open or close the row.
+    pub path: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DetailDto {
+    pub label: String,
+    pub value: String,
 }
 
 /// The "Move to Folder" or "Copy to Folder" dialog.
@@ -347,10 +418,10 @@ pub struct PickerRowDto {
     pub path: Option<String>,
 }
 
-/// The menu of a right-clicked row: sections of items.
+/// A right-click menu: sections of items.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct RowMenuDto {
+pub struct MenuDto {
     pub sections: Vec<Vec<MenuItemDto>>,
 }
 

@@ -1,5 +1,6 @@
-//! The folder picker and the row menu: what is open and what it shows. The
-//! picker's rows come from `folder_picker`; `moving` carries out a choice.
+//! What lies over the window, and the folder picker and menus themselves. The
+//! picker's rows come from `folder_picker`; `moving` carries out a choice. The
+//! folder dialog is in `folder_editing`, the question in `asking`.
 //!
 //! A selection spanning accounts gets one picker per account in turn, as in
 //! GNOME.
@@ -10,11 +11,13 @@ use alcedo_core::{AccountId, MessageId, SpecialUse};
 use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone};
 
+use super::asking::Question;
+use super::folder_editing::FolderEditor;
 use super::selecting::action_context;
-use super::{AppState, IntentError, Outcome, moving};
+use super::{AppState, IntentError, Outcome, folder_menus, moving};
 use crate::actions::row_menu_dto;
 use crate::contract::{
-    FolderKind, FolderPickerDto, PatchKind, PickerMode, PickerRowDto, RowMenuDto,
+    FolderKind, FolderPickerDto, MenuDto, MenuTarget, PatchKind, PickerMode, PickerRowDto,
 };
 use crate::folder_picker::folder_picker_rows;
 use crate::move_rules::{group_ids_by_account, homogeneous_folder};
@@ -31,27 +34,48 @@ struct Picker {
     collapsed: HashSet<String>,
 }
 
+/// The right-click menu that is open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpenMenu {
+    /// Of the selected rows.
+    Row,
+    Folder(MenuTarget),
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Overlays {
     picker: Option<Picker>,
     /// Accounts still waiting for their own picker.
     waiting: VecDeque<(AccountId, Vec<MessageId>)>,
-    row_menu: bool,
+    menu: Option<OpenMenu>,
+    pub editor: Option<FolderEditor>,
+    pub question: Option<Question>,
     last_id: u32,
 }
 
 impl Overlays {
+    /// Numbers a dialog, so an answer to one already closed is ignored.
+    pub fn next_id(&mut self) -> u32 {
+        self.last_id = self.last_id.wrapping_add(1);
+        self.last_id
+    }
+
+    pub fn folder_menu_target(&self) -> Option<MenuTarget> {
+        match self.menu {
+            Some(OpenMenu::Folder(target)) => Some(target),
+            Some(OpenMenu::Row) | None => None,
+        }
+    }
+
     fn open_next(&mut self, mode: PickerMode) {
-        self.picker = self.waiting.pop_front().map(|(account, messages)| {
-            self.last_id = self.last_id.wrapping_add(1);
-            Picker {
-                id: self.last_id,
-                mode,
-                account,
-                messages,
-                query: String::new(),
-                collapsed: HashSet::new(),
-            }
+        let next = self.waiting.pop_front();
+        self.picker = next.map(|(account, messages)| Picker {
+            id: self.next_id(),
+            mode,
+            account,
+            messages,
+            query: String::new(),
+            collapsed: HashSet::new(),
         });
     }
 
@@ -135,14 +159,19 @@ pub(super) fn open_row_menu<Tz: TimeZone>(
         state.list.touch();
         state.show_selection(now, out);
     }
-    state.overlays.row_menu = true;
-    out.patch(row_menu_patch(state));
+    state.overlays.menu = Some(OpenMenu::Row);
+    out.patch(menu_patch(state));
     Ok(())
 }
 
-pub(super) fn close_row_menu(state: &mut AppState, out: &mut Outcome) {
-    if std::mem::take(&mut state.overlays.row_menu) {
-        out.patch(row_menu_patch(state));
+pub(super) fn open_folder_menu(state: &mut AppState, target: MenuTarget, out: &mut Outcome) {
+    state.overlays.menu = Some(OpenMenu::Folder(target));
+    out.patch(menu_patch(state));
+}
+
+pub(super) fn close_menu(state: &mut AppState, out: &mut Outcome) {
+    if state.overlays.menu.take().is_some() {
+        out.patch(menu_patch(state));
     }
 }
 
@@ -152,9 +181,9 @@ fn picker_patch(state: &AppState) -> PatchKind {
     }
 }
 
-fn row_menu_patch(state: &AppState) -> PatchKind {
-    PatchKind::RowMenu {
-        menu: state.row_menu_dto(),
+pub(super) fn menu_patch(state: &AppState) -> PatchKind {
+    PatchKind::Menu {
+        menu: state.menu_dto(),
     }
 }
 
@@ -218,9 +247,10 @@ impl AppState {
         })
     }
 
-    pub(super) fn row_menu_dto(&self) -> Option<RowMenuDto> {
-        self.overlays
-            .row_menu
-            .then(|| row_menu_dto(&action_context(self)))
+    pub(super) fn menu_dto(&self) -> Option<MenuDto> {
+        match self.overlays.menu? {
+            OpenMenu::Row => Some(row_menu_dto(&action_context(self))),
+            OpenMenu::Folder(target) => folder_menus::dto(self, target),
+        }
     }
 }

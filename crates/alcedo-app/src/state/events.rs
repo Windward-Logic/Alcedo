@@ -2,13 +2,13 @@
 //! list, body, remote-image, status, error and sign-in events; every other
 //! event is logged by name and dropped.
 
-use alcedo_core::{AccountId, CidInline, MessageId, SyncEvent, normalize_sender_email};
+use alcedo_core::{AccountId, CidInline, FolderId, MessageId, SyncEvent, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
 use super::list::list_kind_matches_view;
 use super::reader::LoadedBody;
-use super::{AppState, Effect, Outcome};
+use super::{AppState, Effect, Outcome, folding, overlays};
 use crate::contract::{PatchKind, ViewKey};
 use crate::mail_document::MailBody;
 use crate::variant_name::variant_name;
@@ -34,15 +34,27 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         SyncEvent::AccountRemoved(account) => remove_account(state, account, now, &mut out),
         SyncEvent::FoldersUpdated { account, folders } => {
+            let before: Vec<FolderId> = state
+                .account_folders(account)
+                .iter()
+                .map(|f| f.id)
+                .collect();
             state.folders.insert(account, folders);
             out.patch(PatchKind::FolderTree {
                 tree: state.folder_tree_dto(account),
             });
             check_restored_folder(state, &mut out);
+            folding::folders_updated(state, account, &before, now, &mut out);
+            redraw_folder_overlays(state, &mut out);
             out.patch(PatchKind::Status {
                 status: state.status_dto(),
             });
         }
+        SyncEvent::FolderDeleteFinished {
+            folder,
+            removed,
+            moved_to_trash,
+        } => folding::date_delete_finished(state, folder, removed, moved_to_trash, &mut out),
         SyncEvent::EnvelopesReplaced {
             mut envelopes,
             kind,
@@ -187,7 +199,8 @@ pub(super) fn apply<Tz: TimeZone>(
                 status: state.status_dto(),
             });
         }
-        SyncEvent::Error { message, .. } => {
+        SyncEvent::Error { account, message } => {
+            folding::engine_failed(state, account, &mut out);
             // An undo the engine could not do sends no list; stop holding its
             // rows so the next list decides.
             state.restoring.clear();
@@ -213,6 +226,23 @@ pub(super) fn apply<Tz: TimeZone>(
         }
     }
     out
+}
+
+/// A menu or dialog open on the folders must show what is there now.
+fn redraw_folder_overlays(state: &AppState, out: &mut Outcome) {
+    if state.overlays.folder_menu_target().is_some() {
+        out.patch(overlays::menu_patch(state));
+    }
+    if state.overlays.editor.is_some() {
+        out.patch(PatchKind::FolderEditor {
+            editor: state.folder_editor_dto(),
+        });
+    }
+    if state.overlays.question.is_some() {
+        out.patch(PatchKind::Confirm {
+            confirm: state.confirm_dto(),
+        });
+    }
 }
 
 /// The folder reopened from settings may be gone. Once every account has
@@ -293,10 +323,13 @@ fn remove_account<Tz: TimeZone>(
     match state.view {
         ViewKey::Folder { id } if folder_ids.contains(&id) => {
             super::intents::switch_view(state, ViewKey::Everything, out);
+            folding::remember_view(state, out);
         }
         _ => {
             state.list.retain(|envelope| envelope.account_id != account);
             state.settle_list(now, out);
         }
     }
+    folding::account_removed(state, account, now, out);
+    redraw_folder_overlays(state, out);
 }

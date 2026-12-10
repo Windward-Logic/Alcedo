@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 
 import type { AccountDto } from '../bindings/AccountDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
+import type { MenuTarget } from '../bindings/MenuTarget';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
 import { carriesMessage, draggedMessage } from '../state/dragMessages';
 import { sameView } from '../state/screen';
+import type { Point } from './ContextMenu';
 import { Icon } from './Icon';
 
 interface Props {
@@ -19,6 +21,8 @@ interface Props {
   onToggleAccount(account: string): void;
   /** A message was dropped on a folder. */
   onDropMessage(folder: number, id: number, copy: boolean): void;
+  /** A right-click in the pane. */
+  onOpenMenu(target: MenuTarget, at: Point): void;
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */
@@ -31,18 +35,26 @@ export function FolderPane({
   onToggleFolder,
   onToggleAccount,
   onDropMessage,
+  onOpenMenu,
 }: Props) {
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
   const everything: ViewKey = { kind: 'everything' };
+  // The innermost row answers; the webview's own menu never shows.
+  const menuFor = (target: MenuTarget) => (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onOpenMenu(target, { x: event.clientX, y: event.clientY });
+  };
   return (
     <aside className="folder-pane" style={{ width }} aria-label={t('Folders')}>
       <header className="pane-title">{t('Alcedo')}</header>
-      <div className="folder-scroll">
+      <div className="folder-scroll" onContextMenu={menuFor({ kind: 'pane' })}>
         <button
           type="button"
           className={'everything' + (sameView(view, everything) ? ' selected' : '')}
           aria-current={sameView(view, everything) ? 'true' : undefined}
           onClick={() => onSelect(everything)}
+          onContextMenu={menuFor({ kind: 'view', view: everything })}
         >
           <Icon name="everything" />
           <span>{t('Everything')}</span>
@@ -57,6 +69,7 @@ export function FolderPane({
                 className="account-header"
                 aria-expanded={!tree.collapsed}
                 onClick={() => onToggleAccount(account.id)}
+                onContextMenu={menuFor({ kind: 'account', account: account.id })}
               >
                 <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
                 <span className="avatar" style={{ background: account.accent }}>
@@ -74,6 +87,7 @@ export function FolderPane({
                       onSelect={() => onSelect({ kind: 'folder', id: node.id })}
                       onToggle={() => onToggleFolder(account.id, node.path)}
                       onDropMessage={(id, copy) => onDropMessage(node.id, id, copy)}
+                      onContextMenu={menuFor({ kind: 'view', view: { kind: 'folder', id: node.id } })}
                     />
                   ))}
                 </ul>
@@ -98,12 +112,14 @@ function FolderRow({
   onSelect,
   onToggle,
   onDropMessage,
+  onContextMenu,
 }: {
   node: FolderNodeDto;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
   onDropMessage(id: number, copy: boolean): void;
+  onContextMenu(event: MouseEvent): void;
 }) {
   const [isDropTarget, setDropTarget] = useState(false);
   // Unread mail in folded-away subfolders counts on the parent.
@@ -112,6 +128,9 @@ function FolderRow({
     <li
       className={'folder' + (selected ? ' selected' : '') + (isDropTarget ? ' drop-target' : '')}
       style={{ paddingLeft: 8 + node.depth * 16 }}
+      // On the row, not the button: a folder that cannot be opened has a menu
+      // too, and its button takes no events.
+      onContextMenu={onContextMenu}
       onDragOver={(event) => {
         if (!node.selectable || !carriesMessage(event)) return;
         event.preventDefault();

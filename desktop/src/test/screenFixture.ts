@@ -17,6 +17,10 @@ export interface ScreenFixture {
   move_picker: { snapshot: Snapshot; window: ListWindow };
   /** The third row's menu open. */
   row_menu: { snapshot: Snapshot; window: ListWindow };
+  /** The first account's inbox menu open. */
+  folder_menu: { snapshot: Snapshot; window: ListWindow };
+  /** "New Folder" open. */
+  folder_editor: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;

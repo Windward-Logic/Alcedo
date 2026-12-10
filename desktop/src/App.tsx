@@ -4,11 +4,12 @@ import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
 import { AppRail } from './components/AppRail';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { ContextMenu, type Point } from './components/ContextMenu';
+import { FolderEditorDialog } from './components/FolderEditorDialog';
 import { FolderPane } from './components/FolderPane';
 import { FolderPickerDialog } from './components/FolderPickerDialog';
 import { MessageList } from './components/MessageList';
 import { Reader } from './components/Reader';
-import { type Point, RowMenu } from './components/RowMenu';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
@@ -30,14 +31,14 @@ export function App() {
   return <MainWindow screen={screen} send={send} />;
 }
 
-/** While a question, the folder picker or a menu is open, keys work there and
- * nothing else. */
+/** While a question, a dialog or a menu is open, keys work there and nothing
+ * else. */
 const NO_ACTIONS: ActionDto[] = [];
 
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const { settings } = screen;
   const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
-  const isCovered = Boolean(screen.confirm ?? screen.picker ?? screen.rowMenu);
+  const isCovered = Boolean(screen.confirm ?? screen.picker ?? screen.folderEditor ?? screen.menu);
   useShortcuts(isCovered ? NO_ACTIONS : screen.actions, runAction);
   useRefuseStrayDrops();
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
@@ -54,6 +55,10 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
           onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
+          onOpenMenu={(target, at) => {
+            setMenuAt(at);
+            send({ type: 'OpenFolderMenu', target });
+          }}
         />
         <main className={'content reading-' + settings.reading_pane}>
           {screen.authRequired.map((notice) => (
@@ -94,16 +99,37 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   );
 }
 
-/** What lies over the window: toasts, a question, the folder picker and the
- * row menu. */
+/** What lies over the window: toasts, a question, the folder dialogs and the
+ * right-click menu. */
 function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Intent): void; menuAt: Point }) {
   const undo = useCallback(() => send({ type: 'Undo' }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
-  const { confirm, picker, rowMenu } = screen;
+  const { confirm, picker, folderEditor, menu } = screen;
   return (
     <>
       <Toasts toasts={screen.toasts} onUndo={undo} onDismiss={dismiss} />
-      {confirm && <ConfirmDialog confirm={confirm} onAnswer={(accept) => send({ type: 'AnswerConfirm', id: confirm.id, accept })} />}
+      {confirm && (
+        <ConfirmDialog
+          key={confirm.id}
+          confirm={confirm}
+          onAnswer={(accept, date) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date })}
+        />
+      )}
+      {folderEditor && (
+        <FolderEditorDialog
+          key={folderEditor.id}
+          editor={folderEditor}
+          onToggle={(path) => send({ type: 'ToggleEditorFolder', id: folderEditor.id, path })}
+          onAnswer={(answer) =>
+            send({
+              type: 'AnswerFolderEditor',
+              id: folderEditor.id,
+              name: answer?.name ?? null,
+              parent: answer?.parent ?? null,
+            })
+          }
+        />
+      )}
       {picker && (
         <FolderPickerDialog
           key={picker.id}
@@ -113,12 +139,12 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
           onAnswer={(folder) => send({ type: 'AnswerPicker', id: picker.id, folder })}
         />
       )}
-      {rowMenu && (
-        <RowMenu
-          menu={rowMenu}
+      {menu && (
+        <ContextMenu
+          menu={menu}
           at={menuAt}
           onRun={(id) => send({ type: 'RunAction', id })}
-          onClose={() => send({ type: 'CloseRowMenu' })}
+          onClose={() => send({ type: 'CloseMenu' })}
         />
       )}
     </>

@@ -7,11 +7,13 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::*;
-use crate::contract::{Intent, PatchKind, SelectMode, Target, ThemePaintDto, ViewKey};
+use crate::contract::{Intent, LastFolder, PatchKind, SelectMode, Target, ThemePaintDto, ViewKey};
+use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
 mod delete;
+mod folders;
 mod moves;
 mod selection;
 mod session;
@@ -40,10 +42,18 @@ fn config() -> AppConfig {
     }
 }
 
+/// `view` as an older settings file saved it: by store id.
+fn saved(view: ViewKey) -> LastFolder {
+    match view {
+        ViewKey::Everything => LastFolder::Everything,
+        ViewKey::Folder { id } => LastFolder::Folder { id },
+    }
+}
+
 /// A state that knows the fixture's accounts and folders, showing `view`.
 fn state_with(fixture: &MockFixture, view: ViewKey) -> AppState {
     let settings = SettingsDto {
-        last_folder: Some(view),
+        last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };
     let mut state = AppState::new(config(), settings);
@@ -588,7 +598,7 @@ fn select_view_asks_for_the_list_and_remembers_it() {
     assert!(state.reader.is_none());
     assert!(out.effects.iter().any(|e| matches!(
         e,
-        Effect::SaveSettings { settings } if settings.last_folder == Some(ViewKey::Everything)
+        Effect::SaveSettings { settings } if settings.last_folder == Some(LastFolder::Everything)
     )));
     let _ = fixture;
     assert_eq!(
@@ -772,7 +782,7 @@ fn account_chip_falls_back_to_initials_of_the_label() {
 /// A fresh state restoring `view` from settings, before any engine event.
 fn restoring(view: ViewKey) -> AppState {
     let settings = SettingsDto {
-        last_folder: Some(view),
+        last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };
     AppState::new(config(), settings)
@@ -833,7 +843,7 @@ fn restored_folder_waits_until_every_account_sent_its_folders() {
 }
 
 #[test]
-fn restored_folder_check_ends_once_the_folder_was_found() {
+fn a_viewed_folder_deleted_later_gives_way_to_its_accounts_default() {
     let fixture = MockFixture::standard(base());
     let inbox = inbox_of(&fixture, 0).id;
     let mut state = restoring(ViewKey::Folder { id: inbox });
@@ -841,10 +851,11 @@ fn restored_folder_check_ends_once_the_folder_was_found() {
     for index in 0..fixture.folders.len() {
         announce_folders(&mut state, &fixture, index);
     }
-    // Later the folder disappears (deleted elsewhere): folder operations
-    // are Phase 2's; the start-up check must not move the view now.
+    // Later the folder disappears (deleted here or elsewhere). GNOME shows
+    // the account's default folder, not "Everything".
     let (account, folders) = &fixture.folders[0];
     let without: Vec<_> = folders.iter().filter(|f| f.id != inbox).cloned().collect();
+    let fallback = find_default_folder(&without).expect("another folder");
     state.apply_event(
         SyncEvent::FoldersUpdated {
             account: *account,
@@ -852,7 +863,7 @@ fn restored_folder_check_ends_once_the_folder_was_found() {
         },
         &base(),
     );
-    assert_eq!(state.view, ViewKey::Folder { id: inbox });
+    assert_eq!(state.view, ViewKey::Folder { id: fallback });
 }
 
 #[test]

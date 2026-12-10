@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { PickerRowDto } from '../bindings/PickerRowDto';
-import { t } from '../i18n/t';
+import { FolderDisclosure } from './FolderDisclosure';
 import { Icon } from './Icon';
 
 interface Props {
@@ -137,7 +137,7 @@ export function FolderPickerDialog({ picker, onFilter, onToggle, onAnswer }: Pro
                   onClick={() => choose(index)}
                   onDoubleClick={() => isUsable(row) && onAnswer(row.id)}
                 >
-                  <Disclosure row={row} onToggle={onToggle} />
+                  <FolderDisclosure row={row} onToggle={onToggle} />
                   {row.kind && <Icon name={row.kind} />}
                   <span className="folder-name">{row.label}</span>
                 </li>
@@ -147,27 +147,5 @@ export function FolderPickerDialog({ picker, onFilter, onToggle, onAnswer }: Pro
         )}
       </div>
     </div>
-  );
-}
-
-function Disclosure({ row, onToggle }: { row: PickerRowDto; onToggle(path: string): void }) {
-  const { path } = row;
-  if (!row.has_children || path === null) return <span className="disclosure-space" />;
-  return (
-    <button
-      type="button"
-      className="disclosure"
-      aria-label={
-        row.expanded ? t('Collapse {name}', { name: row.label }) : t('Expand {name}', { name: row.label })
-      }
-      aria-expanded={row.expanded}
-      onClick={(event) => {
-        event.stopPropagation();
-        onToggle(path);
-      }}
-      onDoubleClick={(event) => event.stopPropagation()}
-    >
-      <Icon name={row.expanded ? 'chevronDown' : 'chevronRight'} />
-    </button>
   );
 }

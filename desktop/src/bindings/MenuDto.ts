@@ -2,6 +2,6 @@
 import type { MenuItemDto } from "./MenuItemDto";
 
 /**
- * The menu of a right-clicked row: sections of items.
+ * A right-click menu: sections of items.
  */
-export type RowMenuDto = { sections: Array<Array<MenuItemDto>>, };
+export type MenuDto = { sections: Array<Array<MenuItemDto>>, };

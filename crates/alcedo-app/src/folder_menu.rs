@@ -48,8 +48,9 @@ pub struct FolderMenuSpec {
 /// A menu item: the label to show and the action it runs.
 pub type FolderMenuEntry = (String, &'static str);
 
-/// GTK marks the keyboard letter of a menu label with `_`; this menu has none.
-fn without_mnemonic(label: &str) -> String {
+/// GTK marks the keyboard letter of a menu label with `_`; this app's menus
+/// have none.
+pub(crate) fn without_mnemonic(label: &str) -> String {
     label.replacen('_', "", 1)
 }
 

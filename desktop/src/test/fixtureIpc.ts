@@ -17,6 +17,8 @@ export function fixtureIpc(): Ipc {
     toast: standardScreen.toast_undo,
     picker: standardScreen.move_picker,
     menu: standardScreen.row_menu,
+    'folder-menu': standardScreen.folder_menu,
+    'folder-editor': standardScreen.folder_editor,
   };
   const shot = new URLSearchParams(location.search).get('shot');
   const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;
@@ -30,8 +32,8 @@ export function fixtureIpc(): Ipc {
   const readingPane = import.meta.env.VITE_SCREENSHOT_READING_PANE === 'right' ? 'right' : snapshot.settings.reading_pane;
   const shown = {
     ...snapshot,
-    // The menu opens where the pointer is, so it arrives after a right-click.
-    row_menu: null,
+    // A menu opens where the pointer is, so it arrives after a right-click.
+    menu: null,
     settings: { ...snapshot.settings, reading_pane: readingPane },
     reader: snapshot.reader && { ...snapshot.reader, doc_url: blobUrl(snapshot.reader.doc_url) },
   };
@@ -47,8 +49,8 @@ export function fixtureIpc(): Ipc {
         }
         case 'intent': {
           const { intent } = args as { intent: Intent };
-          if (intent.type === 'OpenRowMenu') {
-            const kind = { type: 'RowMenu', menu: snapshot.row_menu };
+          if (intent.type === 'OpenRowMenu' || intent.type === 'OpenFolderMenu') {
+            const kind = { type: 'Menu', menu: snapshot.menu };
             void emit('alcedo://patch', { seq: shown.seq + 1, kind });
           }
           return null;

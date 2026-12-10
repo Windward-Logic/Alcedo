@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from 'react';
 
-import type { RowMenuDto } from '../bindings/RowMenuDto';
+import type { MenuDto } from '../bindings/MenuDto';
 
 /** Where the pointer was when the menu was asked for. */
 export interface Point {
@@ -9,7 +9,7 @@ export interface Point {
 }
 
 interface Props {
-  menu: RowMenuDto;
+  menu: MenuDto;
   at: Point;
   onRun(action: string): void;
   onClose(): void;
@@ -17,9 +17,9 @@ interface Props {
 
 const EDGE = 4;
 
-/** The menu of a right-clicked row. Rust says what is in it and what can be
- * chosen; this only places it and moves between the items. */
-export function RowMenu({ menu, at, onRun, onClose }: Props) {
+/** The right-click menu of a message row or a folder. Rust says what is in it
+ * and what can be chosen; this only places it and moves between the items. */
+export function ContextMenu({ menu, at, onRun, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Keep the whole menu inside the window.

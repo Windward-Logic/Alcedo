@@ -69,15 +69,8 @@ impl AppState {
     }
 
     pub(super) fn folder_tree_dto(&self, account: alcedo_core::AccountId) -> FolderTreeDto {
-        let collapsed: HashSet<String> = self
-            .settings
-            .collapsed_folders
-            .iter()
-            .filter(|folder| folder.account == account)
-            .map(|folder| folder.path.clone())
-            .collect();
-        let folders = self.folders.get(&account).map(Vec::as_slice).unwrap_or(&[]);
-        let nodes = build_folder_tree(folders, &collapsed)
+        let collapsed = self.collapsed_paths(account);
+        let nodes = build_folder_tree(self.account_folders(account), &collapsed)
             .into_iter()
             .map(|entry| FolderNodeDto {
                 id: entry.folder.id,

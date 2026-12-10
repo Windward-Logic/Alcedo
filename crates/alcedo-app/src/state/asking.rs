@@ -1,0 +1,133 @@
+//! The one question on screen before something that cannot be undone: erasing
+//! mail, or deleting, emptying or date-deleting a folder. Destructive commands
+//! leave only through an accepted question.
+
+use alcedo_core::{Folder, FolderId, MessageId};
+use alcedo_i18n::tr;
+use chrono::{DateTime, NaiveDate, TimeZone};
+
+use super::{AppState, IntentError, Outcome, deleting, folding};
+use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
+use crate::delete_text::permanent_delete_dialog_copy;
+use crate::folder_text::{
+    QuestionText, delete_before_date_label, delete_before_question, delete_folder_question,
+    empty_folder_question,
+};
+
+/// The format a date field sends and is filled with.
+const DATE_FIELD: &str = "%Y-%m-%d";
+
+#[derive(Debug)]
+pub(super) enum Ask {
+    Expunge(Vec<MessageId>),
+    DeleteFolder(FolderId),
+    EmptyFolder(FolderId),
+    /// `today` fills the date field.
+    DeleteBefore {
+        folder: FolderId,
+        today: NaiveDate,
+    },
+}
+
+#[derive(Debug)]
+pub(super) struct Question {
+    id: u32,
+    ask: Ask,
+}
+
+pub(super) fn ask(state: &mut AppState, ask: Ask, out: &mut Outcome) {
+    let id = state.overlays.next_id();
+    state.overlays.question = Some(Question { id, ask });
+    out.patch(confirm_patch(state));
+}
+
+/// An answer to a question no longer asked does nothing. A date that cannot be
+/// read keeps the question open.
+pub(super) fn answer<Tz: TimeZone>(
+    state: &mut AppState,
+    id: u32,
+    accept: bool,
+    date: Option<&str>,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let Some(question) = state.overlays.question.as_ref().filter(|q| q.id == id) else {
+        return Ok(());
+    };
+    let through = match question.ask {
+        Ask::DeleteBefore { .. } if accept => Some(
+            date.and_then(|date| NaiveDate::parse_from_str(date, DATE_FIELD).ok())
+                .ok_or(IntentError::InvalidDate)?,
+        ),
+        _ => None,
+    };
+    let Some(question) = state.overlays.question.take() else {
+        return Ok(());
+    };
+    out.patch(confirm_patch(state));
+    if !accept {
+        return Ok(());
+    }
+    match question.ask {
+        Ask::Expunge(ids) => deleting::expunge(state, &ids, now, out),
+        Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
+        Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
+        Ask::DeleteBefore { folder, .. } => {
+            if let Some(through) = through {
+                folding::delete_before(state, folder, through, out);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn confirm_patch(state: &AppState) -> PatchKind {
+    PatchKind::Confirm {
+        confirm: state.confirm_dto(),
+    }
+}
+
+impl AppState {
+    /// `None` when nothing is asked, or the folder asked about is gone.
+    pub(super) fn confirm_dto(&self) -> Option<ConfirmDto> {
+        let question = self.overlays.question.as_ref()?;
+        let mut date = None;
+        let text = match &question.ask {
+            Ask::Expunge(ids) => {
+                let (title, body, accept_label) = permanent_delete_dialog_copy(ids.len());
+                QuestionText {
+                    title,
+                    body,
+                    accept_label,
+                }
+            }
+            Ask::DeleteFolder(id) => self.folder_question(*id, delete_folder_question)?,
+            Ask::EmptyFolder(id) => self.folder_question(*id, empty_folder_question)?,
+            Ask::DeleteBefore { folder, today } => {
+                date = Some(DateFieldDto {
+                    label: delete_before_date_label(),
+                    value: today.format(DATE_FIELD).to_string(),
+                });
+                self.folder_question(*folder, delete_before_question)?
+            }
+        };
+        Some(ConfirmDto {
+            id: question.id,
+            title: text.title,
+            body: text.body,
+            accept_label: text.accept_label,
+            cancel_label: tr!("Cancel"),
+            date,
+        })
+    }
+
+    fn folder_question(
+        &self,
+        id: FolderId,
+        words: fn(&Folder, &[Folder]) -> QuestionText,
+    ) -> Option<QuestionText> {
+        let folder = self.folder(id)?;
+        let siblings = self.folders.get(&folder.account_id)?;
+        Some(words(folder, siblings))
+    }
+}

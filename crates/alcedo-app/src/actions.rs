@@ -8,15 +8,40 @@
 //! applies to both apps. Keys are written as GNOME accelerators (`<Primary>a`)
 //! and reach the front end already parsed.
 
-use alcedo_core::MessageId;
+use alcedo_core::{AccountId, FolderId, MessageId};
 use alcedo_i18n::trs;
 
 use crate::contract::{
-    ActionDto, ActionScope, Intent, KeyDto, MenuItemDto, PickerMode, RowMenuDto, SelectMode, Target,
+    ActionDto, ActionScope, Intent, KeyDto, MenuDto, MenuItemDto, PickerMode, SelectMode, Target,
+    ViewKey,
+};
+use crate::folder_menu::{
+    FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
+    FOLDER_NEW, FOLDER_RENAME, FOLDER_SEARCH, FOLDER_SYNC, FOLDER_TOGGLE_ACCOUNT_HIDDEN,
+    FOLDER_TOGGLE_EXPAND, FolderMenuKind, FolderMenuSpec, folder_menu_entries, without_mnemonic,
 };
 
+/// The folder-pane row a menu is open on, as the folder actions see it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderFacts {
+    pub kind: FolderMenuKind,
+    /// The view the row opens; `None` for a heading or empty space.
+    pub view: Option<ViewKey>,
+    /// A folder row's folder and server path.
+    pub folder: Option<(FolderId, String)>,
+    /// The account a new folder goes to.
+    pub account: Option<AccountId>,
+    pub is_mutable: bool,
+    pub has_unread: bool,
+    pub can_expand: bool,
+    /// A date delete of this folder has not finished.
+    pub is_busy: bool,
+    /// A date delete runs in some folder.
+    pub is_date_delete_running: bool,
+}
+
 /// What the actions need to know about the list and its selection.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ActionContext {
     pub total: u32,
     pub selected: u32,
@@ -35,6 +60,8 @@ pub struct ActionContext {
     /// first row when there is no cursor.
     pub next: Option<MessageId>,
     pub previous: Option<MessageId>,
+    /// Set while a folder menu is open.
+    pub folder: Option<FolderFacts>,
 }
 
 pub struct ActionSpec {
@@ -73,6 +100,48 @@ fn has_selection(context: &ActionContext) -> bool {
 /// For actions whose feature has not arrived yet: listed, never enabled.
 fn not_yet(_: &ActionContext) -> bool {
     false
+}
+
+fn new_folder_here(context: &ActionContext) -> Option<Intent> {
+    let facts = context.folder.as_ref()?;
+    Some(Intent::NewFolder {
+        account: facts.account?,
+        parent: facts.folder.as_ref().map(|(id, _)| *id),
+    })
+}
+
+/// An intent about the folder of the row the menu is open on.
+fn on_folder(context: &ActionContext, intent: fn(FolderId) -> Intent) -> Option<Intent> {
+    let (id, _) = context.folder.as_ref()?.folder.as_ref()?;
+    Some(intent(*id))
+}
+
+/// An intent about the view that row opens.
+fn on_view(context: &ActionContext, intent: fn(ViewKey) -> Intent) -> Option<Intent> {
+    context.folder.as_ref()?.view.map(intent)
+}
+
+fn is_mutable_folder(context: &ActionContext) -> bool {
+    context
+        .folder
+        .as_ref()
+        .is_some_and(|facts| facts.is_mutable)
+}
+
+/// A folder that holds mail and has no date delete running.
+fn can_remove_mail(context: &ActionContext) -> bool {
+    context
+        .folder
+        .as_ref()
+        .is_some_and(|facts| facts.kind == FolderMenuKind::Selectable && !facts.is_busy)
+}
+
+fn can_start_date_delete(context: &ActionContext) -> bool {
+    can_remove_mail(context)
+        && context
+            .folder
+            .as_ref()
+            .is_some_and(|facts| !facts.is_date_delete_running)
 }
 
 fn open_picker(mode: PickerMode) -> Option<Intent> {
@@ -280,6 +349,108 @@ pub const ACTIONS: &[ActionSpec] = &[
         enabled_when: |context| context.can_undo,
         intent: |_| Some(Intent::Undo),
     },
+    // The folder pane's menu. Labels are GNOME's menu labels; the menu itself
+    // names the folder (`folder_menu`). None has a key.
+    ActionSpec {
+        id: FOLDER_NEW,
+        label: || trs!("_New Folder…"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: |context| context.folder.as_ref().is_some_and(|f| f.account.is_some()),
+        intent: new_folder_here,
+    },
+    ActionSpec {
+        id: FOLDER_RENAME,
+        label: || trs!("_Rename…"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: is_mutable_folder,
+        intent: |context| on_folder(context, |folder| Intent::RenameFolder { folder }),
+    },
+    ActionSpec {
+        id: FOLDER_DELETE,
+        label: || trs!("_Delete…"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: is_mutable_folder,
+        intent: |context| on_folder(context, |folder| Intent::DeleteFolder { folder }),
+    },
+    ActionSpec {
+        id: FOLDER_SYNC,
+        label: || trs!("_Sync This Folder"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: |context| {
+            context.folder.as_ref().is_some_and(|f| {
+                matches!(f.kind, FolderMenuKind::Unified | FolderMenuKind::Selectable)
+            })
+        },
+        intent: |context| on_view(context, |view| Intent::SyncView { view }),
+    },
+    ActionSpec {
+        id: FOLDER_MARK_READ,
+        label: || trs!("Mark All as _Read"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: |context| context.folder.as_ref().is_some_and(|f| f.has_unread),
+        intent: |context| on_view(context, |view| Intent::MarkViewRead { view }),
+    },
+    // Search arrives in a later phase.
+    ActionSpec {
+        id: FOLDER_SEARCH,
+        label: || trs!("_Search This Folder"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
+    ActionSpec {
+        id: FOLDER_TOGGLE_EXPAND,
+        label: || trs!("_Expand"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: |context| context.folder.as_ref().is_some_and(|f| f.can_expand),
+        intent: |context| {
+            let facts = context.folder.as_ref()?;
+            Some(Intent::ToggleFolder {
+                account: facts.account?,
+                path: facts.folder.as_ref()?.1.clone(),
+            })
+        },
+    },
+    ActionSpec {
+        id: FOLDER_EMPTY,
+        label: || trs!("Empty Folder"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: can_remove_mail,
+        intent: |context| on_folder(context, |folder| Intent::EmptyFolder { folder }),
+    },
+    ActionSpec {
+        id: FOLDER_DELETE_BEFORE,
+        label: || trs!("_Delete All From Date…"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: can_start_date_delete,
+        intent: |context| on_folder(context, |folder| Intent::DeleteFolderBefore { folder }),
+    },
+    // Account settings and hiding an account arrive in later phases.
+    ActionSpec {
+        id: FOLDER_ACCOUNT_SETTINGS,
+        label: || trs!("Account _Settings…"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
+    ActionSpec {
+        id: FOLDER_TOGGLE_ACCOUNT_HIDDEN,
+        label: || trs!("_Hide Account"),
+        scope: ActionScope::Window,
+        default_keys: &[],
+        enabled_when: not_yet,
+        intent: |_| None,
+    },
 ];
 
 /// An item of the row menu: an action id, and a narrower rule than the
@@ -317,19 +488,38 @@ const ROW_MENU: &[&[MenuEntry]] = &[
     ],
 ];
 
-pub fn row_menu_dto(context: &ActionContext) -> RowMenuDto {
+pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
     let item = |&(id, narrower): &MenuEntry| {
         let action = find(id)?;
         Some(MenuItemDto {
             action: action.id.to_string(),
-            label: (action.label)().to_string(),
+            label: without_mnemonic((action.label)()),
             enabled: narrower.unwrap_or(action.enabled_when)(context),
         })
     };
-    RowMenuDto {
+    MenuDto {
         sections: ROW_MENU
             .iter()
             .map(|section| section.iter().filter_map(item).collect())
+            .collect(),
+    }
+}
+
+/// The folder pane's menu: the items of `folder_menu`, each as its action
+/// allows.
+pub fn folder_menu_dto(spec: &FolderMenuSpec, context: &ActionContext) -> MenuDto {
+    let item = |(label, id): (String, &'static str)| {
+        let action = find(id)?;
+        Some(MenuItemDto {
+            action: action.id.to_string(),
+            label,
+            enabled: (action.enabled_when)(context),
+        })
+    };
+    MenuDto {
+        sections: folder_menu_entries(spec)
+            .into_iter()
+            .map(|section| section.into_iter().filter_map(item).collect())
             .collect(),
     }
 }
@@ -344,7 +534,7 @@ pub fn action_dtos() -> Vec<ActionDto> {
         .iter()
         .map(|action| ActionDto {
             id: action.id.to_string(),
-            label: (action.label)().to_string(),
+            label: without_mnemonic((action.label)()),
             scope: action.scope,
             keys: action
                 .default_keys

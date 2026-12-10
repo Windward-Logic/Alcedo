@@ -4,12 +4,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    Intent, Patch, PatchKind, PickerMode, ReaderDto, SelectMode, SettingsDto, ViewKey,
+    Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, SelectMode, SettingsDto, ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
 use alcedo_app::state::{AppConfig, AppState};
-use alcedo_core::{MessageId, SyncEvent, UiCommand};
+use alcedo_core::{Folder, MessageId, SpecialUse, SyncEvent, UiCommand};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use tauri::http::{StatusCode, header};
 use tokio::sync::mpsc;
@@ -359,6 +359,10 @@ struct ScreenFixture {
     move_picker: ScreenState,
     /// The third row's menu open, as GNOME's `24-row-menu`.
     row_menu: ScreenState,
+    /// The first account's inbox menu open, as GNOME's `25-folder-menu`.
+    folder_menu: ScreenState,
+    /// "New Folder" open, as GNOME's `37-folder-editor`.
+    folder_editor: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -408,6 +412,19 @@ async fn export_screen_fixture_when_asked() {
     })
     .await;
     let (row_menu, menu_document) = screen_on_row(2, |id| Intent::OpenRowMenu { id }).await;
+    let (folder_menu, folder_menu_document) = screen_on_row(2, |_| Intent::OpenFolderMenu {
+        target: MenuTarget::View {
+            view: ViewKey::Folder {
+                id: first_inbox().id,
+            },
+        },
+    })
+    .await;
+    let (folder_editor, editor_document) = screen_on_row(1, |_| Intent::NewFolder {
+        account: first_inbox().account_id,
+        parent: None,
+    })
+    .await;
     let fixture = ScreenFixture {
         snapshot,
         window,
@@ -416,12 +433,16 @@ async fn export_screen_fixture_when_asked() {
             toast_document,
             picker_document,
             menu_document,
+            folder_menu_document,
+            editor_document,
         ]
         .into(),
         multi_select,
         toast_undo,
         move_picker,
         row_menu,
+        folder_menu,
+        folder_editor,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -448,6 +469,17 @@ async fn screen_now(app: &Running) -> ScreenState {
         }
         snapshot = later;
     }
+}
+
+/// The first account's inbox in the standard mock data.
+fn first_inbox() -> Folder {
+    let fixture = MockFixture::standard(base());
+    fixture.folders[0]
+        .1
+        .iter()
+        .find(|folder| folder.special == SpecialUse::Inbox)
+        .expect("fixture inbox")
+        .clone()
 }
 
 /// The screen with row `row` selected and its mail open, after `intent` on it,
@@ -572,12 +604,16 @@ fn committed_screen_fixture_matches_the_contract() {
         &fixture.toast_undo,
         &fixture.move_picker,
         &fixture.row_menu,
+        &fixture.folder_menu,
+        &fixture.folder_editor,
     ] {
         assert_eq!(screen.window.version, screen.snapshot.list.version);
     }
     assert_eq!(fixture.window.version, fixture.snapshot.list.version);
     assert!(fixture.move_picker.snapshot.picker.is_some());
-    assert!(fixture.row_menu.snapshot.row_menu.is_some());
+    assert!(fixture.row_menu.snapshot.menu.is_some());
+    assert!(fixture.folder_menu.snapshot.menu.is_some());
+    assert!(fixture.folder_editor.snapshot.folder_editor.is_some());
     let toast = fixture.toast_undo;
     assert!(toast.snapshot.toasts.iter().any(|toast| toast.undo));
     let reader = toast.snapshot.reader.expect("the next message is open");

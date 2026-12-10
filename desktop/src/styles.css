@@ -876,3 +876,84 @@ button:disabled {
   gap: 4px;
   color: var(--dim-fg);
 }
+
+.date-field {
+  display: block;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  font: inherit;
+}
+
+.dialog-buttons button:disabled {
+  opacity: 0.5;
+}
+
+.dialog.picker.folder-editor {
+  width: 440px;
+}
+
+.name-field {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.name-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.name-field span,
+.folder-details dt,
+.location-label {
+  color: var(--dim-fg);
+  font-size: 12px;
+}
+
+.name-field input {
+  border: none;
+  background: transparent;
+  color: var(--view-fg);
+  font: inherit;
+  outline: none;
+}
+
+.folder-details {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.folder-details div {
+  padding: 6px 12px;
+}
+
+.folder-details div + div {
+  border-top: 1px solid var(--border);
+}
+
+.folder-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.folder-editor .picker-row {
+  min-height: 34px;
+}
+
+.picker-row.account-root {
+  color: var(--dim-fg);
+}
+
+.dialog-error {
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.18);
+}

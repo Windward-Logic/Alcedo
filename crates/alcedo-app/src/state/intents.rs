@@ -1,12 +1,15 @@
 //! How user actions from the front end change the screen and what they ask
 //! of the engine. Each intent is checked against what the screen shows.
 
-use alcedo_core::{AccountId, MessageId, UiCommand, normalize_sender_email};
+use alcedo_core::{
+    AccountId, Folder, FolderId, MessageId, UiCommand, folder_is_mutable, normalize_sender_email,
+};
 use chrono::{DateTime, TimeZone};
 
+use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
-use super::{deleting, moving, overlays};
+use super::{asking, deleting, folder_editing, folder_menus, folding, moving, overlays};
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::move_rules::SpecialMove;
@@ -24,7 +27,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 state.folder(id).ok_or(IntentError::UnknownFolder)?;
             }
             switch_view(state, view, &mut out);
-            state.settings.last_folder = Some(view);
+            state.settings.last_folder = Some(state.last_folder_for(view));
             save_settings(state, &mut out);
         }
         Intent::Select { ids, mode } => {
@@ -46,14 +49,15 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::Delete => deleting::delete_selection(state, now, &mut out),
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
-        Intent::AnswerConfirm { id, accept } => {
-            deleting::answer_confirm(state, id, accept, now, &mut out);
+        Intent::AnswerConfirm { id, accept, date } => {
+            asking::answer(state, id, accept, date.as_deref(), now, &mut out)?;
         }
         Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
         Intent::RunAction { id } => {
             let action = actions::find(&id).ok_or(IntentError::UnknownAction)?;
-            overlays::close_row_menu(state, &mut out);
+            // Read before the menu closes: it says which folder is meant.
             let context = action_context(state);
+            overlays::close_menu(state, &mut out);
             if (action.enabled_when)(&context)
                 && let Some(intent) = (action.intent)(&context)
             {
@@ -92,7 +96,39 @@ pub(super) fn apply<Tz: TimeZone>(
             overlays::answer_picker(state, id, folder, now, &mut out)?;
         }
         Intent::OpenRowMenu { id } => overlays::open_row_menu(state, id, now, &mut out)?,
-        Intent::CloseRowMenu => overlays::close_row_menu(state, &mut out),
+        Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
+        Intent::CloseMenu => overlays::close_menu(state, &mut out),
+        Intent::NewFolder { account, parent } => {
+            folder_editing::open_create(state, account, parent, &mut out)?;
+        }
+        Intent::RenameFolder { folder } => folder_editing::open_edit(state, folder, &mut out)?,
+        Intent::ToggleEditorFolder { id, path } => {
+            folder_editing::toggle(state, id, path, &mut out);
+        }
+        Intent::AnswerFolderEditor { id, name, parent } => {
+            folder_editing::answer(state, id, name, parent, &mut out);
+        }
+        Intent::DeleteFolder { folder } => {
+            require_folder(state, folder, folder_is_mutable)?;
+            asking::ask(state, Ask::DeleteFolder(folder), &mut out);
+        }
+        Intent::EmptyFolder { folder } => {
+            require_folder(state, folder, |folder| folder.selectable)?;
+            asking::ask(state, Ask::EmptyFolder(folder), &mut out);
+        }
+        Intent::DeleteFolderBefore { folder } => {
+            let today = now.date_naive();
+            require_folder(state, folder, |folder| folder.selectable)?;
+            asking::ask(state, Ask::DeleteBefore { folder, today }, &mut out);
+        }
+        Intent::MarkViewRead { view } => {
+            known_view(state, view)?;
+            folding::mark_read(state, view, now, &mut out);
+        }
+        Intent::SyncView { view } => {
+            known_view(state, view)?;
+            folding::sync_view(state, view, &mut out);
+        }
         Intent::LoadRemoteImages { id } => {
             state.list.find(id).ok_or(IntentError::UnknownMessage)?;
             state.remote_allowed.insert(id);
@@ -157,9 +193,10 @@ pub(super) fn apply<Tz: TimeZone>(
 
 /// Show another view: empty list until the engine answers, nothing open.
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
-    overlays::close_row_menu(state, out);
+    overlays::close_menu(state, out);
     state.view = view;
     state.restoring_folder = None;
+    state.folder_work.end_restore();
     state.list.clear();
     state.selection.clear();
     state.reader = None;
@@ -173,6 +210,26 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     out.patch(PatchKind::Status {
         status: state.status_dto(),
     });
+}
+
+fn known_view(state: &AppState, view: ViewKey) -> Result<(), IntentError> {
+    match view {
+        ViewKey::Folder { id } if state.folder(id).is_none() => Err(IntentError::UnknownFolder),
+        ViewKey::Folder { .. } | ViewKey::Everything => Ok(()),
+    }
+}
+
+/// Refuse an operation the folder does not allow, before anything is asked.
+fn require_folder(
+    state: &AppState,
+    folder: FolderId,
+    allows: fn(&Folder) -> bool,
+) -> Result<(), IntentError> {
+    let folder = state.folder(folder).ok_or(IntentError::UnknownFolder)?;
+    if !allows(folder) {
+        return Err(IntentError::FolderNotAllowed);
+    }
+    Ok(())
 }
 
 fn selected_ids(state: &AppState) -> Vec<MessageId> {
@@ -252,7 +309,7 @@ fn toggle<T: PartialEq>(items: &mut Vec<T>, item: T) {
     }
 }
 
-fn save_settings(state: &AppState, out: &mut Outcome) {
+pub(super) fn save_settings(state: &AppState, out: &mut Outcome) {
     out.effects.push(Effect::SaveSettings {
         settings: state.settings.clone(),
     });

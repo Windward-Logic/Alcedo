@@ -18,6 +18,7 @@ function renderPane(overrides: Partial<Parameters<typeof FolderPane>[0]> = {}) {
     onToggleFolder: vi.fn(),
     onToggleAccount: vi.fn(),
     onDropMessage: vi.fn(),
+    onOpenMenu: vi.fn(),
     ...overrides,
   };
   render(<FolderPane {...props} />);
@@ -106,5 +107,26 @@ describe('FolderPane', () => {
     const parent = { ...tree.nodes[0]!, has_children: true, expanded: false, unread: 2, hidden_unread: 3, name: 'Parent' };
     renderPane({ trees: [{ ...tree, nodes: [parent] }], accounts: [snapshot.accounts[0]!] });
     expect(screen.getByLabelText('5 unread')).toBeInTheDocument();
+  });
+
+  it('asks for the menu of what was right-clicked', () => {
+    const props = renderPane();
+    const account = snapshot.accounts[0]!;
+    const inbox = snapshot.folder_trees[0]!.nodes.find((n) => n.kind === 'inbox')!;
+    const section = screen.getByRole('region', { name: account.label });
+    const at = { clientX: 30, clientY: 40 };
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Everything' }), at);
+    fireEvent.contextMenu(within(section).getByRole('button', { name: new RegExp(account.label) }), at);
+    fireEvent.contextMenu(within(section).getByRole('button', { name: new RegExp(`^${inbox.name}`) }), at);
+    fireEvent.contextMenu(section.parentElement!, at);
+
+    const point = { x: 30, y: 40 };
+    expect(vi.mocked(props.onOpenMenu).mock.calls).toEqual([
+      [{ kind: 'view', view: { kind: 'everything' } }, point],
+      [{ kind: 'account', account: account.id }, point],
+      [{ kind: 'view', view: { kind: 'folder', id: inbox.id } }, point],
+      [{ kind: 'pane' }, point],
+    ]);
   });
 });
