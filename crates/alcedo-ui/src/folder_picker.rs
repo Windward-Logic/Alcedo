@@ -254,11 +254,13 @@ fn build_folder_picker_row(
     list_row
 }
 
+/// Presents the picker. `on_choose` runs only if a folder is picked; connect to
+/// the returned dialog's `closed` signal to learn that it was dismissed.
 pub fn open_folder_picker(
     parent: &impl IsA<gtk::Widget>,
     spec: FolderPickerSpec,
     on_choose: impl Fn(FolderId) + 'static,
-) {
+) -> adw::Dialog {
     let (dialog_title, confirm_label) = mode_labels(spec.mode);
     let accounts = spec.accounts;
     let disabled = spec.disabled;
@@ -473,6 +475,7 @@ pub fn open_folder_picker(
     });
 
     dialog.present(Some(parent));
+    dialog
 }
 
 #[cfg(test)]

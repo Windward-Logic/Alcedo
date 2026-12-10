@@ -131,6 +131,8 @@ use crate::settings::{
 use crate::source_viewer::{open_source_viewer, save_message_to_file, suggested_eml_filename};
 use crate::status_bar::{FolderStats, SelectionInfo, StatusBar, StatusFolder};
 
+#[cfg(test)]
+mod account_move_tests;
 mod account_sections;
 mod accounts;
 mod calendar;
@@ -350,6 +352,8 @@ pub enum MailMsg {
         mode: FolderPickerMode,
         groups: Vec<(AccountId, Vec<MessageId>)>,
     },
+    /// A move or copy picker closed with no folder chosen.
+    CancelAccountMove,
     ApplySelectionToFolder {
         dest: FolderId,
         copy: bool,
@@ -1953,6 +1957,7 @@ impl Component for MailModel {
             | MailMsg::ChooseMoveFolder
             | MailMsg::ChooseCopyFolder
             | MailMsg::StartAccountMove { .. }
+            | MailMsg::CancelAccountMove
             | MailMsg::ApplySelectionToFolder { .. }
             | MailMsg::DropMessagesOnFolder { .. }
             | MailMsg::MarkSelectionRead
