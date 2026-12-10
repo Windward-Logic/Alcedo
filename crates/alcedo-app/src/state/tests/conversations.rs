@@ -164,6 +164,7 @@ fn a_folded_reply_refuses_every_row_action() {
 fn a_reply_marked_unread_counts_on_the_first_row() {
     let (mut session, [first, second, third]) = grouped();
     session.apply(click(first));
+    expand(&mut session, first);
 
     for id in [second, third] {
         session.apply(Intent::SetSeen {
@@ -171,6 +172,7 @@ fn a_reply_marked_unread_counts_on_the_first_row() {
             seen: false,
         });
     }
+    expand(&mut session, first);
 
     let row = row_of(&session, first);
     assert!(!row.seen);
@@ -181,10 +183,12 @@ fn a_reply_marked_unread_counts_on_the_first_row() {
 #[test]
 fn marking_the_folder_read_marks_the_folded_replies() {
     let (mut session, [first, second, _]) = grouped();
+    expand(&mut session, first);
     session.apply(Intent::SetSeen {
         target: Target::Message { id: second },
         seen: false,
     });
+    expand(&mut session, first);
     let view = session.state.view;
 
     session.apply(Intent::MarkViewRead { view });
