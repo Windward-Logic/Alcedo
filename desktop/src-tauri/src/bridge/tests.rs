@@ -363,6 +363,8 @@ struct ScreenFixture {
     folder_menu: ScreenState,
     /// "New Folder" open, as GNOME's `37-folder-editor`.
     folder_editor: ScreenState,
+    /// The list header's menu open, as GNOME's `40-column-picker`.
+    column_menu: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -425,6 +427,7 @@ async fn export_screen_fixture_when_asked() {
         parent: None,
     })
     .await;
+    let (column_menu, column_menu_document) = screen_on_row(1, |_| Intent::OpenColumnMenu).await;
     let fixture = ScreenFixture {
         snapshot,
         window,
@@ -435,6 +438,7 @@ async fn export_screen_fixture_when_asked() {
             menu_document,
             folder_menu_document,
             editor_document,
+            column_menu_document,
         ]
         .into(),
         multi_select,
@@ -443,6 +447,7 @@ async fn export_screen_fixture_when_asked() {
         row_menu,
         folder_menu,
         folder_editor,
+        column_menu,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -606,6 +611,7 @@ fn committed_screen_fixture_matches_the_contract() {
         &fixture.row_menu,
         &fixture.folder_menu,
         &fixture.folder_editor,
+        &fixture.column_menu,
     ] {
         assert_eq!(screen.window.version, screen.snapshot.list.version);
     }
@@ -613,6 +619,7 @@ fn committed_screen_fixture_matches_the_contract() {
     assert!(fixture.move_picker.snapshot.picker.is_some());
     assert!(fixture.row_menu.snapshot.menu.is_some());
     assert!(fixture.folder_menu.snapshot.menu.is_some());
+    assert!(fixture.column_menu.snapshot.menu.is_some());
     assert!(fixture.folder_editor.snapshot.folder_editor.is_some());
     let toast = fixture.toast_undo;
     assert!(toast.snapshot.toasts.iter().any(|toast| toast.undo));

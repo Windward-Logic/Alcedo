@@ -4,4 +4,8 @@ export type MenuItemDto = {
 /**
  * The action it runs.
  */
-action: string, label: string, enabled: boolean, };
+action: string, label: string, enabled: boolean, 
+/**
+ * For an item that is switched on and off; `None` for the others.
+ */
+checked: boolean | null, };

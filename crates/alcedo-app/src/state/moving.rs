@@ -219,6 +219,6 @@ fn notify(state: &mut AppState, text: String, out: &mut Outcome) {
 fn remember_folder(state: &mut AppState, folder: FolderId, out: &mut Outcome) {
     push_recent_move_folder(&mut state.settings.recent_move_folders, folder);
     out.effects.push(Effect::SaveSettings {
-        settings: state.settings.clone(),
+        settings: Box::new(state.settings.clone()),
     });
 }

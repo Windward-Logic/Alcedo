@@ -12,14 +12,14 @@ mod messages;
 mod settings;
 
 pub use dto::{
-    AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, ConfirmDto,
-    DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FocusDto, FolderEditorDto,
-    FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto, KeyDto, ListMeta, ListWindow,
-    MenuDto, MenuItemDto, MenuTarget, PickerRowDto, ReaderDto, RowDto, SelectionDto, StatusDto,
-    ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, ColumnDto,
+    ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FocusDto,
+    FolderEditorDto, FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto, KeyDto, ListMeta,
+    ListWindow, MenuDto, MenuItemDto, MenuTarget, PickerRowDto, ReaderDto, RowDto, SelectionDto,
+    SortDto, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 pub use messages::{
-    Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
+    ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
 };
 pub use settings::{FolderPaneAccounts, FolderPath, LastFolder, ReadingPane, SettingsDto};
 

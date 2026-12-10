@@ -68,10 +68,12 @@ export function ContextMenu({ menu, at, onRun, onClose }: Props) {
               <button
                 key={item.action}
                 type="button"
-                role="menuitem"
+                role={item.checked === null ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked ?? undefined}
                 disabled={!item.enabled}
                 onClick={() => onRun(item.action)}
               >
+                {item.checked !== null && <span className="menu-check">{item.checked ? '✓' : ''}</span>}
                 {item.label}
               </button>
             ))}

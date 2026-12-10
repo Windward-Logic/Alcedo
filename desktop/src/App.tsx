@@ -83,6 +83,13 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                 setMenuAt(at);
                 send({ type: 'OpenRowMenu', id });
               }}
+              onSort={(column) => send({ type: 'SortBy', column })}
+              onMoveColumn={(column, before) => send({ type: 'SetColumns', change: { kind: 'move', column, before } })}
+              onResizeColumn={(column, width) => send({ type: 'SetColumns', change: { kind: 'resize', column, width } })}
+              onOpenColumnMenu={(at) => {
+                setMenuAt(at);
+                send({ type: 'OpenColumnMenu' });
+              }}
             />
             <Reader
               reader={screen.reader}

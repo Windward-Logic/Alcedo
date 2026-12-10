@@ -93,6 +93,16 @@ pub enum Intent {
     OpenFolderMenu {
         target: MenuTarget,
     },
+    /// A right-click on the list's header.
+    OpenColumnMenu,
+    /// A click on a column's header.
+    SortBy {
+        column: String,
+    },
+    /// Show, hide, move or resize a column of the view on screen.
+    SetColumns {
+        change: ColumnChange,
+    },
     /// Close whichever menu is open.
     CloseMenu,
     /// Open the New Folder dialog.
@@ -194,6 +204,26 @@ pub enum SelectMode {
     Toggle,
     /// Everything from the anchor to the last id (Shift+click).
     Range,
+}
+
+/// One change to the columns of the view on screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ColumnChange {
+    Show {
+        column: String,
+        visible: bool,
+    },
+    /// In front of `before`, or to the end with `None`.
+    Move {
+        column: String,
+        before: Option<String>,
+    },
+    Resize {
+        column: String,
+        width: u32,
+    },
 }
 
 /// What the folder picker does with the folder chosen.

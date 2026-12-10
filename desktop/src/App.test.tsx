@@ -76,10 +76,10 @@ describe('App', () => {
       type: 'Menu',
       menu: {
         sections: [
-          [{ action: 'win.mail-reply', label: 'Reply', enabled: false }],
+          [{ action: 'win.mail-reply', label: 'Reply', enabled: false, checked: null }],
           [
-            { action: 'win.mail-archive', label: 'Archive', enabled: true },
-            { action: 'win.mail-delete', label: 'Delete', enabled: true },
+            { action: 'win.mail-archive', label: 'Archive', enabled: true, checked: null },
+            { action: 'win.mail-delete', label: 'Delete', enabled: true, checked: null },
           ],
         ],
       },

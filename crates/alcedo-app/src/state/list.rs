@@ -1,33 +1,20 @@
-//! The messages of the view on screen, newest first, and the rules for how
+//! The messages of the view on screen, in its sort order, and the rules for how
 //! engine list events change them. Ported from the GNOME window
 //! (`alcedo-ui/src/mail/list.rs` and `sync_events/list.rs`), flat mode only.
 
 use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId};
-use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::contract::ViewKey;
+use crate::message_list::order::{Sort, SortLabels, sort_envelopes};
 use crate::message_list::sort::envelope_sort_keys_changed;
 
 /// How a view orders its rows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum ListOrder {
-    #[default]
-    NewestFirst,
-    /// Trash: by when each message was deleted, then newest first.
-    LastDeletedFirst,
-}
-
-impl ListOrder {
-    fn compare(self, a: &Envelope, b: &Envelope) -> Ordering {
-        match self {
-            Self::NewestFirst => newest_first(a, b),
-            Self::LastDeletedFirst => b
-                .deleted_at
-                .cmp(&a.deleted_at)
-                .then_with(|| newest_first(a, b)),
-        }
-    }
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct ListOrder {
+    pub sort: Sort,
+    /// The names the Folder and Account sorts compare.
+    pub labels: SortLabels,
 }
 
 /// Sorted messages of one view plus counters the status bar needs.
@@ -41,11 +28,6 @@ pub(super) struct ViewList {
     unread: u32,
     starred: u32,
     order: ListOrder,
-}
-
-/// Newest first; equal dates by id, newest id first (the engine's order).
-fn newest_first(a: &Envelope, b: &Envelope) -> Ordering {
-    b.date.cmp(&a.date).then_with(|| b.id.0.cmp(&a.id.0))
 }
 
 /// Does a list the engine sent belong to the view on screen? A reply for a
@@ -108,9 +90,18 @@ impl ViewList {
 
     /// Empty the list for a new view.
     pub(super) fn clear(&mut self) {
-        self.order = ListOrder::default();
         self.envelopes.clear();
         self.rows_moved();
+    }
+
+    /// Re-sort when the order differs. True when it did.
+    pub(super) fn set_order(&mut self, order: ListOrder) -> bool {
+        if self.order == order {
+            return false;
+        }
+        self.order = order;
+        self.sort();
+        true
     }
 
     pub(super) fn replace(&mut self, envelopes: Vec<Envelope>, order: ListOrder) {
@@ -199,8 +190,7 @@ impl ViewList {
     }
 
     fn sort(&mut self) {
-        let order = self.order;
-        self.envelopes.sort_by(|a, b| order.compare(a, b));
+        sort_envelopes(&mut self.envelopes, self.order.sort, &self.order.labels);
         self.rows_moved();
     }
 

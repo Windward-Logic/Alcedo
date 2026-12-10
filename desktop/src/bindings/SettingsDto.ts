@@ -21,4 +21,22 @@ last_folder: LastFolder | null,
 /**
  * Folders mail was last moved or copied to, newest first.
  */
-recent_move_folders: Array<number>, };
+recent_move_folders: Array<number>, 
+/**
+ * The list's columns left to right, shown and sized: shared entries, then
+ * one row per view with its own layout. The format is that of GNOME's
+ * `message-list-column-*` keys (see `message_list::columns`).
+ */
+column_order: Array<string>, column_visible: Array<string>, 
+/**
+ * `column-id:pixels` entries.
+ */
+column_widths: Array<string>, 
+/**
+ * `from`, `subject`, `size` or `date`.
+ */
+sort_column: string, 
+/**
+ * `ascending` or `descending`.
+ */
+sort_order: string, };

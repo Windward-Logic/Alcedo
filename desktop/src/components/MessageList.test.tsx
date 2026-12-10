@@ -11,7 +11,16 @@ import { MessageList, rowHeight } from './MessageList';
 
 function renderList(list: ListMeta, rows = standardScreen.window.rows) {
   const fake = fakeIpc({ ...standardScreen.snapshot, list }, rows);
-  const actions = { onSelect: vi.fn(), onSetSeen: vi.fn(), onSetFlagged: vi.fn(), onOpenMenu: vi.fn() };
+  const actions = {
+    onSelect: vi.fn(),
+    onSetSeen: vi.fn(),
+    onSetFlagged: vi.fn(),
+    onOpenMenu: vi.fn(),
+    onSort: vi.fn(),
+    onMoveColumn: vi.fn(),
+    onResizeColumn: vi.fn(),
+    onOpenColumnMenu: vi.fn(),
+  };
   render(
     <IpcContext.Provider value={fake.ipc}>
       <MessageList list={list} showPreview density="comfortable" {...actions} />
@@ -99,5 +108,80 @@ describe('MessageList', () => {
 
     expect(dataTransfer.types).toEqual(['application/x-alcedo-message']);
     expect(dataTransfer.getData('application/x-alcedo-message')).toBe(String(id));
+  });
+
+  const header = (name: string) => screen.getByRole('columnheader', { name });
+
+  it('heads the columns Rust sends, in their order, and marks the sorted one', () => {
+    const { list } = standardScreen.snapshot;
+    renderList({ ...list, sort: { column: 'from', ascending: true } });
+    const names = screen.getAllByRole('columnheader').map((cell) => cell.getAttribute('aria-label'));
+    expect(names).toEqual(list.columns.map((column) => column.label));
+    expect(header('From')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('Date')).not.toHaveAttribute('aria-sort');
+  });
+
+  it('sorts by the header clicked, if its column sorts', async () => {
+    const { onSort } = renderList(standardScreen.snapshot.list);
+    await userEvent.click(header('From'));
+    await userEvent.click(header('Starred'));
+    expect(onSort.mock.calls).toEqual([['from']]);
+  });
+
+  it('asks for the column menu where the header is right-clicked', () => {
+    const { onOpenColumnMenu, onOpenMenu } = renderList(standardScreen.snapshot.list);
+    const passedOn = fireEvent.contextMenu(header('Subject'), { clientX: 50, clientY: 8 });
+    expect(passedOn).toBe(false);
+    expect(onOpenColumnMenu.mock.calls).toEqual([[{ x: 50, y: 8 }]]);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+  });
+
+  it('moves a header dropped on another one', () => {
+    const { onMoveColumn } = renderList(standardScreen.snapshot.list);
+    const drag = (from: string, to: string) => {
+      const dataTransfer = fakeDataTransfer();
+      fireEvent.dragStart(header(from), { dataTransfer });
+      fireEvent.dragOver(header(to), { dataTransfer });
+      fireEvent.drop(header(to), { dataTransfer });
+    };
+    drag('Date', 'From');
+    drag('From', 'Subject');
+    drag('From', 'Date');
+    drag('From', 'From');
+    expect(onMoveColumn.mock.calls).toEqual([
+      ['date', 'from'],
+      ['from', 'attachments'],
+      ['from', null],
+    ]);
+  });
+
+  it('sends a width once, when the handle is let go, and does not sort', async () => {
+    const { onResizeColumn, onSort } = renderList(standardScreen.snapshot.list);
+    const handle = within(header('From')).getByRole('separator');
+    fireEvent.mouseDown(handle, { button: 0, clientX: 100 });
+    fireEvent.mouseMove(window, { clientX: 150 });
+    fireEvent.mouseMove(window, { clientX: 180 });
+    expect(onResizeColumn).not.toHaveBeenCalled();
+    fireEvent.mouseUp(window, { clientX: 180 });
+    fireEvent.click(header('From'));
+    // The drag adds what the pointer travelled to the width the header had.
+    const start = header('From').getBoundingClientRect().width;
+    expect(onResizeColumn.mock.calls).toEqual([['from', start + 80]]);
+    expect(onSort).not.toHaveBeenCalled();
+    // The keyboard sorts again straight away.
+    within(header('From')).getByRole('button').focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onSort.mock.calls).toEqual([['from']]);
+  });
+
+  it('fills each row cell for the columns on screen', async () => {
+    const { list } = standardScreen.snapshot;
+    const column = (id: string, label: string) => ({ ...list.columns[1]!, id, label, expand: false });
+    renderList({ ...list, columns: [column('folder', 'Folder'), column('account-chip', 'Account chip'), column('deleted', 'Deleted')] });
+    const row = standardScreen.window.rows[0]!;
+    await waitFor(() => expect(screen.getAllByText(row.folder_label).length).toBeGreaterThan(0));
+    expect(screen.getAllByLabelText(row.account_label).length).toBeGreaterThan(0);
+    expect(screen.queryByText(row.subject)).not.toBeInTheDocument();
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 });

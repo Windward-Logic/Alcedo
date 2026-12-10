@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 21,
+    "seq": 28,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -281,7 +281,83 @@
           "index": 0
         },
         "placeholder": null
-      }
+      },
+      "sort": {
+        "column": "date",
+        "ascending": false
+      },
+      "columns": [
+        {
+          "id": "unread",
+          "label": "Unread",
+          "width": 24,
+          "min_width": 24,
+          "resizable": false,
+          "sortable": false,
+          "expand": false,
+          "drop_rank": null
+        },
+        {
+          "id": "from",
+          "label": "From",
+          "width": 160,
+          "min_width": 80,
+          "resizable": true,
+          "sortable": true,
+          "expand": false,
+          "drop_rank": null
+        },
+        {
+          "id": "subject",
+          "label": "Subject",
+          "width": 220,
+          "min_width": 120,
+          "resizable": false,
+          "sortable": true,
+          "expand": true,
+          "drop_rank": null
+        },
+        {
+          "id": "attachments",
+          "label": "Attachments",
+          "width": 24,
+          "min_width": 24,
+          "resizable": false,
+          "sortable": false,
+          "expand": false,
+          "drop_rank": 5
+        },
+        {
+          "id": "star",
+          "label": "Starred",
+          "width": 24,
+          "min_width": 24,
+          "resizable": false,
+          "sortable": false,
+          "expand": false,
+          "drop_rank": 6
+        },
+        {
+          "id": "size",
+          "label": "Size",
+          "width": 96,
+          "min_width": 96,
+          "resizable": true,
+          "sortable": true,
+          "expand": false,
+          "drop_rank": 4
+        },
+        {
+          "id": "date",
+          "label": "Date",
+          "width": 120,
+          "min_width": 96,
+          "resizable": true,
+          "sortable": true,
+          "expand": false,
+          "drop_rank": null
+        }
+      ]
     },
     "reader": {
       "id": 31,
@@ -333,7 +409,28 @@
       "window_height": 900,
       "load_remote_images": false,
       "last_folder": null,
-      "recent_move_folders": []
+      "recent_move_folders": [],
+      "column_order": [
+        "unread",
+        "from",
+        "subject",
+        "attachments",
+        "star",
+        "size",
+        "date"
+      ],
+      "column_visible": [
+        "unread",
+        "from",
+        "subject",
+        "attachments",
+        "star",
+        "size",
+        "date"
+      ],
+      "column_widths": [],
+      "sort_column": "date",
+      "sort_order": "descending"
     },
     "toasts": [],
     "confirm": null,
@@ -635,6 +732,66 @@
         "label": "Hide Account",
         "scope": "window",
         "keys": []
+      },
+      {
+        "id": "cols.unread",
+        "label": "Unread",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.from",
+        "label": "From",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.folder",
+        "label": "Folder",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.account",
+        "label": "Account",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.account-chip",
+        "label": "Account chip",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.subject",
+        "label": "Subject",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.attachments",
+        "label": "Attachments",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.star",
+        "label": "Starred",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.size",
+        "label": "Size",
+        "scope": "window",
+        "keys": []
+      },
+      {
+        "id": "cols.date",
+        "label": "Date",
+        "scope": "window",
+        "keys": []
       }
     ]
   },
@@ -660,7 +817,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": true
+        "selected": true,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 32,
@@ -676,7 +838,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 33,
@@ -692,7 +859,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 3,
@@ -708,7 +880,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 4,
@@ -724,7 +901,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 5,
@@ -740,7 +922,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 6,
@@ -756,7 +943,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 7,
@@ -772,7 +964,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 8,
@@ -788,7 +985,12 @@
         "flagged": true,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 9,
@@ -804,7 +1006,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 10,
@@ -820,7 +1027,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#3584e4",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Alice Gmail",
+        "account_chip": "AG",
+        "deleted": null
       },
       {
         "id": 11,
@@ -836,7 +1048,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 12,
@@ -852,7 +1069,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 13,
@@ -868,7 +1090,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 14,
@@ -884,7 +1111,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 15,
@@ -900,7 +1132,12 @@
         "flagged": true,
         "has_attachments": true,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 16,
@@ -916,7 +1153,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 17,
@@ -932,7 +1174,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 18,
@@ -948,7 +1195,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 19,
@@ -964,7 +1216,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 20,
@@ -980,7 +1237,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#8661c5",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Bob Outlook",
+        "account_chip": "BO",
+        "deleted": null
       },
       {
         "id": 21,
@@ -996,7 +1258,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 22,
@@ -1012,7 +1279,12 @@
         "flagged": true,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 23,
@@ -1028,7 +1300,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 24,
@@ -1044,7 +1321,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 25,
@@ -1060,7 +1342,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 26,
@@ -1076,7 +1363,12 @@
         "flagged": false,
         "has_attachments": true,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 27,
@@ -1092,7 +1384,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 28,
@@ -1108,7 +1405,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 29,
@@ -1124,7 +1426,12 @@
         "flagged": true,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       },
       {
         "id": 30,
@@ -1140,7 +1447,12 @@
         "flagged": false,
         "has_attachments": false,
         "account_accent": "#720e9e",
-        "selected": false
+        "selected": false,
+        "folder_label": "Inbox",
+        "folder_kind": "inbox",
+        "account_label": "Carol Yahoo",
+        "account_chip": "CY",
+        "deleted": null
       }
     ]
   },
@@ -1151,7 +1463,7 @@
   },
   "multi_select": {
     "snapshot": {
-      "seq": 26,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -1432,7 +1744,83 @@
             "index": 3
           },
           "placeholder": "3 messages selected"
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": null,
       "status": {
@@ -1457,7 +1845,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [],
       "confirm": null,
@@ -1759,6 +2168,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -1784,7 +2253,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 32,
@@ -1800,7 +2274,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -1816,7 +2295,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -1832,7 +2316,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -1848,7 +2337,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -1864,7 +2358,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -1880,7 +2379,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -1896,7 +2400,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -1912,7 +2421,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -1928,7 +2442,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -1944,7 +2463,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -1960,7 +2484,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -1976,7 +2505,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -1992,7 +2526,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -2008,7 +2547,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -2024,7 +2568,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -2040,7 +2589,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -2056,7 +2610,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -2072,7 +2631,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -2088,7 +2652,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -2104,7 +2673,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -2120,7 +2694,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -2136,7 +2715,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -2152,7 +2736,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -2168,7 +2757,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -2184,7 +2778,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -2200,7 +2799,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -2216,7 +2820,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -2232,7 +2841,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -2248,7 +2862,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -2264,14 +2883,19 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 51,
+      "seq": 61,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -2552,7 +3176,83 @@
             "index": 1
           },
           "placeholder": null
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": {
         "id": 33,
@@ -2617,7 +3317,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [
         {
@@ -2927,6 +3648,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -2952,7 +3733,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -2968,7 +3754,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -2984,7 +3775,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -3000,7 +3796,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -3016,7 +3817,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -3032,7 +3838,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -3048,7 +3859,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -3064,7 +3880,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -3080,7 +3901,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -3096,7 +3922,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -3112,7 +3943,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -3128,7 +3964,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -3144,7 +3985,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -3160,7 +4006,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -3176,7 +4027,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -3192,7 +4048,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -3208,7 +4069,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -3224,7 +4090,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -3240,7 +4111,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -3256,7 +4132,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -3272,7 +4153,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -3288,7 +4174,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -3304,7 +4195,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -3320,7 +4216,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -3336,7 +4237,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -3352,7 +4258,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -3368,7 +4279,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -3384,7 +4300,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -3400,7 +4321,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -3416,14 +4342,19 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }
   },
   "move_picker": {
     "snapshot": {
-      "seq": 31,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3704,7 +4635,83 @@
             "index": 1
           },
           "placeholder": null
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": {
         "id": 32,
@@ -3756,7 +4763,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [],
       "confirm": null,
@@ -4149,6 +5177,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -4174,7 +5262,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 32,
@@ -4190,7 +5283,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -4206,7 +5304,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -4222,7 +5325,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -4238,7 +5346,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -4254,7 +5367,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -4270,7 +5388,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -4286,7 +5409,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -4302,7 +5430,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -4318,7 +5451,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -4334,7 +5472,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -4350,7 +5493,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -4366,7 +5514,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -4382,7 +5535,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -4398,7 +5556,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -4414,7 +5577,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -4430,7 +5598,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -4446,7 +5619,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -4462,7 +5640,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -4478,7 +5661,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -4494,7 +5682,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -4510,7 +5703,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -4526,7 +5724,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -4542,7 +5745,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -4558,7 +5766,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -4574,7 +5787,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -4590,7 +5808,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -4606,7 +5829,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -4622,7 +5850,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -4638,7 +5871,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -4654,14 +5892,19 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }
   },
   "row_menu": {
     "snapshot": {
-      "seq": 31,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -4942,7 +6185,83 @@
             "index": 2
           },
           "placeholder": null
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": {
         "id": 33,
@@ -5007,7 +6326,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [],
       "confirm": null,
@@ -5018,85 +6358,100 @@
             {
               "action": "win.mail-reply",
               "label": "Reply",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             },
             {
               "action": "win.mail-reply-all",
               "label": "Reply All",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.mail-mark-read",
               "label": "Mark as Read",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             },
             {
               "action": "win.mail-mark-unread",
               "label": "Mark as Unread",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-star",
               "label": "Star",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-unstar",
               "label": "Unstar",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.mail-mark-spam",
               "label": "Mark as Spam",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-mark-not-spam",
               "label": "Mark as Not Spam",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.mail-choose-move-folder",
               "label": "Move to Folder…",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-choose-copy-folder",
               "label": "Copy to Folder…",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-create-rule",
               "label": "Create Rule…",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.mail-archive",
               "label": "Archive",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-delete",
               "label": "Delete",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.mail-delete-permanently",
               "label": "Delete Permanently…",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             }
           ]
         ]
@@ -5397,6 +6752,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -5422,7 +6837,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 32,
@@ -5438,7 +6858,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -5454,7 +6879,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -5470,7 +6900,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -5486,7 +6921,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -5502,7 +6942,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -5518,7 +6963,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -5534,7 +6984,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -5550,7 +7005,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -5566,7 +7026,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -5582,7 +7047,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -5598,7 +7068,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -5614,7 +7089,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -5630,7 +7110,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -5646,7 +7131,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -5662,7 +7152,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -5678,7 +7173,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -5694,7 +7194,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -5710,7 +7215,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -5726,7 +7236,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -5742,7 +7257,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -5758,7 +7278,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -5774,7 +7299,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -5790,7 +7320,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -5806,7 +7341,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -5822,7 +7362,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -5838,7 +7383,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -5854,7 +7404,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -5870,7 +7425,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -5886,7 +7446,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -5902,14 +7467,19 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 31,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -6190,7 +7760,83 @@
             "index": 2
           },
           "placeholder": null
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": {
         "id": 33,
@@ -6255,7 +7901,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [],
       "confirm": null,
@@ -6266,38 +7933,44 @@
             {
               "action": "win.folder-ctx-new",
               "label": "New Folder…",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.folder-ctx-sync",
               "label": "Sync This Folder",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.folder-ctx-mark-read",
               "label": "Mark All as Read",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.folder-ctx-search",
               "label": "Search This Folder",
-              "enabled": false
+              "enabled": false,
+              "checked": null
             }
           ],
           [
             {
               "action": "win.folder-ctx-empty",
               "label": "Empty Inbox",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             },
             {
               "action": "win.folder-ctx-delete-on-or-before",
               "label": "Delete All From Date…",
-              "enabled": true
+              "enabled": true,
+              "checked": null
             }
           ]
         ]
@@ -6598,6 +8271,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -6623,7 +8356,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 32,
@@ -6639,7 +8377,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -6655,7 +8398,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -6671,7 +8419,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -6687,7 +8440,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -6703,7 +8461,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -6719,7 +8482,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -6735,7 +8503,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -6751,7 +8524,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -6767,7 +8545,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -6783,7 +8566,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -6799,7 +8587,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -6815,7 +8608,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -6831,7 +8629,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -6847,7 +8650,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -6863,7 +8671,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -6879,7 +8692,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -6895,7 +8713,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -6911,7 +8734,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -6927,7 +8755,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -6943,7 +8776,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -6959,7 +8797,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -6975,7 +8818,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -6991,7 +8839,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -7007,7 +8860,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -7023,7 +8881,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -7039,7 +8902,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -7055,7 +8923,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -7071,7 +8944,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -7087,7 +8965,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -7103,14 +8986,19 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 31,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -7391,7 +9279,83 @@
             "index": 1
           },
           "placeholder": null
-        }
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
       },
       "reader": {
         "id": 32,
@@ -7443,7 +9407,28 @@
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
-        "recent_move_folders": []
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
       },
       "toasts": [],
       "confirm": null,
@@ -7839,6 +9824,66 @@
           "label": "Hide Account",
           "scope": "window",
           "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
         }
       ]
     },
@@ -7864,7 +9909,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 32,
@@ -7880,7 +9930,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": true
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 33,
@@ -7896,7 +9951,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 3,
@@ -7912,7 +9972,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 4,
@@ -7928,7 +9993,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 5,
@@ -7944,7 +10014,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 6,
@@ -7960,7 +10035,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 7,
@@ -7976,7 +10056,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 8,
@@ -7992,7 +10077,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 9,
@@ -8008,7 +10098,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 10,
@@ -8024,7 +10119,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#3584e4",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
         },
         {
           "id": 11,
@@ -8040,7 +10140,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 12,
@@ -8056,7 +10161,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 13,
@@ -8072,7 +10182,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 14,
@@ -8088,7 +10203,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 15,
@@ -8104,7 +10224,12 @@
           "flagged": true,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 16,
@@ -8120,7 +10245,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 17,
@@ -8136,7 +10266,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 18,
@@ -8152,7 +10287,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 19,
@@ -8168,7 +10308,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 20,
@@ -8184,7 +10329,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#8661c5",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
         },
         {
           "id": 21,
@@ -8200,7 +10350,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 22,
@@ -8216,7 +10371,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 23,
@@ -8232,7 +10392,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 24,
@@ -8248,7 +10413,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 25,
@@ -8264,7 +10434,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 26,
@@ -8280,7 +10455,12 @@
           "flagged": false,
           "has_attachments": true,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 27,
@@ -8296,7 +10476,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 28,
@@ -8312,7 +10497,12 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 29,
@@ -8328,7 +10518,12 @@
           "flagged": true,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         },
         {
           "id": 30,
@@ -8344,7 +10539,1536 @@
           "flagged": false,
           "has_attachments": false,
           "account_accent": "#720e9e",
-          "selected": false
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        }
+      ]
+    }
+  },
+  "column_menu": {
+    "snapshot": {
+      "seq": 39,
+      "accounts": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "label": "Alice Gmail",
+          "email": "alice@gmail.com",
+          "accent": "#3584e4",
+          "avatar_text": "AG"
+        },
+        {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "label": "Bob Outlook",
+          "email": "bob@outlook.com",
+          "accent": "#8661c5",
+          "avatar_text": "BO"
+        },
+        {
+          "id": "33333333-3333-3333-3333-333333333333",
+          "label": "Carol Yahoo",
+          "email": "carol@yahoo.com",
+          "accent": "#720e9e",
+          "avatar_text": "CY"
+        }
+      ],
+      "folder_trees": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 1,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 4,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 200,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 400,
+              "path": "Projects",
+              "name": "Projects",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 402,
+              "path": "Projects/Home",
+              "name": "Home",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 401,
+              "path": "Projects/Work",
+              "name": "Work",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 300,
+              "path": "[Gmail]",
+              "name": "[Gmail]",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": false
+            },
+            {
+              "id": 100,
+              "path": "[Gmail]/Sent Mail",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 1,
+              "unread": 1,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 500,
+              "path": "[Gmail]/Spam",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 2,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 101,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 501,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 201,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 3,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 102,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 600,
+              "path": "Archive",
+              "name": "Archive",
+              "kind": "archive",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 502,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 202,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        }
+      ],
+      "unread": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "inbox": 4,
+          "total": 5
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "inbox": 3,
+          "total": 3
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "inbox": 3,
+          "total": 3
+        }
+      ],
+      "view": {
+        "kind": "everything"
+      },
+      "list": {
+        "view": {
+          "kind": "everything"
+        },
+        "version": 4,
+        "total": 31,
+        "selection": {
+          "count": 1,
+          "focus": {
+            "id": 32,
+            "index": 1
+          },
+          "placeholder": null
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true,
+            "drop_rank": null
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 5
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false,
+            "drop_rank": 6
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": 4
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false,
+            "drop_rank": null
+          }
+        ]
+      },
+      "reader": {
+        "id": 32,
+        "subject": "Photos from the offsite",
+        "from": [
+          {
+            "display": "Priya Shah",
+            "email": "priya@company.io"
+          }
+        ],
+        "to": [
+          {
+            "display": "Alice Gmail",
+            "email": "alice@gmail.com"
+          }
+        ],
+        "cc": [],
+        "date": {
+          "utc_ms": 1773138600000,
+          "kind": "time_today"
+        },
+        "seen": true,
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/32?k=591a576f5f6a887137a7547f4eb279fc",
+        "has_blocked_remote_images": false,
+        "attachments": [],
+        "attachments_pending": false,
+        "unsubscribe_available": false
+      },
+      "status": {
+        "folder_text": "Everything",
+        "stats_text": "31 messages · 10 unread · 4 starred",
+        "selection_text": "2 of 31",
+        "sync_text": "Ready",
+        "sync_busy": false,
+        "last_sync_utc_ms": null
+      },
+      "auth_required": [],
+      "settings": {
+        "reading_pane": "bottom",
+        "folder_pane_accounts": "stacked",
+        "show_message_preview": true,
+        "list_density": "comfortable",
+        "collapsed_folders": [],
+        "collapsed_accounts": [],
+        "account_order": [],
+        "folder_pane_width": 240,
+        "window_width": 1600,
+        "window_height": 900,
+        "load_remote_images": false,
+        "last_folder": null,
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending"
+      },
+      "toasts": [],
+      "confirm": null,
+      "picker": null,
+      "menu": {
+        "sections": [
+          [
+            {
+              "action": "cols.unread",
+              "label": "Unread",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.from",
+              "label": "From",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.folder",
+              "label": "Folder",
+              "enabled": true,
+              "checked": false
+            },
+            {
+              "action": "cols.account",
+              "label": "Account",
+              "enabled": true,
+              "checked": false
+            },
+            {
+              "action": "cols.account-chip",
+              "label": "Account chip",
+              "enabled": true,
+              "checked": false
+            },
+            {
+              "action": "cols.subject",
+              "label": "Subject",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.attachments",
+              "label": "Attachments",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.star",
+              "label": "Starred",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.size",
+              "label": "Size",
+              "enabled": true,
+              "checked": true
+            },
+            {
+              "action": "cols.date",
+              "label": "Date",
+              "enabled": true,
+              "checked": true
+            }
+          ]
+        ]
+      },
+      "folder_editor": null,
+      "actions": [
+        {
+          "id": "win.mail-next-message",
+          "label": "Next Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-previous-message",
+          "label": "Previous Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-next",
+          "label": "Extend Selection Down",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-previous",
+          "label": "Extend Selection Up",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-select-all",
+          "label": "Select All",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "a",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-collapse-selection",
+          "label": "Clear Selection",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "Escape",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-star",
+          "label": "Star",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "s",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-read",
+          "label": "Mark as Read",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "i",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-unread",
+          "label": "Mark as Unread",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "u",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete",
+          "label": "Delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "#",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            },
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete-permanently",
+          "label": "Delete Permanently…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-archive",
+          "label": "Archive",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "e",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-spam",
+          "label": "Mark as Spam",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-mark-not-spam",
+          "label": "Mark as Not Spam",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-choose-move-folder",
+          "label": "Move to Folder…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "v",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-choose-copy-folder",
+          "label": "Copy to Folder…",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-unstar",
+          "label": "Unstar",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-reply",
+          "label": "Reply",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-reply-all",
+          "label": "Reply All",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-forward",
+          "label": "Forward",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-create-rule",
+          "label": "Create Rule…",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.mail-undo",
+          "label": "Undo",
+          "scope": "list",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-new",
+          "label": "New Folder…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-rename",
+          "label": "Rename…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-delete",
+          "label": "Delete…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-sync",
+          "label": "Sync This Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-mark-read",
+          "label": "Mark All as Read",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-search",
+          "label": "Search This Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-toggle-expand",
+          "label": "Expand",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-empty",
+          "label": "Empty Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-delete-on-or-before",
+          "label": "Delete All From Date…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-account-settings",
+          "label": "Account Settings…",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "win.folder-ctx-toggle-account-hidden",
+          "label": "Hide Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.unread",
+          "label": "Unread",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.from",
+          "label": "From",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.folder",
+          "label": "Folder",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account",
+          "label": "Account",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.account-chip",
+          "label": "Account chip",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.subject",
+          "label": "Subject",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.attachments",
+          "label": "Attachments",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.star",
+          "label": "Starred",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.size",
+          "label": "Size",
+          "scope": "window",
+          "keys": []
+        },
+        {
+          "id": "cols.date",
+          "label": "Date",
+          "scope": "window",
+          "keys": []
+        }
+      ]
+    },
+    "window": {
+      "view": {
+        "kind": "everything"
+      },
+      "version": 4,
+      "total": 31,
+      "start": 0,
+      "rows": [
+        {
+          "id": 31,
+          "sender": "Northwind Deals",
+          "subject": "Spring sale: 40% off everything",
+          "preview": "Take 40% off everything this week.",
+          "date": {
+            "utc_ms": 1773142200000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 32,
+          "sender": "Priya Shah",
+          "subject": "Photos from the offsite",
+          "preview": "Here is the photo from the offsite.",
+          "date": {
+            "utc_ms": 1773138600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 33,
+          "sender": "Sam Rivera",
+          "subject": "Contract and brief attached",
+          "preview": "Please review both files and send me your notes.",
+          "date": {
+            "utc_ms": 1773135000000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 3,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773122400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 4,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773111600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 5,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773100800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 6,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773090000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 7,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773079200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 9,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773057600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 10,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773046800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null
+        },
+        {
+          "id": 11,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773032400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 12,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773021600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 13,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773010800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 14,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773000000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 15,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772989200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 16,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772978400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 17,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772967600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 18,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772956800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 19,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772946000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 20,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772935200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null
+        },
+        {
+          "id": 21,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772920800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 22,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772910000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 23,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772899200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 24,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772888400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 25,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772877600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 26,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772866800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 27,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772856000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 28,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772845200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 29,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772834400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
+        },
+        {
+          "id": 30,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772823600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null
         }
       ]
     }

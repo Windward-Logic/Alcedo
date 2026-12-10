@@ -8,18 +8,21 @@
 //! applies to both apps. Keys are written as GNOME accelerators (`<Primary>a`)
 //! and reach the front end already parsed.
 
+use std::collections::HashSet;
+
 use alcedo_core::{AccountId, FolderId, MessageId};
 use alcedo_i18n::trs;
 
 use crate::contract::{
-    ActionDto, ActionScope, Intent, KeyDto, MenuDto, MenuItemDto, PickerMode, SelectMode, Target,
-    ViewKey,
+    ActionDto, ActionScope, ColumnChange, Intent, KeyDto, MenuDto, MenuItemDto, PickerMode,
+    SelectMode, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
     FOLDER_NEW, FOLDER_RENAME, FOLDER_SEARCH, FOLDER_SYNC, FOLDER_TOGGLE_ACCOUNT_HIDDEN,
     FOLDER_TOGGLE_EXPAND, FolderMenuKind, FolderMenuSpec, folder_menu_entries, without_mnemonic,
 };
+use crate::message_list::columns::{column, user_column_ids, would_hide_last_text_column};
 
 /// The folder-pane row a menu is open on, as the folder actions see it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +41,27 @@ pub struct FolderFacts {
     pub is_busy: bool,
     /// A date delete runs in some folder.
     pub is_date_delete_running: bool,
+}
+
+/// The header menu's switch for one column; the ids are GNOME's.
+macro_rules! column_action {
+    ($id:literal) => {
+        ActionSpec {
+            id: concat!("cols.", $id),
+            label: || column($id).map_or($id, |column| (column.label)()),
+            scope: ActionScope::Window,
+            default_keys: &[],
+            enabled_when: |context| !would_hide_last_text_column(&context.visible_columns, $id),
+            intent: |context| {
+                Some(Intent::SetColumns {
+                    change: ColumnChange::Show {
+                        column: $id.to_string(),
+                        visible: !context.visible_columns.contains($id),
+                    },
+                })
+            },
+        }
+    };
 }
 
 /// What the actions need to know about the list and its selection.
@@ -62,6 +86,8 @@ pub struct ActionContext {
     pub previous: Option<MessageId>,
     /// Set while a folder menu is open.
     pub folder: Option<FolderFacts>,
+    /// The list's columns that are switched on in this view.
+    pub visible_columns: HashSet<String>,
 }
 
 pub struct ActionSpec {
@@ -451,6 +477,16 @@ pub const ACTIONS: &[ActionSpec] = &[
         enabled_when: not_yet,
         intent: |_| None,
     },
+    column_action!("unread"),
+    column_action!("from"),
+    column_action!("folder"),
+    column_action!("account"),
+    column_action!("account-chip"),
+    column_action!("subject"),
+    column_action!("attachments"),
+    column_action!("star"),
+    column_action!("size"),
+    column_action!("date"),
 ];
 
 /// An item of the row menu: an action id, and a narrower rule than the
@@ -495,6 +531,7 @@ pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
             action: action.id.to_string(),
             label: without_mnemonic((action.label)()),
             enabled: narrower.unwrap_or(action.enabled_when)(context),
+            checked: None,
         })
     };
     MenuDto {
@@ -514,6 +551,7 @@ pub fn folder_menu_dto(spec: &FolderMenuSpec, context: &ActionContext) -> MenuDt
             action: action.id.to_string(),
             label,
             enabled: (action.enabled_when)(context),
+            checked: None,
         })
     };
     MenuDto {
@@ -521,6 +559,22 @@ pub fn folder_menu_dto(spec: &FolderMenuSpec, context: &ActionContext) -> MenuDt
             .into_iter()
             .map(|section| section.into_iter().filter_map(item).collect())
             .collect(),
+    }
+}
+
+/// The list header's menu: every column, switched on or off.
+pub fn column_menu_dto(context: &ActionContext) -> MenuDto {
+    let item = |id: &str| {
+        let action = find(&format!("cols.{id}"))?;
+        Some(MenuItemDto {
+            action: action.id.to_string(),
+            label: (action.label)().to_string(),
+            enabled: (action.enabled_when)(context),
+            checked: Some(context.visible_columns.contains(id)),
+        })
+    };
+    MenuDto {
+        sections: vec![user_column_ids().filter_map(item).collect()],
     }
 }
 
@@ -646,6 +700,25 @@ mod tests {
         let shown: usize = menu.sections.iter().map(Vec::len).sum();
         let listed: usize = ROW_MENU.iter().map(|section| section.len()).sum();
         assert_eq!(shown, listed);
+    }
+
+    #[test]
+    fn column_menu_switches_every_column_and_keeps_the_last_text_one() {
+        let context = ActionContext {
+            visible_columns: ["unread", "subject"].map(String::from).into(),
+            ..ActionContext::default()
+        };
+        let items = column_menu_dto(&context).sections.concat();
+        let listed: Vec<&str> = items
+            .iter()
+            .filter_map(|item| item.action.strip_prefix("cols."))
+            .collect();
+        assert_eq!(listed, user_column_ids().collect::<Vec<_>>());
+        let item = |action: &str| items.iter().find(|item| item.action == action).unwrap();
+        assert_eq!(item("cols.subject").checked, Some(true));
+        assert!(!item("cols.subject").enabled);
+        assert_eq!(item("cols.from").checked, Some(false));
+        assert!(item("cols.from").enabled);
     }
 
     #[test]

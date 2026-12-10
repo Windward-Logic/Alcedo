@@ -21,6 +21,8 @@ export interface ScreenFixture {
   folder_menu: { snapshot: Snapshot; window: ListWindow };
   /** "New Folder" open. */
   folder_editor: { snapshot: Snapshot; window: ListWindow };
+  /** The list header's menu open. */
+  column_menu: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;

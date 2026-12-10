@@ -1,30 +1,29 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from 'react';
 
+import type { ColumnDto } from '../bindings/ColumnDto';
 import type { ListDensity } from '../bindings/ListDensity';
 import type { ListMeta } from '../bindings/ListMeta';
 import type { RowDto } from '../bindings/RowDto';
 import type { SelectMode } from '../bindings/SelectMode';
 import { t } from '../i18n/t';
 import { useIpc } from '../ipc/context';
-import { rowDateLabel } from '../state/dates';
 import { startMessageDrag } from '../state/dragMessages';
+import { fitColumns, type Layout } from '../state/fitColumns';
 import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
-import { Icon } from './Icon';
 import type { Point } from './ContextMenu';
+import { CELLS, type CellProps } from './ListCells';
+import { ListHeader, type HeaderActions } from './ListHeader';
 
 /** What a row can ask for; the keyboard goes through the action table. */
-export interface RowActions {
+export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged'> {
   onSelect(id: number, mode: SelectMode): void;
-  /** A click on one row's dot or star; the selection stays as it is. */
-  onSetSeen(id: number, seen: boolean): void;
-  onSetFlagged(id: number, flagged: boolean): void;
   /** A right-click on a row. */
   onOpenMenu(id: number, at: Point): void;
 }
 
-interface Props extends RowActions {
+interface Props extends RowActions, HeaderActions {
   list: ListMeta;
   showPreview: boolean;
   density: ListDensity;
@@ -36,11 +35,49 @@ export function rowHeight(showPreview: boolean, density: ListDensity): number {
   return showPreview ? twoLine : oneLine;
 }
 
+/** The width the rows have; unbounded until the list is laid out. */
+function useWidth(element: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(Infinity);
+  useLayoutEffect(() => {
+    const target = element.current;
+    if (!target || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => setWidth(target.clientWidth || Infinity));
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
+}
+
+/** The columns that fit, with a width being dragged shown before it is saved.
+ * The drag's width is forgotten once Rust sends the columns again. */
+function useColumnLayout(columns: ColumnDto[], width: number) {
+  const [preview, setPreview] = useState<{ of: ColumnDto[]; column: string; width: number } | null>(null);
+  const sized =
+    preview?.of === columns
+      ? columns.map((column) => (column.id === preview.column ? { ...column, width: preview.width } : column))
+      : columns;
+  const layout: Layout = fitColumns(sized, width);
+  const previewWidth = (column: string, dragged: number | null) =>
+    setPreview(dragged === null ? null : { of: columns, column, width: dragged });
+  return { layout, previewWidth };
+}
+
 /** The message list: only the rows on screen exist, and only they (plus a
  * margin) are fetched from Rust. */
-export function MessageList({ list, showPreview, density, ...actions }: Props) {
+export function MessageList({
+  list,
+  showPreview,
+  density,
+  onSort,
+  onMoveColumn,
+  onResizeColumn,
+  onOpenColumnMenu,
+  ...actions
+}: Props) {
   const ipc = useIpc();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const width = useWidth(scrollRef);
+  const { layout, previewWidth } = useColumnLayout(list.columns, width);
   const height = rowHeight(showPreview, density);
   // TanStack Virtual hands out fresh functions each render by design.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -68,20 +105,19 @@ export function MessageList({ list, showPreview, density, ...actions }: Props) {
       aria-rowcount={list.total}
       aria-multiselectable
       {...{ [LIST_SCOPE_ATTRIBUTE]: true }}
+      style={{ '--list-columns': layout.template } as CSSProperties}
     >
-      <div className="list-header" role="row">
-        <span className="cell dot" />
-        <span className="cell from" role="columnheader">{t('From')}</span>
-        <span className="cell subject" role="columnheader">{t('Subject')}</span>
-        <span className="cell att" role="columnheader" aria-label={t('Attachment')}>
-          <Icon name="attachment" />
-        </span>
-        <span className="cell star" role="columnheader" aria-label={t('Starred')}>
-          <Icon name="star" />
-        </span>
-        <span className="cell size" role="columnheader">{t('Size')}</span>
-        <span className="cell date" role="columnheader">{t('Date')}</span>
-      </div>
+      <ListHeader
+        columns={layout.columns}
+        sort={list.sort}
+        hasGutter={layout.hasGutter}
+        width={Number.isFinite(width) ? width : undefined}
+        onPreviewWidth={previewWidth}
+        onSort={onSort}
+        onMoveColumn={onMoveColumn}
+        onResizeColumn={onResizeColumn}
+        onOpenColumnMenu={onOpenColumnMenu}
+      />
       <div className="list-scroll" ref={scrollRef} tabIndex={0} data-testid="list-scroll">
         <div className="list-sizer" style={{ height: virtualizer.getTotalSize() }}>
           {items.map((item) => {
@@ -93,7 +129,7 @@ export function MessageList({ list, showPreview, density, ...actions }: Props) {
                 style={{ height: item.size, transform: `translateY(${item.start}px)` }}
               >
                 {row ? (
-                  <Row row={row} index={item.index} showPreview={showPreview} {...actions} />
+                  <Row row={row} index={item.index} layout={layout} showPreview={showPreview} {...actions} />
                 ) : (
                   <div className="row placeholder" role="row" aria-rowindex={item.index + 1} />
                 )}
@@ -115,12 +151,13 @@ function selectMode(event: MouseEvent): SelectMode {
 function Row({
   row,
   index,
+  layout,
   showPreview,
   onSelect,
   onSetSeen,
   onSetFlagged,
   onOpenMenu,
-}: { row: RowDto; index: number; showPreview: boolean } & RowActions) {
+}: { row: RowDto; index: number; layout: Layout; showPreview: boolean } & RowActions) {
   const classes = ['row', row.seen ? 'seen' : 'unread', row.selected ? 'selected' : ''].join(' ');
   return (
     <div
@@ -136,44 +173,11 @@ function Row({
         onOpenMenu(row.id, { x: event.clientX, y: event.clientY });
       }}
     >
-      <span className="cell dot">
-        <CellButton label={row.seen ? t('Mark as Unread') : t('Mark as Read')} onClick={() => onSetSeen(row.id, !row.seen)}>
-          {!row.seen && <span className="unread-dot" aria-label={t('Unread')} />}
-        </CellButton>
-      </span>
-      <span className="cell from">{row.sender}</span>
-      <span className="cell subject">
-        <span className="subject-line">{row.subject}</span>
-        {showPreview && <span className="preview">{row.preview}</span>}
-      </span>
-      <span className="cell att">{row.has_attachments && <Icon name="attachment" />}</span>
-      <span className={'cell star' + (row.flagged ? ' flagged' : '')}>
-        <CellButton label={row.flagged ? t('Unstar') : t('Star')} onClick={() => onSetFlagged(row.id, !row.flagged)}>
-          <Icon name="star" filled={row.flagged} />
-        </CellButton>
-      </span>
-      <span className="cell size">{row.size_label}</span>
-      <span className="cell date">{rowDateLabel(row.date)}</span>
+      {layout.hasGutter && <span className="cell gutter" />}
+      {layout.columns.map((column) => {
+        const Cell = CELLS[column.id];
+        return Cell && <Cell key={column.id} {...{ row, showPreview, onSetSeen, onSetFlagged }} />;
+      })}
     </div>
-  );
-}
-
-/** A clickable cell that neither selects the row nor takes the keyboard. */
-function CellButton({ label, onClick, children }: { label: string; onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="cell-button"
-      tabIndex={-1}
-      aria-label={label}
-      title={label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      {children}
-    </button>
   );
 }

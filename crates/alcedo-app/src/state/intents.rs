@@ -9,7 +9,7 @@ use chrono::{DateTime, TimeZone};
 use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
-use super::{asking, deleting, folder_editing, folder_menus, folding, moving, overlays};
+use super::{asking, columns, deleting, folder_editing, folder_menus, folding, moving, overlays};
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::move_rules::SpecialMove;
@@ -98,6 +98,9 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenRowMenu { id } => overlays::open_row_menu(state, id, now, &mut out)?,
         Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
+        Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
+        Intent::SortBy { column } => columns::sort_by(state, &column, &mut out)?,
+        Intent::SetColumns { change } => columns::change(state, change, &mut out)?,
         Intent::NewFolder { account, parent } => {
             folder_editing::open_create(state, account, parent, &mut out)?;
         }
@@ -194,10 +197,12 @@ pub(super) fn apply<Tz: TimeZone>(
 /// Show another view: empty list until the engine answers, nothing open.
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
     overlays::close_menu(state, out);
+    let left_trash = state.is_trash_view();
     state.view = view;
     state.restoring_folder = None;
     state.folder_work.end_restore();
     state.list.clear();
+    columns::view_switched(state, left_trash);
     state.selection.clear();
     state.reader = None;
     state.restoring.clear();
@@ -311,6 +316,6 @@ fn toggle<T: PartialEq>(items: &mut Vec<T>, item: T) {
 
 pub(super) fn save_settings(state: &AppState, out: &mut Outcome) {
     out.effects.push(Effect::SaveSettings {
-        settings: state.settings.clone(),
+        settings: Box::new(state.settings.clone()),
     });
 }

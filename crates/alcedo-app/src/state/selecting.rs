@@ -146,6 +146,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         any_not_junk: roles.iter().any(|role| *role != SpecialUse::Junk),
         any_not_archive: roles.iter().any(|role| *role != SpecialUse::Archive),
         can_undo: state.removals.can_undo(),
+        visible_columns: state.visible_column_ids(),
         focus: state
             .selection
             .focus()

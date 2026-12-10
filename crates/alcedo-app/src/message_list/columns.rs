@@ -13,6 +13,8 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{AccountId, FolderId};
 use alcedo_i18n::trs;
 
+use super::order::SortKey;
+
 /// One column of the message list.
 pub struct ColumnSpec {
     pub id: &'static str,
@@ -30,6 +32,12 @@ pub struct ColumnSpec {
     /// shows it by itself.
     pub is_user: bool,
     pub is_shown_by_default: bool,
+    /// What a header click sorts by; `None` for a column that does not sort.
+    pub sort_key: Option<SortKey>,
+    /// In a list too narrow for every column, columns with a rank are left
+    /// out, lowest first. The desktop app's own rule: GNOME keeps them all and
+    /// scrolls sideways.
+    pub drop_rank: Option<u8>,
 }
 
 /// In the order of a first run, then the Trash-only column.
@@ -44,6 +52,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: false,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: None,
+        drop_rank: None,
     },
     ColumnSpec {
         id: "from",
@@ -55,6 +65,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: Some(SortKey::Sender),
+        drop_rank: None,
     },
     ColumnSpec {
         id: "folder",
@@ -66,6 +78,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: false,
+        sort_key: Some(SortKey::Folder),
+        drop_rank: Some(3),
     },
     ColumnSpec {
         id: "account",
@@ -77,6 +91,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: false,
+        sort_key: Some(SortKey::Account),
+        drop_rank: Some(2),
     },
     ColumnSpec {
         id: "account-chip",
@@ -88,6 +104,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: false,
         is_user: true,
         is_shown_by_default: false,
+        sort_key: Some(SortKey::Account),
+        drop_rank: Some(1),
     },
     ColumnSpec {
         id: "subject",
@@ -99,6 +117,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: Some(SortKey::Subject),
+        drop_rank: None,
     },
     ColumnSpec {
         id: "attachments",
@@ -110,6 +130,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: false,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: None,
+        drop_rank: Some(5),
     },
     ColumnSpec {
         id: "star",
@@ -121,6 +143,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: false,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: None,
+        drop_rank: Some(6),
     },
     ColumnSpec {
         id: "size",
@@ -132,6 +156,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: Some(SortKey::Size),
+        drop_rank: Some(4),
     },
     ColumnSpec {
         id: "date",
@@ -143,6 +169,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: true,
         is_shown_by_default: true,
+        sort_key: Some(SortKey::Date),
+        drop_rank: None,
     },
     ColumnSpec {
         id: DELETED,
@@ -154,6 +182,8 @@ pub const COLUMNS: &[ColumnSpec] = &[
         is_text: true,
         is_user: false,
         is_shown_by_default: false,
+        sort_key: Some(SortKey::Deleted),
+        drop_rank: None,
     },
 ];
 

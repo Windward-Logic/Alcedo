@@ -141,6 +141,37 @@ pub struct ListMeta {
     pub version: u32,
     pub total: u32,
     pub selection: SelectionDto,
+    pub sort: SortDto,
+    /// The columns of this view, left to right.
+    pub columns: Vec<ColumnDto>,
+}
+
+/// The column the rows are sorted by.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SortDto {
+    /// A column id; `deleted` is how Trash opens.
+    pub column: String,
+    pub ascending: bool,
+}
+
+/// One column on screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ColumnDto {
+    pub id: String,
+    /// Header text, and the name of an icon column.
+    pub label: String,
+    /// Pixels: the saved width, else the column's own.
+    pub width: i32,
+    pub min_width: i32,
+    pub resizable: bool,
+    pub sortable: bool,
+    /// Takes the width the others leave.
+    pub expand: bool,
+    /// In a list too narrow for every column, columns with a rank are left
+    /// out, lowest first.
+    pub drop_rank: Option<u8>,
 }
 
 /// The selection, in brief. Which rows are selected comes with the rows
@@ -190,6 +221,15 @@ pub struct RowDto {
     pub has_attachments: bool,
     pub account_accent: String,
     pub selected: bool,
+    /// For the Folder column.
+    pub folder_label: String,
+    pub folder_kind: FolderKind,
+    /// For the Account column, and the chip's tooltip.
+    pub account_label: String,
+    /// The account chip's letters.
+    pub account_chip: String,
+    /// When it went to Trash, where that is known.
+    pub deleted: Option<DateDto>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -432,4 +472,6 @@ pub struct MenuItemDto {
     pub action: String,
     pub label: String,
     pub enabled: bool,
+    /// For an item that is switched on and off; `None` for the others.
+    pub checked: Option<bool>,
 }

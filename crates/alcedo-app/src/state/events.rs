@@ -8,7 +8,7 @@ use chrono::{DateTime, TimeZone};
 use super::deleting::{self, toasts_patch};
 use super::list::list_kind_matches_view;
 use super::reader::LoadedBody;
-use super::{AppState, Effect, Outcome, folding, overlays};
+use super::{AppState, Effect, Outcome, columns, folding, overlays};
 use crate::contract::{PatchKind, ViewKey};
 use crate::mail_document::MailBody;
 use crate::variant_name::variant_name;
@@ -31,6 +31,7 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::Accounts {
                 accounts: state.account_dtos(),
             });
+            columns::names_changed(state, &mut out);
         }
         SyncEvent::AccountRemoved(account) => remove_account(state, account, now, &mut out),
         SyncEvent::FoldersUpdated { account, folders } => {
@@ -45,6 +46,7 @@ pub(super) fn apply<Tz: TimeZone>(
             });
             check_restored_folder(state, &mut out);
             folding::folders_updated(state, account, &before, now, &mut out);
+            columns::names_changed(state, &mut out);
             redraw_folder_overlays(state, &mut out);
             out.patch(PatchKind::Status {
                 status: state.status_dto(),

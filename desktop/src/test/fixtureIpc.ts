@@ -19,6 +19,7 @@ export function fixtureIpc(): Ipc {
     menu: standardScreen.row_menu,
     'folder-menu': standardScreen.folder_menu,
     'folder-editor': standardScreen.folder_editor,
+    columns: standardScreen.column_menu,
   };
   const shot = new URLSearchParams(location.search).get('shot');
   const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;
@@ -49,7 +50,7 @@ export function fixtureIpc(): Ipc {
         }
         case 'intent': {
           const { intent } = args as { intent: Intent };
-          if (intent.type === 'OpenRowMenu' || intent.type === 'OpenFolderMenu') {
+          if (['OpenRowMenu', 'OpenFolderMenu', 'OpenColumnMenu'].includes(intent.type)) {
             const kind = { type: 'Menu', menu: snapshot.menu };
             void emit('alcedo://patch', { seq: shown.seq + 1, kind });
           }

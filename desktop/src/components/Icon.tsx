@@ -11,6 +11,7 @@ const PATHS = {
   everything: 'M8 2.5v7M5 6.5l3 3 3-3M2.5 10v3.5h11V10',
   chevronDown: 'M4 6l4 4 4-4',
   chevronRight: 'M6 4l4 4-4 4',
+  chevronUp: 'M4 10l4-4 4 4',
   star: 'M8 2l1.8 3.9 4.2.4-3.2 2.9.9 4.2L8 11.3 4.3 13.4l.9-4.2L2 6.3l4.2-.4z',
   attachment: 'M10.5 5L5.8 9.7a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6l4-4',
   compose: 'M3 13.5h10M4 11l7-7 2 2-7 7H4z',

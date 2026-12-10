@@ -12,6 +12,7 @@ use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
+mod columns;
 mod delete;
 mod folders;
 mod moves;
@@ -750,6 +751,23 @@ fn list_window_of_200_rows_is_fast_on_a_50000_message_folder() {
     // The plan's budget is 5 ms in release builds; debug builds get slack.
     let budget_ms = if cfg!(debug_assertions) { 50 } else { 5 };
     assert!(took.as_millis() < budget_ms, "took {took:?}");
+    println!("50,000 rows, newest first: window of 200 {took:?}");
+
+    // A sort is done once, when it changes; a window of it costs the same.
+    for column in ["from", "subject", "size", "date"] {
+        let started = Instant::now();
+        let intent = Intent::SortBy {
+            column: column.into(),
+        };
+        state.apply_intent(intent, &base()).unwrap();
+        let sorting = started.elapsed();
+        let started = Instant::now();
+        let window = state.list_window(view, 25_000, 200, &base());
+        let took = started.elapsed();
+        assert_eq!(window.rows.len(), 200);
+        assert!(took.as_millis() < budget_ms, "{column}: took {took:?}");
+        println!("sorted by {column}: sort {sorting:?}, window of 200 {took:?}");
+    }
 }
 
 #[test]

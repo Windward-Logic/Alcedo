@@ -356,13 +356,13 @@ button:disabled {
   border-bottom: 1px solid var(--border);
 }
 
+/* The template comes from `fitColumns`; padding sits in the cells so that the
+   column widths are GNOME's. */
 .list-header,
 .row {
   display: grid;
-  grid-template-columns: 48px minmax(120px, 13%) minmax(0, 1fr) 24px 24px 72px 96px;
+  grid-template-columns: var(--list-columns);
   align-items: center;
-  column-gap: 8px;
-  padding-right: 12px;
 }
 
 .list-header {
@@ -370,9 +370,79 @@ button:disabled {
   flex: none;
   background: var(--header-bg);
   border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
   color: var(--dim-fg);
   font-size: 12px;
   font-weight: 700;
+  user-select: none;
+}
+
+.list-header .cell {
+  position: relative;
+  align-self: stretch;
+  padding: 0;
+}
+
+.header-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.header-button .icon {
+  flex: none;
+}
+
+.list-header .cell.col-unread .header-button,
+.list-header .cell.col-attachments .header-button,
+.list-header .cell.col-star .header-button,
+.list-header .cell.col-account-chip .header-button {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+
+/* The sort arrow of a 24px icon column goes under its icon. */
+.list-header .cell.col-unread .header-button,
+.list-header .cell.col-attachments .header-button,
+.list-header .cell.col-star .header-button,
+.list-header .cell.col-account-chip .header-button {
+  flex-direction: column;
+}
+
+.list-header .cell.header-end .header-button {
+  justify-content: flex-end;
+}
+
+.resize-handle {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.resize-handle.end {
+  right: -3px;
+  z-index: 1;
+}
+
+.resize-handle.start {
+  left: -3px;
+  z-index: 1;
+}
+
+.resize-handle:hover {
+  background: var(--border);
 }
 
 .list-scroll {
@@ -411,14 +481,40 @@ button:disabled {
 }
 
 .cell {
+  min-width: 0;
+  padding: 0 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cell.dot {
+.list-header .cell {
+  overflow: visible;
+}
+
+.cell.gutter,
+.cell.col-unread,
+.cell.col-attachments,
+.cell.col-star,
+.cell.col-account-chip {
   display: grid;
   place-items: center;
+  padding: 0;
+}
+
+.cell.col-folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cell.col-folder .icon {
+  flex: none;
+}
+
+.cell.col-folder span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The whole cell is the click target of a dot or a star. */
@@ -433,8 +529,8 @@ button:disabled {
   color: inherit;
 }
 
-.cell.dot,
-.cell.star {
+.cell.col-unread,
+.cell.col-star {
   align-self: stretch;
 }
 
@@ -445,7 +541,7 @@ button:disabled {
   background: var(--accent);
 }
 
-.cell.subject {
+.cell.col-subject {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -462,27 +558,26 @@ button:disabled {
   font-weight: 400;
 }
 
-.cell.att,
-.cell.star {
-  display: grid;
-  place-items: center;
+.cell.col-attachments,
+.cell.col-star {
   color: var(--dim-fg);
 }
 
-.cell.star.flagged {
+.cell.col-star.flagged {
   color: var(--star);
 }
 
-.cell.size,
-.cell.date {
+.cell.col-size,
+.cell.col-date,
+.cell.col-deleted {
   text-align: right;
   color: var(--dim-fg);
   font-size: 12px;
   font-weight: 400;
 }
 
-.list-header .cell.size,
-.list-header .cell.date {
+.list-header .cell {
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -506,10 +601,18 @@ button:disabled {
   font-weight: 700;
 }
 
+/* In a narrow pane the date and actions go under the subject. */
 .reader-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
+}
+
+.reader-header > :first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .reader-subject {
@@ -545,6 +648,7 @@ button:disabled {
   align-items: flex-end;
   gap: 8px;
   color: var(--dim-fg);
+  margin-left: auto;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -761,6 +865,11 @@ button:disabled {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
+}
+
+.menu-check {
+  display: inline-block;
+  width: 1.5em;
 }
 
 .menu button {

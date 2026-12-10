@@ -7,6 +7,7 @@ use alcedo_core::{AccountId, FolderId};
 use serde::{Deserialize, Serialize};
 
 use crate::list_density::ListDensity;
+use crate::message_list::columns::COLUMNS;
 
 /// Smallest and largest window and pane sizes a settings file may set; values
 /// outside are clamped on load.
@@ -40,6 +41,17 @@ pub struct SettingsDto {
     /// Folders mail was last moved or copied to, newest first.
     #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
     pub recent_move_folders: Vec<FolderId>,
+    /// The list's columns left to right, shown and sized: shared entries, then
+    /// one row per view with its own layout. The format is that of GNOME's
+    /// `message-list-column-*` keys (see `message_list::columns`).
+    pub column_order: Vec<String>,
+    pub column_visible: Vec<String>,
+    /// `column-id:pixels` entries.
+    pub column_widths: Vec<String>,
+    /// `from`, `subject`, `size` or `date`.
+    pub sort_column: String,
+    /// `ascending` or `descending`.
+    pub sort_order: String,
 }
 
 impl Default for SettingsDto {
@@ -58,8 +70,21 @@ impl Default for SettingsDto {
             load_remote_images: false,
             last_folder: None,
             recent_move_folders: Vec::new(),
+            column_order: default_columns(),
+            column_visible: default_columns(),
+            column_widths: Vec::new(),
+            sort_column: "date".into(),
+            sort_order: "descending".into(),
         }
     }
+}
+
+fn default_columns() -> Vec<String> {
+    COLUMNS
+        .iter()
+        .filter(|column| column.is_shown_by_default)
+        .map(|column| column.id.to_string())
+        .collect()
 }
 
 impl SettingsDto {
@@ -131,6 +156,22 @@ mod tests {
         assert_eq!(settings.reading_pane, ReadingPane::Right);
         assert_eq!(settings.folder_pane_width, 240);
         assert!(!settings.load_remote_images);
+        assert_eq!(
+            settings.column_visible,
+            [
+                "unread",
+                "from",
+                "subject",
+                "attachments",
+                "star",
+                "size",
+                "date"
+            ]
+        );
+        assert_eq!(settings.column_order, settings.column_visible);
+        assert!(settings.column_widths.is_empty());
+        assert_eq!(settings.sort_column, "date");
+        assert_eq!(settings.sort_order, "descending");
     }
 
     #[test]

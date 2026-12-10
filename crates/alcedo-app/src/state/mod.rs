@@ -12,6 +12,7 @@
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
 mod asking;
+mod columns;
 mod deleting;
 mod events;
 mod folder_editing;
@@ -44,8 +45,9 @@ use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
+use columns::ListSort;
 use folding::FolderWork;
-use list::{ListOrder, ViewList};
+use list::ViewList;
 use overlays::Overlays;
 use reader::{LoadedBody, OpenReader};
 use removals::Removals;
@@ -82,8 +84,8 @@ pub enum Effect {
     OpenExternal { url: String },
     /// A `mailto:` link was clicked (the composer arrives in a later phase).
     ComposeMailto { url: String },
-    /// Write the settings file.
-    SaveSettings { settings: SettingsDto },
+    /// Write the settings file. Boxed: far larger than the other effects.
+    SaveSettings { settings: Box<SettingsDto> },
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -131,6 +133,8 @@ pub enum IntentError {
     InvalidDate,
     #[error("this folder does not allow that")]
     FolderNotAllowed,
+    #[error("that column cannot be changed like that")]
+    ColumnNotAllowed,
 }
 
 pub struct AppState {
@@ -143,6 +147,7 @@ pub struct AppState {
     unread: HashMap<AccountId, (u32, u32)>,
     view: ViewKey,
     list: ViewList,
+    sort: ListSort,
     selection: Selection,
     reader: Option<OpenReader>,
     removals: Removals,
@@ -181,6 +186,7 @@ impl AppState {
             },
             folder_work: FolderWork::restoring(start.pending_restore),
             config,
+            sort: ListSort::saved(&settings),
             settings,
             accounts: Vec::new(),
             folders: HashMap::new(),
@@ -222,7 +228,7 @@ impl AppState {
         if resized != self.settings {
             self.settings = resized;
             out.effects.push(Effect::SaveSettings {
-                settings: self.settings.clone(),
+                settings: Box::new(self.settings.clone()),
             });
         }
         out
@@ -269,10 +275,11 @@ impl AppState {
         now: &DateTime<Tz>,
     ) -> ListWindow {
         let rows = if view == self.view {
+            let names = self.row_names();
             self.list
                 .window(start as usize, (len as usize).min(MAX_WINDOW_ROWS))
                 .iter()
-                .map(|envelope| self.row_dto(envelope, now))
+                .map(|envelope| self.row_dto(envelope, &names, now))
                 .collect()
         } else {
             Vec::new()
@@ -328,20 +335,6 @@ impl AppState {
         match self.view {
             ViewKey::Everything => self.is_inbox(folder),
             ViewKey::Folder { id } => id == folder,
-        }
-    }
-
-    /// Trash lists by when each message was deleted, as in GNOME.
-    fn list_order(&self) -> ListOrder {
-        match self.view {
-            ViewKey::Folder { id }
-                if self
-                    .folder(id)
-                    .is_some_and(|folder| folder.special == SpecialUse::Trash) =>
-            {
-                ListOrder::LastDeletedFirst
-            }
-            _ => ListOrder::NewestFirst,
         }
     }
 

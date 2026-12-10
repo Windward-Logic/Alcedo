@@ -1,9 +1,10 @@
 //! Turning [`AppState`] into the DTOs the front end draws. Read-only.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, Address, Envelope, avatar_from_label, folder_display_name, sanitize_avatar_text,
+    Account, AccountId, Address, Envelope, Folder, FolderId, SpecialUse, avatar_from_label,
+    folder_display_name, sanitize_avatar_text,
 };
 use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone, Utc};
@@ -21,6 +22,12 @@ use crate::status_text::{
     FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder,
     format_selection_info, format_stats, format_sync_status, multi_placeholder_title, sync_is_busy,
 };
+
+/// See [`AppState::row_names`].
+pub(super) struct RowNames<'a> {
+    folders: HashMap<FolderId, &'a Folder>,
+    accounts: HashMap<AccountId, &'a Account>,
+}
 
 pub(super) fn date_dto<Tz: TimeZone>(date: DateTime<Utc>, now: &DateTime<Tz>) -> DateDto {
     let zone = now.timezone();
@@ -149,6 +156,8 @@ impl AppState {
                 focus,
                 placeholder: (count > 1).then(|| multi_placeholder_title(count)),
             },
+            sort: self.sort_dto(),
+            columns: self.column_dtos(),
         }
     }
 
@@ -205,8 +214,37 @@ impl AppState {
         }
     }
 
-    pub(super) fn row_dto<Tz: TimeZone>(&self, envelope: &Envelope, now: &DateTime<Tz>) -> RowDto {
+    /// Folder and account names by id, looked up once for a window of rows.
+    pub(super) fn row_names(&self) -> RowNames<'_> {
+        RowNames {
+            folders: self
+                .folders
+                .values()
+                .flatten()
+                .map(|folder| (folder.id, folder))
+                .collect(),
+            accounts: self
+                .accounts
+                .iter()
+                .map(|account| (account.id, account))
+                .collect(),
+        }
+    }
+
+    pub(super) fn row_dto<Tz: TimeZone>(
+        &self,
+        envelope: &Envelope,
+        names: &RowNames,
+        now: &DateTime<Tz>,
+    ) -> RowDto {
+        let folder = names.folders.get(&envelope.folder_id);
+        let account = names.accounts.get(&envelope.account_id);
         RowDto {
+            folder_label: folder.map_or_else(|| tr!("Unknown"), |f| folder_display_name(f)),
+            folder_kind: FolderKind::from(folder.map_or(&SpecialUse::Other, |f| &f.special)),
+            account_label: account.map_or_else(|| tr!("Unknown"), |a| a.label().to_string()),
+            account_chip: account.map_or_else(|| "?".to_string(), |a| chip_text(a)),
+            deleted: envelope.deleted_at.map(|at| date_dto(at, now)),
             id: envelope.id,
             sender: envelope
                 .from
