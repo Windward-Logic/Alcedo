@@ -3,7 +3,7 @@
 // folder. WebDriver cannot carry a drag as far as the drop, so the drag events
 // are made in the page: this covers the app's handling of them, not the
 // pointer. Run with ALCEDO_MOCK=1 ... run-e2e.sh move.mjs.
-import { openApp, waitUntil } from './webdriver.mjs';
+import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 const ENTER = '';
@@ -28,11 +28,14 @@ try {
   const total = async () => Number((await text('.status-selection')).split(' of ')[1]);
   const showFolder = async (kind) => {
     const button = `${ACCOUNT} .folder-button.kind-${kind}`;
-    await app.run(`document.querySelector('${button}').scrollIntoView({ block: 'center' })`);
-    await clickOn(button);
-    await waitUntil(`the ${kind} folder`, () =>
-      app.run(`return document.querySelector('${button}').getAttribute('aria-current') === 'true'`),
-    );
+    // At start-up the window can still be settling, which undoes the scroll and
+    // sends the click elsewhere; choosing a folder twice does no harm.
+    await waitUntil(`the ${kind} folder`, async () => {
+      await app.run(`document.querySelector('${button}').scrollIntoView({ block: 'center' })`);
+      await clickOn(button);
+      await pause(200);
+      return app.run(`return document.querySelector('${button}').getAttribute('aria-current') === 'true'`);
+    });
   };
   const listed = (subject) =>
     app.run(
