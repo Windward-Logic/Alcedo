@@ -82,7 +82,7 @@ pub(super) fn change_flags<Tz: TimeZone>(
     let (seen, flagged) = change.parts();
     let ids = match target {
         Target::Message { id } => {
-            state.list.find(id).ok_or(IntentError::UnknownMessage)?;
+            state.list.position(id).ok_or(IntentError::UnknownMessage)?;
             out.commands.push(UiCommand::SetFlag { id, seen, flagged });
             vec![id]
         }

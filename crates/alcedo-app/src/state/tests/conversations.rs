@@ -117,6 +117,8 @@ fn a_reply_folded_away_stays_in_the_reader_and_is_selected_again() {
 
     assert_eq!(session.state.open_id(), Some(second));
     assert!(session.selected().is_empty());
+    // It is no longer a row, but its banner in the reader still works.
+    session.apply(Intent::LoadRemoteImages { id: second });
 
     expand(&mut session, first);
     assert_eq!(session.selected(), [second]);
@@ -125,7 +127,7 @@ fn a_reply_folded_away_stays_in_the_reader_and_is_selected_again() {
 /// A screen that has not caught up must not act on a reply that is no longer a
 /// row, or on a message that is not listed at all.
 #[test]
-fn a_folded_reply_cannot_be_expanded_right_clicked_or_dragged() {
+fn a_folded_reply_refuses_every_row_action() {
     let (mut session, [first, second, _]) = grouped();
     session.apply(click(first));
     let folder = session.state.list.find(first).unwrap().folder_id;
@@ -134,6 +136,14 @@ fn a_folded_reply_cannot_be_expanded_right_clicked_or_dragged() {
         Intent::ToggleThread { id: second },
         Intent::ToggleThread { id: MessageId(0) },
         Intent::OpenRowMenu { id: second },
+        Intent::SetFlagged {
+            target: Target::Message { id: second },
+            flagged: true,
+        },
+        Intent::SetSeen {
+            target: Target::Message { id: second },
+            seen: false,
+        },
         Intent::DropOnFolder {
             folder,
             id: second,
