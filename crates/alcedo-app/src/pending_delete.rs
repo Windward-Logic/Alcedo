@@ -5,8 +5,8 @@
 //! Ported from the GNOME window (`alcedo-ui/src/mail/delete.rs` and
 //! `list_actions.rs`), tests included. GNOME still holds its own copy, so a
 //! change here belongs there too. Its conversation-row rule
-//! (`strip_pending_conversations`) is not ported until the desktop lists
-//! conversations.
+//! (`strip_pending_conversations`) needs no copy here: the held rows are
+//! stripped from a grouped list's messages before they are grouped.
 
 use std::collections::{HashMap, HashSet};
 

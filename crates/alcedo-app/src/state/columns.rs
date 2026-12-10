@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use alcedo_core::{SpecialUse, folder_display_name};
+use alcedo_core::{MessageListMode, SpecialUse, folder_display_name};
 
 use super::intents::save_settings;
 use super::list::ListOrder;
@@ -73,7 +73,13 @@ impl AppState {
             }
             _ => {}
         }
-        ListOrder { sort, labels }
+        let conversations =
+            (self.list_mode() == MessageListMode::Conversation).then(|| self.expanded.clone());
+        ListOrder {
+            sort,
+            labels,
+            conversations,
+        }
     }
 
     /// Where the view's own column layout is saved.

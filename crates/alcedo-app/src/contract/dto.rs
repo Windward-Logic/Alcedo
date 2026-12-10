@@ -140,6 +140,8 @@ pub struct ListMeta {
     /// Grows by one on every change to the rows.
     pub version: u32,
     pub total: u32,
+    /// Replies are grouped into conversations.
+    pub conversations: bool,
     pub selection: SelectionDto,
     pub sort: SortDto,
     /// The columns of this view, left to right.
@@ -227,6 +229,17 @@ pub struct RowDto {
     pub account_chip: String,
     /// When it went to Trash, where that is known.
     pub deleted: Option<DateDto>,
+    /// Messages in the conversation this row stands for; 1 for a single
+    /// message or a reply.
+    pub thread_count: u32,
+    /// 1 for a reply shown under its conversation's first row.
+    pub indent: u8,
+    /// Set on a conversation's first row, which can be opened and closed.
+    pub expanded: Option<bool>,
+    /// Unread messages the row stands for.
+    pub unread_count: u32,
+    /// "3 unread", on a conversation with more than one.
+    pub unread_label: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -95,6 +95,15 @@ pub enum Intent {
     },
     /// A right-click on the list's header.
     OpenColumnMenu,
+    /// The expander on a conversation's first row.
+    ToggleThread {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+    },
+    /// Group replies into conversations, or show one row per message.
+    SetConversationMode {
+        enabled: bool,
+    },
     /// A click on a column's header.
     SortBy {
         column: String,

@@ -52,6 +52,8 @@ pub struct SettingsDto {
     pub sort_column: String,
     /// `ascending` or `descending`.
     pub sort_order: String,
+    /// `conversation` or `flat`.
+    pub message_list_mode: String,
 }
 
 impl Default for SettingsDto {
@@ -75,6 +77,7 @@ impl Default for SettingsDto {
             column_widths: Vec::new(),
             sort_column: "date".into(),
             sort_order: "descending".into(),
+            message_list_mode: "conversation".into(),
         }
     }
 }

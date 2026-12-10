@@ -1,11 +1,16 @@
 //! The messages of the view on screen, in its sort order, and the rules for how
 //! engine list events change them. Ported from the GNOME window
-//! (`alcedo-ui/src/mail/list.rs` and `sync_events/list.rs`), flat mode only.
+//! (`alcedo-ui/src/mail/list.rs` and `sync_events/list.rs`).
+//!
+//! In conversation mode the rows are each conversation's first message and,
+//! when it is expanded, its replies. The replies of a collapsed conversation
+//! are kept aside: they can be read and changed, but they are not rows.
 
-use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId};
-use std::collections::HashMap;
+use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, ThreadId};
+use std::collections::{HashMap, HashSet};
 
 use crate::contract::ViewKey;
+use crate::message_list::conversations::{ThreadSummary, group_rows};
 use crate::message_list::order::{Sort, SortLabels, sort_envelopes};
 use crate::message_list::sort::envelope_sort_keys_changed;
 
@@ -15,14 +20,22 @@ pub(super) struct ListOrder {
     pub sort: Sort,
     /// The names the Folder and Account sorts compare.
     pub labels: SortLabels,
+    /// The expanded conversations, in conversation mode. `None` lists every
+    /// message.
+    pub conversations: Option<HashSet<ThreadId>>,
 }
 
 /// Sorted messages of one view plus counters the status bar needs.
 #[derive(Debug, Default)]
 pub(super) struct ViewList {
+    /// The rows, in screen order.
     envelopes: Vec<Envelope>,
     /// Row of every listed message, so a lookup never scans the list.
     positions: HashMap<MessageId, usize>,
+    /// Replies of collapsed conversations.
+    folded: HashMap<MessageId, Envelope>,
+    /// Conversations of two messages or more.
+    threads: HashMap<ThreadId, ThreadSummary>,
     /// Grows by one on every change, so the front end knows its rows are stale.
     version: u32,
     unread: u32,
@@ -45,8 +58,29 @@ impl ViewList {
         self.version
     }
 
+    /// The number of rows.
     pub(super) fn len(&self) -> usize {
         self.envelopes.len()
+    }
+
+    /// The number of messages, rows or not.
+    pub(super) fn message_count(&self) -> usize {
+        self.envelopes.len() + self.folded.len()
+    }
+
+    /// Every message of the view, rows or not.
+    pub(super) fn messages(&self) -> impl Iterator<Item = &Envelope> {
+        self.envelopes.iter().chain(self.folded.values())
+    }
+
+    /// The conversation of a listed message, if it has two messages or more.
+    pub(super) fn thread(&self, thread: ThreadId) -> Option<&ThreadSummary> {
+        self.threads.get(&thread)
+    }
+
+    /// Whether the message is in the view but folded into its conversation.
+    pub(super) fn is_folded(&self, id: MessageId) -> bool {
+        self.folded.contains_key(&id)
     }
 
     pub(super) fn unread(&self) -> u32 {
@@ -66,7 +100,10 @@ impl ViewList {
     }
 
     pub(super) fn find(&self, id: MessageId) -> Option<&Envelope> {
-        self.envelopes.get(self.position(id)?)
+        match self.position(id) {
+            Some(row) => self.envelopes.get(row),
+            None => self.folded.get(&id),
+        }
     }
 
     pub(super) fn ids(&self) -> impl Iterator<Item = MessageId> {
@@ -91,6 +128,8 @@ impl ViewList {
     /// Empty the list for a new view.
     pub(super) fn clear(&mut self) {
         self.envelopes.clear();
+        self.folded.clear();
+        self.threads.clear();
         self.rows_moved();
     }
 
@@ -100,14 +139,15 @@ impl ViewList {
             return false;
         }
         self.order = order;
-        self.sort();
+        self.arrange();
         true
     }
 
     pub(super) fn replace(&mut self, envelopes: Vec<Envelope>, order: ListOrder) {
         self.order = order;
+        self.folded.clear();
         self.envelopes = envelopes;
-        self.sort();
+        self.arrange();
     }
 
     /// Swap in a fresh copy of one folder's messages (the engine sends the
@@ -115,61 +155,79 @@ impl ViewList {
     pub(super) fn merge_folder(&mut self, folder: FolderId, envelopes: Vec<Envelope>) {
         self.envelopes
             .retain(|envelope| envelope.folder_id != folder);
+        self.folded
+            .retain(|_, envelope| envelope.folder_id != folder);
         self.envelopes.extend(envelopes);
-        self.sort();
+        self.arrange();
     }
 
     /// Put rows back, skipping any already listed.
     pub(super) fn insert(&mut self, envelopes: Vec<Envelope>) {
         let missing = envelopes
             .into_iter()
-            .filter(|envelope| !self.positions.contains_key(&envelope.id))
+            .filter(|envelope| self.find(envelope.id).is_none())
             .collect::<Vec<_>>();
         self.envelopes.extend(missing);
-        self.sort();
+        self.arrange();
     }
 
     /// Update a listed message in place; re-sort only when its sort keys
     /// changed. Returns false when nothing changed: the message is not listed,
     /// or the copy equals the row (the engine echoing a change made here).
     pub(super) fn update(&mut self, envelope: Envelope) -> bool {
-        let Some(position) = self.position(envelope.id) else {
+        let id = envelope.id;
+        let Some(old) = self.find(id) else {
             return false;
         };
-        if self.envelopes[position] == envelope {
+        if *old == envelope {
             return false;
         }
-        let resort = envelope_sort_keys_changed(&self.envelopes[position], &envelope);
-        self.edit_row(position, |slot| *slot = envelope);
-        if resort {
-            self.sort();
+        let rearrange =
+            old.thread_id != envelope.thread_id || envelope_sort_keys_changed(old, &envelope);
+        self.edit(id, |slot| *slot = envelope);
+        if rearrange {
+            self.arrange();
         }
         true
     }
 
-    /// Change one listed message with `edit`. Returns false when not listed.
+    /// Change one listed message with `edit`, moving the counts by its
+    /// difference so that many changes in a row stay cheap. Returns false when
+    /// not listed.
     pub(super) fn edit(&mut self, id: MessageId, edit: impl FnOnce(&mut Envelope)) -> bool {
-        let Some(position) = self.position(id) else {
+        let envelope = match self.positions.get(&id) {
+            Some(&row) => self.envelopes.get_mut(row),
+            None => self.folded.get_mut(&id),
+        };
+        let Some(envelope) = envelope else {
             return false;
         };
-        self.edit_row(position, edit);
+        let (was_unread, was_starred) = (!envelope.seen, envelope.flagged);
+        edit(envelope);
+        self.unread = self.unread + u32::from(!envelope.seen) - u32::from(was_unread);
+        self.starred = self.starred + u32::from(envelope.flagged) - u32::from(was_starred);
+        let thread = envelope.thread_id;
+        self.recount(thread);
+        self.touch();
         true
     }
 
     pub(super) fn remove(&mut self, id: MessageId) -> bool {
-        let Some(position) = self.position(id) else {
+        if let Some(row) = self.position(id) {
+            self.envelopes.remove(row);
+        } else if self.folded.remove(&id).is_none() {
             return false;
-        };
-        self.envelopes.remove(position);
-        self.rows_moved();
+        }
+        self.rows_removed();
         true
     }
 
     pub(super) fn retain(&mut self, keep: impl Fn(&Envelope) -> bool) {
-        let before = self.envelopes.len();
-        self.envelopes.retain(keep);
-        if self.envelopes.len() != before {
-            self.rows_moved();
+        let before = self.message_count();
+        self.envelopes.retain(&keep);
+        self.folded.retain(|_, envelope| keep(envelope));
+        if self.message_count() != before {
+            self.rows_removed();
         }
     }
 
@@ -189,20 +247,49 @@ impl ViewList {
             .map(|envelope| envelope.id)
     }
 
-    fn sort(&mut self) {
-        sort_envelopes(&mut self.envelopes, self.order.sort, &self.order.labels);
+    /// Sort the messages into rows again.
+    fn arrange(&mut self) {
+        let mut messages = std::mem::take(&mut self.envelopes);
+        messages.extend(std::mem::take(&mut self.folded).into_values());
+        let ListOrder {
+            sort,
+            labels,
+            conversations,
+        } = &self.order;
+        match conversations {
+            Some(expanded) => {
+                let grouped = group_rows(messages, expanded, *sort, labels);
+                self.envelopes = grouped.rows;
+                self.folded = grouped.hidden.into_iter().map(|e| (e.id, e)).collect();
+                self.threads = grouped.threads;
+            }
+            None => {
+                sort_envelopes(&mut messages, *sort, labels);
+                self.envelopes = messages;
+                self.threads.clear();
+            }
+        }
         self.rows_moved();
     }
 
-    /// Change the message in one row, moving the counts by its difference so
-    /// that many changes in a row stay cheap.
-    fn edit_row(&mut self, position: usize, edit: impl FnOnce(&mut Envelope)) {
-        let envelope = &mut self.envelopes[position];
-        let (was_unread, was_starred) = (!envelope.seen, envelope.flagged);
-        edit(envelope);
-        self.unread = self.unread + u32::from(!envelope.seen) - u32::from(was_unread);
-        self.starred = self.starred + u32::from(envelope.flagged) - u32::from(was_starred);
-        self.touch();
+    /// A removed message can change its conversation's first row and date.
+    fn rows_removed(&mut self) {
+        if self.order.conversations.is_some() {
+            self.arrange();
+        } else {
+            self.rows_moved();
+        }
+    }
+
+    /// Count a conversation again after one of its messages changed.
+    fn recount(&mut self, thread: ThreadId) {
+        let Some(mut summary) = self.threads.remove(&thread) else {
+            return;
+        };
+        let members = std::mem::take(&mut summary.members);
+        summary.recount(members.iter().filter_map(|id| self.find(*id)));
+        summary.members = members;
+        self.threads.insert(thread, summary);
     }
 
     /// Rows were added, removed or reordered: index and count them again.
@@ -213,8 +300,8 @@ impl ViewList {
             .enumerate()
             .map(|(position, envelope)| (envelope.id, position))
             .collect();
-        self.unread = self.envelopes.iter().filter(|e| !e.seen).count() as u32;
-        self.starred = self.envelopes.iter().filter(|e| e.flagged).count() as u32;
+        self.unread = self.messages().filter(|e| !e.seen).count() as u32;
+        self.starred = self.messages().filter(|e| e.flagged).count() as u32;
         self.touch();
     }
 }

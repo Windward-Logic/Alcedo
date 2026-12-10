@@ -2,15 +2,17 @@
 //! list, body, remote-image, status, error and sign-in events; every other
 //! event is logged by name and dropped.
 
-use alcedo_core::{AccountId, CidInline, FolderId, MessageId, SyncEvent, normalize_sender_email};
+use alcedo_core::{
+    AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent, normalize_sender_email,
+};
 use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
-use super::list::list_kind_matches_view;
 use super::reader::LoadedBody;
-use super::{AppState, Effect, Outcome, columns, folding, overlays};
+use super::{AppState, Effect, Outcome, columns, conversations, folding, overlays};
 use crate::contract::{PatchKind, ViewKey};
 use crate::mail_document::MailBody;
+use crate::message_list::row::conversation_members_ordered;
 use crate::variant_name::variant_name;
 
 /// Raw status the sync worker sends when an account is up to date.
@@ -57,45 +59,23 @@ pub(super) fn apply<Tz: TimeZone>(
             removed,
             moved_to_trash,
         } => folding::date_delete_finished(state, folder, removed, moved_to_trash, &mut out),
-        SyncEvent::EnvelopesReplaced {
-            mut envelopes,
+        SyncEvent::EnvelopesReplaced { envelopes, kind } => {
+            let mode = MessageListMode::Flat;
+            conversations::list_replaced(state, envelopes, kind, mode, now, &mut out);
+        }
+        SyncEvent::ConversationsReplaced {
+            conversations,
             kind,
         } => {
-            // Before the view check: a list for another view can still show
-            // that a delete is done.
-            deleting::confirm_from_replacement(state, kind, &envelopes, &mut out);
-            state.removals.listed(&envelopes);
-            if !list_kind_matches_view(state.view, kind) {
-                return out;
-            }
-            // A folder's first answer can be empty while the engine fetches.
-            if !envelopes.is_empty() || state.view == ViewKey::Everything {
-                state.awaiting_list = None;
-            }
-            deleting::prepare_rows(state, &mut envelopes, None);
-            let order = state.list_order();
-            state.list.replace(envelopes, order);
-            state.settle_list(now, &mut out);
+            let envelopes = conversations
+                .iter()
+                .flat_map(|conversation| conversation_members_ordered(conversation).to_vec())
+                .collect();
+            let mode = MessageListMode::Conversation;
+            conversations::list_replaced(state, envelopes, kind, mode, now, &mut out);
         }
-        SyncEvent::EnvelopesAppended {
-            folder,
-            mut envelopes,
-        } => {
-            // The engine sends the folder's whole list again, not only new mail.
-            state.removals.listed(&envelopes);
-            if !state.view_covers(folder) {
-                return out;
-            }
-            deleting::confirm_from_folder(state, folder, &envelopes, &mut out);
-            deleting::prepare_rows(state, &mut envelopes, Some(folder));
-            if state.view == ViewKey::Everything {
-                state.list.merge_folder(folder, envelopes);
-            } else {
-                state.awaiting_list = None;
-                let order = state.list_order();
-                state.list.replace(envelopes, order);
-            }
-            state.settle_list(now, &mut out);
+        SyncEvent::EnvelopesAppended { folder, envelopes } => {
+            conversations::folder_appended(state, folder, envelopes, now, &mut out);
         }
         SyncEvent::EnvelopeUpdated(envelope) => {
             let id = envelope.id;

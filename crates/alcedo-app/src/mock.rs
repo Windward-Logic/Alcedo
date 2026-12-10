@@ -119,7 +119,7 @@ impl MockData {
 
 /// Subject of the demo mail that [`MockData::add_conversation_replies`]
 /// answers.
-const CONVERSATION_SUBJECT: &str = "Team lunch on Friday?";
+pub(crate) const CONVERSATION_SUBJECT: &str = "Team lunch on Friday?";
 
 fn inbox_folder_id(account_index: usize) -> FolderId {
     FolderId((account_index + 1) as i64)

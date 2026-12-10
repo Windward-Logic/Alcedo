@@ -239,8 +239,7 @@ pub(super) fn mark_read<Tz: TimeZone>(
     }
     let unseen: Vec<MessageId> = state
         .list
-        .window(0, state.list.len())
-        .iter()
+        .messages()
         .filter(|envelope| !envelope.seen && ids.contains(&envelope.folder_id))
         .map(|envelope| envelope.id)
         .collect();

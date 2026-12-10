@@ -1,0 +1,126 @@
+//! Conversation mode: the setting, expanding a conversation, and which of the
+//! engine's lists the mode takes. Ported from the GNOME window
+//! (`mail/list.rs` and `sync_events/list.rs`). The grouping itself is in
+//! `message_list::conversations`.
+
+use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode};
+use chrono::{DateTime, TimeZone};
+
+use super::intents::save_settings;
+use super::list::list_kind_matches_view;
+use super::{AppState, IntentError, Outcome, deleting};
+use crate::contract::{PatchKind, ViewKey};
+
+/// A full list from the engine, grouped (`mode` is conversation) or not. The
+/// list of the other mode only counts as news of what is still in the store.
+pub(super) fn list_replaced<Tz: TimeZone>(
+    state: &mut AppState,
+    mut envelopes: Vec<Envelope>,
+    kind: EnvelopeListKind,
+    mode: MessageListMode,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    // Before the view check: a list for another view can still show that a
+    // delete is done.
+    deleting::confirm_from_replacement(state, kind, &envelopes, out);
+    state.removals.listed(&envelopes);
+    if !list_kind_matches_view(state.view, kind) || state.list_mode() != mode {
+        return;
+    }
+    // A folder's first answer can be empty while the engine fetches.
+    if !envelopes.is_empty() || state.view == ViewKey::Everything {
+        state.awaiting_list = None;
+    }
+    deleting::prepare_rows(state, &mut envelopes, None);
+    let order = state.list_order();
+    state.list.replace(envelopes, order);
+    state.settle_list(now, out);
+}
+
+/// The engine's fresh copy of one folder in the view.
+pub(super) fn folder_appended<Tz: TimeZone>(
+    state: &mut AppState,
+    folder: FolderId,
+    mut envelopes: Vec<Envelope>,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    // The engine sends the folder's whole list again, not only new mail.
+    state.removals.listed(&envelopes);
+    if !state.view_covers(folder) {
+        return;
+    }
+    if state.list_mode() == MessageListMode::Conversation {
+        // Only the store can group: a folder's grouped list follows by itself,
+        // the unified inbox's has to be asked for.
+        match state.view {
+            ViewKey::Everything => out.commands.push(state.reselect_command()),
+            ViewKey::Folder { .. } => state.awaiting_list = None,
+        }
+        return;
+    }
+    deleting::confirm_from_folder(state, folder, &envelopes, out);
+    deleting::prepare_rows(state, &mut envelopes, Some(folder));
+    if state.view == ViewKey::Everything {
+        state.list.merge_folder(folder, envelopes);
+    } else {
+        state.awaiting_list = None;
+        let order = state.list_order();
+        state.list.replace(envelopes, order);
+    }
+    state.settle_list(now, out);
+}
+
+/// Group replies into conversations or not, then ask for the list that way.
+pub(super) fn set_mode<Tz: TimeZone>(
+    state: &mut AppState,
+    mode: MessageListMode,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    if state.list_mode() == mode {
+        return;
+    }
+    state.settings.message_list_mode = mode.as_str().to_string();
+    save_settings(state, out);
+    // As in GNOME, nothing stays selected across the change.
+    state.selection.clear();
+    state.reader = None;
+    state.list.set_order(state.list_order());
+    out.commands.push(state.reselect_command());
+    out.patch(PatchKind::Reader { reader: None });
+    state.show_selection(now, out);
+}
+
+/// The expander on the first row of the conversation holding `id`.
+pub(super) fn toggle_thread<Tz: TimeZone>(
+    state: &mut AppState,
+    id: MessageId,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let thread = state
+        .list
+        .find(id)
+        .ok_or(IntentError::UnknownMessage)?
+        .thread_id;
+    if state.list.thread(thread).is_none() {
+        return Ok(());
+    }
+    if !state.expanded.remove(&thread) {
+        state.expanded.insert(thread);
+    }
+    state.list.set_order(state.list_order());
+    // As in GNOME, a reply folded away stays in the reader, and is selected
+    // again when its conversation is opened.
+    state.drop_unlisted_selection();
+    if state.selection.is_empty()
+        && let Some(open) = state.open_id()
+        && state.list.position(open).is_some()
+    {
+        state.selection.replace(&[open]);
+    }
+    state.show_selection(now, out);
+    Ok(())
+}

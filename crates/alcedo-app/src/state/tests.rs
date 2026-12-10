@@ -13,6 +13,7 @@ use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
 mod columns;
+mod conversations;
 mod delete;
 mod folders;
 mod moves;
@@ -54,6 +55,7 @@ fn saved(view: ViewKey) -> LastFolder {
 /// A state that knows the fixture's accounts and folders, showing `view`.
 fn state_with(fixture: &MockFixture, view: ViewKey) -> AppState {
     let settings = SettingsDto {
+        message_list_mode: "flat".into(),
         last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };
@@ -800,6 +802,7 @@ fn account_chip_falls_back_to_initials_of_the_label() {
 /// A fresh state restoring `view` from settings, before any engine event.
 fn restoring(view: ViewKey) -> AppState {
     let settings = SettingsDto {
+        message_list_mode: "flat".into(),
         last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };

@@ -18,4 +18,25 @@ account_chip: string,
 /**
  * When it went to Trash, where that is known.
  */
-deleted: DateDto | null, };
+deleted: DateDto | null, 
+/**
+ * Messages in the conversation this row stands for; 1 for a single
+ * message or a reply.
+ */
+thread_count: number, 
+/**
+ * 1 for a reply shown under its conversation's first row.
+ */
+indent: number, 
+/**
+ * Set on a conversation's first row, which can be opened and closed.
+ */
+expanded: boolean | null, 
+/**
+ * Unread messages the row stands for.
+ */
+unread_count: number, 
+/**
+ * "3 unread", on a conversation with more than one.
+ */
+unread_label: string | null, };

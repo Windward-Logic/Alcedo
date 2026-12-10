@@ -445,6 +445,7 @@ fn reopening(path: &str) -> (MockFixture, AppState, Outcome) {
             account: fixture.accounts[0].id,
             path: path.into(),
         }),
+        message_list_mode: "flat".into(),
         ..SettingsDto::default()
     };
     let mut state = AppState::new(config(), settings);

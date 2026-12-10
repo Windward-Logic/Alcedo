@@ -447,6 +447,46 @@ fn engine_answers_over_channels_after_the_startup_events() {
     });
 }
 
+#[test]
+fn conversation_mode_answers_a_select_with_grouped_mail() {
+    let mut state = engine();
+    let SyncEvent::EnvelopesReplaced { envelopes, .. } =
+        select_inbox(&mut state, MessageListMode::Flat)
+    else {
+        panic!("a flat list");
+    };
+
+    let SyncEvent::ConversationsReplaced { conversations, .. } =
+        select_inbox(&mut state, MessageListMode::Conversation)
+    else {
+        panic!("a grouped list");
+    };
+
+    let grouped: usize = conversations.iter().map(|c| c.members.len()).sum();
+    assert_eq!(grouped, envelopes.len());
+}
+
+/// The real engine sends a synced folder's messages, then groups them again.
+#[test]
+fn a_sync_in_conversation_mode_sends_the_messages_then_the_grouped_list() {
+    let mut state = engine();
+    select_inbox(&mut state, MessageListMode::Conversation);
+    let inbox = inbox_of_first_account(&state);
+
+    let events = state.handle(UiCommand::SyncFolder(inbox));
+
+    let lists: Vec<&str> = events
+        .iter()
+        .filter_map(|event| match event {
+            SyncEvent::EnvelopesAppended { .. } => Some("appended"),
+            SyncEvent::ConversationsReplaced { .. } => Some("grouped"),
+            SyncEvent::EnvelopesReplaced { .. } => Some("flat"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lists, ["appended", "grouped"]);
+}
+
 mod delete;
 mod folders;
 mod moves;

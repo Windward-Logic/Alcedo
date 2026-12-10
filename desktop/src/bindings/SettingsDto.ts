@@ -39,4 +39,8 @@ sort_column: string,
 /**
  * `ascending` or `descending`.
  */
-sort_order: string, };
+sort_order: string, 
+/**
+ * `conversation` or `flat`.
+ */
+message_list_mode: string, };

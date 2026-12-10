@@ -2,14 +2,18 @@
 //! of the engine. Each intent is checked against what the screen shows.
 
 use alcedo_core::{
-    AccountId, Folder, FolderId, MessageId, UiCommand, folder_is_mutable, normalize_sender_email,
+    AccountId, Folder, FolderId, MessageId, MessageListMode, UiCommand, folder_is_mutable,
+    normalize_sender_email,
 };
 use chrono::{DateTime, TimeZone};
 
 use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
-use super::{asking, columns, deleting, folder_editing, folder_menus, folding, moving, overlays};
+use super::{
+    asking, columns, conversations, deleting, folder_editing, folder_menus, folding, moving,
+    overlays,
+};
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::move_rules::SpecialMove;
@@ -99,6 +103,17 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
+        Intent::ToggleThread { id } => {
+            conversations::toggle_thread(state, id, now, &mut out)?;
+        }
+        Intent::SetConversationMode { enabled } => {
+            let mode = if enabled {
+                MessageListMode::Conversation
+            } else {
+                MessageListMode::Flat
+            };
+            conversations::set_mode(state, mode, now, &mut out);
+        }
         Intent::SortBy { column } => columns::sort_by(state, &column, &mut out)?,
         Intent::SetColumns { change } => columns::change(state, change, &mut out)?,
         Intent::NewFolder { account, parent } => {

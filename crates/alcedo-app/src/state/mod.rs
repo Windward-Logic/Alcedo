@@ -13,6 +13,7 @@
 
 mod asking;
 mod columns;
+mod conversations;
 mod deleting;
 mod events;
 mod folder_editing;
@@ -36,7 +37,7 @@ use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
     Account, AccountId, CidInline, Envelope, Folder, FolderId, MessageId, MessageListMode,
-    SpecialUse, SyncEvent, UiCommand, should_load_remote_images,
+    SpecialUse, SyncEvent, ThreadId, UiCommand, should_load_remote_images,
 };
 use chrono::{DateTime, TimeZone, Utc};
 
@@ -149,6 +150,8 @@ pub struct AppState {
     list: ViewList,
     sort: ListSort,
     selection: Selection,
+    /// Conversations opened this session, in conversation mode.
+    expanded: HashSet<ThreadId>,
     reader: Option<OpenReader>,
     removals: Removals,
     restoring: Restoring,
@@ -193,6 +196,7 @@ impl AppState {
             unread: HashMap::new(),
             list: ViewList::default(),
             selection: Selection::default(),
+            expanded: HashSet::new(),
             reader: None,
             removals: Removals::default(),
             restoring: Restoring::default(),
@@ -305,14 +309,17 @@ impl AppState {
         intents::apply(self, intent, now)
     }
 
+    fn list_mode(&self) -> MessageListMode {
+        MessageListMode::from_gsettings(&self.settings.message_list_mode)
+    }
+
     fn select_command(&self, view: ViewKey) -> UiCommand {
+        let mode = self.list_mode();
         match view {
-            ViewKey::Everything => UiCommand::SelectUnifiedInbox {
-                mode: MessageListMode::Flat,
-            },
+            ViewKey::Everything => UiCommand::SelectUnifiedInbox { mode },
             ViewKey::Folder { id } => UiCommand::SelectFolder {
                 folder: id,
-                mode: MessageListMode::Flat,
+                mode,
                 sync: true,
             },
         }
@@ -437,6 +444,8 @@ impl AppState {
         match self.selection.single() {
             Some(id) if self.open_id() != Some(id) => return self.open_message(id, now, out),
             Some(_) => {}
+            // A reply folded into its conversation stays in the reader.
+            None if self.is_open_folded() => {}
             None => {
                 if self.reader.take().is_some() {
                     out.patch(PatchKind::Reader { reader: None });
@@ -480,6 +489,7 @@ impl AppState {
     fn settle_list<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
         self.drop_unlisted_selection();
         if self.selection.is_empty()
+            && !self.is_open_folded()
             // The saved folder is still to come; opening a mail here would
             // mark it read in a view the user did not leave.
             && !self.folder_work.is_restore_pending()
@@ -500,6 +510,10 @@ impl AppState {
     /// The message in the reader.
     fn open_id(&self) -> Option<MessageId> {
         self.reader.as_ref().map(|reader| reader.id)
+    }
+
+    fn is_open_folded(&self) -> bool {
+        self.open_id().is_some_and(|id| self.list.is_folded(id))
     }
 
     /// The selected messages, in list order.

@@ -131,7 +131,10 @@ pub(super) fn restore_rows<Tz: TimeZone>(
     }
     state.list.insert(restored);
     let in_list_order: Vec<MessageId> = state.list.ids().filter(|id| ids.contains(id)).collect();
-    state.selection.replace(&in_list_order);
+    // Replies back in a collapsed conversation are not rows to select.
+    if !in_list_order.is_empty() {
+        state.selection.replace(&in_list_order);
+    }
     state.list.touch();
     state.show_selection(now, out);
     ids

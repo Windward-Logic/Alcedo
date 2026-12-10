@@ -11,7 +11,11 @@ export type ListMeta = { view: ViewKey,
 /**
  * Grows by one on every change to the rows.
  */
-version: number, total: number, selection: SelectionDto, sort: SortDto, 
+version: number, total: number, 
+/**
+ * Replies are grouped into conversations.
+ */
+conversations: boolean, selection: SelectionDto, sort: SortDto, 
 /**
  * The columns of this view, left to right.
  */

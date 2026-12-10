@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, AccountId, Address, Envelope, Folder, FolderId, SpecialUse, avatar_from_label,
-    folder_display_name, sanitize_avatar_text,
+    Account, AccountId, Address, Envelope, Folder, FolderId, MessageListMode, SpecialUse,
+    avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
 };
-use alcedo_i18n::tr;
+use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::AppState;
@@ -47,6 +47,9 @@ fn address_dtos(addresses: &[Address]) -> Vec<AddressDto> {
         })
         .collect()
 }
+
+/// Names a conversation's first row lists, as in GNOME.
+const ROW_PARTICIPANTS: usize = 3;
 
 impl AppState {
     /// Accounts in the user's saved order, then the rest in engine order.
@@ -151,6 +154,7 @@ impl AppState {
             view: self.view,
             version: self.list.version(),
             total: self.list.len() as u32,
+            conversations: self.list_mode() == MessageListMode::Conversation,
             selection: SelectionDto {
                 count,
                 focus,
@@ -197,7 +201,8 @@ impl AppState {
             StatusFolder::UnifiedInbox => everything_title(),
             other => format_folder(&other),
         };
-        let total = self.list.len() as u32;
+        // As in GNOME, the status bar counts messages, not rows.
+        let total = self.list.message_count() as u32;
         let selection_text = self.selection_text(total);
         let raw_sync = self.sync_status.as_deref();
         StatusDto {
@@ -239,7 +244,7 @@ impl AppState {
     ) -> RowDto {
         let folder = names.folders.get(&envelope.folder_id);
         let account = names.accounts.get(&envelope.account_id);
-        RowDto {
+        let mut row = RowDto {
             folder_label: folder.map_or_else(|| tr!("Unknown"), |f| folder_display_name(f)),
             folder_kind: FolderKind::from(folder.map_or(&SpecialUse::Other, |f| &f.special)),
             account_label: account.map_or_else(|| tr!("Unknown"), |a| a.label().to_string()),
@@ -264,7 +269,42 @@ impl AppState {
             has_attachments: envelope.has_attachments,
             account_accent: envelope.account_accent.clone(),
             selected: self.selection.contains(envelope.id),
+            thread_count: 1,
+            indent: 0,
+            expanded: None,
+            unread_count: u32::from(!envelope.seen),
+            unread_label: None,
+        };
+        self.add_thread_to_row(&mut row, envelope, now);
+        row
+    }
+
+    /// In conversation mode: indent a reply, and make the first row speak for
+    /// the whole conversation, as GNOME's collapsed row does.
+    fn add_thread_to_row<Tz: TimeZone>(
+        &self,
+        row: &mut RowDto,
+        envelope: &Envelope,
+        now: &DateTime<Tz>,
+    ) {
+        let Some(thread) = self.list.thread(envelope.thread_id) else {
+            return;
+        };
+        if thread.root != envelope.id {
+            row.indent = 1;
+            return;
         }
+        row.sender = participant_summary(&thread.participants, ROW_PARTICIPANTS);
+        row.date = date_dto(thread.latest_date, now);
+        row.size_label = format_message_size(thread.latest_size);
+        row.seen = thread.unread_count == 0;
+        row.flagged = thread.any_flagged;
+        row.has_attachments = thread.any_attachments;
+        row.thread_count = thread.members.len() as u32;
+        row.expanded = Some(self.expanded.contains(&envelope.thread_id));
+        row.unread_count = thread.unread_count;
+        row.unread_label = (thread.unread_count > 1)
+            .then(|| ntr!("{n} unread", "{n} unread", thread.unread_count));
     }
 
     pub(super) fn reader_dto<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Option<ReaderDto> {
