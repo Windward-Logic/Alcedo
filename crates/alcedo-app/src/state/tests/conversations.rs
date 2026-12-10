@@ -338,3 +338,17 @@ fn new_mail_in_everything_asks_for_the_grouped_list_again() {
         }
     ));
 }
+
+#[test]
+fn deleting_a_single_message_takes_just_its_row() {
+    let (mut session, [first, _, _]) = grouped();
+    let before = session.ids();
+    let single = *before.iter().find(|id| **id != first).expect("another row");
+    session.apply(click(single));
+
+    session.apply(Intent::Delete);
+
+    let expected: Vec<MessageId> = before.into_iter().filter(|id| *id != single).collect();
+    assert_eq!(session.ids(), expected);
+    assert_eq!(row_of(&session, first).thread_count, 3);
+}

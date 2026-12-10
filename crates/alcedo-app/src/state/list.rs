@@ -213,21 +213,32 @@ impl ViewList {
     }
 
     pub(super) fn remove(&mut self, id: MessageId) -> bool {
-        if let Some(row) = self.position(id) {
-            self.envelopes.remove(row);
-        } else if self.folded.remove(&id).is_none() {
+        let removed = match self.position(id) {
+            Some(row) => Some(self.envelopes.remove(row)),
+            None => self.folded.remove(&id),
+        };
+        let Some(removed) = removed else {
             return false;
-        }
-        self.rows_removed();
+        };
+        self.rows_removed(self.threads.contains_key(&removed.thread_id));
         true
     }
 
     pub(super) fn retain(&mut self, keep: impl Fn(&Envelope) -> bool) {
         let before = self.message_count();
-        self.envelopes.retain(&keep);
-        self.folded.retain(|_, envelope| keep(envelope));
+        let threads = &self.threads;
+        let mut from_a_conversation = false;
+        let mut keep_noting_threads = |envelope: &Envelope| {
+            let is_kept = keep(envelope);
+            from_a_conversation |= !is_kept && threads.contains_key(&envelope.thread_id);
+            is_kept
+        };
+        self.envelopes
+            .retain(|envelope| keep_noting_threads(envelope));
+        self.folded
+            .retain(|_, envelope| keep_noting_threads(envelope));
         if self.message_count() != before {
-            self.rows_removed();
+            self.rows_removed(from_a_conversation);
         }
     }
 
@@ -272,9 +283,11 @@ impl ViewList {
         self.rows_moved();
     }
 
-    /// A removed message can change its conversation's first row and date.
-    fn rows_removed(&mut self) {
-        if self.order.conversations.is_some() {
+    /// Leaving a conversation can change its first row and its date, so the
+    /// rows are grouped again. A message alone in its thread just goes, which
+    /// keeps the usual delete cheap in a large folder.
+    fn rows_removed(&mut self, from_a_conversation: bool) {
+        if from_a_conversation {
             self.arrange();
         } else {
             self.rows_moved();
