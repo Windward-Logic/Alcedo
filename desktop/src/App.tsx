@@ -1,11 +1,14 @@
 import { useCallback, useEffect } from 'react';
 
+import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
 import { AppRail } from './components/AppRail';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { FolderPane } from './components/FolderPane';
 import { MessageList } from './components/MessageList';
 import { Reader } from './components/Reader';
 import { StatusBar } from './components/StatusBar';
+import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
 import type { Screen } from './state/screen';
@@ -24,10 +27,13 @@ export function App() {
   return <MainWindow screen={screen} send={send} />;
 }
 
+/** While a question waits, keys answer it and nothing else. */
+const NO_ACTIONS: ActionDto[] = [];
+
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const { settings } = screen;
   const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
-  useShortcuts(screen.actions, runAction);
+  useShortcuts(screen.confirm ? NO_ACTIONS : screen.actions, runAction);
   return (
     <div className="window">
       <div className="window-body">
@@ -69,8 +75,22 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             />
           </div>
         </main>
+        <Overlays screen={screen} send={send} />
       </div>
       <StatusBar status={screen.status} />
     </div>
+  );
+}
+
+/** What lies over the window: the toasts and the question being asked. */
+function Overlays({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
+  const undo = useCallback(() => send({ type: 'Undo' }), [send]);
+  const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
+  const { confirm } = screen;
+  return (
+    <>
+      <Toasts toasts={screen.toasts} onUndo={undo} onDismiss={dismiss} />
+      {confirm && <ConfirmDialog confirm={confirm} onAnswer={(accept) => send({ type: 'AnswerConfirm', id: confirm.id, accept })} />}
+    </>
   );
 }

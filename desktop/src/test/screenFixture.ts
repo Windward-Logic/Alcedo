@@ -11,6 +11,8 @@ export interface ScreenFixture {
   documents: Record<string, string>;
   /** The same list with three rows selected. */
   multi_select: { snapshot: Snapshot; window: ListWindow };
+  /** Just after a delete, with Undo offered. */
+  toast_undo: { snapshot: Snapshot; window: ListWindow };
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;

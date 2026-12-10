@@ -289,3 +289,27 @@ pub struct KeyDto {
     pub shift: bool,
     pub alt: bool,
 }
+
+/// A short message over the bottom of the window.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ToastDto {
+    pub id: u32,
+    pub text: String,
+    /// Whether it carries an Undo button, labelled `undo_label`.
+    pub undo: bool,
+    pub undo_label: String,
+    /// Send `DismissToast` after this long; `None` stays until replaced.
+    pub timeout_ms: Option<u32>,
+}
+
+/// A question to answer before something that cannot be undone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ConfirmDto {
+    pub id: u32,
+    pub title: String,
+    pub body: String,
+    pub accept_label: String,
+    pub cancel_label: String,
+}

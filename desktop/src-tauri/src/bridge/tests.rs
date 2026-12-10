@@ -349,6 +349,9 @@ struct ScreenFixture {
     /// The same list with three rows selected (Ctrl+click on the third and
     /// fourth), as GNOME's `41-multi-select`.
     multi_select: ScreenState,
+    /// Just after the second row was deleted: the toast with Undo, as
+    /// GNOME's `38-toast-undo`. Its open mail is in `documents` too.
+    toast_undo: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -402,17 +405,99 @@ async fn export_screen_fixture_when_asked() {
         .list_window(selected.view, 0, selected.list.total)
         .await
         .unwrap();
+    let (toast_undo, toast_document) = screen_after_a_delete().await;
     let fixture = ScreenFixture {
         snapshot,
         window,
-        documents: [(doc_url, html)].into(),
+        documents: [(doc_url, html), toast_document].into(),
         multi_select: ScreenState {
             snapshot: selected,
             window: selected_window,
         },
+        toast_undo,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
+}
+
+/// The screen after deleting the second row, once Undo is offered, and the
+/// document of the mail that opened in its place.
+async fn screen_after_a_delete() -> (ScreenState, (String, String)) {
+    let mut app = start_with(
+        MockFixture::standard(base()),
+        crate::settings_store::mock_defaults(),
+    );
+    app.wait_for(|kind| match kind {
+        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
+        _ => None,
+    })
+    .await;
+    let view = app.bridge.app_ready().await.unwrap().view;
+    let rows = app.bridge.list_window(view, 0, 3).await.unwrap().rows;
+    app.bridge
+        .intent(select(rows[1].id, SelectMode::Replace))
+        .await
+        .unwrap();
+    app.wait_for_document(rows[1].id, None).await;
+    app.bridge.intent(Intent::Delete).await.unwrap();
+    // The next mail's document and the delete's result come in either order.
+    let (mut opened, mut moved) = (None, false);
+    app.wait_for(|kind| {
+        match kind {
+            PatchKind::Reader {
+                reader: Some(reader),
+            } if reader.id == rows[2].id => opened = reader.doc_url.clone(),
+            // The result, not the "Moving to Trash…" that also offers Undo.
+            PatchKind::Toasts { toasts } => {
+                moved |= toasts.iter().any(|toast| toast.timeout_ms.is_some());
+            }
+            _ => {}
+        }
+        (moved && opened.is_some()).then_some(())
+    })
+    .await;
+    let snapshot = app.bridge.app_ready().await.unwrap();
+    let window = app
+        .bridge
+        .list_window(snapshot.view, 0, snapshot.list.total)
+        .await
+        .unwrap();
+    let doc_url = opened.unwrap();
+    let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    (ScreenState { snapshot, window }, (doc_url, html))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_delete_brings_the_row_back_with_an_error_toast() {
+    let mut fixture = MockFixture::standard(base());
+    let id = newsletter(&fixture);
+    fixture.failing_deletes.insert(id);
+    let mut app = start(fixture);
+    app.open(id).await;
+    let before = app.bridge.app_ready().await.unwrap().list.total;
+    app.bridge.intent(Intent::Delete).await.unwrap();
+    app.wait_for(|kind| match kind {
+        PatchKind::Toasts { toasts } => toasts
+            .iter()
+            .any(|toast| toast.text == "Couldn't move to Trash.")
+            .then_some(()),
+        _ => None,
+    })
+    .await;
+    // The list asked for after the failure has the row again.
+    app.wait_for(|kind| match kind {
+        PatchKind::ListChanged { list } if list.total == before => Some(()),
+        _ => None,
+    })
+    .await;
+    let snapshot = app.bridge.app_ready().await.unwrap();
+    let rows = app
+        .bridge
+        .list_window(snapshot.view, 0, snapshot.list.total)
+        .await
+        .unwrap()
+        .rows;
+    assert!(rows.iter().any(|row| row.id == id));
 }
 
 #[test]
@@ -428,4 +513,8 @@ fn committed_screen_fixture_matches_the_contract() {
     let multi = fixture.multi_select;
     assert_eq!(multi.snapshot.list.selection.count, 3);
     assert_eq!(multi.window.rows.iter().filter(|r| r.selected).count(), 3);
+    let toast = fixture.toast_undo;
+    assert!(toast.snapshot.toasts.iter().any(|toast| toast.undo));
+    let reader = toast.snapshot.reader.expect("the next message is open");
+    assert!(fixture.documents.contains_key(&reader.doc_url.unwrap()));
 }

@@ -11,6 +11,7 @@ use crate::contract::{Intent, PatchKind, SelectMode, Target, ThemePaintDto, View
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
+mod delete;
 mod selection;
 
 /// A plain click on a row.

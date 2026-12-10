@@ -1,0 +1,42 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ToastDto } from '../bindings/ToastDto';
+import { Toasts } from './Toasts';
+
+const moved: ToastDto = { id: 3, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 };
+const running: ToastDto = { id: 2, text: 'Deleting…', undo: false, undo_label: '', timeout_ms: null };
+
+describe('Toasts', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('offers undo only where Rust says so', () => {
+    const onUndo = vi.fn();
+    render(<Toasts toasts={[running, moved]} onUndo={onUndo} onDismiss={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onUndo).toHaveBeenCalledOnce();
+  });
+
+  it('dismisses a timed toast after its time, even when redrawn meanwhile', () => {
+    const onDismiss = vi.fn();
+    const props = { onUndo: vi.fn(), onDismiss };
+    const { rerender } = render(<Toasts toasts={[running, moved]} {...props} />);
+    act(() => vi.advanceTimersByTime(5000));
+    rerender(<Toasts toasts={[running, { ...moved }]} {...props} />);
+    act(() => vi.advanceTimersByTime(2999));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss.mock.calls).toEqual([[moved.id]]);
+  });
+
+  it('keeps a toast without a time until it is closed', () => {
+    const onDismiss = vi.fn();
+    render(<Toasts toasts={[running]} onUndo={vi.fn()} onDismiss={onDismiss} />);
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(onDismiss).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onDismiss).toHaveBeenCalledWith(running.id);
+  });
+});

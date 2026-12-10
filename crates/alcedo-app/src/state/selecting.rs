@@ -137,6 +137,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         any_seen: rows.iter().any(|envelope| envelope.seen),
         any_unstarred: rows.iter().any(|envelope| !envelope.flagged),
         any_starred: rows.iter().any(|envelope| envelope.flagged),
+        can_undo: state.deletes.can_undo(),
         focus: state
             .selection
             .focus()

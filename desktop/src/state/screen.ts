@@ -3,6 +3,7 @@
 import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
+import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
 import type { Patch } from '../bindings/Patch';
@@ -10,6 +11,7 @@ import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
+import type { ToastDto } from '../bindings/ToastDto';
 import type { UnreadDto } from '../bindings/UnreadDto';
 import type { ViewKey } from '../bindings/ViewKey';
 
@@ -29,6 +31,9 @@ export interface Screen {
   actions: ActionDto[];
   /** Last error the engine reported, shown until the next one. */
   error: string | null;
+  toasts: ToastDto[];
+  /** The question that waits for an answer, if any. */
+  confirm: ConfirmDto | null;
 }
 
 export type PatchResult =
@@ -52,6 +57,8 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     settings: snapshot.settings,
     actions: snapshot.actions,
     error: null,
+    toasts: snapshot.toasts,
+    confirm: snapshot.confirm,
   };
 }
 
@@ -88,6 +95,12 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'AuthRequired':
       next.authRequired = kind.notices;
+      break;
+    case 'Toasts':
+      next.toasts = kind.toasts;
+      break;
+    case 'Confirm':
+      next.confirm = kind.confirm;
       break;
   }
   return { kind: 'applied', screen: next };

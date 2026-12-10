@@ -9,9 +9,10 @@ import type { Ipc } from '../ipc/types';
 import { standardScreen } from './screenFixture';
 
 export function fixtureIpc(): Ipc {
-  // `?shot=multi` draws the recorded multi-selection.
-  const multi = new URLSearchParams(location.search).get('shot') === 'multi';
-  const { snapshot, window } = multi ? standardScreen.multi_select : standardScreen;
+  // `?shot=…` draws another recorded screen than the first.
+  const shots = { multi: standardScreen.multi_select, toast: standardScreen.toast_undo };
+  const shot = new URLSearchParams(location.search).get('shot');
+  const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;
   const { documents } = standardScreen;
   // A plain browser cannot load alcedo-mail:// addresses; serve each
   // recorded document from a blob URL instead.

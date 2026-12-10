@@ -4,6 +4,7 @@
 use alcedo_core::{AccountId, UiCommand, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
+use super::deleting;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use crate::actions;
@@ -41,6 +42,13 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::SetFlagged { target, flagged } => {
             change_flags(state, target, FlagChange::Flagged(flagged), now, &mut out)?;
         }
+        Intent::Delete => deleting::delete_selection(state, now, &mut out),
+        Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
+        Intent::Undo => deleting::undo(state, now, &mut out),
+        Intent::AnswerConfirm { id, accept } => {
+            deleting::answer_confirm(state, id, accept, now, &mut out);
+        }
+        Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
         Intent::RunAction { id } => {
             let action = actions::find(&id).ok_or(IntentError::UnknownAction)?;
             let context = action_context(state);
@@ -119,6 +127,8 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     state.list.clear();
     state.selection.clear();
     state.reader = None;
+    state.restoring.clear();
+    state.awaiting_list = Some(view);
     out.commands.push(state.select_command(view));
     out.patch(PatchKind::ListChanged {
         list: state.list_meta(),

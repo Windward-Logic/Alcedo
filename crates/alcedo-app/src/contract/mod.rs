@@ -12,9 +12,9 @@ mod messages;
 mod settings;
 
 pub use dto::{
-    AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, DateDto,
-    DateKind, FocusDto, FolderKind, FolderNodeDto, FolderTreeDto, KeyDto, ListMeta, ListWindow,
-    ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, ConfirmDto,
+    DateDto, DateKind, FocusDto, FolderKind, FolderNodeDto, FolderTreeDto, KeyDto, ListMeta,
+    ListWindow, ReaderDto, RowDto, SelectionDto, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 pub use messages::{Intent, Patch, PatchKind, SelectMode, Snapshot, Target, ThemePaintDto};
 pub use settings::{FolderPaneAccounts, FolderPath, ReadingPane, SettingsDto};

@@ -11,10 +11,13 @@
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
+mod deletes;
+mod deleting;
 mod events;
 mod intents;
 mod list;
 mod reader;
+mod restoring;
 mod selecting;
 mod selection;
 mod view_model;
@@ -33,8 +36,10 @@ use chrono::{DateTime, TimeZone, Utc};
 use crate::contract::{Intent, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::reader_body::CanvasPaint;
-use list::ViewList;
+use deletes::Deletes;
+use list::{ListOrder, ViewList};
 use reader::{LoadedBody, OpenReader};
+use restoring::Restoring;
 use selection::Selection;
 
 /// Most rows one `list_window` call returns.
@@ -119,6 +124,11 @@ pub struct AppState {
     list: ViewList,
     selection: Selection,
     reader: Option<OpenReader>,
+    deletes: Deletes,
+    restoring: Restoring,
+    /// The view whose first list from the engine has not arrived. An empty one
+    /// may come before the fetch finishes and proves nothing.
+    awaiting_list: Option<ViewKey>,
     /// Senders whose remote images always load (normalised lower case).
     remote_senders: HashSet<String>,
     /// Messages whose remote images the user loaded this session.
@@ -150,6 +160,9 @@ impl AppState {
             list: ViewList::default(),
             selection: Selection::default(),
             reader: None,
+            deletes: Deletes::default(),
+            restoring: Restoring::default(),
+            awaiting_list: None,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
             paint: CanvasPaint {
@@ -190,6 +203,7 @@ impl AppState {
     /// ids are not checked here: folders may not have arrived yet.
     pub fn start(&mut self) -> Outcome {
         let mut out = Outcome::default();
+        self.awaiting_list = Some(self.view);
         out.commands.push(self.select_command(self.view));
         out
     }
@@ -206,6 +220,8 @@ impl AppState {
             status: self.status_dto(),
             auth_required: self.auth_dtos(),
             settings: self.settings.clone(),
+            toasts: self.deletes.toasts(),
+            confirm: self.deletes.confirm(),
             actions: crate::actions::action_dtos(),
         }
     }
@@ -260,6 +276,40 @@ impl AppState {
                 mode: MessageListMode::Flat,
                 sync: true,
             },
+        }
+    }
+
+    /// Ask for the view's list again from the store, without a server sync.
+    fn reselect_command(&self) -> UiCommand {
+        match self.select_command(self.view) {
+            UiCommand::SelectFolder { folder, mode, .. } => UiCommand::SelectFolder {
+                folder,
+                mode,
+                sync: false,
+            },
+            command => command,
+        }
+    }
+
+    /// Whether the view lists the messages of this folder.
+    fn view_covers(&self, folder: FolderId) -> bool {
+        match self.view {
+            ViewKey::Everything => self.is_inbox(folder),
+            ViewKey::Folder { id } => id == folder,
+        }
+    }
+
+    /// Trash lists by when each message was deleted, as in GNOME.
+    fn list_order(&self) -> ListOrder {
+        match self.view {
+            ViewKey::Folder { id }
+                if self
+                    .folder(id)
+                    .is_some_and(|folder| folder.special == SpecialUse::Trash) =>
+            {
+                ListOrder::LastDeletedFirst
+            }
+            _ => ListOrder::NewestFirst,
         }
     }
 

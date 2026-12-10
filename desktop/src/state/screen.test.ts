@@ -35,3 +35,18 @@ describe('applyPatch', () => {
     expect(applyPatch(screen, { seq: screen.seq, kind: { type: 'Error', message: 'x' } }).kind).toBe('stale');
   });
 });
+
+describe('applyPatch: toasts and the question', () => {
+  it('replaces the toasts and shows then drops the question', () => {
+    const toast = { id: 1, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 };
+    const confirm = { id: 2, title: 't', body: 'b', accept_label: 'a', cancel_label: 'c' };
+    const toasted = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Toasts', toasts: [toast] } });
+    if (toasted.kind !== 'applied') throw new Error(toasted.kind);
+    const asked = applyPatch(toasted.screen, { seq: screen.seq + 2, kind: { type: 'Confirm', confirm } });
+    if (asked.kind !== 'applied') throw new Error(asked.kind);
+    expect([asked.screen.toasts, asked.screen.confirm]).toEqual([[toast], confirm]);
+    const answered = applyPatch(asked.screen, { seq: screen.seq + 3, kind: { type: 'Confirm', confirm: null } });
+    if (answered.kind !== 'applied') throw new Error(answered.kind);
+    expect(answered.screen.confirm).toBeNull();
+  });
+});

@@ -5,6 +5,7 @@
 use alcedo_core::{AccountId, CidInline, MessageId, SyncEvent, normalize_sender_email};
 use chrono::{DateTime, TimeZone};
 
+use super::deleting;
 use super::list::list_kind_matches_view;
 use super::reader::LoadedBody;
 use super::{AppState, Effect, Outcome};
@@ -42,21 +43,41 @@ pub(super) fn apply<Tz: TimeZone>(
                 status: state.status_dto(),
             });
         }
-        SyncEvent::EnvelopesReplaced { envelopes, kind } => {
+        SyncEvent::EnvelopesReplaced {
+            mut envelopes,
+            kind,
+        } => {
+            // Before the view check: a list for another view can still show
+            // that a delete is done.
+            deleting::confirm_from_replacement(state, kind, &envelopes, &mut out);
             if !list_kind_matches_view(state.view, kind) {
                 return out;
             }
-            state.list.replace(envelopes);
+            // A folder's first answer can be empty while the engine fetches.
+            if !envelopes.is_empty() || state.view == ViewKey::Everything {
+                state.awaiting_list = None;
+            }
+            deleting::prepare_rows(state, &mut envelopes, None);
+            let order = state.list_order();
+            state.list.replace(envelopes, order);
             state.settle_list(now, &mut out);
         }
-        SyncEvent::EnvelopesAppended { folder, envelopes } => {
+        SyncEvent::EnvelopesAppended {
+            folder,
+            mut envelopes,
+        } => {
             // The engine sends the folder's whole list again, not only new mail.
-            match state.view {
-                ViewKey::Everything if state.is_inbox(folder) => {
-                    state.list.merge_folder(folder, envelopes);
-                }
-                ViewKey::Folder { id } if id == folder => state.list.replace(envelopes),
-                _ => return out,
+            if !state.view_covers(folder) {
+                return out;
+            }
+            deleting::confirm_from_folder(state, folder, &envelopes, &mut out);
+            deleting::prepare_rows(state, &mut envelopes, Some(folder));
+            if state.view == ViewKey::Everything {
+                state.list.merge_folder(folder, envelopes);
+            } else {
+                state.awaiting_list = None;
+                let order = state.list_order();
+                state.list.replace(envelopes, order);
             }
             state.settle_list(now, &mut out);
         }
@@ -78,6 +99,10 @@ pub(super) fn apply<Tz: TimeZone>(
             }
         }
         SyncEvent::EnvelopeRemoved { id } => {
+            if state.restoring.is_move_back(id) {
+                return out;
+            }
+            deleting::confirm_removed(state, id, &mut out);
             let next = state.list.neighbour_of(id);
             let was_only = state.selection.single() == Some(id);
             let had_focus = state.selection.focus() == Some(id);
@@ -161,7 +186,13 @@ pub(super) fn apply<Tz: TimeZone>(
             });
         }
         SyncEvent::Error { message, .. } => {
+            // An undo the engine could not do sends no list; stop holding its
+            // rows so the next list decides.
+            state.restoring.clear();
             out.patch(PatchKind::Error { message });
+        }
+        SyncEvent::MessageDeleteFailed { ids, reason } => {
+            deleting::delete_failed(state, &ids, &reason, &mut out);
         }
         SyncEvent::AuthRequired { account, message } => {
             state.auth_required.insert(account, message);

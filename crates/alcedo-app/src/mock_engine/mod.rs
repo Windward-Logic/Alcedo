@@ -61,7 +61,7 @@ impl MockEngine {
 }
 
 /// What the engine remembers between commands.
-struct EngineState {
+pub(crate) struct EngineState {
     fixture: MockFixture,
     /// Messages whose remote images the user allowed.
     images_allowed: HashSet<MessageId>,
@@ -75,7 +75,7 @@ struct EngineState {
 }
 
 impl EngineState {
-    fn new(fixture: MockFixture) -> Self {
+    pub(crate) fn new(fixture: MockFixture) -> Self {
         Self {
             fixture,
             images_allowed: HashSet::new(),
@@ -108,7 +108,13 @@ impl EngineState {
         events
     }
 
-    fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
+    /// Refuse to delete `id`.
+    #[cfg(test)]
+    pub(crate) fn fail_deletes_of(&mut self, id: MessageId) {
+        self.fixture.failing_deletes.insert(id);
+    }
+
+    pub(crate) fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
         match command {
             UiCommand::SelectFolder { folder, mode, .. } => {
                 self.list_mode = mode;

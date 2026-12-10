@@ -2,11 +2,13 @@
 import type { AccountDto } from "./AccountDto";
 import type { ActionDto } from "./ActionDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
+import type { ConfirmDto } from "./ConfirmDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { ReaderDto } from "./ReaderDto";
 import type { SettingsDto } from "./SettingsDto";
 import type { StatusDto } from "./StatusDto";
+import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
 import type { ViewKey } from "./ViewKey";
 
@@ -17,7 +19,7 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
 /**
  * The action table; the front end has no keys of its own.
  */

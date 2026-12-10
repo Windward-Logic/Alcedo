@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 16,
+    "seq": 18,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -35,7 +35,7 @@
             "name": "Inbox",
             "kind": "inbox",
             "depth": 0,
-            "unread": 6,
+            "unread": 5,
             "hidden_unread": 0,
             "has_children": false,
             "expanded": true,
@@ -322,6 +322,8 @@
       "load_remote_images": false,
       "last_folder": null
     },
+    "toasts": [],
+    "confirm": null,
     "actions": [
       {
         "id": "win.mail-next-message",
@@ -439,6 +441,44 @@
             "alt": false
           }
         ]
+      },
+      {
+        "id": "win.mail-delete",
+        "label": "Delete",
+        "scope": "list",
+        "keys": [
+          {
+            "key": "#",
+            "ctrl": false,
+            "shift": false,
+            "alt": false
+          },
+          {
+            "key": "Delete",
+            "ctrl": false,
+            "shift": false,
+            "alt": false
+          }
+        ]
+      },
+      {
+        "id": "win.mail-delete-permanently",
+        "label": "Delete Permanently…",
+        "scope": "list",
+        "keys": [
+          {
+            "key": "Delete",
+            "ctrl": false,
+            "shift": true,
+            "alt": false
+          }
+        ]
+      },
+      {
+        "id": "win.mail-undo",
+        "label": "Undo",
+        "scope": "list",
+        "keys": []
       }
     ]
   },
@@ -949,7 +989,8 @@
     ]
   },
   "documents": {
-    "alcedo-mail://localhost/msg/31?k=9db85ae3fa4920adf695c044c7f8c8eb": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><h1>Spring sale</h1><p>Take 40% off everything this week.</p><p><a href=\"https://shop.newsletter.invalid/spring\" rel=\"noopener noreferrer\">Shop the sale</a></p></body>\n</html>"
+    "alcedo-mail://localhost/msg/31?k=9db85ae3fa4920adf695c044c7f8c8eb": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><h1>Spring sale</h1><p>Take 40% off everything this week.</p><p><a href=\"https://shop.newsletter.invalid/spring\" rel=\"noopener noreferrer\">Shop the sale</a></p></body>\n</html>",
+    "alcedo-mail://localhost/msg/33?k=68b546d46550d1494d43828ac276589c": "<!DOCTYPE html>\n<html>\n<head>\n<base target=\"_blank\">\n<meta charset=\"utf-8\">\n<meta name=\"color-scheme\" content=\"light\">\n<style>\n  html {\n    color-scheme: light;\n  }\n  html, body {\n    margin: 0;\n    padding: 0;\n    background: #ffffff;\n    color: #1e1e1e;\n    font: 14px/1.3 system-ui, \"Segoe UI\", sans-serif;\n    overflow-wrap: break-word;\n  }\n  body { padding: 6px 10px; }\n  p {\n    margin: 1em 0;\n  }\n  p.MsoNormal, p.MsoPlainText, p.x_MsoNormal {\n    margin: 0;\n  }\n  pre, h1, h2, h3, h4, h5, h6 {\n    margin: 0;\n    padding: 0;\n  }\n  ul, ol {\n    margin: 0.4em 0;\n    padding: 0 0 0 1.6em;\n  }\n  li {\n    margin: 0.2em 0;\n  }\n  img { max-width: 100%; height: auto; }\n  table { max-width: 100%; }\n  a {\n    color: #1c71d8;\n    text-decoration: underline;\n    cursor: pointer;\n  }\n  .alcedo-plain {\n    white-space: pre-wrap;\n    overflow-wrap: anywhere;\n    font-size: 14px;\n    line-height: 1.3;\n  }\n  blockquote, blockquote.alcedo-quote {\n    margin: 0.35em 0;\n    padding-left: 0.75em;\n    border-left: 3px solid rgba(127,127,127,0.45);\n  }\n</style>\n</head>\n<body><div class=\"alcedo-plain\">Please review both files and send me your notes.</div></body>\n</html>"
   },
   "multi_select": {
     "snapshot": {
@@ -1248,6 +1289,8 @@
         "load_remote_images": false,
         "last_folder": null
       },
+      "toasts": [],
+      "confirm": null,
       "actions": [
         {
           "id": "win.mail-next-message",
@@ -1365,6 +1408,44 @@
               "alt": false
             }
           ]
+        },
+        {
+          "id": "win.mail-delete",
+          "label": "Delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "#",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            },
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete-permanently",
+          "label": "Delete Permanently…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-undo",
+          "label": "Undo",
+          "scope": "list",
+          "keys": []
         }
       ]
     },
@@ -1439,6 +1520,1002 @@
           "has_attachments": false,
           "account_accent": "#3584e4",
           "selected": true
+        },
+        {
+          "id": 4,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773111600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 5,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773100800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 6,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773090000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 7,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773079200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 9,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773057600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 10,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773046800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 11,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773032400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 12,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773021600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 13,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773010800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 14,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773000000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 15,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772989200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 16,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772978400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 17,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772967600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 18,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772956800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 19,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772946000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 20,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772935200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false
+        },
+        {
+          "id": 21,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772920800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 22,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772910000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 23,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772899200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 24,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772888400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 25,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772877600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 26,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772866800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 27,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772856000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 28,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772845200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 29,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772834400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        },
+        {
+          "id": 30,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772823600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false
+        }
+      ]
+    }
+  },
+  "toast_undo": {
+    "snapshot": {
+      "seq": 48,
+      "accounts": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "label": "Alice Gmail",
+          "email": "alice@gmail.com",
+          "accent": "#3584e4",
+          "avatar_text": "AG"
+        },
+        {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "label": "Bob Outlook",
+          "email": "bob@outlook.com",
+          "accent": "#8661c5",
+          "avatar_text": "BO"
+        },
+        {
+          "id": "33333333-3333-3333-3333-333333333333",
+          "label": "Carol Yahoo",
+          "email": "carol@yahoo.com",
+          "accent": "#720e9e",
+          "avatar_text": "CY"
+        }
+      ],
+      "folder_trees": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 1,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 200,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 400,
+              "path": "Projects",
+              "name": "Projects",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 402,
+              "path": "Projects/Home",
+              "name": "Home",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 401,
+              "path": "Projects/Work",
+              "name": "Work",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 300,
+              "path": "[Gmail]",
+              "name": "[Gmail]",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": false
+            },
+            {
+              "id": 100,
+              "path": "[Gmail]/Sent Mail",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 1,
+              "unread": 1,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 500,
+              "path": "[Gmail]/Spam",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 2,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 101,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 501,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 201,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 3,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 102,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 502,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 202,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        }
+      ],
+      "unread": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "inbox": 4,
+          "total": 5
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "inbox": 3,
+          "total": 3
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "inbox": 3,
+          "total": 3
+        }
+      ],
+      "view": {
+        "kind": "everything"
+      },
+      "list": {
+        "view": {
+          "kind": "everything"
+        },
+        "version": 9,
+        "total": 30,
+        "selection": {
+          "count": 1,
+          "focus": {
+            "id": 33,
+            "index": 1
+          },
+          "placeholder": null
+        }
+      },
+      "reader": {
+        "id": 33,
+        "subject": "Contract and brief attached",
+        "from": [
+          {
+            "display": "Sam Rivera",
+            "email": "sam@client.org"
+          }
+        ],
+        "to": [
+          {
+            "display": "Alice Gmail",
+            "email": "alice@gmail.com"
+          }
+        ],
+        "cc": [],
+        "date": {
+          "utc_ms": 1773135000000,
+          "kind": "time_today"
+        },
+        "seen": true,
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/33?k=68b546d46550d1494d43828ac276589c",
+        "has_blocked_remote_images": false,
+        "attachments": [
+          {
+            "name": "contract.pdf",
+            "mime": "application/pdf",
+            "size_label": "193 bytes",
+            "sha256": "794abaa4f6f06fc519895c22944a0ab43ad02b4fb32bdefa1952ce81613cb47b"
+          },
+          {
+            "name": "brief.docx",
+            "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "size_label": "22 bytes",
+            "sha256": "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85"
+          }
+        ],
+        "attachments_pending": false,
+        "unsubscribe_available": false
+      },
+      "status": {
+        "folder_text": "Everything",
+        "stats_text": "30 messages · 9 unread · 4 starred",
+        "selection_text": "2 of 30",
+        "sync_text": "Ready",
+        "sync_busy": false,
+        "last_sync_utc_ms": null
+      },
+      "auth_required": [],
+      "settings": {
+        "reading_pane": "bottom",
+        "folder_pane_accounts": "stacked",
+        "show_message_preview": true,
+        "list_density": "comfortable",
+        "collapsed_folders": [],
+        "collapsed_accounts": [],
+        "account_order": [],
+        "folder_pane_width": 240,
+        "window_width": 1600,
+        "window_height": 900,
+        "load_remote_images": false,
+        "last_folder": null
+      },
+      "toasts": [
+        {
+          "id": 2,
+          "text": "Moved to Trash.",
+          "undo": true,
+          "undo_label": "Undo",
+          "timeout_ms": 8000
+        }
+      ],
+      "confirm": null,
+      "actions": [
+        {
+          "id": "win.mail-next-message",
+          "label": "Next Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-previous-message",
+          "label": "Previous Message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-next",
+          "label": "Extend Selection Down",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-previous",
+          "label": "Extend Selection Up",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-select-all",
+          "label": "Select All",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "a",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-collapse-selection",
+          "label": "Clear Selection",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "Escape",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-star",
+          "label": "Star",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "s",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-read",
+          "label": "Mark as Read",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "i",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-unread",
+          "label": "Mark as Unread",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "u",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete",
+          "label": "Delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "#",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            },
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete-permanently",
+          "label": "Delete Permanently…",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-undo",
+          "label": "Undo",
+          "scope": "list",
+          "keys": []
+        }
+      ]
+    },
+    "window": {
+      "view": {
+        "kind": "everything"
+      },
+      "version": 9,
+      "total": 30,
+      "start": 0,
+      "rows": [
+        {
+          "id": 31,
+          "sender": "Northwind Deals",
+          "subject": "Spring sale: 40% off everything",
+          "preview": "Take 40% off everything this week.",
+          "date": {
+            "utc_ms": 1773142200000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
+        },
+        {
+          "id": 33,
+          "sender": "Sam Rivera",
+          "subject": "Contract and brief attached",
+          "preview": "Please review both files and send me your notes.",
+          "date": {
+            "utc_ms": 1773135000000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": true
+        },
+        {
+          "id": 3,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773122400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false
         },
         {
           "id": 4,

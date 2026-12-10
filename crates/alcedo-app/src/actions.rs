@@ -21,6 +21,8 @@ pub struct ActionContext {
     pub any_seen: bool,
     pub any_unstarred: bool,
     pub any_starred: bool,
+    /// A delete can still be taken back.
+    pub can_undo: bool,
     /// The row the keyboard is on, when it is selected.
     pub focus: Option<MessageId>,
     /// The rows below and above the keyboard cursor, kept inside the list; the
@@ -56,6 +58,10 @@ fn mark_seen(seen: bool) -> Option<Intent> {
 
 fn has_rows(context: &ActionContext) -> bool {
     context.total > 0
+}
+
+fn has_selection(context: &ActionContext) -> bool {
+    context.selected > 0
 }
 
 pub const ACTIONS: &[ActionSpec] = &[
@@ -144,6 +150,32 @@ pub const ACTIONS: &[ActionSpec] = &[
         default_keys: &["u"],
         enabled_when: |context| context.any_seen,
         intent: |_| mark_seen(false),
+    },
+    // GNOME binds `#` in its table and the Delete key beside it.
+    ActionSpec {
+        id: "win.mail-delete",
+        label: || trs!("Delete"),
+        scope: ActionScope::List,
+        default_keys: &["numbersign", "Delete"],
+        enabled_when: has_selection,
+        intent: |_| Some(Intent::Delete),
+    },
+    ActionSpec {
+        id: "win.mail-delete-permanently",
+        label: || trs!("Delete Permanently…"),
+        scope: ActionScope::List,
+        default_keys: &["<Shift>Delete"],
+        enabled_when: has_selection,
+        intent: |_| Some(Intent::DeletePermanently),
+    },
+    // GNOME has no command or key for this: its Undo is the toast's button.
+    ActionSpec {
+        id: "win.mail-undo",
+        label: || trs!("Undo"),
+        scope: ActionScope::List,
+        default_keys: &[],
+        enabled_when: |context| context.can_undo,
+        intent: |_| Some(Intent::Undo),
     },
 ];
 

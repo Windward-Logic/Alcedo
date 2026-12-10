@@ -4,8 +4,8 @@ use alcedo_core::{AccountId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, AuthNoticeDto, FolderTreeDto, ListMeta, ReaderDto, StatusDto, UnreadDto,
-    ViewKey,
+    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderTreeDto, ListMeta, ReaderDto,
+    StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -33,6 +33,22 @@ pub enum Intent {
     SetFlagged {
         target: Target,
         flagged: bool,
+    },
+    /// Delete the selection: to Trash, or after a question where that is not
+    /// possible.
+    Delete,
+    /// Erase the selection from the server, after a question.
+    DeletePermanently,
+    /// Take back the delete the toast offers to undo.
+    Undo,
+    /// The answer to the question `id`.
+    AnswerConfirm {
+        id: u32,
+        accept: bool,
+    },
+    /// A toast timed out or was closed.
+    DismissToast {
+        id: u32,
     },
     /// Run one entry of the action table (a shortcut, later a menu item).
     RunAction {
@@ -115,6 +131,8 @@ pub struct Snapshot {
     pub status: StatusDto,
     pub auth_required: Vec<AuthNoticeDto>,
     pub settings: SettingsDto,
+    pub toasts: Vec<ToastDto>,
+    pub confirm: Option<ConfirmDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
 }
@@ -161,5 +179,13 @@ pub enum PatchKind {
     },
     AuthRequired {
         notices: Vec<AuthNoticeDto>,
+    },
+    /// Every toast on screen now.
+    Toasts {
+        toasts: Vec<ToastDto>,
+    },
+    /// The question on screen now, if any.
+    Confirm {
+        confirm: Option<ConfirmDto>,
     },
 }

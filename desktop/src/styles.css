@@ -106,6 +106,7 @@ button:disabled {
 }
 
 .window-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -634,4 +635,99 @@ button:disabled {
 
 .content > .banner {
   margin: 8px;
+}
+
+/* Toasts: over the bottom of the window, above the status bar. */
+.toasts {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  z-index: 2;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 6, 0.82);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.toast-text {
+  min-width: 0;
+}
+
+.toast button {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.toast button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.toast .toast-close {
+  padding: 4px 9px;
+}
+
+/* A question that must be answered first. */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 10;
+}
+
+.dialog {
+  max-width: 372px;
+  padding: 24px;
+  border-radius: 15px;
+  background: var(--view-bg);
+  color: var(--window-fg);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+.dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.dialog p {
+  margin: 0 0 20px;
+}
+
+.dialog-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.dialog-buttons button {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.18);
+  font-weight: 700;
+}
+
+.dialog-buttons .destructive {
+  background: #e01b24;
+  color: #ffffff;
 }

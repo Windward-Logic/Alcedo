@@ -9,6 +9,27 @@ use std::collections::HashMap;
 use crate::contract::ViewKey;
 use crate::message_list::sort::envelope_sort_keys_changed;
 
+/// How a view orders its rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum ListOrder {
+    #[default]
+    NewestFirst,
+    /// Trash: by when each message was deleted, then newest first.
+    LastDeletedFirst,
+}
+
+impl ListOrder {
+    fn compare(self, a: &Envelope, b: &Envelope) -> Ordering {
+        match self {
+            Self::NewestFirst => newest_first(a, b),
+            Self::LastDeletedFirst => b
+                .deleted_at
+                .cmp(&a.deleted_at)
+                .then_with(|| newest_first(a, b)),
+        }
+    }
+}
+
 /// Sorted messages of one view plus counters the status bar needs.
 #[derive(Debug, Default)]
 pub(super) struct ViewList {
@@ -19,6 +40,7 @@ pub(super) struct ViewList {
     version: u32,
     unread: u32,
     starred: u32,
+    order: ListOrder,
 }
 
 /// Newest first; equal dates by id, newest id first (the engine's order).
@@ -86,14 +108,15 @@ impl ViewList {
 
     /// Empty the list for a new view.
     pub(super) fn clear(&mut self) {
+        self.order = ListOrder::default();
         self.envelopes.clear();
         self.rows_moved();
     }
 
-    pub(super) fn replace(&mut self, mut envelopes: Vec<Envelope>) {
-        envelopes.sort_by(newest_first);
+    pub(super) fn replace(&mut self, envelopes: Vec<Envelope>, order: ListOrder) {
+        self.order = order;
         self.envelopes = envelopes;
-        self.rows_moved();
+        self.sort();
     }
 
     /// Swap in a fresh copy of one folder's messages (the engine sends the
@@ -102,8 +125,17 @@ impl ViewList {
         self.envelopes
             .retain(|envelope| envelope.folder_id != folder);
         self.envelopes.extend(envelopes);
-        self.envelopes.sort_by(newest_first);
-        self.rows_moved();
+        self.sort();
+    }
+
+    /// Put rows back, skipping any already listed.
+    pub(super) fn insert(&mut self, envelopes: Vec<Envelope>) {
+        let missing = envelopes
+            .into_iter()
+            .filter(|envelope| !self.positions.contains_key(&envelope.id))
+            .collect::<Vec<_>>();
+        self.envelopes.extend(missing);
+        self.sort();
     }
 
     /// Update a listed message in place; re-sort only when its sort keys
@@ -119,8 +151,7 @@ impl ViewList {
         let resort = envelope_sort_keys_changed(&self.envelopes[position], &envelope);
         self.edit_row(position, |slot| *slot = envelope);
         if resort {
-            self.envelopes.sort_by(newest_first);
-            self.rows_moved();
+            self.sort();
         }
         true
     }
@@ -165,6 +196,12 @@ impl ViewList {
             .get(position + 1)
             .or_else(|| self.envelopes.get(position.checked_sub(1)?))
             .map(|envelope| envelope.id)
+    }
+
+    fn sort(&mut self) {
+        let order = self.order;
+        self.envelopes.sort_by(|a, b| order.compare(a, b));
+        self.rows_moved();
     }
 
     /// Change the message in one row, moving the counts by its difference so
