@@ -591,6 +591,17 @@ struct PendingDeleteConfirm {
     undoable: Vec<(MessageId, FolderId)>,
     undo_envelopes: Vec<Envelope>,
     toast_kind: DeleteToast,
+    confirmed: ConfirmedSoFar,
+}
+
+/// The parts of a pending delete the engine has already confirmed. Each
+/// part's result toast replaces the last one, so its Undo must cover them all.
+#[derive(Default)]
+struct ConfirmedSoFar {
+    moved: usize,
+    permanent: usize,
+    undoable: Vec<(MessageId, FolderId)>,
+    undo_envelopes: Vec<Envelope>,
 }
 
 impl MailContentPane {

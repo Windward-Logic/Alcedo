@@ -157,12 +157,15 @@ impl MailModel {
         }
         self.undo_delete_toast = Some(toast.clone());
         self.toasts.add_toast(toast);
-        self.record(
-            activity_log::KIND_MAIL,
-            ActivityOutcome::Success,
-            title.clone(),
-            "",
-        );
+    }
+
+    /// Activity-log line for messages the engine has just deleted.
+    fn record_delete_success(&mut self, toast_kind: DeleteToast, moved: usize, permanent: usize) {
+        if moved == 0 && permanent == 0 {
+            return;
+        }
+        let title = delete_success_title(toast_kind, moved, permanent);
+        self.record(activity_log::KIND_MAIL, ActivityOutcome::Success, title, "");
     }
 
     pub(super) fn confirm_deleted_ids(
@@ -173,61 +176,22 @@ impl MailModel {
         let Some(confirm) = self.pending_delete_confirm.as_mut() else {
             return;
         };
-        let confirm_ids: HashSet<MessageId> = confirm.ids.iter().copied().collect();
-        let hit_set: HashSet<MessageId> = released
-            .iter()
-            .copied()
-            .filter(|id| confirm_ids.contains(id))
-            .collect();
-        if hit_set.is_empty() {
+        let Some(part) = confirm.take_released(released) else {
             return;
-        }
-
-        let moved_count = confirm
-            .moved_ids
-            .iter()
-            .filter(|id| hit_set.contains(id))
-            .count();
-        let permanent_count = confirm
-            .permanent_ids
-            .iter()
-            .filter(|id| hit_set.contains(id))
-            .count();
+        };
         let toast_kind = confirm.toast_kind;
-        let released_undoable: Vec<(MessageId, FolderId)> = confirm
-            .undoable
-            .iter()
-            .filter(|(id, _)| hit_set.contains(id))
-            .copied()
-            .collect();
-        let released_envelopes: Vec<Envelope> = confirm
-            .undo_envelopes
-            .iter()
-            .filter(|env| hit_set.contains(&env.id))
-            .cloned()
-            .collect();
-
-        confirm.ids.retain(|id| !hit_set.contains(id));
-        confirm.moved_ids.retain(|id| !hit_set.contains(id));
-        confirm.permanent_ids.retain(|id| !hit_set.contains(id));
-        confirm.undoable.retain(|(id, _)| !hit_set.contains(id));
-        confirm
-            .undo_envelopes
-            .retain(|env| !hit_set.contains(&env.id));
-
-        let is_last = confirm.ids.is_empty();
-        if is_last {
+        if part.is_last {
             self.pending_delete_confirm = None;
         }
-
         self.show_undo_delete_toast(
             sender,
-            moved_count,
-            permanent_count,
-            released_undoable,
-            released_envelopes,
+            part.total_moved,
+            part.total_permanent,
+            part.undoable,
+            part.undo_envelopes,
             toast_kind,
         );
+        self.record_delete_success(toast_kind, part.moved, part.permanent);
     }
 
     /// Swap the pinned "Moving to Trash…" toast for the timed result when a
@@ -379,6 +343,7 @@ impl MailModel {
                 undo_envelopes,
                 toast_kind,
             );
+            self.record_delete_success(toast_kind, moved, permanent);
         } else {
             self.show_pending_delete_toast(
                 sender,
@@ -395,6 +360,7 @@ impl MailModel {
                 undoable,
                 undo_envelopes,
                 toast_kind,
+                confirmed: ConfirmedSoFar::default(),
             });
         }
         if notifications::is_attending_main(&self.window) {
@@ -501,6 +467,7 @@ impl MailModel {
                 undo_envelopes,
                 toast_kind,
             );
+            self.record_delete_success(toast_kind, moved, permanent);
         } else {
             self.show_pending_delete_toast(
                 sender,
@@ -517,6 +484,7 @@ impl MailModel {
                 undoable,
                 undo_envelopes,
                 toast_kind,
+                confirmed: ConfirmedSoFar::default(),
             });
         }
         if notifications::is_attending_main(&self.window) {
@@ -606,6 +574,74 @@ impl MailModel {
             envelope.folder_id = dest;
             envelope.deleted_at = None;
         }
+    }
+}
+
+/// One answered part of a pending delete.
+pub(super) struct ConfirmedPart {
+    /// This part only, for the activity log.
+    pub(super) moved: usize,
+    pub(super) permanent: usize,
+    /// Every part answered so far, for the result toast and its Undo.
+    pub(super) total_moved: usize,
+    pub(super) total_permanent: usize,
+    pub(super) undoable: Vec<(MessageId, FolderId)>,
+    pub(super) undo_envelopes: Vec<Envelope>,
+    /// No message of the delete is still waiting for an answer.
+    pub(super) is_last: bool,
+}
+
+impl PendingDeleteConfirm {
+    /// Takes the released ids out of the waiting delete. Returns `None` when
+    /// none of them belong to it.
+    pub(super) fn take_released(&mut self, released: &[MessageId]) -> Option<ConfirmedPart> {
+        let waiting: HashSet<MessageId> = self.ids.iter().copied().collect();
+        let hit: HashSet<MessageId> = released
+            .iter()
+            .copied()
+            .filter(|id| waiting.contains(id))
+            .collect();
+        if hit.is_empty() {
+            return None;
+        }
+        let moved = self.moved_ids.iter().filter(|id| hit.contains(id)).count();
+        let permanent = self
+            .permanent_ids
+            .iter()
+            .filter(|id| hit.contains(id))
+            .count();
+        let undoable: Vec<(MessageId, FolderId)> = self
+            .undoable
+            .iter()
+            .filter(|(id, _)| hit.contains(id))
+            .copied()
+            .collect();
+        let undo_envelopes: Vec<Envelope> = self
+            .undo_envelopes
+            .iter()
+            .filter(|env| hit.contains(&env.id))
+            .cloned()
+            .collect();
+
+        self.ids.retain(|id| !hit.contains(id));
+        self.moved_ids.retain(|id| !hit.contains(id));
+        self.permanent_ids.retain(|id| !hit.contains(id));
+        self.undoable.retain(|(id, _)| !hit.contains(id));
+        self.undo_envelopes.retain(|env| !hit.contains(&env.id));
+
+        self.confirmed.moved += moved;
+        self.confirmed.permanent += permanent;
+        self.confirmed.undoable.extend(undoable);
+        self.confirmed.undo_envelopes.extend(undo_envelopes);
+        Some(ConfirmedPart {
+            moved,
+            permanent,
+            total_moved: self.confirmed.moved,
+            total_permanent: self.confirmed.permanent,
+            undoable: self.confirmed.undoable.clone(),
+            undo_envelopes: self.confirmed.undo_envelopes.clone(),
+            is_last: self.ids.is_empty(),
+        })
     }
 }
 
@@ -886,6 +922,54 @@ pub(super) fn strip_pending_conversations(
 mod tests {
     use super::*;
     use crate::mail::test_support::envelope_with_id;
+
+    fn two_account_delete() -> PendingDeleteConfirm {
+        PendingDeleteConfirm {
+            ids: vec![MessageId(1), MessageId(2)],
+            moved_ids: vec![MessageId(1), MessageId(2)],
+            permanent_ids: Vec::new(),
+            undoable: vec![(MessageId(1), FolderId(10)), (MessageId(2), FolderId(20))],
+            undo_envelopes: vec![envelope_with_id(1), envelope_with_id(2)],
+            toast_kind: DeleteToast::Default,
+            confirmed: ConfirmedSoFar::default(),
+        }
+    }
+
+    #[test]
+    fn undo_after_the_second_answer_restores_both_accounts() {
+        let mut confirm = two_account_delete();
+        let first = confirm.take_released(&[MessageId(1)]).expect("first part");
+        assert!(!first.is_last);
+
+        let second = confirm.take_released(&[MessageId(2)]).expect("second part");
+
+        assert!(second.is_last);
+        assert_eq!(
+            second.undoable,
+            vec![(MessageId(1), FolderId(10)), (MessageId(2), FolderId(20))]
+        );
+        let restored: Vec<MessageId> = second.undo_envelopes.iter().map(|env| env.id).collect();
+        assert_eq!(restored, vec![MessageId(1), MessageId(2)]);
+        assert_eq!((second.total_moved, second.total_permanent), (2, 0));
+    }
+
+    #[test]
+    fn activity_log_counts_only_the_part_just_answered() {
+        let mut confirm = two_account_delete();
+        confirm.take_released(&[MessageId(1)]);
+
+        let second = confirm.take_released(&[MessageId(2)]).expect("second part");
+
+        assert_eq!((second.moved, second.permanent), (1, 0));
+    }
+
+    #[test]
+    fn ids_outside_the_delete_release_nothing() {
+        let mut confirm = two_account_delete();
+
+        assert!(confirm.take_released(&[MessageId(99)]).is_none());
+        assert_eq!(confirm.ids, vec![MessageId(1), MessageId(2)]);
+    }
 
     #[test]
     fn pending_delete_released_ids_are_those_missing_from_the_map() {
