@@ -6,6 +6,8 @@
 
 mod bridge;
 mod commands;
+#[cfg(debug_assertions)]
+mod e2e_guard;
 mod engine;
 mod host;
 pub mod protocol;
@@ -151,6 +153,14 @@ fn serve_mail_resource(
         Some("localhost" | "alcedo-mail.localhost")
     );
     let is_get = request.method() == Method::GET;
+    #[cfg(debug_assertions)]
+    if host_ok
+        && is_get
+        && let Some(page) = e2e_guard::probe_page(request.uri().path())
+    {
+        responder.respond(page);
+        return;
+    }
     let bridge = ctx.app_handle().try_state::<BridgeHandle>();
     let (true, true, Some(bridge)) = (host_ok, is_get, bridge) else {
         responder.respond(empty_response(StatusCode::NOT_FOUND));

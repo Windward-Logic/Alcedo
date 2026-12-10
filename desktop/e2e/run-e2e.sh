@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs one end-to-end check (hostile.mjs, large.mjs, links.mjs, reload.mjs or
+# Runs one end-to-end check (guard.mjs, hostile.mjs, large.mjs, links.mjs, reload.mjs or
 # shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
