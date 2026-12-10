@@ -49,8 +49,11 @@ describe('MessageList', () => {
     renderList(snapshot.list);
     const firstSubject = window.rows[0]!.subject;
     expect(await screen.findByText(firstSubject)).toBeInTheDocument();
-    const unread = window.rows.slice(0, 10).filter((row) => !row.seen).length;
-    expect(screen.getAllByLabelText('Unread').length).toBeGreaterThanOrEqual(Math.min(unread, 1));
+    // Message rows only: the header of the unread column carries the same label.
+    const rows = screen.getAllByRole('row').filter((row) => row.hasAttribute('aria-selected'));
+    const dotted = rows.map((row) => within(row).queryByLabelText('Unread') !== null);
+    expect(dotted).toContain(true);
+    expect(dotted).toEqual(window.rows.slice(0, rows.length).map((row) => !row.seen));
   });
 
   it('marks every selected row', async () => {
