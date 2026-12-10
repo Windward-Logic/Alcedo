@@ -27,7 +27,10 @@ const opened = [];
 try {
   await waitUntil('the first mail', readerState, 20_000);
   const startUrl = await app.url();
-  const first = await app.run("return document.querySelector('.row')?.getAttribute('aria-selected')");
+  // The rows are fetched on their own, so the mail can show before they do.
+  const first = await waitUntil('the first row', () =>
+    app.run("return document.querySelector('.row')?.getAttribute('aria-selected')"),
+  );
   if (first !== 'true') failures.push('the newest mail was not the one open at start');
   // Focus without clicking: a click would open whichever row it lands on.
   const list = await app.find('css selector', '.list-scroll');
