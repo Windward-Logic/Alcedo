@@ -91,6 +91,25 @@ pub enum FolderPaneAccounts {
     Picker,
 }
 
+/// The mail collection to reopen at start. A folder is kept as account and
+/// server path, which stay the same when the account is added again; the id
+/// form is what earlier versions saved and is still read.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum LastFolder {
+    Everything,
+    Folder {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: FolderId,
+    },
+    Mailbox {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+        path: String,
+    },
+}
+
 /// A folder by account and server path (folder ids can change when an
 /// account is re-added; paths do not).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

@@ -20,7 +20,7 @@ pub use dto::{
 pub use messages::{
     Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
 };
-pub use settings::{FolderPaneAccounts, FolderPath, ReadingPane, SettingsDto};
+pub use settings::{FolderPaneAccounts, FolderPath, LastFolder, ReadingPane, SettingsDto};
 
 #[cfg(all(test, feature = "ts"))]
 mod bindings;
