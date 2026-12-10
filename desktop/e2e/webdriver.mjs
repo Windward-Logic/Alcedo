@@ -39,6 +39,21 @@ function shiftClickActions(element) {
   ];
 }
 
+/** Input sources for a right-click on `element`. */
+function rightClickActions(element) {
+  return [
+    {
+      type: 'pointer',
+      id: 'mouse',
+      actions: [
+        { type: 'pointerMove', origin: { [ELEMENT_KEY]: element }, x: 0, y: 0 },
+        { type: 'pointerDown', button: 2 },
+        { type: 'pointerUp', button: 2 },
+      ],
+    },
+  ];
+}
+
 /** Start the app at `application` and return helpers bound to its session. */
 export async function openApp(application) {
   const session = await wd('POST', '/session', {
@@ -51,6 +66,7 @@ export async function openApp(application) {
     find: async (using, value) => elementId(await wd('POST', at('/element'), { using, value })),
     click: (element) => wd('POST', at(`/element/${element}/click`), {}),
     shiftClick: (element) => wd('POST', at('/actions'), { actions: shiftClickActions(element) }),
+    rightClick: (element) => wd('POST', at('/actions'), { actions: rightClickActions(element) }),
     type: (element, text) => wd('POST', at(`/element/${element}/value`), { text }),
     url: () => wd('GET', at('/url')),
     windows: () => wd('GET', at('/window/handles')),
