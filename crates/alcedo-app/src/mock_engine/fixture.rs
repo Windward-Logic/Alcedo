@@ -138,6 +138,15 @@ impl MockFixture {
         fixture
     }
 
+    /// The folder's unread count as last recounted.
+    pub(super) fn folder_unread(&self, id: FolderId) -> u32 {
+        self.folders
+            .iter()
+            .flat_map(|(_, folders)| folders)
+            .find(|folder| folder.id == id)
+            .map_or(0, |folder| folder.unread)
+    }
+
     /// Set every folder's `unread` and `total` from the messages in it.
     pub(super) fn recount_folders(&mut self) {
         for (_, folders) in &mut self.folders {

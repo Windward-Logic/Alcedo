@@ -201,48 +201,96 @@ fn set_seen_updates_unread_count() {
     );
 }
 
-#[test]
-fn set_flags_reports_each_message_then_one_count_per_account() {
-    let mut state = engine();
-    let ids: Vec<MessageId> = state
-        .fixture
-        .envelopes
+/// `envelope`, `folders` or `counts`, with the account each event is about.
+fn kinds(events: &[SyncEvent]) -> Vec<(&'static str, Option<AccountId>)> {
+    events
         .iter()
-        .take(4)
-        .map(|e| e.id)
-        .collect();
+        .map(|event| match event {
+            SyncEvent::EnvelopeUpdated(envelope) => ("envelope", Some(envelope.account_id)),
+            SyncEvent::FoldersUpdated { account, .. } => ("folders", Some(*account)),
+            SyncEvent::UnreadCounts { .. } => ("counts", None),
+            _ => ("other", None),
+        })
+        .collect()
+}
+
+/// Two unread inbox mails of each of the first two accounts, interleaved.
+fn unread_of_two_accounts(state: &EngineState) -> Vec<Envelope> {
+    let of = |index: usize| {
+        let account = state.fixture.accounts[index].id;
+        state
+            .fixture
+            .envelopes
+            .iter()
+            .filter(move |e| e.account_id == account && !e.seen && state.is_in_inbox(e))
+            .take(2)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let (first, second) = (of(0), of(1));
+    assert_eq!((first.len(), second.len()), (2, 2), "demo data");
+    vec![
+        first[0].clone(),
+        second[0].clone(),
+        first[1].clone(),
+        second[1].clone(),
+    ]
+}
+
+#[test]
+fn set_flags_reports_account_by_account_like_the_real_engine() {
+    let mut state = engine();
+    let mails = unread_of_two_accounts(&state);
+
     let events = state.handle(UiCommand::SetFlags {
-        ids: ids.clone(),
+        ids: mails.iter().map(|e| e.id).collect(),
         seen: Some(true),
         flagged: Some(true),
     });
-    let updated = events
-        .iter()
-        .filter(|e| matches!(e, SyncEvent::EnvelopeUpdated(env) if env.flagged && env.seen))
-        .count();
-    assert_eq!(updated, ids.len());
-    let accounts: HashSet<_> = state
-        .fixture
-        .envelopes
-        .iter()
-        .filter(|e| ids.contains(&e.id))
-        .map(|e| e.account_id)
+
+    // Per account: its rows, its folder list, then every account's counts.
+    let per_account = |account| {
+        let mut expected = vec![("envelope", Some(account)); 2];
+        expected.push(("folders", Some(account)));
+        expected.extend([("counts", None); 3]);
+        expected
+    };
+    let expected: Vec<_> = [mails[0].account_id, mails[1].account_id]
+        .into_iter()
+        .flat_map(per_account)
         .collect();
-    let kinds: Vec<&str> = events
-        .iter()
-        .map(|e| match e {
-            SyncEvent::EnvelopeUpdated(_) => "envelope",
-            SyncEvent::FoldersUpdated { .. } => "folders",
-            SyncEvent::UnreadCounts { .. } => "counts",
-            _ => "other",
-        })
-        .collect();
-    // Messages, then one folder list per touched account, then counts for all.
-    let expected: Vec<&str> = std::iter::repeat_n("envelope", ids.len())
-        .chain(std::iter::repeat_n("folders", accounts.len()))
-        .chain(std::iter::repeat_n("counts", 3))
-        .collect();
-    assert_eq!(kinds, expected);
+    assert_eq!(kinds(&events), expected);
+}
+
+#[test]
+fn star_only_change_sends_no_folder_list() {
+    let mut state = engine();
+    let mail = state.fixture.envelopes[0].clone();
+
+    let events = state.handle(UiCommand::SetFlag {
+        id: mail.id,
+        seen: None,
+        flagged: Some(!mail.flagged),
+    });
+
+    let mut expected = vec![("envelope", Some(mail.account_id))];
+    expected.extend([("counts", None); 3]);
+    assert_eq!(kinds(&events), expected);
+}
+
+#[test]
+fn flags_for_unknown_or_deleted_messages_send_nothing() {
+    let mut state = engine();
+    let deleted = state.fixture.envelopes[0].id;
+    state.fixture.envelopes[0].deleted_at = Some(base());
+
+    let events = state.handle(UiCommand::SetFlags {
+        ids: vec![deleted, MessageId(999_999)],
+        seen: Some(false),
+        flagged: None,
+    });
+
+    assert!(events.is_empty());
 }
 
 #[test]

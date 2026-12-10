@@ -16,11 +16,11 @@
 
 mod fixture;
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use alcedo_core::{
-    AccountId, Envelope, EnvelopeListKind, MessageId, MessageListMode, PgpStatus, SpecialUse,
-    SyncEvent, UiCommand, group_envelopes,
+    AccountId, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, PgpStatus,
+    SpecialUse, SyncEvent, UiCommand, group_envelopes,
 };
 use tokio::runtime::Handle;
 
@@ -193,9 +193,10 @@ impl EngineState {
             .collect()
     }
 
-    /// Update the flags, then report in the real engine's order: each changed
-    /// message, the folder list of each account touched (new badges), and the
-    /// unread counts of every account.
+    /// Update the flags and report them in the real engine's order: account by
+    /// account, folder by folder, each changed message and then that account's
+    /// folder list if the folder's unread count moved; after each account, the
+    /// unread counts of every account. Unknown and deleted ids are skipped.
     fn set_flags(
         &mut self,
         ids: &[MessageId],
@@ -203,34 +204,51 @@ impl EngineState {
         flagged: Option<bool>,
     ) -> Vec<SyncEvent> {
         let mut events = Vec::new();
-        let mut accounts: Vec<AccountId> = Vec::new();
-        for id in ids {
-            let Some(envelope) = self.fixture.envelopes.iter_mut().find(|e| e.id == *id) else {
-                tracing::debug!("mock engine: flags for a message it does not have");
-                continue;
-            };
-            if let Some(seen) = seen {
-                envelope.seen = seen;
+        for (account, folders) in self.group_by_account_and_folder(ids) {
+            for (folder, positions) in folders {
+                let unread_before = self.fixture.folder_unread(folder);
+                for position in positions {
+                    let envelope = &mut self.fixture.envelopes[position];
+                    envelope.seen = seen.unwrap_or(envelope.seen);
+                    envelope.flagged = flagged.unwrap_or(envelope.flagged);
+                    events.push(SyncEvent::EnvelopeUpdated(envelope.clone()));
+                }
+                self.fixture.recount_folders();
+                if self.fixture.folder_unread(folder) != unread_before {
+                    events.extend(self.folder_list(account));
+                }
             }
-            if let Some(flagged) = flagged {
-                envelope.flagged = flagged;
-            }
-            if !accounts.contains(&envelope.account_id) {
-                accounts.push(envelope.account_id);
-            }
-            events.push(SyncEvent::EnvelopeUpdated(envelope.clone()));
+            events.extend(self.all_unread_counts());
         }
-        self.fixture.recount_folders();
-        for account in accounts {
-            if let Some((_, folders)) = self.fixture.folders.iter().find(|(a, _)| *a == account) {
-                events.push(SyncEvent::FoldersUpdated {
-                    account,
-                    folders: folders.clone(),
-                });
-            }
-        }
-        events.extend(self.all_unread_counts());
         events
+    }
+
+    /// Where the listed `ids` sit in the fixture, grouped by account and then
+    /// folder, in the order they were first named.
+    fn group_by_account_and_folder(&self, ids: &[MessageId]) -> Vec<AccountBatch> {
+        let positions: HashMap<MessageId, usize> = self
+            .fixture
+            .envelopes
+            .iter()
+            .enumerate()
+            .filter(|(_, envelope)| envelope.deleted_at.is_none())
+            .map(|(position, envelope)| (envelope.id, position))
+            .collect();
+        let mut batches: Vec<AccountBatch> = Vec::new();
+        for position in ids.iter().filter_map(|id| positions.get(id).copied()) {
+            let envelope = &self.fixture.envelopes[position];
+            let account = entry_of(&mut batches, envelope.account_id);
+            entry_of(account, envelope.folder_id).push(position);
+        }
+        batches
+    }
+
+    fn folder_list(&self, account: AccountId) -> Option<SyncEvent> {
+        let (_, folders) = self.fixture.folders.iter().find(|(a, _)| *a == account)?;
+        Some(SyncEvent::FoldersUpdated {
+            account,
+            folders: folders.clone(),
+        })
     }
 
     fn body_ready(&self, id: MessageId) -> Option<SyncEvent> {
@@ -263,6 +281,22 @@ impl EngineState {
             attachments_failed: false,
         })
     }
+}
+
+/// One account's share of a flag change: per folder, the positions of the
+/// messages in the fixture.
+type AccountBatch = (AccountId, Vec<(FolderId, Vec<usize>)>);
+
+/// The group of `key`, added at the end when new.
+fn entry_of<K: PartialEq, V: Default>(groups: &mut Vec<(K, V)>, key: K) -> &mut V {
+    let index = match groups.iter().position(|(existing, _)| *existing == key) {
+        Some(index) => index,
+        None => {
+            groups.push((key, V::default()));
+            groups.len() - 1
+        }
+    };
+    &mut groups[index].1
 }
 
 /// The list event for the user's list mode: threads or flat rows.
