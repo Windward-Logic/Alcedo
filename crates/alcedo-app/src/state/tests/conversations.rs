@@ -122,17 +122,32 @@ fn a_reply_folded_away_stays_in_the_reader_and_is_selected_again() {
     assert_eq!(session.selected(), [second]);
 }
 
+/// A screen that has not caught up must not act on a reply that is no longer a
+/// row, or on a message that is not listed at all.
 #[test]
-fn a_row_that_is_not_listed_cannot_be_expanded() {
-    let (mut session, [_, second, _]) = grouped();
+fn a_folded_reply_cannot_be_expanded_right_clicked_or_dragged() {
+    let (mut session, [first, second, _]) = grouped();
+    session.apply(click(first));
+    let folder = session.state.list.find(first).unwrap().folder_id;
 
-    let refused = session
-        .state
-        .apply_intent(Intent::ToggleThread { id: MessageId(0) }, &base());
-
-    assert_eq!(refused.err(), Some(IntentError::UnknownMessage));
-    // A folded reply is known, but it has no expander of its own.
-    session.apply(Intent::ToggleThread { id: second });
+    for intent in [
+        Intent::ToggleThread { id: second },
+        Intent::ToggleThread { id: MessageId(0) },
+        Intent::OpenRowMenu { id: second },
+        Intent::DropOnFolder {
+            folder,
+            id: second,
+            copy: false,
+        },
+    ] {
+        let refused = session.state.apply_intent(intent.clone(), &base());
+        assert_eq!(
+            refused.err(),
+            Some(IntentError::UnknownMessage),
+            "{intent:?}"
+        );
+    }
+    assert_eq!(session.selected(), [first]);
 }
 
 #[test]

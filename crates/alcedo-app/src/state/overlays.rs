@@ -155,7 +155,7 @@ pub(super) fn open_row_menu<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    state.list.find(id).ok_or(IntentError::UnknownMessage)?;
+    state.list.position(id).ok_or(IntentError::UnknownMessage)?;
     if !state.selection.contains(id) {
         state.selection.replace(&[id]);
         state.list.touch();

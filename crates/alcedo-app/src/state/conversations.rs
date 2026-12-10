@@ -102,7 +102,8 @@ pub(super) fn toggle_thread<Tz: TimeZone>(
 ) -> Result<(), IntentError> {
     let thread = state
         .list
-        .find(id)
+        .position(id)
+        .and_then(|row| state.list.get(row))
         .ok_or(IntentError::UnknownMessage)?
         .thread_id;
     if state.list.thread(thread).is_none() {

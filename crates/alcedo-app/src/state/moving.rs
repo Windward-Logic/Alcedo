@@ -125,7 +125,7 @@ pub(super) fn drop_on_folder<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    state.list.find(id).ok_or(IntentError::UnknownMessage)?;
+    state.list.position(id).ok_or(IntentError::UnknownMessage)?;
     let selected: Vec<MessageId> = state.selected_rows().iter().map(|e| e.id).collect();
     let ids = list_drag_payload(Some(id), &selected).unwrap_or_default();
     let dest = state.folder(folder).ok_or(IntentError::UnknownFolder)?;
