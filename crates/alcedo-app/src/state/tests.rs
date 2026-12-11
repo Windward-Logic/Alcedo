@@ -7,7 +7,9 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::*;
-use crate::contract::{Intent, LastFolder, PatchKind, SelectMode, Target, ThemePaintDto, ViewKey};
+use crate::contract::{
+    Intent, LastFolder, PatchKind, SelectMode, Target, ThemePaintDto, ToggleState, ViewKey,
+};
 use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};

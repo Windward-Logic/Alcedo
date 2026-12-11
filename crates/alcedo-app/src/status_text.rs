@@ -182,6 +182,14 @@ pub fn multi_placeholder_title(count: u32) -> String {
     )
 }
 
+/// The selection bar's count: "5,000 selected".
+pub fn selection_count_label(count: u32) -> String {
+    with_grouped_count(
+        ntr!("{n} selected", "{n} selected", count),
+        u64::from(count),
+    )
+}
+
 /// The sync button's tooltip: the account's state when one is selected, and
 /// always the name of the log the button opens.
 pub fn format_sync_activity_tooltip(email: Option<&str>, raw: Option<&str>) -> String {
@@ -316,6 +324,13 @@ mod tests {
     fn multi_placeholder_title_pluralizes() {
         assert_eq!(multi_placeholder_title(2), "2 messages selected");
         assert_eq!(multi_placeholder_title(10), "10 messages selected");
+    }
+
+    #[test]
+    fn selection_count_label_groups_big_counts() {
+        assert_eq!(selection_count_label(2), "2 selected");
+        assert_eq!(selection_count_label(999), "999 selected");
+        assert_eq!(selection_count_label(50_000), "50,000 selected");
     }
 
     #[test]

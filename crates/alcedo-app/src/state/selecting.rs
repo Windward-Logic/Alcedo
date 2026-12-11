@@ -154,29 +154,46 @@ fn row_targets(state: &AppState, id: MessageId, change: FlagChange) -> Vec<Messa
     star_click_targets(id, star, &conversation)
 }
 
+/// What the selection says about the actions: how many rows, and what they
+/// have. One pass, in no order, so it is cheap for 50,000 selected rows; the
+/// rest of the context is left empty.
+pub(super) fn selection_facts(state: &AppState) -> ActionContext {
+    let mut facts = ActionContext {
+        total: state.list.len() as u32,
+        overrides: Overrides::saved(&state.settings.keyboard_shortcut_overrides),
+        ..ActionContext::default()
+    };
+    for envelope in state
+        .selection
+        .ids()
+        .iter()
+        .filter_map(|id| state.list.find(*id))
+    {
+        facts.selected += 1;
+        facts.any_unseen |= !envelope.seen;
+        facts.any_seen |= envelope.seen;
+        facts.any_unstarred |= !envelope.flagged;
+        facts.any_starred |= envelope.flagged;
+        let role = state
+            .folder(envelope.folder_id)
+            .map(|folder| &folder.special);
+        if let Some(role) = role {
+            facts.any_junk |= *role == SpecialUse::Junk;
+            facts.any_not_junk |= *role != SpecialUse::Junk;
+            facts.any_not_archive |= *role != SpecialUse::Archive;
+        }
+    }
+    facts
+}
+
 pub(super) fn action_context(state: &AppState) -> ActionContext {
     let total = state.list.len();
-    let rows = state.selected_rows();
     let cursor = state
         .selection
         .focus()
         .and_then(|id| state.list.position(id));
     let id_at = |row: Option<usize>| state.list.get(row.unwrap_or(0)).map(|e| e.id);
-    let roles: Vec<SpecialUse> = rows
-        .iter()
-        .filter_map(|envelope| state.folder(envelope.folder_id))
-        .map(|folder| folder.special.clone())
-        .collect();
     ActionContext {
-        total: total as u32,
-        selected: rows.len() as u32,
-        any_unseen: rows.iter().any(|envelope| !envelope.seen),
-        any_seen: rows.iter().any(|envelope| envelope.seen),
-        any_unstarred: rows.iter().any(|envelope| !envelope.flagged),
-        any_starred: rows.iter().any(|envelope| envelope.flagged),
-        any_junk: roles.contains(&SpecialUse::Junk),
-        any_not_junk: roles.iter().any(|role| *role != SpecialUse::Junk),
-        any_not_archive: roles.iter().any(|role| *role != SpecialUse::Archive),
         can_undo: state.removals.can_undo(),
         visible_columns: state.visible_column_ids(),
         search_scope: state.search_scope(),
@@ -205,7 +222,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         is_main_menu_open: state.overlays.is_main_menu_open(),
         is_palette_open: state.overlays.is_palette_open(),
         pro_installed: state.config.pro_installed,
-        overrides: Overrides::saved(&state.settings.keyboard_shortcut_overrides),
+        ..selection_facts(state)
     }
 }
 
