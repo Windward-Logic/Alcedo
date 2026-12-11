@@ -460,3 +460,38 @@ fn a_delete_that_fails_after_a_later_delete_began_still_says_so() {
     );
     assert!(texts.contains(&"Moved to Trash.".to_string()), "{texts:?}");
 }
+
+#[test]
+fn another_accounts_error_does_not_let_an_old_list_take_back_an_undone_delete() {
+    let fixture = MockFixture::standard(base());
+    let other = fixture.accounts[1].id;
+    let inbox = inbox_of(&fixture, 0).id;
+    let mut session = Session::inbox();
+    let gone = session.row(0);
+    session.apply(Intent::Delete);
+    session.answer();
+    session.apply(Intent::Undo);
+    // Before the engine has moved it back: another account fails, then a
+    // list made before the Undo arrives.
+    session.state.apply_event(
+        SyncEvent::Error {
+            account: Some(other),
+            message: "connection refused".into(),
+        },
+        &base(),
+    );
+    let old_list: Vec<Envelope> = folder_list(&fixture, inbox)
+        .into_iter()
+        .filter(|envelope| envelope.id != gone)
+        .collect();
+    session.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: old_list,
+            kind: EnvelopeListKind::Folder(inbox),
+        },
+        &base(),
+    );
+
+    assert!(session.ids().contains(&gone));
+    assert_eq!(session.selected(), [gone]);
+}

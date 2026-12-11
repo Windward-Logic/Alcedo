@@ -14,7 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{Envelope, FolderId, MessageId};
+use alcedo_core::{AccountId, Envelope, FolderId, MessageId};
 use alcedo_i18n::tr;
 
 use crate::contract::ToastDto;
@@ -180,11 +180,22 @@ impl Removals {
         );
     }
 
-    /// The engine reported an error: the messages it has listed in their old
-    /// folder never moved, so there is nothing to undo for them. Returns true
-    /// when the toasts changed.
-    pub fn move_failed(&mut self) -> bool {
-        let stayed = std::mem::take(&mut self.listed_again);
+    /// `account` reported an error (`None`: no account named): its messages
+    /// the engine has listed in their old folder never moved, so there is
+    /// nothing to undo for them. Returns true when the toasts changed.
+    pub fn move_failed(&mut self, account: Option<AccountId>) -> bool {
+        let in_account: HashSet<MessageId> = self
+            .undo
+            .envelopes
+            .iter()
+            .filter(|envelope| account.is_none_or(|account| envelope.account_id == account))
+            .map(|envelope| envelope.id)
+            .collect();
+        let (stayed, elsewhere): (HashSet<MessageId>, HashSet<MessageId>) =
+            std::mem::take(&mut self.listed_again)
+                .into_iter()
+                .partition(|id| in_account.contains(id));
+        self.listed_again = elsewhere;
         if stayed.is_empty() {
             return false;
         }

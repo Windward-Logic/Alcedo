@@ -598,3 +598,30 @@ fn the_picker_lists_recent_folders_first_under_their_heading() {
     assert!(rows[1].enabled);
     assert!(rows.iter().all(|row| !row.label.is_empty()));
 }
+
+#[test]
+fn another_accounts_error_keeps_undo_for_a_move_that_worked() {
+    let fixture = MockFixture::standard(base());
+    let inbox = folder_of(ALICE, SpecialUse::Inbox);
+    let other = fixture.accounts[CAROL].id;
+    let mut session = showing(inbox);
+    session.apply(Intent::MoveTo { folder: projects() });
+    session.answer();
+    // A list of the inbox made before the move, then an unrelated error.
+    session.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: folder_list(&fixture, inbox),
+            kind: EnvelopeListKind::Folder(inbox),
+        },
+        &base(),
+    );
+    session.state.apply_event(
+        SyncEvent::Error {
+            account: Some(other),
+            message: "connection refused".into(),
+        },
+        &base(),
+    );
+
+    assert_eq!(undo_flags(&session.toasts()), [true], "Undo stays");
+}

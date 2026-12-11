@@ -176,9 +176,10 @@ pub(super) fn apply<Tz: TimeZone>(
         SyncEvent::Error { account, message } => {
             folding::engine_failed(state, account, &mut out);
             // An undo the engine could not do sends no list; stop holding its
-            // rows so the next list decides.
-            state.restoring.clear();
-            if state.removals.move_failed() {
+            // rows so the next list decides. Another account's error says
+            // nothing about them.
+            release_held_rows(state, account);
+            if state.removals.move_failed(account) {
                 out.patch(toasts_patch(state));
             }
             engine_error(state, account, &message, &mut out);
@@ -206,6 +207,26 @@ pub(super) fn apply<Tz: TimeZone>(
         }
     }
     out
+}
+
+/// Stop holding the rows Undo restored in `account`, or in every account when
+/// the error names none.
+fn release_held_rows(state: &mut AppState, account: Option<AccountId>) {
+    let Some(account) = account else {
+        state.restoring.clear();
+        return;
+    };
+    let theirs: Vec<MessageId> = state
+        .restoring
+        .ids()
+        .filter(|id| {
+            state
+                .list
+                .find(*id)
+                .is_none_or(|envelope| envelope.account_id == account)
+        })
+        .collect();
+    state.restoring.release(&theirs);
 }
 
 /// An account's sync status. Every account's status is written to the log; the
