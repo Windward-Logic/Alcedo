@@ -59,9 +59,11 @@ try {
   // Open: the replies come in under it; close: they go again.
   await clickOn(expander(first.index));
   await waitUntil('the replies to show', async () => (await rowCount()) === messages);
-  const open = await lunchRows();
-  const replies = open.filter((row) => row.index > first.index && row.index <= first.index + 2);
-  if (replies.length !== 2) throw new Error(`replies under the conversation: ${JSON.stringify(open)}`);
+  // The row count changes before the rows themselves are fetched again.
+  await waitUntil('both replies under the conversation', async () => {
+    const under = (await lunchRows()).filter((row) => row.index > first.index && row.index <= first.index + 2);
+    return under.length === 2;
+  });
   await clickOn(expander(first.index));
   await waitUntil('the replies to fold', async () => (await rowCount()) === messages - 2);
 

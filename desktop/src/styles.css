@@ -201,8 +201,15 @@ button:disabled {
 .mail-toolbar {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+}
+
+/* Beside a wide list the pane can be narrower than one button. */
+.mail-toolbar .bar-button {
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .folder-scroll {
