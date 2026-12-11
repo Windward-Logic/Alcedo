@@ -714,3 +714,24 @@ fn before_any_sync_the_bar_says_never_synced() {
 
     assert_eq!(session.state.status_dto().last_sync_text, "Never synced");
 }
+
+#[test]
+fn a_failed_delete_is_written_to_the_log_as_a_failure_of_its_account() {
+    let mut session = Session::inbox();
+    let email = email_of(&session, ADA);
+    let first = session.row(0);
+    session.engine.fail_deletes_of(first);
+    session.apply(Intent::Delete);
+    session.answer();
+
+    let log = open_log(&mut session);
+
+    let failures: Vec<_> = log
+        .entries
+        .iter()
+        .filter(|entry| entry.outcome == crate::contract::LogOutcome::Failure)
+        .collect();
+    assert_eq!(failures.len(), 1, "{:?}", titles(&log));
+    assert!(failures[0].title.contains("Couldn't move to Trash."));
+    assert!(failures[0].title.contains(&email), "{}", failures[0].title);
+}

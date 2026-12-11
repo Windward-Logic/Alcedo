@@ -4,12 +4,15 @@
 
 use std::collections::HashSet;
 
-use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, SpecialUse, UiCommand};
+use alcedo_core::{
+    Envelope, EnvelopeListKind, FolderId, MessageId, SpecialUse, UiCommand, redact_url_userinfo,
+};
 use chrono::{DateTime, TimeZone};
 
 use super::asking::{self, Ask};
 use super::removals::{UndoKind, Undoable};
 use super::{AppState, Outcome, moving};
+use crate::activity_log::{ActivityOutcome, KIND_MAIL};
 use crate::contract::{PatchKind, ViewKey};
 use crate::delete_text::DeleteToast;
 use crate::pending_delete::{
@@ -238,9 +241,18 @@ pub(super) fn delete_failed(
     state.restoring.release(ids);
     // The reason can hold server text, so only the ids are counted.
     tracing::info!(count = ids.len(), "desktop: delete failed");
-    let changed = state.removals.failed(ids, reason);
+    let email = state.email_of_pending(ids);
+    let failure = state.removals.failed(ids, reason);
     out.commands.push(state.reselect_command());
-    if changed {
+    if let Some(title) = failure {
+        // As GNOME writes it: the account, and the reason without a password.
+        state.record_activity(
+            KIND_MAIL,
+            ActivityOutcome::Failure,
+            title,
+            &email,
+            redact_url_userinfo(reason),
+        );
         out.patch(toasts_patch(state));
     }
 }
@@ -252,6 +264,16 @@ pub(super) fn toasts_patch(state: &AppState) -> PatchKind {
 }
 
 impl AppState {
+    /// The address of the account the first of these held messages is in.
+    fn email_of_pending(&self, ids: &[MessageId]) -> String {
+        ids.iter()
+            .find_map(|id| self.removals.pending.get(id))
+            .and_then(|folder| self.folder(*folder))
+            .and_then(|folder| self.accounts.iter().find(|a| a.id == folder.account_id))
+            .map(|account| account.email.clone())
+            .unwrap_or_default()
+    }
+
     fn is_trash(&self, folder: FolderId) -> bool {
         self.folder(folder)
             .is_some_and(|folder| folder.special == SpecialUse::Trash)

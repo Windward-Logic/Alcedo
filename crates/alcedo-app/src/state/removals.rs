@@ -238,25 +238,24 @@ impl Removals {
         true
     }
 
-    /// The engine could not delete `ids`. Returns true when the toasts changed.
-    pub fn failed(&mut self, ids: &[MessageId], reason: &str) -> bool {
+    /// The engine could not delete `ids`. Returns the failure it now shows,
+    /// or `None` when they were no delete it knew of.
+    pub fn failed(&mut self, ids: &[MessageId], reason: &str) -> Option<String> {
         for id in ids {
             self.pending.remove(id);
         }
         if let Some(title) = self.overtaken_failed(ids, reason) {
-            self.notice = Some(self.toast_dto(title, false, Some(TOAST_MS)));
-            return true;
+            self.notice = Some(self.toast_dto(title.clone(), false, Some(TOAST_MS)));
+            return Some(title);
         }
-        let Some(batch) = self.batch.as_mut() else {
-            return false;
-        };
+        let batch = self.batch.as_mut()?;
         let hit: Vec<MessageId> = ids
             .iter()
             .copied()
             .filter(|id| batch.unconfirmed.contains(id))
             .collect();
         if hit.is_empty() {
-            return false;
+            return None;
         }
         let moved_hit = hit.iter().filter(|id| batch.moved.contains(id)).count();
         let title = delete_failure_title(batch.kind, moved_hit, reason);
@@ -283,8 +282,8 @@ impl Removals {
         } else {
             self.show_running();
         }
-        self.notice = Some(self.toast_dto(title, false, Some(TOAST_MS)));
-        true
+        self.notice = Some(self.toast_dto(title.clone(), false, Some(TOAST_MS)));
+        Some(title)
     }
 
     /// The failure title when `ids` belong to an overtaken delete, which is
