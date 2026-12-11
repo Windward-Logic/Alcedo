@@ -423,7 +423,8 @@
       "selection_text": "1 of 33",
       "sync_text": "Ready",
       "sync_busy": false,
-      "last_sync_utc_ms": null
+      "last_sync_text": "Never synced",
+      "sync_tip": "Activity log"
     },
     "auth_required": [],
     "settings": {
@@ -463,7 +464,9 @@
       "sort_order": "descending",
       "message_list_mode": "flat",
       "keyboard_shortcut_overrides": [],
-      "rail_visible": true
+      "rail_visible": true,
+      "activity_log_limit": 200,
+      "activity_log_filter": 63
     },
     "toasts": [],
     "confirm": null,
@@ -471,6 +474,7 @@
     "menu": null,
     "folder_editor": null,
     "palette": null,
+    "activity": null,
     "actions": [
       {
         "id": "win.mail-select-all",
@@ -2118,7 +2122,8 @@
         "selection_text": "3 selected",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -2158,7 +2163,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -2166,6 +2173,7 @@
       "menu": null,
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -3835,7 +3843,8 @@
         "selection_text": "2 of 32",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -3875,7 +3884,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [
         {
@@ -3891,6 +3902,7 @@
       "menu": null,
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -5534,7 +5546,8 @@
         "selection_text": "2 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -5574,7 +5587,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -5673,6 +5688,7 @@
       "menu": null,
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -7342,7 +7358,8 @@
         "selection_text": "3 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -7382,7 +7399,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -7545,6 +7564,7 @@
       },
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -9214,7 +9234,8 @@
         "selection_text": "3 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -9254,7 +9275,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -9339,6 +9362,7 @@
       },
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -11008,7 +11032,8 @@
         "selection_text": "2 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -11048,7 +11073,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -11150,6 +11177,7 @@
         "error": null
       },
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -12819,7 +12847,8 @@
         "selection_text": "2 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -12859,7 +12888,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -12958,6 +12989,7 @@
       },
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -14627,7 +14659,8 @@
         "selection_text": "1 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -14667,7 +14700,9 @@
         "sort_order": "descending",
         "message_list_mode": "conversation",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -14675,6 +14710,7 @@
       "menu": null,
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -15921,7 +15957,7 @@
   },
   "search": {
     "snapshot": {
-      "seq": 42,
+      "seq": 43,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -16193,7 +16229,7 @@
         "view": {
           "kind": "search"
         },
-        "version": 7,
+        "version": 6,
         "total": 3,
         "conversations": false,
         "selection": {
@@ -16380,7 +16416,8 @@
         "selection_text": "1 of 3",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -16420,7 +16457,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -16428,6 +16467,7 @@
       "menu": null,
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -16807,7 +16847,7 @@
       "view": {
         "kind": "search"
       },
-      "version": 7,
+      "version": 6,
       "total": 3,
       "start": 0,
       "rows": [
@@ -17317,7 +17357,8 @@
         "selection_text": "1 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -17357,7 +17398,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -17618,7 +17661,7 @@
                       {
                         "action": "win.activity-log",
                         "label": "Activity Log",
-                        "enabled": false,
+                        "enabled": true,
                         "checked": null,
                         "shortcut": null,
                         "submenu": null
@@ -17756,6 +17799,7 @@
       },
       "folder_editor": null,
       "palette": null,
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -19425,7 +19469,8 @@
         "selection_text": "1 of 33",
         "sync_text": "Ready",
         "sync_busy": false,
-        "last_sync_utc_ms": null
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
       },
       "auth_required": [],
       "settings": {
@@ -19465,7 +19510,9 @@
         "sort_order": "descending",
         "message_list_mode": "flat",
         "keyboard_shortcut_overrides": [],
-        "rail_visible": true
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
       },
       "toasts": [],
       "confirm": null,
@@ -19827,7 +19874,7 @@
             "subtitle": "View",
             "icon": "history",
             "keys": [],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "app.add-account",
@@ -19925,6 +19972,7 @@
         ],
         "toggle_action": "app.command-palette"
       },
+      "activity": null,
       "actions": [
         {
           "id": "win.mail-select-all",
@@ -20384,6 +20432,1752 @@
           "indent": 0,
           "expanded": null,
           "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 34,
+          "sender": "Priya Shah",
+          "subject": "Re: Team lunch on Friday?",
+          "preview": "Friday works for me. The Thai place on Fourth?",
+          "date": {
+            "utc_ms": 1773136800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 33,
+          "sender": "Sam Rivera",
+          "subject": "Contract and brief attached",
+          "preview": "Please review both files and send me your notes.",
+          "date": {
+            "utc_ms": 1773135000000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 3,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773122400000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 4,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773111600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 5,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773100800000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 6,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773090000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 7,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773079200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 8,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773068400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 9,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773057600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 10,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1773046800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 11,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1773032400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 12,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1773021600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 13,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1773010800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 14,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1773000000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 15,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772989200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 16,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772978400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 17,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772967600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 18,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772956800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 19,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772946000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 20,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772935200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#8661c5",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Bob Outlook",
+          "account_chip": "BO",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 21,
+          "sender": "Jordan Lee",
+          "subject": "Project kickoff notes",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772920800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 22,
+          "sender": "Priya Shah",
+          "subject": "Re: Design review feedback",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772910000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 23,
+          "sender": "Notifications",
+          "subject": "Your weekly digest",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772899200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 24,
+          "sender": "Sam Rivera",
+          "subject": "Invoice #1042 attached",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772888400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 25,
+          "sender": "HR Team",
+          "subject": "Meeting moved to Thursday",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772877600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 26,
+          "sender": "Jordan Lee",
+          "subject": "Welcome to Alcedo mock mode",
+          "preview": "Thanks for joining today — here are the action items we agreed on…",
+          "date": {
+            "utc_ms": 1772866800000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": true,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 27,
+          "sender": "Priya Shah",
+          "subject": "Security alert: new sign-in",
+          "preview": "I left a few comments inline. Overall this is looking great.",
+          "date": {
+            "utc_ms": 1772856000000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 28,
+          "sender": "Notifications",
+          "subject": "Team lunch on Friday?",
+          "preview": "Top stories from your subscriptions this week.",
+          "date": {
+            "utc_ms": 1772845200000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": false,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 1,
+          "unread_label": null
+        },
+        {
+          "id": 29,
+          "sender": "Sam Rivera",
+          "subject": "Fwd: Conference registration",
+          "preview": "Please find the PDF attached. Payment is due in 14 days.",
+          "date": {
+            "utc_ms": 1772834400000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": true,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 30,
+          "sender": "HR Team",
+          "subject": "Quick question about the API",
+          "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
+          "date": {
+            "utc_ms": 1772823600000,
+            "kind": "weekday"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#720e9e",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Carol Yahoo",
+          "account_chip": "CY",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        }
+      ]
+    }
+  },
+  "activity": {
+    "snapshot": {
+      "seq": 57,
+      "accounts": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "label": "Alice Gmail",
+          "email": "alice@gmail.com",
+          "accent": "#3584e4",
+          "avatar_text": "AG"
+        },
+        {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "label": "Bob Outlook",
+          "email": "bob@outlook.com",
+          "accent": "#8661c5",
+          "avatar_text": "BO"
+        },
+        {
+          "id": "33333333-3333-3333-3333-333333333333",
+          "label": "Carol Yahoo",
+          "email": "carol@yahoo.com",
+          "accent": "#720e9e",
+          "avatar_text": "CY"
+        }
+      ],
+      "folder_trees": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 1,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 4,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 200,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 400,
+              "path": "Projects",
+              "name": "Projects",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 402,
+              "path": "Projects/Home",
+              "name": "Home",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 401,
+              "path": "Projects/Work",
+              "name": "Work",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 300,
+              "path": "[Gmail]",
+              "name": "[Gmail]",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": false
+            },
+            {
+              "id": 100,
+              "path": "[Gmail]/Sent Mail",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 1,
+              "unread": 1,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 500,
+              "path": "[Gmail]/Spam",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 2,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 101,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 501,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 201,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "collapsed": false,
+          "nodes": [
+            {
+              "id": 3,
+              "path": "INBOX",
+              "name": "Inbox",
+              "kind": "inbox",
+              "depth": 0,
+              "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 102,
+              "path": "Sent",
+              "name": "Sent",
+              "kind": "sent",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 600,
+              "path": "Archive",
+              "name": "Archive",
+              "kind": "archive",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 502,
+              "path": "Junk",
+              "name": "Junk",
+              "kind": "junk",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 202,
+              "path": "Trash",
+              "name": "Trash",
+              "kind": "trash",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        }
+      ],
+      "unread": [
+        {
+          "account": "11111111-1111-1111-1111-111111111111",
+          "inbox": 4,
+          "total": 5
+        },
+        {
+          "account": "22222222-2222-2222-2222-222222222222",
+          "inbox": 3,
+          "total": 3
+        },
+        {
+          "account": "33333333-3333-3333-3333-333333333333",
+          "inbox": 3,
+          "total": 3
+        }
+      ],
+      "view": {
+        "kind": "everything"
+      },
+      "list": {
+        "view": {
+          "kind": "everything"
+        },
+        "version": 8,
+        "total": 32,
+        "conversations": false,
+        "selection": {
+          "count": 1,
+          "focus": {
+            "id": 32,
+            "index": 1
+          },
+          "placeholder": null
+        },
+        "sort": {
+          "column": "date",
+          "ascending": false
+        },
+        "columns": [
+          {
+            "id": "unread",
+            "label": "Unread",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "from",
+            "label": "From",
+            "width": 160,
+            "min_width": 80,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          },
+          {
+            "id": "subject",
+            "label": "Subject",
+            "width": 220,
+            "min_width": 120,
+            "resizable": false,
+            "sortable": true,
+            "expand": true
+          },
+          {
+            "id": "attachments",
+            "label": "Attachments",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "star",
+            "label": "Starred",
+            "width": 24,
+            "min_width": 24,
+            "resizable": false,
+            "sortable": false,
+            "expand": false
+          },
+          {
+            "id": "size",
+            "label": "Size",
+            "width": 96,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          },
+          {
+            "id": "date",
+            "label": "Date",
+            "width": 120,
+            "min_width": 96,
+            "resizable": true,
+            "sortable": true,
+            "expand": false
+          }
+        ],
+        "search": null,
+        "header": {
+          "main_menu": [
+            {
+              "action": "app.main-menu",
+              "label": "Main Menu",
+              "tooltip": "Main Menu (F10)",
+              "icon": "menu",
+              "enabled": true
+            }
+          ],
+          "mail": [
+            {
+              "action": "app.compose",
+              "label": "Compose",
+              "tooltip": "Compose (Ctrl+N)",
+              "icon": "newMessage",
+              "enabled": false
+            },
+            {
+              "action": "win.mail-reply",
+              "label": "Reply",
+              "tooltip": "Reply (Ctrl+R)",
+              "icon": "reply",
+              "enabled": false
+            },
+            {
+              "action": "win.mail-forward",
+              "label": "Forward",
+              "tooltip": "Forward (Ctrl+L)",
+              "icon": "forward",
+              "enabled": false
+            }
+          ],
+          "mail_label": "Message actions"
+        }
+      },
+      "reader": {
+        "id": 32,
+        "subject": "Photos from the offsite",
+        "from": [
+          {
+            "display": "Priya Shah",
+            "email": "priya@company.io"
+          }
+        ],
+        "to": [
+          {
+            "display": "Alice Gmail",
+            "email": "alice@gmail.com"
+          }
+        ],
+        "cc": [],
+        "date": {
+          "utc_ms": 1773138600000,
+          "kind": "time_today"
+        },
+        "seen": true,
+        "flagged": false,
+        "doc_url": "alcedo-mail://localhost/msg/32?k=591a576f5f6a887137a7547f4eb279fc",
+        "has_blocked_remote_images": false,
+        "attachments": [],
+        "attachments_pending": false,
+        "unsubscribe_available": false
+      },
+      "status": {
+        "folder_text": "Everything",
+        "stats_text": "32 messages · 10 unread · 4 starred",
+        "selection_text": "2 of 32",
+        "sync_text": "Ready",
+        "sync_busy": false,
+        "last_sync_text": "Never synced",
+        "sync_tip": "Activity log"
+      },
+      "auth_required": [],
+      "settings": {
+        "reading_pane": "bottom",
+        "folder_pane_accounts": "stacked",
+        "show_message_preview": true,
+        "list_density": "comfortable",
+        "collapsed_folders": [],
+        "collapsed_accounts": [],
+        "account_order": [],
+        "folder_pane_width": 240,
+        "window_width": 1600,
+        "window_height": 900,
+        "load_remote_images": false,
+        "last_folder": null,
+        "recent_move_folders": [],
+        "column_order": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_visible": [
+          "unread",
+          "from",
+          "subject",
+          "attachments",
+          "star",
+          "size",
+          "date"
+        ],
+        "column_widths": [],
+        "sort_column": "date",
+        "sort_order": "descending",
+        "message_list_mode": "flat",
+        "keyboard_shortcut_overrides": [],
+        "rail_visible": true,
+        "activity_log_limit": 200,
+        "activity_log_filter": 63
+      },
+      "toasts": [],
+      "confirm": null,
+      "picker": null,
+      "menu": null,
+      "folder_editor": null,
+      "palette": null,
+      "activity": {
+        "title": "Activity",
+        "close_label": "Close",
+        "clear_label": "Clear",
+        "clear_tip": "Clear activity log",
+        "copy_label": "Copy",
+        "copy_tip": "Copy activity log",
+        "save_label": "Save…",
+        "save_tip": "Save activity log to a file",
+        "filters_label": "Activity filters",
+        "list_label": "Activity entries",
+        "filters": [
+          {
+            "kind": 1,
+            "label": "Mail",
+            "on": true
+          },
+          {
+            "kind": 2,
+            "label": "Sync",
+            "on": true
+          },
+          {
+            "kind": 4,
+            "label": "Accounts",
+            "on": true
+          },
+          {
+            "kind": 16,
+            "label": "Contacts",
+            "on": true
+          },
+          {
+            "kind": 32,
+            "label": "Failures",
+            "on": true
+          }
+        ],
+        "entries": [
+          {
+            "id": 1,
+            "title": "Moved to Trash.",
+            "detail": "",
+            "debug": "",
+            "time": "12:00:00",
+            "outcome": "success",
+            "category": "mail"
+          }
+        ],
+        "placeholder": null,
+        "has_entries": true
+      },
+      "actions": [
+        {
+          "id": "win.mail-select-all",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "a",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-reply",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "r",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-reply",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "r",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-reply-all",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "r",
+              "ctrl": true,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-reply-all",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "a",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-forward",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "l",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-forward",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "f",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-read",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "i",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-mark-unread",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "u",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-star",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "s",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-choose-move-folder",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "v",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-archive",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "e",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "#",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-delete-permanently",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "Delete",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-sync-folder",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "F5",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.preferences",
+          "scope": "app",
+          "keys": [
+            {
+              "key": ",",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.compose",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "n",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.command-palette",
+          "scope": "palette",
+          "keys": [
+            {
+              "key": "k",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.command-palette",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "k",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.toggle-rail",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "F9",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.keyboard-shortcuts",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "?",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.help",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "F1",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.quit",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "q",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "app.main-menu",
+          "scope": "app",
+          "keys": [
+            {
+              "key": "F10",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-next-message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-previous-message",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-next",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowDown",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-extend-previous",
+          "scope": "list",
+          "keys": [
+            {
+              "key": "ArrowUp",
+              "ctrl": false,
+              "shift": true,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "focus-search",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "f",
+              "ctrl": true,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        },
+        {
+          "id": "win.mail-collapse-selection",
+          "scope": "window",
+          "keys": [
+            {
+              "key": "Escape",
+              "ctrl": false,
+              "shift": false,
+              "alt": false
+            }
+          ]
+        }
+      ]
+    },
+    "window": {
+      "view": {
+        "kind": "everything"
+      },
+      "version": 8,
+      "total": 32,
+      "start": 0,
+      "rows": [
+        {
+          "id": 31,
+          "sender": "Northwind Deals",
+          "subject": "Spring sale: 40% off everything",
+          "preview": "Take 40% off everything this week.",
+          "date": {
+            "utc_ms": 1773142200000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": false,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
+          "unread_label": null
+        },
+        {
+          "id": 32,
+          "sender": "Priya Shah",
+          "subject": "Photos from the offsite",
+          "preview": "Here is the photo from the offsite.",
+          "date": {
+            "utc_ms": 1773138600000,
+            "kind": "time_today"
+          },
+          "size_label": "—",
+          "seen": true,
+          "flagged": false,
+          "has_attachments": false,
+          "account_accent": "#3584e4",
+          "selected": true,
+          "folder_label": "Inbox",
+          "folder_kind": "inbox",
+          "account_label": "Alice Gmail",
+          "account_chip": "AG",
+          "deleted": null,
+          "thread_count": 1,
+          "indent": 0,
+          "expanded": null,
+          "unread_count": 0,
           "unread_label": null
         },
         {

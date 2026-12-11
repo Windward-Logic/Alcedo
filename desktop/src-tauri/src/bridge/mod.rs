@@ -20,7 +20,7 @@ mod tests;
 use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
 };
-use alcedo_app::state::{AppState, Effect, IntentError, Outcome};
+use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
 use alcedo_core::{SyncEvent, UiCommand};
 use chrono::{DateTime, Local};
 use tauri::http::Response;
@@ -33,6 +33,9 @@ pub use resources::ResourceCache;
 /// Event name the webview listens on for patches.
 pub const PATCH_EVENT: &str = "alcedo://patch";
 
+/// Told how the save dialog ended; may be called from any thread, once.
+pub type SaveDone = Box<dyn FnOnce(SaveOutcome) + Send>;
+
 /// What the bridge needs from the app around it.
 pub trait Host: Send + 'static {
     /// Send one numbered patch to the webview.
@@ -44,6 +47,11 @@ pub trait Host: Send + 'static {
     fn save_settings(&self, settings: &SettingsDto);
     /// Close the app, as the Quit command asks.
     fn quit(&self);
+    /// Put `text` on the clipboard.
+    fn copy_text(&self, text: &str);
+    /// Ask where to save `text`, suggesting `file_name`, write it there and
+    /// tell `done` how that went. Returns at once: the dialog is the person's.
+    fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone);
 }
 
 /// Reads the wall clock; a parameter so tests can fix the time.
@@ -95,6 +103,10 @@ enum Request {
     },
     Flush {
         reply: oneshot::Sender<()>,
+    },
+    /// The save dialog ended.
+    TextFileSaved {
+        outcome: SaveOutcome,
     },
 }
 
@@ -206,6 +218,8 @@ pub fn spawn<H: Host>(
         frame_ancestors: config.frame_ancestors,
         clock: config.clock,
         pending_window_size: None,
+        // Weak, so the task still ends when every handle is dropped.
+        replies: requests_tx.downgrade(),
     };
     runtime.spawn(bridge.run(engine.events, requests_rx));
     BridgeHandle {
@@ -223,6 +237,8 @@ struct Bridge<H> {
     frame_ancestors: String,
     clock: Clock,
     pending_window_size: Option<(u32, u32)>,
+    /// Where the host reports back to this task.
+    replies: mpsc::WeakUnboundedSender<Request>,
 }
 
 impl<H: Host> Bridge<H> {
@@ -302,6 +318,10 @@ impl<H: Host> Bridge<H> {
             Request::WindowResized { width, height } => {
                 self.pending_window_size = Some((width, height));
             }
+            Request::TextFileSaved { outcome } => {
+                let outcome = self.state.text_file_saved(outcome);
+                self.carry_out(outcome);
+            }
             Request::Flush { reply } => {
                 if let Some((width, height)) = self.pending_window_size.take() {
                     tracing::debug!(width, height, "remembering the window size");
@@ -363,6 +383,26 @@ impl<H: Host> Bridge<H> {
                 tracing::info!("mailto link clicked; the composer comes in Phase 3");
             }
             Effect::SaveSettings { settings } => self.host.save_settings(&settings),
+            Effect::CopyText { text } => {
+                tracing::info!(
+                    chars = text.chars().count(),
+                    "copying text to the clipboard"
+                );
+                self.host.copy_text(&text);
+            }
+            Effect::SaveTextFile { file_name, text } => {
+                tracing::info!(bytes = text.len(), "asking where to save a text file");
+                let replies = self.replies.clone();
+                self.host.save_text_file(
+                    &file_name,
+                    &text,
+                    Box::new(move |outcome| {
+                        if let Some(replies) = replies.upgrade() {
+                            let _ = replies.send(Request::TextFileSaved { outcome });
+                        }
+                    }),
+                );
+            }
             Effect::Quit => {
                 tracing::info!("quit asked for");
                 self.host.quit();

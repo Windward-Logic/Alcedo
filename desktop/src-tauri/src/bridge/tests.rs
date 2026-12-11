@@ -9,13 +9,13 @@ use alcedo_app::contract::{
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
-use alcedo_app::state::{AppConfig, AppState};
+use alcedo_app::state::{AppConfig, AppState, SaveOutcome};
 use alcedo_core::{Folder, MessageId, SpecialUse, SyncEvent, UiCommand};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use tauri::http::{StatusCode, header};
 use tokio::sync::mpsc;
 
-use super::{BridgeConfig, BridgeError, BridgeHandle, Host, spawn};
+use super::{BridgeConfig, BridgeError, BridgeHandle, Host, SaveDone, spawn};
 use crate::engine::EngineLink;
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
@@ -26,6 +26,8 @@ struct Recorded {
     opened: Vec<String>,
     saved: Vec<SettingsDto>,
     quits: u32,
+    copied: Vec<String>,
+    saved_files: Vec<(String, String)>,
 }
 
 struct FakeHost {
@@ -45,6 +47,17 @@ impl Host for FakeHost {
     }
     fn quit(&self) {
         self.recorded.lock().unwrap().quits += 1;
+    }
+    fn copy_text(&self, text: &str) {
+        self.recorded.lock().unwrap().copied.push(text.to_string());
+    }
+    fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone) {
+        let mut recorded = self.recorded.lock().unwrap();
+        recorded
+            .saved_files
+            .push((file_name.to_string(), text.to_string()));
+        // The person picks a file at once.
+        done(SaveOutcome::Saved);
     }
 }
 
@@ -77,6 +90,8 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
     let state = AppState::new(
         AppConfig {
             mail_origin: MAIL_ORIGIN.into(),
+            mock: false,
+            had_accounts: true,
         },
         settings,
     );
@@ -379,6 +394,9 @@ struct ScreenFixture {
     main_menu: ScreenState,
     /// The command palette open, as GNOME's `23-command-palette`.
     palette: ScreenState,
+    /// The activity log open after that delete, as GNOME's
+    /// `39-activity-log`.
+    activity: ScreenState,
     /// What the field offers for `invoice is:` during that search.
     search_suggestions: Vec<alcedo_app::contract::SearchSuggestionDto>,
 }
@@ -434,7 +452,7 @@ async fn export_screen_fixture_when_asked() {
             .unwrap();
     }
     let multi_select = screen_now(&app).await;
-    let (toast_undo, toast_document) = screen_after_a_delete().await;
+    let (toast_undo, toast_document, activity) = screen_after_a_delete().await;
     let (move_picker, picker_document) = screen_on_row(1, |_| Intent::OpenFolderPicker {
         mode: PickerMode::Move,
     })
@@ -482,6 +500,7 @@ async fn export_screen_fixture_when_asked() {
         search,
         main_menu,
         palette,
+        activity,
         search_suggestions,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
@@ -617,8 +636,9 @@ async fn screen_with_search_results() -> (
 }
 
 /// The screen after deleting the second row, once Undo is offered, and the
-/// document of the mail that opened in its place.
-async fn screen_after_a_delete() -> (ScreenState, (String, String)) {
+/// document of the mail that opened in its place; then the same with the
+/// activity log open over it.
+async fn screen_after_a_delete() -> (ScreenState, (String, String), ScreenState) {
     let mut app = start_with(
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
@@ -655,7 +675,14 @@ async fn screen_after_a_delete() -> (ScreenState, (String, String)) {
     let screen = screen_now(&app).await;
     let doc_url = opened.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
-    (screen, (doc_url, html))
+    // GNOME's capture was taken after the toast had gone.
+    for toast in &screen.snapshot.toasts {
+        let dismiss = Intent::DismissToast { id: toast.id };
+        app.bridge.intent(dismiss).await.unwrap();
+    }
+    app.bridge.intent(Intent::OpenActivityLog).await.unwrap();
+    let activity = screen_now(&app).await;
+    (screen, (doc_url, html), activity)
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -740,4 +767,50 @@ async fn quit_asks_the_host_to_close_the_app() {
         .unwrap();
 
     assert_eq!(app.recorded.lock().unwrap().quits, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn copy_and_save_reach_the_host_and_a_saved_file_is_answered_with_a_toast() {
+    let fixture = MockFixture {
+        refuse_sync: true,
+        ..MockFixture::standard(base())
+    };
+    let inbox = first_inbox().id;
+    let mut app = start_with(fixture, SettingsDto::default());
+    // The folders are known once the first list is.
+    app.wait_for(|kind| match kind {
+        PatchKind::ListChanged { list } if list.total > 0 => Some(()),
+        _ => None,
+    })
+    .await;
+    app.bridge.intent(Intent::OpenActivityLog).await.unwrap();
+    // Something to log: the server refuses the sync.
+    app.bridge
+        .intent(Intent::SyncView {
+            view: ViewKey::Folder { id: inbox },
+        })
+        .await
+        .unwrap();
+    app.wait_for(|kind| match kind {
+        PatchKind::Toasts { toasts } if !toasts.is_empty() => Some(()),
+        _ => None,
+    })
+    .await;
+
+    app.bridge.intent(Intent::CopyActivityLog).await.unwrap();
+    app.bridge.intent(Intent::SaveActivityLog).await.unwrap();
+
+    app.wait_for(|kind| match kind {
+        PatchKind::Toasts { toasts } if toasts.iter().any(|t| t.text == "Activity log saved") => {
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+    let recorded = app.recorded.lock().unwrap();
+    assert_eq!(recorded.copied.len(), 1);
+    assert!(recorded.copied[0].contains("imap: SELECT failed"));
+    assert_eq!(recorded.saved_files.len(), 1);
+    assert!(recorded.saved_files[0].0.starts_with("alcedo-activity-"));
+    assert!(recorded.saved_files[0].1.contains("imap: SELECT failed"));
 }

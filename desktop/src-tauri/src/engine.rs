@@ -28,10 +28,12 @@ pub enum MockKind {
     /// The hostile mails, with their tracker addresses moved to `tracker`
     /// when given (a local request counter in the sandbox test).
     Hostile { tracker: Option<String> },
+    /// Demo data whose server refuses every sync, for the error toast check.
+    SyncError,
 }
 
 impl EngineChoice {
-    /// From `ALCEDO_MOCK` (`1`, `large` or `hostile`) and, for `hostile`,
+    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile` or `sync-error`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -42,6 +44,7 @@ impl EngineChoice {
             "hostile" => MockKind::Hostile {
                 tracker: tracker.filter(|t| !t.is_empty()).map(str::to_string),
             },
+            "sync-error" => MockKind::SyncError,
             "1" | "" | "standard" => MockKind::Standard,
             other => {
                 tracing::warn!(
@@ -127,6 +130,10 @@ fn fixture(kind: &MockKind) -> MockFixture {
     let now = Utc::now();
     match kind {
         MockKind::Standard => MockFixture::standard(now),
+        MockKind::SyncError => MockFixture {
+            refuse_sync: true,
+            ..MockFixture::standard(now)
+        },
         MockKind::Large => MockFixture::large(LARGE_FIXTURE_MESSAGES, now),
         MockKind::Hostile { tracker: None } => MockFixture::hostile(now),
         MockKind::Hostile {

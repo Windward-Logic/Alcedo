@@ -218,6 +218,8 @@ fn start_app(
     let state = AppState::new(
         AppConfig {
             mail_origin: mail_origin().to_string(),
+            mock,
+            had_accounts: engine.has_accounts,
         },
         settings,
     );
