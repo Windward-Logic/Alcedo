@@ -88,19 +88,19 @@ msgstr "Verwenden Sie für diese Adresse ein App-Passwort, nicht OAuth"
 
 #: crates/alcedo-app/src/actions.rs:182
 msgid "Next Message"
-msgstr "{'de': 'Nächste Nachricht', 'es': 'Mensaje siguiente', 'fr': 'Message suivant', 'it': 'Messaggio successivo'}"
+msgstr "Nächste Nachricht"
 
 #: crates/alcedo-app/src/actions.rs:190
 msgid "Previous Message"
-msgstr "{'de': 'Vorherige Nachricht', 'es': 'Mensaje anterior', 'fr': 'Message précédent', 'it': 'Messaggio precedente'}"
+msgstr "Vorherige Nachricht"
 
 #: crates/alcedo-app/src/actions.rs:198
 msgid "Extend Selection Down"
-msgstr "{'de': 'Auswahl nach unten erweitern', 'es': 'Ampliar la selección hacia abajo', 'fr': 'Étendre la sélection vers le bas', 'it': 'Estendi la selezione verso il basso'}"
+msgstr "Auswahl nach unten erweitern"
 
 #: crates/alcedo-app/src/actions.rs:206
 msgid "Extend Selection Up"
-msgstr "{'de': 'Auswahl nach oben erweitern', 'es': 'Ampliar la selección hacia arriba', 'fr': 'Étendre la sélection vers le haut', 'it': 'Estendi la selezione verso l’alto'}"
+msgstr "Auswahl nach oben erweitern"
 
 #: crates/alcedo-app/src/actions.rs:214
 #: crates/alcedo-ui/src/commands.rs:96
@@ -118,7 +118,7 @@ msgstr "Suchen"
 
 #: crates/alcedo-app/src/actions.rs:233
 msgid "Clear Selection"
-msgstr "{'de': 'Auswahl aufheben', 'es': 'Borrar la selección', 'fr': 'Effacer la sélection', 'it': 'Annulla la selezione'}"
+msgstr "Auswahl aufheben"
 
 #: crates/alcedo-app/src/actions.rs:256
 #: crates/alcedo-core/src/rules.rs:349
@@ -274,12 +274,12 @@ msgstr "_Neuer Ordner …"
 #: crates/alcedo-app/src/actions.rs:409
 #: crates/alcedo-app/src/folder_menu.rs:66
 msgid "_Rename…"
-msgstr "{'de': '_Umbenennen …', 'es': '_Renombrar…', 'fr': '_Renommer…', 'it': '_Rinomina…'}"
+msgstr "_Umbenennen …"
 
 #: crates/alcedo-app/src/actions.rs:417
 #: crates/alcedo-app/src/folder_menu.rs:67
 msgid "_Delete…"
-msgstr "{'de': '_Löschen …', 'es': '_Eliminar…', 'fr': '_Supprimer…', 'it': '_Elimina…'}"
+msgstr "_Löschen …"
 
 #: crates/alcedo-app/src/actions.rs:425
 #: crates/alcedo-app/src/folder_menu.rs:109
@@ -304,11 +304,11 @@ msgstr "Diesen Ordner _durchsuchen"
 #: crates/alcedo-app/src/actions.rs:457
 #: crates/alcedo-app/src/folder_menu.rs:83
 msgid "_Expand"
-msgstr "{'de': '_Ausklappen', 'es': '_Expandir', 'fr': '_Déplier', 'it': '_Espandi'}"
+msgstr "_Ausklappen"
 
 #: crates/alcedo-app/src/actions.rs:471
 msgid "Empty Folder"
-msgstr "{'de': 'Ordner leeren', 'es': 'Vaciar carpeta', 'fr': 'Vider le dossier', 'it': 'Svuota cartella'}"
+msgstr "Ordner leeren"
 
 #: crates/alcedo-app/src/actions.rs:479
 #: crates/alcedo-app/src/folder_menu.rs:123
@@ -567,7 +567,7 @@ msgstr "Konto ein_blenden"
 
 #: crates/alcedo-app/src/folder_menu.rs:81
 msgid "_Collapse"
-msgstr "{'de': '_Einklappen', 'es': '_Contraer', 'fr': '_Replier', 'it': '_Comprimi'}"
+msgstr "_Einklappen"
 
 #: crates/alcedo-app/src/folder_picker.rs:144
 #: crates/alcedo-ui/src/folder_picker.rs:151
@@ -3610,11 +3610,11 @@ msgstr "Reaktion {emoji} gesendet"
 #. TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
 #: crates/alcedo-ui/src/meeting_invite.rs:166
 msgid "Change"
-msgstr "{'de': 'Ändern', 'fr': 'Modifier', 'es': 'Cambiar', 'it': 'Modifica'}"
+msgstr "Ändern"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:168
 msgid "Send a different response"
-msgstr "{'de': 'Eine andere Antwort senden', 'fr': 'Envoyer une autre réponse', 'es': 'Enviar otra respuesta', 'it': 'Invia una risposta diversa'}"
+msgstr "Eine andere Antwort senden"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:195
 msgid "Add to Calendar"
@@ -3650,19 +3650,19 @@ msgstr "Diese abgesagte Besprechung zu einem Kalender hinzufügen"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:49
 msgid "You accepted · reply sent"
-msgstr "{'de': 'Zugesagt · Antwort gesendet', 'fr': 'Vous avez accepté · réponse envoyée', 'es': 'Ha aceptado · respuesta enviada', 'it': 'Ha accettato · risposta inviata'}"
+msgstr "Zugesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:50
 msgid "You replied tentative · reply sent"
-msgstr "{'de': 'Vorläufig zugesagt · Antwort gesendet', 'fr': 'Vous avez répondu « Peut-être » · réponse envoyée', 'es': 'Ha respondido «Provisional» · respuesta enviada', 'it': 'Ha risposto «Provvisorio» · risposta inviata'}"
+msgstr "Vorläufig zugesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:51
 msgid "You declined · reply sent"
-msgstr "{'de': 'Abgesagt · Antwort gesendet', 'fr': 'Vous avez refusé · réponse envoyée', 'es': 'Ha rechazado · respuesta enviada', 'it': 'Ha rifiutato · risposta inviata'}"
+msgstr "Abgesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:53
 msgid "Reply sent"
-msgstr "{'de': 'Antwort gesendet', 'fr': 'Réponse envoyée', 'es': 'Respuesta enviada', 'it': 'Risposta inviata'}"
+msgstr "Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:73
 msgctxt "strftime pattern: short month, day"
@@ -3694,7 +3694,7 @@ msgstr "Annehmen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:80
 msgid "Reply that you will attend and add the meeting to your calendar"
-msgstr "{'de': 'Zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez et ajouter la réunion à votre agenda', 'es': 'Responder que asistirá y añadir la reunión a su calendario', 'it': 'Rispondere che parteciperà e aggiungere la riunione al Suo calendario'}"
+msgstr "Zusagen und die Besprechung in Ihren Kalender eintragen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:85
 msgid "Tentative"
@@ -3702,7 +3702,7 @@ msgstr "Vorläufig"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:86
 msgid "Reply that you might attend and add the meeting to your calendar"
-msgstr "{'de': 'Vorläufig zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez peut-être et ajouter la réunion à votre agenda', 'es': 'Responder que quizá asista y añadir la reunión a su calendario', 'it': 'Rispondere che forse parteciperà e aggiungere la riunione al Suo calendario'}"
+msgstr "Vorläufig zusagen und die Besprechung in Ihren Kalender eintragen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:91
 msgid "Decline"
@@ -3710,7 +3710,7 @@ msgstr "Ablehnen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:92
 msgid "Reply that you won't attend"
-msgstr "{'de': 'Absagen', 'fr': 'Répondre que vous ne participerez pas', 'es': 'Responder que no asistirá', 'it': 'Rispondere che non parteciperà'}"
+msgstr "Absagen"
 
 #: crates/alcedo-ui/src/menu.rs:286
 msgid "Select _All"

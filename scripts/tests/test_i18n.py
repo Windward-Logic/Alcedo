@@ -21,6 +21,18 @@ def messages(text):
             for entry, _line, comments in i18n.find_messages(text)]
 
 
+class RejectsBrokenTranslations(unittest.TestCase):
+    def test_a_dictionary_of_languages_is_not_a_translation(self):
+        entry = i18n.Entry("Open")
+        entry.msgstr = "{'de': 'Öffnen', 'fr': 'Ouvrir'}"
+        self.assertEqual([kind for kind, _ in i18n.problems([entry], "de")], ["error"])
+
+    def test_braces_in_ordinary_text_are_allowed(self):
+        entry = i18n.Entry("{folder}: empty")
+        entry.msgstr = "{folder}: leer"
+        self.assertEqual(i18n.problems([entry], "de"), [])
+
+
 class FindMessages(unittest.TestCase):
     def test_finds_plain_contextual_and_plural_macros(self):
         found = messages('tr!("Open"); trc!("button", "Save"); ntr!("{n} item", "{n} items", n);')
