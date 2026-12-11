@@ -29,9 +29,15 @@ export function MainMenuButton({ button, onRun }: Props) {
   );
 }
 
-export function MailToolbar({ buttons, onRun }: { buttons: HeaderButtonDto[]; onRun(action: string): void }) {
+interface ToolbarProps {
+  label: string;
+  buttons: HeaderButtonDto[];
+  onRun(action: string): void;
+}
+
+export function MailToolbar({ label, buttons, onRun }: ToolbarProps) {
   return (
-    <div className="mail-toolbar" role="toolbar" aria-label={t('Message actions')}>
+    <div className="mail-toolbar" role="toolbar" aria-label={label}>
       {buttons.map((button) => (
         <button
           key={button.action}

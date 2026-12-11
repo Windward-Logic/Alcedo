@@ -769,21 +769,31 @@ mod tests {
     /// find the same commands only while names agree.
     #[test]
     fn desktop_action_table_agrees_with_the_command_catalog() {
-        let desktop_keys = |id: &str| {
+        use alcedo_app::contract::ActionScope;
+        let desktop_binding = |id: &str| {
             alcedo_app::actions::ACTIONS
                 .iter()
                 .flat_map(|action| action.bindings)
                 .find(|binding| binding.override_id == Some(id))
-                .map(|binding| binding.keys)
         };
 
         for entry in command_catalog() {
+            let binding = desktop_binding(entry.id);
             assert_eq!(
-                desktop_keys(entry.id),
+                binding.map(|binding| binding.keys),
                 entry.default_accel.as_ref().map(std::slice::from_ref),
                 "keys of {}",
                 entry.id
             );
+            let scope = match entry.scope {
+                ShortcutScope::ListFocus => ActionScope::List,
+                ShortcutScope::WindowChord => ActionScope::Window,
+                ShortcutScope::PaletteChord => ActionScope::Palette,
+                ShortcutScope::AppAccel => ActionScope::App,
+            };
+            if let Some(binding) = binding {
+                assert_eq!(binding.scope, scope, "scope of {}", entry.id);
+            }
             if !entry.in_palette {
                 continue;
             }

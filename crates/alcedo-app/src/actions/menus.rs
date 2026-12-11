@@ -2,7 +2,7 @@
 //! header buttons. The layouts are tables; what an item can do comes from its
 //! action. Sections and order are those of GNOME's `menu.rs`.
 
-use alcedo_i18n::trs;
+use alcedo_i18n::{tr, trs};
 
 use super::{ActionContext, ActionSpec, find};
 use crate::contract::{
@@ -205,11 +205,16 @@ fn build(sections: &[Section], context: &ActionContext) -> Vec<MenuSectionDto> {
         .collect()
 }
 
-fn at_pointer(sections: Vec<MenuSectionDto>) -> MenuDto {
+fn menu(anchor: MenuAnchor, sections: Vec<MenuSectionDto>) -> MenuDto {
     MenuDto {
-        anchor: MenuAnchor::Pointer,
+        anchor,
         sections,
+        back_label: tr!("Back"),
     }
+}
+
+fn at_pointer(sections: Vec<MenuSectionDto>) -> MenuDto {
+    menu(MenuAnchor::Pointer, sections)
 }
 
 fn untitled(items: Vec<MenuItemDto>) -> MenuSectionDto {
@@ -221,10 +226,7 @@ fn untitled(items: Vec<MenuItemDto>) -> MenuSectionDto {
 }
 
 pub fn main_menu_dto(context: &ActionContext) -> MenuDto {
-    MenuDto {
-        anchor: MenuAnchor::MainButton,
-        sections: build(MAIN_MENU, context),
-    }
+    menu(MenuAnchor::MainButton, build(MAIN_MENU, context))
 }
 
 pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
@@ -292,6 +294,7 @@ pub fn header_dto(context: &ActionContext) -> HeaderDto {
             .iter()
             .filter_map(|button| header_button(*button, context))
             .collect(),
+        mail_label: tr!("Message actions"),
     }
 }
 

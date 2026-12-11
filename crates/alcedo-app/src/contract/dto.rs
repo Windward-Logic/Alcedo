@@ -573,6 +573,8 @@ pub struct PickerRowDto {
 pub struct MenuDto {
     pub anchor: MenuAnchor,
     pub sections: Vec<MenuSectionDto>,
+    /// The name of the button that leaves a submenu.
+    pub back_label: String,
 }
 
 impl MenuDto {
@@ -705,6 +707,8 @@ pub struct HeaderDto {
     pub main_menu: Vec<HeaderButtonDto>,
     /// Compose, Reply and Forward.
     pub mail: Vec<HeaderButtonDto>,
+    /// The name of the bar those stand in.
+    pub mail_label: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

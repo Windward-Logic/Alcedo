@@ -3,7 +3,6 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from
 import type { MenuDto } from '../bindings/MenuDto';
 import type { MenuItemDto } from '../bindings/MenuItemDto';
 import type { MenuSectionDto } from '../bindings/MenuSectionDto';
-import { t } from '../i18n/t';
 import { MENU_BUTTON_ATTRIBUTE } from './HeaderButtons';
 import { Icon } from './Icon';
 
@@ -101,7 +100,7 @@ export function ContextMenu({ menu, at, onRun, onClose }: Props) {
     >
       <div className="menu" role="menu" tabIndex={-1} ref={ref} onKeyDown={onKeyDown}>
         {opened && (
-          <button type="button" role="menuitem" className="menu-back" aria-label={t('Back')} onClick={() => show(null)}>
+          <button type="button" role="menuitem" className="menu-back" aria-label={menu.back_label} onClick={() => show(null)}>
             <Icon name="chevronLeft" />
             <span>{opened.label}</span>
           </button>

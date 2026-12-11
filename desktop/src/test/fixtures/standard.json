@@ -385,7 +385,8 @@
             "icon": "forward",
             "enabled": false
           }
-        ]
+        ],
+        "mail_label": "Message actions"
       }
     },
     "reader": {
@@ -2106,7 +2107,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": null,
@@ -3795,7 +3797,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -5493,7 +5496,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -7300,7 +7304,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -7535,7 +7540,8 @@
               }
             ]
           }
-        ]
+        ],
+        "back_label": "Back"
       },
       "folder_editor": null,
       "palette": null,
@@ -9170,7 +9176,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -9327,7 +9334,8 @@
               }
             ]
           }
-        ]
+        ],
+        "back_label": "Back"
       },
       "folder_editor": null,
       "palette": null,
@@ -10962,7 +10970,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -12772,7 +12781,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -12943,7 +12953,8 @@
               }
             ]
           }
-        ]
+        ],
+        "back_label": "Back"
       },
       "folder_editor": null,
       "palette": null,
@@ -14578,7 +14589,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -16330,7 +16342,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -17266,7 +17279,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {
@@ -17737,7 +17751,8 @@
               }
             ]
           }
-        ]
+        ],
+        "back_label": "Back"
       },
       "folder_editor": null,
       "palette": null,
@@ -19372,7 +19387,8 @@
               "icon": "forward",
               "enabled": false
             }
-          ]
+          ],
+          "mail_label": "Message actions"
         }
       },
       "reader": {

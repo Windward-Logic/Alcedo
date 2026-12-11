@@ -103,6 +103,17 @@ msgstr "Messaggio"
 msgid "View"
 msgstr "Visualizza"
 
+#: crates/alcedo-app/src/actions/menus.rs:212
+#: crates/alcedo-ui/src/account_settings.rs:757
+#: crates/alcedo-ui/src/account_settings.rs:757
+#: crates/alcedo-ui/src/contacts.rs:178
+msgid "Back"
+msgstr "Indietro"
+
+#: crates/alcedo-app/src/actions/menus.rs:297
+msgid "Message actions"
+msgstr "Azioni sul messaggio"
+
 #: crates/alcedo-app/src/actions/mod.rs:152
 #: crates/alcedo-app/src/actions/table.rs:383
 #: crates/alcedo-ui/src/activity_log.rs:396
@@ -143,7 +154,7 @@ msgstr "Scrivi"
 msgid "Search"
 msgstr "Cerca"
 
-#: crates/alcedo-app/src/actions/palette.rs:158
+#: crates/alcedo-app/src/actions/palette.rs:169
 #: crates/alcedo-ui/src/command_palette.rs:150
 msgid "Compose to {recipient}"
 msgstr "Scrivi a {recipient}"
@@ -2460,12 +2471,6 @@ msgstr "Firma e cifra la posta con OpenPGP."
 #: crates/alcedo-ui/src/account_settings.rs:731
 msgid "Remove Account"
 msgstr "Rimuovi account"
-
-#: crates/alcedo-ui/src/account_settings.rs:757
-#: crates/alcedo-ui/src/account_settings.rs:757
-#: crates/alcedo-ui/src/contacts.rs:178
-msgid "Back"
-msgstr "Indietro"
 
 #: crates/alcedo-ui/src/activity_log.rs:356
 #: crates/alcedo-ui/src/pgp_banner.rs:183

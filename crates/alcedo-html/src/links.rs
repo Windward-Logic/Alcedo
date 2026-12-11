@@ -170,6 +170,35 @@ mod tests {
     }
 
     #[test]
+    fn letters_of_several_bytes_beside_tags_are_kept_whole() {
+        assert_eq!(
+            links(r#"<p>é<a href="https://a.example/é"><b>ü</b>日本</a>é</p>"#),
+            one("https://a.example/é", "ü日本")
+        );
+    }
+
+    #[test]
+    fn a_document_cut_off_in_a_link_or_a_tag_still_reads() {
+        let found = |html| {
+            document_links(html)
+                .into_iter()
+                .map(|link| link.text)
+                .collect::<Vec<_>>()
+        };
+
+        assert_eq!(
+            found(r#"<a href="https://a.example/">never closed é"#),
+            ["never closed é"]
+        );
+        assert_eq!(
+            found(r#"<a href="https://a.example/">cut <img alt="é"#),
+            ["cut "]
+        );
+        assert_eq!(found("<a href=\"é"), Vec::<String>::new());
+        assert_eq!(found("<"), Vec::<String>::new());
+    }
+
+    #[test]
     fn anchors_without_an_address_are_not_links() {
         assert_eq!(links(r#"<a name="top">top</a> text"#), Vec::new());
     }

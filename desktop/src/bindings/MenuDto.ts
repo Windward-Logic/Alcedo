@@ -5,4 +5,8 @@ import type { MenuSectionDto } from "./MenuSectionDto";
 /**
  * A menu: sections of items.
  */
-export type MenuDto = { anchor: MenuAnchor, sections: Array<MenuSectionDto>, };
+export type MenuDto = { anchor: MenuAnchor, sections: Array<MenuSectionDto>, 
+/**
+ * The name of the button that leaves a submenu.
+ */
+back_label: string, };

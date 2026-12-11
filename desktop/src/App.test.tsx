@@ -54,6 +54,7 @@ const sections = (groups: MenuItemDto[][]): MenuSectionDto[] =>
 const menuOf = (groups: MenuItemDto[][], anchor: MenuDto['anchor'] = 'pointer'): MenuDto => ({
   anchor,
   sections: sections(groups),
+  back_label: 'Back',
 });
 
 const palette: PaletteDto = {

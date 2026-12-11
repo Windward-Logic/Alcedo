@@ -12,4 +12,8 @@ main_menu: Array<HeaderButtonDto>,
 /**
  * Compose, Reply and Forward.
  */
-mail: Array<HeaderButtonDto>, };
+mail: Array<HeaderButtonDto>, 
+/**
+ * The name of the bar those stand in.
+ */
+mail_label: string, };

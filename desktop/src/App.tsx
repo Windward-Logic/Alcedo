@@ -121,7 +121,11 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             <Reader
               reader={screen.reader}
               placeholder={screen.list.selection.placeholder}
-              toolbar={<MailToolbar buttons={screen.list.header.mail} onRun={runAction} />}
+              toolbar={<MailToolbar
+                  label={screen.list.header.mail_label}
+                  buttons={screen.list.header.mail}
+                  onRun={runAction}
+                />}
               onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
               onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
             />

@@ -47,6 +47,17 @@ struct Command {
     row: PaletteRowDto,
 }
 
+/// GNOME's `command_haystack`, to the space: the ranking counts the letters
+/// skipped.
+fn haystack(label: &str, aliases: &[&str], id: &str) -> String {
+    let words: Vec<&str> = [label]
+        .into_iter()
+        .chain(aliases.iter().copied())
+        .chain([id])
+        .collect();
+    words.join(" ")
+}
+
 fn commands(context: &ActionContext) -> impl Iterator<Item = Command> {
     let actions = ACTIONS.iter().filter_map(|action| {
         let entry = action.palette.as_ref()?;
@@ -57,7 +68,7 @@ fn commands(context: &ActionContext) -> impl Iterator<Item = Command> {
             .and_then(|binding| context.overrides.keys(binding).into_iter().next());
         Some(Command {
             category: entry.category,
-            haystack: format!("{label} {} {}", entry.aliases.join(" "), action.id),
+            haystack: haystack(label, entry.aliases, action.id),
             row: PaletteRowDto {
                 action: action.id.to_string(),
                 label: label.to_string(),
@@ -70,7 +81,7 @@ fn commands(context: &ActionContext) -> impl Iterator<Item = Command> {
     });
     let operators = SEARCH_OPERATORS.iter().map(|(id, token)| Command {
         category: Category::Search,
-        haystack: format!("{token} {id}"),
+        haystack: haystack(token, &[], id),
         row: PaletteRowDto {
             action: id.to_string(),
             label: token.to_string(),

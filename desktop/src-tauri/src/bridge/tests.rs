@@ -727,3 +727,17 @@ fn committed_screen_fixture_matches_the_contract() {
     let reader = toast.snapshot.reader.expect("the next message is open");
     assert!(fixture.documents.contains_key(&reader.doc_url.unwrap()));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quit_asks_the_host_to_close_the_app() {
+    let app = start_with(MockFixture::standard(base()), SettingsDto::default());
+
+    app.bridge
+        .intent(Intent::RunAction {
+            id: "app.quit".into(),
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(app.recorded.lock().unwrap().quits, 1);
+}
