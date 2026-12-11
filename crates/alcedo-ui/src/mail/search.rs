@@ -1,7 +1,7 @@
 //! Search entry, scope chips and mock search matching.
 
-use super::folder_ops::mock_folder_name_matches;
 use super::*;
+use alcedo_app::search_match::matches_search;
 use alcedo_i18n::tr;
 
 impl MailModel {
@@ -311,130 +311,13 @@ impl MailModel {
         parsed: &SearchQuery,
         folder_ids: Option<&[FolderId]>,
     ) -> bool {
-        if let Some(ids) = folder_ids {
-            if ids.is_empty() || !ids.contains(&env.folder_id) {
-                return false;
-            }
-        } else if parsed.folder.is_none() {
-            let hidden = self
-                .folders
-                .values()
-                .flatten()
-                .find(|folder| folder.id == env.folder_id)
-                .is_some_and(|folder| hide_special_in_unscoped_search(&folder.special));
-            if hidden {
-                return false;
-            }
-        }
-        if let Some(folder_token) = &parsed.folder {
-            let folder = self
-                .folders
-                .values()
-                .flatten()
-                .find(|folder| folder.id == env.folder_id);
-            let Some(folder) = folder else {
-                return false;
-            };
-            match folder_token {
-                FolderToken::All => {}
-                FolderToken::Name(name) => {
-                    if !mock_folder_name_matches(folder, name) {
-                        return false;
-                    }
-                }
-            }
-        }
-        if parsed.has_attachment && !env.has_attachments {
-            return false;
-        }
-        match parsed.unread {
-            Some(true) if env.seen => return false,
-            Some(false) if !env.seen => return false,
-            _ => {}
-        }
-        match parsed.starred {
-            Some(true) if !env.flagged => return false,
-            Some(false) if env.flagged => return false,
-            _ => {}
-        }
-        if let Some(after) = &parsed.after {
-            let cutoff = chrono::NaiveDate::parse_from_str(after, "%Y-%m-%d")
-                .ok()
-                .and_then(|date| date.and_hms_opt(0, 0, 0))
-                .map(|dt| {
-                    chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(dt, chrono::Utc)
-                });
-            if cutoff.is_some_and(|cutoff| env.date < cutoff) {
-                return false;
-            }
-        }
-        if let Some(before) = &parsed.before {
-            let cutoff = chrono::NaiveDate::parse_from_str(before, "%Y-%m-%d")
-                .ok()
-                .and_then(|date| date.and_hms_opt(0, 0, 0))
-                .map(|dt| {
-                    chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(dt, chrono::Utc)
-                });
-            if cutoff.is_some_and(|cutoff| env.date >= cutoff) {
-                return false;
-            }
-        }
-        for term in &parsed.from {
-            if !address_json_contains(env, term, true) {
-                return false;
-            }
-        }
-        for term in &parsed.to {
-            if !address_json_contains(env, term, false) {
-                return false;
-            }
-        }
-        for term in &parsed.subject {
-            if !env
-                .display_subject()
-                .to_ascii_lowercase()
-                .contains(&term.to_ascii_lowercase())
-            {
-                return false;
-            }
-        }
-        for term in &parsed.free {
-            if !mock_free_text_matches(env, term) {
-                return false;
-            }
-        }
-        for term in &parsed.exclude {
-            if mock_free_text_matches(env, term) {
-                return false;
-            }
-        }
-        true
+        let folder = self
+            .folders
+            .values()
+            .flatten()
+            .find(|folder| folder.id == env.folder_id);
+        matches_search(env, folder, parsed, folder_ids)
     }
-}
-
-pub(super) fn mock_free_text_matches(env: &Envelope, term: &str) -> bool {
-    let needle = term.to_ascii_lowercase();
-    env.display_subject().to_ascii_lowercase().contains(&needle)
-        || env.snippet.to_ascii_lowercase().contains(&needle)
-        || env.from.iter().any(|addr| {
-            addr.email.to_ascii_lowercase().contains(&needle)
-                || addr
-                    .name
-                    .as_ref()
-                    .is_some_and(|name| name.to_ascii_lowercase().contains(&needle))
-        })
-}
-
-pub(super) fn address_json_contains(env: &Envelope, term: &str, from: bool) -> bool {
-    let needle = term.to_ascii_lowercase();
-    let addrs = if from { &env.from } else { &env.to };
-    addrs.iter().any(|addr| {
-        addr.email.to_ascii_lowercase().contains(&needle)
-            || addr
-                .name
-                .as_ref()
-                .is_some_and(|name| name.to_ascii_lowercase().contains(&needle))
-    })
 }
 
 #[cfg(test)]

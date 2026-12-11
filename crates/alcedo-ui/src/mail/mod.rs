@@ -18,11 +18,11 @@ use alcedo_core::{
     UiCommand, apply_is_token, collect_outgoing_into, descendant_imap_names,
     effective_mailbox_delimiter, encrypted_reaction_block, ensure_scope_in_query,
     expand_snippet_placeholders, folder_is_mutable, group_envelopes, group_reactions,
-    hide_special_in_unscoped_search, is_keyring_auth_message, is_single_reaction_emoji,
-    join_mailbox_path, looks_like_network_failure, mime_from_for_draft, nested_imap_names,
-    normalize_sender_email, parse_address_token, parse_search_query, query_has_folder_operator,
-    reaction_block_reason, reaction_bodies, reaction_from_display_name, reaction_reader_body,
-    rename_imap_map, should_load_remote_images, should_toast_sync_failure,
+    is_keyring_auth_message, is_single_reaction_emoji, join_mailbox_path,
+    looks_like_network_failure, mime_from_for_draft, nested_imap_names, normalize_sender_email,
+    parse_address_token, parse_search_query, query_has_folder_operator, reaction_block_reason,
+    reaction_bodies, reaction_from_display_name, reaction_reader_body, rename_imap_map,
+    should_load_remote_images, should_toast_sync_failure,
 };
 use alcedo_html::{
     apply_signature, cid_map_key, looks_like_generated_plaintext_html, looks_like_html,
