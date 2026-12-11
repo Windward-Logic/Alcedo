@@ -1,10 +1,11 @@
 //! Mock mail data (P4).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, AccountId, Address, AuthMethod, Envelope, Folder, FolderId, MessageId, OAuthProvider,
-    SpecialUse, ThreadId,
+    Account, AccountId, Address, AuthMethod, Contact, ContactGroup, ContactId, ContactStatus,
+    Envelope, Folder, FolderId, GroupId, MessageId, OAuthProvider, SpecialUse, ThreadId,
+    UNAPPROVED_GROUP_ID,
 };
 use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;
@@ -119,6 +120,81 @@ impl MockData {
 
 /// Subject of the demo mail that [`MockData::add_conversation_replies`]
 /// answers.
+/// The demo address book: two approved contacts and one still suggested.
+pub fn mock_contacts(now: DateTime<Utc>) -> (Vec<Contact>, Vec<ContactGroup>) {
+    let family = GroupId(3);
+    let contact = |id, email: &str, name: &str, status| Contact {
+        id: ContactId(id),
+        email: email.to_string(),
+        display_name: name.to_string(),
+        nickname: String::new(),
+        organization: String::new(),
+        notes: String::new(),
+        status,
+        group_ids: vec![match status {
+            ContactStatus::Approved => family,
+            _ => UNAPPROVED_GROUP_ID,
+        }],
+        created_at: now,
+        updated_at: now,
+        last_used_at: None,
+    };
+    let contacts = vec![
+        contact(2, "alice@example.com", "Alice", ContactStatus::Approved),
+        contact(4, "bob@example.com", "Bob", ContactStatus::Suggested),
+        contact(5, "carol@example.com", "Carol", ContactStatus::Approved),
+    ];
+    let group = |id, name: &str, is_system, member_ids: &[u32]| ContactGroup {
+        id,
+        name: name.to_string(),
+        is_system,
+        member_ids: member_ids.iter().map(|&id| ContactId(id.into())).collect(),
+        created_at: now,
+    };
+    let groups = vec![
+        group(UNAPPROVED_GROUP_ID, "Unapproved", true, &[4]),
+        group(family, "Family", false, &[2, 5]),
+    ];
+    (contacts, groups)
+}
+
+/// The people the demo accounts wrote to, newest first, as the store derives
+/// them from sent mail.
+pub fn mock_sent_recipients<'a>(
+    envelopes: &[Envelope],
+    folders: impl IntoIterator<Item = &'a Folder>,
+    accounts: &[Account],
+) -> Vec<Address> {
+    let sent_folders: HashSet<FolderId> = folders
+        .into_iter()
+        .filter(|folder| folder.special == SpecialUse::Sent)
+        .map(|folder| folder.id)
+        .collect();
+    let own: HashMap<AccountId, &str> = accounts
+        .iter()
+        .map(|account| (account.id, account.email.as_str()))
+        .collect();
+    let mut sent: Vec<&Envelope> = envelopes
+        .iter()
+        .filter(|envelope| sent_folders.contains(&envelope.folder_id))
+        .collect();
+    sent.sort_by(|a, b| b.date.cmp(&a.date));
+    let mut seen = HashSet::new();
+    let mut recipients = Vec::new();
+    for envelope in sent {
+        let own = own.get(&envelope.account_id).copied().unwrap_or("");
+        for address in envelope.to.iter().chain(envelope.cc.iter()) {
+            if !address.email.is_empty()
+                && !address.email.eq_ignore_ascii_case(own)
+                && seen.insert(address.email.to_ascii_lowercase())
+            {
+                recipients.push(address.clone());
+            }
+        }
+    }
+    recipients
+}
+
 pub(crate) const CONVERSATION_SUBJECT: &str = "Team lunch on Friday?";
 
 fn inbox_folder_id(account_index: usize) -> FolderId {

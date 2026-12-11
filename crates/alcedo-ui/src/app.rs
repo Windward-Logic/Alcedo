@@ -38,7 +38,6 @@ use crate::rail::{
     RailSpace, apply_rail_layout, set_badge_count, space_rail_button, update_space_selection,
     watch_folder_reveal, wrap_with_badge,
 };
-use crate::recipient_picker::mock_sent_recipients;
 use crate::recipient_row::ContactBook;
 use crate::settings::{
     ListDensity, apply_list_density, clamp_rail_width, close_to_tray, message_list_mode,
@@ -346,7 +345,11 @@ impl Component for AppModel {
             }
         }));
         let sent_recipients = Rc::new(RefCell::new(if init.mock {
-            mock_sent_recipients(&envelopes, &folders, &accounts)
+            alcedo_app::mock::mock_sent_recipients(
+                &envelopes,
+                folders.values().flatten(),
+                &accounts,
+            )
         } else {
             Vec::new()
         }));

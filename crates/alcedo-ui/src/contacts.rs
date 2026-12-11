@@ -1205,66 +1205,8 @@ fn push_group_editor(
 }
 
 pub fn mock_contact_book() -> ContactBook {
-    use chrono::Utc;
-    let now = Utc::now();
-    let alice = Contact {
-        id: ContactId(2),
-        email: "alice@example.com".to_string(),
-        display_name: "Alice".to_string(),
-        nickname: String::new(),
-        organization: String::new(),
-        notes: String::new(),
-        status: ContactStatus::Approved,
-        group_ids: vec![GroupId(3)],
-        created_at: now,
-        updated_at: now,
-        last_used_at: None,
-    };
-    let bob = Contact {
-        id: ContactId(4),
-        email: "bob@example.com".to_string(),
-        display_name: "Bob".to_string(),
-        nickname: String::new(),
-        organization: String::new(),
-        notes: String::new(),
-        status: ContactStatus::Suggested,
-        group_ids: vec![UNAPPROVED_GROUP_ID],
-        created_at: now,
-        updated_at: now,
-        last_used_at: None,
-    };
-    let carol = Contact {
-        id: ContactId(5),
-        email: "carol@example.com".to_string(),
-        display_name: "Carol".to_string(),
-        nickname: String::new(),
-        organization: String::new(),
-        notes: String::new(),
-        status: ContactStatus::Approved,
-        group_ids: vec![GroupId(3)],
-        created_at: now,
-        updated_at: now,
-        last_used_at: None,
-    };
-    ContactBook {
-        contacts: vec![alice, bob, carol],
-        groups: vec![
-            ContactGroup {
-                id: UNAPPROVED_GROUP_ID,
-                name: "Unapproved".to_string(),
-                is_system: true,
-                member_ids: vec![ContactId(4)],
-                created_at: now,
-            },
-            ContactGroup {
-                id: GroupId(3),
-                name: "Family".to_string(),
-                is_system: false,
-                member_ids: vec![ContactId(2), ContactId(5)],
-                created_at: now,
-            },
-        ],
-    }
+    let (contacts, groups) = alcedo_app::mock::mock_contacts(chrono::Utc::now());
+    ContactBook { contacts, groups }
 }
 
 /// Initialization for the contacts Relm4 child component.

@@ -51,7 +51,8 @@ fn startup_announces_every_account_before_any_folder() {
         .take_while(|e| matches!(e, SyncEvent::AccountAdded(_)))
         .count();
     assert_eq!(accounts, 3);
-    let (folders, counts) = events[accounts..].split_at(3);
+    let (folders, rest) = events[accounts..].split_at(3);
+    let (counts, address_book) = rest.split_at(3);
     assert!(
         folders
             .iter()
@@ -62,7 +63,14 @@ fn startup_announces_every_account_before_any_folder() {
             .iter()
             .all(|e| matches!(e, SyncEvent::UnreadCounts { .. }))
     );
-    assert_eq!(counts.len(), 3);
+    // As the real engine does at start-up.
+    assert!(matches!(
+        address_book,
+        [
+            SyncEvent::ContactsChanged { contacts, .. },
+            SyncEvent::SentRecipientsChanged { addresses },
+        ] if !contacts.is_empty() && !addresses.is_empty()
+    ));
 }
 
 #[test]

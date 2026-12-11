@@ -103,7 +103,7 @@ msgid "Extend Selection Up"
 msgstr "{'de': 'Auswahl nach oben erweitern', 'es': 'Ampliar la selección hacia arriba', 'fr': 'Étendre la sélection vers le haut', 'it': 'Estendi la selezione verso l’alto'}"
 
 #: crates/alcedo-app/src/actions.rs:214
-#: crates/alcedo-ui/src/commands.rs:118
+#: crates/alcedo-ui/src/commands.rs:96
 #: crates/alcedo-ui/src/contacts.rs:278
 #: crates/alcedo-ui/src/contacts.rs:279
 #: crates/alcedo-ui/src/message_list/pane.rs:154
@@ -112,7 +112,7 @@ msgid "Select All"
 msgstr "Alle auswählen"
 
 #: crates/alcedo-app/src/actions.rs:223
-#: crates/alcedo-ui/src/commands.rs:35
+#: crates/alcedo-ui/src/commands.rs:36
 msgid "Search"
 msgstr "Suchen"
 
@@ -123,7 +123,7 @@ msgstr "{'de': 'Auswahl aufheben', 'es': 'Borrar la selección', 'fr': 'Effacer 
 #: crates/alcedo-app/src/actions.rs:256
 #: crates/alcedo-core/src/rules.rs:349
 #: crates/alcedo-core/src/rules.rs:384
-#: crates/alcedo-ui/src/commands.rs:226
+#: crates/alcedo-ui/src/commands.rs:204
 #: crates/alcedo-ui/src/message_list/pane.rs:133
 #: crates/alcedo-ui/src/message_list/pane.rs:227
 #: crates/alcedo-ui/src/reader.rs:561
@@ -134,14 +134,14 @@ msgid "Star"
 msgstr "Markieren"
 
 #: crates/alcedo-app/src/actions.rs:269
-#: crates/alcedo-ui/src/commands.rs:202
+#: crates/alcedo-ui/src/commands.rs:180
 #: crates/alcedo-ui/src/message_list/pane.rs:131
 #: crates/alcedo-ui/src/message_list/pane.rs:217
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
 #: crates/alcedo-app/src/actions.rs:277
-#: crates/alcedo-ui/src/commands.rs:214
+#: crates/alcedo-ui/src/commands.rs:192
 #: crates/alcedo-ui/src/message_list/pane.rs:216
 msgid "Mark as Unread"
 msgstr "Als ungelesen markieren"
@@ -151,7 +151,7 @@ msgstr "Als ungelesen markieren"
 #: crates/alcedo-app/src/folder_text.rs:90
 #: crates/alcedo-app/src/notifications.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:2247
-#: crates/alcedo-ui/src/commands.rs:322
+#: crates/alcedo-ui/src/commands.rs:300
 #: crates/alcedo-ui/src/compose_snippets.rs:73
 #: crates/alcedo-ui/src/contacts.rs:273
 #: crates/alcedo-ui/src/contacts.rs:744
@@ -168,14 +168,14 @@ msgid "Delete"
 msgstr "Löschen"
 
 #: crates/alcedo-app/src/actions.rs:294
-#: crates/alcedo-ui/src/commands.rs:334
+#: crates/alcedo-ui/src/commands.rs:312
 msgid "Delete Permanently…"
 msgstr "Endgültig löschen …"
 
 #: crates/alcedo-app/src/actions.rs:302
 #: crates/alcedo-app/src/state/moving.rs:34
 #: crates/alcedo-core/src/folder_ops.rs:20
-#: crates/alcedo-ui/src/commands.rs:310
+#: crates/alcedo-ui/src/commands.rs:288
 #: crates/alcedo-ui/src/mail/list_actions.rs:160
 #: crates/alcedo-ui/src/message_list/pane.rs:152
 #: crates/alcedo-ui/src/reader.rs:547
@@ -186,29 +186,29 @@ msgid "Archive"
 msgstr "Archiv"
 
 #: crates/alcedo-app/src/actions.rs:310
-#: crates/alcedo-ui/src/commands.rs:250
+#: crates/alcedo-ui/src/commands.rs:228
 msgid "Mark as Spam"
 msgstr "Als Spam markieren"
 
 #: crates/alcedo-app/src/actions.rs:318
-#: crates/alcedo-ui/src/commands.rs:262
+#: crates/alcedo-ui/src/commands.rs:240
 msgid "Mark as Not Spam"
 msgstr "Als kein Spam markieren"
 
 #: crates/alcedo-app/src/actions.rs:326
-#: crates/alcedo-ui/src/commands.rs:274
+#: crates/alcedo-ui/src/commands.rs:252
 msgid "Move to Folder…"
 msgstr "In Ordner verschieben …"
 
 #: crates/alcedo-app/src/actions.rs:334
-#: crates/alcedo-ui/src/commands.rs:286
+#: crates/alcedo-ui/src/commands.rs:264
 msgid "Copy to Folder…"
 msgstr "In Ordner kopieren …"
 
 #: crates/alcedo-app/src/actions.rs:343
 #: crates/alcedo-core/src/rules.rs:350
 #: crates/alcedo-core/src/rules.rs:385
-#: crates/alcedo-ui/src/commands.rs:238
+#: crates/alcedo-ui/src/commands.rs:216
 #: crates/alcedo-ui/src/message_list/pane.rs:226
 #: crates/alcedo-ui/src/reader.rs:1041
 #: crates/alcedo-ui/src/rule_editor.rs:96
@@ -216,8 +216,8 @@ msgid "Unstar"
 msgstr "Markierung entfernen"
 
 #: crates/alcedo-app/src/actions.rs:358
-#: crates/alcedo-ui/src/commands.rs:130
-#: crates/alcedo-ui/src/commands.rs:142
+#: crates/alcedo-ui/src/commands.rs:108
+#: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:104
 #: crates/alcedo-ui/src/mail/send.rs:333
 #: crates/alcedo-ui/src/reader.rs:426
@@ -230,15 +230,15 @@ msgid "Reply"
 msgstr "Antworten"
 
 #: crates/alcedo-app/src/actions.rs:366
-#: crates/alcedo-ui/src/commands.rs:154
-#: crates/alcedo-ui/src/commands.rs:166
+#: crates/alcedo-ui/src/commands.rs:132
+#: crates/alcedo-ui/src/commands.rs:144
 #: crates/alcedo-ui/src/reader.rs:393
 msgid "Reply All"
 msgstr "Allen antworten"
 
 #: crates/alcedo-app/src/actions.rs:374
-#: crates/alcedo-ui/src/commands.rs:178
-#: crates/alcedo-ui/src/commands.rs:190
+#: crates/alcedo-ui/src/commands.rs:156
+#: crates/alcedo-ui/src/commands.rs:168
 #: crates/alcedo-ui/src/mail/reply.rs:128
 #: crates/alcedo-ui/src/reader.rs:453
 #: crates/alcedo-ui/src/reader.rs:463
@@ -250,7 +250,7 @@ msgid "Forward"
 msgstr "Weiterleiten"
 
 #: crates/alcedo-app/src/actions.rs:382
-#: crates/alcedo-ui/src/commands.rs:298
+#: crates/alcedo-ui/src/commands.rs:276
 msgid "Create Rule…"
 msgstr "Regel erstellen …"
 
@@ -672,12 +672,12 @@ msgid "Attachments"
 msgstr "Anhänge"
 
 #: crates/alcedo-app/src/message_list/columns.rs:127
+#: crates/alcedo-app/src/search_suggestions.rs:314
+#: crates/alcedo-app/src/search_suggestions.rs:411
 #: crates/alcedo-ui/src/message_list/cells.rs:364
 #: crates/alcedo-ui/src/message_list/cells.rs:1098
 #: crates/alcedo-ui/src/message_list/column_picker.rs:15
 #: crates/alcedo-ui/src/message_list/columns.rs:570
-#: crates/alcedo-ui/src/search_autocomplete.rs:487
-#: crates/alcedo-ui/src/search_autocomplete.rs:590
 #: crates/alcedo-ui/src/search_bar.rs:54
 msgid "Starred"
 msgstr "Markiert"
@@ -700,12 +700,12 @@ msgid "Deleted"
 msgstr "Gelöscht"
 
 #: crates/alcedo-app/src/message_list/columns.rs:43
+#: crates/alcedo-app/src/search_suggestions.rs:312
+#: crates/alcedo-app/src/search_suggestions.rs:409
 #: crates/alcedo-core/src/row_summary.rs:23
 #: crates/alcedo-ui/src/message_list/cells.rs:645
 #: crates/alcedo-ui/src/message_list/column_picker.rs:8
 #: crates/alcedo-ui/src/message_list/columns.rs:568
-#: crates/alcedo-ui/src/search_autocomplete.rs:485
-#: crates/alcedo-ui/src/search_autocomplete.rs:588
 #: crates/alcedo-ui/src/search_bar.rs:53
 msgid "Unread"
 msgstr "Ungelesen"
@@ -721,11 +721,11 @@ msgid "From"
 msgstr "Von"
 
 #: crates/alcedo-app/src/message_list/columns.rs:67
-#: crates/alcedo-app/src/state/search.rs:74
+#: crates/alcedo-app/src/search_suggestions.rs:403
+#: crates/alcedo-app/src/state/search.rs:82
 #: crates/alcedo-ui/src/message_list/cells.rs:740
 #: crates/alcedo-ui/src/message_list/column_picker.rs:10
 #: crates/alcedo-ui/src/rule_editor.rs:673
-#: crates/alcedo-ui/src/search_autocomplete.rs:582
 msgid "Folder"
 msgstr "Ordner"
 
@@ -767,6 +767,110 @@ msgstr "Kopieren"
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
+#: crates/alcedo-app/src/search_suggestions.rs:313
+#: crates/alcedo-app/src/search_suggestions.rs:410
+msgid "Read"
+msgstr "Gelesen"
+
+#: crates/alcedo-app/src/search_suggestions.rs:315
+#: crates/alcedo-app/src/search_suggestions.rs:412
+#: crates/alcedo-ui/src/message_list/cells.rs:366
+msgid "Not starred"
+msgstr "Nicht markiert"
+
+#: crates/alcedo-app/src/search_suggestions.rs:318
+#: crates/alcedo-app/src/search_suggestions.rs:413
+msgid "Has a file attached"
+msgstr "Hat eine angehängte Datei"
+
+#: crates/alcedo-app/src/search_suggestions.rs:321
+#: crates/alcedo-app/src/search_suggestions.rs:322
+#: crates/alcedo-app/src/search_suggestions.rs:404
+msgid "All folders"
+msgstr "Alle Ordner"
+
+#: crates/alcedo-app/src/search_suggestions.rs:342
+msgid "1 MB"
+msgstr "1 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:343
+msgid "5 MB"
+msgstr "5 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:344
+msgid "10 MB"
+msgstr "10 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:345
+msgid "25 MB"
+msgstr "25 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:346
+msgid "50 MB"
+msgstr "50 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:347
+msgid "100 MB"
+msgstr "100 MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:359
+#: crates/alcedo-ui/src/compose_attachments.rs:35
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:360
+#: crates/alcedo-core/src/attachment.rs:219
+#: crates/alcedo-core/src/attachment.rs:221
+#: crates/alcedo-ui/src/compose_attachments.rs:30
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:361
+msgid "{size} GB"
+msgstr "{size} GB"
+
+#: crates/alcedo-app/src/search_suggestions.rs:373
+msgid "Smaller than {size}"
+msgstr "Kleiner als {size}"
+
+#: crates/alcedo-app/src/search_suggestions.rs:375
+msgid "Larger than {size}"
+msgstr "Größer als {size}"
+
+#: crates/alcedo-app/src/search_suggestions.rs:393
+msgid "Today"
+msgstr "Heute"
+
+#: crates/alcedo-app/src/search_suggestions.rs:400
+msgid "Sender"
+msgstr "Absender"
+
+#: crates/alcedo-app/src/search_suggestions.rs:401
+#: crates/alcedo-core/src/rules.rs:325
+#: crates/alcedo-ui/src/rule_editor.rs:72
+msgid "Recipient"
+msgstr "Empfänger"
+
+#: crates/alcedo-app/src/search_suggestions.rs:402
+msgid "Subject text"
+msgstr "Betrefftext"
+
+#: crates/alcedo-app/src/search_suggestions.rs:405
+msgid "After date"
+msgstr "Nach Datum"
+
+#: crates/alcedo-app/src/search_suggestions.rs:406
+msgid "Before date"
+msgstr "Vor Datum"
+
+#: crates/alcedo-app/src/search_suggestions.rs:407
+msgid "Larger than a size"
+msgstr "Größer als eine Größe"
+
+#: crates/alcedo-app/src/search_suggestions.rs:408
+msgid "Smaller than a size"
+msgstr "Kleiner als eine Größe"
+
 #: crates/alcedo-app/src/size_label.rs:26
 #: crates/alcedo-ui/src/message_list/cells.rs:442
 msgid "{n} byte"
@@ -804,7 +908,7 @@ msgstr[1] "{n} Bytes"
 #: crates/alcedo-ui/src/mail/folder_ops.rs:809
 #: crates/alcedo-ui/src/mail/reader.rs:638
 #: crates/alcedo-ui/src/reader.rs:2280
-#: crates/alcedo-ui/src/recipient_picker.rs:241
+#: crates/alcedo-ui/src/recipient_picker.rs:194
 #: crates/alcedo-ui/src/rule_editor.rs:205
 #: crates/alcedo-ui/src/rules.rs:262
 #: crates/alcedo-ui/src/rules.rs:552
@@ -907,10 +1011,10 @@ msgstr "Keine Ordner"
 msgid "Try a different folder name."
 msgstr "Versuchen Sie einen anderen Ordnernamen."
 
-#: crates/alcedo-app/src/state/search.rs:75
-#: crates/alcedo-app/src/state/search.rs:82
-#: crates/alcedo-app/src/state/search.rs:85
-#: crates/alcedo-app/src/state/search.rs:87
+#: crates/alcedo-app/src/state/search.rs:83
+#: crates/alcedo-app/src/state/search.rs:90
+#: crates/alcedo-app/src/state/search.rs:93
+#: crates/alcedo-app/src/state/search.rs:95
 #: crates/alcedo-ui/src/mail/search.rs:291
 #: crates/alcedo-ui/src/mail/search.rs:301
 #: crates/alcedo-ui/src/mail/search.rs:303
@@ -1036,13 +1140,6 @@ msgstr "Suche · {scope}"
 msgid "Everything"
 msgstr "Alles"
 
-#: crates/alcedo-core/src/attachment.rs:219
-#: crates/alcedo-core/src/attachment.rs:221
-#: crates/alcedo-ui/src/compose_attachments.rs:30
-#: crates/alcedo-ui/src/search_autocomplete.rs:536
-msgid "{size} MB"
-msgstr "{size} MB"
-
 #: crates/alcedo-core/src/attachment.rs:236
 msgid "Attachments total about {total}, over this server's {limit} limit"
 msgstr "Die Anhänge umfassen etwa {total} und überschreiten das Limit dieses Servers von {limit}"
@@ -1145,7 +1242,7 @@ msgid "Inbox"
 msgstr "Posteingang"
 
 #: crates/alcedo-core/src/folder_ops.rs:16
-#: crates/alcedo-ui/src/recipient_picker.rs:269
+#: crates/alcedo-ui/src/recipient_picker.rs:222
 msgid "Sent"
 msgstr "Gesendet"
 
@@ -1171,7 +1268,7 @@ msgstr "Postausgang"
 #: crates/alcedo-core/src/folder_ops.rs:24
 #: crates/alcedo-ui/src/contacts.rs:200
 #: crates/alcedo-ui/src/contacts.rs:838
-#: crates/alcedo-ui/src/recipient_picker.rs:257
+#: crates/alcedo-ui/src/recipient_picker.rs:210
 msgid "All"
 msgstr "Alle Nachrichten"
 
@@ -1358,12 +1455,6 @@ msgstr "An"
 #: crates/alcedo-ui/src/rule_editor.rs:71
 msgid "Cc"
 msgstr "Cc"
-
-#: crates/alcedo-core/src/rules.rs:325
-#: crates/alcedo-ui/src/rule_editor.rs:72
-#: crates/alcedo-ui/src/search_autocomplete.rs:580
-msgid "Recipient"
-msgstr "Empfänger"
 
 #: crates/alcedo-core/src/rules.rs:327
 #: crates/alcedo-ui/src/rule_editor.rs:74
@@ -1659,7 +1750,7 @@ msgstr "Fügen Sie ein E-Mail-Konto hinzu, um E-Mails zu senden und zu empfangen
 #: crates/alcedo-ui/src/account_settings.rs:128
 #: crates/alcedo-ui/src/add_account.rs:175
 #: crates/alcedo-ui/src/add_account.rs:188
-#: crates/alcedo-ui/src/commands.rs:514
+#: crates/alcedo-ui/src/commands.rs:492
 #: crates/alcedo-ui/src/folder_bar.rs:1387
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:486
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:491
@@ -1803,8 +1894,8 @@ msgstr "Jede Adresse in diesen Domains gehört Ihnen. Antworten verwenden die Ad
 #: crates/alcedo-ui/src/add_account.rs:170
 #: crates/alcedo-ui/src/address_popover.rs:284
 #: crates/alcedo-ui/src/contacts.rs:251
-#: crates/alcedo-ui/src/recipient_picker.rs:243
-#: crates/alcedo-ui/src/recipient_picker.rs:361
+#: crates/alcedo-ui/src/recipient_picker.rs:196
+#: crates/alcedo-ui/src/recipient_picker.rs:314
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -2114,10 +2205,10 @@ msgid "Activity filters"
 msgstr "Aktivitätsfilter"
 
 #: crates/alcedo-ui/src/activity_log.rs:396
-#: crates/alcedo-ui/src/app.rs:219
-#: crates/alcedo-ui/src/app.rs:233
-#: crates/alcedo-ui/src/commands.rs:32
-#: crates/alcedo-ui/src/commands.rs:382
+#: crates/alcedo-ui/src/app.rs:218
+#: crates/alcedo-ui/src/app.rs:232
+#: crates/alcedo-ui/src/commands.rs:33
+#: crates/alcedo-ui/src/commands.rs:360
 #: crates/alcedo-ui/src/menu.rs:420
 msgid "Mail"
 msgstr "E-Mail"
@@ -2127,9 +2218,9 @@ msgid "Sync"
 msgstr "Synchronisierung"
 
 #: crates/alcedo-ui/src/activity_log.rs:399
-#: crates/alcedo-ui/src/app.rs:246
-#: crates/alcedo-ui/src/app.rs:260
-#: crates/alcedo-ui/src/commands.rs:394
+#: crates/alcedo-ui/src/app.rs:245
+#: crates/alcedo-ui/src/app.rs:259
+#: crates/alcedo-ui/src/commands.rs:372
 #: crates/alcedo-ui/src/contacts.rs:170
 #: crates/alcedo-ui/src/contacts.rs:214
 #: crates/alcedo-ui/src/contacts.rs:303
@@ -2137,7 +2228,7 @@ msgstr "Synchronisierung"
 #: crates/alcedo-ui/src/contacts.rs:767
 #: crates/alcedo-ui/src/contacts.rs:785
 #: crates/alcedo-ui/src/menu.rs:424
-#: crates/alcedo-ui/src/recipient_picker.rs:263
+#: crates/alcedo-ui/src/recipient_picker.rs:216
 msgid "Contacts"
 msgstr "Kontakte"
 
@@ -2281,12 +2372,12 @@ msgstr "Name und E-Mail kopiert"
 msgid "Email copied"
 msgstr "E-Mail-Adresse kopiert"
 
-#: crates/alcedo-ui/src/app.rs:206
-#: crates/alcedo-ui/src/app.rs:366
-#: crates/alcedo-ui/src/app.rs:367
-#: crates/alcedo-ui/src/app.rs:545
-#: crates/alcedo-ui/src/app.rs:546
-#: crates/alcedo-ui/src/commands.rs:34
+#: crates/alcedo-ui/src/app.rs:205
+#: crates/alcedo-ui/src/app.rs:369
+#: crates/alcedo-ui/src/app.rs:370
+#: crates/alcedo-ui/src/app.rs:548
+#: crates/alcedo-ui/src/app.rs:549
+#: crates/alcedo-ui/src/commands.rs:35
 #: crates/alcedo-ui/src/composer.rs:674
 #: crates/alcedo-ui/src/composer.rs:1926
 #: crates/alcedo-ui/src/mail/compose.rs:182
@@ -2297,7 +2388,7 @@ msgstr "E-Mail-Adresse kopiert"
 msgid "Compose"
 msgstr "Verfassen"
 
-#: crates/alcedo-ui/src/app.rs:275
+#: crates/alcedo-ui/src/app.rs:274
 msgid "Hide app rail"
 msgstr "App-Leiste ausblenden"
 
@@ -2444,11 +2535,7 @@ msgstr "Keine passenden Befehle"
 msgid "Command palette"
 msgstr "Befehlspalette"
 
-#: crates/alcedo-ui/src/commands.rs:33
-msgid "Go to"
-msgstr "Gehe zu"
-
-#: crates/alcedo-ui/src/commands.rs:346
+#: crates/alcedo-ui/src/commands.rs:324
 #: crates/alcedo-ui/src/mail/layout.rs:248
 #: crates/alcedo-ui/src/mail/layout.rs:249
 #: crates/alcedo-ui/src/message_list/pane.rs:512
@@ -2456,25 +2543,29 @@ msgstr "Gehe zu"
 msgid "Sync Folder"
 msgstr "Ordner synchronisieren"
 
-#: crates/alcedo-ui/src/commands.rs:358
+#: crates/alcedo-ui/src/commands.rs:336
 msgid "Activity Log"
 msgstr "Aktivitätsprotokoll"
 
-#: crates/alcedo-ui/src/commands.rs:36
+#: crates/alcedo-ui/src/commands.rs:34
+msgid "Go to"
+msgstr "Gehe zu"
+
+#: crates/alcedo-ui/src/commands.rs:348
+msgid "Unified Inbox"
+msgstr "Gemeinsamer Posteingang"
+
+#: crates/alcedo-ui/src/commands.rs:37
 #: crates/alcedo-ui/src/menu.rs:428
 msgid "View"
 msgstr "Ansicht"
 
-#: crates/alcedo-ui/src/commands.rs:370
-msgid "Unified Inbox"
-msgstr "Gemeinsamer Posteingang"
-
-#: crates/alcedo-ui/src/commands.rs:406
+#: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: crates/alcedo-ui/src/commands.rs:418
+#: crates/alcedo-ui/src/commands.rs:396
 #: crates/alcedo-ui/src/mail/layout.rs:86
 #: crates/alcedo-ui/src/mail/layout.rs:87
 #: crates/alcedo-ui/src/mail/layout.rs:253
@@ -2490,43 +2581,43 @@ msgstr "Einstellungen"
 msgid "New Message"
 msgstr "Neue Nachricht"
 
-#: crates/alcedo-ui/src/commands.rs:430
-#: crates/alcedo-ui/src/commands.rs:442
+#: crates/alcedo-ui/src/commands.rs:408
+#: crates/alcedo-ui/src/commands.rs:420
 msgid "Command Palette"
 msgstr "Befehlspalette"
 
-#: crates/alcedo-ui/src/commands.rs:454
+#: crates/alcedo-ui/src/commands.rs:432
 msgid "Show app rail"
 msgstr "App-Leiste anzeigen"
 
-#: crates/alcedo-ui/src/commands.rs:466
+#: crates/alcedo-ui/src/commands.rs:444
 #: crates/alcedo-ui/src/preferences.rs:122
 msgid "Show message previews"
 msgstr "Nachrichtenvorschau anzeigen"
 
-#: crates/alcedo-ui/src/commands.rs:478
+#: crates/alcedo-ui/src/commands.rs:456
 #: crates/alcedo-ui/src/rules.rs:66
 #: crates/alcedo-ui/src/rules.rs:123
 #: crates/alcedo-ui/src/rules.rs:183
 msgid "Message Rules"
 msgstr "Nachrichtenregeln"
 
-#: crates/alcedo-ui/src/commands.rs:490
+#: crates/alcedo-ui/src/commands.rs:468
 #: crates/alcedo-ui/src/menu.rs:433
 msgid "New Folder…"
 msgstr "Neuer Ordner …"
 
-#: crates/alcedo-ui/src/commands.rs:502
+#: crates/alcedo-ui/src/commands.rs:480
 #: crates/alcedo-ui/src/menu.rs:434
 msgid "Edit Folder…"
 msgstr "Ordner bearbeiten …"
 
-#: crates/alcedo-ui/src/commands.rs:526
+#: crates/alcedo-ui/src/commands.rs:504
 #: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
-#: crates/alcedo-ui/src/commands.rs:538
+#: crates/alcedo-ui/src/commands.rs:516
 #: crates/alcedo-ui/src/composer.rs:450
 #: crates/alcedo-ui/src/help.rs:222
 #: crates/alcedo-ui/src/help.rs:229
@@ -2535,16 +2626,16 @@ msgstr "Tastenkürzel"
 msgid "Help"
 msgstr "Hilfe"
 
-#: crates/alcedo-ui/src/commands.rs:550
+#: crates/alcedo-ui/src/commands.rs:528
 #: crates/alcedo-ui/src/menu.rs:450
 msgid "About"
 msgstr "Info"
 
-#: crates/alcedo-ui/src/commands.rs:811
+#: crates/alcedo-ui/src/commands.rs:789
 msgid "When the message list is focused"
 msgstr "Wenn die Nachrichtenliste den Fokus hat"
 
-#: crates/alcedo-ui/src/commands.rs:812
+#: crates/alcedo-ui/src/commands.rs:790
 msgid "Everywhere except compose and other text fields"
 msgstr "Überall außer beim Verfassen und in anderen Textfeldern"
 
@@ -2565,11 +2656,6 @@ msgstr "Bild einfügen"
 #: crates/alcedo-ui/src/compose_toolbar.rs:724
 msgid "Attach files"
 msgstr "Dateien anhängen"
-
-#: crates/alcedo-ui/src/compose_attachments.rs:35
-#: crates/alcedo-ui/src/search_autocomplete.rs:535
-msgid "{size} KB"
-msgstr "{size} KB"
 
 #. TRANSLATORS: a file size in bytes.
 #: crates/alcedo-ui/src/compose_attachments.rs:41
@@ -2941,35 +3027,35 @@ msgstr "Gruppe löschen?"
 msgid "Contacts are not deleted."
 msgstr "Die Kontakte werden nicht gelöscht."
 
-#: crates/alcedo-ui/src/contacts.rs:1360
-#: crates/alcedo-ui/src/contacts.rs:1364
-#: crates/alcedo-ui/src/contacts.rs:1453
-#: crates/alcedo-ui/src/contacts.rs:1457
+#: crates/alcedo-ui/src/contacts.rs:1302
+#: crates/alcedo-ui/src/contacts.rs:1306
+#: crates/alcedo-ui/src/contacts.rs:1395
+#: crates/alcedo-ui/src/contacts.rs:1399
 msgid "Contact saved"
 msgstr "Kontakt gespeichert"
 
-#: crates/alcedo-ui/src/contacts.rs:1391
+#: crates/alcedo-ui/src/contacts.rs:1333
 msgid "Contact deleted"
 msgstr "Kontakt gelöscht"
 
-#: crates/alcedo-ui/src/contacts.rs:1393
+#: crates/alcedo-ui/src/contacts.rs:1335
 msgid "{n} contact deleted"
 msgid_plural "{n} contacts deleted"
 msgstr[0] "{n} Kontakt gelöscht"
 msgstr[1] "{n} Kontakte gelöscht"
 
-#: crates/alcedo-ui/src/contacts.rs:1411
-#: crates/alcedo-ui/src/contacts.rs:1415
+#: crates/alcedo-ui/src/contacts.rs:1353
+#: crates/alcedo-ui/src/contacts.rs:1357
 msgid "Group saved"
 msgstr "Gruppe gespeichert"
 
-#: crates/alcedo-ui/src/contacts.rs:1431
-#: crates/alcedo-ui/src/contacts.rs:1435
+#: crates/alcedo-ui/src/contacts.rs:1373
+#: crates/alcedo-ui/src/contacts.rs:1377
 msgid "Group deleted"
 msgstr "Gruppe gelöscht"
 
-#: crates/alcedo-ui/src/contacts.rs:1553
-#: crates/alcedo-ui/src/contacts.rs:1564
+#: crates/alcedo-ui/src/contacts.rs:1495
+#: crates/alcedo-ui/src/contacts.rs:1506
 msgid "Already in contacts"
 msgstr "Bereits in den Kontakten"
 
@@ -3008,7 +3094,7 @@ msgstr "Anzeigen"
 
 #: crates/alcedo-ui/src/contacts.rs:215
 #: crates/alcedo-ui/src/contacts.rs:506
-#: crates/alcedo-ui/src/recipient_picker.rs:397
+#: crates/alcedo-ui/src/recipient_picker.rs:350
 msgid "No contacts yet. Add someone or send a message."
 msgstr "Noch keine Kontakte. Fügen Sie jemanden hinzu oder senden Sie eine Nachricht."
 
@@ -3076,7 +3162,7 @@ msgid "Cancel selection"
 msgstr "Auswahl abbrechen"
 
 #: crates/alcedo-ui/src/contacts.rs:805
-#: crates/alcedo-ui/src/recipient_picker.rs:406
+#: crates/alcedo-ui/src/recipient_picker.rs:359
 #: crates/alcedo-ui/src/recipient_row.rs:705
 msgid "{n} member"
 msgid_plural "{n} members"
@@ -3746,12 +3832,6 @@ msgstr "Unterhaltung ausklappen"
 msgid "Has attachments"
 msgstr "Mit Anhängen"
 
-#: crates/alcedo-ui/src/message_list/cells.rs:366
-#: crates/alcedo-ui/src/search_autocomplete.rs:488
-#: crates/alcedo-ui/src/search_autocomplete.rs:591
-msgid "Not starred"
-msgstr "Nicht markiert"
-
 #: crates/alcedo-ui/src/message_list/cells.rs:440
 msgid "Size unknown"
 msgstr "Größe unbekannt"
@@ -4349,42 +4429,42 @@ msgid "You already reacted with {emoji}"
 msgstr "Sie haben bereits mit {emoji} reagiert"
 
 #. TRANSLATORS: {field} is "To", "Cc" or "Bcc".
-#: crates/alcedo-ui/src/recipient_picker.rs:240
+#: crates/alcedo-ui/src/recipient_picker.rs:193
 msgid "Add to {field}"
 msgstr "Zu {field} hinzufügen"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:249
+#: crates/alcedo-ui/src/recipient_picker.rs:202
 msgid "Search contacts and addresses"
 msgstr "Kontakte und Adressen durchsuchen"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:258
+#: crates/alcedo-ui/src/recipient_picker.rs:211
 msgid "All addresses"
 msgstr "Alle Adressen"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:264
+#: crates/alcedo-ui/src/recipient_picker.rs:217
 msgid "Saved contacts and groups"
 msgstr "Gespeicherte Kontakte und Gruppen"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:270
+#: crates/alcedo-ui/src/recipient_picker.rs:223
 msgid "Addresses from sent messages"
 msgstr "Adressen aus gesendeten Nachrichten"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:364
+#: crates/alcedo-ui/src/recipient_picker.rs:317
 msgid "Add ({n})"
 msgid_plural "Add ({n})"
 msgstr[0] "Hinzufügen ({n})"
 msgstr[1] "Hinzufügen ({n})"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:393
+#: crates/alcedo-ui/src/recipient_picker.rs:346
 msgid "No matching addresses"
 msgstr "Keine passenden Adressen"
 
-#: crates/alcedo-ui/src/recipient_picker.rs:395
+#: crates/alcedo-ui/src/recipient_picker.rs:348
 msgid "No addresses in Sent yet"
 msgstr "Noch keine Adressen in Gesendet"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-ui/src/recipient_picker.rs:417
+#: crates/alcedo-ui/src/recipient_picker.rs:370
 msgid "{details} · Sent"
 msgstr "{details} · Gesendet"
 
@@ -4621,87 +4701,7 @@ msgstr "Nach unten"
 msgid "Add Rule"
 msgstr "Regel hinzufügen"
 
-#: crates/alcedo-ui/src/search_autocomplete.rs:486
-#: crates/alcedo-ui/src/search_autocomplete.rs:589
-msgid "Read"
-msgstr "Gelesen"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:491
-#: crates/alcedo-ui/src/search_autocomplete.rs:592
-msgid "Has a file attached"
-msgstr "Hat eine angehängte Datei"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:494
-#: crates/alcedo-ui/src/search_autocomplete.rs:495
-#: crates/alcedo-ui/src/search_autocomplete.rs:583
-msgid "All folders"
-msgstr "Alle Ordner"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:515
-msgid "1 MB"
-msgstr "1 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:516
-msgid "5 MB"
-msgstr "5 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:517
-msgid "10 MB"
-msgstr "10 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:518
-msgid "25 MB"
-msgstr "25 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:519
-msgid "50 MB"
-msgstr "50 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:520
-msgid "100 MB"
-msgstr "100 MB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:537
-msgid "{size} GB"
-msgstr "{size} GB"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:549
-msgid "Smaller than {size}"
-msgstr "Kleiner als {size}"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:551
-msgid "Larger than {size}"
-msgstr "Größer als {size}"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:572
-msgid "Today"
-msgstr "Heute"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:579
-msgid "Sender"
-msgstr "Absender"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:581
-msgid "Subject text"
-msgstr "Betrefftext"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:584
-msgid "After date"
-msgstr "Nach Datum"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:585
-msgid "Before date"
-msgstr "Vor Datum"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:586
-msgid "Larger than a size"
-msgstr "Größer als eine Größe"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:587
-msgid "Smaller than a size"
-msgstr "Kleiner als eine Größe"
-
-#: crates/alcedo-ui/src/search_autocomplete.rs:76
+#: crates/alcedo-ui/src/search_autocomplete.rs:63
 msgid "Search operator suggestions"
 msgstr "Vorschläge für Suchoperatoren"
 
@@ -4876,7 +4876,7 @@ msgid "Could not open mail database"
 msgstr "E-Mail-Datenbank konnte nicht geöffnet werden"
 
 #: crates/alcedo/src/lib.rs:232
-#: crates/alcedo-ui/src/commands.rs:562
+#: crates/alcedo-ui/src/commands.rs:540
 #: crates/alcedo-ui/src/menu.rs:451
 #: crates/alcedo-ui/src/tray.rs:113
 msgid "Quit"

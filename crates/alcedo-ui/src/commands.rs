@@ -1,5 +1,6 @@
 //! Command palette catalog, fuzzy matching, and keyboard shortcut overrides.
 
+use alcedo_app::search_suggestions::SEARCH_OPERATORS;
 use alcedo_i18n::trs;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -78,29 +79,6 @@ pub struct CommandDef {
     pub aliases: &'static [&'static str],
     /// Listed in the static command palette catalog.
     pub in_palette: bool,
-}
-
-const SEARCH_OPS: &[(&str, &str)] = &[
-    ("search.op.from", "from:"),
-    ("search.op.to", "to:"),
-    ("search.op.subject", "subject:"),
-    ("search.op.folder", "folder:"),
-    ("search.op.in", "in:"),
-    ("search.op.after", "after:"),
-    ("search.op.before", "before:"),
-    ("search.op.larger", "larger:"),
-    ("search.op.smaller", "smaller:"),
-    ("search.op.is-unread", "is:unread"),
-    ("search.op.is-read", "is:read"),
-    ("search.op.is-starred", "is:starred"),
-    ("search.op.is-unstarred", "is:unstarred"),
-    ("search.op.has-attachment", "has:attachment"),
-    ("search.op.in-anywhere", "in:anywhere"),
-];
-
-/// Tokens inserted by the command palette and search-field autocomplete.
-pub fn search_operator_tokens() -> impl Iterator<Item = &'static str> {
-    SEARCH_OPS.iter().map(|(_, token)| *token)
 }
 
 /// Full keyboard / palette catalog.
@@ -579,7 +557,7 @@ pub fn search_operator_defs() -> &'static [CommandDef] {
 
     static OPS: std::sync::OnceLock<Vec<CommandDef>> = std::sync::OnceLock::new();
     OPS.get_or_init(|| {
-        SEARCH_OPS
+        SEARCH_OPERATORS
             .iter()
             .map(|(id, token)| CommandDef {
                 id,

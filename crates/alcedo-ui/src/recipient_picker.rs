@@ -2,13 +2,10 @@
 
 use alcedo_i18n::{ntr, tr, trf, trs};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use alcedo_core::{
-    Account, AccountId, Address, Contact, ContactGroup, ContactStatus, Envelope, Folder, GroupId,
-    SpecialUse,
-};
+use alcedo_core::{Address, Contact, ContactGroup, ContactStatus, GroupId};
 use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
@@ -182,50 +179,6 @@ fn person_item_from_address(addr: &Address, from_sent: bool) -> PickerItem {
         subtitle: addr.email.clone(),
         from_sent,
     }
-}
-
-/// Build sent-recipient cache from mock envelopes (matches store scan semantics).
-pub fn mock_sent_recipients(
-    envelopes: &[Envelope],
-    folders: &HashMap<AccountId, Vec<Folder>>,
-    accounts: &[Account],
-) -> Vec<Address> {
-    let sent_folder_ids: HashSet<_> = folders
-        .values()
-        .flatten()
-        .filter(|f| f.special == SpecialUse::Sent)
-        .map(|f| f.id)
-        .collect();
-    let account_emails: HashMap<AccountId, String> =
-        accounts.iter().map(|a| (a.id, a.email.clone())).collect();
-
-    let mut sent_envs: Vec<&Envelope> = envelopes
-        .iter()
-        .filter(|e| sent_folder_ids.contains(&e.folder_id))
-        .collect();
-    sent_envs.sort_by(|a, b| b.date.cmp(&a.date));
-
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut result = Vec::new();
-    for env in sent_envs {
-        let account_email = account_emails
-            .get(&env.account_id)
-            .map(String::as_str)
-            .unwrap_or("");
-        for addr in env.to.iter().chain(env.cc.iter()) {
-            if addr.email.is_empty() {
-                continue;
-            }
-            if addr.email.eq_ignore_ascii_case(account_email) {
-                continue;
-            }
-            let key = addr.email.to_ascii_lowercase();
-            if seen.insert(key) {
-                result.push(addr.clone());
-            }
-        }
-    }
-    result
 }
 
 pub fn present_recipient_picker(

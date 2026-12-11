@@ -36,6 +36,7 @@ pub mod notifications;
 pub mod pending_delete;
 pub mod reader_body;
 pub mod search_match;
+pub mod search_suggestions;
 pub mod size_label;
 pub mod startup_selection;
 pub mod state;

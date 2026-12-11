@@ -33,6 +33,7 @@ use tokio::runtime::Handle;
 pub use fixture::MockFixture;
 use moves::Destination;
 
+use crate::mock::{mock_contacts, mock_sent_recipients};
 use crate::mock_rich::MockBody;
 
 /// Handle to a running mock engine. The engine stops when the command channel
@@ -91,7 +92,8 @@ impl EngineState {
 
     /// Every account first (so the app knows them all before any folder
     /// arrives), then each account's folders (only when it has some, as the
-    /// real engine does), then the unread counts of every account.
+    /// real engine does), then the unread counts of every account, then the
+    /// address book and the people written to.
     fn startup_events(&self) -> Vec<SyncEvent> {
         let mut events: Vec<SyncEvent> = self
             .fixture
@@ -109,6 +111,15 @@ impl EngineState {
             }
         }
         events.extend(self.all_unread_counts());
+        let (contacts, groups) = mock_contacts((self.clock)());
+        events.push(SyncEvent::ContactsChanged { contacts, groups });
+        events.push(SyncEvent::SentRecipientsChanged {
+            addresses: mock_sent_recipients(
+                &self.fixture.envelopes,
+                self.fixture.folders.iter().flat_map(|(_, folders)| folders),
+                &self.fixture.accounts,
+            ),
+        });
         events
     }
 
