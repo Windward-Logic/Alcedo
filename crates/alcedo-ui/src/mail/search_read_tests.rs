@@ -136,3 +136,20 @@ fn returning_to_the_row_search_opened_marks_it_read() {
         assert!(harness.seen(first));
     });
 }
+
+#[test]
+fn clearing_the_search_opens_the_first_row_without_marking_it_read() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        let top = harness.rows()[0];
+        harness.move_to_row(0);
+        harness.send(MailMsg::MarkSelectionUnread);
+        assert!(!harness.seen(top));
+        harness.search("from:nobody@nowhere.invalid");
+
+        harness.search("");
+
+        assert_eq!(harness.open(), top);
+        assert!(!harness.seen(top));
+    });
+}

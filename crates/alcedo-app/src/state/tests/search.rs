@@ -641,3 +641,47 @@ fn an_overlong_field_is_offered_nothing() {
 
     assert!(offered(&session, &text, 1003).is_empty());
 }
+
+/// The first row a folder opens by itself after the search is cleared is not
+/// one the user picked, so it stays unread (as a search's own result does).
+#[test]
+fn leaving_a_search_opens_the_first_row_without_marking_it_read() {
+    let mut session = everything();
+    let first = session.row(0);
+    session.apply(Intent::SetSeen {
+        target: Target::Message { id: first },
+        seen: false,
+    });
+    search(&mut session, "from:sam");
+
+    let typed = session.apply(search_intent("", SearchScope::Current, None));
+    let answered = session.answer();
+
+    assert_eq!(session.state.view, ViewKey::Everything);
+    assert_eq!(opened(&session), first);
+    assert!(!seen(&session, first));
+    assert_eq!(marked_read(answered.iter().chain([&typed])), vec![]);
+}
+
+#[test]
+fn picking_a_folder_after_a_search_still_marks_its_first_row_read() {
+    let mut session = Session::inbox();
+    let inbox = session.state.view;
+    search(&mut session, "from:sam");
+    session.apply(search_intent("", SearchScope::Current, None));
+    session.answer();
+    let first = session.row(0);
+    session.apply(Intent::SetSeen {
+        target: Target::Message { id: first },
+        seen: false,
+    });
+
+    session.apply(Intent::SelectView {
+        view: ViewKey::Everything,
+    });
+    session.answer();
+    session.apply(Intent::SelectView { view: inbox });
+    session.answer();
+
+    assert!(seen(&session, session.row(0)));
+}

@@ -661,9 +661,11 @@ impl MailModel {
         if self.should_skip_autolist_open(id) {
             return;
         }
+        let cleared_search = std::mem::take(&mut self.cleared_search);
         let cause = OpenCause::FirstRow {
             of_search: self.mail_view == MailView::Search
-                || self.typed_search_view == Some(self.mail_view),
+                || self.typed_search_view == Some(self.mail_view)
+                || cleared_search,
         };
         self.unpicked_message = (!marks_read(cause)).then_some(id);
         self.open_row_for_latest(id, None);

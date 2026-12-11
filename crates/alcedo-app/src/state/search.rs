@@ -297,4 +297,5 @@ fn leave(state: &mut AppState, out: &mut Outcome) {
         view => view,
     };
     intents::switch_view(state, view, out);
+    state.left_search = true;
 }

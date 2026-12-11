@@ -253,6 +253,7 @@ pub(super) fn apply<Tz: TimeZone>(
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
     overlays::close_menu(state, out);
     let left_trash = state.is_trash_view();
+    state.left_search = false;
     state.view = view;
     state.search = None;
     state.restoring_folder = None;

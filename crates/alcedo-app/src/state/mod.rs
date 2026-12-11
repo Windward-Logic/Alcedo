@@ -190,6 +190,9 @@ pub struct AppState {
     /// The view whose first list from the engine has not arrived. An empty one
     /// may come before the fetch finishes and proves nothing.
     awaiting_list: Option<ViewKey>,
+    /// The search was just cleared: the first row of the folder it returns to
+    /// is opened without marking it read, as a search's own result is.
+    left_search: bool,
     /// Senders whose remote images always load (normalised lower case).
     remote_senders: HashSet<String>,
     /// Messages whose remote images the user loaded this session.
@@ -251,6 +254,7 @@ impl AppState {
             restoring: Restoring::default(),
             overlays: Overlays::default(),
             awaiting_list: None,
+            left_search: false,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
             paint: CanvasPaint {
@@ -625,7 +629,8 @@ impl AppState {
         {
             self.selection.replace(&[first]);
             if self.open_id() != Some(first) {
-                let of_search = self.view == ViewKey::Search;
+                let left_search = std::mem::take(&mut self.left_search);
+                let of_search = self.view == ViewKey::Search || left_search;
                 let cause = OpenCause::FirstRow { of_search };
                 return self.open_message(first, cause, now, out);
             }
