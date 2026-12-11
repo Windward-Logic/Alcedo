@@ -112,7 +112,7 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::OpenFolderPicker { mode } => overlays::open_picker(state, mode, &mut out),
         Intent::FilterPicker { id, query } => {
-            overlays::filter_picker(state, id, query, &mut out);
+            overlays::filter_picker(state, id, query, &mut out)?;
         }
         Intent::TogglePickerFolder { id, path } => {
             overlays::toggle_picker_folder(state, id, path, &mut out);

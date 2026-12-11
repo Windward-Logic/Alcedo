@@ -107,11 +107,24 @@ pub(super) fn open_picker(state: &mut AppState, mode: PickerMode, out: &mut Outc
     out.patch(picker_patch(state));
 }
 
-pub(super) fn filter_picker(state: &mut AppState, id: u32, query: String, out: &mut Outcome) {
+/// Longest picker filter taken from the front end, in characters: far longer
+/// than any folder name, as for the palette.
+const MAX_PICKER_QUERY_CHARS: usize = 200;
+
+pub(super) fn filter_picker(
+    state: &mut AppState,
+    id: u32,
+    query: String,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if query.chars().count() > MAX_PICKER_QUERY_CHARS {
+        return Err(IntentError::QueryTooLong);
+    }
     if let Some(picker) = state.overlays.picker_mut(id) {
         picker.query = query;
         out.patch(picker_patch(state));
     }
+    Ok(())
 }
 
 pub(super) fn toggle_picker_folder(state: &mut AppState, id: u32, path: String, out: &mut Outcome) {

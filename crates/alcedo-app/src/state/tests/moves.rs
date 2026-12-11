@@ -625,3 +625,23 @@ fn another_accounts_error_keeps_undo_for_a_move_that_worked() {
 
     assert_eq!(undo_flags(&session.toasts()), [true], "Undo stays");
 }
+
+#[test]
+fn a_picker_filter_longer_than_any_folder_name_is_refused() {
+    let mut session = showing(folder_of(ALICE, SpecialUse::Inbox));
+    session.apply(Intent::OpenFolderPicker {
+        mode: PickerMode::Copy,
+    });
+    let id = picker(&session).id;
+
+    let refused = session.state.apply_intent(
+        Intent::FilterPicker {
+            id,
+            query: "x".repeat(201),
+        },
+        &base(),
+    );
+
+    assert_eq!(refused.err(), Some(IntentError::QueryTooLong));
+    assert_eq!(picker(&session).query, "");
+}
