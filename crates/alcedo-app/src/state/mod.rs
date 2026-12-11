@@ -26,6 +26,7 @@ mod overlays;
 mod reader;
 mod removals;
 mod restoring;
+mod search;
 mod selecting;
 mod selection;
 mod view_model;
@@ -53,6 +54,7 @@ use overlays::Overlays;
 use reader::{LoadedBody, OpenReader};
 use removals::Removals;
 use restoring::Restoring;
+use search::ActiveSearch;
 use selection::Selection;
 
 /// Most rows one `list_window` call returns.
@@ -136,6 +138,8 @@ pub enum IntentError {
     FolderNotAllowed,
     #[error("that column cannot be changed like that")]
     ColumnNotAllowed,
+    #[error("the search is too long")]
+    QueryTooLong,
 }
 
 pub struct AppState {
@@ -172,6 +176,10 @@ pub struct AppState {
     /// fixture, a folder deleted elsewhere) may no longer know.
     restoring_folder: Option<FolderId>,
     folder_work: FolderWork,
+    /// Set exactly while `view` is [`ViewKey::Search`].
+    search: Option<ActiveSearch>,
+    /// See [`crate::contract::SearchDto::text_revision`].
+    search_text_revision: u32,
 }
 
 impl AppState {
@@ -185,7 +193,7 @@ impl AppState {
             view: start.view,
             restoring_folder: match start.view {
                 ViewKey::Folder { id } => Some(id),
-                ViewKey::Everything => None,
+                ViewKey::Everything | ViewKey::Search => None,
             },
             folder_work: FolderWork::restoring(start.pending_restore),
             config,
@@ -213,6 +221,8 @@ impl AppState {
             sync_status: None,
             last_sync: None,
             auth_required: HashMap::new(),
+            search: None,
+            search_text_revision: 0,
         }
     }
 
@@ -322,6 +332,7 @@ impl AppState {
                 mode,
                 sync: true,
             },
+            ViewKey::Search => self.search_command(),
         }
     }
 
@@ -337,11 +348,13 @@ impl AppState {
         }
     }
 
-    /// Whether the view lists the messages of this folder.
+    /// Whether the view lists the messages of this folder. A search may hold
+    /// any of them, so a message Undo brings back returns to the results.
     fn view_covers(&self, folder: FolderId) -> bool {
         match self.view {
             ViewKey::Everything => self.is_inbox(folder),
             ViewKey::Folder { id } => id == folder,
+            ViewKey::Search => true,
         }
     }
 
@@ -378,7 +391,7 @@ impl AppState {
     fn account_on_screen(&self) -> Option<AccountId> {
         match self.view {
             ViewKey::Folder { id } => self.folder(id).map(|folder| folder.account_id),
-            ViewKey::Everything => None,
+            ViewKey::Everything | ViewKey::Search => None,
         }
         .or_else(|| self.ordered_accounts().first().map(|account| account.id))
     }

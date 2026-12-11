@@ -43,6 +43,8 @@ export interface Screen {
   menu: MenuDto | null;
   /** The New Folder or Edit Folder dialog, while it is open. */
   folderEditor: FolderEditorDto | null;
+  /** Grows each time Rust asks for the keyboard in the search field. */
+  searchFocus: number;
 }
 
 export type PatchResult =
@@ -71,6 +73,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     picker: snapshot.picker,
     menu: snapshot.menu,
     folderEditor: snapshot.folder_editor,
+    searchFocus: 0,
   };
 }
 
@@ -108,6 +111,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'AuthRequired':
       next.authRequired = kind.notices;
       break;
+    case 'FocusSearch':
+      next.searchFocus = screen.searchFocus + 1;
+      break;
     case 'Toasts':
       next.toasts = kind.toasts;
       break;
@@ -140,10 +146,9 @@ function upsertTree(
 }
 
 export function sameView(a: ViewKey, b: ViewKey): boolean {
-  if (a.kind === 'everything' || b.kind === 'everything') return a.kind === b.kind;
-  return a.id === b.id;
+  return viewId(a) === viewId(b);
 }
 
 export function viewId(view: ViewKey): string {
-  return view.kind === 'everything' ? 'everything' : `folder:${view.id}`;
+  return view.kind === 'folder' ? `folder:${view.id}` : view.kind;
 }

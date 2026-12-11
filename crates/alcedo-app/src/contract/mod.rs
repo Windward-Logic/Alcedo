@@ -13,10 +13,10 @@ mod settings;
 
 pub use dto::{
     AccountDto, ActionDto, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto, ColumnDto,
-    ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FocusDto,
+    ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FilterChange, FocusDto,
     FolderEditorDto, FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto, KeyDto, ListMeta,
-    ListWindow, MenuDto, MenuItemDto, MenuTarget, PickerRowDto, ReaderDto, RowDto, SelectionDto,
-    SortDto, StatusDto, ToastDto, UnreadDto, ViewKey,
+    ListWindow, MenuDto, MenuItemDto, MenuTarget, PickerRowDto, ReaderDto, RowDto, SearchDto,
+    SearchFilter, SearchScope, SelectionDto, SortDto, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,

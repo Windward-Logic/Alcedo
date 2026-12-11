@@ -179,6 +179,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         any_not_archive: roles.iter().any(|role| *role != SpecialUse::Archive),
         can_undo: state.removals.can_undo(),
         visible_columns: state.visible_column_ids(),
+        search_scope: state.search_scope(),
         focus: state
             .selection
             .focus()

@@ -38,7 +38,7 @@ impl AppState {
             ViewKey::Folder { id } => self
                 .folder(id)
                 .is_some_and(|folder| folder.special == SpecialUse::Trash),
-            ViewKey::Everything => false,
+            ViewKey::Everything | ViewKey::Search => false,
         }
     }
 
@@ -86,6 +86,7 @@ impl AppState {
     fn column_scope(&self) -> ColumnScope {
         match self.view {
             ViewKey::Everything => ColumnScope::UnifiedInbox,
+            ViewKey::Search => ColumnScope::Search,
             ViewKey::Folder { id } => {
                 self.folder(id)
                     .map_or(ColumnScope::Folder(id), |folder| ColumnScope::Mailbox {
@@ -102,9 +103,15 @@ impl AppState {
 
     /// The columns on screen, left to right.
     fn shown_columns(&self) -> Vec<&'static ColumnSpec> {
+        let mut visible = self.visible_column_ids();
+        // Results come from many places, so while searching these show where
+        // from, whatever is saved.
+        if self.view == ViewKey::Search {
+            visible.extend(columns::SEARCH_COLUMNS.iter().map(|id| id.to_string()));
+        }
         columns::shown_columns(
             &columns::order_for(&self.settings.column_order, &self.column_scope()),
-            &self.visible_column_ids(),
+            &visible,
             self.is_trash_view(),
         )
     }

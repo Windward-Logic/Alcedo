@@ -1142,3 +1142,75 @@ button:disabled {
   border-radius: 9px;
   background: rgba(127, 127, 127, 0.18);
 }
+
+/* Search: the field over the list and the filter bar under it. */
+.search {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 878px;
+  height: 34px;
+  margin: 5px auto;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--rail-bg);
+  color: var(--dim-fg);
+}
+
+.search-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font: inherit;
+  color: var(--view-fg);
+}
+
+.search-clear {
+  display: grid;
+  place-items: center;
+}
+
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 0 8px 6px 20px;
+}
+
+.search-group {
+  display: flex;
+}
+
+.search-scope,
+.search-toggle {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.search-toggle {
+  display: grid;
+  place-items: center;
+}
+
+.search-scope[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.search-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

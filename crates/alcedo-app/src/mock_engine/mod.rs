@@ -3,7 +3,7 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands the desktop screen sends so far are answered (reading,
-//! flags, delete and undo, move and copy, folder operations); every other
+//! flags, delete and undo, move and copy, folder operations, search); every other
 //! command is ignored (logged at debug level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
@@ -19,6 +19,7 @@ mod delete;
 mod fixture;
 mod folders;
 mod moves;
+mod search;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -140,6 +141,15 @@ impl EngineState {
                 self.list_mode = mode;
                 let list = self.sorted(|envelope| self.is_in_inbox(envelope));
                 vec![list_event(list, mode, EnvelopeListKind::UnifiedInbox)]
+            }
+            UiCommand::Search {
+                query,
+                folder_ids,
+                mode,
+            } => {
+                self.list_mode = mode;
+                let list = self.search(&query, folder_ids.as_deref());
+                vec![list_event(list, mode, EnvelopeListKind::Search)]
             }
             UiCommand::OpenMessage(id) | UiCommand::PrefetchMessage(id) => {
                 self.body_ready(id).into_iter().collect()

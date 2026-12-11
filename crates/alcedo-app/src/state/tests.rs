@@ -17,6 +17,7 @@ mod conversations;
 mod delete;
 mod folders;
 mod moves;
+mod search;
 mod selection;
 mod session;
 
@@ -49,6 +50,7 @@ fn saved(view: ViewKey) -> LastFolder {
     match view {
         ViewKey::Everything => LastFolder::Everything,
         ViewKey::Folder { id } => LastFolder::Folder { id },
+        ViewKey::Search => unreachable!("a search is never saved"),
     }
 }
 

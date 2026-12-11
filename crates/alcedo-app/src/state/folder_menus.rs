@@ -65,6 +65,10 @@ fn row_of(state: &AppState, target: MenuTarget) -> Option<Row<'_>> {
             header(FolderMenuKind::AccountHeader)
         }
         MenuTarget::Pane => header(FolderMenuKind::AccountRoot),
+        // The search has no row in the folder pane.
+        MenuTarget::View {
+            view: ViewKey::Search,
+        } => return None,
     })
 }
 

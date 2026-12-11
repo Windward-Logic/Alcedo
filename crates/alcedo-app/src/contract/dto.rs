@@ -17,6 +17,61 @@ pub enum ViewKey {
         #[cfg_attr(feature = "ts", ts(type = "number"))]
         id: FolderId,
     },
+    /// The results of the search in [`ListMeta::search`]. Entered only by
+    /// searching; what is searched for is not part of the key, so typing does
+    /// not make a new view of every letter.
+    Search,
+}
+
+/// Where a search looks. A `folder:` or `in:` operator in the query overrides
+/// either.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SearchScope {
+    /// The view the search was started from.
+    #[default]
+    Current,
+    /// All mail but Trash and Junk.
+    All,
+}
+
+/// A button of the filter bar. Each one writes an operator into the query.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SearchFilter {
+    Unread,
+    Starred,
+    Attachment,
+}
+
+/// A filter button pressed or released.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FilterChange {
+    pub filter: SearchFilter,
+    pub on: bool,
+}
+
+/// The search on screen: the field and the filter bar under it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SearchDto {
+    /// What is searched for.
+    pub query: String,
+    /// Grows when Rust rewrote the query (a filter button), so the field takes
+    /// it; otherwise the field keeps what is being typed.
+    pub text_revision: u32,
+    pub scope: SearchScope,
+    /// The name of the view the search was started from.
+    pub here_label: String,
+    /// The query names a folder, so neither scope applies.
+    pub folder_in_query: bool,
+    /// Which filter buttons are down, read from the query.
+    pub unread: bool,
+    pub starred: bool,
+    pub attachment: bool,
 }
 
 /// A date and the shape its label takes. The front end writes the text in the
@@ -146,6 +201,8 @@ pub struct ListMeta {
     pub sort: SortDto,
     /// The columns of this view, left to right.
     pub columns: Vec<ColumnDto>,
+    /// What is searched for, while `view` is the search.
+    pub search: Option<SearchDto>,
 }
 
 /// The column the rows are sorted by.

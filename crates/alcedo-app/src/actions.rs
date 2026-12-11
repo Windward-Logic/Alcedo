@@ -15,7 +15,7 @@ use alcedo_i18n::trs;
 
 use crate::contract::{
     ActionDto, ActionScope, ColumnChange, Intent, KeyDto, MenuDto, MenuItemDto, PickerMode,
-    SelectMode, Target, ViewKey,
+    SearchScope, SelectMode, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -88,6 +88,8 @@ pub struct ActionContext {
     pub folder: Option<FolderFacts>,
     /// The list's columns that are switched on in this view.
     pub visible_columns: HashSet<String>,
+    /// The scope of the search on screen, while there is one.
+    pub search_scope: Option<SearchScope>,
 }
 
 pub struct ActionSpec {
@@ -215,6 +217,15 @@ pub const ACTIONS: &[ActionSpec] = &[
         enabled_when: |context| context.selected < context.total,
         intent: |_| Some(Intent::SelectAll),
     },
+    // GNOME binds this in `app.rs`, outside its command catalog.
+    ActionSpec {
+        id: "focus-search",
+        label: || trs!("Search"),
+        scope: ActionScope::Window,
+        default_keys: &["<Primary>f"],
+        enabled_when: |_| true,
+        intent: |_| Some(Intent::FocusSearch { view: None }),
+    },
     // Escape leaves a multi-selection: back to the row the keyboard is on, or
     // to nothing when that row is not part of it.
     ActionSpec {
@@ -222,8 +233,16 @@ pub const ACTIONS: &[ActionSpec] = &[
         label: || trs!("Clear Selection"),
         scope: ActionScope::Window,
         default_keys: &["Escape"],
-        enabled_when: |context| context.selected > 1,
+        // As in GNOME, Escape leaves a search before it touches the selection.
+        enabled_when: |context| context.search_scope.is_some() || context.selected > 1,
         intent: |context| {
+            if let Some(scope) = context.search_scope {
+                return Some(Intent::Search {
+                    query: String::new(),
+                    scope,
+                    filter: None,
+                });
+            }
             Some(Intent::Select {
                 ids: context.focus.into_iter().collect(),
                 mode: SelectMode::Replace,
@@ -421,14 +440,17 @@ pub const ACTIONS: &[ActionSpec] = &[
         enabled_when: |context| context.folder.as_ref().is_some_and(|f| f.has_unread),
         intent: |context| on_view(context, |view| Intent::MarkViewRead { view }),
     },
-    // Search arrives in a later phase.
     ActionSpec {
         id: FOLDER_SEARCH,
         label: || trs!("_Search This Folder"),
         scope: ActionScope::Window,
         default_keys: &[],
-        enabled_when: not_yet,
-        intent: |_| None,
+        enabled_when: |context| {
+            context.folder.as_ref().is_some_and(|f| {
+                matches!(f.kind, FolderMenuKind::Unified | FolderMenuKind::Selectable)
+            })
+        },
+        intent: |context| on_view(context, |view| Intent::FocusSearch { view: Some(view) }),
     },
     ActionSpec {
         id: FOLDER_TOGGLE_EXPAND,

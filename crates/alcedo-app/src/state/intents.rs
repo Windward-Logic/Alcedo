@@ -12,7 +12,7 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     asking, columns, conversations, deleting, folder_editing, folder_menus, folding, moving,
-    overlays,
+    overlays, search,
 };
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -27,12 +27,22 @@ pub(super) fn apply<Tz: TimeZone>(
     let mut out = Outcome::default();
     match intent {
         Intent::SelectView { view } => {
-            if let ViewKey::Folder { id } = view {
-                state.folder(id).ok_or(IntentError::UnknownFolder)?;
-            }
+            known_view(state, view)?;
             switch_view(state, view, &mut out);
             state.settings.last_folder = Some(state.last_folder_for(view));
             save_settings(state, &mut out);
+        }
+        Intent::Search {
+            query,
+            scope,
+            filter,
+        } => search::submit(state, &query, scope, filter, &mut out)?,
+        Intent::FocusSearch { view } => {
+            if let Some(view) = view {
+                let chosen = apply(state, Intent::SelectView { view }, now)?;
+                out.append(chosen);
+            }
+            out.patch(PatchKind::FocusSearch);
         }
         Intent::Select { ids, mode } => {
             select(state, &ids, mode)?;
@@ -214,6 +224,7 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     overlays::close_menu(state, out);
     let left_trash = state.is_trash_view();
     state.view = view;
+    state.search = None;
     state.restoring_folder = None;
     state.folder_work.end_restore();
     state.list.clear();
@@ -235,6 +246,8 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
 fn known_view(state: &AppState, view: ViewKey) -> Result<(), IntentError> {
     match view {
         ViewKey::Folder { id } if state.folder(id).is_none() => Err(IntentError::UnknownFolder),
+        // Entered by searching only; there is nothing to sync or mark.
+        ViewKey::Search => Err(IntentError::FolderNotAllowed),
         ViewKey::Folder { .. } | ViewKey::Everything => Ok(()),
     }
 }

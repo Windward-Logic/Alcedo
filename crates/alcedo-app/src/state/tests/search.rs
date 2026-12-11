@@ -1,0 +1,459 @@
+//! Search: where it looks, what the results do to the list, the selection and
+//! the columns, and the way back. The behaviour is GNOME's (`mail/search.rs`).
+
+use alcedo_core::{Envelope, group_envelopes};
+
+use super::session::{Session, special_folder};
+use super::*;
+use crate::contract::{ColumnChange, FilterChange, SearchDto, SearchFilter, SearchScope};
+
+fn search_intent(query: &str, scope: SearchScope, filter: Option<FilterChange>) -> Intent {
+    Intent::Search {
+        query: query.into(),
+        scope,
+        filter,
+    }
+}
+
+/// Type `query` and let the engine answer.
+fn search(session: &mut Session, query: &str) -> Outcome {
+    let out = session.apply(search_intent(query, SearchScope::Current, None));
+    session.answer();
+    out
+}
+
+fn dto(session: &Session) -> SearchDto {
+    session.state.list_meta().search.expect("a search")
+}
+
+/// What a command asks the engine to search.
+fn asked(out: &Outcome) -> (String, Option<Vec<FolderId>>) {
+    out.commands
+        .iter()
+        .find_map(|command| match command {
+            UiCommand::Search {
+                query, folder_ids, ..
+            } => Some((query.clone(), folder_ids.clone())),
+            _ => None,
+        })
+        .expect("a search command")
+}
+
+fn senders(session: &Session) -> Vec<String> {
+    session
+        .state
+        .list
+        .messages()
+        .map(|envelope| envelope.from[0].email.clone())
+        .collect()
+}
+
+fn column_ids(session: &Session) -> Vec<String> {
+    session
+        .state
+        .column_dtos()
+        .into_iter()
+        .map(|column| column.id)
+        .collect()
+}
+
+/// The demo data on "Everything".
+fn everything() -> Session {
+    Session::new(MockFixture::standard(base()), ViewKey::Everything)
+}
+
+#[test]
+fn a_search_from_a_folder_looks_in_that_folder() {
+    let mut session = Session::inbox();
+    let ViewKey::Folder { id: inbox } = session.state.view else {
+        panic!("the inbox");
+    };
+
+    let out = search(&mut session, "  from:sam  ");
+
+    assert_eq!(asked(&out), ("from:sam".into(), Some(vec![inbox])));
+    assert_eq!(session.state.view, ViewKey::Search);
+    assert!(!session.ids().is_empty());
+    assert!(senders(&session).iter().all(|s| s == "sam@client.org"));
+    assert!(
+        session
+            .state
+            .list
+            .messages()
+            .all(|envelope| envelope.folder_id == inbox)
+    );
+}
+
+#[test]
+fn a_search_from_everything_looks_in_every_inbox() {
+    let mut session = everything();
+
+    let out = search(&mut session, "from:sam");
+
+    let mut folders = asked(&out).1.expect("scoped");
+    folders.sort_by_key(|id| id.0);
+    let fixture = MockFixture::standard(base());
+    let mut inboxes: Vec<FolderId> = (0..3).map(|i| inbox_of(&fixture, i).id).collect();
+    inboxes.sort_by_key(|id| id.0);
+    assert_eq!(folders, inboxes);
+}
+
+#[test]
+fn all_mail_and_a_folder_operator_drop_the_folder_scope() {
+    let mut session = Session::inbox();
+
+    let all = session.apply(search_intent("from:sam", SearchScope::All, None));
+    assert_eq!(asked(&all).1, None);
+    assert_eq!(dto(&session).scope, SearchScope::All);
+
+    let named = search(&mut session, "from:sam in:trash");
+    assert_eq!(asked(&named).1, None);
+    assert!(dto(&session).folder_in_query);
+}
+
+#[test]
+fn results_keep_the_open_mail_selected_when_it_is_among_them() {
+    let mut session = everything();
+    let open = session.selected()[0];
+    let subject = session
+        .state
+        .list
+        .find(open)
+        .expect("listed")
+        .display_subject();
+
+    search(&mut session, &format!("subject:\"{subject}\""));
+
+    assert_eq!(session.selected(), vec![open]);
+    assert!(session.state.reader.is_some());
+}
+
+#[test]
+fn results_without_the_open_mail_open_the_first_result() {
+    let mut session = everything();
+    let open = session.selected()[0];
+
+    search(&mut session, "from:sam");
+
+    let first = session.ids()[0];
+    assert!(!session.ids().contains(&open));
+    assert_eq!(session.selected(), vec![first]);
+    assert_eq!(session.state.reader.as_ref().map(|r| r.id), Some(first));
+}
+
+#[test]
+fn an_empty_query_goes_back_to_the_view_searched_from() {
+    let mut session = Session::inbox();
+    let inbox = session.state.view;
+    let before = session.ids();
+    search(&mut session, "from:sam");
+    search(&mut session, "from:priya");
+
+    search(&mut session, "   ");
+
+    assert_eq!(session.state.view, inbox);
+    assert_eq!(session.ids(), before);
+    assert_eq!(session.state.list_meta().search, None);
+}
+
+#[test]
+fn an_empty_query_outside_a_search_changes_nothing() {
+    let mut session = Session::inbox();
+
+    let out = search(&mut session, "");
+
+    assert!(out.commands.is_empty() && out.patches.is_empty());
+}
+
+#[test]
+fn choosing_a_folder_leaves_the_search_and_drops_late_results() {
+    let mut session = Session::inbox();
+    let inbox = session.state.view;
+    session.apply(search_intent("from:sam", SearchScope::Current, None));
+    let search_commands = std::mem::take(&mut session.unsent);
+
+    session.apply(Intent::SelectView { view: inbox });
+    session.answer();
+    let before = session.ids();
+    session.unsent = search_commands;
+    session.answer();
+
+    assert_eq!(session.state.view, inbox);
+    assert_eq!(session.ids(), before);
+    assert_eq!(session.state.list_meta().search, None);
+}
+
+#[test]
+fn filters_write_and_remove_their_operator() {
+    let mut session = everything();
+    search(&mut session, "from:sam");
+    let revision = dto(&session).text_revision;
+    let change = |on| {
+        Some(FilterChange {
+            filter: SearchFilter::Unread,
+            on,
+        })
+    };
+
+    session.apply(search_intent(
+        "from:sam",
+        SearchScope::Current,
+        change(true),
+    ));
+    session.answer();
+    let down = dto(&session);
+    assert_eq!(down.query, "from:sam is:unread");
+    assert!(down.unread && !down.starred && !down.attachment);
+    assert!(down.text_revision > revision);
+    // The first result is opened, and opening it marks it read.
+    let open = session.selected();
+    assert!(
+        session
+            .state
+            .list
+            .messages()
+            .all(|e| !e.seen || open.contains(&e.id))
+    );
+
+    session.apply(search_intent(
+        &down.query,
+        SearchScope::Current,
+        change(false),
+    ));
+    session.answer();
+    assert_eq!(dto(&session).query, "from:sam");
+    assert!(!dto(&session).unread);
+}
+
+#[test]
+fn typing_does_not_ask_the_field_to_take_the_query_back() {
+    let mut session = everything();
+    search(&mut session, "is:unread");
+    let first = dto(&session);
+
+    search(&mut session, "is:unread fro");
+
+    assert!(first.unread);
+    assert_eq!(dto(&session).text_revision, first.text_revision);
+}
+
+#[test]
+fn folder_and_account_show_while_searching_without_being_saved() {
+    let mut session = Session::inbox();
+    let saved = session.state.settings.column_visible.clone();
+    assert!(!column_ids(&session).iter().any(|id| id == "folder"));
+
+    search(&mut session, "from:sam");
+
+    for id in ["folder", "account", "account-chip"] {
+        assert!(column_ids(&session).iter().any(|c| c == id), "{id}");
+    }
+    assert_eq!(session.state.settings.column_visible, saved);
+}
+
+#[test]
+fn hiding_a_column_while_searching_does_not_save_the_forced_ones() {
+    let mut session = Session::inbox();
+    search(&mut session, "from:sam");
+
+    session.apply(Intent::SetColumns {
+        change: ColumnChange::Show {
+            column: "size".into(),
+            visible: false,
+        },
+    });
+
+    let row = session
+        .state
+        .settings
+        .column_visible
+        .iter()
+        .find(|row| row.starts_with("search\u{1f}"))
+        .expect("the search's own columns");
+    assert!(!row.contains("folder") && !row.contains("account"), "{row}");
+    assert!(!column_ids(&session).iter().any(|id| id == "size"));
+}
+
+#[test]
+fn grouped_search_lists_conversations_of_the_matches() {
+    let mut session = everything();
+    session.apply(Intent::SetConversationMode { enabled: true });
+    session.answer();
+
+    search(&mut session, "from:priya");
+
+    let found: Vec<Envelope> = session.state.list.messages().cloned().collect();
+    assert!(!found.is_empty());
+    assert!(found.iter().all(|e| e.from[0].email == "priya@company.io"));
+    assert_eq!(session.ids().len(), group_envelopes(&found).len());
+
+    search(&mut session, "lunch");
+    let rows = session
+        .state
+        .list_window(ViewKey::Search, 0, 100, &base())
+        .rows;
+    assert!(
+        rows.iter().any(|row| row.thread_count == 3),
+        "the demo conversation is one row"
+    );
+    assert!(session.state.list.message_count() > rows.len());
+}
+
+#[test]
+fn switching_the_list_mode_searches_again() {
+    let mut session = everything();
+    search(&mut session, "lunch");
+
+    let out = session.apply(Intent::SetConversationMode { enabled: true });
+
+    assert_eq!(asked(&out).0, "lunch");
+}
+
+#[test]
+fn a_result_can_be_deleted_and_brought_back() {
+    let mut session = everything();
+    search(&mut session, "from:sam");
+    let first = session.row(0);
+    session.apply(click(first));
+    session.answer();
+    let count = session.ids().len();
+
+    session.apply(Intent::Delete);
+    assert!(!session.ids().contains(&first));
+    assert_eq!(session.state.view, ViewKey::Search);
+
+    session.apply(Intent::Undo);
+    assert_eq!(session.ids().len(), count);
+    assert!(session.ids().contains(&first));
+}
+
+#[test]
+fn a_folders_new_mail_does_not_change_the_results() {
+    let mut session = everything();
+    search(&mut session, "from:sam");
+    let before = session.ids();
+    let fixture = MockFixture::standard(base());
+    let inbox = inbox_of(&fixture, 0).id;
+
+    session.state.apply_event(
+        SyncEvent::EnvelopesAppended {
+            folder: inbox,
+            envelopes: folder_list(&fixture, inbox),
+        },
+        &base(),
+    );
+
+    assert_eq!(session.ids(), before);
+}
+
+#[test]
+fn a_search_that_finds_nothing_empties_the_list() {
+    let mut session = everything();
+
+    search(&mut session, "from:nobody@nowhere.invalid");
+
+    assert!(session.ids().is_empty());
+    assert!(session.state.reader.is_none());
+}
+
+#[test]
+fn the_status_bar_says_where_the_results_come_from() {
+    let mut session = everything();
+    let status = |session: &Session| session.state.snapshot(0, &base()).status.folder_text;
+
+    search(&mut session, "from:sam");
+    assert_eq!(status(&session), "Search · Everything");
+
+    session.apply(search_intent("from:sam", SearchScope::All, None));
+    assert_eq!(status(&session), "Search · All mail");
+
+    search(&mut session, "in:trash");
+    assert_eq!(status(&session), "Search · trash");
+}
+
+#[test]
+fn a_search_is_not_saved_as_the_folder_to_reopen() {
+    let mut session = Session::inbox();
+    let saved = session.state.settings.last_folder.clone();
+
+    search(&mut session, "from:sam");
+
+    assert_eq!(session.state.settings.last_folder, saved);
+}
+
+#[test]
+fn a_search_view_cannot_be_chosen_synced_or_marked_read() {
+    let mut session = Session::inbox();
+    search(&mut session, "from:sam");
+
+    for intent in [
+        Intent::SelectView {
+            view: ViewKey::Search,
+        },
+        Intent::SyncView {
+            view: ViewKey::Search,
+        },
+        Intent::MarkViewRead {
+            view: ViewKey::Search,
+        },
+    ] {
+        assert_eq!(
+            session.state.apply_intent(intent, &base()).unwrap_err(),
+            IntentError::FolderNotAllowed
+        );
+    }
+}
+
+#[test]
+fn an_overlong_query_is_refused() {
+    let mut session = Session::inbox();
+
+    let refused = session.state.apply_intent(
+        search_intent(&"a".repeat(1001), SearchScope::Current, None),
+        &base(),
+    );
+
+    assert_eq!(refused.unwrap_err(), IntentError::QueryTooLong);
+}
+
+#[test]
+fn search_this_folder_opens_it_and_asks_for_the_field() {
+    let mut session = everything();
+    let fixture = MockFixture::standard(base());
+    let trash = special_folder(&fixture, 0, SpecialUse::Trash);
+
+    let out = session.apply(Intent::FocusSearch {
+        view: Some(ViewKey::Folder { id: trash }),
+    });
+
+    assert_eq!(session.state.view, ViewKey::Folder { id: trash });
+    assert!(matches!(out.patches.last(), Some(PatchKind::FocusSearch)));
+}
+
+#[test]
+fn the_view_searched_from_may_be_gone_on_the_way_back() {
+    let mut session = Session::inbox();
+    let ViewKey::Folder { id: inbox } = session.state.view else {
+        panic!("the inbox");
+    };
+    search(&mut session, "from:sam");
+    for folders in session.state.folders.values_mut() {
+        folders.retain(|folder| folder.id != inbox);
+    }
+
+    search(&mut session, "");
+
+    assert_eq!(session.state.view, ViewKey::Everything);
+}
+
+#[test]
+fn escape_in_the_list_leaves_the_search() {
+    let mut session = Session::inbox();
+    let inbox = session.state.view;
+    search(&mut session, "from:sam");
+
+    run(&mut session.state, "win.mail-collapse-selection");
+
+    assert_eq!(session.state.view, inbox);
+    assert_eq!(session.state.list_meta().search, None);
+}

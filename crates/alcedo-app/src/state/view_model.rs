@@ -162,12 +162,19 @@ impl AppState {
             },
             sort: self.sort_dto(),
             columns: self.column_dtos(),
+            search: self.search_dto(),
         }
     }
 
     fn status_folder(&self) -> StatusFolder {
-        let ViewKey::Folder { id } = self.view else {
-            return StatusFolder::UnifiedInbox;
+        let id = match self.view {
+            ViewKey::Everything => return StatusFolder::UnifiedInbox,
+            ViewKey::Search => {
+                return StatusFolder::Search {
+                    scope: self.search_scope_label(),
+                };
+            }
+            ViewKey::Folder { id } => id,
         };
         let Some((account, folder)) = self.folders.iter().find_map(|(account, folders)| {
             Some((*account, folders.iter().find(|folder| folder.id == id)?))

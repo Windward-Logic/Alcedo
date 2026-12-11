@@ -3,4 +3,4 @@
 /**
  * Which message collection is on screen.
  */
-export type ViewKey = { "kind": "everything" } | { "kind": "folder", id: number, };
+export type ViewKey = { "kind": "everything" } | { "kind": "folder", id: number, } | { "kind": "search" };

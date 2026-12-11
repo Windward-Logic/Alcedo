@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, SelectMode, SettingsDto, ViewKey,
+    Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, SearchScope, SelectMode,
+    SettingsDto, ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
@@ -369,6 +370,7 @@ struct ScreenFixture {
     /// Grouped into conversations, one of them open, as GNOME's
     /// `35-conversations`.
     conversations: ScreenState,
+    search: ScreenState,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -433,6 +435,7 @@ async fn export_screen_fixture_when_asked() {
     .await;
     let (column_menu, column_menu_document) = screen_on_row(1, |_| Intent::OpenColumnMenu).await;
     let (conversations, conversations_document) = screen_with_a_conversation_open().await;
+    let (search, search_document) = screen_with_search_results().await;
     let fixture = ScreenFixture {
         snapshot,
         window,
@@ -445,6 +448,7 @@ async fn export_screen_fixture_when_asked() {
             editor_document,
             column_menu_document,
             conversations_document,
+            search_document,
         ]
         .into(),
         multi_select,
@@ -455,6 +459,7 @@ async fn export_screen_fixture_when_asked() {
         folder_editor,
         column_menu,
         conversations,
+        search,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -550,6 +555,35 @@ async fn screen_with_a_conversation_open() -> (ScreenState, (String, String)) {
     let screen = screen_now(&app).await;
     let reader = screen.snapshot.reader.clone().expect("a message is open");
     let doc_url = reader.doc_url.expect("its document");
+    let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    (screen, (doc_url, html))
+}
+
+/// The results of a search for "invoice" with the first one open, as GNOME's
+/// reference capture shows, and that mail's document.
+async fn screen_with_search_results() -> (ScreenState, (String, String)) {
+    let mut app = start_with(
+        MockFixture::standard(base()),
+        crate::settings_store::mock_defaults(),
+    );
+    app.wait_for(|kind| match kind {
+        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
+        _ => None,
+    })
+    .await;
+    let search = Intent::Search {
+        query: "invoice".into(),
+        scope: SearchScope::Current,
+        filter: None,
+    };
+    app.bridge.intent(search).await.unwrap();
+    let first = screen_now(&app).await.window.rows[0].id;
+    app.bridge
+        .intent(select(first, SelectMode::Replace))
+        .await
+        .unwrap();
+    let doc_url = app.wait_for_document(first, None).await.doc_url.unwrap();
+    let screen = screen_now(&app).await;
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
     (screen, (doc_url, html))
 }

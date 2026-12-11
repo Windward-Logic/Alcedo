@@ -71,7 +71,8 @@ impl AppState {
     /// has arrived.
     pub(super) fn last_folder_for(&self, view: ViewKey) -> LastFolder {
         match view {
-            ViewKey::Everything => LastFolder::Everything,
+            // A search is not reopened (`remember_view` skips it).
+            ViewKey::Everything | ViewKey::Search => LastFolder::Everything,
             ViewKey::Folder { id } => match self.folder(id) {
                 Some(folder) => LastFolder::Mailbox {
                     account: folder.account_id,
@@ -85,6 +86,9 @@ impl AppState {
 
 /// Save the view on screen as the one to reopen, if it differs.
 pub(super) fn remember_view(state: &mut AppState, out: &mut Outcome) {
+    if state.view == ViewKey::Search {
+        return;
+    }
     let last = Some(state.last_folder_for(state.view));
     if state.settings.last_folder != last {
         state.settings.last_folder = last;
@@ -213,6 +217,7 @@ fn folders_of(state: &AppState, view: ViewKey) -> Vec<FolderId> {
             .map(|folder| folder.id)
             .into_iter()
             .collect(),
+        ViewKey::Search => Vec::new(),
     }
 }
 
@@ -267,6 +272,7 @@ pub(super) fn mark_read<Tz: TimeZone>(
 pub(super) fn sync_view(state: &AppState, view: ViewKey, out: &mut Outcome) {
     match view {
         ViewKey::Folder { id } => out.commands.push(UiCommand::SyncFolder(id)),
+        ViewKey::Search => {}
         ViewKey::Everything => out.commands.extend(
             state
                 .accounts

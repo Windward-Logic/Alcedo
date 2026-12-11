@@ -10,6 +10,7 @@ import { FolderPane } from './components/FolderPane';
 import { FolderPickerDialog } from './components/FolderPickerDialog';
 import { MessageList } from './components/MessageList';
 import { Reader } from './components/Reader';
+import { SearchBar } from './components/SearchBar';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
@@ -61,6 +62,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           }}
         />
         <main className={'content reading-' + settings.reading_pane}>
+          <SearchBar search={screen.list.search} view={screen.view} focusRequest={screen.searchFocus} send={send} />
           {screen.authRequired.map((notice) => (
             <div key={notice.account} className="banner warning" role="alert">
               {t('{account}: {message}', { account: notice.account_label, message: notice.message })}

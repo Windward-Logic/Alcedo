@@ -101,7 +101,7 @@ fn saved_path(session: &Session) -> Option<String> {
 }
 
 #[test]
-fn the_inbox_menu_has_no_rename_or_delete_and_search_waits() {
+fn the_inbox_menu_has_no_rename_or_delete() {
     let (mut session, inbox) = inbox();
 
     session.apply(Intent::OpenFolderMenu {
@@ -114,7 +114,7 @@ fn the_inbox_menu_has_no_rename_or_delete_and_search_waits() {
             "New Folder…",
             "Sync This Folder",
             "Mark All as Read",
-            "-Search This Folder",
+            "Search This Folder",
             "Empty Inbox",
             "Delete All From Date…",
         ]

@@ -4,9 +4,9 @@ use alcedo_core::{AccountId, FolderId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FolderEditorDto, FolderPickerDto,
-    FolderTreeDto, ListMeta, MenuDto, MenuTarget, ReaderDto, StatusDto, ToastDto, UnreadDto,
-    ViewKey,
+    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FilterChange, FolderEditorDto,
+    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, ReaderDto, SearchScope,
+    StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -83,6 +83,17 @@ pub enum Intent {
         id: u32,
         #[cfg_attr(feature = "ts", ts(type = "number | null"))]
         folder: Option<FolderId>,
+    },
+    /// The search field's text, its scope, or a filter button. An empty query
+    /// goes back to the view the search was started from.
+    Search {
+        query: String,
+        scope: SearchScope,
+        filter: Option<FilterChange>,
+    },
+    /// Put the keyboard in the search field, of `view` when one is named.
+    FocusSearch {
+        view: Option<ViewKey>,
     },
     /// A right-click on a row.
     OpenRowMenu {
@@ -337,6 +348,8 @@ pub enum PatchKind {
     AuthRequired {
         notices: Vec<AuthNoticeDto>,
     },
+    /// The keyboard goes to the search field.
+    FocusSearch,
     /// Every toast on screen now.
     Toasts {
         toasts: Vec<ToastDto>,

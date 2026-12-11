@@ -172,6 +172,9 @@ pub const COLUMNS: &[ColumnSpec] = &[
     },
 ];
 
+/// Always on screen while searching (GNOME's `MESSAGE_LIST_CONTEXT_COLUMNS`).
+pub const SEARCH_COLUMNS: &[&str] = &["folder", "account", "account-chip"];
+
 /// The Trash-only column, which sits after Date.
 pub const DELETED: &str = "deleted";
 
@@ -307,6 +310,8 @@ pub fn decode_sort_order(value: &str) -> &'static str {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ColumnScope {
     UnifiedInbox,
+    /// Search results.
+    Search,
     Mailbox {
         account: AccountId,
         imap_name: String,
@@ -318,6 +323,7 @@ pub enum ColumnScope {
 fn encode_scope(scope: &ColumnScope) -> String {
     match scope {
         ColumnScope::UnifiedInbox => "unified".to_string(),
+        ColumnScope::Search => "search".to_string(),
         ColumnScope::Mailbox { account, imap_name } => {
             format!("mbox:{}:{}", account.0, percent_encode(imap_name))
         }

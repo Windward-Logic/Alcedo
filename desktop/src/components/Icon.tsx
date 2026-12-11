@@ -21,6 +21,10 @@ const PATHS = {
   file: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3',
   sidebar: 'M2.5 3.5h11v9h-11zM6.5 3.5v9',
   columns: 'M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9',
+  search: 'M7 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM10 10l3.5 3.5',
+  close: 'M4 4l8 8M12 4l-8 8',
+  calendar: 'M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2.5v3M10.5 2.5v3',
+  size: 'M2.5 9.5h11v4h-11zM2.5 9.5L4 3.5h8l1.5 6M11 11.5h.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

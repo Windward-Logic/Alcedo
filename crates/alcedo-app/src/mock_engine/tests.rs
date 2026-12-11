@@ -490,3 +490,68 @@ fn a_sync_in_conversation_mode_sends_the_messages_then_the_grouped_list() {
 mod delete;
 mod folders;
 mod moves;
+
+fn search(
+    state: &mut EngineState,
+    query: &str,
+    folder_ids: Option<Vec<alcedo_core::FolderId>>,
+    mode: MessageListMode,
+) -> SyncEvent {
+    let mut events = state.handle(UiCommand::Search {
+        query: query.into(),
+        folder_ids,
+        mode,
+    });
+    assert_eq!(events.len(), 1);
+    events.remove(0)
+}
+
+#[test]
+fn search_answers_with_the_matches_newest_first() {
+    let mut state = engine();
+
+    let SyncEvent::EnvelopesReplaced { envelopes, kind } =
+        search(&mut state, "invoice", None, MessageListMode::Flat)
+    else {
+        panic!("flat mode answers with envelopes");
+    };
+
+    assert_eq!(kind, EnvelopeListKind::Search);
+    assert_eq!(envelopes.len(), 3);
+    assert!(
+        envelopes
+            .windows(2)
+            .all(|pair| pair[0].date >= pair[1].date)
+    );
+}
+
+#[test]
+fn search_in_conversation_mode_groups_the_matches() {
+    let mut state = engine();
+
+    let SyncEvent::ConversationsReplaced {
+        conversations,
+        kind,
+    } = search(&mut state, "lunch", None, MessageListMode::Conversation)
+    else {
+        panic!("conversation mode answers with conversations");
+    };
+
+    assert_eq!(kind, EnvelopeListKind::Search);
+    assert!(conversations.iter().any(|c| c.message_count == 3));
+}
+
+#[test]
+fn search_stays_within_the_folders_asked_for() {
+    let mut state = engine();
+    let inbox = inbox_of_first_account(&state);
+
+    let SyncEvent::EnvelopesReplaced { envelopes, .. } =
+        search(&mut state, "", Some(vec![inbox]), MessageListMode::Flat)
+    else {
+        panic!("flat mode answers with envelopes");
+    };
+
+    assert!(!envelopes.is_empty());
+    assert!(envelopes.iter().all(|e| e.folder_id == inbox));
+}
