@@ -3,20 +3,22 @@
 //! every other event is logged by name and dropped.
 
 use alcedo_core::{
-    AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent, normalize_sender_email,
+    AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent,
+    looks_like_network_failure, normalize_sender_email, redact_url_userinfo,
+    should_toast_sync_failure,
 };
+use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
-use super::{AppState, Effect, Outcome, columns, conversations, folding, overlays};
+use super::{AppState, Effect, Outcome, columns, conversations, folding, notices, overlays};
+use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
 use crate::mail_document::MailBody;
 use crate::message_list::row::conversation_members_ordered;
+use crate::sync_errors::{auth_required_toast, sync_error_toast};
 use crate::variant_name::variant_name;
-
-/// Raw status the sync worker sends when an account is up to date.
-const IDLE_STATUS: &str = "IDLE";
 
 pub(super) fn apply<Tz: TimeZone>(
     state: &mut AppState,
@@ -170,20 +172,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 .collect();
             state.refresh_document(now, &mut out);
         }
-        SyncEvent::Status { account, text } => {
-            if text.trim().eq_ignore_ascii_case(IDLE_STATUS) {
-                state.last_sync = Some(now.to_utc());
-                if state.auth_required.remove(&account).is_some() {
-                    out.patch(PatchKind::AuthRequired {
-                        notices: state.auth_dtos(),
-                    });
-                }
-            }
-            state.sync_status = Some(text);
-            out.patch(PatchKind::Status {
-                status: state.status_dto(),
-            });
-        }
+        SyncEvent::Status { account, text } => account_status(state, account, text, now, &mut out),
         SyncEvent::Error { account, message } => {
             folding::engine_failed(state, account, &mut out);
             // An undo the engine could not do sends no list; stop holding its
@@ -192,16 +181,22 @@ pub(super) fn apply<Tz: TimeZone>(
             if state.removals.move_failed() {
                 out.patch(toasts_patch(state));
             }
-            out.patch(PatchKind::Error { message });
+            engine_error(state, account, &message, &mut out);
         }
         SyncEvent::MessageDeleteFailed { ids, reason } => {
             deleting::delete_failed(state, &ids, &reason, &mut out);
         }
         SyncEvent::AuthRequired { account, message } => {
-            state.auth_required.insert(account, message);
+            let first_time = state
+                .auth_required
+                .insert(account, message.clone())
+                .is_none();
             out.patch(PatchKind::AuthRequired {
                 notices: state.auth_dtos(),
             });
+            if first_time {
+                sign_in_lost(state, account, &message, &mut out);
+            }
         }
         other => {
             tracing::debug!(
@@ -211,6 +206,80 @@ pub(super) fn apply<Tz: TimeZone>(
         }
     }
     out
+}
+
+/// An account's sync status. Every account's status is written to the log; the
+/// bar follows the one the folder on screen belongs to, or all with
+/// Everything. A finished sync ends the account's sign-in notice and its
+/// network outage, and, on the bar, is the last sync.
+fn account_status<Tz: TimeZone>(
+    state: &mut AppState,
+    account: AccountId,
+    text: String,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    let settled = is_settled_status(&text);
+    if settled {
+        state.network_error_toasted.remove(&Some(account));
+        if state.auth_required.remove(&account).is_some() {
+            out.patch(PatchKind::AuthRequired {
+                notices: state.auth_dtos(),
+            });
+        }
+    }
+    state.record_account_status(account, &text);
+    if !state.status_follows(account) {
+        return;
+    }
+    if settled {
+        state.last_sync = Some(now.to_utc());
+    }
+    state.sync_status = Some(text);
+    out.patch(PatchKind::Status {
+        status: state.status_dto(),
+    });
+}
+
+/// An error the engine reported: always in the log, and in a toast unless it is
+/// a network failure that is not worth one (see `should_toast_sync_failure`).
+/// The error shows once and goes with its toast; nothing stays on screen.
+fn engine_error(
+    state: &mut AppState,
+    account: Option<AccountId>,
+    message: &str,
+    out: &mut Outcome,
+) {
+    let email = account
+        .and_then(|id| state.accounts.iter().find(|a| a.id == id))
+        .map(|a| a.email.clone());
+    let toast = sync_error_toast(email.as_deref(), message);
+    let title = redact_url_userinfo(message);
+    state.record_sync_failure(account, &title, message);
+    let elapsed = state.utc_now() - state.started_at.unwrap_or_else(|| state.utc_now());
+    let already = state.network_error_toasted.contains(&account);
+    // The desktop has no network monitor yet; the network counts as up.
+    let worth_a_toast =
+        should_toast_sync_failure(message, true, elapsed.to_std().unwrap_or_default(), already);
+    if !worth_a_toast {
+        return;
+    }
+    if looks_like_network_failure(message) {
+        state.network_error_toasted.insert(account);
+    }
+    notices::say(state, toast, out);
+}
+
+/// An account that has to sign in again: a toast and a line in the log.
+fn sign_in_lost(state: &mut AppState, account: AccountId, message: &str, out: &mut Outcome) {
+    let email = state
+        .accounts
+        .iter()
+        .find(|a| a.id == account)
+        .map_or_else(|| tr!("Account"), |a| a.email.clone());
+    let toast = auth_required_toast(&email, message);
+    state.record_sync_failure(Some(account), &toast, message);
+    notices::say(state, toast, out);
 }
 
 /// A menu or dialog open on the folders must show what is there now.

@@ -4,4 +4,14 @@
  * Status bar. Text is already written in the user's language, except the
  * last-sync time, which the front end words relative to now.
  */
-export type StatusDto = { folder_text: string, stats_text: string, selection_text: string | null, sync_text: string, sync_busy: boolean, last_sync_utc_ms: number | null, };
+export type StatusDto = { folder_text: string, stats_text: string, selection_text: string | null, sync_text: string, sync_busy: boolean, 
+/**
+ * "Last sync 3m ago", as of the last change to the screen; the front end
+ * asks for it again every half minute (`Intent::RefreshClock`).
+ */
+last_sync_text: string, 
+/**
+ * The sync button's tooltip: the account and its state, then the name of
+ * the log it opens.
+ */
+sync_tip: string, };

@@ -188,14 +188,7 @@ impl MailModel {
                     let email = resolved
                         .map(|acct| acct.email.as_str())
                         .unwrap_or_else(|| trs!("Account"));
-                    let toast = if is_keyring_auth_message(&message) {
-                        trf!(
-                            "{email} is offline until the keyring is unlocked",
-                            email = email
-                        )
-                    } else {
-                        trf!("{email} is offline — reconnect required", email = email)
-                    };
+                    let toast = alcedo_app::sync_errors::auth_required_toast(email, &message);
                     self.toasts.add_toast(crate::toast::plain(&toast));
                     let debug = resolved
                         .map(|acct| self.account_debug(acct, &message))
@@ -239,9 +232,10 @@ impl MailModel {
                 let redacted = alcedo_core::redact_url_userinfo(&message);
                 let resolved =
                     account.and_then(|id| self.accounts.iter().find(|acct| acct.id == id));
-                let toast_text = resolved
-                    .map(|acct| format!("{}: {redacted}", acct.email))
-                    .unwrap_or_else(|| redacted.clone());
+                let toast_text = alcedo_app::sync_errors::sync_error_toast(
+                    resolved.map(|acct| acct.email.as_str()),
+                    &message,
+                );
                 let debug = resolved
                     .map(|acct| self.account_debug(acct, &redacted))
                     .unwrap_or_else(|| format!("status: {redacted}"));

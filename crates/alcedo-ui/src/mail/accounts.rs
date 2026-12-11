@@ -439,15 +439,7 @@ impl MailModel {
     }
 
     pub(super) fn account_debug(&self, account: &Account, raw: &str) -> String {
-        activity_log::format_account_debug(
-            &account.email,
-            &account.imap_host,
-            account.imap_port,
-            &account.smtp_host,
-            account.smtp_port,
-            alcedo_app::activity_log::auth_label(&account.auth),
-            raw,
-        )
+        activity_log::account_debug(account, raw)
     }
 
     pub(super) fn record_account_status(&mut self, account_id: AccountId, raw: &str) {

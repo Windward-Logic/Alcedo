@@ -46,4 +46,5 @@ pub mod size_label;
 pub mod startup_selection;
 pub mod state;
 pub mod status_text;
+pub mod sync_errors;
 pub mod variant_name;

@@ -141,7 +141,7 @@ pub(super) fn restore_rows<Tz: TimeZone>(
 }
 
 pub(super) fn dismiss_toast(state: &mut AppState, id: u32, out: &mut Outcome) {
-    if state.removals.dismiss(id) {
+    if state.removals.dismiss(id) || state.notices.dismiss(id) {
         out.patch(toasts_patch(state));
     }
 }
@@ -247,7 +247,7 @@ pub(super) fn delete_failed(
 
 pub(super) fn toasts_patch(state: &AppState) -> PatchKind {
     PatchKind::Toasts {
-        toasts: state.removals.toasts(),
+        toasts: state.toasts(),
     }
 }
 

@@ -11,8 +11,8 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    asking, columns, conversations, deleting, folder_editing, folder_menus, folding, moving,
-    overlays, palette, search,
+    activity, asking, columns, conversations, deleting, folder_editing, folder_menus, folding,
+    moving, overlays, palette, search,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -69,6 +69,15 @@ pub(super) fn apply<Tz: TimeZone>(
             asking::answer(state, id, accept, date.as_deref(), now, &mut out)?;
         }
         Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
+        Intent::OpenActivityLog => activity::open(state, &mut out),
+        Intent::CloseActivityLog => activity::close(state, &mut out),
+        Intent::ClearActivityLog => activity::ask_to_clear(state, &mut out),
+        Intent::SetActivityFilter { kind, on } => {
+            activity::set_filter(state, kind, on, &mut out);
+        }
+        Intent::CopyActivityLog => activity::copy(state, &mut out),
+        Intent::SaveActivityLog => activity::save(state, &mut out),
+        Intent::RefreshClock => state.refresh_clock(&mut out),
         Intent::RunAction { id } => {
             // Read before anything closes: the menu says which folder is
             // meant, and an open palette or main menu that its keys close it.

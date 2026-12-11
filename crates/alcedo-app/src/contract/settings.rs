@@ -6,6 +6,7 @@
 use alcedo_core::{AccountId, FolderId, MessageListMode};
 use serde::{Deserialize, Serialize};
 
+use crate::activity_log::{FILTER_MASK_ALL, LIMIT_DEFAULT, clamp_filter, clamp_limit};
 use crate::list_density::ListDensity;
 use crate::message_list::columns::COLUMNS;
 
@@ -58,6 +59,10 @@ pub struct SettingsDto {
     pub keyboard_shortcut_overrides: Vec<String>,
     /// Whether the app rail beside the folder pane shows.
     pub rail_visible: bool,
+    /// GNOME's `activity-log-limit`: the most entries the log keeps (50 to 2000).
+    pub activity_log_limit: i32,
+    /// GNOME's `activity-log-filter`: the kinds shown, one bit each.
+    pub activity_log_filter: i32,
 }
 
 impl Default for SettingsDto {
@@ -84,6 +89,8 @@ impl Default for SettingsDto {
             message_list_mode: "conversation".into(),
             keyboard_shortcut_overrides: Vec::new(),
             rail_visible: true,
+            activity_log_limit: LIMIT_DEFAULT,
+            activity_log_filter: FILTER_MASK_ALL,
         }
     }
 }
@@ -115,6 +122,8 @@ impl SettingsDto {
         self.folder_pane_width = self
             .folder_pane_width
             .clamp(MIN_FOLDER_PANE_WIDTH, MAX_FOLDER_PANE_WIDTH);
+        self.activity_log_limit = clamp_limit(self.activity_log_limit);
+        self.activity_log_filter = clamp_filter(self.activity_log_filter);
         self
     }
 }

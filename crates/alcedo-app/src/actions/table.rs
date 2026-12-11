@@ -358,12 +358,11 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |context| context.sync_view.map(|view| Intent::SyncView { view }),
         ..PLAIN
     },
-    // Task 2.9.
     ActionSpec {
         id: "win.activity-log",
         label: || trs!("Activity Log"),
         palette: palette(Category::View, ActionIcon::History, &["log", "activity"]),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenActivityLog),
         ..PLAIN
     },
     ActionSpec {

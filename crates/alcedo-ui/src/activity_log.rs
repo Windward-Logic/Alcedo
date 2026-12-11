@@ -14,8 +14,8 @@ use relm4::gtk::gio;
 
 pub use alcedo_app::activity_log::{
     ActivityEntry, ActivityOutcome, KIND_ACCOUNT, KIND_ALL, KIND_CONTACTS, KIND_FAILURE, KIND_MAIL,
-    KIND_SYNC, category_label, format_row_title, format_send_detail, matches_filter, outcome_label,
-    server_host, should_log_status,
+    KIND_SYNC, account_debug, category_label, format_row_title, format_send_detail, matches_filter,
+    outcome_label, server_host, should_log_status,
 };
 
 /// The window's log: the shared list of entries, a limit read from GSettings

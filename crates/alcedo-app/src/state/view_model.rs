@@ -9,19 +9,20 @@ use alcedo_core::{
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
-use super::AppState;
+use super::{AppState, Outcome};
 use crate::actions::{ActionContext, Overrides, header_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
-    FolderNodeDto, FolderTreeDto, HeaderDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto,
-    UnreadDto, ViewKey,
+    FolderNodeDto, FolderTreeDto, HeaderDto, ListMeta, PatchKind, ReaderDto, RowDto, SelectionDto,
+    StatusDto, UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::build_folder_tree;
 use crate::size_label::{format_message_size, format_size};
 use crate::status_text::{
-    FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder,
-    format_selection_info, format_stats, format_sync_status, multi_placeholder_title, sync_is_busy,
+    FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder, format_last_sync,
+    format_selection_info, format_stats, format_sync_activity_tooltip, format_sync_status,
+    multi_placeholder_title, sync_is_busy,
 };
 
 /// See [`AppState::row_names`].
@@ -223,7 +224,7 @@ impl AppState {
         // As in GNOME, the status bar counts messages, not rows.
         let total = self.list.message_count() as u32;
         let selection_text = self.selection_text(total);
-        let raw_sync = self.sync_status.as_deref();
+        let raw_sync = self.raw_sync();
         StatusDto {
             folder_text,
             stats_text: format_stats(FolderStats {
@@ -234,7 +235,57 @@ impl AppState {
             selection_text,
             sync_text: format_sync_status(raw_sync),
             sync_busy: sync_is_busy(raw_sync),
-            last_sync_utc_ms: self.last_sync.map(|at| at.timestamp_millis()),
+            last_sync_text: self.last_sync_text(),
+            sync_tip: format_sync_activity_tooltip(
+                self.status_account().map(|account| account.email.as_str()),
+                raw_sync,
+            ),
+        }
+    }
+
+    /// What the status bar's sync part reports: GNOME's own words for demo
+    /// data and for a store without accounts, else what the engine last said.
+    fn raw_sync(&self) -> Option<&str> {
+        if self.config.mock {
+            Some("Mock data")
+        } else if self.accounts.is_empty() && !self.config.had_accounts {
+            Some("No accounts")
+        } else {
+            self.sync_status.as_deref()
+        }
+    }
+
+    /// The account whose state the status bar follows: the one the folder on
+    /// screen belongs to. With Everything or a search, all of them.
+    fn status_account(&self) -> Option<&Account> {
+        let ViewKey::Folder { id } = self.view else {
+            return None;
+        };
+        let owner = self.folder(id)?.account_id;
+        self.accounts.iter().find(|account| account.id == owner)
+    }
+
+    /// Whether a status from `account` is the one the bar shows.
+    pub(super) fn status_follows(&self, account: AccountId) -> bool {
+        self.status_account().is_none_or(|own| own.id == account)
+    }
+
+    fn last_sync_text(&self) -> String {
+        match self.last_sync {
+            Some(at) => format_last_sync(at, self.utc_now()),
+            None => tr!("Never synced"),
+        }
+    }
+
+    /// The half-minute tick: send the status again when the last-sync words
+    /// have moved on.
+    pub(super) fn refresh_clock(&mut self, out: &mut Outcome) {
+        let text = self.last_sync_text();
+        if text != self.last_sync_shown {
+            self.last_sync_shown = text;
+            out.patch(PatchKind::Status {
+                status: self.status_dto(),
+            });
         }
     }
 

@@ -140,12 +140,20 @@ fn a_move_that_fails_brings_the_row_back_and_withdraws_undo() {
     let outcomes = session.answer();
 
     assert!(session.ids().contains(&first));
-    assert!(session.toasts().is_empty());
+    assert!(session.toasts().iter().all(|toast| !toast.undo));
+    assert!(
+        session
+            .toast_texts()
+            .iter()
+            .any(|text| text.starts_with("carol@yahoo.com: imap: UID MOVE")),
+        "the error is said in a toast: {:?}",
+        session.toast_texts()
+    );
     assert!(
         outcomes
             .iter()
             .flat_map(|out| &out.patches)
-            .any(|patch| matches!(patch, PatchKind::Error { .. }))
+            .any(|patch| matches!(patch, PatchKind::Toasts { .. }))
     );
 }
 

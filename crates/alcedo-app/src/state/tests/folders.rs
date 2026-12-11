@@ -397,7 +397,8 @@ fn an_engine_error_ends_the_running_toast() {
         &base(),
     );
 
-    assert!(session.toast_texts().is_empty());
+    // Only the error is left; the "deleting…" toast that would stay forever is gone.
+    assert_eq!(session.toast_texts(), ["offline"]);
 }
 
 #[test]

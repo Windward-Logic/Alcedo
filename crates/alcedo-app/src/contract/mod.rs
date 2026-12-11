@@ -12,13 +12,15 @@ mod messages;
 mod settings;
 
 pub use dto::{
-    AccountDto, ActionDto, ActionIcon, ActionScope, AddressDto, AttachmentDto, AuthNoticeDto,
-    ColumnDto, ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FilterChange,
-    FocusDto, FolderEditorDto, FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto,
-    HeaderButtonDto, HeaderDto, KeyDto, LabelPartDto, ListMeta, ListWindow, MenuAnchor, MenuDto,
-    MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PaletteDto, PaletteRowDto,
-    PickerRowDto, ReaderDto, RowDto, SearchDto, SearchFilter, SearchScope, SearchSuggestionDto,
-    SelectionDto, SortDto, StatusDto, SuggestionKind, ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
+    ActivityPlaceholderDto, AddressDto, AttachmentDto, AuthNoticeDto, ColumnDto, ConfirmDto,
+    DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto, FilterChange, FocusDto,
+    FolderEditorDto, FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto, HeaderButtonDto,
+    HeaderDto, KeyDto, LabelPartDto, ListMeta, ListWindow, LogCategory, LogEntryDto, LogOutcome,
+    MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PaletteDto,
+    PaletteRowDto, PickerRowDto, ReaderDto, RowDto, SearchDto, SearchFilter, SearchScope,
+    SearchSuggestionDto, SelectionDto, SortDto, StatusDto, SuggestionKind, ToastDto, UnreadDto,
+    ViewKey,
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,

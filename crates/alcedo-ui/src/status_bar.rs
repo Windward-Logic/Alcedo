@@ -1,6 +1,6 @@
 //! Window status bar: sync, folder, counts, and network.
 
-use alcedo_i18n::{tr, trf, trs};
+use alcedo_i18n::{tr, trs};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -11,7 +11,8 @@ use relm4::gtk::prelude::*;
 
 pub use alcedo_app::status_text::{
     FolderStats, SelectionInfo, StatusFolder, format_folder, format_last_sync, format_selection,
-    format_selection_info, format_stats, format_sync_status, sync_is_busy,
+    format_selection_info, format_stats, format_sync_activity_tooltip, format_sync_status,
+    sync_is_busy,
 };
 
 /// Bottom status bar widgets.
@@ -194,22 +195,6 @@ impl StatusBar {
     }
 }
 
-/// Activity-log button tooltip when the selected account has sync status.
-pub fn format_sync_activity_tooltip(email: Option<&str>, raw: Option<&str>) -> String {
-    let status = format_sync_status(raw);
-    if let Some(email) = email.filter(|value| !value.is_empty())
-        && !status.is_empty()
-    {
-        // TRANSLATORS: tooltip; {status} is a sync state such as "Up to date".
-        return trf!(
-            "{email} — {status}. Activity log",
-            email = email,
-            status = status
-        );
-    }
-    tr!("Activity log")
-}
-
 /// Minimum time the sync icon and last-sync caption stay animating.
 pub const MIN_SYNC_ANIMATION: Duration = Duration::from_secs(1);
 
@@ -241,22 +226,6 @@ pub fn format_network(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn format_sync_activity_tooltip_includes_email_and_status() {
-        assert_eq!(
-            format_sync_activity_tooltip(Some("ada@example.com"), Some("IDLE")),
-            "ada@example.com — Up to date. Activity log"
-        );
-        assert_eq!(
-            format_sync_activity_tooltip(None, Some("IDLE")),
-            "Activity log"
-        );
-        assert_eq!(
-            format_sync_activity_tooltip(Some(""), Some("IDLE")),
-            "Activity log"
-        );
-    }
 
     #[test]
     fn sync_chrome_stays_busy_during_the_animation_hold() {

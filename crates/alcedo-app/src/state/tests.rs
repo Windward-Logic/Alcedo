@@ -12,6 +12,7 @@ use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
+mod activity;
 mod columns;
 mod conversations;
 mod delete;
@@ -43,6 +44,8 @@ fn base() -> DateTime<Utc> {
 fn config() -> AppConfig {
     AppConfig {
         mail_origin: "alcedo-mail://localhost".into(),
+        mock: false,
+        had_accounts: true,
     }
 }
 
@@ -776,7 +779,8 @@ fn sign_in_notice_shows_until_the_account_syncs_again() {
         &base(),
     );
     assert!(
-        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }] if notices.len() == 1)
+        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }, PatchKind::Toasts { toasts }]
+            if notices.len() == 1 && toasts[0].text.ends_with("is offline — reconnect required"))
     );
     let out = state.apply_event(
         SyncEvent::Status {
@@ -790,10 +794,7 @@ fn sign_in_notice_shows_until_the_account_syncs_again() {
             .iter()
             .any(|p| matches!(p, PatchKind::AuthRequired { notices } if notices.is_empty()))
     );
-    assert_eq!(
-        state.status_dto().last_sync_utc_ms,
-        Some(base().timestamp_millis())
-    );
+    assert_eq!(state.status_dto().last_sync_text, "Last sync just now");
 }
 
 #[test]

@@ -4,7 +4,7 @@ use alcedo_core::{AccountId, FolderId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FilterChange, FolderEditorDto,
+    AccountDto, ActionDto, ActivityDto, AuthNoticeDto, ConfirmDto, FilterChange, FolderEditorDto,
     FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto,
     SearchScope, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
@@ -209,6 +209,23 @@ pub enum Intent {
     DismissToast {
         id: u32,
     },
+    /// Show the activity log.
+    OpenActivityLog,
+    CloseActivityLog,
+    /// Ask before emptying the log.
+    ClearActivityLog,
+    /// Show or hide the entries of one kind (a bit of the saved filter).
+    SetActivityFilter {
+        kind: u32,
+        on: bool,
+    },
+    /// Put the log, as plain text, on the clipboard.
+    CopyActivityLog,
+    /// Ask where to save the log, as plain text, and write it there.
+    SaveActivityLog,
+    /// The half-minute tick: words that depend on the time of day (the last
+    /// sync) are written again.
+    RefreshClock,
     /// Run one action: a shortcut, a menu item, a header button or a palette
     /// row.
     RunAction {
@@ -326,6 +343,7 @@ pub struct Snapshot {
     pub menu: Option<MenuDto>,
     pub folder_editor: Option<FolderEditorDto>,
     pub palette: Option<PaletteDto>,
+    pub activity: Option<ActivityDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
 }
@@ -367,9 +385,6 @@ pub enum PatchKind {
     Status {
         status: StatusDto,
     },
-    Error {
-        message: String,
-    },
     AuthRequired {
         notices: Vec<AuthNoticeDto>,
     },
@@ -393,6 +408,10 @@ pub enum PatchKind {
     /// The question on screen now, if any.
     Confirm {
         confirm: Option<ConfirmDto>,
+    },
+    /// The activity dialog on screen now, if any.
+    Activity {
+        activity: Option<ActivityDto>,
     },
     /// The folder picker on screen now, if any.
     Picker {

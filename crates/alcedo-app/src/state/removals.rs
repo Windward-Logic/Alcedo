@@ -72,12 +72,19 @@ pub(super) struct Removals {
     notice: Option<ToastDto>,
     /// A folder's date delete that has not finished.
     running: Option<ToastDto>,
+    /// Lines for the activity log: what finished since it was last drained.
+    journal: Vec<String>,
     last_id: u32,
 }
 
 impl Removals {
     pub fn can_undo(&self) -> bool {
         self.toast.as_ref().is_some_and(|toast| toast.undo)
+    }
+
+    /// What finished since the last call, for the activity log.
+    pub fn take_journal(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.journal)
     }
 
     pub fn toasts(&self) -> Vec<ToastDto> {
@@ -123,6 +130,7 @@ impl Removals {
             batch.owns_toast = false;
         }
         self.offer(undoable);
+        self.journal.push(title.clone());
         self.toast = Some(self.toast_dto(title, true, Some(TOAST_MS)));
     }
 
@@ -144,6 +152,7 @@ impl Removals {
     /// A date delete finished.
     pub fn finished(&mut self, text: String) {
         self.running = None;
+        self.journal.push(text.clone());
         self.notice = Some(self.toast_dto(text, false, Some(FOLDER_TOAST_MS)));
     }
 
@@ -312,6 +321,7 @@ impl Removals {
         }
         let title = delete_success_title(batch.kind, batch.moved.len(), batch.permanent.len());
         let undo = !self.undo.items.is_empty();
+        self.journal.push(title.clone());
         self.toast = Some(self.toast_dto(title, undo, Some(TOAST_MS)));
     }
 
@@ -325,7 +335,7 @@ impl Removals {
         }
     }
 
-    fn next_id(&mut self) -> u32 {
+    pub(super) fn next_id(&mut self) -> u32 {
         self.last_id = self.last_id.wrapping_add(1);
         self.last_id
     }

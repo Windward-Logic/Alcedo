@@ -8,7 +8,7 @@
 
 use std::collections::VecDeque;
 
-use alcedo_core::{AuthMethod, redact_url_userinfo};
+use alcedo_core::{Account, AuthMethod, redact_url_userinfo};
 use chrono::{DateTime, TimeZone, Utc};
 
 pub const KIND_MAIL: u32 = 1 << 0;
@@ -173,6 +173,18 @@ pub fn format_account_debug(
     lines.join("\n")
 }
 
+/// [`format_account_debug`] for an account of the engine.
+pub fn account_debug(account: &Account, raw: &str) -> String {
+    format_account_debug(
+        &account.imap_host,
+        account.imap_port,
+        &account.smtp_host,
+        account.smtp_port,
+        auth_label(&account.auth),
+        raw,
+    )
+}
+
 pub fn server_host(url: &str) -> Option<String> {
     let after_scheme = url.split("://").nth(1).unwrap_or(url);
     let host_part = after_scheme.rsplit('@').next().unwrap_or(after_scheme);
@@ -236,11 +248,11 @@ pub fn format_send_detail(
 }
 
 /// The time of day an entry happened, in the reader's time zone.
-pub fn format_activity_time<Tz: TimeZone>(at: DateTime<Utc>, zone: &Tz) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
-    at.with_timezone(zone).format("%H:%M:%S").to_string()
+pub fn format_activity_time<Tz: TimeZone>(at: DateTime<Utc>, zone: &Tz) -> String {
+    at.with_timezone(zone)
+        .naive_local()
+        .format("%H:%M:%S")
+        .to_string()
 }
 
 pub fn outcome_label(outcome: ActivityOutcome) -> &'static str {
@@ -269,17 +281,14 @@ pub fn category_label(kind: u32) -> &'static str {
 pub fn format_activity_export<'a, Tz: TimeZone>(
     entries: impl IntoIterator<Item = &'a ActivityEntry>,
     exported_at: DateTime<Tz>,
-) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
+) -> String {
     let entries: Vec<&ActivityEntry> = entries.into_iter().collect();
     let zone = exported_at.timezone();
     let mut out = String::new();
     out.push_str("Alcedo activity log\n");
     out.push_str(&format!(
         "Exported: {}\n",
-        exported_at.format("%Y-%m-%d %H:%M:%S")
+        exported_at.naive_local().format("%Y-%m-%d %H:%M:%S")
     ));
     out.push_str(&format!("Entries: {} (newest first)", entries.len()));
 
@@ -290,7 +299,11 @@ where
     out.push('\n');
 
     for (index, entry) in entries.iter().enumerate() {
-        let local_time = entry.at.with_timezone(&zone).format("%Y-%m-%d %H:%M:%S");
+        let local_time = entry
+            .at
+            .with_timezone(&zone)
+            .naive_local()
+            .format("%Y-%m-%d %H:%M:%S");
         let account_one_line = entry.account.replace(['\t', '\n', '\r'], " ");
         let title_one_line = entry.title.replace(['\t', '\n', '\r'], " ");
         out.push_str(&format!(
@@ -317,11 +330,9 @@ where
     out
 }
 
-pub fn suggested_activity_filename<Tz: TimeZone>(exported_at: DateTime<Tz>) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
+pub fn suggested_activity_filename<Tz: TimeZone>(exported_at: DateTime<Tz>) -> String {
     exported_at
+        .naive_local()
         .format("alcedo-activity-%Y%m%d-%H%M%S.txt")
         .to_string()
 }

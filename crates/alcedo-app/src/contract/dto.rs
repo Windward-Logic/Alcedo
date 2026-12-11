@@ -383,8 +383,12 @@ pub struct StatusDto {
     pub selection_text: Option<String>,
     pub sync_text: String,
     pub sync_busy: bool,
-    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
-    pub last_sync_utc_ms: Option<i64>,
+    /// "Last sync 3m ago", as of the last change to the screen; the front end
+    /// asks for it again every half minute (`Intent::RefreshClock`).
+    pub last_sync_text: String,
+    /// The sync button's tooltip: the account and its state, then the name of
+    /// the log it opens.
+    pub sync_tip: String,
 }
 
 /// An account that needs signing in again (shown as a banner; signing in is
@@ -626,6 +630,85 @@ pub struct MenuItemDto {
     pub shortcut: Option<String>,
     /// What the item opens instead of running an action.
     pub submenu: Option<Vec<MenuSectionDto>>,
+}
+
+/// The activity dialog: the log as the filter shows it, and the words around
+/// it, all in the user's language.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ActivityDto {
+    pub title: String,
+    pub close_label: String,
+    pub clear_label: String,
+    pub clear_tip: String,
+    pub copy_label: String,
+    pub copy_tip: String,
+    pub save_label: String,
+    pub save_tip: String,
+    pub filters_label: String,
+    pub list_label: String,
+    pub filters: Vec<ActivityFilterDto>,
+    /// The entries the filter shows, newest first.
+    pub entries: Vec<LogEntryDto>,
+    /// Why there is nothing to list, when there is not; `None` with entries.
+    pub placeholder: Option<ActivityPlaceholderDto>,
+    /// Whether the log has any entry at all, for Clear, Copy and Save.
+    pub has_entries: bool,
+}
+
+/// One check box of the activity dialog.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ActivityFilterDto {
+    /// Sent back in `Intent::SetActivityFilter`.
+    pub kind: u32,
+    pub label: String,
+    pub on: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ActivityPlaceholderDto {
+    pub title: String,
+    pub text: String,
+}
+
+/// One line of the log.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct LogEntryDto {
+    /// Stays with the entry while newer ones are added, for the list's keys.
+    pub id: u32,
+    /// With the account in front, unless the title names it.
+    pub title: String,
+    pub detail: String,
+    /// Shown under the row when it is opened; empty for a plain row.
+    pub debug: String,
+    /// The time of day, in the user's time zone.
+    pub time: String,
+    pub outcome: LogOutcome,
+    pub category: LogCategory,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum LogOutcome {
+    Info,
+    Success,
+    Failure,
+}
+
+/// What the row's icon shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum LogCategory {
+    Mail,
+    Sync,
+    Account,
+    Contacts,
+    Other,
 }
 
 /// The command palette: a filter field and the commands that match it.

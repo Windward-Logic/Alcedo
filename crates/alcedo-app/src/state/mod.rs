@@ -11,6 +11,7 @@
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
+mod activity;
 mod asking;
 mod columns;
 mod conversations;
@@ -22,6 +23,7 @@ mod folding;
 mod intents;
 mod list;
 mod moving;
+mod notices;
 mod overlays;
 mod palette;
 mod reader;
@@ -37,11 +39,13 @@ mod tests;
 
 use std::collections::{HashMap, HashSet};
 
+pub use activity::SaveOutcome;
+
 use alcedo_core::{
     Account, AccountId, Address, CidInline, Contact, Envelope, Folder, FolderId, MessageId,
     MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand, should_load_remote_images,
 };
-use chrono::{DateTime, TimeZone, Utc};
+use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
 
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
@@ -50,9 +54,11 @@ use crate::open_read::{OpenCause, marks_read};
 use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
+use activity::Activity;
 use columns::ListSort;
 use folding::FolderWork;
 use list::ViewList;
+use notices::Notices;
 use overlays::Overlays;
 use reader::{LoadedBody, OpenReader};
 use removals::Removals;
@@ -72,6 +78,11 @@ pub struct AppConfig {
     /// Origin the mail documents are served from, without a trailing slash
     /// (`alcedo-mail://localhost`, or `http://alcedo-mail.localhost` on Windows).
     pub mail_origin: String,
+    /// Running on demo data: the status bar says so, as GNOME's does.
+    pub mock: bool,
+    /// Whether the store held an account at start; without one the status bar
+    /// says "No accounts" until the engine announces one.
+    pub had_accounts: bool,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.
@@ -92,6 +103,11 @@ pub enum Effect {
     ComposeMailto { url: String },
     /// Write the settings file. Boxed: far larger than the other effects.
     SaveSettings { settings: Box<SettingsDto> },
+    /// Put this text on the clipboard.
+    CopyText { text: String },
+    /// Ask where to save this text and write it there; the answer comes back
+    /// as [`AppState::text_file_saved`].
+    SaveTextFile { file_name: String, text: String },
     /// Close the app.
     Quit,
 }
@@ -188,6 +204,18 @@ pub struct AppState {
     search: Option<ActiveSearch>,
     /// See [`crate::contract::SearchDto::text_revision`].
     search_text_revision: u32,
+    notices: Notices,
+    activity: Activity,
+    /// The first and the latest time the state was handed, and the user's
+    /// offset then. The state reads no clock: these are what it was told.
+    started_at: Option<DateTime<Utc>>,
+    latest_at: Option<DateTime<Utc>>,
+    zone: FixedOffset,
+    /// Accounts whose network failure has been toasted since their last good
+    /// sync, so one outage shows once.
+    network_error_toasted: HashSet<Option<AccountId>>,
+    /// The last-sync caption as last sent, to resend it only when it changes.
+    last_sync_shown: String,
 }
 
 impl AppState {
@@ -233,6 +261,13 @@ impl AppState {
             auth_required: HashMap::new(),
             search: None,
             search_text_revision: 0,
+            notices: Notices::default(),
+            activity: Activity::default(),
+            started_at: None,
+            latest_at: None,
+            zone: Utc.fix(),
+            network_error_toasted: HashSet::new(),
+            last_sync_shown: String::new(),
         }
     }
 
@@ -279,12 +314,13 @@ impl AppState {
             status: self.status_dto(),
             auth_required: self.auth_dtos(),
             settings: self.settings.clone(),
-            toasts: self.removals.toasts(),
+            toasts: self.toasts(),
             confirm: self.confirm_dto(),
             picker: self.picker_dto(),
             menu: self.menu_dto(),
             folder_editor: self.folder_editor_dto(),
             palette: self.palette_dto(),
+            activity: self.activity_dto(),
             actions: action_dtos(&Overrides::saved(
                 &self.settings.keyboard_shortcut_overrides,
             )),
@@ -321,7 +357,10 @@ impl AppState {
     }
 
     pub fn apply_event<Tz: TimeZone>(&mut self, event: SyncEvent, now: &DateTime<Tz>) -> Outcome {
-        events::apply(self, event, now)
+        self.take_time(now);
+        let mut out = events::apply(self, event, now);
+        activity::flush(self, &mut out);
+        out
     }
 
     pub fn apply_intent<Tz: TimeZone>(
@@ -329,7 +368,23 @@ impl AppState {
         intent: Intent,
         now: &DateTime<Tz>,
     ) -> Result<Outcome, IntentError> {
-        intents::apply(self, intent, now)
+        self.take_time(now);
+        let mut out = intents::apply(self, intent, now)?;
+        activity::flush(self, &mut out);
+        Ok(out)
+    }
+
+    /// Remember when this call happened and in which time zone, for what the
+    /// state writes down (the log's times, the last sync's age).
+    fn take_time<Tz: TimeZone>(&mut self, now: &DateTime<Tz>) {
+        let at = now.to_utc();
+        self.started_at.get_or_insert(at);
+        self.latest_at = Some(at);
+        self.zone = now.offset().fix();
+    }
+
+    fn utc_now(&self) -> DateTime<Utc> {
+        self.latest_at.unwrap_or_default()
     }
 
     fn list_mode(&self) -> MessageListMode {

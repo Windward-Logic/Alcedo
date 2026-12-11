@@ -51,4 +51,12 @@ keyboard_shortcut_overrides: Array<string>,
 /**
  * Whether the app rail beside the folder pane shows.
  */
-rail_visible: boolean, };
+rail_visible: boolean, 
+/**
+ * GNOME's `activity-log-limit`: the most entries the log keeps (50 to 2000).
+ */
+activity_log_limit: number, 
+/**
+ * GNOME's `activity-log-filter`: the kinds shown, one bit each.
+ */
+activity_log_filter: number, };

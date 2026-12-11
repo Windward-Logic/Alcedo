@@ -31,6 +31,9 @@ pub struct MockFixture {
     pub failing_moves: HashSet<MessageId>,
     /// Folders the server refuses to delete.
     pub failing_folder_deletes: HashSet<FolderId>,
+    /// The server refuses every sync with an error, so the error toast and
+    /// the activity log can be tried end to end.
+    pub refuse_sync: bool,
 }
 
 impl MockFixture {
@@ -72,6 +75,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            refuse_sync: false,
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
@@ -138,6 +142,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            refuse_sync: false,
         };
         fixture.recount_folders();
         fixture
@@ -172,6 +177,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            refuse_sync: false,
         };
         fixture.recount_folders();
         fixture

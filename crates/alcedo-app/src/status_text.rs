@@ -142,6 +142,23 @@ pub fn multi_placeholder_title(count: u32) -> String {
     ntr!("{n} message selected", "{n} messages selected", count)
 }
 
+/// The sync button's tooltip: the account's state when one is selected, and
+/// always the name of the log the button opens.
+pub fn format_sync_activity_tooltip(email: Option<&str>, raw: Option<&str>) -> String {
+    let status = format_sync_status(raw);
+    if let Some(email) = email.filter(|value| !value.is_empty())
+        && !status.is_empty()
+    {
+        // TRANSLATORS: tooltip; {status} is a sync state such as "Up to date".
+        return trf!(
+            "{email} — {status}. Activity log",
+            email = email,
+            status = status
+        );
+    }
+    tr!("Activity log")
+}
+
 /// Relative last-sync caption.
 pub fn format_last_sync(at: DateTime<Utc>, now: DateTime<Utc>) -> String {
     let secs = (now - at).num_seconds().max(0);
@@ -279,6 +296,22 @@ mod tests {
             Some("1 selected".into())
         );
         assert_eq!(format_selection_info(SelectionInfo::Count(0)), None);
+    }
+
+    #[test]
+    fn format_sync_activity_tooltip_includes_email_and_status() {
+        assert_eq!(
+            format_sync_activity_tooltip(Some("ada@example.com"), Some("IDLE")),
+            "ada@example.com — Up to date. Activity log"
+        );
+        assert_eq!(
+            format_sync_activity_tooltip(None, Some("IDLE")),
+            "Activity log"
+        );
+        assert_eq!(
+            format_sync_activity_tooltip(Some(""), Some("IDLE")),
+            "Activity log"
+        );
     }
 
     #[test]

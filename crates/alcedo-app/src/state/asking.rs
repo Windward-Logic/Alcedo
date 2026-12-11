@@ -6,7 +6,7 @@ use alcedo_core::{Folder, FolderId, MessageId};
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
-use super::{AppState, IntentError, Outcome, deleting, folding, intents};
+use super::{AppState, IntentError, Outcome, activity, deleting, folding, intents};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::permanent_delete_dialog_copy;
 use crate::folder_text::{
@@ -27,6 +27,8 @@ pub(super) enum Ask {
         url: String,
         named: String,
     },
+    /// Empty the activity log.
+    ClearActivity,
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -77,6 +79,7 @@ pub(super) fn answer<Tz: TimeZone>(
         Ask::Expunge(ids) => deleting::expunge(state, &ids, now, out),
         // Checked when it was asked about, so it parses again.
         Ask::OpenLink { url, .. } => out.effects.push(intents::link_effect(&url)?),
+        Ask::ClearActivity => activity::clear(state),
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -127,6 +130,11 @@ impl AppState {
                 detail = Some(url.clone());
                 open_link_question(url, named)
             }
+            Ask::ClearActivity => QuestionText {
+                title: tr!("Clear activity log?"),
+                body: tr!("This removes all entries for this session. This cannot be undone."),
+                accept_label: tr!("Clear"),
+            },
             Ask::Expunge(ids) => {
                 let (title, body, accept_label) = permanent_delete_dialog_copy(ids.len());
                 QuestionText {
