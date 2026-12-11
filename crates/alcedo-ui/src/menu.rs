@@ -177,8 +177,8 @@ fn folder_crud_section(spec: &FolderMenuSpec) -> Vec<(String, &'static str)> {
     match spec.kind {
         FolderMenuKind::Selectable if spec.special == SpecialUse::Other => vec![
             (tr!("_New Folder…"), ACTION_FOLDER_CTX_NEW),
-            ("_Rename…".to_string(), ACTION_FOLDER_CTX_RENAME),
-            ("_Delete…".to_string(), ACTION_FOLDER_CTX_DELETE),
+            (tr!("_Rename…"), ACTION_FOLDER_CTX_RENAME),
+            (tr!("_Delete…"), ACTION_FOLDER_CTX_DELETE),
         ],
         FolderMenuKind::Selectable => vec![(tr!("_New Folder…"), ACTION_FOLDER_CTX_NEW)],
         FolderMenuKind::Unified
@@ -221,9 +221,9 @@ pub fn folder_menu_entries(spec: &FolderMenuSpec) -> Vec<Vec<(String, &'static s
             ]);
             if let Some(expanded) = spec.expand {
                 let label = if expanded {
-                    "_Collapse".to_string()
+                    tr!("_Collapse")
                 } else {
-                    "_Expand".to_string()
+                    tr!("_Expand")
                 };
                 sections.push(vec![(label, ACTION_FOLDER_CTX_TOGGLE_EXPAND)]);
             }
@@ -231,9 +231,9 @@ pub fn folder_menu_entries(spec: &FolderMenuSpec) -> Vec<Vec<(String, &'static s
         FolderMenuKind::Inert => {
             if let Some(expanded) = spec.expand {
                 let label = if expanded {
-                    "_Collapse".to_string()
+                    tr!("_Collapse")
                 } else {
-                    "_Expand".to_string()
+                    tr!("_Expand")
                 };
                 sections.push(vec![(label, ACTION_FOLDER_CTX_TOGGLE_EXPAND)]);
             }
@@ -287,9 +287,9 @@ fn message_menu() -> gio::Menu {
     append_section(
         &message,
         &[
-            ("_Reply", ACTION_REPLY),
+            (trs!("_Reply"), ACTION_REPLY),
             (trs!("Reply _All"), ACTION_REPLY_ALL),
-            ("_Forward", ACTION_FORWARD),
+            (trs!("_Forward"), ACTION_FORWARD),
         ],
     );
     append_extension_actions(&message);
@@ -298,8 +298,8 @@ fn message_menu() -> gio::Menu {
         &[
             (trs!("Mark as _Read"), ACTION_MARK_READ),
             (trs!("Mark as _Unread"), ACTION_MARK_UNREAD),
-            ("_Star", ACTION_STAR),
-            ("_Unstar", ACTION_UNSTAR),
+            (trs!("_Star"), ACTION_STAR),
+            (trs!("_Unstar"), ACTION_UNSTAR),
         ],
     );
     append_section(
@@ -320,8 +320,8 @@ fn message_menu() -> gio::Menu {
     append_section(
         &message,
         &[
-            ("_Archive", ACTION_ARCHIVE),
-            ("_Delete", ACTION_DELETE),
+            (trs!("_Archive"), ACTION_ARCHIVE),
+            (trs!("_Delete"), ACTION_DELETE),
             (trs!("Delete _Permanently…"), ACTION_DELETE_PERMANENTLY),
         ],
     );
@@ -355,9 +355,9 @@ pub fn mail_selection_menu() -> gio::Menu {
     append_section(
         &menu,
         &[
-            ("_Reply", ACTION_REPLY_WINDOW),
+            (trs!("_Reply"), ACTION_REPLY_WINDOW),
             (trs!("Reply _All"), ACTION_REPLY_ALL_WINDOW),
-            ("_Forward", ACTION_FORWARD_WINDOW),
+            (trs!("_Forward"), ACTION_FORWARD_WINDOW),
         ],
     );
     append_extension_actions(&menu);
@@ -366,8 +366,8 @@ pub fn mail_selection_menu() -> gio::Menu {
         &[
             (trs!("Mark as _Read"), ACTION_MARK_READ),
             (trs!("Mark as _Unread"), ACTION_MARK_UNREAD),
-            ("_Star", ACTION_STAR),
-            ("_Unstar", ACTION_UNSTAR),
+            (trs!("_Star"), ACTION_STAR),
+            (trs!("_Unstar"), ACTION_UNSTAR),
         ],
     );
     append_section(
@@ -388,8 +388,8 @@ pub fn mail_selection_menu() -> gio::Menu {
     append_section(
         &menu,
         &[
-            ("_Archive", ACTION_ARCHIVE),
-            ("_Delete", ACTION_DELETE),
+            (trs!("_Archive"), ACTION_ARCHIVE),
+            (trs!("_Delete"), ACTION_DELETE),
             (trs!("Delete _Permanently…"), ACTION_DELETE_PERMANENTLY),
         ],
     );
@@ -541,6 +541,63 @@ mod tests {
             }
         }
         labels
+    }
+
+    fn raw_labels(model: &impl IsA<gio::MenuModel>) -> Vec<String> {
+        let model = model.as_ref();
+        let mut labels = Vec::new();
+        for i in 0..model.n_items() {
+            if let Some(label) = model.item_attribute_value(i, gio::MENU_ATTRIBUTE_LABEL, None)
+                && let Some(label) = label.get::<String>()
+            {
+                labels.push(label);
+            }
+            for link in [gio::MENU_LINK_SECTION, gio::MENU_LINK_SUBMENU] {
+                if let Some(linked) = model.item_link(i, link) {
+                    labels.extend(raw_labels(&linked));
+                }
+            }
+        }
+        labels
+    }
+
+    /// A label written outside `tr!` is not extracted from this file, and shows
+    /// in English whatever the language.
+    #[test]
+    fn every_menu_label_is_in_the_translation_catalogue() {
+        const CATALOGUE: &str = include_str!("../../../po/alcedo.pot");
+        // Stands for a folder's name, which is filled into a translated label.
+        const FOLDER: &str = "\u{1}";
+        let mut labels = raw_labels(&primary_menu_model());
+        labels.extend(raw_labels(&mail_selection_menu()));
+        for (kind, expand) in [
+            (FolderMenuKind::Selectable, Some(true)),
+            (FolderMenuKind::Selectable, Some(false)),
+            (FolderMenuKind::Unified, None),
+            (FolderMenuKind::AccountHeader, None),
+            (FolderMenuKind::HiddenAccountHeader, None),
+        ] {
+            let entries = folder_menu_entries(&FolderMenuSpec {
+                kind,
+                special: SpecialUse::Other,
+                unread: 0,
+                total: 0,
+                expand,
+                display_name: FOLDER.to_string(),
+            });
+            labels.extend(entries.into_iter().flatten().map(|(label, _)| label));
+        }
+        let missing: Vec<_> = labels
+            .iter()
+            .filter(|label| !label.contains(FOLDER))
+            .filter(|label| {
+                let msgid = format!("\nmsgid \"{label}\"\n");
+                !CATALOGUE.split("\n\n").any(|entry| {
+                    entry.contains(&msgid) && entry.contains("crates/alcedo-ui/src/menu.rs:")
+                })
+            })
+            .collect();
+        assert!(missing.is_empty(), "not translatable: {missing:?}");
     }
 
     /// Header capitalization: every word starts with a capital except short

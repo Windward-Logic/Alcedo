@@ -273,11 +273,13 @@ msgstr "_Neuer Ordner …"
 
 #: crates/alcedo-app/src/actions.rs:409
 #: crates/alcedo-app/src/folder_menu.rs:66
+#: crates/alcedo-ui/src/menu.rs:180
 msgid "_Rename…"
 msgstr "_Umbenennen …"
 
 #: crates/alcedo-app/src/actions.rs:417
 #: crates/alcedo-app/src/folder_menu.rs:67
+#: crates/alcedo-ui/src/menu.rs:181
 msgid "_Delete…"
 msgstr "_Löschen …"
 
@@ -303,6 +305,8 @@ msgstr "Diesen Ordner _durchsuchen"
 
 #: crates/alcedo-app/src/actions.rs:457
 #: crates/alcedo-app/src/folder_menu.rs:83
+#: crates/alcedo-ui/src/menu.rs:226
+#: crates/alcedo-ui/src/menu.rs:236
 msgid "_Expand"
 msgstr "_Ausklappen"
 
@@ -566,6 +570,8 @@ msgid "Un_hide Account"
 msgstr "Konto ein_blenden"
 
 #: crates/alcedo-app/src/folder_menu.rs:81
+#: crates/alcedo-ui/src/menu.rs:224
+#: crates/alcedo-ui/src/menu.rs:234
 msgid "_Collapse"
 msgstr "_Einklappen"
 
@@ -3716,10 +3722,20 @@ msgstr "Absagen"
 msgid "Select _All"
 msgstr "_Alle auswählen"
 
+#: crates/alcedo-ui/src/menu.rs:290
+#: crates/alcedo-ui/src/menu.rs:358
+msgid "_Reply"
+msgstr "Ant_worten"
+
 #: crates/alcedo-ui/src/menu.rs:291
 #: crates/alcedo-ui/src/menu.rs:359
 msgid "Reply _All"
 msgstr "_Allen antworten"
+
+#: crates/alcedo-ui/src/menu.rs:292
+#: crates/alcedo-ui/src/menu.rs:360
+msgid "_Forward"
+msgstr "_Weiterleiten"
 
 #: crates/alcedo-ui/src/menu.rs:299
 #: crates/alcedo-ui/src/menu.rs:367
@@ -3730,6 +3746,16 @@ msgstr "Als _gelesen markieren"
 #: crates/alcedo-ui/src/menu.rs:368
 msgid "Mark as _Unread"
 msgstr "Als _ungelesen markieren"
+
+#: crates/alcedo-ui/src/menu.rs:301
+#: crates/alcedo-ui/src/menu.rs:369
+msgid "_Star"
+msgstr "_Markieren"
+
+#: crates/alcedo-ui/src/menu.rs:302
+#: crates/alcedo-ui/src/menu.rs:370
+msgid "_Unstar"
+msgstr "Markierung _entfernen"
 
 #: crates/alcedo-ui/src/menu.rs:308
 #: crates/alcedo-ui/src/menu.rs:376
@@ -3755,6 +3781,16 @@ msgstr "In Ordner _kopieren …"
 #: crates/alcedo-ui/src/menu.rs:385
 msgid "_Create Rule…"
 msgstr "Regel _erstellen …"
+
+#: crates/alcedo-ui/src/menu.rs:323
+#: crates/alcedo-ui/src/menu.rs:391
+msgid "_Archive"
+msgstr "A_rchivieren"
+
+#: crates/alcedo-ui/src/menu.rs:324
+#: crates/alcedo-ui/src/menu.rs:392
+msgid "_Delete"
+msgstr "_Löschen"
 
 #: crates/alcedo-ui/src/menu.rs:325
 #: crates/alcedo-ui/src/menu.rs:393
