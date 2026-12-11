@@ -63,6 +63,9 @@ pub(super) struct Removals {
     /// Rows hidden until the engine confirms, with the folder each was in.
     pub pending: HashMap<MessageId, FolderId>,
     batch: Option<Batch>,
+    /// Earlier deletes a later one overtook before the engine answered them.
+    /// They no longer show, but a failure among them still has to be said.
+    overtaken: Vec<Batch>,
     undo: Undoable,
     /// Moved messages the engine has listed in their old folder again.
     listed_again: HashSet<MessageId>,
@@ -106,6 +109,12 @@ impl Removals {
         undoable: Undoable,
     ) {
         self.pending.extend(sources);
+        if let Some(mut earlier) = self.batch.take()
+            && !earlier.unconfirmed.is_empty()
+        {
+            earlier.owns_toast = false;
+            self.overtaken.push(earlier);
+        }
         let moved: HashSet<MessageId> = undoable.items.iter().map(|(id, _)| *id).collect();
         let permanent = ids
             .iter()
@@ -197,6 +206,7 @@ impl Removals {
     pub fn unconfirmed(&self) -> Vec<MessageId> {
         self.batch
             .iter()
+            .chain(&self.overtaken)
             .flat_map(|batch| batch.unconfirmed.iter().copied())
             .collect()
     }
@@ -207,6 +217,13 @@ impl Removals {
     /// Undo then restores only that part. Here the result is shown once the
     /// whole delete is confirmed, so Undo restores all of it.
     pub fn released(&mut self, ids: &[MessageId]) -> bool {
+        for earlier in &mut self.overtaken {
+            for id in ids {
+                earlier.unconfirmed.remove(id);
+            }
+        }
+        self.overtaken
+            .retain(|earlier| !earlier.unconfirmed.is_empty());
         let Some(batch) = self.batch.as_mut() else {
             return false;
         };
@@ -225,6 +242,10 @@ impl Removals {
     pub fn failed(&mut self, ids: &[MessageId], reason: &str) -> bool {
         for id in ids {
             self.pending.remove(id);
+        }
+        if let Some(title) = self.overtaken_failed(ids, reason) {
+            self.notice = Some(self.toast_dto(title, false, Some(TOAST_MS)));
+            return true;
         }
         let Some(batch) = self.batch.as_mut() else {
             return false;
@@ -264,6 +285,25 @@ impl Removals {
         }
         self.notice = Some(self.toast_dto(title, false, Some(TOAST_MS)));
         true
+    }
+
+    /// The failure title when `ids` belong to an overtaken delete, which is
+    /// then forgotten as far as they go. Its Undo went to the later action.
+    fn overtaken_failed(&mut self, ids: &[MessageId], reason: &str) -> Option<String> {
+        let earlier = self
+            .overtaken
+            .iter_mut()
+            .find(|earlier| ids.iter().any(|id| earlier.unconfirmed.contains(id)))?;
+        let hit: Vec<MessageId> = ids
+            .iter()
+            .copied()
+            .filter(|id| earlier.unconfirmed.remove(id))
+            .collect();
+        let moved_hit = hit.iter().filter(|id| earlier.moved.contains(id)).count();
+        let title = delete_failure_title(earlier.kind, moved_hit, reason);
+        self.overtaken
+            .retain(|earlier| !earlier.unconfirmed.is_empty());
+        Some(title)
     }
 
     /// Take what Undo restores, and stop treating those messages as deleted.

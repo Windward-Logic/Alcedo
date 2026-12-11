@@ -440,3 +440,23 @@ fn another_folders_empty_first_list_does_not_finish_a_delete() {
 
     assert_eq!(session.toast_texts(), ["Moving to Trash…"]);
 }
+
+#[test]
+fn a_delete_that_fails_after_a_later_delete_began_still_says_so() {
+    let mut session = Session::inbox();
+    let first = session.row(0);
+    session.engine.fail_deletes_of(first);
+    session.apply(Intent::Delete);
+    // Delete again before the engine has answered the first one.
+    session.apply(Intent::Delete);
+
+    session.answer();
+
+    assert!(session.ids().contains(&first), "the row came back");
+    let texts = session.toast_texts();
+    assert!(
+        texts.contains(&"Couldn't move to Trash.".to_string()),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&"Moved to Trash.".to_string()), "{texts:?}");
+}
