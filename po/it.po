@@ -877,6 +877,36 @@ msgstr "Più grande di una dimensione"
 msgid "Smaller than a size"
 msgstr "Più piccolo di una dimensione"
 
+#: crates/alcedo-app/src/shortcuts.rs:124
+msgctxt "keyboard key"
+msgid "Shift"
+msgstr "Maiusc"
+
+#: crates/alcedo-app/src/shortcuts.rs:127
+msgctxt "keyboard key"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+#: crates/alcedo-app/src/shortcuts.rs:130
+msgctxt "keyboard key"
+msgid "Alt"
+msgstr "Alt"
+
+#: crates/alcedo-app/src/shortcuts.rs:133
+msgctxt "keyboard key"
+msgid "Delete"
+msgstr "Canc"
+
+#: crates/alcedo-app/src/shortcuts.rs:134
+msgctxt "keyboard key"
+msgid "Esc"
+msgstr "Esc"
+
+#: crates/alcedo-app/src/shortcuts.rs:139
+msgctxt "keyboard key"
+msgid "Space"
+msgstr "Spazio"
+
 #: crates/alcedo-app/src/size_label.rs:26
 #: crates/alcedo-ui/src/message_list/cells.rs:442
 msgid "{n} byte"
@@ -2521,23 +2551,23 @@ msgid_plural "{names} are offline because the keyring is locked. Unlock it and A
 msgstr[0] "{names} non è in linea perché il portachiavi è bloccato. Lo sblocchi e Alcedo si riconnetterà."
 msgstr[1] "{names} non sono in linea perché il portachiavi è bloccato. Lo sblocchi e Alcedo si riconnetterà."
 
-#: crates/alcedo-ui/src/command_palette.rs:149
+#: crates/alcedo-ui/src/command_palette.rs:150
 msgid "Compose to {recipient}"
 msgstr "Scrivi a {recipient}"
 
-#: crates/alcedo-ui/src/command_palette.rs:287
+#: crates/alcedo-ui/src/command_palette.rs:288
 msgid "Type a command"
 msgstr "Digiti un comando"
 
-#: crates/alcedo-ui/src/command_palette.rs:290
+#: crates/alcedo-ui/src/command_palette.rs:291
 msgid "Filter commands"
 msgstr "Filtra comandi"
 
-#: crates/alcedo-ui/src/command_palette.rs:298
+#: crates/alcedo-ui/src/command_palette.rs:299
 msgid "No matching commands"
 msgstr "Nessun comando corrispondente"
 
-#: crates/alcedo-ui/src/command_palette.rs:318
+#: crates/alcedo-ui/src/command_palette.rs:319
 msgid "Command palette"
 msgstr "Tavolozza dei comandi"
 
@@ -2637,11 +2667,11 @@ msgstr "Aiuto"
 msgid "About"
 msgstr "Informazioni"
 
-#: crates/alcedo-ui/src/commands.rs:789
+#: crates/alcedo-ui/src/commands.rs:742
 msgid "When the message list is focused"
 msgstr "Quando l’elenco dei messaggi ha il focus"
 
-#: crates/alcedo-ui/src/commands.rs:790
+#: crates/alcedo-ui/src/commands.rs:743
 msgid "Everywhere except compose and other text fields"
 msgstr "Ovunque tranne nella scrittura e in altri campi di testo"
 
@@ -4763,48 +4793,48 @@ msgstr "Cerca in tutte le cartelle"
 msgid "Save search"
 msgstr "Salva ricerca"
 
-#: crates/alcedo-ui/src/settings.rs:1008
+#: crates/alcedo-ui/src/settings.rs:1009
 msgid "Default"
 msgstr "Predefinito"
 
-#: crates/alcedo-ui/src/settings.rs:1009
+#: crates/alcedo-ui/src/settings.rs:1010
 msgid "Blue"
 msgstr "Blu"
 
-#: crates/alcedo-ui/src/settings.rs:1010
+#: crates/alcedo-ui/src/settings.rs:1011
 msgid "Teal"
 msgstr "Verde acqua"
 
-#: crates/alcedo-ui/src/settings.rs:1011
+#: crates/alcedo-ui/src/settings.rs:1012
 msgid "Green"
 msgstr "Verde"
 
-#: crates/alcedo-ui/src/settings.rs:1012
+#: crates/alcedo-ui/src/settings.rs:1013
 msgid "Yellow"
 msgstr "Giallo"
 
-#: crates/alcedo-ui/src/settings.rs:1013
+#: crates/alcedo-ui/src/settings.rs:1014
 msgid "Orange"
 msgstr "Arancione"
 
-#: crates/alcedo-ui/src/settings.rs:1014
+#: crates/alcedo-ui/src/settings.rs:1015
 msgid "Red"
 msgstr "Rosso"
 
-#: crates/alcedo-ui/src/settings.rs:1015
+#: crates/alcedo-ui/src/settings.rs:1016
 msgid "Pink"
 msgstr "Rosa"
 
-#: crates/alcedo-ui/src/settings.rs:1016
+#: crates/alcedo-ui/src/settings.rs:1017
 msgid "Purple"
 msgstr "Viola"
 
-#: crates/alcedo-ui/src/settings.rs:1017
+#: crates/alcedo-ui/src/settings.rs:1018
 msgid "Slate"
 msgstr "Ardesia"
 
 #. TRANSLATORS: toast; {setting} is the name of a preference.
-#: crates/alcedo-ui/src/settings.rs:203
+#: crates/alcedo-ui/src/settings.rs:204
 msgid "{setting} saved"
 msgstr "{setting} salvato"
 

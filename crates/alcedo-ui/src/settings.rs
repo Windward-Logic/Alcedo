@@ -1,5 +1,6 @@
 //! Application preferences backed by GSettings.
 
+use alcedo_app::shortcuts::{decode_overrides, encode_overrides};
 use alcedo_i18n::{trf, trs};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -1331,13 +1332,11 @@ pub(crate) fn decode_compose_format_overrides(
 }
 
 pub fn keyboard_shortcut_overrides() -> HashMap<String, String> {
-    with_settings(|settings| {
-        decode_keyboard_shortcut_overrides(settings.strv("keyboard-shortcut-overrides"))
-    })
+    with_settings(|settings| decode_overrides(settings.strv("keyboard-shortcut-overrides")))
 }
 
 pub fn set_keyboard_shortcut_overrides(map: &HashMap<String, String>) {
-    let encoded = encode_keyboard_shortcut_overrides(map);
+    let encoded = encode_overrides(map);
     let refs: Vec<&str> = encoded.iter().map(String::as_str).collect();
     with_settings(|settings| {
         settings
@@ -1360,33 +1359,6 @@ pub fn on_keyboard_shortcut_overrides_changed<F: Fn() + 'static>(callback: F) {
             callback();
         });
     });
-}
-
-pub(crate) fn encode_keyboard_shortcut_overrides(map: &HashMap<String, String>) -> Vec<String> {
-    let mut entries: Vec<String> = map
-        .iter()
-        .filter(|(id, trigger)| !id.is_empty() && !trigger.is_empty())
-        .map(|(id, trigger)| format!("{id}{COLLAPSED_SEP}{trigger}"))
-        .collect();
-    entries.sort();
-    entries
-}
-
-pub(crate) fn decode_keyboard_shortcut_overrides(
-    entries: impl IntoIterator<Item = impl AsRef<str>>,
-) -> HashMap<String, String> {
-    let mut map = HashMap::new();
-    for entry in entries {
-        let entry = entry.as_ref();
-        let Some((id, trigger)) = entry.split_once(COLLAPSED_SEP) else {
-            continue;
-        };
-        if id.is_empty() || trigger.is_empty() {
-            continue;
-        }
-        map.insert(id.to_string(), trigger.to_string());
-    }
-    map
 }
 
 pub fn recent_move_folders() -> Vec<i64> {
@@ -2036,11 +2008,10 @@ mod tests {
         ListDensity, MESSAGE_LIST_USER_COLUMNS, ReadingPane, clamp_activity_log_filter,
         clamp_activity_log_limit, clamp_folder_pane_width, clamp_font_size, clamp_rail_width,
         decode_account_ids, decode_collapsed_folders, decode_compose_format_overrides,
-        decode_keyboard_shortcut_overrides, decode_last_account, decode_last_folder,
-        decode_message_list_column_order, decode_message_list_column_visible,
-        decode_message_list_column_widths, decode_message_list_sort_column,
-        decode_message_list_sort_order, encode_account_ids, encode_collapsed_folders,
-        encode_compose_format_overrides, encode_keyboard_shortcut_overrides, encode_last_folder,
+        decode_last_account, decode_last_folder, decode_message_list_column_order,
+        decode_message_list_column_visible, decode_message_list_column_widths,
+        decode_message_list_sort_column, decode_message_list_sort_order, encode_account_ids,
+        encode_collapsed_folders, encode_compose_format_overrides, encode_last_folder,
         encode_message_list_column_scope, encode_message_list_column_widths,
         move_message_list_column, percent_decode_column_scope, resolved_rail_width,
         scoped_column_payload, upsert_scoped_column_row,
@@ -2740,32 +2711,5 @@ mod tests {
         let encoded = ["11", "22", "33"];
         let parsed = super::parse_recent_move_folder_ids(encoded);
         assert_eq!(parsed, ids);
-    }
-
-    #[test]
-    fn keyboard_shortcut_overrides_round_trip() {
-        let mut map = HashMap::new();
-        map.insert(
-            "app.command-palette".to_string(),
-            "<Primary><Shift>p".to_string(),
-        );
-        let encoded = encode_keyboard_shortcut_overrides(&map);
-        let decoded = decode_keyboard_shortcut_overrides(encoded);
-        assert_eq!(decoded, map);
-    }
-
-    #[test]
-    fn keyboard_shortcut_overrides_skip_malformed() {
-        let decoded = decode_keyboard_shortcut_overrides([
-            "app.compose\u{1f}<Primary>n",
-            "no-separator",
-            "\u{1f}trigger-only",
-            "empty-trigger\u{1f}",
-        ]);
-        assert_eq!(decoded.len(), 1);
-        assert_eq!(
-            decoded.get("app.compose").map(String::as_str),
-            Some("<Primary>n")
-        );
     }
 }

@@ -1,5 +1,6 @@
 //! Modal command palette (`adw::Dialog`).
 
+use alcedo_app::command_rank::fuzzy_score;
 use alcedo_i18n::{tr, trf};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -112,7 +113,7 @@ fn folder_rows(
         for folder in folders.iter().filter(|folder| folder.selectable) {
             let display = folder_display_name(folder);
             let haystack = format!("{display} {} {email}", folder.imap_name);
-            if crate::commands::fuzzy_score(&haystack, &q).is_none() {
+            if fuzzy_score(&haystack, &q).is_none() {
                 continue;
             }
             let label = if multi_account {

@@ -1,8 +1,8 @@
 //! Command palette catalog, fuzzy matching, and keyboard shortcut overrides.
 
+use alcedo_app::command_rank::fuzzy_score;
 use alcedo_app::search_suggestions::SEARCH_OPERATORS;
 use alcedo_i18n::trs;
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use crate::menu::{
@@ -583,16 +583,6 @@ pub fn catalog_entry(id: &str) -> Option<&'static CommandDef> {
         .find(|entry| entry.id == id)
 }
 
-pub fn encode_shortcut_overrides(map: &std::collections::HashMap<String, String>) -> Vec<String> {
-    settings::encode_keyboard_shortcut_overrides(map)
-}
-
-pub fn decode_shortcut_overrides(
-    entries: impl IntoIterator<Item = impl AsRef<str>>,
-) -> HashMap<String, String> {
-    settings::decode_keyboard_shortcut_overrides(entries)
-}
-
 pub fn effective_accel(id: &str) -> Option<String> {
     let overrides = settings::keyboard_shortcut_overrides();
     if let Some(trigger) = overrides.get(id) {
@@ -686,34 +676,6 @@ pub fn present_shortcuts_dialog(parent: &impl relm4::gtk::prelude::IsA<relm4::gt
     dialog.present(Some(parent));
 }
 
-pub fn fuzzy_score(haystack: &str, needle: &str) -> Option<u32> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    let hay = haystack.to_ascii_lowercase();
-    let needle = needle.to_ascii_lowercase();
-    if hay == needle {
-        return Some(1000);
-    }
-    if hay.starts_with(&needle) {
-        return Some(900);
-    }
-    if let Some(index) = hay.find(&needle) {
-        return Some(800 - index.min(100) as u32);
-    }
-    let mut hay_chars = hay.chars().enumerate();
-    let mut gap_penalty = 0u32;
-    let mut last_match = None;
-    for ch in needle.chars() {
-        let (position, _) = hay_chars.find(|(_, hay_ch)| *hay_ch == ch)?;
-        if let Some(last) = last_match {
-            gap_penalty += (position - last - 1) as u32;
-        }
-        last_match = Some(position);
-    }
-    Some(400 - gap_penalty.min(200))
-}
-
 pub fn command_haystack(entry: &CommandDef) -> String {
     let mut hay = entry.label.to_string();
     if !entry.aliases.is_empty() {
@@ -798,33 +760,9 @@ pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDe
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
-
-    #[test]
-    fn fuzzy_empty_needle_scores_zero() {
-        assert_eq!(fuzzy_score("Star", ""), Some(0));
-    }
-
-    #[test]
-    fn fuzzy_prefix_beats_contains_beats_subsequence() {
-        assert!(
-            fuzzy_score("Star", "star").unwrap()
-                > fuzzy_score("Mark as Unread", "star").unwrap_or(0)
-        );
-        assert!(
-            fuzzy_score("Mark as Unread", "unread").unwrap()
-                > fuzzy_score("Move to Folder…", "unread").unwrap_or(0)
-        );
-        assert!(
-            fuzzy_score("Move to Folder…", "mtf").unwrap()
-                > fuzzy_score("Mark as Unread", "mtf").unwrap_or(0)
-        );
-    }
-
-    #[test]
-    fn fuzzy_letters_close_together_beat_letters_far_apart() {
-        assert!(fuzzy_score("a-b", "ab").unwrap() > fuzzy_score("a------b", "ab").unwrap());
-    }
 
     #[test]
     fn filter_catalog_omits_no_match() {
@@ -846,33 +784,6 @@ mod tests {
             last = order;
         }
         assert!(!rows.is_empty());
-    }
-
-    #[test]
-    fn encode_decode_shortcut_override_round_trip() {
-        let mut map = HashMap::new();
-        map.insert(
-            "app.command-palette".to_string(),
-            "<Primary><Shift>p".to_string(),
-        );
-        let encoded = encode_shortcut_overrides(&map);
-        let decoded = decode_shortcut_overrides(encoded);
-        assert_eq!(decoded, map);
-    }
-
-    #[test]
-    fn decode_skips_malformed_entries() {
-        let decoded = decode_shortcut_overrides([
-            "app.compose\u{1f}<Primary>n",
-            "no-separator",
-            "\u{1f}trigger-only",
-            "empty-trigger\u{1f}",
-        ]);
-        assert_eq!(decoded.len(), 1);
-        assert_eq!(
-            decoded.get("app.compose").map(String::as_str),
-            Some("<Primary>n")
-        );
     }
 
     #[test]
