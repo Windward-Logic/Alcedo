@@ -80,6 +80,8 @@ MACRO = re.compile(
     + r"(?:" + GAP + r"," + GAP + LIT + r")?",
     re.S,
 )
+# A script once wrote its whole {'de': …, 'fr': …} table into each catalogue.
+LANGUAGE_DICTIONARY = re.compile(r"^\{'[a-z]{2}(_[A-Z]{2})?': ")
 PLACEHOLDER = re.compile(r"\{[a-z_][a-z0-9_]*\}")
 STRFTIME_CONTEXT = "strftime pattern"
 # Conversions g_date_time_format accepts (GLib formats every pattern first).
@@ -339,6 +341,9 @@ def problems(entries, lang):
             found.append(("fuzzy", f"{label}: marked fuzzy"))
         if entry.plural is not None and len(forms) != expected_forms:
             found.append(("error", f"{label}: expected {expected_forms} plural forms, got {len(forms)}"))
+        if any(LANGUAGE_DICTIONARY.match(form) for form in forms):
+            found.append(("error", f"{label}: translation is a dictionary of languages, not text"))
+            continue
         want = placeholders(entry.msgid)
         # A plural form may use any name from either English form ({n} is often
         # only in the plural), and must keep every name except the count.

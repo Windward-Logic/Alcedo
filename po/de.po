@@ -3170,11 +3170,11 @@ msgstr "Reaktion {emoji} gesendet"
 #. TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
 #: crates/alcedo-ui/src/meeting_invite.rs:166
 msgid "Change"
-msgstr "{'de': 'Ändern', 'fr': 'Modifier', 'es': 'Cambiar', 'it': 'Modifica'}"
+msgstr "Ändern"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:168
 msgid "Send a different response"
-msgstr "{'de': 'Eine andere Antwort senden', 'fr': 'Envoyer une autre réponse', 'es': 'Enviar otra respuesta', 'it': 'Invia una risposta diversa'}"
+msgstr "Eine andere Antwort senden"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:195
 msgid "Add to Calendar"
@@ -3210,19 +3210,19 @@ msgstr "Diese abgesagte Besprechung zu einem Kalender hinzufügen"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:49
 msgid "You accepted · reply sent"
-msgstr "{'de': 'Zugesagt · Antwort gesendet', 'fr': 'Vous avez accepté · réponse envoyée', 'es': 'Ha aceptado · respuesta enviada', 'it': 'Ha accettato · risposta inviata'}"
+msgstr "Zugesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:50
 msgid "You replied tentative · reply sent"
-msgstr "{'de': 'Vorläufig zugesagt · Antwort gesendet', 'fr': 'Vous avez répondu « Peut-être » · réponse envoyée', 'es': 'Ha respondido «Provisional» · respuesta enviada', 'it': 'Ha risposto «Provvisorio» · risposta inviata'}"
+msgstr "Vorläufig zugesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:51
 msgid "You declined · reply sent"
-msgstr "{'de': 'Abgesagt · Antwort gesendet', 'fr': 'Vous avez refusé · réponse envoyée', 'es': 'Ha rechazado · respuesta enviada', 'it': 'Ha rifiutato · risposta inviata'}"
+msgstr "Abgesagt · Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:53
 msgid "Reply sent"
-msgstr "{'de': 'Antwort gesendet', 'fr': 'Réponse envoyée', 'es': 'Respuesta enviada', 'it': 'Risposta inviata'}"
+msgstr "Antwort gesendet"
 
 #: crates/alcedo-ui/src/meeting_invite.rs:73
 msgctxt "strftime pattern: short month, day"
@@ -3254,7 +3254,7 @@ msgstr "Annehmen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:80
 msgid "Reply that you will attend and add the meeting to your calendar"
-msgstr "{'de': 'Zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez et ajouter la réunion à votre agenda', 'es': 'Responder que asistirá y añadir la reunión a su calendario', 'it': 'Rispondere che parteciperà e aggiungere la riunione al Suo calendario'}"
+msgstr "Zusagen und die Besprechung in Ihren Kalender eintragen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:85
 msgid "Tentative"
@@ -3262,7 +3262,7 @@ msgstr "Vorläufig"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:86
 msgid "Reply that you might attend and add the meeting to your calendar"
-msgstr "{'de': 'Vorläufig zusagen und die Besprechung in Ihren Kalender eintragen', 'fr': 'Répondre que vous participerez peut-être et ajouter la réunion à votre agenda', 'es': 'Responder que quizá asista y añadir la reunión a su calendario', 'it': 'Rispondere che forse parteciperà e aggiungere la riunione al Suo calendario'}"
+msgstr "Vorläufig zusagen und die Besprechung in Ihren Kalender eintragen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:91
 msgid "Decline"
@@ -3270,7 +3270,7 @@ msgstr "Ablehnen"
 
 #: crates/alcedo-ui/src/meeting_rsvp.rs:92
 msgid "Reply that you won't attend"
-msgstr "{'de': 'Absagen', 'fr': 'Répondre que vous ne participerez pas', 'es': 'Responder que no asistirá', 'it': 'Rispondere che non parteciperà'}"
+msgstr "Absagen"
 
 #: crates/alcedo-ui/src/menu.rs:179
 #: crates/alcedo-ui/src/menu.rs:183
