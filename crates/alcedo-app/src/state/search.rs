@@ -256,6 +256,10 @@ pub(super) fn submit(
     });
     // An empty answer is a real one, unlike a folder's first.
     state.awaiting_list = Some(ViewKey::Search);
+    // The engine answers this search after any Undo sent before it, so its
+    // results already hold what came back: rows held for Undo would only
+    // add mail the new search does not match.
+    state.restoring.clear();
     out.commands.push(state.search_command());
     out.patch(PatchKind::ListChanged {
         list: state.list_meta(),

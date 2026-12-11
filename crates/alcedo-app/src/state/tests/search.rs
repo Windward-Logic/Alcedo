@@ -685,3 +685,20 @@ fn picking_a_folder_after_a_search_still_marks_its_first_row_read() {
 
     assert!(seen(&session, session.row(0)));
 }
+
+#[test]
+fn a_mail_brought_back_by_undo_does_not_follow_into_a_search_it_does_not_match() {
+    let mut session = Session::inbox();
+    search(&mut session, "a");
+    let gone = session.row(0);
+    session.apply(click(gone));
+    session.apply(Intent::Delete);
+    session.answer();
+    session.apply(Intent::Undo);
+    session.answer();
+    assert!(session.ids().contains(&gone), "undo brought it back");
+
+    search(&mut session, "nothing-matches-this");
+
+    assert!(session.ids().is_empty(), "{:?}", session.ids());
+}
