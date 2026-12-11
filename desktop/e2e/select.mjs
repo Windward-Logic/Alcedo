@@ -34,7 +34,7 @@ try {
     'click row 1',
     async () => app.click(await app.find('css selector', row(1))),
     '.status-selection',
-    '1 of 50000',
+    '1 of 50,000',
   );
   await app.run(`
     const list = document.querySelector('.list-scroll');
@@ -49,20 +49,20 @@ try {
       await app.shiftClick(await app.find('css selector', row(5000)));
     },
     '.status-selection',
-    '5000 selected',
+    '5,000 selected',
   );
-  await expectStatus('placeholder', async () => {}, '.reader-placeholder', '5000 messages selected');
+  await expectStatus('placeholder', async () => {}, '.reader-placeholder', '5,000 messages selected');
 
   const list = await app.find('css selector', '.list-scroll');
-  await expectStatus('star 5000', () => app.type(list, 's'), '.status-stats', '5000 starred');
-  await expectStatus('select all', () => app.type(list, `${CTRL}a${RELEASE}`), '.status-selection', '50000 selected');
+  await expectStatus('star 5000', () => app.type(list, 's'), '.status-stats', '5,000 starred');
+  await expectStatus('select all', () => app.type(list, `${CTRL}a${RELEASE}`), '.status-selection', '50,000 selected');
   await expectStatus('mark all read', () => app.type(list, `${SHIFT}i${RELEASE}`), '.status-stats', 'no unread');
   // The rows on screen follow, though they were fetched before.
   await rowShown(5000);
   const stale = await app.run("return document.querySelectorAll('.row.unread, .row[aria-selected=\"false\"]').length");
   if (stale !== 0) throw new Error(`${stale} rows on screen are unread or unselected`);
   // An arrow key leaves the selection from the row the keyboard is on.
-  await expectStatus('arrow down', () => app.type(list, ARROW_DOWN), '.status-selection', '5001 of 50000');
+  await expectStatus('arrow down', () => app.type(list, ARROW_DOWN), '.status-selection', '5,001 of 50,000');
   console.log(JSON.stringify({ result: 'PASSED', milliseconds: timings }, null, 2));
 } finally {
   await app.close();

@@ -126,7 +126,7 @@ fn range_select_spans_rows_off_screen() {
     assert_eq!(state.list_meta().selection.count, 5_000);
     assert_eq!(
         state.status_dto().selection_text.as_deref(),
-        Some("5000 selected")
+        Some("5,000 selected")
     );
     assert!(!opens_or_marks_anything(&out));
     let view = state.view;

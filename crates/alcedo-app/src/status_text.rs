@@ -1,7 +1,7 @@
 //! Status-bar text: folder title, counts, selection position, sync state and
 //! last-sync caption. Shared by every front end; each draws it its own way.
 
-use alcedo_i18n::{ntr, tr, trf};
+use alcedo_i18n::{ntr, tr, trc, trf};
 use chrono::{DateTime, Utc};
 
 /// Title of the unified inbox ("Everything") in the sidebar, status bar and search.
@@ -100,20 +100,50 @@ pub fn format_folder(folder: &StatusFolder) -> String {
     }
 }
 
+/// `n` with a thousands separator, as the language writes it: 50,000 in
+/// English, 50.000 in German.
+pub fn group_digits(n: u64) -> String {
+    let digits = n.to_string();
+    if digits.len() <= 3 {
+        return digits;
+    }
+    // TRANSLATORS: the character between thousands in a number, e.g. "," in 5,000.
+    let separator = trc!("thousands separator", ",");
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3 * separator.len());
+    for (place, digit) in digits.chars().enumerate() {
+        if place > 0 && (digits.len() - place).is_multiple_of(3) {
+            grouped.push_str(&separator);
+        }
+        grouped.push(digit);
+    }
+    grouped
+}
+
+/// A sentence `ntr!` made for `count`, with the count written by [`group_digits`].
+fn with_grouped_count(text: String, count: u64) -> String {
+    text.replacen(&count.to_string(), &group_digits(count), 1)
+}
+
 /// Counts line: messages, unread, optional starred.
 pub fn format_stats(stats: FolderStats) -> String {
     if stats.total == 0 {
         return tr!("No messages");
     }
-    let messages = ntr!("{n} message", "{n} messages", stats.total);
+    let messages = with_grouped_count(
+        ntr!("{n} message", "{n} messages", stats.total),
+        u64::from(stats.total),
+    );
     let unread = match stats.unread {
         0 => tr!("no unread"),
-        n => ntr!("{n} unread", "{n} unread", n),
+        n => with_grouped_count(ntr!("{n} unread", "{n} unread", n), u64::from(n)),
     };
     if stats.starred == 0 {
         format!("{messages} · {unread}")
     } else {
-        let starred = ntr!("{n} starred", "{n} starred", stats.starred);
+        let starred = with_grouped_count(
+            ntr!("{n} starred", "{n} starred", stats.starred),
+            u64::from(stats.starred),
+        );
         format!("{messages} · {unread} · {starred}")
     }
 }
@@ -124,7 +154,11 @@ pub fn format_selection(index: u32, total: u32) -> Option<String> {
         None
     } else {
         // TRANSLATORS: position of the selected message, e.g. "3 of 40".
-        Some(trf!("{index} of {total}", index = index, total = total))
+        Some(trf!(
+            "{index} of {total}",
+            index = group_digits(u64::from(index)),
+            total = group_digits(u64::from(total))
+        ))
     }
 }
 
@@ -133,13 +167,19 @@ pub fn format_selection_info(info: SelectionInfo) -> Option<String> {
     match info {
         SelectionInfo::Position { index, total } => format_selection(index, total),
         SelectionInfo::Count(0) => None,
-        SelectionInfo::Count(count) => Some(ntr!("{n} selected", "{n} selected", count)),
+        SelectionInfo::Count(count) => Some(with_grouped_count(
+            ntr!("{n} selected", "{n} selected", count),
+            u64::from(count),
+        )),
     }
 }
 
 /// Reader placeholder title when several messages are selected.
 pub fn multi_placeholder_title(count: u32) -> String {
-    ntr!("{n} message selected", "{n} messages selected", count)
+    with_grouped_count(
+        ntr!("{n} message selected", "{n} messages selected", count),
+        u64::from(count),
+    )
 }
 
 /// The sync button's tooltip: the account's state when one is selected, and
@@ -296,6 +336,31 @@ mod tests {
             Some("1 selected".into())
         );
         assert_eq!(format_selection_info(SelectionInfo::Count(0)), None);
+    }
+
+    #[test]
+    fn big_counts_are_written_with_a_thousands_separator() {
+        assert_eq!(group_digits(999), "999");
+        assert_eq!(group_digits(5_000), "5,000");
+        assert_eq!(group_digits(1_234_567), "1,234,567");
+        assert_eq!(
+            format_selection_info(SelectionInfo::Count(50_000)),
+            Some("50,000 selected".into())
+        );
+        assert_eq!(multi_placeholder_title(5_000), "5,000 messages selected");
+        assert_eq!(
+            format_selection(5_000, 50_000),
+            Some("5,000 of 50,000".into())
+        );
+        let stats = FolderStats {
+            total: 50_000,
+            unread: 1_200,
+            starred: 3,
+        };
+        assert_eq!(
+            format_stats(stats),
+            "50,000 messages · 1,200 unread · 3 starred"
+        );
     }
 
     #[test]
