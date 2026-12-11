@@ -3,10 +3,10 @@
 //! leave only through an accepted question.
 
 use alcedo_core::{Folder, FolderId, MessageId};
-use alcedo_i18n::tr;
+use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
-use super::{AppState, IntentError, Outcome, deleting, folding};
+use super::{AppState, IntentError, Outcome, deleting, folding, intents};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::permanent_delete_dialog_copy;
 use crate::folder_text::{
@@ -22,6 +22,11 @@ pub(super) enum Ask {
     Expunge(Vec<MessageId>),
     DeleteFolder(FolderId),
     EmptyFolder(FolderId),
+    /// A link whose text names `named` but which opens `url`.
+    OpenLink {
+        url: String,
+        named: String,
+    },
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -70,6 +75,8 @@ pub(super) fn answer<Tz: TimeZone>(
     }
     match question.ask {
         Ask::Expunge(ids) => deleting::expunge(state, &ids, now, out),
+        // Checked when it was asked about, so it parses again.
+        Ask::OpenLink { url, .. } => out.effects.push(intents::link_effect(&url)?),
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -79,6 +86,28 @@ pub(super) fn answer<Tz: TimeZone>(
         }
     }
     Ok(())
+}
+
+/// The question before a link whose text points somewhere else. It names the
+/// host or address the link really goes to, which a long address can bury.
+fn open_link_question(url: &str, named: &str) -> QuestionText {
+    let target = url::Url::parse(url)
+        .ok()
+        .map(|url| match url.host_str() {
+            Some(host) => host.to_string(),
+            None => url.path().to_string(),
+        })
+        .unwrap_or_else(|| url.to_string());
+    QuestionText {
+        title: tr!("Open This Link?"),
+        body: trf!(
+            // TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
+            "The link’s text says {named}, but it goes to {target}.",
+            named = named,
+            target = target
+        ),
+        accept_label: tr!("Open Link"),
+    }
 }
 
 fn confirm_patch(state: &AppState) -> PatchKind {
@@ -92,7 +121,12 @@ impl AppState {
     pub(super) fn confirm_dto(&self) -> Option<ConfirmDto> {
         let question = self.overlays.question.as_ref()?;
         let mut date = None;
+        let mut detail = None;
         let text = match &question.ask {
+            Ask::OpenLink { url, named } => {
+                detail = Some(url.clone());
+                open_link_question(url, named)
+            }
             Ask::Expunge(ids) => {
                 let (title, body, accept_label) = permanent_delete_dialog_copy(ids.len());
                 QuestionText {
@@ -118,6 +152,9 @@ impl AppState {
             accept_label: text.accept_label,
             cancel_label: tr!("Cancel"),
             date,
+            detail,
+            // Every other question is about removing mail.
+            is_destructive: !matches!(question.ask, Ask::OpenLink { .. }),
         })
     }
 

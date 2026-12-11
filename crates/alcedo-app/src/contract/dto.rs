@@ -454,6 +454,10 @@ pub struct ConfirmDto {
     pub cancel_label: String,
     /// A date to choose before accepting.
     pub date: Option<DateFieldDto>,
+    /// Text to show whole below the body: the address a link opens.
+    pub detail: Option<String>,
+    /// Whether accepting removes something.
+    pub is_destructive: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

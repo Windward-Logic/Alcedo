@@ -130,6 +130,10 @@ pub const NEWSLETTER_IMAGE_URL: &str = "https://images.newsletter.invalid/banner
 /// Address of the tracking pixel in the standard newsletter.
 pub const NEWSLETTER_PIXEL_URL: &str = "https://track.newsletter.invalid/open?u=42";
 
+/// A newsletter link whose text names another address than this one. The
+/// characters a webview escapes are there on purpose.
+pub const NEWSLETTER_MISLEADING_URL: &str = "https://tracker.newsletter.invalid/go?to=a|b&c={1}";
+
 /// The three rich mails of the standard set: an HTML newsletter with remote
 /// pictures and a tracking pixel, an HTML mail with an inline picture, and a
 /// mail with a PDF and a Word attachment.
@@ -140,6 +144,7 @@ pub fn rich_standard_mails() -> Vec<MockMail> {
          <p>Take 40% off everything this week.</p>\
          <img src=\"{NEWSLETTER_IMAGE_URL}\" width=\"600\" alt=\"Spring sale banner\">\
          <p><a href=\"https://shop.newsletter.invalid/spring\">Shop the sale</a></p>\
+         <p>Your account: <a href=\"{NEWSLETTER_MISLEADING_URL}\">www.bank.invalid</a></p>\
          <img src=\"{NEWSLETTER_PIXEL_URL}\" width=\"1\" height=\"1\" alt=\"\">\
          </body></html>"
     );

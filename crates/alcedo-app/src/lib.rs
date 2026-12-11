@@ -26,6 +26,7 @@ pub mod folder_editor;
 pub mod folder_menu;
 pub mod folder_picker;
 pub mod folder_text;
+pub mod link_check;
 pub mod list_density;
 pub mod mail_document;
 pub mod message_list;

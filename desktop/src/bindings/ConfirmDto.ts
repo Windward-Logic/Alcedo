@@ -8,4 +8,12 @@ export type ConfirmDto = { id: number, title: string, body: string, accept_label
 /**
  * A date to choose before accepting.
  */
-date: DateFieldDto | null, };
+date: DateFieldDto | null, 
+/**
+ * Text to show whole below the body: the address a link opens.
+ */
+detail: string | null, 
+/**
+ * Whether accepting removes something.
+ */
+is_destructive: boolean, };

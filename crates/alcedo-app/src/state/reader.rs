@@ -2,9 +2,12 @@
 //! document the front end loads. A new document is made only when something
 //! that changes it (remote images, theme) changes.
 
+use std::collections::HashMap;
+
 use alcedo_core::{BodyAttachment, MessageId};
 use sha2::{Digest, Sha256};
 
+use crate::link_check::misleading_links;
 use crate::mail_document::{DocumentLook, MailBody, PreparedDocument, prepare_mail_document};
 
 /// Hex characters of the document key; enough to never collide in one run.
@@ -33,6 +36,8 @@ pub(super) struct ShownDocument {
     pub key: String,
     pub url: String,
     pub allows_remote_images: bool,
+    /// See [`misleading_links`].
+    pub misleading_links: HashMap<String, String>,
 }
 
 /// A document to store under `key`, as the effect asks the bridge to.
@@ -44,6 +49,13 @@ pub(super) struct NewDocument {
 impl OpenReader {
     pub fn new(id: MessageId) -> Self {
         Self { id, body: None }
+    }
+
+    /// What the text of the open document's link `key` names, when that is
+    /// not where the link goes.
+    pub fn named_by_link(&self, key: &str) -> Option<&str> {
+        let document = self.body.as_ref()?.document.as_ref()?;
+        document.misleading_links.get(key).map(String::as_str)
     }
 
     /// Prepare the document again if `allow_remote` or `look` changed it.
@@ -65,6 +77,7 @@ impl OpenReader {
             url: format!("{mail_origin}/msg/{}?k={key}", id.0),
             key: key.clone(),
             allows_remote_images: document.allows_remote_images,
+            misleading_links: misleading_links(&document.html),
         });
         Some(NewDocument { key, document })
     }

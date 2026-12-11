@@ -16,6 +16,7 @@ use super::{
 };
 use crate::actions;
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
+use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
 use crate::reader_body::CanvasPaint;
 
@@ -185,7 +186,7 @@ pub(super) fn apply<Tz: TimeZone>(
             });
             state.refresh_document(now, &mut out);
         }
-        Intent::OpenLink { url } => out.effects.push(link_effect(&url)?),
+        Intent::OpenLink { url } => open_link(state, &url, &mut out)?,
         Intent::SetTheme { paint } => {
             state.paint = canvas_paint(paint)?;
             state.refresh_document(now, &mut out);
@@ -285,8 +286,33 @@ fn open_message_senders(state: &AppState) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// A link clicked in the open mail. One whose text names another address is
+/// asked about first, with the real address shown.
+fn open_link(state: &mut AppState, url: &str, out: &mut Outcome) -> Result<(), IntentError> {
+    let effect = link_effect(url)?;
+    let (Effect::OpenExternal { url } | Effect::ComposeMailto { url }) = &effect else {
+        out.effects.push(effect);
+        return Ok(());
+    };
+    let key = url::Url::parse(url).map(|url| link_key(&url));
+    let named = state
+        .reader
+        .as_ref()
+        .zip(key.ok())
+        .and_then(|(reader, key)| reader.named_by_link(&key))
+        .map(str::to_string);
+    match named {
+        Some(named) => {
+            let url = url.clone();
+            asking::ask(state, Ask::OpenLink { url, named }, out);
+        }
+        None => out.effects.push(effect),
+    }
+    Ok(())
+}
+
 /// Only web and mail links leave the app; everything else is refused.
-fn link_effect(url: &str) -> Result<Effect, IntentError> {
+pub(super) fn link_effect(url: &str) -> Result<Effect, IntentError> {
     let parsed = url::Url::parse(url).map_err(|_| IntentError::InvalidLink)?;
     match parsed.scheme() {
         "http" | "https" => Ok(Effect::OpenExternal {

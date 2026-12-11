@@ -11,7 +11,18 @@ const dated = {
   accept_label: 'Delete',
   cancel_label: 'Cancel',
   date: { label: 'On or before', value: '2026-09-09' },
+  detail: null,
+  is_destructive: true,
 };
+
+describe('ConfirmDialog before a link', () => {
+  it('shows the whole address, with Cancel focused', () => {
+    const link = { ...dated, date: null, detail: 'https://evil.example/in?a=1', is_destructive: false };
+    render(<ConfirmDialog confirm={link} onAnswer={vi.fn()} />);
+    expect(screen.getByText('https://evil.example/in?a=1')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+});
 
 describe('ConfirmDialog with a date', () => {
   it('answers with the chosen day', async () => {

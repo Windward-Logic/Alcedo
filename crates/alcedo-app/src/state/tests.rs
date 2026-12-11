@@ -582,6 +582,81 @@ fn open_link_lets_only_web_and_mail_links_out() {
     );
 }
 
+/// A state with a mail open that has one honest and one misleading link.
+fn state_with_a_misleading_link() -> AppState {
+    let (_, mut state, _) = inbox_state();
+    let open = state.open_id().unwrap();
+    let html = r#"<p><a href="https://shop.example/">shop.example</a>
+        <a href="https://evil.example/in?a=1&amp;b=x|y">bank.example</a>
+        <a href="mailto:thief@evil.example">help@bank.example</a></p>"#;
+    state.apply_event(body_ready(open, html), &base());
+    state
+}
+
+fn open_link(state: &mut AppState, url: &str) -> Outcome {
+    state
+        .apply_intent(Intent::OpenLink { url: url.into() }, &base())
+        .unwrap()
+}
+
+fn answer(state: &mut AppState, id: u32, accept: bool) -> Outcome {
+    let intent = Intent::AnswerConfirm {
+        id,
+        accept,
+        date: None,
+    };
+    state.apply_intent(intent, &base()).unwrap()
+}
+
+#[test]
+fn link_naming_another_address_is_asked_about_with_the_real_one() {
+    let mut state = state_with_a_misleading_link();
+    // As the webview reports it, with the bar escaped.
+    let out = open_link(&mut state, "https://evil.example/in?a=1&b=x%7Cy");
+    assert!(out.effects.is_empty(), "nothing opens before the answer");
+    let question = state.confirm_dto().expect("asked");
+    assert_eq!(
+        question.body,
+        "The link’s text says bank.example, but it goes to evil.example."
+    );
+    assert_eq!(
+        question.detail.as_deref(),
+        Some("https://evil.example/in?a=1&b=x%7Cy")
+    );
+    assert!(!question.is_destructive);
+}
+
+#[test]
+fn cancelled_link_question_opens_nothing() {
+    let mut state = state_with_a_misleading_link();
+    open_link(&mut state, "https://evil.example/in?a=1&b=x%7Cy");
+    let id = state.confirm_dto().unwrap().id;
+    let out = answer(&mut state, id, false);
+    assert!(out.effects.is_empty());
+    assert!(state.confirm_dto().is_none());
+}
+
+#[test]
+fn accepted_link_question_opens_the_address_asked_about() {
+    let mut state = state_with_a_misleading_link();
+    open_link(&mut state, "mailto:thief@evil.example");
+    let question = state.confirm_dto().unwrap();
+    assert!(question.body.contains("goes to thief@evil.example"));
+    let out = answer(&mut state, question.id, true);
+    assert!(matches!(
+        &out.effects[..],
+        [Effect::ComposeMailto { url }] if url == "mailto:thief@evil.example"
+    ));
+}
+
+#[test]
+fn link_whose_text_matches_opens_without_a_question() {
+    let mut state = state_with_a_misleading_link();
+    let out = open_link(&mut state, "https://shop.example/");
+    assert!(matches!(&out.effects[..], [Effect::OpenExternal { .. }]));
+    assert!(state.confirm_dto().is_none());
+}
+
 #[test]
 fn select_view_asks_for_the_list_and_remembers_it() {
     let (fixture, mut state, _) = inbox_state();

@@ -15,6 +15,8 @@ const question = {
   accept_label: 'Delete Permanently',
   cancel_label: 'Cancel',
   date: null,
+  detail: null,
+  is_destructive: true,
 };
 
 async function renderApp() {

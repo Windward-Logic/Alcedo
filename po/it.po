@@ -914,7 +914,20 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} byte"
 msgstr[1] "{n} byte"
 
-#: crates/alcedo-app/src/state/asking.rs:119
+#: crates/alcedo-app/src/state/asking.rs:102
+msgid "Open This Link?"
+msgstr "Aprire questo link?"
+
+#. TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
+#: crates/alcedo-app/src/state/asking.rs:103
+msgid "The link’s text says {named}, but it goes to {target}."
+msgstr "Il testo del link dice {named}, ma porta a {target}."
+
+#: crates/alcedo-app/src/state/asking.rs:109
+msgid "Open Link"
+msgstr "Apri link"
+
+#: crates/alcedo-app/src/state/asking.rs:153
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/overlays.rs:225
 #: crates/alcedo-ui/src/account_settings.rs:1484

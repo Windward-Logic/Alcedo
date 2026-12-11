@@ -8,8 +8,8 @@ interface Props {
   onAnswer(accept: boolean, date: string | null): void;
 }
 
-/** A question before something that cannot be undone. As in GNOME, Cancel
- * has the focus, so Enter and Escape both cancel. Give it the question's id as
+/** A question before something that cannot be undone, or before a link that
+ * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. Give it the question's id as
  * `key`: the chosen date is held here. */
 export function ConfirmDialog({ confirm, onAnswer }: Props) {
   const [date, setDate] = useState(confirm.date?.value ?? null);
@@ -48,6 +48,7 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
       >
         <h2 id="confirm-title">{confirm.title}</h2>
         <p id="confirm-body">{confirm.body}</p>
+        {confirm.detail && <p className="dialog-detail">{confirm.detail}</p>}
         {confirm.date && (
           <input
             type="date"
@@ -63,7 +64,7 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
           </button>
           <button
             type="button"
-            className="destructive"
+            className={confirm.is_destructive ? 'destructive' : 'suggested'}
             // A cleared date field has nothing to delete up to.
             disabled={confirm.date !== null && !date}
             onClick={() => onAnswer(true, date)}
