@@ -1,3 +1,21 @@
+alcedo (1.0.26-1) resolute; urgency=medium
+
+  * Meeting invitations show their text correctly in German, Spanish,
+    French and Italian. The reply, Change and calendar texts showed a list
+    of all four languages.
+  * A search no longer marks the first result as read just by showing it.
+  * Clicking the star on a conversation's first message clears every star
+    in the conversation, and the starred count updates at once.
+  * A conversation keeps its first message on top in every sort order.
+  * A list sorted by folder or account keeps that sort after a restart.
+  * Renaming the open folder no longer makes the next start open
+    Everything.
+  * Undo after deleting mail in more than one account brings back all of
+    it. Cancelling the folder picker when moving or copying mail from
+    several accounts no longer affects the next move.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Fri, 11 Dec 2026 15:00:00 +0000
+
 alcedo (1.0.25-1) resolute; urgency=medium
 
   * Undo and redo work properly in the rich text and Markdown editors,

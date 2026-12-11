@@ -42,6 +42,11 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.26" date="2026-12-11">
+      <description>
+        <p>Meeting invitations show their text correctly in German, Spanish, French and Italian. Before, the reply, Change and calendar texts appeared as a list of all four languages. A search no longer marks the first result as read just by showing it. Clicking the star on the first message of a conversation clears every star in that conversation, and the starred count updates at once. A conversation keeps its first message on top in every sort order. A list sorted by folder or account keeps that sort after a restart. Renaming the open folder no longer makes the next start open Everything. Undo after deleting mail in more than one account brings back all of it. Cancelling the folder picker when you move or copy mail from several accounts no longer affects your next move.</p>
+      </description>
+    </release>
     <release version="1.0.25" date="2026-12-09">
       <description>
         <p>Undo and redo now work properly while you write. Ctrl+Z steps back one change at a time, and Ctrl+Shift+Z (or Ctrl+Y) steps forward again, in both the rich text and Markdown editors. This covers typing, formatting, line spacing, links, tables and resizing an image. If you delete an inline image and then undo, the image comes back. Drafts no longer keep an image reference whose picture is gone.</p>
