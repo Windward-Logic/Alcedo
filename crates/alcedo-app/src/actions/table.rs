@@ -27,6 +27,7 @@ const PLAIN: ActionSpec = ActionSpec {
     bindings: &[],
     palette: None,
     enabled_when: |_| true,
+    hidden_when: |_| false,
     checked: None,
     intent: |_| None,
 };
@@ -524,6 +525,7 @@ pub const ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         id: "app.get-pro",
         label: || trs!("Get Pro"),
+        hidden_when: |context| context.pro_installed,
         intent: |_| Some(Intent::GetPro),
         ..PLAIN
     },

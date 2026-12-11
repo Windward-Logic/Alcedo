@@ -204,6 +204,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         rail_visible: state.settings.rail_visible,
         is_main_menu_open: state.overlays.is_main_menu_open(),
         is_palette_open: state.overlays.is_palette_open(),
+        pro_installed: state.config.pro_installed,
         overrides: Overrides::saved(&state.settings.keyboard_shortcut_overrides),
     }
 }

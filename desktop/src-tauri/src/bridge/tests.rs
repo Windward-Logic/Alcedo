@@ -92,6 +92,7 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
             mail_origin: MAIL_ORIGIN.into(),
             mock: false,
             had_accounts: true,
+            pro_installed: false,
         },
         settings,
     );

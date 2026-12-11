@@ -366,3 +366,20 @@ fn star_key_unstars_only_when_every_selected_message_has_a_star() {
     assert_eq!(wanted(true), flagged(true));
     assert_eq!(wanted(false), flagged(false));
 }
+
+#[test]
+fn get_pro_is_in_the_main_menu_until_pro_is_installed() {
+    let has_get_pro = |context: &ActionContext| {
+        main_menu_dto(context)
+            .sections
+            .iter()
+            .flat_map(|section| &section.items)
+            .any(|item| item.action == "app.get-pro")
+    };
+
+    assert!(has_get_pro(&ActionContext::default()));
+    assert!(!has_get_pro(&ActionContext {
+        pro_installed: true,
+        ..ActionContext::default()
+    }));
+}

@@ -220,6 +220,8 @@ fn start_app(
             mail_origin: mail_origin().to_string(),
             mock,
             had_accounts: engine.has_accounts,
+            // Only the free build exists on the desktop so far; the paid one sets this.
+            pro_installed: false,
         },
         settings,
     );

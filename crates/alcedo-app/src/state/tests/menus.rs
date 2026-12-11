@@ -217,3 +217,28 @@ fn get_pro_opens_the_web_page_and_quit_closes_the_app() {
     ));
     assert!(matches!(quit.effects.as_slice(), [Effect::Quit]));
 }
+
+#[test]
+fn the_main_menu_hides_get_pro_when_the_paid_edition_is_installed() {
+    let main_menu_items = |pro_installed: bool| {
+        let mut state = AppState::new(
+            AppConfig {
+                pro_installed,
+                ..config()
+            },
+            SettingsDto::default(),
+        );
+        state.apply_intent(Intent::OpenMainMenu, &base()).unwrap();
+        state
+            .snapshot(0, &base())
+            .menu
+            .expect("the menu is open")
+            .sections
+            .iter()
+            .flat_map(|section| section.items.iter().map(|item| item.action.clone()))
+            .collect::<Vec<_>>()
+    };
+
+    assert!(main_menu_items(false).contains(&"app.get-pro".to_string()));
+    assert!(!main_menu_items(true).contains(&"app.get-pro".to_string()));
+}

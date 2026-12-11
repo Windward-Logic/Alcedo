@@ -83,6 +83,9 @@ pub struct AppConfig {
     /// Whether the store held an account at start; without one the status bar
     /// says "No accounts" until the engine announces one.
     pub had_accounts: bool,
+    /// The paid edition is installed, so "Get Pro" is not offered. The public
+    /// desktop passes false.
+    pub pro_installed: bool,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.

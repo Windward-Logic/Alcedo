@@ -172,6 +172,9 @@ fn entry_item(entry: &Entry, context: &ActionContext) -> Option<MenuItemDto> {
     Some(match entry {
         Action(id) => {
             let action = find(id)?;
+            if (action.hidden_when)(context) {
+                return None;
+            }
             item(action, (action.enabled_when)(context), context)
         }
         Narrowed(id, rule) => item(find(id)?, rule(context), context),

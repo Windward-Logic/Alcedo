@@ -98,6 +98,8 @@ pub struct ActionContext {
     pub rail_visible: bool,
     pub is_main_menu_open: bool,
     pub is_palette_open: bool,
+    /// The paid edition is installed: its own menus replace "Get Pro".
+    pub pro_installed: bool,
     /// The user's own keys.
     pub overrides: Overrides,
 }
@@ -176,6 +178,8 @@ pub struct ActionSpec {
     pub bindings: &'static [Binding],
     pub palette: Option<PaletteEntry>,
     pub enabled_when: fn(&ActionContext) -> bool,
+    /// Whether menus leave the action out altogether (not merely greyed).
+    pub hidden_when: fn(&ActionContext) -> bool,
     /// Whether a switch is on; `None` for what is not one.
     pub checked: Option<fn(&ActionContext) -> bool>,
     /// What running the action asks of the screen.

@@ -46,6 +46,7 @@ fn config() -> AppConfig {
         mail_origin: "alcedo-mail://localhost".into(),
         mock: false,
         had_accounts: true,
+        pro_installed: false,
     }
 }
 
