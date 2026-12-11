@@ -701,24 +701,15 @@ pub fn fuzzy_score(haystack: &str, needle: &str) -> Option<u32> {
     if let Some(index) = hay.find(&needle) {
         return Some(800 - index.min(100) as u32);
     }
-    let mut hay_idx = hay.chars();
+    let mut hay_chars = hay.chars().enumerate();
     let mut gap_penalty = 0u32;
     let mut last_match = None;
-    for (needle_pos, ch) in needle.chars().enumerate() {
-        let mut matched = false;
-        for hay_ch in hay_idx.by_ref() {
-            if hay_ch == ch {
-                if let Some(last) = last_match {
-                    gap_penalty += needle_pos.saturating_sub(last + 1) as u32;
-                }
-                last_match = Some(needle_pos);
-                matched = true;
-                break;
-            }
+    for ch in needle.chars() {
+        let (position, _) = hay_chars.find(|(_, hay_ch)| *hay_ch == ch)?;
+        if let Some(last) = last_match {
+            gap_penalty += (position - last - 1) as u32;
         }
-        if !matched {
-            return None;
-        }
+        last_match = Some(position);
     }
     Some(400 - gap_penalty.min(200))
 }
@@ -828,6 +819,11 @@ mod tests {
             fuzzy_score("Move to Folder…", "mtf").unwrap()
                 > fuzzy_score("Mark as Unread", "mtf").unwrap_or(0)
         );
+    }
+
+    #[test]
+    fn fuzzy_letters_close_together_beat_letters_far_apart() {
+        assert!(fuzzy_score("a-b", "ab").unwrap() > fuzzy_score("a------b", "ab").unwrap());
     }
 
     #[test]
