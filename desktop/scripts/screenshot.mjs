@@ -4,7 +4,7 @@
 // 23-command-palette.png, 24-row-menu.png, 25-folder-menu.png, 26-search.png,
 // 26-search-suggestions.png,
 // 35-conversations.png, 36-move-picker.png, 37-folder-editor.png,
-// 38-toast-undo.png, 40-column-picker.png and 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
+// 38-toast-undo.png, 39-activity-log.png, 40-column-picker.png and 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
 // pixel diff.
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +74,11 @@ async function paletteShown(page) {
   await page.waitForSelector('.palette [role=option]');
 }
 
+async function activityShown(page) {
+  await openMailShown(page);
+  await page.waitForSelector('.activity .activity-row');
+}
+
 async function folderEditorShown(page) {
   await openMailShown(page);
   await page.waitForSelector('.folder-editor .picker-row');
@@ -99,6 +104,7 @@ const shots = right
       { name: '23-command-palette.png', query: '?shot=palette', ready: paletteShown },
       { name: '41-multi-select.png', query: '?shot=multi', ready: (page) => page.waitForSelector('.reader-placeholder') },
       { name: '38-toast-undo.png', query: '?shot=toast', ready: toastShown },
+      { name: '39-activity-log.png', query: '?shot=activity', ready: activityShown },
       { name: '35-conversations.png', query: '?shot=conversations', ready: openMailShown },
       { name: '36-move-picker.png', query: '?shot=picker', ready: pickerShown },
       { name: '24-row-menu.png', query: '?shot=menu', ready: rowMenuShown },

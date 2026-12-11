@@ -24,6 +24,7 @@ export function fixtureIpc(): Ipc {
     search: standardScreen.search,
     'main-menu': standardScreen.main_menu,
     palette: standardScreen.palette,
+    activity: standardScreen.activity,
   };
   const shot = new URLSearchParams(location.search).get('shot');
   const { snapshot, window } = shots[shot as keyof typeof shots] ?? standardScreen;

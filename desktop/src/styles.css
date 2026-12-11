@@ -21,7 +21,6 @@
   --link: #1c71d8;
   --warning-bg: #fdf0d5;
   --warning-border: #f6d28b;
-  --error-bg: #fbd9d9;
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
@@ -49,7 +48,6 @@
     --link: #78aeed;
     --warning-bg: #4d4020;
     --warning-border: #7a6224;
-    --error-bg: #5a2a2a;
     --star: #ffffff;
   }
 }
@@ -378,11 +376,6 @@ button:disabled {
   border-radius: 8px;
   border: 1px solid var(--warning-border);
   background: var(--warning-bg);
-}
-
-.banner.error {
-  border-color: transparent;
-  background: var(--error-bg);
 }
 
 /* In a narrow pane the buttons move under the text instead of overflowing. */
@@ -891,7 +884,8 @@ button:disabled {
   gap: 8px;
   width: max-content;
   max-width: calc(100% - 24px);
-  z-index: 2;
+  /* Over a dialog's dimmed backdrop too (the activity log toasts "copied"). */
+  z-index: 20;
 }
 
 .toast {
@@ -1487,5 +1481,202 @@ button:disabled {
 
 .suggestion-subtitle {
   font-size: 12px;
+  color: var(--dim-fg);
+}
+
+/* The sync state at the left of the status bar: the way into the activity
+   log. */
+.status-bar .status-activity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: inherit;
+  font-size: inherit;
+}
+
+.status-bar .status-activity:hover {
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.status-sync {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+}
+
+.status-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(127, 127, 127, 0.35);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: status-spin 1s linear infinite;
+}
+
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-spinner {
+    animation-duration: 4s;
+  }
+}
+
+/* The activity log: 720x520 like GNOME's, Close on the left, the actions on
+   the right, the filters, then one boxed list. */
+.dialog.activity {
+  display: flex;
+  flex-direction: column;
+  width: 720px;
+  max-width: 100%;
+  height: 520px;
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--window-bg);
+  text-align: left;
+}
+
+.activity-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+
+.activity-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.activity-header button {
+  padding: 5px 14px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.18);
+  font-weight: 700;
+}
+
+.activity-header button:disabled {
+  opacity: 0.45;
+}
+
+.activity-header .suggested {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.activity-filters {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+
+.activity-filter {
+  accent-color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activity-list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--view-bg);
+}
+
+.activity-row {
+  border-bottom: 1px solid var(--border);
+}
+
+.activity-row-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 14px;
+  text-align: left;
+}
+
+button.activity-row-head:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.activity-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.activity-row-detail {
+  overflow: hidden;
+  color: var(--dim-fg);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-row-time {
+  color: var(--dim-fg);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-row svg {
+  flex: none;
+  color: var(--dim-fg);
+}
+
+.activity-row.failure .activity-row-title,
+.activity-row.failure svg {
+  color: #c01c28;
+}
+
+.activity-row-debug {
+  margin: 0;
+  padding: 0 14px 12px 42px;
+  color: var(--dim-fg);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.activity-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.activity-empty h3 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.activity-empty p {
+  margin: 0;
   color: var(--dim-fg);
 }

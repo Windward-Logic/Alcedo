@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
+import { ActivityDialog } from './components/ActivityDialog';
 import { AppRail } from './components/AppRail';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -36,13 +37,13 @@ export function App() {
 
 const NO_ACTIONS: ActionDto[] = [];
 
-type Covering = Pick<Screen, 'actions' | 'confirm' | 'picker' | 'folderEditor' | 'menu' | 'palette'>;
+type Covering = Pick<Screen, 'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'menu' | 'palette'>;
 
 /** The keys in effect. A question or a dialog takes them all; behind a menu or
  * the palette only those that work anywhere stay, and the ones that close the
  * palette again. */
-function keysInEffect({ actions, confirm, picker, folderEditor, menu, palette }: Covering): ActionDto[] {
-  if (confirm ?? picker ?? folderEditor) return NO_ACTIONS;
+function keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, palette }: Covering): ActionDto[] {
+  if (confirm ?? picker ?? folderEditor ?? activity) return NO_ACTIONS;
   if (!menu && !palette) return actions;
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
 }
@@ -50,10 +51,10 @@ function keysInEffect({ actions, confirm, picker, folderEditor, menu, palette }:
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const { settings } = screen;
   const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
-  const { actions, confirm, picker, folderEditor, menu, palette } = screen;
+  const { actions, confirm, picker, folderEditor, activity, menu, palette } = screen;
   const keys = useMemo(
-    () => keysInEffect({ actions, confirm, picker, folderEditor, menu, palette }),
-    [actions, confirm, picker, folderEditor, menu, palette],
+    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, palette }),
+    [actions, confirm, picker, folderEditor, activity, menu, palette],
   );
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
@@ -92,11 +93,6 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               {t('{account}: {message}', { account: notice.account_label, message: notice.message })}
             </div>
           ))}
-          {screen.error && (
-            <div className="banner error" role="alert">
-              {screen.error}
-            </div>
-          )}
           <div className="panes">
             <MessageList
               list={screen.list}
@@ -133,20 +129,31 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         </main>
         <Overlays screen={screen} send={send} menuAt={menuAt} />
       </div>
-      <StatusBar status={screen.status} />
+      <StatusBar status={screen.status} onRun={runAction} onRefreshClock={() => send({ type: 'RefreshClock' })} />
     </div>
   );
 }
 
-/** What lies over the window: toasts, a question, the folder dialogs, the
- * menus and the command palette. */
+/** What lies over the window: toasts, the activity log, a question, the
+ * folder dialogs, the menus and the command palette. */
 function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Intent): void; menuAt: Point }) {
   const undo = useCallback(() => send({ type: 'Undo' }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
-  const { confirm, picker, folderEditor, menu, palette } = screen;
+  const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
+  const { confirm, picker, folderEditor, activity, menu, palette } = screen;
   return (
     <>
       <Toasts toasts={screen.toasts} onUndo={undo} onDismiss={dismiss} />
+      {activity && (
+        <ActivityDialog
+          activity={activity}
+          onClose={closeActivity}
+          onClear={() => send({ type: 'ClearActivityLog' })}
+          onCopy={() => send({ type: 'CopyActivityLog' })}
+          onSave={() => send({ type: 'SaveActivityLog' })}
+          onFilter={(kind, on) => send({ type: 'SetActivityFilter', kind, on })}
+        />
+      )}
       {confirm && (
         <ConfirmDialog
           key={confirm.id}

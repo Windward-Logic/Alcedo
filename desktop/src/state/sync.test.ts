@@ -8,9 +8,12 @@ import { ScreenSync } from './sync';
 
 const base = standardScreen.snapshot;
 
-function errorPatch(seq: number, message = `error ${seq}`): Patch {
-  return { seq, kind: { type: 'Error', message } };
+/** Any patch with a visible effect: one toast with this text. */
+function toastPatch(seq: number, text = `toast ${seq}`): Patch {
+  return { seq, kind: { type: 'Toasts', toasts: [{ id: seq, text, undo: false, undo_label: '', timeout_ms: null }] } };
 }
+
+const shown = (screen: Screen) => screen.toasts.map((toast) => toast.text);
 
 async function started() {
   const fake = fakeIpc();
@@ -23,24 +26,24 @@ async function started() {
 describe('ScreenSync', () => {
   it('applies patches that follow the snapshot in order', async () => {
     const { emit, latest } = await started();
-    emit(errorPatch(base.seq + 1, 'first'));
-    emit(errorPatch(base.seq + 2, 'second'));
+    emit(toastPatch(base.seq + 1, 'first'));
+    emit(toastPatch(base.seq + 2, 'second'));
     expect(latest().seq).toBe(base.seq + 2);
-    expect(latest().error).toBe('second');
+    expect(shown(latest())).toEqual(['second']);
   });
 
   it('ignores patches the snapshot already contains', async () => {
     const { emit, latest, published } = await started();
     const count = published.length;
-    emit(errorPatch(base.seq));
+    emit(toastPatch(base.seq));
     expect(published.length).toBe(count);
-    expect(latest().error).toBeNull();
+    expect(shown(latest())).toEqual([]);
   });
 
   it('fetches a new snapshot when a patch number is skipped', async () => {
     const { ipc, emit } = await started();
     expect(ipc.appReady).toHaveBeenCalledTimes(1);
-    emit(errorPatch(base.seq + 2));
+    emit(toastPatch(base.seq + 2));
     await vi.waitFor(() => expect(ipc.appReady).toHaveBeenCalledTimes(2));
   });
 
@@ -54,10 +57,10 @@ describe('ScreenSync', () => {
     const sync = new ScreenSync(fake.ipc, (screen) => published.push(screen));
     const starting = sync.start();
     await vi.waitFor(() => expect(fake.ipc.appReady).toHaveBeenCalled());
-    fake.emit(errorPatch(base.seq + 1, 'during load'));
+    fake.emit(toastPatch(base.seq + 1, 'during load'));
     release();
     await starting;
-    expect(published[published.length - 1]!.error).toBe('during load');
+    expect(shown(published[published.length - 1]!)).toEqual(['during load']);
   });
 
   it('stops applying patches once stopped', async () => {
@@ -67,7 +70,7 @@ describe('ScreenSync', () => {
     await sync.start();
     const count = published.length;
     sync.stop();
-    fake.emit(errorPatch(base.seq + 1));
+    fake.emit(toastPatch(base.seq + 1));
     expect(published.length).toBe(count);
   });
 });
@@ -75,12 +78,12 @@ describe('ScreenSync', () => {
 describe('ScreenSync after a resync', () => {
   it('drops a patch that still does not fit instead of resyncing forever', async () => {
     const { ipc, emit, latest } = await started();
-    emit(errorPatch(base.seq + 5));
+    emit(toastPatch(base.seq + 5));
     // The gap, then one retry; a snapshot that never catches up stops there.
     await vi.waitFor(() => expect(ipc.appReady).toHaveBeenCalledTimes(3));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(ipc.appReady).toHaveBeenCalledTimes(3);
-    expect(latest().error).toBeNull();
+    expect(shown(latest())).toEqual([]);
   });
 
   it('fetches one more snapshot when a patch was lost while the snapshot loaded', async () => {
@@ -96,7 +99,7 @@ describe('ScreenSync after a resync', () => {
     const starting = sync.start();
     await vi.waitFor(() => expect(fake.ipc.appReady).toHaveBeenCalled());
     // Patch base+1 never arrives; base+2 does, while the first snapshot loads.
-    fake.emit(errorPatch(base.seq + 2, 'after the lost one'));
+    fake.emit(toastPatch(base.seq + 2, 'after the lost one'));
     release();
     await starting;
     // No live patch follows (an idle account): the screen must still catch up.

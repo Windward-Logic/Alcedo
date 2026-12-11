@@ -2,6 +2,7 @@
 // since applied. Pure functions, so the rules are tested without React.
 import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
+import type { ActivityDto } from '../bindings/ActivityDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
@@ -33,8 +34,6 @@ export interface Screen {
   settings: SettingsDto;
   /** The key bindings and their actions; fixed for the run. */
   actions: ActionDto[];
-  /** Last error the engine reported, shown until the next one. */
-  error: string | null;
   toasts: ToastDto[];
   /** The question that waits for an answer, if any. */
   confirm: ConfirmDto | null;
@@ -44,6 +43,8 @@ export interface Screen {
   menu: MenuDto | null;
   /** The command palette, while it is open. */
   palette: PaletteDto | null;
+  /** The activity log, while it is open. */
+  activity: ActivityDto | null;
   /** The New Folder or Edit Folder dialog, while it is open. */
   folderEditor: FolderEditorDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
@@ -72,12 +73,12 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     authRequired: snapshot.auth_required,
     settings: snapshot.settings,
     actions: snapshot.actions,
-    error: null,
     toasts: snapshot.toasts,
     confirm: snapshot.confirm,
     picker: snapshot.picker,
     menu: snapshot.menu,
     palette: snapshot.palette,
+    activity: snapshot.activity,
     folderEditor: snapshot.folder_editor,
     searchFocus: 0,
     searchSelectAll: true,
@@ -112,9 +113,6 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'Status':
       next.status = kind.status;
       break;
-    case 'Error':
-      next.error = kind.message;
-      break;
     case 'AuthRequired':
       next.authRequired = kind.notices;
       break;
@@ -139,6 +137,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'Menu':
       next.menu = kind.menu;
+      break;
+    case 'Activity':
+      next.activity = kind.activity;
       break;
     case 'FolderEditor':
       next.folderEditor = kind.editor;

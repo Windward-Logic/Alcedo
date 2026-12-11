@@ -32,6 +32,8 @@ export interface ScreenFixture {
   main_menu: { snapshot: Snapshot; window: ListWindow };
   /** The command palette open. */
   palette: { snapshot: Snapshot; window: ListWindow };
+  /** The activity log open after a delete. */
+  activity: { snapshot: Snapshot; window: ListWindow };
   /** What the field offers for `invoice is:` during that search. */
   search_suggestions: SearchSuggestionDto[];
 }

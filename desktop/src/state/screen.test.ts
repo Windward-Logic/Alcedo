@@ -31,8 +31,8 @@ describe('applyPatch', () => {
   });
 
   it('reports a gap and a stale patch', () => {
-    expect(applyPatch(screen, { seq: screen.seq + 2, kind: { type: 'Error', message: 'x' } }).kind).toBe('gap');
-    expect(applyPatch(screen, { seq: screen.seq, kind: { type: 'Error', message: 'x' } }).kind).toBe('stale');
+    expect(applyPatch(screen, { seq: screen.seq + 2, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('gap');
+    expect(applyPatch(screen, { seq: screen.seq, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('stale');
   });
 });
 

@@ -155,6 +155,26 @@ describe('App', () => {
   });
 });
 
+describe('the activity log', () => {
+  const activity = standardScreen.activity.snapshot.activity!;
+
+  it('takes the keys while it is open and closes with Escape', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Activity', activity });
+    expect(screen.getByRole('dialog', { name: 'Activity' })).toBeInTheDocument();
+    pressDelete();
+    expect(ipc.intent).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'CloseActivityLog' }]]);
+  });
+
+  it('opens from the sync state in the status bar through the action table', async () => {
+    const { ipc } = await renderApp();
+    await userEvent.click(screen.getByRole('button', { name: /Ready|Mock data/ }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'win.activity-log' }]]);
+  });
+});
+
 describe('the header, the main menu and the palette', () => {
   it('runs the main menu button through the action table and shows the writing buttons disabled', async () => {
     const { ipc } = await renderApp();
