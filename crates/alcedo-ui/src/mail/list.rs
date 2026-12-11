@@ -3,6 +3,7 @@
 use super::list_actions::adjacent_after_removed;
 use super::message_lookup::{MessageLookup, index_envelopes};
 use super::*;
+use alcedo_app::open_read::{OpenCause, marks_read};
 
 impl MailModel {
     pub(super) fn update_list(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
@@ -29,6 +30,7 @@ impl MailModel {
 
                 if count == 0 {
                     self.selected = None;
+                    self.unpicked_message = None;
                     clear_reader(&self.reader);
                     if self.layout.single_pane {
                         self.back_to_messages();
@@ -61,6 +63,7 @@ impl MailModel {
                 if self.layout.single_pane {
                     self.back_to_messages();
                 }
+                self.unpicked_message = None;
                 show_reader_placeholder(&self.reader, ReaderPlaceholder::Multi { count });
                 if let Some(selected) = self.selected
                     && !ids.contains(&selected)
@@ -115,6 +118,14 @@ impl MailModel {
                     self.expanded_threads.insert(thread_id);
                 }
                 self.refresh_list();
+            }
+            MailMsg::PickMessage(id) => {
+                if self.unpicked_message == Some(id) {
+                    self.unpicked_message = None;
+                    self.mark_message_seen(id);
+                    self.sync_selection_chrome();
+                    self.refresh_status_bar();
+                }
             }
             MailMsg::SelectAllMessages => {
                 self.list_view.selection_model.select_all();
@@ -484,6 +495,7 @@ impl MailModel {
             .is_some_and(|id| self.envelopes.iter().any(|env| env.id == id));
         if !still_visible {
             self.selected = None;
+            self.unpicked_message = None;
             clear_reader(&self.reader);
         }
         if let Some((pending_id, _)) = self.pending_notification_message {
@@ -630,16 +642,25 @@ impl MailModel {
         if count == 0 && len > 0 {
             self.list_view.selection_model.select_item(0, true);
             if let Some(id) = message_at(&self.list_view, 0) {
-                self.open_row_for_latest(id, None);
+                self.open_first_row(id);
             }
             return;
         }
         if count == 1 {
             let ids = selected_ids(&self.list_view);
             if let Some(id) = ids.first() {
-                self.open_row_for_latest(*id, None);
+                self.open_first_row(*id);
             }
         }
+    }
+
+    /// Show the row the refilled list picked by itself.
+    fn open_first_row(&mut self, id: MessageId) {
+        let cause = OpenCause::FirstRow {
+            of_search: self.mail_view == MailView::Search || self.is_search_backed(self.mail_view),
+        };
+        self.unpicked_message = (!marks_read(cause)).then_some(id);
+        self.open_row_for_latest(id, None);
     }
 
     pub(super) fn open_row_for_latest(

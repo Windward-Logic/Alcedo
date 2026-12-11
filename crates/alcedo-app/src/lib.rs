@@ -35,6 +35,7 @@ pub mod mock_engine;
 pub mod mock_rich;
 pub mod move_rules;
 pub mod notifications;
+pub mod open_read;
 pub mod pending_delete;
 pub mod reader_body;
 pub mod search_match;

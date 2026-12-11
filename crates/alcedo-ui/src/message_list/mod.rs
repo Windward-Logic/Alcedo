@@ -104,11 +104,13 @@ static PIP_ACCENT_CSS: LazyLock<Mutex<std::collections::HashSet<String>>> =
 type FlagToggleHandler = Rc<dyn Fn(MessageId, bool)>;
 type ContextMessageHandler = Rc<dyn Fn(MessageId, f64, f64)>;
 type ThreadExpandHandler = Rc<dyn Fn(ThreadId)>;
+type RowPickHandler = Rc<dyn Fn(MessageId)>;
 
 thread_local! {
     static ON_TOGGLE_FLAG: RefCell<Option<FlagToggleHandler>> = const { RefCell::new(None) };
     static ON_TOGGLE_THREAD_EXPAND: RefCell<Option<ThreadExpandHandler>> = const { RefCell::new(None) };
     static ON_CONTEXT_MESSAGE: RefCell<Option<ContextMessageHandler>> = const { RefCell::new(None) };
+    static ON_PICK_MESSAGE: RefCell<Option<RowPickHandler>> = const { RefCell::new(None) };
     static SUPPRESS_LIST_SELECTION: Cell<u32> = const { Cell::new(0) };
     static IGNORE_FOCUS_SELECTION: Cell<u32> = const { Cell::new(0) };
     static LIST_SELECTION_GEN: Cell<u64> = const { Cell::new(0) };
@@ -242,6 +244,13 @@ pub fn set_flag_toggle_handler(handler: FlagToggleHandler) {
 
 pub fn set_thread_expand_handler(handler: ThreadExpandHandler) {
     ON_TOGGLE_THREAD_EXPAND.with(|slot| {
+        *slot.borrow_mut() = Some(handler);
+    });
+}
+
+/// Called for a plain primary click on a row, selected or not.
+pub fn set_row_pick_handler(handler: RowPickHandler) {
+    ON_PICK_MESSAGE.with(|slot| {
         *slot.borrow_mut() = Some(handler);
     });
 }
@@ -581,6 +590,7 @@ pub fn new_list_view() -> MessageListView {
     list.view.set_halign(gtk::Align::Fill);
     list.view.set_overflow(gtk::Overflow::Hidden);
     apply_column_size_constraints(&list);
+    install_row_pick(&list.view);
     #[cfg(not(test))]
     {
         apply_saved_column_order(&list);

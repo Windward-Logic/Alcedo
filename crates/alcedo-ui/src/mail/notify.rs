@@ -66,6 +66,7 @@ impl MailModel {
     pub(super) fn open_pending_notification_message(&mut self, id: MessageId) {
         select_ids(&self.list_view, &[id]);
         self.queue_open_and_prefetch(id);
+        self.unpicked_message = None;
         self.open_message(id);
         restore_reader_row(&self.list_view, id);
         self.clear_notification_pending(id);
