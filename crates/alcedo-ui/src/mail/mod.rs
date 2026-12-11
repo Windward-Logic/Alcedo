@@ -95,7 +95,7 @@ use crate::message_list::{
     schedule_sync_list_selection_to_reader, select_ids, selected_ids, selected_ids_from_selection,
     selected_member_ids, selection_count, set_account_chips, set_account_labels,
     set_context_message_handler, set_deleted_column_visible, set_flag_toggle_handler,
-    set_folder_labels, set_thread_expand_handler, suppress_list_selection,
+    set_folder_labels, set_row_pick_handler, set_thread_expand_handler, suppress_list_selection,
     sync_empty_state_from_count, sync_list_selection_to_reader, update_envelope_in_list,
 };
 use crate::message_window::{MessageWindow, open_message_window};
@@ -158,6 +158,8 @@ use self::extension_views::ViewLeave;
 mod reply;
 mod rules;
 mod search;
+#[cfg(test)]
+mod search_read_tests;
 mod send;
 mod send_guard;
 mod status;
@@ -195,6 +197,8 @@ pub enum MailMsg {
     ListSelectionChanged,
     ListActivated(u32),
     OpenMessage(MessageId),
+    /// A primary click on a list row.
+    PickMessage(MessageId),
     OpenNotificationMessage(MessageId),
     CopyNotifiedVerificationCode(MessageId),
     MarkNotifiedMessageRead(MessageId),
@@ -732,6 +736,9 @@ pub struct MailModel {
     reaction_originals: HashMap<MessageId, ReactionOriginal>,
     pending_account_moves: Option<PendingAccountMoves>,
     selected: Option<MessageId>,
+    /// The message search showed by itself. It stays unread, also when the
+    /// app reopens it, until the user picks it.
+    unpicked_message: Option<MessageId>,
     mail_content_pane: MailContentPane,
     pending_send_draft: Option<ComposeDraft>,
     pending_send_queue_id: Option<QueuedSendId>,
@@ -1502,6 +1509,7 @@ impl Component for MailModel {
             reaction_originals: HashMap::new(),
             pending_account_moves: None,
             selected: None,
+            unpicked_message: None,
             mail_content_pane: MailContentPane::Reader,
             pending_send_draft: None,
             pending_send_queue_id: None,
@@ -1663,6 +1671,10 @@ impl Component for MailModel {
             model.bind_composer_from(&model.composer, id);
         }
 
+        set_row_pick_handler(Rc::new({
+            let sender = sender.clone();
+            move |id| sender.input(MailMsg::PickMessage(id))
+        }));
         set_context_message_handler(Rc::new({
             let sender = sender.clone();
             move |id, x, y| sender.input(MailMsg::RowContextMenu { id, x, y })
@@ -1814,6 +1826,7 @@ impl Component for MailModel {
             | MailMsg::ListDensityChanged(..)
             | MailMsg::ListModeChanged(..)
             | MailMsg::ToggleThreadExpand(..)
+            | MailMsg::PickMessage(..)
             | MailMsg::SelectAllMessages
             | MailMsg::RowContextMenu { .. }) => self.update_list(msg, sender),
             msg @ (MailMsg::OpenMessage(..)

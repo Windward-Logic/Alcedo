@@ -165,7 +165,10 @@ impl MailModel {
 
         self.pending_imap_draft_open = None;
         self.selected = Some(id);
-        self.mark_message_seen(id);
+        if self.unpicked_message != Some(id) {
+            self.unpicked_message = None;
+            self.mark_message_seen(id);
+        }
         self.update_in_pane_reader(id, &envelope);
         self.cmd.emit(UiCommand::LoadReactions { target_id: id });
         self.cmd.emit(UiCommand::LoadReactionOriginal { id });

@@ -10,15 +10,15 @@ use crate::app::AppMsg;
 use crate::status_bar::build_status_bar;
 use crate::test_helpers::gtk_test_run;
 
-struct Harness {
-    mail: Controller<MailModel>,
+pub(super) struct Harness {
+    pub(super) mail: Controller<MailModel>,
     window: adw::ApplicationWindow,
     // The model holds a handle to this runtime.
     _runtime: tokio::runtime::Runtime,
 }
 
 impl Harness {
-    fn launch() -> Self {
+    pub(super) fn launch() -> Self {
         adw::init().expect("adw init");
         let mock = MockData::new();
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -61,7 +61,7 @@ impl Harness {
         harness
     }
 
-    fn send(&self, msg: MailMsg) {
+    pub(super) fn send(&self, msg: MailMsg) {
         self.mail.emit(msg);
         pump();
     }
@@ -178,7 +178,7 @@ fn find_widget<W: IsA<gtk::Widget>>(root: &gtk::Widget, matches: &dyn Fn(&W) -> 
     None
 }
 
-fn pump() {
+pub(super) fn pump() {
     let context = glib::MainContext::default();
     // Bounded: an animation or spinner can keep the context busy.
     for _ in 0..10_000 {

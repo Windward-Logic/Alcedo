@@ -24,4 +24,5 @@ pub mod mock;
 pub mod mock_engine;
 pub mod mock_rich;
 pub mod notifications;
+pub mod open_read;
 pub mod reader_body;

@@ -48,6 +48,60 @@ pub(super) fn install_row_context_menu(
     root.add_controller(gesture);
 }
 
+/// Report a plain primary press on a row, also on the already selected one,
+/// which changes no selection and so is reported nowhere else. It runs in the
+/// capture phase because GTK's own row handler claims the press, and claims
+/// nothing itself, so selecting and dragging work as before.
+pub(super) fn install_row_pick(view: &gtk::ColumnView) {
+    let gesture = gtk::GestureClick::new();
+    gesture.set_button(gtk::gdk::BUTTON_PRIMARY);
+    gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
+    gesture.connect_pressed(|gesture, _, x, y| {
+        let held = gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK;
+        if gesture.current_event_state().intersects(held) {
+            return;
+        }
+        let hit = gesture
+            .widget()
+            .and_then(|view| view.pick(x, y, gtk::PickFlags::DEFAULT));
+        if let Some(id) = hit.and_then(|hit| row_message_id(&hit)) {
+            ON_PICK_MESSAGE.with(|slot| {
+                if let Some(callback) = slot.borrow().as_ref() {
+                    callback(id);
+                }
+            });
+        }
+    });
+    view.add_controller(gesture);
+}
+
+/// The message of the row `widget` is in: its own cell's, or, from the padding
+/// around a cell, that of the row's first cell.
+fn row_message_id(widget: &gtk::Widget) -> Option<MessageId> {
+    let mut current = Some(widget.clone());
+    while let Some(widget) = current {
+        if let Some(id) = tagged_message_id(&widget) {
+            return Some(id);
+        }
+        if widget.css_name() == "row" {
+            return first_tagged_descendant(&widget);
+        }
+        current = widget.parent();
+    }
+    None
+}
+
+fn first_tagged_descendant(widget: &gtk::Widget) -> Option<MessageId> {
+    let mut child = widget.first_child();
+    while let Some(next) = child {
+        if let Some(id) = tagged_message_id(&next).or_else(|| first_tagged_descendant(&next)) {
+            return Some(id);
+        }
+        child = next.next_sibling();
+    }
+    None
+}
+
 pub(super) fn tag_row_widget(root: &gtk::Widget, message_id: &Rc<Cell<Option<MessageId>>>) {
     // SAFETY: GObject data is untyped; every read of "alcedo-mid" (`tagged_message_id`)
     // uses this same `Rc<Cell<Option<MessageId>>>` type. Relm4 TypedColumnView does the same.
