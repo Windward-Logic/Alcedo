@@ -1,4 +1,4 @@
-import { type MouseEvent, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import type { AccountDto } from '../bindings/AccountDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
@@ -23,6 +23,8 @@ interface Props {
   onDropMessage(folder: number, id: number, copy: boolean): void;
   /** A right-click in the pane. */
   onOpenMenu(target: MenuTarget, at: Point): void;
+  /** The main menu button, at the head of the pane. */
+  menuButton?: ReactNode;
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */
@@ -36,6 +38,7 @@ export function FolderPane({
   onToggleAccount,
   onDropMessage,
   onOpenMenu,
+  menuButton,
 }: Props) {
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
   const everything: ViewKey = { kind: 'everything' };
@@ -47,7 +50,10 @@ export function FolderPane({
   };
   return (
     <aside className="folder-pane" style={{ width }} aria-label={t('Folders')}>
-      <header className="pane-title">{t('Alcedo')}</header>
+      <header className="pane-title">
+        {menuButton}
+        <span>{t('Alcedo')}</span>
+      </header>
       <div className="folder-scroll" onContextMenu={menuFor({ kind: 'pane' })}>
         <button
           type="button"

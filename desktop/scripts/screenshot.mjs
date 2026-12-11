@@ -1,6 +1,7 @@
 // Screenshot check: draws the front end in a plain browser over the screens
 // recorded from the mock engine (src/test/fixtures/standard.json) and saves
-// test-screens/01-main.png, 24-row-menu.png, 25-folder-menu.png, 26-search.png,
+// test-screens/01-main.png, 03-main-menu.png, 04-view-menu.png,
+// 23-command-palette.png, 24-row-menu.png, 25-folder-menu.png, 26-search.png,
 // 26-search-suggestions.png,
 // 35-conversations.png, 36-move-picker.png, 37-folder-editor.png,
 // 38-toast-undo.png, 40-column-picker.png and 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
@@ -56,6 +57,23 @@ async function columnMenuShown(page) {
   await page.waitForSelector('.menu');
 }
 
+async function mainMenuShown(page) {
+  await openMailShown(page);
+  await page.getByRole('button', { name: 'Main Menu' }).click();
+  await page.waitForSelector('.menu');
+}
+
+async function viewMenuShown(page) {
+  await mainMenuShown(page);
+  await page.getByRole('menuitem', { name: 'View' }).click();
+  await page.waitForSelector('.menu-back');
+}
+
+async function paletteShown(page) {
+  await openMailShown(page);
+  await page.waitForSelector('.palette [role=option]');
+}
+
 async function folderEditorShown(page) {
   await openMailShown(page);
   await page.waitForSelector('.folder-editor .picker-row');
@@ -76,6 +94,9 @@ const shots = right
     ]
   : [
       { name: '01-main.png', query: '', ready: openMailShown },
+      { name: '03-main-menu.png', query: '?shot=main-menu', ready: mainMenuShown },
+      { name: '04-view-menu.png', query: '?shot=main-menu', ready: viewMenuShown },
+      { name: '23-command-palette.png', query: '?shot=palette', ready: paletteShown },
       { name: '41-multi-select.png', query: '?shot=multi', ready: (page) => page.waitForSelector('.reader-placeholder') },
       { name: '38-toast-undo.png', query: '?shot=toast', ready: toastShown },
       { name: '35-conversations.png', query: '?shot=conversations', ready: openMailShown },

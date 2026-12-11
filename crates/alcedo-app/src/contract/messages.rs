@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use super::dto::{
     AccountDto, ActionDto, AuthNoticeDto, ConfirmDto, FilterChange, FolderEditorDto,
-    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, ReaderDto, SearchScope,
-    StatusDto, ToastDto, UnreadDto, ViewKey,
+    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto,
+    SearchScope, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -125,6 +125,29 @@ pub enum Intent {
     },
     /// Close whichever menu is open.
     CloseMenu,
+    OpenMainMenu,
+    OpenPalette,
+    /// The text typed in the palette `id`.
+    FilterPalette {
+        id: u32,
+        query: String,
+    },
+    ClosePalette {
+        id: u32,
+    },
+    SetShowPreview {
+        show: bool,
+    },
+    SetRailVisible {
+        visible: bool,
+    },
+    /// Add a search operator, such as `from:`, to the search field.
+    InsertSearchOperator {
+        token: String,
+    },
+    /// Open the page that sells Alcedo Pro.
+    GetPro,
+    Quit,
     /// Open the New Folder dialog.
     NewFolder {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
@@ -186,7 +209,8 @@ pub enum Intent {
     DismissToast {
         id: u32,
     },
-    /// Run one entry of the action table (a shortcut, later a menu item).
+    /// Run one action: a shortcut, a menu item, a header button or a palette
+    /// row.
     RunAction {
         id: String,
     },
@@ -301,6 +325,7 @@ pub struct Snapshot {
     pub picker: Option<FolderPickerDto>,
     pub menu: Option<MenuDto>,
     pub folder_editor: Option<FolderEditorDto>,
+    pub palette: Option<PaletteDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
 }
@@ -348,8 +373,19 @@ pub enum PatchKind {
     AuthRequired {
         notices: Vec<AuthNoticeDto>,
     },
-    /// The keyboard goes to the search field.
-    FocusSearch,
+    /// The keyboard goes to the search field, with its text selected or with
+    /// the cursor at the end.
+    FocusSearch {
+        select_all: bool,
+    },
+    /// The preferences changed.
+    Settings {
+        settings: Box<SettingsDto>,
+    },
+    /// The command palette on screen now, if any.
+    Palette {
+        palette: Option<PaletteDto>,
+    },
     /// Every toast on screen now.
     Toasts {
         toasts: Vec<ToastDto>,

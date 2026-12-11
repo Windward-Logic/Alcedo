@@ -8,6 +8,7 @@ import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { MenuDto } from "./MenuDto";
+import type { PaletteDto } from "./PaletteDto";
 import type { ReaderDto } from "./ReaderDto";
 import type { SettingsDto } from "./SettingsDto";
 import type { StatusDto } from "./StatusDto";
@@ -22,7 +23,7 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, palette: PaletteDto | null, 
 /**
  * The action table; the front end has no keys of its own.
  */

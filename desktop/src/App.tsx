@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
 import { AppRail } from './components/AppRail';
+import { CommandPalette } from './components/CommandPalette';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ContextMenu, type Point } from './components/ContextMenu';
 import { FolderEditorDialog } from './components/FolderEditorDialog';
 import { FolderPane } from './components/FolderPane';
 import { FolderPickerDialog } from './components/FolderPickerDialog';
+import { MailToolbar, MainMenuButton } from './components/HeaderButtons';
 import { MessageList } from './components/MessageList';
 import { Reader } from './components/Reader';
 import { SearchBar } from './components/SearchBar';
@@ -32,26 +34,42 @@ export function App() {
   return <MainWindow screen={screen} send={send} />;
 }
 
-/** While a question, a dialog or a menu is open, keys work there and nothing
- * else. */
 const NO_ACTIONS: ActionDto[] = [];
+
+type Covering = Pick<Screen, 'actions' | 'confirm' | 'picker' | 'folderEditor' | 'menu' | 'palette'>;
+
+/** The keys in effect. A question or a dialog takes them all; behind a menu or
+ * the palette only those that work anywhere stay, and the ones that close the
+ * palette again. */
+function keysInEffect({ actions, confirm, picker, folderEditor, menu, palette }: Covering): ActionDto[] {
+  if (confirm ?? picker ?? folderEditor) return NO_ACTIONS;
+  if (!menu && !palette) return actions;
+  return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
+}
 
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const { settings } = screen;
   const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
-  const isCovered = Boolean(screen.confirm ?? screen.picker ?? screen.folderEditor ?? screen.menu);
-  useShortcuts(isCovered ? NO_ACTIONS : screen.actions, runAction);
+  const { actions, confirm, picker, folderEditor, menu, palette } = screen;
+  const keys = useMemo(
+    () => keysInEffect({ actions, confirm, picker, folderEditor, menu, palette }),
+    [actions, confirm, picker, folderEditor, menu, palette],
+  );
+  useShortcuts(keys, runAction);
   useRefuseStrayDrops();
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
   return (
     <div className="window">
       <div className="window-body">
-        <AppRail />
+        {settings.rail_visible && <AppRail />}
         <FolderPane
           accounts={screen.accounts}
           trees={screen.folderTrees}
           view={screen.view}
           width={settings.folder_pane_width}
+          menuButton={screen.list.header.main_menu.map((button) => (
+            <MainMenuButton key={button.action} button={button} onRun={runAction} />
+          ))}
           onSelect={(view) => send({ type: 'SelectView', view })}
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
@@ -62,7 +80,13 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           }}
         />
         <main className={'content reading-' + settings.reading_pane}>
-          <SearchBar search={screen.list.search} view={screen.view} focusRequest={screen.searchFocus} send={send} />
+          <SearchBar
+            search={screen.list.search}
+            view={screen.view}
+            focusRequest={screen.searchFocus}
+            selectOnFocus={screen.searchSelectAll}
+            send={send}
+          />
           {screen.authRequired.map((notice) => (
             <div key={notice.account} className="banner warning" role="alert">
               {t('{account}: {message}', { account: notice.account_label, message: notice.message })}
@@ -97,6 +121,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             <Reader
               reader={screen.reader}
               placeholder={screen.list.selection.placeholder}
+              toolbar={<MailToolbar buttons={screen.list.header.mail} onRun={runAction} />}
               onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
               onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
             />
@@ -109,12 +134,12 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   );
 }
 
-/** What lies over the window: toasts, a question, the folder dialogs and the
- * right-click menu. */
+/** What lies over the window: toasts, a question, the folder dialogs, the
+ * menus and the command palette. */
 function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Intent): void; menuAt: Point }) {
   const undo = useCallback(() => send({ type: 'Undo' }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
-  const { confirm, picker, folderEditor, menu } = screen;
+  const { confirm, picker, folderEditor, menu, palette } = screen;
   return (
     <>
       <Toasts toasts={screen.toasts} onUndo={undo} onDismiss={dismiss} />
@@ -147,6 +172,15 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
           onFilter={(query) => send({ type: 'FilterPicker', id: picker.id, query })}
           onToggle={(path) => send({ type: 'TogglePickerFolder', id: picker.id, path })}
           onAnswer={(folder) => send({ type: 'AnswerPicker', id: picker.id, folder })}
+        />
+      )}
+      {palette && (
+        <CommandPalette
+          key={palette.id}
+          palette={palette}
+          onFilter={(query) => send({ type: 'FilterPalette', id: palette.id, query })}
+          onRun={(id) => send({ type: 'RunAction', id })}
+          onClose={() => send({ type: 'ClosePalette', id: palette.id })}
         />
       )}
       {menu && (

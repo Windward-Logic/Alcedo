@@ -304,7 +304,7 @@ fn the_archive_key_and_undo_action_work() {
     let mut session = carols_inbox();
     let first = session.row(0);
     let key = crate::actions::find("win.mail-archive").expect("archive action");
-    assert_eq!(key.default_keys, ["e"]);
+    assert_eq!(key.bindings[0].keys, ["e"]);
 
     session.apply(Intent::RunAction {
         id: "win.mail-archive".into(),
@@ -553,10 +553,8 @@ fn the_row_menu_offers_what_applies_and_closes_when_used() {
     session.apply(Intent::OpenRowMenu { id: session.row(0) });
     let items: Vec<(String, bool)> = menu(&session)
         .expect("menu")
-        .sections
-        .into_iter()
-        .flatten()
-        .map(|item| (item.label, item.enabled))
+        .items()
+        .map(|item| (item.label.clone(), item.enabled))
         .collect();
     let enabled = |label: &str| {
         items

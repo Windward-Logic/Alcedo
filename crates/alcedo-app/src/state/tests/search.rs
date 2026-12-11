@@ -427,7 +427,10 @@ fn search_this_folder_opens_it_and_asks_for_the_field() {
     });
 
     assert_eq!(session.state.view, ViewKey::Folder { id: trash });
-    assert!(matches!(out.patches.last(), Some(PatchKind::FocusSearch)));
+    assert!(matches!(
+        out.patches.last(),
+        Some(PatchKind::FocusSearch { select_all: true })
+    ));
 }
 
 #[test]

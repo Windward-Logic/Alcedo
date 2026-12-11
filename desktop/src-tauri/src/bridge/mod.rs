@@ -42,6 +42,8 @@ pub trait Host: Send + 'static {
     fn open_external(&self, url: &str);
     /// Write the settings file. Called rarely (a toggle, the window closing).
     fn save_settings(&self, settings: &SettingsDto);
+    /// Close the app, as the Quit command asks.
+    fn quit(&self);
 }
 
 /// Reads the wall clock; a parameter so tests can fix the time.
@@ -361,6 +363,10 @@ impl<H: Host> Bridge<H> {
                 tracing::info!("mailto link clicked; the composer comes in Phase 3");
             }
             Effect::SaveSettings { settings } => self.host.save_settings(&settings),
+            Effect::Quit => {
+                tracing::info!("quit asked for");
+                self.host.quit();
+            }
         }
     }
 

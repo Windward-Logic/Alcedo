@@ -54,6 +54,10 @@ pub struct SettingsDto {
     pub sort_order: String,
     /// `conversation` or `flat`.
     pub message_list_mode: String,
+    /// GNOME's `keyboard-shortcut-overrides`: `command id`, U+001F, accelerator.
+    pub keyboard_shortcut_overrides: Vec<String>,
+    /// Whether the app rail beside the folder pane shows.
+    pub rail_visible: bool,
 }
 
 impl Default for SettingsDto {
@@ -78,6 +82,8 @@ impl Default for SettingsDto {
             sort_column: "date".into(),
             sort_order: "descending".into(),
             message_list_mode: "conversation".into(),
+            keyboard_shortcut_overrides: Vec::new(),
+            rail_visible: true,
         }
     }
 }

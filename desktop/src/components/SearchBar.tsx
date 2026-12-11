@@ -6,6 +6,7 @@ import type { SearchFilter } from '../bindings/SearchFilter';
 import type { SearchScope } from '../bindings/SearchScope';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
+import { SEARCH_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useSearchField, type SearchField } from '../state/useSearchField';
 import { useSearchSuggestions } from '../state/useSearchSuggestions';
 import { Icon, type IconName } from './Icon';
@@ -16,12 +17,14 @@ interface Props {
   view: ViewKey;
   /** Grows when Rust asks for the keyboard in the field. */
   focusRequest: number;
+  /** Select the field's text with it, rather than put the cursor at the end. */
+  selectOnFocus: boolean;
   send(intent: Intent): void;
 }
 
 /** The search field over the list and, while searching, its filters. Rust
  * reads the query; nothing here knows its operators. */
-export function SearchBar({ search, view, focusRequest, send }: Props) {
+export function SearchBar({ search, view, focusRequest, selectOnFocus, send }: Props) {
   const field = useSearchField(search, view, send);
   const input = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -43,9 +46,13 @@ export function SearchBar({ search, view, focusRequest, send }: Props) {
   const readCursor = (element: HTMLInputElement) => setCursor(element.selectionEnd ?? element.value.length);
 
   useEffect(() => {
-    if (focusRequest === 0) return;
-    input.current?.focus();
-    input.current?.select();
+    const element = input.current;
+    if (focusRequest === 0 || !element) return;
+    element.focus();
+    if (selectOnFocus) element.select();
+    else element.setSelectionRange(element.value.length, element.value.length);
+    // Once per request: the flag is only read along with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequest]);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -64,6 +71,7 @@ export function SearchBar({ search, view, focusRequest, send }: Props) {
         <input
           ref={input}
           type="text"
+          {...{ [SEARCH_SCOPE_ATTRIBUTE]: true }}
           aria-label={t('Search')}
           placeholder={t('Search')}
           spellCheck={false}

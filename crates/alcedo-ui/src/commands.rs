@@ -764,6 +764,40 @@ mod tests {
 
     use super::*;
 
+    /// The desktop app has its own table of actions. A saved shortcut reaches
+    /// both apps only while ids and default keys agree, and the two palettes
+    /// find the same commands only while names agree.
+    #[test]
+    fn desktop_action_table_agrees_with_the_command_catalog() {
+        let desktop_keys = |id: &str| {
+            alcedo_app::actions::ACTIONS
+                .iter()
+                .flat_map(|action| action.bindings)
+                .find(|binding| binding.override_id == Some(id))
+                .map(|binding| binding.keys)
+        };
+
+        for entry in command_catalog() {
+            assert_eq!(
+                desktop_keys(entry.id),
+                entry.default_accel.as_ref().map(std::slice::from_ref),
+                "keys of {}",
+                entry.id
+            );
+            if !entry.in_palette {
+                continue;
+            }
+            let action = alcedo_app::actions::find(entry.id)
+                .unwrap_or_else(|| panic!("{} is not a desktop action", entry.id));
+            let palette = action
+                .palette
+                .as_ref()
+                .unwrap_or_else(|| panic!("{} is not in the desktop palette", entry.id));
+            assert_eq!((action.label)(), entry.label, "label of {}", entry.id);
+            assert_eq!(palette.aliases, entry.aliases, "aliases of {}", entry.id);
+        }
+    }
+
     #[test]
     fn filter_catalog_omits_no_match() {
         let rows = filter_catalog(

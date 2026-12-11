@@ -236,6 +236,8 @@ pub struct ListMeta {
     pub columns: Vec<ColumnDto>,
     /// What is searched for, while `view` is the search.
     pub search: Option<SearchDto>,
+    /// What the buttons at the top can do now.
+    pub header: HeaderDto,
 }
 
 /// The column the rows are sorted by.
@@ -396,27 +398,30 @@ pub struct AuthNoticeDto {
     pub message: String,
 }
 
-/// One entry of the action table, for the key handler (and later the menus).
+/// One set of keys of an action, for the key handler. An action with different
+/// keys in different places has one entry for each.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ActionDto {
     /// Sent back in `Intent::RunAction`.
     pub id: String,
-    pub label: String,
     pub scope: ActionScope,
     pub keys: Vec<KeyDto>,
 }
 
-/// Where an action's keys work (GNOME's `ShortcutScope`). Neither works while
-/// typing in a field.
+/// Where an action's keys work (GNOME's `ShortcutScope`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum ActionScope {
     /// Only while the message list has the keyboard.
     List,
-    /// Anywhere in the window.
+    /// Anywhere in the window, but not while typing in a field.
     Window,
+    /// As [`ActionScope::Window`], and also in the search field.
+    Palette,
+    /// Anywhere, also while typing or with a menu open.
+    App,
 }
 
 /// A key press that runs an action.
@@ -562,20 +567,154 @@ pub struct PickerRowDto {
     pub path: Option<String>,
 }
 
-/// A right-click menu: sections of items.
+/// A menu: sections of items.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MenuDto {
-    pub sections: Vec<Vec<MenuItemDto>>,
+    pub anchor: MenuAnchor,
+    pub sections: Vec<MenuSectionDto>,
+}
+
+impl MenuDto {
+    /// Every item at the top level, section after section.
+    pub fn items(&self) -> impl Iterator<Item = &MenuItemDto> {
+        self.sections.iter().flat_map(|section| &section.items)
+    }
+}
+
+/// Where a menu opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum MenuAnchor {
+    /// Where the pointer was.
+    Pointer,
+    /// Under the main menu button.
+    MainButton,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MenuSectionDto {
+    pub title: Option<String>,
+    pub style: MenuSectionStyle,
+    pub items: Vec<MenuItemDto>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum MenuSectionStyle {
+    /// One item per line.
+    List,
+    /// The items side by side, one of them on (the theme row).
+    Segmented,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct MenuItemDto {
-    /// The action it runs.
+    /// The action it runs. For an item with a submenu, a name only.
     pub action: String,
     pub label: String,
     pub enabled: bool,
     /// For an item that is switched on and off; `None` for the others.
     pub checked: Option<bool>,
+    /// The keys that run it from anywhere, as text.
+    pub shortcut: Option<String>,
+    /// What the item opens instead of running an action.
+    pub submenu: Option<Vec<MenuSectionDto>>,
+}
+
+/// The command palette: a filter field and the commands that match it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PaletteDto {
+    pub id: u32,
+    pub query: String,
+    pub title: String,
+    pub placeholder: String,
+    pub filter_label: String,
+    pub empty_title: String,
+    pub rows: Vec<PaletteRowDto>,
+    /// The action whose keys close the palette again.
+    pub toggle_action: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PaletteRowDto {
+    /// The action it runs.
+    pub action: String,
+    pub label: String,
+    pub subtitle: String,
+    pub icon: ActionIcon,
+    /// The keys that run it, as the parts shown one by one.
+    pub keys: Vec<String>,
+    pub enabled: bool,
+}
+
+/// The picture beside a command; the front end draws each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum ActionIcon {
+    About,
+    Account,
+    Archive,
+    Contacts,
+    Copy,
+    Delete,
+    Drafts,
+    Edit,
+    Folder,
+    Forward,
+    Help,
+    History,
+    Inbox,
+    Keyboard,
+    Mail,
+    MailRead,
+    Menu,
+    NewFolder,
+    NewMessage,
+    NotSpam,
+    Person,
+    Quit,
+    Rail,
+    Refresh,
+    Reply,
+    ReplyAll,
+    Rules,
+    Search,
+    SelectAll,
+    Sent,
+    Settings,
+    Spam,
+    Star,
+    Trash,
+    Unstar,
+    View,
+}
+
+/// The buttons at the top of the window.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct HeaderDto {
+    /// The main menu button: one, or none if its action were gone.
+    pub main_menu: Vec<HeaderButtonDto>,
+    /// Compose, Reply and Forward.
+    pub mail: Vec<HeaderButtonDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct HeaderButtonDto {
+    /// The action it runs.
+    pub action: String,
+    pub label: String,
+    /// The label and its keys.
+    pub tooltip: String,
+    pub icon: ActionIcon,
+    pub enabled: bool,
 }

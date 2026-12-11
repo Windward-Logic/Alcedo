@@ -23,6 +23,7 @@ mod intents;
 mod list;
 mod moving;
 mod overlays;
+mod palette;
 mod reader;
 mod removals;
 mod restoring;
@@ -42,6 +43,7 @@ use alcedo_core::{
 };
 use chrono::{DateTime, TimeZone, Utc};
 
+use crate::actions::{Overrides, action_dtos};
 use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::pending_delete::adjacent_after_removed;
@@ -89,6 +91,8 @@ pub enum Effect {
     ComposeMailto { url: String },
     /// Write the settings file. Boxed: far larger than the other effects.
     SaveSettings { settings: Box<SettingsDto> },
+    /// Close the app.
+    Quit,
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -279,7 +283,10 @@ impl AppState {
             picker: self.picker_dto(),
             menu: self.menu_dto(),
             folder_editor: self.folder_editor_dto(),
-            actions: crate::actions::action_dtos(),
+            palette: self.palette_dto(),
+            actions: action_dtos(&Overrides::saved(
+                &self.settings.keyboard_shortcut_overrides,
+            )),
         }
     }
 

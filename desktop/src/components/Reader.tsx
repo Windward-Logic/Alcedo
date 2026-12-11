@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { AddressDto } from '../bindings/AddressDto';
 import type { ReaderDto } from '../bindings/ReaderDto';
 import { t } from '../i18n/t';
@@ -9,6 +11,8 @@ interface Props {
   reader: ReaderDto | null;
   /** Shown instead of a message when several rows are selected. */
   placeholder?: string | null;
+  /** The buttons above the message. */
+  toolbar?: ReactNode;
   onLoadRemoteImages(id: number): void;
   onAlwaysLoadFrom(emails: string[]): void;
 }
@@ -18,16 +22,20 @@ interface Props {
  * navigation. */
 export const MAIL_FRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
 
-export function Reader({ reader, placeholder, onLoadRemoteImages, onAlwaysLoadFrom }: Props) {
+export function Reader({ reader, placeholder, toolbar, onLoadRemoteImages, onAlwaysLoadFrom }: Props) {
   if (!reader) {
     return (
       <section className="reader empty" aria-label={t('Message')}>
-        {placeholder ? <p className="reader-placeholder">{placeholder}</p> : <p>{t('No message selected')}</p>}
+        {toolbar}
+        <div className="reader-nothing">
+          {placeholder ? <p className="reader-placeholder">{placeholder}</p> : <p>{t('No message selected')}</p>}
+        </div>
       </section>
     );
   }
   return (
     <section className="reader" aria-label={t('Message')}>
+      {toolbar}
       <header className="reader-header">
         <div className="reader-heading">
           <h1 className="reader-subject">{reader.subject || t('(no subject)')}</h1>

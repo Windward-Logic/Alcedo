@@ -25,6 +25,7 @@ const WAIT: Duration = Duration::from_secs(10);
 struct Recorded {
     opened: Vec<String>,
     saved: Vec<SettingsDto>,
+    quits: u32,
 }
 
 struct FakeHost {
@@ -41,6 +42,9 @@ impl Host for FakeHost {
     }
     fn save_settings(&self, settings: &SettingsDto) {
         self.recorded.lock().unwrap().saved.push(settings.clone());
+    }
+    fn quit(&self) {
+        self.recorded.lock().unwrap().quits += 1;
     }
 }
 
@@ -371,6 +375,10 @@ struct ScreenFixture {
     /// `35-conversations`.
     conversations: ScreenState,
     search: ScreenState,
+    /// The main menu open, as GNOME's `03-main-menu`.
+    main_menu: ScreenState,
+    /// The command palette open, as GNOME's `23-command-palette`.
+    palette: ScreenState,
     /// What the field offers for `invoice is:` during that search.
     search_suggestions: Vec<alcedo_app::contract::SearchSuggestionDto>,
 }
@@ -409,6 +417,16 @@ async fn export_screen_fixture_when_asked() {
     let ScreenState { snapshot, window } = screen_now(&app).await;
     let doc_url = opened.doc_url.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
+    app.bridge.intent(Intent::OpenMainMenu).await.unwrap();
+    let main_menu = screen_now(&app).await;
+    app.bridge.intent(Intent::CloseMenu).await.unwrap();
+    app.bridge.intent(Intent::OpenPalette).await.unwrap();
+    let palette = screen_now(&app).await;
+    let id = palette.snapshot.palette.as_ref().expect("a palette").id;
+    app.bridge
+        .intent(Intent::ClosePalette { id })
+        .await
+        .unwrap();
     for row in [2, 3] {
         app.bridge
             .intent(select(window.rows[row].id, SelectMode::Toggle))
@@ -462,6 +480,8 @@ async fn export_screen_fixture_when_asked() {
         column_menu,
         conversations,
         search,
+        main_menu,
+        palette,
         search_suggestions,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";

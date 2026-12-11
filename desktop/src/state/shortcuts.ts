@@ -3,10 +3,14 @@
 import { useEffect } from 'react';
 
 import type { ActionDto } from '../bindings/ActionDto';
+import type { ActionScope } from '../bindings/ActionScope';
 import type { KeyDto } from '../bindings/KeyDto';
 
 /** Marks the part of the page where list-scoped keys work. */
 export const LIST_SCOPE_ATTRIBUTE = 'data-shortcut-list';
+
+/** Marks the fields where palette-scoped keys work while typing. */
+export const SEARCH_SCOPE_ATTRIBUTE = 'data-shortcut-search';
 
 /** A letter's case does not matter, and Shift does not matter for a symbol
  * that needs it on some keyboards (`#`, `?`). */
@@ -25,14 +29,21 @@ function isTypingTarget(target: Element): boolean {
   return target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
 }
 
-/** The action `event` asks for, if any. List actions need the keyboard to be
- * in the list, or nowhere in particular. */
+/** Whether keys of `scope` work while `target` has the keyboard. A list key
+ * needs the keyboard in the list, or nowhere in particular. */
+function worksFrom(scope: ActionScope, target: Element): boolean {
+  if (isTypingTarget(target)) {
+    return scope === 'app' || (scope === 'palette' && target.closest(`[${SEARCH_SCOPE_ATTRIBUTE}]`) !== null);
+  }
+  if (scope !== 'list') return true;
+  return target === document.body || target.closest(`[${LIST_SCOPE_ATTRIBUTE}]`) !== null;
+}
+
+/** The action `event` asks for, if any. */
 export function actionFor(actions: ActionDto[], event: KeyboardEvent): ActionDto | undefined {
   const target = event.target instanceof Element ? event.target : document.body;
-  if (isTypingTarget(target)) return undefined;
-  const inList = target === document.body || target.closest(`[${LIST_SCOPE_ATTRIBUTE}]`) !== null;
   return actions.find(
-    (action) => (action.scope === 'window' || inList) && action.keys.some((chord) => matches(chord, event)),
+    (action) => worksFrom(action.scope, target) && action.keys.some((chord) => matches(chord, event)),
   );
 }
 

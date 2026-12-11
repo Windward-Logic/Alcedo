@@ -10,10 +10,11 @@ use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::AppState;
+use crate::actions::{ActionContext, Overrides, header_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
-    FolderNodeDto, FolderTreeDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto, UnreadDto,
-    ViewKey,
+    FolderNodeDto, FolderTreeDto, HeaderDto, ListMeta, ReaderDto, RowDto, SelectionDto, StatusDto,
+    UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::build_folder_tree;
@@ -163,7 +164,18 @@ impl AppState {
             sort: self.sort_dto(),
             columns: self.column_dtos(),
             search: self.search_dto(),
+            header: self.header(),
         }
+    }
+
+    /// The buttons need only the selection's size, so the whole action context
+    /// (which reads every selected row) is not built for each list change.
+    fn header(&self) -> HeaderDto {
+        header_dto(&ActionContext {
+            selected: self.selection.len() as u32,
+            overrides: Overrides::saved(&self.settings.keyboard_shortcut_overrides),
+            ..ActionContext::default()
+        })
     }
 
     fn status_folder(&self) -> StatusFolder {

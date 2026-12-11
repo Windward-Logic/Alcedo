@@ -9,6 +9,7 @@ import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
 import type { MenuDto } from '../bindings/MenuDto';
+import type { PaletteDto } from '../bindings/PaletteDto';
 import type { Patch } from '../bindings/Patch';
 import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
@@ -39,12 +40,16 @@ export interface Screen {
   confirm: ConfirmDto | null;
   /** The folder picker, while it is open. */
   picker: FolderPickerDto | null;
-  /** The right-click menu, while it is open. */
+  /** The main menu or a right-click menu, while one is open. */
   menu: MenuDto | null;
+  /** The command palette, while it is open. */
+  palette: PaletteDto | null;
   /** The New Folder or Edit Folder dialog, while it is open. */
   folderEditor: FolderEditorDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
+  /** Whether the last such request selects what is in the field. */
+  searchSelectAll: boolean;
 }
 
 export type PatchResult =
@@ -72,8 +77,10 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     confirm: snapshot.confirm,
     picker: snapshot.picker,
     menu: snapshot.menu,
+    palette: snapshot.palette,
     folderEditor: snapshot.folder_editor,
     searchFocus: 0,
+    searchSelectAll: true,
   };
 }
 
@@ -113,6 +120,13 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'FocusSearch':
       next.searchFocus = screen.searchFocus + 1;
+      next.searchSelectAll = kind.select_all;
+      break;
+    case 'Settings':
+      next.settings = kind.settings;
+      break;
+    case 'Palette':
+      next.palette = kind.palette;
       break;
     case 'Toasts':
       next.toasts = kind.toasts;

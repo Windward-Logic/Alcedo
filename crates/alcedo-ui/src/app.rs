@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use alcedo_app::actions::GET_PRO_URL;
 use alcedo_core::{
     Address, ContactDraft, ContactId, MessageId, MessageListMode, ParticipationStatus, SyncEvent,
     UiCommand,
@@ -50,9 +51,6 @@ use crate::status_bar::{StatusBar, build_status_bar};
 use crate::tray::{TrayHandle, set_tray_unread, start_tray, stop_tray};
 
 const MAIN_WINDOW_NAME: &str = "alcedo-main";
-/// Pro section of the website, where upgrades are sold.
-const GET_PRO_URL: &str = "https://alcedo.email/#pro";
-
 /// Which pane is visible in the content stack.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ContentPane {

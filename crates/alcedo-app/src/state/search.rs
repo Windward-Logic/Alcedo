@@ -15,8 +15,8 @@ use crate::contract::{
     SearchSuggestionDto, SuggestionKind, ViewKey,
 };
 use crate::search_suggestions::{
-    SuggestionContext, SuggestionIcon, apply_insert, highlight_needle, split_matches,
-    suggestions_for_token, token_span, token_text,
+    SEARCH_OPERATORS, SuggestionContext, SuggestionIcon, apply_insert, highlight_needle,
+    split_matches, suggestions_for_token, token_span, token_text, with_operator,
 };
 use crate::status_text::everything_title;
 
@@ -66,6 +66,11 @@ impl AppState {
             ViewKey::Folder { id } => Some(vec![id]),
             ViewKey::Search => None,
         }
+    }
+
+    /// The view the search on screen was started from.
+    pub(super) fn search_origin(&self) -> Option<ViewKey> {
+        self.search.as_ref().map(|search| search.origin)
     }
 
     /// The scope of the search on screen.
@@ -191,6 +196,27 @@ fn kind_of(icon: &SuggestionIcon) -> SuggestionKind {
         SuggestionIcon::Size => SuggestionKind::Size,
         SuggestionIcon::Date => SuggestionKind::Date,
     }
+}
+
+/// A search operator picked in the palette: it is added to what is searched
+/// for, and the field takes the keyboard to type its value.
+pub(super) fn insert_operator(
+    state: &mut AppState,
+    token: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if !SEARCH_OPERATORS.iter().any(|(_, known)| *known == token) {
+        return Err(IntentError::UnknownAction);
+    }
+    let (query, scope) = state
+        .search
+        .as_ref()
+        .map(|search| (search.query.clone(), search.scope))
+        .unwrap_or_default();
+    state.search_text_revision += 1;
+    submit(state, &with_operator(&query, token), scope, None, out)?;
+    out.patch(PatchKind::FocusSearch { select_all: false });
+    Ok(())
 }
 
 /// The field, a scope button or a filter button changed.

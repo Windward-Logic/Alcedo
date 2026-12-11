@@ -12,9 +12,9 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     asking, columns, conversations, deleting, folder_editing, folder_menus, folding, moving,
-    overlays, search,
+    overlays, palette, search,
 };
-use crate::actions;
+use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
@@ -43,7 +43,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 let chosen = apply(state, Intent::SelectView { view }, now)?;
                 out.append(chosen);
             }
-            out.patch(PatchKind::FocusSearch);
+            out.patch(PatchKind::FocusSearch { select_all: true });
         }
         Intent::Select { ids, mode } => {
             select(state, &ids, mode)?;
@@ -69,13 +69,13 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
         Intent::RunAction { id } => {
-            let action = actions::find(&id).ok_or(IntentError::UnknownAction)?;
-            // Read before the menu closes: it says which folder is meant.
+            // Read before anything closes: the menu says which folder is
+            // meant, and an open palette or main menu that its keys close it.
             let context = action_context(state);
+            let intent = actions::resolve(&id, &context).ok_or(IntentError::UnknownAction)?;
             overlays::close_menu(state, &mut out);
-            if (action.enabled_when)(&context)
-                && let Some(intent) = (action.intent)(&context)
-            {
+            palette::close_any(state, &mut out);
+            if let Some(intent) = intent {
                 let ran = apply(state, intent, now)?;
                 out.append(ran);
             }
@@ -113,6 +113,25 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenRowMenu { id } => overlays::open_row_menu(state, id, now, &mut out)?,
         Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
+        Intent::OpenMainMenu => overlays::open_main_menu(state, &mut out),
+        Intent::OpenPalette => palette::open(state, &mut out),
+        Intent::FilterPalette { id, query } => palette::filter(state, id, query, &mut out)?,
+        Intent::ClosePalette { id } => palette::close(state, id, &mut out),
+        Intent::SetShowPreview { show } => {
+            state.settings.show_message_preview = show;
+            settings_changed(state, &mut out);
+        }
+        Intent::SetRailVisible { visible } => {
+            state.settings.rail_visible = visible;
+            settings_changed(state, &mut out);
+        }
+        Intent::InsertSearchOperator { token } => {
+            search::insert_operator(state, &token, &mut out)?;
+        }
+        Intent::GetPro => out.effects.push(Effect::OpenExternal {
+            url: GET_PRO_URL.to_string(),
+        }),
+        Intent::Quit => out.effects.push(Effect::Quit),
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;
@@ -366,6 +385,14 @@ fn toggle<T: PartialEq>(items: &mut Vec<T>, item: T) {
         }
         None => items.push(item),
     }
+}
+
+/// Save the settings and show the front end what changed in them.
+fn settings_changed(state: &AppState, out: &mut Outcome) {
+    out.patch(PatchKind::Settings {
+        settings: Box::new(state.settings.clone()),
+    });
+    save_settings(state, out);
 }
 
 pub(super) fn save_settings(state: &AppState, out: &mut Outcome) {

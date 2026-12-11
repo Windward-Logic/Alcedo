@@ -1,8 +1,12 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
+import type { MenuDto } from './bindings/MenuDto';
+import type { MenuItemDto } from './bindings/MenuItemDto';
+import type { MenuSectionDto } from './bindings/MenuSectionDto';
+import type { PaletteDto } from './bindings/PaletteDto';
 import type { PatchKind } from './bindings/PatchKind';
 import { IpcContext } from './ipc/context';
 import { fakeIpc } from './test/fakeIpc';
@@ -33,6 +37,37 @@ async function renderApp() {
   fake.ipc.intent.mockClear();
   return { ipc: fake.ipc, emit };
 }
+
+const item = (action: string, label: string, more: Partial<MenuItemDto> = {}): MenuItemDto => ({
+  action,
+  label,
+  enabled: true,
+  checked: null,
+  shortcut: null,
+  submenu: null,
+  ...more,
+});
+
+const sections = (groups: MenuItemDto[][]): MenuSectionDto[] =>
+  groups.map((items) => ({ title: null, style: 'list', items }));
+
+const menuOf = (groups: MenuItemDto[][], anchor: MenuDto['anchor'] = 'pointer'): MenuDto => ({
+  anchor,
+  sections: sections(groups),
+});
+
+const palette: PaletteDto = {
+  id: 3,
+  query: '',
+  title: 'Command palette',
+  placeholder: 'Type a command',
+  filter_label: 'Filter commands',
+  empty_title: 'No matching commands',
+  rows: [],
+  toggle_action: 'app.command-palette',
+};
+
+const fixtureSettings = standardScreen.snapshot.settings;
 
 const pressDelete = () => fireEvent.keyDown(document.body, { key: 'Delete' });
 
@@ -76,15 +111,10 @@ describe('App', () => {
     const { ipc, emit } = await renderApp();
     emit({
       type: 'Menu',
-      menu: {
-        sections: [
-          [{ action: 'win.mail-reply', label: 'Reply', enabled: false, checked: null }],
-          [
-            { action: 'win.mail-archive', label: 'Archive', enabled: true, checked: null },
-            { action: 'win.mail-delete', label: 'Delete', enabled: true, checked: null },
-          ],
-        ],
-      },
+      menu: menuOf([
+        [item('win.mail-reply', 'Reply', { enabled: false })],
+        [item('win.mail-archive', 'Archive'), item('win.mail-delete', 'Delete')],
+      ]),
     });
     expect(screen.getByRole('menuitem', { name: 'Reply' })).toBeDisabled();
     pressDelete();
@@ -121,5 +151,55 @@ describe('App', () => {
     pressDelete();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('ve');
     expect(ipc.intent).not.toHaveBeenCalled();
+  });
+});
+
+describe('the header, the main menu and the palette', () => {
+  it('runs the main menu button through the action table and shows the writing buttons disabled', async () => {
+    const { ipc } = await renderApp();
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Message actions' }));
+    for (const name of ['Compose', 'Reply', 'Forward']) {
+      expect(toolbar.getByRole('button', { name })).toBeDisabled();
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Main Menu' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);
+  });
+
+  it('opens a submenu in place and goes back from it', async () => {
+    const { ipc, emit } = await renderApp();
+    const view = [item('app.toggle-rail', 'Show App Rail', { checked: true, shortcut: 'F9' })];
+    emit({
+      type: 'Menu',
+      menu: menuOf([[item('submenu.view', 'View', { submenu: sections([view]) })]], 'main_button'),
+    });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    expect(screen.getByRole('menuitemcheckbox', { name: /Show App Rail/ })).toHaveTextContent('F9');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('menuitem', { name: 'View' })).toBeInTheDocument();
+    expect(ipc.intent).not.toHaveBeenCalled();
+  });
+
+  it('keeps only the keys that work anywhere while the menu is open', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Menu', menu: menuOf([[item('win.mail-archive', 'Archive')]]) });
+    pressDelete();
+    fireEvent.keyDown(document.body, { key: 'F10' });
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);
+  });
+
+  it('closes the palette with the keys that opened it, typed in its own field', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Palette', palette });
+    const field = screen.getByRole('combobox', { name: 'Filter commands' });
+    expect(field).toHaveFocus();
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.command-palette' }]]);
+  });
+
+  it('takes the app rail away when it is switched off', async () => {
+    const { emit } = await renderApp();
+    expect(screen.getByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
+    emit({ type: 'Settings', settings: { ...fixtureSettings, rail_visible: false } });
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
   });
 });

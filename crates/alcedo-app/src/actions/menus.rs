@@ -1,0 +1,315 @@
+//! Where actions show: the main menu, the row, folder and column menus and the
+//! header buttons. The layouts are tables; what an item can do comes from its
+//! action. Sections and order are those of GNOME's `menu.rs`.
+
+use alcedo_i18n::trs;
+
+use super::{ActionContext, ActionSpec, find};
+use crate::contract::{
+    ActionIcon, ActionScope, HeaderButtonDto, HeaderDto, MenuAnchor, MenuDto, MenuItemDto,
+    MenuSectionDto, MenuSectionStyle,
+};
+use crate::folder_menu::{FolderMenuSpec, folder_menu_entries, without_mnemonic};
+use crate::message_list::columns::user_column_ids;
+use crate::shortcuts::key_labels;
+
+struct Section {
+    title: Option<fn() -> &'static str>,
+    style: MenuSectionStyle,
+    entries: &'static [Entry],
+}
+
+enum Entry {
+    Action(&'static str),
+    /// Offered only when this narrower rule holds, whatever the action allows.
+    Narrowed(&'static str, fn(&ActionContext) -> bool),
+    Submenu {
+        id: &'static str,
+        label: fn() -> &'static str,
+        sections: &'static [Section],
+    },
+}
+
+use Entry::{Action, Narrowed, Submenu};
+
+const fn section(entries: &'static [Entry]) -> Section {
+    Section {
+        title: None,
+        style: MenuSectionStyle::List,
+        entries,
+    }
+}
+
+const REPLIES: Section = section(&[
+    Action("win.mail-reply"),
+    Action("win.mail-reply-all"),
+    Action("win.mail-forward"),
+]);
+const FLAGS: Section = section(&[
+    Action("win.mail-mark-read"),
+    Action("win.mail-mark-unread"),
+    // The action also unstars; the menu item only adds stars.
+    Narrowed("win.mail-star", |context| context.any_unstarred),
+    Action("win.mail-unstar"),
+]);
+const SPAM: Section = section(&[
+    Action("win.mail-mark-spam"),
+    Action("win.mail-mark-not-spam"),
+]);
+const FILING: Section = section(&[
+    Action("win.mail-choose-move-folder"),
+    Action("win.mail-choose-copy-folder"),
+    Action("win.mail-create-rule"),
+]);
+const REMOVAL: Section = section(&[
+    Action("win.mail-archive"),
+    Action("win.mail-delete"),
+    Action("win.mail-delete-permanently"),
+]);
+
+/// GNOME's `mail_selection_menu`.
+const ROW_MENU: &[Section] = &[REPLIES, FLAGS, SPAM, FILING, REMOVAL];
+
+const MESSAGE_MENU: &[Section] = &[
+    section(&[Action("win.mail-select-all")]),
+    REPLIES,
+    FLAGS,
+    SPAM,
+    FILING,
+    REMOVAL,
+];
+
+const VIEW_MENU: &[Section] = &[
+    section(&[
+        Action("app.command-palette"),
+        Action("win.mail-sync-folder"),
+        Action("win.activity-log"),
+    ]),
+    section(&[
+        Action("app.toggle-rail"),
+        Action("app.toggle-preview"),
+        Action("app.message-list-mode"),
+    ]),
+];
+
+const MAIN_MENU: &[Section] = &[
+    Section {
+        title: None,
+        style: MenuSectionStyle::Segmented,
+        entries: &[
+            Action("app.theme-system"),
+            Action("app.theme-light"),
+            Action("app.theme-dark"),
+        ],
+    },
+    Section {
+        title: Some(|| trs!("Go To")),
+        style: MenuSectionStyle::List,
+        entries: &[
+            Action("app.show-mail"),
+            Action("app.contacts"),
+            Submenu {
+                id: "submenu.message",
+                label: || trs!("Message"),
+                sections: MESSAGE_MENU,
+            },
+            Submenu {
+                id: "submenu.view",
+                label: || trs!("View"),
+                sections: VIEW_MENU,
+            },
+        ],
+    },
+    section(&[
+        Action("win.mail-new-folder"),
+        Action("win.mail-edit-folder"),
+        Action("app.add-account"),
+    ]),
+    section(&[
+        Action("app.preferences"),
+        Action("win.mail-message-rules"),
+        Action("app.keyboard-shortcuts"),
+        Action("app.help"),
+        Action("app.get-pro"),
+        Action("app.about"),
+        Action("app.quit"),
+    ]),
+];
+
+const MAIN_MENU_BUTTON: (&str, ActionIcon) = ("app.main-menu", ActionIcon::Menu);
+const MAIL_BUTTONS: &[(&str, ActionIcon)] = &[
+    ("app.compose", ActionIcon::NewMessage),
+    ("win.mail-reply", ActionIcon::Reply),
+    ("win.mail-forward", ActionIcon::Forward),
+];
+
+fn label_of(action: &ActionSpec) -> String {
+    without_mnemonic(action.menu_label.unwrap_or(action.label)())
+}
+
+/// The keys that run the action from anywhere, which is what menus show.
+fn shortcut_of(action: &ActionSpec, context: &ActionContext) -> Option<String> {
+    let binding = action
+        .bindings
+        .iter()
+        .find(|binding| binding.scope == ActionScope::App)?;
+    let key = context.overrides.keys(binding).into_iter().next()?;
+    Some(key_labels(&key).join("+"))
+}
+
+fn item(action: &ActionSpec, enabled: bool, context: &ActionContext) -> MenuItemDto {
+    MenuItemDto {
+        action: action.id.to_string(),
+        label: label_of(action),
+        enabled,
+        checked: action.checked.map(|checked| checked(context)),
+        shortcut: shortcut_of(action, context),
+        submenu: None,
+    }
+}
+
+fn entry_item(entry: &Entry, context: &ActionContext) -> Option<MenuItemDto> {
+    Some(match entry {
+        Action(id) => {
+            let action = find(id)?;
+            item(action, (action.enabled_when)(context), context)
+        }
+        Narrowed(id, rule) => item(find(id)?, rule(context), context),
+        Submenu {
+            id,
+            label,
+            sections,
+        } => MenuItemDto {
+            action: id.to_string(),
+            label: label().to_string(),
+            enabled: true,
+            checked: None,
+            shortcut: None,
+            submenu: Some(build(sections, context)),
+        },
+    })
+}
+
+fn build(sections: &[Section], context: &ActionContext) -> Vec<MenuSectionDto> {
+    sections
+        .iter()
+        .map(|section| MenuSectionDto {
+            title: section.title.map(|title| title().to_string()),
+            style: section.style,
+            items: section
+                .entries
+                .iter()
+                .filter_map(|entry| entry_item(entry, context))
+                .collect(),
+        })
+        .collect()
+}
+
+fn at_pointer(sections: Vec<MenuSectionDto>) -> MenuDto {
+    MenuDto {
+        anchor: MenuAnchor::Pointer,
+        sections,
+    }
+}
+
+fn untitled(items: Vec<MenuItemDto>) -> MenuSectionDto {
+    MenuSectionDto {
+        title: None,
+        style: MenuSectionStyle::List,
+        items,
+    }
+}
+
+pub fn main_menu_dto(context: &ActionContext) -> MenuDto {
+    MenuDto {
+        anchor: MenuAnchor::MainButton,
+        sections: build(MAIN_MENU, context),
+    }
+}
+
+pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
+    at_pointer(build(ROW_MENU, context))
+}
+
+/// The folder pane's menu: the items of `folder_menu`, each as its action
+/// allows.
+pub fn folder_menu_dto(spec: &FolderMenuSpec, context: &ActionContext) -> MenuDto {
+    let named = |(label, id): (String, &'static str)| {
+        let action = find(id)?;
+        Some(MenuItemDto {
+            label,
+            ..item(action, (action.enabled_when)(context), context)
+        })
+    };
+    at_pointer(
+        folder_menu_entries(spec)
+            .into_iter()
+            .map(|section| untitled(section.into_iter().filter_map(named).collect()))
+            .collect(),
+    )
+}
+
+/// The list header's menu: every column, switched on or off.
+pub fn column_menu_dto(context: &ActionContext) -> MenuDto {
+    let switch = |id: &str| {
+        let action = find(&format!("cols.{id}"))?;
+        Some(item(action, (action.enabled_when)(context), context))
+    };
+    at_pointer(vec![untitled(
+        user_column_ids().filter_map(switch).collect(),
+    )])
+}
+
+fn header_button(
+    (id, icon): (&str, ActionIcon),
+    context: &ActionContext,
+) -> Option<HeaderButtonDto> {
+    let action = find(id)?;
+    let label = label_of(action);
+    let key = action
+        .bindings
+        .first()
+        .and_then(|binding| context.overrides.keys(binding).into_iter().next());
+    let tooltip = match key {
+        Some(key) => format!("{label} ({})", key_labels(&key).join("+")),
+        None => label.clone(),
+    };
+    Some(HeaderButtonDto {
+        action: action.id.to_string(),
+        label,
+        tooltip,
+        icon,
+        enabled: (action.enabled_when)(context),
+    })
+}
+
+pub fn header_dto(context: &ActionContext) -> HeaderDto {
+    HeaderDto {
+        main_menu: header_button(MAIN_MENU_BUTTON, context)
+            .into_iter()
+            .collect(),
+        mail: MAIL_BUTTONS
+            .iter()
+            .filter_map(|button| header_button(*button, context))
+            .collect(),
+    }
+}
+
+/// Every id a layout names, for the test that each is an action.
+#[cfg(test)]
+pub(super) fn laid_out_ids() -> Vec<&'static str> {
+    fn ids(sections: &'static [Section], into: &mut Vec<&'static str>) {
+        for entry in sections.iter().flat_map(|section| section.entries) {
+            match entry {
+                Action(id) | Narrowed(id, _) => into.push(id),
+                Submenu { sections, .. } => ids(sections, into),
+            }
+        }
+    }
+    let mut found = Vec::new();
+    ids(ROW_MENU, &mut found);
+    ids(MAIN_MENU, &mut found);
+    found.push(MAIN_MENU_BUTTON.0);
+    found.extend(MAIL_BUTTONS.iter().map(|(id, _)| *id));
+    found
+}

@@ -1,12 +1,12 @@
 //! What selecting rows, marking them read or starred, and the action table's
 //! view of the selection do to the screen.
 
-use alcedo_core::{Envelope, MessageId, SpecialUse, UiCommand};
+use alcedo_core::{Envelope, MessageId, MessageListMode, SpecialUse, UiCommand, folder_is_mutable};
 use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome, folder_menus};
-use crate::actions::ActionContext;
-use crate::contract::{PatchKind, SelectMode, Target};
+use crate::actions::{ActionContext, Overrides, ViewFolder};
+use crate::contract::{PatchKind, SelectMode, Target, ViewKey};
 use crate::message_list::conversations::star_click_targets;
 
 /// One read or star change.
@@ -190,5 +190,29 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
             .overlays
             .folder_menu_target()
             .and_then(|target| folder_menus::facts(state, target)),
+        sync_view: sync_view_of(state),
+        account: state.account_on_screen(),
+        view_folder: match state.view {
+            ViewKey::Folder { id } => state.folder(id).map(|folder| ViewFolder {
+                id,
+                is_mutable: folder_is_mutable(folder),
+            }),
+            ViewKey::Everything | ViewKey::Search => None,
+        },
+        show_preview: state.settings.show_message_preview,
+        grouped: state.list_mode() == MessageListMode::Conversation,
+        rail_visible: state.settings.rail_visible,
+        is_main_menu_open: state.overlays.is_main_menu_open(),
+        is_palette_open: state.overlays.is_palette_open(),
+        overrides: Overrides::saved(&state.settings.keyboard_shortcut_overrides),
     }
+}
+
+/// The view Sync Folder asks the server about: the one on screen, or the one
+/// a search was started from. None before there is an account to ask.
+fn sync_view_of(state: &AppState) -> Option<ViewKey> {
+    if state.accounts.is_empty() {
+        return None;
+    }
+    Some(state.search_origin().unwrap_or(state.view))
 }

@@ -3,10 +3,11 @@ import type { ActionScope } from "./ActionScope";
 import type { KeyDto } from "./KeyDto";
 
 /**
- * One entry of the action table, for the key handler (and later the menus).
+ * One set of keys of an action, for the key handler. An action with different
+ * keys in different places has one entry for each.
  */
 export type ActionDto = { 
 /**
  * Sent back in `Intent::RunAction`.
  */
-id: string, label: string, scope: ActionScope, keys: Array<KeyDto>, };
+id: string, scope: ActionScope, keys: Array<KeyDto>, };

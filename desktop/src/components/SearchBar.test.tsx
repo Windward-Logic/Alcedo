@@ -32,7 +32,7 @@ function draw(search: SearchDto | null, view: ViewKey, fake = fakeIpc()) {
   const send = vi.fn();
   const bar = (next: SearchDto | null, at: ViewKey, focusRequest = 0) => (
     <IpcContext.Provider value={fake.ipc}>
-      <SearchBar search={next} view={at} focusRequest={focusRequest} send={send} />
+      <SearchBar search={next} view={at} focusRequest={focusRequest} selectOnFocus send={send} />
     </IpcContext.Provider>
   );
   const { rerender } = render(bar(search, view));

@@ -20,9 +20,7 @@ fn menu(session: &Session) -> Option<MenuDto> {
 fn items(session: &Session) -> Vec<String> {
     menu(session)
         .expect("a menu")
-        .sections
-        .into_iter()
-        .flatten()
+        .items()
         .map(|item| {
             let off = if item.enabled { "" } else { "-" };
             format!("{off}{}", item.label)

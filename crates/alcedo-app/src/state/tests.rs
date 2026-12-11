@@ -16,6 +16,7 @@ mod columns;
 mod conversations;
 mod delete;
 mod folders;
+mod menus;
 mod moves;
 mod search;
 mod selection;

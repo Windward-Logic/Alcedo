@@ -38,6 +38,11 @@ impl Host for TauriHost {
         }
     }
 
+    fn quit(&self) {
+        // The run loop's exit event saves what is pending.
+        self.app.exit(0);
+    }
+
     fn save_settings(&self, settings: &SettingsDto) {
         let Some(path) = &self.settings_path else {
             return;

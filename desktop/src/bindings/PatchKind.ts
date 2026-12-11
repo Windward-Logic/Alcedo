@@ -7,9 +7,11 @@ import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { MenuDto } from "./MenuDto";
+import type { PaletteDto } from "./PaletteDto";
 import type { ReaderDto } from "./ReaderDto";
+import type { SettingsDto } from "./SettingsDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
 
-export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "Error", message: string, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "FocusSearch" } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, } | { "type": "Picker", picker: FolderPickerDto | null, } | { "type": "Menu", menu: MenuDto | null, } | { "type": "FolderEditor", editor: FolderEditorDto | null, };
+export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "Error", message: string, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "FocusSearch", select_all: boolean, } | { "type": "Settings", settings: SettingsDto, } | { "type": "Palette", palette: PaletteDto | null, } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, } | { "type": "Picker", picker: FolderPickerDto | null, } | { "type": "Menu", menu: MenuDto | null, } | { "type": "FolderEditor", editor: FolderEditorDto | null, };

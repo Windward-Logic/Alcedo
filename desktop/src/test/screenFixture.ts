@@ -28,6 +28,10 @@ export interface ScreenFixture {
   conversations: { snapshot: Snapshot; window: ListWindow };
   /** The results of a search, the first one open. */
   search: { snapshot: Snapshot; window: ListWindow };
+  /** The main menu open. */
+  main_menu: { snapshot: Snapshot; window: ListWindow };
+  /** The command palette open. */
+  palette: { snapshot: Snapshot; window: ListWindow };
   /** What the field offers for `invoice is:` during that search. */
   search_suggestions: SearchSuggestionDto[];
 }

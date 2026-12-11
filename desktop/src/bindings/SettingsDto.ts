@@ -43,4 +43,12 @@ sort_order: string,
 /**
  * `conversation` or `flat`.
  */
-message_list_mode: string, };
+message_list_mode: string, 
+/**
+ * GNOME's `keyboard-shortcut-overrides`: `command id`, U+001F, accelerator.
+ */
+keyboard_shortcut_overrides: Array<string>, 
+/**
+ * Whether the app rail beside the folder pane shows.
+ */
+rail_visible: boolean, };
