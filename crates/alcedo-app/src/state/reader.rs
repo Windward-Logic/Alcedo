@@ -17,6 +17,8 @@ const DOC_KEY_HEX_LEN: usize = 32;
 pub(super) struct OpenReader {
     pub id: MessageId,
     pub body: Option<LoadedBody>,
+    /// Search showed it by itself: it stays unread until the user picks it.
+    pub unpicked: bool,
 }
 
 #[derive(Debug)]
@@ -48,7 +50,11 @@ pub(super) struct NewDocument {
 
 impl OpenReader {
     pub fn new(id: MessageId) -> Self {
-        Self { id, body: None }
+        Self {
+            id,
+            body: None,
+            unpicked: false,
+        }
     }
 
     /// What the text of the open document's link `key` names, when that is

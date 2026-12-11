@@ -46,6 +46,7 @@ use chrono::{DateTime, TimeZone, Utc};
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
+use crate::open_read::{OpenCause, marks_read};
 use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
@@ -432,24 +433,29 @@ impl AppState {
     }
 
     /// Show `id` in the reader: ask the engine for its body, warm up the next
-    /// row's body, and mark it read (the GNOME app does all three on open).
-    fn open_message<Tz: TimeZone>(&mut self, id: MessageId, now: &DateTime<Tz>, out: &mut Outcome) {
-        let Some(envelope) = self.list.find(id) else {
+    /// row's body, and mark it read unless `cause` says not to (the GNOME app
+    /// does the same on open).
+    fn open_message<Tz: TimeZone>(
+        &mut self,
+        id: MessageId,
+        cause: OpenCause,
+        now: &DateTime<Tz>,
+        out: &mut Outcome,
+    ) {
+        if self.list.find(id).is_none() {
             return;
-        };
-        let unseen = !envelope.seen;
-        self.reader = Some(OpenReader::new(id));
+        }
+        let marks = marks_read(cause);
+        self.reader = Some(OpenReader {
+            unpicked: !marks,
+            ..OpenReader::new(id)
+        });
         out.commands.push(UiCommand::OpenMessage(id));
         if let Some(next) = self.list.neighbour_of(id) {
             out.commands.push(UiCommand::PrefetchMessage(next));
         }
-        if unseen {
-            self.list.edit(id, |envelope| envelope.seen = true);
-            out.commands.push(UiCommand::SetFlag {
-                id,
-                seen: Some(true),
-                flagged: None,
-            });
+        if marks {
+            self.mark_seen(id, out);
         }
         out.patch(PatchKind::ListChanged {
             list: self.list_meta(),
@@ -462,12 +468,51 @@ impl AppState {
         });
     }
 
+    /// Mark an unread listed message read. False when there was none to mark.
+    fn mark_seen(&mut self, id: MessageId, out: &mut Outcome) -> bool {
+        if self.list.find(id).is_none_or(|envelope| envelope.seen) {
+            return false;
+        }
+        self.list.edit(id, |envelope| envelope.seen = true);
+        out.commands.push(UiCommand::SetFlag {
+            id,
+            seen: Some(true),
+            flagged: None,
+        });
+        true
+    }
+
+    /// The user chose rows. If that is the message search showed by itself and
+    /// it was open already, only now is it read.
+    fn pick_open_message<Tz: TimeZone>(
+        &mut self,
+        chosen: &[MessageId],
+        now: &DateTime<Tz>,
+        out: &mut Outcome,
+    ) {
+        let single = self.selection.single();
+        let Some(reader) = self.reader.as_mut().filter(|reader| {
+            reader.unpicked && single == Some(reader.id) && chosen.contains(&reader.id)
+        }) else {
+            return;
+        };
+        reader.unpicked = false;
+        let id = reader.id;
+        if self.mark_seen(id, out) {
+            out.patch(PatchKind::Reader {
+                reader: self.reader_dto(now),
+            });
+        }
+    }
+
     /// Bring the reader in line with the selection, as the GNOME window does:
     /// one selected row is opened (and marked read), several show a
     /// placeholder and none leaves it empty.
     fn show_selection<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
         match self.selection.single() {
-            Some(id) if self.open_id() != Some(id) => return self.open_message(id, now, out),
+            Some(id) if self.open_id() != Some(id) => {
+                return self.open_message(id, OpenCause::Picked, now, out);
+            }
             Some(_) => {}
             // A reply folded into its conversation stays in the reader.
             None if self.is_open_folded() => {}
@@ -521,6 +566,11 @@ impl AppState {
             && let Some(first) = self.list.get(0).map(|envelope| envelope.id)
         {
             self.selection.replace(&[first]);
+            if self.open_id() != Some(first) {
+                let of_search = self.view == ViewKey::Search;
+                let cause = OpenCause::FirstRow { of_search };
+                return self.open_message(first, cause, now, out);
+            }
         }
         self.show_selection(now, out);
     }

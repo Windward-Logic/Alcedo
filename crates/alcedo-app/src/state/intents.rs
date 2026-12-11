@@ -48,6 +48,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::Select { ids, mode } => {
             select(state, &ids, mode)?;
             state.list.touch();
+            state.pick_open_message(&ids, now, &mut out);
             state.show_selection(now, &mut out);
         }
         Intent::SelectAll => {

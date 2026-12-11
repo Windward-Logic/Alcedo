@@ -101,9 +101,19 @@ try {
   // A filter button writes its operator into the field.
   await clickOn('.search-toggle[aria-label="Unread"]');
   await waitUntil('the operator in the field', async () => (await fieldText()) === 'from:sam is:unread');
-  // The open row reads as read: opening it marked it so.
-  const unread = await rowsThatAll('only unread mail', (row) => (row.unread || row.selected) && row.from === 'Sam Rivera');
+  // Search opens the first result by itself, and nobody picked it: even that
+  // row is still unread.
+  const unread = await rowsThatAll('only unread mail', (row) => row.unread && row.from === 'Sam Rivera');
   if (unread.length >= sam.length) throw new Error('the filter did not narrow the results');
+  await waitUntil('the first unread result to open', async () => (await rows())[0]?.selected);
+  await pause(500);
+  if (!(await rows())[0].unread) throw new Error('search marked its own pick read');
+  // A click on the row already open is a pick.
+  await clickOn('.row:not(.placeholder)');
+  await waitUntil('the clicked result to read as read', async () => {
+    const [first] = await rows();
+    return first.selected && !first.unread;
+  });
   await clickOn('.search-toggle[aria-label="Unread"]');
   await waitUntil('the operator gone', async () => (await fieldText()) === 'from:sam');
   await waitUntil('all eight again', async () => (await rowCount()) === sam.length);

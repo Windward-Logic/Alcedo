@@ -57,6 +57,38 @@ fn column_ids(session: &Session) -> Vec<String> {
         .collect()
 }
 
+/// The messages these outcomes asked the engine to mark read.
+fn marked_read<'a>(outcomes: impl IntoIterator<Item = &'a Outcome>) -> Vec<MessageId> {
+    outcomes
+        .into_iter()
+        .flat_map(|out| &out.commands)
+        .filter_map(|command| match command {
+            UiCommand::SetFlag {
+                id,
+                seen: Some(true),
+                ..
+            } => Some(*id),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Type `query`, let the engine answer, and say what that marked read.
+fn marked_by_search(session: &mut Session, query: &str) -> Vec<MessageId> {
+    let typed = session.apply(search_intent(query, SearchScope::Current, None));
+    let answered = session.answer();
+    marked_read(answered.iter().chain([&typed]))
+}
+
+fn seen(session: &Session, id: MessageId) -> bool {
+    session.state.list.find(id).expect("listed").seen
+}
+
+/// The row search opened by itself.
+fn opened(session: &Session) -> MessageId {
+    session.state.reader.as_ref().expect("an open message").id
+}
+
 /// The demo data on "Everything".
 fn everything() -> Session {
     Session::new(MockFixture::standard(base()), ViewKey::Everything)
@@ -142,6 +174,81 @@ fn results_without_the_open_mail_open_the_first_result() {
 }
 
 #[test]
+fn an_unread_search_shows_its_first_result_without_marking_it_read() {
+    let mut session = everything();
+
+    let marked = marked_by_search(&mut session, "is:unread");
+
+    let first = session.row(0);
+    assert_eq!(session.selected(), vec![first]);
+    assert_eq!(opened(&session), first);
+    assert_eq!(marked, vec![]);
+    assert!(!seen(&session, first));
+}
+
+#[test]
+fn typing_again_does_not_mark_the_next_first_result_read() {
+    let mut session = everything();
+    search(&mut session, "is:unread");
+    let first = session.row(0);
+    let sender = |id| {
+        session.state.list.find(id).expect("listed").from[0]
+            .email
+            .clone()
+    };
+    let other = session
+        .ids()
+        .into_iter()
+        .map(sender)
+        .find(|email| *email != sender(first))
+        .expect("unread mail from a second sender");
+
+    let marked = marked_by_search(&mut session, &format!("is:unread from:{other}"));
+
+    let next = opened(&session);
+    assert_ne!(next, first);
+    assert_eq!(marked, vec![]);
+    assert!(!seen(&session, next));
+    search(&mut session, "is:unread");
+    assert!(session.ids().contains(&first), "the first stayed unread");
+    assert!(session.ids().contains(&next), "the second stayed unread");
+}
+
+#[test]
+fn clicking_the_result_search_opened_marks_it_read() {
+    let mut session = everything();
+    search(&mut session, "is:unread");
+    let first = session.row(0);
+
+    let out = session.apply(click(first));
+
+    assert_eq!(marked_read([&out]), vec![first]);
+    assert!(seen(&session, first));
+    assert!(
+        out.patches
+            .iter()
+            .any(|patch| matches!(patch, PatchKind::Reader { reader: Some(_) }))
+    );
+    let again = session.apply(click(first));
+    assert_eq!(marked_read([&again]), vec![]);
+}
+
+#[test]
+fn arrow_keys_mark_the_row_moved_to_and_leave_the_one_search_opened() {
+    let mut session = everything();
+    search(&mut session, "is:unread");
+    let (first, second) = (session.row(0), session.row(1));
+
+    let out = session.apply(Intent::RunAction {
+        id: "win.mail-next-message".into(),
+    });
+
+    assert_eq!(marked_read([&out]), vec![second]);
+    assert!(seen(&session, second));
+    assert!(!seen(&session, first));
+}
+
+#[test]
 fn an_empty_query_goes_back_to_the_view_searched_from() {
     let mut session = Session::inbox();
     let inbox = session.state.view;
@@ -205,15 +312,9 @@ fn filters_write_and_remove_their_operator() {
     assert_eq!(down.query, "from:sam is:unread");
     assert!(down.unread && !down.starred && !down.attachment);
     assert!(down.text_revision > revision);
-    // The first result is opened, and opening it marks it read.
-    let open = session.selected();
-    assert!(
-        session
-            .state
-            .list
-            .messages()
-            .all(|e| !e.seen || open.contains(&e.id))
-    );
+    // The first result is opened, but nobody picked it, so it stays unread.
+    assert_eq!(opened(&session), session.row(0));
+    assert!(session.state.list.messages().all(|e| !e.seen));
 
     session.apply(search_intent(
         &down.query,
