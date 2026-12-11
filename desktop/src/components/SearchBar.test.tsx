@@ -2,8 +2,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SearchDto } from '../bindings/SearchDto';
+import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { ViewKey } from '../bindings/ViewKey';
+import { IpcContext } from '../ipc/context';
 import { TYPING_PAUSE_MS } from '../state/useSearchField';
+import { fakeIpc } from '../test/fakeIpc';
 import { SearchBar } from './SearchBar';
 
 const inbox: ViewKey = { kind: 'folder', id: 1 };
@@ -20,15 +23,17 @@ const found = (over: Partial<SearchDto> = {}): SearchDto => ({
   ...over,
 });
 
-const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Search' });
+const field = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Search' });
 const typeText = (value: string) => fireEvent.change(field(), { target: { value } });
 const pause = () => act(() => vi.advanceTimersByTime(TYPING_PAUSE_MS));
 const sentSearch = (query: string, more = {}) => ({ type: 'Search', query, scope: 'current', filter: null, ...more });
 
-function draw(search: SearchDto | null, view: ViewKey) {
+function draw(search: SearchDto | null, view: ViewKey, fake = fakeIpc()) {
   const send = vi.fn();
   const bar = (next: SearchDto | null, at: ViewKey, focusRequest = 0) => (
-    <SearchBar search={next} view={at} focusRequest={focusRequest} send={send} />
+    <IpcContext.Provider value={fake.ipc}>
+      <SearchBar search={next} view={at} focusRequest={focusRequest} send={send} />
+    </IpcContext.Provider>
   );
   const { rerender } = render(bar(search, view));
   return { send, show: (next: SearchDto | null, at: ViewKey, focus = 0) => rerender(bar(next, at, focus)) };
@@ -111,5 +116,126 @@ describe('SearchBar', () => {
     expect(field()).not.toHaveFocus();
     show(null, inbox, 1);
     expect(field()).toHaveFocus();
+  });
+});
+
+/** An offer to replace the field with `query`. */
+const offer = (label: string, query: string): SearchSuggestionDto => ({
+  label: [
+    { text: label.slice(0, 2), matched: true },
+    { text: label.slice(2), matched: false },
+  ],
+  subtitle: `about ${label}`,
+  kind: { type: 'operator' },
+  query,
+  cursor: query.length,
+});
+const offered = [offer('is:unread', 'is:unread '), offer('is:read', 'is:read ')];
+
+const settle = () => act(async () => {});
+const options = () => screen.queryAllByRole('option');
+const press = (key: string) => fireEvent.keyDown(field(), { key });
+
+/** The focused field after typing `is:`, with two offers under it. */
+async function drawOffering() {
+  const fake = fakeIpc();
+  fake.ipc.searchSuggestions.mockImplementation(async (text: string) => (text === 'is:' ? offered : []));
+  const drawn = draw(null, inbox, fake);
+  act(() => field().focus());
+  typeText('is:');
+  await settle();
+  return { ...drawn, ipc: fake.ipc };
+}
+
+describe('SearchBar suggestions', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('asks for the word at the cursor and lists what Rust offers', async () => {
+    const { ipc } = await drawOffering();
+    expect(ipc.searchSuggestions).toHaveBeenLastCalledWith('is:', 3);
+    expect(options().map((option) => option.textContent)).toEqual([
+      'is:unreadabout is:unread',
+      'is:readabout is:read',
+    ]);
+    expect(field()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('picks the marked offer with Enter and searches for it', async () => {
+    const { send } = await drawOffering();
+    press('ArrowDown');
+    press('ArrowDown');
+    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
+    press('Enter');
+    expect(field().value).toBe('is:read ');
+    expect(field().selectionStart).toBe(8);
+    pause();
+    expect(send.mock.calls).toEqual([[sentSearch('is:read ')]]);
+  });
+
+  it('searches the typed text on Enter while nothing is marked', async () => {
+    const { send } = await drawOffering();
+    press('ArrowDown');
+    press('ArrowUp');
+    press('Enter');
+    expect(field().value).toBe('is:');
+    expect(send.mock.calls).toEqual([[sentSearch('is:')]]);
+  });
+
+  it('picks the first offer with Tab, and one by a click', async () => {
+    await drawOffering();
+    press('Tab');
+    expect(field().value).toBe('is:unread ');
+
+    typeText('is:');
+    await settle();
+    fireEvent.click(options()[1] as HTMLElement);
+    expect(field().value).toBe('is:read ');
+  });
+
+  it('closes on Escape, and only the next one empties the field', async () => {
+    await drawOffering();
+    press('Escape');
+    expect(options()).toEqual([]);
+    expect(field().value).toBe('is:');
+    press('Escape');
+    expect(field().value).toBe('');
+  });
+
+  it('offers again for text typed anew after Escape', async () => {
+    await drawOffering();
+    press('Escape');
+    typeText('is:x');
+    await settle();
+    typeText('is:');
+    await settle();
+    expect(options()).toHaveLength(2);
+  });
+
+  it('leaves the cursor alone after a pick that changed nothing', async () => {
+    const fake = fakeIpc();
+    fake.ipc.searchSuggestions.mockImplementation(async () => [offer('is:', 'is:')]);
+    draw(null, inbox, fake);
+    act(() => field().focus());
+    typeText('is:');
+    await settle();
+    press('Tab');
+    typeText('is: lunch');
+    expect(field().selectionStart).toBe(9);
+  });
+
+  it('does not pick an offer made for older text', async () => {
+    const { ipc } = await drawOffering();
+    ipc.searchSuggestions.mockImplementation(() => new Promise(() => {}));
+    typeText('is:r');
+    press('Tab');
+    fireEvent.click(options()[0] as HTMLElement);
+    expect(field().value).toBe('is:r');
+  });
+
+  it('closes when the field loses the keyboard', async () => {
+    await drawOffering();
+    act(() => field().blur());
+    expect(options()).toEqual([]);
   });
 });

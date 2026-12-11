@@ -1,6 +1,7 @@
 import type { Intent } from '../bindings/Intent';
 import type { ListWindow } from '../bindings/ListWindow';
 import type { Patch } from '../bindings/Patch';
+import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { ViewKey } from '../bindings/ViewKey';
 
@@ -16,6 +17,8 @@ export interface Ipc {
   appReady(): Promise<Snapshot>;
   intent(intent: Intent): Promise<void>;
   listWindow(view: ViewKey, start: number, len: number): Promise<ListWindow>;
+  /** For the word at `cursor`, counted as the DOM counts it. */
+  searchSuggestions(text: string, cursor: number): Promise<SearchSuggestionDto[]>;
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
   windowFrame(): Promise<WindowFrame>;

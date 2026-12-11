@@ -457,3 +457,83 @@ fn escape_in_the_list_leaves_the_search() {
     assert_eq!(session.state.view, inbox);
     assert_eq!(session.state.list_meta().search, None);
 }
+
+/// Hand the state the demo address book, as the engine does at start-up.
+fn with_address_book(mut session: Session) -> Session {
+    let fixture = MockFixture::standard(base());
+    let (contacts, groups) = crate::mock::mock_contacts(base().to_utc());
+    session
+        .state
+        .apply_event(SyncEvent::ContactsChanged { contacts, groups }, &base());
+    let folders = fixture.folders.iter().flat_map(|(_, folders)| folders);
+    let addresses =
+        crate::mock::mock_sent_recipients(&fixture.envelopes, folders, &fixture.accounts);
+    session
+        .state
+        .apply_event(SyncEvent::SentRecipientsChanged { addresses }, &base());
+    session
+}
+
+fn offered(session: &Session, text: &str, cursor: u32) -> Vec<(String, String, u32)> {
+    session
+        .state
+        .search_suggestions(text, cursor, &base())
+        .into_iter()
+        .map(|item| {
+            let label = item.label.into_iter().map(|part| part.text).collect();
+            (label, item.query, item.cursor)
+        })
+        .collect()
+}
+
+#[test]
+fn the_field_offers_people_from_the_address_book_and_sent_mail() {
+    let session = with_address_book(Session::inbox());
+
+    let carol = offered(&session, "from:car", 8);
+
+    assert_eq!(
+        carol,
+        [(
+            "Carol <carol@example.com>".to_string(),
+            "from:carol@example.com ".to_string(),
+            23
+        )]
+    );
+    // Bob is only a suggested contact.
+    assert!(offered(&session, "from:bob@example", 16).is_empty());
+    let written_to = offered(&session, "to:", 3);
+    assert!(written_to.len() > 2, "contacts and those written to");
+}
+
+#[test]
+fn folder_suggestions_name_their_account() {
+    let session = everything();
+
+    let folders = offered(&session, "in:tra", 6);
+
+    assert!(!folders.is_empty());
+    assert!(folders.iter().all(|(label, _, _)| label.contains('(')));
+}
+
+#[test]
+fn the_cursor_counts_as_the_dom_does() {
+    let session = Session::inbox();
+    // The emoji is two UTF-16 units and one character.
+    let text = "📎 fr is:read";
+
+    let from = offered(&session, text, 5);
+
+    assert_eq!(
+        from,
+        [("from:".to_string(), "📎 from: is:read".to_string(), 8)]
+    );
+}
+
+#[test]
+fn an_overlong_field_is_offered_nothing() {
+    let session = Session::inbox();
+    let text = format!("{} fr", "a".repeat(1000));
+
+    assert!(offered(&session, &text, 1003).is_empty());
+}

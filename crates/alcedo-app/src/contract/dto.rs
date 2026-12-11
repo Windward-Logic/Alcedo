@@ -74,6 +74,39 @@ pub struct SearchDto {
     pub attachment: bool,
 }
 
+/// One thing the search field offers to put in place of the word at the cursor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SearchSuggestionDto {
+    /// The label, cut where it matches what was typed.
+    pub label: Vec<LabelPartDto>,
+    pub subtitle: Option<String>,
+    pub kind: SuggestionKind,
+    /// The whole field once this is picked.
+    pub query: String,
+    /// Where the cursor goes then, in UTF-16 units as the DOM counts them.
+    pub cursor: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct LabelPartDto {
+    pub text: String,
+    pub matched: bool,
+}
+
+/// What a suggestion is about, for its icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SuggestionKind {
+    Operator,
+    Person,
+    Folder { folder: FolderKind },
+    Size,
+    Date,
+}
+
 /// A date and the shape its label takes. The front end writes the text in the
 /// user's language; Rust only picks the shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

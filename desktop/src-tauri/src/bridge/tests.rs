@@ -371,6 +371,8 @@ struct ScreenFixture {
     /// `35-conversations`.
     conversations: ScreenState,
     search: ScreenState,
+    /// What the field offers for `invoice is:` during that search.
+    search_suggestions: Vec<alcedo_app::contract::SearchSuggestionDto>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -435,7 +437,7 @@ async fn export_screen_fixture_when_asked() {
     .await;
     let (column_menu, column_menu_document) = screen_on_row(1, |_| Intent::OpenColumnMenu).await;
     let (conversations, conversations_document) = screen_with_a_conversation_open().await;
-    let (search, search_document) = screen_with_search_results().await;
+    let (search, search_document, search_suggestions) = screen_with_search_results().await;
     let fixture = ScreenFixture {
         snapshot,
         window,
@@ -460,6 +462,7 @@ async fn export_screen_fixture_when_asked() {
         column_menu,
         conversations,
         search,
+        search_suggestions,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
     std::fs::write(SCREEN_FIXTURE, text).unwrap();
@@ -561,7 +564,11 @@ async fn screen_with_a_conversation_open() -> (ScreenState, (String, String)) {
 
 /// The results of a search for "invoice" with the first one open, as GNOME's
 /// reference capture shows, and that mail's document.
-async fn screen_with_search_results() -> (ScreenState, (String, String)) {
+async fn screen_with_search_results() -> (
+    ScreenState,
+    (String, String),
+    Vec<alcedo_app::contract::SearchSuggestionDto>,
+) {
     let mut app = start_with(
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
@@ -585,7 +592,8 @@ async fn screen_with_search_results() -> (ScreenState, (String, String)) {
     let doc_url = app.wait_for_document(first, None).await.doc_url.unwrap();
     let screen = screen_now(&app).await;
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
-    (screen, (doc_url, html))
+    let suggestions = app.bridge.search_suggestions("invoice is:".into(), 11);
+    (screen, (doc_url, html), suggestions.await.unwrap())
 }
 
 /// The screen after deleting the second row, once Undo is offered, and the

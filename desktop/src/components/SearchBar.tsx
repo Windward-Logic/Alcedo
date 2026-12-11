@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import type { SearchDto } from '../bindings/SearchDto';
@@ -7,7 +7,9 @@ import type { SearchScope } from '../bindings/SearchScope';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
 import { useSearchField, type SearchField } from '../state/useSearchField';
+import { useSearchSuggestions } from '../state/useSearchSuggestions';
 import { Icon, type IconName } from './Icon';
+import { SearchSuggestions, SUGGESTION_LIST_ID, suggestionId } from './SearchSuggestions';
 
 interface Props {
   search: SearchDto | null;
@@ -22,6 +24,23 @@ interface Props {
 export function SearchBar({ search, view, focusRequest, send }: Props) {
   const field = useSearchField(search, view, send);
   const input = useRef<HTMLInputElement>(null);
+  const [cursor, setCursor] = useState(0);
+  const [isFocused, setFocused] = useState(false);
+  // Where a picked suggestion wants the cursor, once its text is in the field.
+  // A new object for every pick, so the same place twice still moves it there.
+  const [picked, setPicked] = useState<{ cursor: number } | null>(null);
+  const suggestions = useSearchSuggestions(field.text, cursor, isFocused, (suggestion) => {
+    setPicked({ cursor: suggestion.cursor });
+    setCursor(suggestion.cursor);
+    field.type(suggestion.query);
+  });
+  const isOpen = suggestions.items.length > 0;
+
+  useLayoutEffect(() => {
+    if (picked) input.current?.setSelectionRange(picked.cursor, picked.cursor);
+  }, [picked]);
+
+  const readCursor = (element: HTMLInputElement) => setCursor(element.selectionEnd ?? element.value.length);
 
   useEffect(() => {
     if (focusRequest === 0) return;
@@ -30,6 +49,7 @@ export function SearchBar({ search, view, focusRequest, send }: Props) {
   }, [focusRequest]);
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (suggestions.onKey(event)) return;
     if (event.key === 'Enter') field.submit();
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -50,7 +70,18 @@ export function SearchBar({ search, view, focusRequest, send }: Props) {
           autoComplete="off"
           maxLength={1000}
           value={field.text}
-          onChange={(event) => field.type(event.target.value)}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? SUGGESTION_LIST_ID : undefined}
+          aria-activedescendant={suggestions.highlighted >= 0 && isOpen ? suggestionId(suggestions.highlighted) : undefined}
+          onChange={(event) => {
+            readCursor(event.target);
+            field.type(event.target.value);
+          }}
+          onSelect={(event) => readCursor(event.currentTarget)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onKeyDown={onKeyDown}
         />
         {field.text && (
@@ -67,6 +98,9 @@ export function SearchBar({ search, view, focusRequest, send }: Props) {
           </button>
         )}
       </div>
+      {isOpen && (
+        <SearchSuggestions items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />
+      )}
       {search && <Filters search={search} submit={field.submit} />}
     </div>
   );

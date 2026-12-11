@@ -16363,5 +16363,63 @@
         }
       ]
     }
-  }
+  },
+  "search_suggestions": [
+    {
+      "label": [
+        {
+          "text": "is:unread",
+          "matched": false
+        }
+      ],
+      "subtitle": "Unread",
+      "kind": {
+        "type": "operator"
+      },
+      "query": "invoice is:unread ",
+      "cursor": 18
+    },
+    {
+      "label": [
+        {
+          "text": "is:read",
+          "matched": false
+        }
+      ],
+      "subtitle": "Read",
+      "kind": {
+        "type": "operator"
+      },
+      "query": "invoice is:read ",
+      "cursor": 16
+    },
+    {
+      "label": [
+        {
+          "text": "is:starred",
+          "matched": false
+        }
+      ],
+      "subtitle": "Starred",
+      "kind": {
+        "type": "operator"
+      },
+      "query": "invoice is:starred ",
+      "cursor": 19
+    },
+    {
+      "label": [
+        {
+          "text": "is:unstarred",
+          "matched": false
+        }
+      ],
+      "subtitle": "Not starred",
+      "kind": {
+        "type": "operator"
+      },
+      "query": "invoice is:unstarred ",
+      "cursor": 21
+    }
+  ]
 }

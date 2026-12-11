@@ -1,6 +1,6 @@
-//! How engine events change the screen. Phase 1 claims the account, folder,
-//! list, body, remote-image, status, error and sign-in events; every other
-//! event is logged by name and dropped.
+//! How engine events change the screen. The account, folder, list, body,
+//! remote-image, status, error, sign-in and address-book events are claimed;
+//! every other event is logged by name and dropped.
 
 use alcedo_core::{
     AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent, normalize_sender_email,
@@ -36,6 +36,9 @@ pub(super) fn apply<Tz: TimeZone>(
             columns::names_changed(state, &mut out);
         }
         SyncEvent::AccountRemoved(account) => remove_account(state, account, now, &mut out),
+        // Nothing on screen changes: the search field asks when it needs them.
+        SyncEvent::ContactsChanged { contacts, .. } => state.contacts = contacts,
+        SyncEvent::SentRecipientsChanged { addresses } => state.sent_recipients = addresses,
         SyncEvent::FoldersUpdated { account, folders } => {
             let before: Vec<FolderId> = state
                 .account_folders(account)

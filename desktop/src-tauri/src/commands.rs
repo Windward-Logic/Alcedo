@@ -2,7 +2,7 @@
 //! bridge and returns the answer. Only the app's own pages get here (see the
 //! origin guard in `lib.rs`).
 
-use alcedo_app::contract::{Intent, ListWindow, Snapshot, ViewKey};
+use alcedo_app::contract::{Intent, ListWindow, SearchSuggestionDto, Snapshot, ViewKey};
 use tauri::State;
 
 use crate::bridge::BridgeHandle;
@@ -30,6 +30,19 @@ pub async fn list_window(
 ) -> Result<ListWindow, String> {
     bridge
         .list_window(view, start, len)
+        .await
+        .map_err(|err| err.to_string())
+}
+
+/// What the search field offers for the word at `cursor` (UTF-16 units).
+#[tauri::command]
+pub async fn search_suggestions(
+    bridge: State<'_, BridgeHandle>,
+    text: String,
+    cursor: u32,
+) -> Result<Vec<SearchSuggestionDto>, String> {
+    bridge
+        .search_suggestions(text, cursor)
         .await
         .map_err(|err| err.to_string())
 }

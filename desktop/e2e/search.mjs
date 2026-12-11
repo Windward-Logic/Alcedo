@@ -10,6 +10,7 @@ import { openApp, pause, waitUntil } from './webdriver.mjs';
 const [application] = process.argv.slice(2);
 const grouped = process.env.E2E_LIST_MODE === 'conversation';
 const ENTER = '\uE007';
+const TAB = '\uE004';
 const ESCAPE = '\uE00C';
 
 // The mock run's layout (settings_store::mock_defaults), with the reader
@@ -60,6 +61,21 @@ try {
   await waitUntil('the inbox', async () => (await rows()).length > 0, 30_000);
   const before = { count: await rowCount(), headers: await headers() };
   if (before.headers.includes('Folder')) throw new Error('Folder shows before searching');
+
+  // Suggestions: a few letters offer the operator, Tab writes it, and its
+  // values follow. Escape closes the list and keeps the text.
+  const offered = () => app.run(`return [...document.querySelectorAll('.search-suggestions [role=option]')].map((o) => o.textContent)`);
+  const offers = (what, check) => waitUntil(what, async () => check(await offered()));
+  await typeIn('fr');
+  await offers('from: offered', (items) => items.length === 1 && items[0].startsWith('from:'));
+  await typeIn(TAB);
+  await waitUntil('the operator written', async () => (await fieldText()) === 'from:');
+  await offers('people offered', (items) => items.length > 1 && items.every((item) => item.includes('@')));
+  await typeIn(ESCAPE);
+  await offers('the list closed', (items) => items.length === 0);
+  if ((await fieldText()) !== 'from:') throw new Error('Escape emptied the field with the list');
+  await clickOn('.search-clear');
+  await waitUntil('the inbox once more', async () => (await rowCount()) === before.count);
 
   // from: and a name, typed. Each account's inbox holds Sam's invoice and
   // conference mail, and Alice's also has Sam's contract and Sam's answer

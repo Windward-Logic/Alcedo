@@ -121,6 +121,7 @@ fn origin_guarded_commands(
         commands::app_ready,
         commands::intent,
         commands::list_window,
+        commands::search_suggestions,
         commands::window_frame,
     ];
     move |invoke| {

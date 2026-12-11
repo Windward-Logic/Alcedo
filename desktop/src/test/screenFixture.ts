@@ -1,6 +1,7 @@
 // The screen recorded from the mock engine by the Rust test
 // `export_screen_fixture_when_asked` (see desktop/src-tauri/src/bridge/tests.rs).
 import type { ListWindow } from '../bindings/ListWindow';
+import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import recorded from './fixtures/standard.json';
 
@@ -27,6 +28,8 @@ export interface ScreenFixture {
   conversations: { snapshot: Snapshot; window: ListWindow };
   /** The results of a search, the first one open. */
   search: { snapshot: Snapshot; window: ListWindow };
+  /** What the field offers for `invoice is:` during that search. */
+  search_suggestions: SearchSuggestionDto[];
 }
 
 export const standardScreen = recorded as unknown as ScreenFixture;

@@ -50,6 +50,8 @@ export function fixtureIpc(): Ipc {
           const slice: ListWindow = { ...window, start, rows: window.rows.slice(start, start + len) };
           return slice;
         }
+        case 'search_suggestions':
+          return standardScreen.search_suggestions;
         case 'intent': {
           const { intent } = args as { intent: Intent };
           if (['OpenRowMenu', 'OpenFolderMenu', 'OpenColumnMenu'].includes(intent.type)) {

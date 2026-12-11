@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 import type { Patch } from '../bindings/Patch';
+import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { Ipc, WindowFrame } from '../ipc/types';
 import { standardScreen } from './screenFixture';
@@ -18,6 +19,11 @@ export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot, rows = sta
       start,
       rows: rows.slice(start, start + len),
     })),
+    searchSuggestions: vi.fn(async (text: string, cursor: number): Promise<SearchSuggestionDto[]> => {
+      void text;
+      void cursor;
+      return [];
+    }),
     onPatch: vi.fn(async (onPatch: (patch: Patch) => void) => {
       listener = onPatch;
       return () => {

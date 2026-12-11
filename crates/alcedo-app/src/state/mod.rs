@@ -37,8 +37,8 @@ mod tests;
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, AccountId, CidInline, Envelope, Folder, FolderId, MessageId, MessageListMode,
-    SpecialUse, SyncEvent, ThreadId, UiCommand, should_load_remote_images,
+    Account, AccountId, Address, CidInline, Contact, Envelope, Folder, FolderId, MessageId,
+    MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand, should_load_remote_images,
 };
 use chrono::{DateTime, TimeZone, Utc};
 
@@ -148,6 +148,9 @@ pub struct AppState {
     /// In the order the engine announced them.
     accounts: Vec<Account>,
     folders: HashMap<AccountId, Vec<Folder>>,
+    /// The address book and the people written to, for the search field.
+    contacts: Vec<Contact>,
+    sent_recipients: Vec<Address>,
     /// `(inbox, total)` unread per account, from the engine.
     unread: HashMap<AccountId, (u32, u32)>,
     view: ViewKey,
@@ -201,6 +204,8 @@ impl AppState {
             settings,
             accounts: Vec::new(),
             folders: HashMap::new(),
+            contacts: Vec::new(),
+            sent_recipients: Vec::new(),
             unread: HashMap::new(),
             list: ViewList::default(),
             selection: Selection::default(),

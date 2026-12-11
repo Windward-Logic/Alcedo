@@ -13,6 +13,7 @@ export const tauriIpc: Ipc = {
   appReady: () => invoke('app_ready'),
   intent: (intent) => invoke('intent', { intent }),
   listWindow: (view, start, len) => invoke('list_window', { view, start, len }),
+  searchSuggestions: (text, cursor) => invoke('search_suggestions', { text, cursor }),
   onPatch: (onPatch) => listen<Patch>(PATCH_EVENT, (event) => onPatch(event.payload)),
   windowFrame: () => invoke('window_frame'),
   onWindowFrame: (onFrame) => listen<WindowFrame>(FRAME_EVENT, (event) => onFrame(event.payload)),

@@ -1,6 +1,7 @@
 // Screenshot check: draws the front end in a plain browser over the screens
 // recorded from the mock engine (src/test/fixtures/standard.json) and saves
 // test-screens/01-main.png, 24-row-menu.png, 25-folder-menu.png, 26-search.png,
+// 26-search-suggestions.png,
 // 35-conversations.png, 36-move-picker.png, 37-folder-editor.png,
 // 38-toast-undo.png, 40-column-picker.png and 41-multi-select.png at the GNOME reference size, 1600x900. A by-eye comparison with the GNOME captures of the same names, not a
 // pixel diff.
@@ -60,6 +61,14 @@ async function folderEditorShown(page) {
   await page.waitForSelector('.folder-editor .picker-row');
 }
 
+async function suggestionsShown(page) {
+  await openMailShown(page);
+  await page.locator('.search-field input').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' is:');
+  await page.waitForSelector('.search-suggestions [role=option]');
+}
+
 const shots = right
   ? [
       { name: '01-main-right.png', query: '', ready: openMailShown },
@@ -76,6 +85,7 @@ const shots = right
       { name: '37-folder-editor.png', query: '?shot=folder-editor', ready: folderEditorShown },
       { name: '40-column-picker.png', query: '?shot=columns', ready: columnMenuShown },
       { name: '26-search.png', query: '?shot=search', ready: openMailShown },
+      { name: '26-search-suggestions.png', query: '?shot=search', ready: suggestionsShown },
     ];
 if (right) process.env.VITE_SCREENSHOT_READING_PANE = 'right';
 

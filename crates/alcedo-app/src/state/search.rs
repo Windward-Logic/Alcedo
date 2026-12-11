@@ -3,13 +3,21 @@
 //! parsed only by `alcedo-core`.
 
 use alcedo_core::{
-    FolderId, FolderToken, SearchQuery, SpecialUse, UiCommand, apply_is_token, folder_display_name,
-    parse_search_query,
+    Folder, FolderId, FolderToken, SearchQuery, SpecialUse, UiCommand, apply_is_token,
+    folder_display_name, parse_search_query,
 };
 use alcedo_i18n::tr;
+use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome, columns, intents, overlays};
-use crate::contract::{FilterChange, PatchKind, SearchDto, SearchFilter, SearchScope, ViewKey};
+use crate::contract::{
+    FilterChange, LabelPartDto, PatchKind, SearchDto, SearchFilter, SearchScope,
+    SearchSuggestionDto, SuggestionKind, ViewKey,
+};
+use crate::search_suggestions::{
+    SuggestionContext, SuggestionIcon, apply_insert, highlight_needle, split_matches,
+    suggestions_for_token, token_span, token_text,
+};
 use crate::status_text::everything_title;
 
 /// Longest query taken from the front end, in characters.
@@ -102,6 +110,86 @@ impl AppState {
             starred: parsed.starred == Some(true),
             attachment: parsed.has_attachment,
         })
+    }
+}
+
+impl AppState {
+    /// What to offer in the search field for the word at `cursor`, counted in
+    /// UTF-16 units as the DOM counts it.
+    pub fn search_suggestions<Tz: TimeZone>(
+        &self,
+        text: &str,
+        cursor: u32,
+        now: &DateTime<Tz>,
+    ) -> Vec<SearchSuggestionDto> {
+        if text.chars().count() > MAX_QUERY_CHARS {
+            return Vec::new();
+        }
+        let span = token_span(text, chars_within(text, cursor));
+        let token = token_text(text, span);
+        let folders: Vec<(&str, &[Folder])> = self
+            .accounts
+            .iter()
+            .map(|account| (account.email.as_str(), self.account_folders(account.id)))
+            .collect();
+        let today = now.date_naive().to_string();
+        let context = SuggestionContext {
+            contacts: &self.contacts,
+            sent: &self.sent_recipients,
+            folders: &folders,
+            today: &today,
+        };
+        let needle = highlight_needle(&token);
+        suggestions_for_token(&token, &context)
+            .into_iter()
+            .map(|suggestion| {
+                let (query, cursor) = apply_insert(text, span, &suggestion.insert);
+                SearchSuggestionDto {
+                    label: split_matches(&suggestion.label, &needle)
+                        .into_iter()
+                        .map(|(text, matched)| LabelPartDto {
+                            text: text.to_string(),
+                            matched,
+                        })
+                        .collect(),
+                    subtitle: suggestion.subtitle,
+                    kind: kind_of(&suggestion.icon),
+                    cursor: utf16_of(&query, cursor),
+                    query,
+                }
+            })
+            .collect()
+    }
+}
+
+/// How many characters of `text` fit in its first `units` UTF-16 units.
+fn chars_within(text: &str, units: u32) -> usize {
+    let mut seen = 0;
+    text.chars()
+        .take_while(|ch| {
+            seen += ch.len_utf16() as u32;
+            seen <= units
+        })
+        .count()
+}
+
+/// The UTF-16 length of the first `chars` characters of `text`.
+fn utf16_of(text: &str, chars: usize) -> u32 {
+    text.chars()
+        .take(chars)
+        .map(|ch| ch.len_utf16() as u32)
+        .sum()
+}
+
+fn kind_of(icon: &SuggestionIcon) -> SuggestionKind {
+    match icon {
+        SuggestionIcon::Operator => SuggestionKind::Operator,
+        SuggestionIcon::Person => SuggestionKind::Person,
+        SuggestionIcon::Folder(special) => SuggestionKind::Folder {
+            folder: special.into(),
+        },
+        SuggestionIcon::Size => SuggestionKind::Size,
+        SuggestionIcon::Date => SuggestionKind::Date,
     }
 }
 

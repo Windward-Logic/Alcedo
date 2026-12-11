@@ -17,7 +17,9 @@ mod resources;
 #[cfg(test)]
 mod tests;
 
-use alcedo_app::contract::{Intent, ListWindow, Patch, PatchKind, SettingsDto, Snapshot, ViewKey};
+use alcedo_app::contract::{
+    Intent, ListWindow, Patch, PatchKind, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
+};
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome};
 use alcedo_core::{SyncEvent, UiCommand};
 use chrono::{DateTime, Local};
@@ -73,6 +75,11 @@ enum Request {
         len: u32,
         reply: oneshot::Sender<ListWindow>,
     },
+    SearchSuggestions {
+        text: String,
+        cursor: u32,
+        reply: oneshot::Sender<Vec<SearchSuggestionDto>>,
+    },
     Resource {
         path_and_query: String,
         reply: oneshot::Sender<Response<Vec<u8>>>,
@@ -117,6 +124,19 @@ impl BridgeHandle {
             view,
             start,
             len,
+            reply,
+        })
+        .await
+    }
+
+    pub async fn search_suggestions(
+        &self,
+        text: String,
+        cursor: u32,
+    ) -> Result<Vec<SearchSuggestionDto>, BridgeError> {
+        self.ask(|reply| Request::SearchSuggestions {
+            text,
+            cursor,
             reply,
         })
         .await
@@ -253,6 +273,13 @@ impl<H: Host> Bridge<H> {
                 reply,
             } => {
                 let _ = reply.send(self.state.list_window(view, start, len, &now));
+            }
+            Request::SearchSuggestions {
+                text,
+                cursor,
+                reply,
+            } => {
+                let _ = reply.send(self.state.search_suggestions(&text, cursor, &now));
             }
             Request::Resource {
                 path_and_query,
