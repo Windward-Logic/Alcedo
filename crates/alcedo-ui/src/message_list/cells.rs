@@ -48,15 +48,17 @@ pub(super) fn install_row_context_menu(
     root.add_controller(gesture);
 }
 
-/// Report a plain primary press on a row, also on the already selected one,
-/// which changes no selection and so is reported nowhere else. It runs in the
-/// capture phase because GTK's own row handler claims the press, and claims
-/// nothing itself, so selecting and dragging work as before.
+/// Report a plain primary click on a row, also on the already selected one,
+/// which changes no selection and so is reported nowhere else. It listens in
+/// the capture phase and claims nothing, so selecting and dragging work as
+/// before. A cell that claims the press cancels it, so a click on the drag
+/// handle does not pick (seen with real input); the star and the thread
+/// expander claim their press the same way.
 pub(super) fn install_row_pick(view: &gtk::ColumnView) {
     let gesture = gtk::GestureClick::new();
     gesture.set_button(gtk::gdk::BUTTON_PRIMARY);
     gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
-    gesture.connect_pressed(|gesture, _, x, y| {
+    gesture.connect_released(|gesture, _, x, y| {
         let held = gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::SHIFT_MASK;
         if gesture.current_event_state().intersects(held) {
             return;
