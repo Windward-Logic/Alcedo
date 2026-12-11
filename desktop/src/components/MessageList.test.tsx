@@ -17,6 +17,7 @@ function renderList(list: ListMeta, rows = standardScreen.window.rows) {
     onSetFlagged: vi.fn(),
     onToggleThread: vi.fn(),
     onOpenMenu: vi.fn(),
+    onRunAction: vi.fn(),
     onSort: vi.fn(),
     onMoveColumn: vi.fn(),
     onResizeColumn: vi.fn(),
@@ -38,8 +39,19 @@ const plainRow = standardScreen.window.rows.find(
 const rowOf = async (subject: string) => (await screen.findByText(subject)).closest<HTMLElement>('.row')!;
 
 describe('MessageList', () => {
+  it('shows the selection bar while Rust sends one, and runs its buttons', async () => {
+    const { onRunAction } = renderList(standardScreen.multi_select.snapshot.list);
+    await userEvent.click(screen.getByRole('button', { name: 'Select All' }));
+    expect(onRunAction).toHaveBeenCalledWith('win.mail-select-all');
+  });
+
+  it('has no selection bar for a single row', () => {
+    renderList(standardScreen.snapshot.list);
+    expect(screen.queryByRole('button', { name: 'Select All' })).toBeNull();
+  });
+
   it('asks Rust only for the rows on screen plus a margin, even for a huge list', async () => {
-    const nothing = { count: 0, focus: null, placeholder: null };
+    const nothing = { count: 0, focus: null, placeholder: null, bar: null };
     const list: ListMeta = { ...standardScreen.snapshot.list, total: 50_000, selection: nothing };
     const { ipc } = renderList(list);
     await waitFor(() => expect(ipc.listWindow).toHaveBeenCalled());

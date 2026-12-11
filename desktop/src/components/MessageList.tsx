@@ -15,6 +15,7 @@ import { useListRows } from '../state/useListRows';
 import type { Point } from './ContextMenu';
 import { CELLS, type CellProps } from './ListCells';
 import { ListHeader, type HeaderActions } from './ListHeader';
+import { SelectionBar } from './SelectionBar';
 
 /** What a row can ask for; the keyboard goes through the action table. */
 export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged' | 'onToggleThread'> {
@@ -24,6 +25,8 @@ export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged'
 }
 
 interface Props extends RowActions, HeaderActions {
+  /** A button of the selection bar: an action id. */
+  onRunAction(id: string): void;
   list: ListMeta;
   showPreview: boolean;
   density: ListDensity;
@@ -72,6 +75,7 @@ export function MessageList({
   onMoveColumn,
   onResizeColumn,
   onOpenColumnMenu,
+  onRunAction,
   ...actions
 }: Props) {
   const ipc = useIpc();
@@ -108,6 +112,7 @@ export function MessageList({
       {...{ [LIST_SCOPE_ATTRIBUTE]: true }}
       style={{ '--list-columns': layout.template, '--button-slot': `${BUTTON_SLOT}px` } as CSSProperties}
     >
+      {list.selection.bar && <SelectionBar bar={list.selection.bar} onRun={onRunAction} />}
       <ListHeader
         columns={layout.columns}
         sort={list.sort}
