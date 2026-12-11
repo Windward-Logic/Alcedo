@@ -55,7 +55,10 @@ impl MailModel {
                 .filter(|id| self.accounts.iter().any(|account| account.id == *id));
                 self.run_address_action(index, account_id, email);
             }
-            MailMsg::ShowExtensionView(id) => self.show_extension_view(id, &sender),
+            MailMsg::ShowExtensionView(id) => {
+                self.typed_search_view = None;
+                self.show_extension_view(id, &sender);
+            }
             MailMsg::ExtensionViewsChanged => {
                 if let Some(id) = self.pending_extension_restore
                     && self.extension_view_spec(id).is_some()

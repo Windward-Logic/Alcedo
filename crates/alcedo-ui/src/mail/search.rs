@@ -38,6 +38,7 @@ impl MailModel {
                 }
 
                 let on_smart = self.is_search_backed(self.mail_view);
+                self.typed_search_view = on_smart.then_some(self.mail_view);
                 let leaving_extension_for_search =
                     !on_smart && matches!(self.mail_view, MailView::Extension(_));
                 if !on_smart {
