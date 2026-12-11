@@ -228,8 +228,21 @@ fn unstarring_a_conversation_row_unstars_every_starred_message() {
 }
 
 #[test]
-fn starring_a_conversation_row_stars_its_first_message() {
-    let conversation = [(MessageId(1), false), (MessageId(2), false)];
+fn starring_a_conversation_row_stars_every_message_not_starred_yet() {
+    let conversation = [
+        (MessageId(1), false),
+        (MessageId(2), true),
+        (MessageId(3), false),
+    ];
+    assert_eq!(
+        star_click_targets(MessageId(1), true, &conversation),
+        [MessageId(1), MessageId(3)]
+    );
+}
+
+#[test]
+fn a_click_that_changes_nothing_still_changes_the_clicked_message() {
+    let conversation = [(MessageId(1), true), (MessageId(2), true)];
     assert_eq!(
         star_click_targets(MessageId(1), true, &conversation),
         [MessageId(1)]

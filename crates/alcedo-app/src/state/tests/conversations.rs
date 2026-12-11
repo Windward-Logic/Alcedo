@@ -217,9 +217,12 @@ fn unstarring_a_conversation_row_unstars_its_starred_replies() {
     assert!(!row_of(&session, first).flagged);
 }
 
+/// As in Gmail, the first row stands for the whole conversation. The demo's
+/// first message is starred already, so only the other two change.
 #[test]
-fn starring_a_conversation_row_stars_its_first_message_only() {
-    let (mut session, [first, second, _]) = grouped();
+fn starring_a_conversation_row_stars_every_message_of_it() {
+    let (mut session, [first, second, third]) = grouped();
+    assert!(session.state.list.find(first).unwrap().flagged);
 
     let out = session.apply(Intent::SetFlagged {
         target: Target::Message { id: first },
@@ -228,13 +231,15 @@ fn starring_a_conversation_row_stars_its_first_message_only() {
 
     assert!(sent_exactly(
         &out,
-        vec![UiCommand::SetFlag {
-            id: first,
+        vec![UiCommand::SetFlags {
+            ids: vec![second, third],
             seen: None,
             flagged: Some(true),
         }]
     ));
-    assert!(!session.state.list.find(second).unwrap().flagged);
+    for id in [first, second, third] {
+        assert!(session.state.list.find(id).unwrap().flagged);
+    }
 }
 
 #[test]
