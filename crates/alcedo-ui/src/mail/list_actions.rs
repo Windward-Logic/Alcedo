@@ -3,6 +3,7 @@
 use super::folders::add_unread;
 use super::send::composer_send_in_progress;
 use super::window_actions::can_drop_messages_on_folder_data;
+use alcedo_app::message_list::conversations::star_click_targets;
 use alcedo_core::mail_feedback::{MoveFeedback, move_toast_title};
 use alcedo_i18n::{tr, trf, trs};
 
@@ -12,32 +13,29 @@ impl MailModel {
     pub(super) fn update_list_actions(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
         match msg {
             MailMsg::ToggleFlag(id, flagged) => {
-                if let Some(env) = self.envelopes.iter_mut().find(|env| env.id == id) {
-                    env.flagged = flagged;
-                }
-                if let Some(env) = self.source_envelopes.iter_mut().find(|env| env.id == id) {
-                    env.flagged = flagged;
-                }
-                if let Some(conversation) = self
-                    .conversations
-                    .iter_mut()
-                    .find(|conversation| conversation.member_ids.contains(&id))
-                {
-                    if let Some(member) = conversation.members.iter_mut().find(|m| m.id == id) {
-                        member.flagged = flagged;
-                    }
-                    conversation.any_flagged = conversation.members.iter().any(|m| m.flagged);
+                let targets = star_click_targets(id, flagged, &self.row_conversation_stars(id));
+                for target in &targets {
+                    self.set_flag_here(*target, flagged);
                 }
                 if !self.mock {
-                    self.cmd.emit(UiCommand::SetFlag {
-                        id,
-                        seen: None,
-                        flagged: Some(flagged),
+                    self.cmd.emit(match targets[..] {
+                        [id] => UiCommand::SetFlag {
+                            id,
+                            seen: None,
+                            flagged: Some(flagged),
+                        },
+                        _ => UiCommand::SetFlags {
+                            ids: targets,
+                            seen: None,
+                            flagged: Some(flagged),
+                        },
                     });
                 }
                 if !self.refresh_listed_flag_row(id) {
                     self.refresh_list();
                 }
+                // The "starred" count, as the menu's star does.
+                self.refresh_status_bar();
             }
             MailMsg::ArchiveSelected => {
                 self.move_selected_messages(SpecialUse::Archive);
@@ -734,6 +732,45 @@ impl MailModel {
     /// update the envelope row; conversation mode rebuilds from the thread.
     /// A list row always has a `thread_id`, so treating that as "sync the
     /// conversation" skips the flat-list patch and leaves unread styling stuck.
+    /// The conversation the row of `id` stands for, with each message's star,
+    /// oldest first; empty in the flat list or for a message alone.
+    fn row_conversation_stars(&self, id: MessageId) -> Vec<(MessageId, bool)> {
+        if !self.list_uses_conversations() {
+            return Vec::new();
+        }
+        self.conversations
+            .iter()
+            .find(|conversation| conversation.member_ids.contains(&id))
+            .map(|conversation| {
+                conversation
+                    .members
+                    .iter()
+                    .map(|member| (member.id, member.flagged))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Star or unstar one message in every copy this window keeps.
+    fn set_flag_here(&mut self, id: MessageId, flagged: bool) {
+        if let Some(env) = self.envelopes.iter_mut().find(|env| env.id == id) {
+            env.flagged = flagged;
+        }
+        if let Some(env) = self.source_envelopes.iter_mut().find(|env| env.id == id) {
+            env.flagged = flagged;
+        }
+        if let Some(conversation) = self
+            .conversations
+            .iter_mut()
+            .find(|conversation| conversation.member_ids.contains(&id))
+        {
+            if let Some(member) = conversation.members.iter_mut().find(|m| m.id == id) {
+                member.flagged = flagged;
+            }
+            conversation.any_flagged = conversation.members.iter().any(|m| m.flagged);
+        }
+    }
+
     pub(super) fn refresh_listed_flag_row(&mut self, id: MessageId) -> bool {
         if self.list_uses_conversations()
             && let Some(thread_id) = self
