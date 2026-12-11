@@ -2,6 +2,7 @@
 
 use super::*;
 use alcedo_app::search_match::matches_search;
+use alcedo_app::search_suggestions::with_operator;
 use alcedo_i18n::tr;
 
 impl MailModel {
@@ -107,41 +108,7 @@ impl MailModel {
             }
             MailMsg::InsertSearchOperator(token) => {
                 let raw = self.search_entry.text().to_string();
-                let rewritten = match token {
-                    "is:unread" | "is:starred" | "has:attachment" => {
-                        apply_is_token(&raw, token, true)
-                    }
-                    "is:read" => {
-                        let without = apply_is_token(&raw, "is:unread", false);
-                        if without.is_empty() {
-                            "is:read".to_string()
-                        } else {
-                            format!("{without} is:read")
-                        }
-                    }
-                    "is:unstarred" => {
-                        let without = apply_is_token(&raw, "is:starred", false);
-                        if without.is_empty() {
-                            "is:unstarred".to_string()
-                        } else {
-                            format!("{without} is:unstarred")
-                        }
-                    }
-                    _ if token.ends_with(':') => {
-                        if raw.trim().is_empty() {
-                            token.to_string()
-                        } else {
-                            format!("{raw} {token}")
-                        }
-                    }
-                    _ => {
-                        if raw.trim().is_empty() {
-                            token.to_string()
-                        } else {
-                            format!("{raw} {token}")
-                        }
-                    }
-                };
+                let rewritten = with_operator(&raw, token);
                 self.search_entry.set_text(&rewritten);
                 self.search_entry.set_position(-1);
                 self.search_entry.grab_focus();

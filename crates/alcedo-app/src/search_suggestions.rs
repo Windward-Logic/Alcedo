@@ -4,7 +4,9 @@
 
 use std::collections::HashSet;
 
-use alcedo_core::{Address, Contact, ContactStatus, Folder, SpecialUse, folder_display_name};
+use alcedo_core::{
+    Address, Contact, ContactStatus, Folder, SpecialUse, apply_is_token, folder_display_name,
+};
 use alcedo_i18n::{n_, tr, trf, trm, trs};
 
 /// Most suggestions offered at once.
@@ -137,6 +139,24 @@ pub fn suggestions_for_token(token: &str, ctx: &SuggestionContext<'_>) -> Vec<Su
 }
 
 /// The part of `token` the suggestions matched, to mark in their labels.
+/// `query` with `operator` added, as picking it from the command palette
+/// does: a filter that contradicts one already there replaces it.
+pub fn with_operator(query: &str, operator: &str) -> String {
+    let append = |query: String| {
+        if query.trim().is_empty() {
+            operator.to_string()
+        } else {
+            format!("{query} {operator}")
+        }
+    };
+    match operator {
+        "is:unread" | "is:starred" | "has:attachment" => apply_is_token(query, operator, true),
+        "is:read" => append(apply_is_token(query, "is:unread", false)),
+        "is:unstarred" => append(apply_is_token(query, "is:starred", false)),
+        _ => append(query.to_string()),
+    }
+}
+
 pub fn highlight_needle(token: &str) -> String {
     match split_operator(token) {
         Some((_, value)) => strip_quotes(value),
@@ -596,5 +616,25 @@ mod tests {
         assert_eq!(split_matches("Ada", " "), [("Ada", false)]);
         assert_eq!(highlight_needle(r#"from:"ada l"#), "ada l");
         assert_eq!(highlight_needle("fr"), "fr");
+    }
+
+    #[test]
+    fn picked_operator_follows_what_is_already_searched_for() {
+        assert_eq!(with_operator("", "from:"), "from:");
+        assert_eq!(with_operator("report", "from:"), "report from:");
+    }
+
+    #[test]
+    fn picked_read_or_unstarred_replaces_the_filter_it_contradicts() {
+        assert_eq!(
+            with_operator("is:unread report", "is:read"),
+            "report is:read"
+        );
+        assert_eq!(with_operator("is:starred", "is:unstarred"), "is:unstarred");
+    }
+
+    #[test]
+    fn picked_filter_is_not_written_twice() {
+        assert_eq!(with_operator("is:unread", "is:unread"), "is:unread");
     }
 }
