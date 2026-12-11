@@ -654,15 +654,16 @@ impl MailModel {
         }
     }
 
-    /// Show the row the refilled list picked by itself. Only typing in the
-    /// search field counts as search: a saved-search view (an extension's) is
-    /// opened like a folder, so its first row is marked read as before.
+    /// Show the row the refilled list picked by itself. Typing in the search
+    /// field counts as search, also inside a saved-search view; opening such a
+    /// view is a view switch, so its first row is marked read as before.
     fn open_first_row(&mut self, id: MessageId) {
         if self.should_skip_autolist_open(id) {
             return;
         }
         let cause = OpenCause::FirstRow {
-            of_search: self.mail_view == MailView::Search,
+            of_search: self.mail_view == MailView::Search
+                || self.typed_search_view == Some(self.mail_view),
         };
         self.unpicked_message = (!marks_read(cause)).then_some(id);
         self.open_row_for_latest(id, None);
