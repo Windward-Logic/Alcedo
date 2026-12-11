@@ -823,13 +823,13 @@ pub fn bind_editor_font_size(row: &relm4::adw::SpinRow) {
     });
 }
 
-pub const ACTIVITY_LOG_LIMIT_MIN: i32 = 50;
-pub const ACTIVITY_LOG_LIMIT_DEFAULT: i32 = 200;
-pub const ACTIVITY_LOG_LIMIT_MAX: i32 = 2000;
-pub const ACTIVITY_LOG_FILTER_ALL: i32 = 0x3F; // mail 1, sync 2, accounts 4, (unused 8), contacts 16, failures 32
+pub const ACTIVITY_LOG_LIMIT_MIN: i32 = alcedo_app::activity_log::LIMIT_MIN;
+pub const ACTIVITY_LOG_LIMIT_DEFAULT: i32 = alcedo_app::activity_log::LIMIT_DEFAULT;
+pub const ACTIVITY_LOG_LIMIT_MAX: i32 = alcedo_app::activity_log::LIMIT_MAX;
+pub const ACTIVITY_LOG_FILTER_ALL: i32 = alcedo_app::activity_log::FILTER_MASK_ALL;
 
 pub fn clamp_activity_log_limit(limit: i32) -> i32 {
-    limit.clamp(ACTIVITY_LOG_LIMIT_MIN, ACTIVITY_LOG_LIMIT_MAX)
+    alcedo_app::activity_log::clamp_limit(limit)
 }
 
 pub fn activity_log_limit() -> i32 {

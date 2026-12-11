@@ -438,13 +438,6 @@ impl MailModel {
         }
     }
 
-    pub(super) fn mail_auth_label(auth: &AuthMethod) -> &'static str {
-        match auth {
-            AuthMethod::Password => "password",
-            AuthMethod::OAuth2 { .. } => "oauth",
-        }
-    }
-
     pub(super) fn account_debug(&self, account: &Account, raw: &str) -> String {
         activity_log::format_account_debug(
             &account.email,
@@ -452,7 +445,7 @@ impl MailModel {
             account.imap_port,
             &account.smtp_host,
             account.smtp_port,
-            Self::mail_auth_label(&account.auth),
+            alcedo_app::activity_log::auth_label(&account.auth),
             raw,
         )
     }
