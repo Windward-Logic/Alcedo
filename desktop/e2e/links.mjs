@@ -22,6 +22,9 @@ try {
   );
   await pause(1500);
   const startUrl = await app.url();
+  // In a window this small the mail starts below the reader's edge, and the
+  // driver scrolls only inside the frame; scroll the reader as a user would.
+  await app.run(`document.querySelector('iframe.mail-frame').scrollIntoView({ block: 'end' })`);
   const frame = await app.find('css selector', 'iframe.mail-frame');
   await app.request('POST', '/frame', { id: { 'element-6066-11e4-a52e-4f735466cecf': frame } });
   const link = await app.find('xpath', "//a[normalize-space()='Shop the sale']");

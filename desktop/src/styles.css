@@ -661,6 +661,7 @@ button:disabled {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow-y: auto;
   padding: 12px 10px 10px;
 }
 
@@ -770,7 +771,9 @@ button:disabled {
 
 .mail-body {
   flex: 1;
-  min-height: 0;
+  /* A small window with banners above must not squeeze the mail away: the
+     reader scrolls instead. */
+  min-height: 120px;
   margin-top: 10px;
   border-radius: 8px;
   background: var(--view-bg);
