@@ -25,6 +25,7 @@ tauri-build = { version = "2.8", features = [] }
 alcedo-app = { path = "../../crates/alcedo-app" }
 alcedo-core = { path = "../../crates/alcedo-core" }
 alcedo-i18n = { path = "../../crates/alcedo-i18n" }
+alcedo-oauth = { path = "../../crates/alcedo-oauth" }
 alcedo-store = { path = "../../crates/alcedo-store" }
 alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
 tauri = { version = "2.13", features = [] }

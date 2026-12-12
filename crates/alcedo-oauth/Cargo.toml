@@ -21,10 +21,15 @@ directories = { workspace = true }
 toml = { workspace = true }
 uuid = { workspace = true }
 
+[features]
+# The shared `SecretStore` behaviour tests (`secrets::contract`), for the
+# stores other crates build. Enable it as a dev-dependency feature only.
+test-support = []
+
 [dev-dependencies]
 tempfile = { workspace = true }
 
 # The Secret Service keyring exists on Linux only; other systems use the
-# session-only store in `secrets/session.rs`.
+# memory store in `secrets/session.rs` unless the app installs another.
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = { workspace = true }

@@ -73,6 +73,8 @@ pub fn run() {
         std::env::var("ALCEDO_MOCK").ok().as_deref(),
         std::env::var("ALCEDO_MOCK_TRACKER").ok().as_deref(),
     );
+    // Before the engine reads any secret: a demo keeps them in memory.
+    engine::install_secret_store(&choice);
     // Before any window: a store that cannot be opened ends the run here.
     let engine = match engine::start(&choice, &runtime_handle) {
         Ok(engine) => engine,

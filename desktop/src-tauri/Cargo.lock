@@ -101,6 +101,7 @@ dependencies = [
  "alcedo-app",
  "alcedo-core",
  "alcedo-i18n",
+ "alcedo-oauth",
  "alcedo-store",
  "alcedo-sync",
  "chrono",

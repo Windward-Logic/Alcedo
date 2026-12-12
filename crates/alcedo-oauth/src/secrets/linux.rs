@@ -14,7 +14,8 @@ tokio::task_local! {
 
 use alcedo_core::{Error, Result};
 
-use super::{APPLICATION, SecretKind};
+use super::{APPLICATION, SecretKind, SecretStore};
+use crate::flow::BoxFuture;
 
 /// Serialize unlock prompts so parallel account workers don't stack dialogs.
 static UNLOCK_GATE: Mutex<()> = Mutex::const_new(());
@@ -272,6 +273,64 @@ fn is_locked_err(err: &oo7::Error) -> bool {
 
 fn is_dismissed_err(err: &oo7::Error) -> bool {
     matches!(err, oo7::Error::DBus(oo7::dbus::Error::Dismissed))
+}
+
+/// The functions above behind the `SecretStore` trait. Each method only calls
+/// one of them, so the keyring's behaviour (unlock prompt, `UNLOCK_GATE`, the
+/// dismiss cool-down, quiet mode) is exactly what it was before the trait.
+pub(super) struct SecretServiceStore;
+
+impl SecretStore for SecretServiceStore {
+    fn name(&self) -> &'static str {
+        "secret-service"
+    }
+
+    fn store<'a>(
+        &'a self,
+        owner_id: uuid::Uuid,
+        email: &'a str,
+        kind: SecretKind,
+        value: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(store_secret(owner_id, email, kind, value))
+    }
+
+    fn get<'a>(
+        &'a self,
+        owner_id: uuid::Uuid,
+        kind: SecretKind,
+    ) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(get_secret(owner_id, kind))
+    }
+
+    fn delete<'a>(&'a self, owner_id: uuid::Uuid, kind: SecretKind) -> BoxFuture<'a, Result<()>> {
+        Box::pin(delete_secret(owner_id, kind))
+    }
+
+    fn relabel<'a>(&'a self, owner_id: uuid::Uuid, email: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(relabel_account_secrets(owner_id, email))
+    }
+
+    fn store_app<'a>(
+        &'a self,
+        kind: &'a str,
+        label: &'a str,
+        value: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(store_app_secret(kind, label, value))
+    }
+
+    fn get_app<'a>(&'a self, kind: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(get_app_secret(kind))
+    }
+
+    fn delete_app<'a>(&'a self, kind: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(delete_app_secret(kind))
+    }
+
+    fn with_quiet<'a>(&'a self, fut: BoxFuture<'a, ()>) -> BoxFuture<'a, ()> {
+        Box::pin(with_quiet_keyring(fut))
+    }
 }
 
 #[cfg(test)]

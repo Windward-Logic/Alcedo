@@ -4,6 +4,7 @@
 use alcedo_app::mock::AUTH_REQUIRED_MODE;
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_core::{SyncEvent, UiCommand};
+use alcedo_oauth::secrets::{self, MemoryStore, SecretStore};
 use alcedo_store::{StoreError, StoreHandle};
 use alcedo_sync::{SyncExtensions, SyncRuntime};
 use chrono::Utc;
@@ -129,6 +130,29 @@ pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, Star
         commands: cmd_tx,
         has_accounts,
     })
+}
+
+/// The secret store a run must use, or `None` to keep the system's default
+/// (the Secret Service keyring on Linux, as in the GNOME app). Every demo run
+/// keeps its secrets in memory, so no demo can reach the user's keyring.
+pub fn secret_store_for(choice: &EngineChoice) -> Option<Box<dyn SecretStore>> {
+    match choice {
+        EngineChoice::Real => None,
+        EngineChoice::Mock(_) => Some(Box::new(MemoryStore::new())),
+    }
+}
+
+/// Install the run's secret store. Call it before [`start`]: the engine reads
+/// secrets as soon as it runs.
+///
+/// # Panics
+/// If a store is already in use. That cannot happen at start-up, and a demo
+/// run must stop rather than fall back to the system keyring.
+pub fn install_secret_store(choice: &EngineChoice) {
+    let Some(store) = secret_store_for(choice) else {
+        return;
+    };
+    secrets::install(store).expect("a demo run keeps its secrets in memory, never in the keyring");
 }
 
 /// Called before any window, from the main thread. A store that cannot list
@@ -268,6 +292,42 @@ mod tests {
                 .needs_sign_in
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn every_demo_run_keeps_its_secrets_in_memory() {
+        let demos = [
+            MockKind::Standard,
+            MockKind::Large,
+            MockKind::Hostile { tracker: None },
+            MockKind::SyncError,
+            MockKind::SendError,
+            MockKind::DraftError,
+            MockKind::AuthRequired,
+        ];
+        for kind in demos {
+            let store = secret_store_for(&EngineChoice::Mock(kind.clone()));
+            assert_eq!(store.map(|s| s.name()), Some("memory"), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_real_run_keeps_the_systems_secret_store() {
+        assert!(secret_store_for(&EngineChoice::Real).is_none());
+    }
+
+    /// The only test in this binary that touches the run's store. It proves a
+    /// demo start-up puts the memory store in use, so the keyring store
+    /// (the default) can never be built in that run.
+    #[test]
+    fn a_demo_start_up_puts_the_memory_store_in_use() {
+        assert_eq!(
+            secrets::store_in_use(),
+            None,
+            "a store was picked before start-up"
+        );
+        install_secret_store(&EngineChoice::from_env(Some("1"), None));
+        assert_eq!(secrets::store_in_use(), Some("memory"));
     }
 
     #[test]
