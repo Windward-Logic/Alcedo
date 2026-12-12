@@ -5,9 +5,9 @@ use alcedo_i18n::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use alcedo_app::account_drafts::{account_identity, oauth_account_draft};
 use alcedo_core::{
-    Account, AccountDraft, AuthMethod, OAuthProvider, display_name_from_email, login_name_from,
-    mail_provider_labels, smtp_security_labels,
+    Account, AccountDraft, AuthMethod, OAuthProvider, mail_provider_labels, smtp_security_labels,
 };
 use alcedo_oauth::{ProviderOAuthConfig, load_oauth_config, oauth_flow};
 use relm4::Sender;
@@ -605,45 +605,7 @@ fn build_oauth_draft(provider: u32, email: &str) -> Result<AccountDraft, &'stati
         PROVIDER_MICROSOFT => OAuthProvider::Microsoft,
         _ => unreachable!(),
     };
-
-    if let Some(mut preset) = Account::preset_for_email(email) {
-        match &preset.auth {
-            AuthMethod::OAuth2 { provider: expected } if *expected == oauth_provider => {
-                preset.oauth_tokens = None;
-                return Ok(preset);
-            }
-            AuthMethod::OAuth2 {
-                provider: OAuthProvider::Google,
-            } => return Err("This address uses Google OAuth"),
-            AuthMethod::OAuth2 {
-                provider: OAuthProvider::Microsoft,
-            } => return Err("This address uses Microsoft OAuth"),
-            AuthMethod::Password => {
-                return Err("Use an app password for this address, not OAuth");
-            }
-        }
-    }
-
-    let profile = oauth_provider.profile();
-    let display_name = display_name_from_email(email);
-    Ok(AccountDraft {
-        email: email.to_string(),
-        username: email.to_string(),
-        display_name,
-        imap_host: profile.imap_host().to_string(),
-        imap_port: 993,
-        smtp_host: profile.smtp_host().to_string(),
-        smtp_port: profile.smtp_port(),
-        smtp_starttls: profile.smtp_starttls(),
-        auth: AuthMethod::OAuth2 {
-            provider: oauth_provider,
-        },
-        password: None,
-        oauth_tokens: None,
-        split_credentials: false,
-        smtp_username: String::new(),
-        smtp_password: None,
-    })
+    oauth_account_draft(oauth_provider, email)
 }
 
 fn provider_from_preset(preset: &AccountDraft) -> u32 {
@@ -683,16 +645,11 @@ fn clear_autofilled_preset(widgets: &DialogWidgets, state: &RefCell<DialogState>
 }
 
 fn identity_from_widgets(widgets: &DialogWidgets, email: &str) -> (String, String) {
-    let name = widgets.name_row.text().trim().to_string();
-    let display_name = if name.is_empty() {
-        Account::preset_for_email(email)
-            .map(|preset| preset.display_name)
-            .unwrap_or_else(|| display_name_from_email(email))
-    } else {
-        name
-    };
-    let username = login_name_from(&widgets.username_row.text(), email);
-    (display_name, username)
+    account_identity(
+        &widgets.name_row.text(),
+        &widgets.username_row.text(),
+        email,
+    )
 }
 
 fn apply_identity_from_widgets(widgets: &DialogWidgets, draft: &mut AccountDraft) {
@@ -842,42 +799,22 @@ mod tests {
     }
 
     #[test]
-    fn google_email_uses_gmail_hosts() {
-        let draft = build_oauth_draft(PROVIDER_GOOGLE, "user@gmail.com").expect("google draft");
-        assert_eq!(draft.imap_host, "imap.gmail.com");
-        assert_eq!(draft.username, "user@gmail.com");
+    fn the_dialogs_provider_rows_name_the_providers() {
+        let draft = build_oauth_draft(PROVIDER_GOOGLE, "user@company.example").expect("google");
         assert!(matches!(
             draft.auth,
             AuthMethod::OAuth2 {
                 provider: OAuthProvider::Google
             }
         ));
-    }
-
-    #[test]
-    fn microsoft_oauth_with_gmail_address_is_rejected() {
-        let err = build_oauth_draft(PROVIDER_MICROSOFT, "user@gmail.com").expect_err("mismatch");
-        assert_eq!(err, "This address uses Google OAuth");
-    }
-
-    #[test]
-    fn google_oauth_with_outlook_address_is_rejected() {
-        let err = build_oauth_draft(PROVIDER_GOOGLE, "user@outlook.com").expect_err("mismatch");
-        assert_eq!(err, "This address uses Microsoft OAuth");
-    }
-
-    #[test]
-    fn yahoo_address_rejects_oauth() {
-        let err = build_oauth_draft(PROVIDER_GOOGLE, "user@yahoo.com").expect_err("yahoo");
-        assert_eq!(err, "Use an app password for this address, not OAuth");
-    }
-
-    #[test]
-    fn custom_domain_follows_selected_provider() {
-        let draft = build_oauth_draft(PROVIDER_GOOGLE, "user@company.example").expect("workspace");
-        assert_eq!(draft.imap_host, "imap.gmail.com");
-        let draft = build_oauth_draft(PROVIDER_MICROSOFT, "user@company.example").expect("m365");
-        assert_eq!(draft.imap_host, "outlook.office365.com");
+        let draft =
+            build_oauth_draft(PROVIDER_MICROSOFT, "user@company.example").expect("microsoft");
+        assert!(matches!(
+            draft.auth,
+            AuthMethod::OAuth2 {
+                provider: OAuthProvider::Microsoft
+            }
+        ));
     }
 
     /// In the demo, Add with Google or Microsoft chosen must not reach the

@@ -120,25 +120,9 @@ impl MailModel {
                         glib::spawn_future_local(async move {
                             match signing_in.finish().await {
                                 Ok(tokens) => {
-                                    let update = AccountSettingsUpdate {
-                                        email: account.email.clone(),
-                                        display_name: account.display_name.clone(),
-                                        sender_name: account.sender_name.clone(),
-                                        avatar_text: account.avatar_text.clone(),
-                                        accent_color: account.accent_color.clone(),
-                                        avatar_image: account.avatar_image.clone(),
-                                        username: account.username.clone(),
-                                        imap_host: account.imap_host.clone(),
-                                        imap_port: account.imap_port,
-                                        smtp_host: account.smtp_host.clone(),
-                                        smtp_port: account.smtp_port,
-                                        smtp_starttls: account.smtp_starttls,
-                                        password: None,
-                                        oauth_tokens: Some(tokens),
-                                        split_credentials: false,
-                                        smtp_username: String::new(),
-                                        smtp_password: None,
-                                    };
+                                    let update = alcedo_app::account_drafts::sign_in_again_update(
+                                        &account, tokens,
+                                    );
                                     let _ = input.send(MailMsg::UpdateAccount {
                                         id: account_id,
                                         update,

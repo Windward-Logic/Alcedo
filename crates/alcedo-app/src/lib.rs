@@ -11,6 +11,7 @@
 /// It is the app's domain, so moved strings keep their translations.
 const I18N_DOMAIN: &str = "alcedo";
 
+pub mod account_drafts;
 pub mod account_validation;
 pub mod actions;
 pub mod activity_log;
