@@ -8,7 +8,7 @@ use alcedo_app::draft_rules::{
     account_left_by_draft, composer_draft_is_in_folder, delete_imap_draft_command,
 };
 use alcedo_app::send_rules::send_from_mismatches_selected_account;
-use alcedo_app::signature_rules::fit_pictures;
+use alcedo_app::signature_rules::{fit_pictures, signed_body};
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
@@ -25,40 +25,11 @@ impl MailModel {
                 }
                 if let Some(account) = self.compose_account() {
                     let account_id = account.id;
-                    let mut draft = ComposeDraft {
+                    let draft = new_message_draft(
                         account_id,
-                        to: Vec::new(),
-                        cc: Vec::new(),
-                        bcc: Vec::new(),
-                        subject: String::new(),
-                        body_text: String::new(),
-                        format: compose_format_for_account(account_id),
-                        request_mdn: request_mdn(),
-                        tracking_pixel_url: effective_tracking_pixel_url(),
-                        attachments: Vec::new(),
-                        inlines: Vec::new(),
-                        collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
-                        in_reply_to: None,
-                        references: None,
-                        thread_id: None,
-                        approve_contact_email: None,
-                        sign: false,
-                        encrypt: false,
-                        autocrypt_header: None,
-                        identity_id: None,
-                        custom_from: None,
-                        imap_draft: None,
-                        reaction_emoji: None,
-                    };
-                    draft.body_text = apply_signature(
-                        &draft.body_text,
-                        draft.format,
+                        Vec::new(),
+                        compose_format_for_account(account_id),
                         self.signatures.get(&account_id),
-                        true,
-                    );
-                    draft.inlines = signature_inlines_for_body(
-                        self.signatures.get(&account_id),
-                        &draft.body_text,
                     );
                     self.cmd.emit(UiCommand::Compose(draft.clone()));
                     self.show_composer();
@@ -105,40 +76,11 @@ impl MailModel {
                 let is_open = self.mail_content_pane == MailContentPane::Composer;
                 if let Some(account) = self.compose_account() {
                     let account_id = account.id;
-                    let mut draft = ComposeDraft {
+                    let draft = new_message_draft(
                         account_id,
-                        to: vec![address.clone()],
-                        cc: Vec::new(),
-                        bcc: Vec::new(),
-                        subject: String::new(),
-                        body_text: String::new(),
-                        format: compose_format_for_account(account_id),
-                        request_mdn: request_mdn(),
-                        tracking_pixel_url: effective_tracking_pixel_url(),
-                        attachments: Vec::new(),
-                        inlines: Vec::new(),
-                        collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
-                        in_reply_to: None,
-                        references: None,
-                        thread_id: None,
-                        approve_contact_email: None,
-                        sign: false,
-                        encrypt: false,
-                        autocrypt_header: None,
-                        identity_id: None,
-                        custom_from: None,
-                        imap_draft: None,
-                        reaction_emoji: None,
-                    };
-                    draft.body_text = apply_signature(
-                        &draft.body_text,
-                        draft.format,
+                        vec![address.clone()],
+                        compose_format_for_account(account_id),
                         self.signatures.get(&account_id),
-                        true,
-                    );
-                    draft.inlines = signature_inlines_for_body(
-                        self.signatures.get(&account_id),
-                        &draft.body_text,
                     );
                     if is_open {
                         // As Compose does over an open composer: From follows
@@ -521,7 +463,7 @@ impl MailModel {
             .flat_map(|(_, sig)| sig.inlines.iter().map(|inline| inline.content_id.clone()))
             .collect();
         let signature = self.signatures.get(&account_id);
-        let mut updated = apply_signature(&body, format, signature, include);
+        let mut updated = signed_body(&body, format, signature, include);
         let dropped;
         {
             let mut inlines = widgets.inlines_mut();
@@ -715,5 +657,42 @@ impl MailModel {
                 draft.inlines.push(inline.clone());
             }
         }
+    }
+}
+
+/// A new message to `to` from `account_id` in `format`, with the account's
+/// signature cleaned and put in.
+pub(super) fn new_message_draft(
+    account_id: AccountId,
+    to: Vec<String>,
+    format: ComposeFormat,
+    signature: Option<&AccountSignature>,
+) -> ComposeDraft {
+    let body_text = signed_body("", format, signature, true);
+    let inlines = signature_inlines_for_body(signature, &body_text);
+    ComposeDraft {
+        account_id,
+        to,
+        cc: Vec::new(),
+        bcc: Vec::new(),
+        subject: String::new(),
+        body_text,
+        format,
+        request_mdn: request_mdn(),
+        tracking_pixel_url: effective_tracking_pixel_url(),
+        attachments: Vec::new(),
+        inlines,
+        collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
+        in_reply_to: None,
+        references: None,
+        thread_id: None,
+        approve_contact_email: None,
+        sign: false,
+        encrypt: false,
+        autocrypt_header: None,
+        identity_id: None,
+        custom_from: None,
+        imap_draft: None,
+        reaction_emoji: None,
     }
 }

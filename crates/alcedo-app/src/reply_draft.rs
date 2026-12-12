@@ -11,10 +11,12 @@ use alcedo_core::{
     AccountSignature, Address, ComposeFormat, ComposeInline, Envelope, reply_subject,
 };
 use alcedo_html::{
-    apply_signature, looks_like_generated_plaintext_html, looks_like_html, sanitize_compose_html,
+    looks_like_generated_plaintext_html, looks_like_html, sanitize_compose_html,
     signature_inlines_for_body,
 };
 use chrono::TimeZone;
+
+use crate::signature_rules::signed_body;
 
 /// Inline block style for new HTML compose lines. 1.5 is the HTML-mail body
 /// default (Gmail’s reading pane, and the usual 1.4–1.6 template range).
@@ -198,7 +200,9 @@ fn finish(
     format: ComposeFormat,
     signature: Option<&AccountSignature>,
 ) -> DraftText {
-    let body_text = apply_signature(body, format, signature, true);
+    // The signature comes from settings: it is cleaned for the format it goes
+    // into, as for a new message.
+    let body_text = signed_body(body, format, signature, true);
     let inlines = signature_inlines_for_body(signature, &body_text);
     DraftText {
         subject,
@@ -460,6 +464,28 @@ mod tests {
         let at_signature = signed.find("Sent from Alcedo").expect("the signature");
         let at_quote = signed.find("> Original").expect("the quote");
         assert!(at_signature < at_quote, "{signed}");
+    }
+
+    /// The signature comes from settings and is cleaned as for a new message:
+    /// here a picture the signature does not own, which the editor's own
+    /// cleaning would keep.
+    #[test]
+    fn a_reply_and_a_forward_clean_the_signature() {
+        let env = envelope("alice@example.com", &["me@example.com"], &[]);
+        let mut hostile = signature(
+            "<p onclick=\"steal()\">Me</p><img src=\"cid:somebody-elses@x\"><script>x()</script>",
+        );
+        hostile.format = ComposeFormat::Html;
+        for text in [
+            reply_text(&env, "<p>Hi</p>", ComposeFormat::Html, Some(&hostile), &Utc),
+            forward_text(&env, "<p>Hi</p>", ComposeFormat::Html, Some(&hostile), &Utc),
+        ] {
+            let lower = text.body_text.to_ascii_lowercase();
+            for bad in ["somebody-elses", "onclick", "<script"] {
+                assert!(!lower.contains(bad), "kept {bad}: {lower}");
+            }
+            assert!(lower.contains("<p>me</p>"), "{lower}");
+        }
     }
 
     #[test]

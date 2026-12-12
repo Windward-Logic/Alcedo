@@ -18,7 +18,7 @@ use crate::compose_attachments::strip_cid_images;
 use crate::compose_rules::from_label;
 use crate::contract::ComposerFocus;
 use crate::reply_draft::{DraftText, forward_text, quote_source, reply_text};
-use crate::signature_rules::{cleaned_for, has_text};
+use crate::signature_rules::has_text;
 
 /// What the user asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,14 +166,9 @@ fn prepare<Tz: TimeZone>(
     } else {
         quoted
     };
-    // The signature is made safe for the format it goes into, as for a new
-    // message; a reply is not a way round that.
-    let signature = state
-        .composing
-        .signing
-        .signature_of(account.id)
-        .map(|signature| cleaned_for(signature, format));
-    let signature = signature.as_ref();
+    // `reply_text` and `forward_text` clean the signature for the format it
+    // goes into, as for a new message.
+    let signature = state.composing.signing.signature_of(account.id);
     let zone = now.timezone();
     let parent = body.message_id_header.as_deref();
     let planned = match reply {
