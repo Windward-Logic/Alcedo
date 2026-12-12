@@ -222,7 +222,7 @@ fn unstarring_a_conversation_row_unstars_every_starred_message() {
         (MessageId(3), true),
     ];
     assert_eq!(
-        star_click_targets(MessageId(1), false, &conversation),
+        conversation_change_targets(MessageId(1), false, &conversation),
         [MessageId(2), MessageId(3)]
     );
 }
@@ -235,7 +235,7 @@ fn starring_a_conversation_row_stars_every_message_not_starred_yet() {
         (MessageId(3), false),
     ];
     assert_eq!(
-        star_click_targets(MessageId(1), true, &conversation),
+        conversation_change_targets(MessageId(1), true, &conversation),
         [MessageId(1), MessageId(3)]
     );
 }
@@ -244,7 +244,7 @@ fn starring_a_conversation_row_stars_every_message_not_starred_yet() {
 fn a_click_that_changes_nothing_still_changes_the_clicked_message() {
     let conversation = [(MessageId(1), true), (MessageId(2), true)];
     assert_eq!(
-        star_click_targets(MessageId(1), true, &conversation),
+        conversation_change_targets(MessageId(1), true, &conversation),
         [MessageId(1)]
     );
 }
@@ -253,8 +253,11 @@ fn a_click_that_changes_nothing_still_changes_the_clicked_message() {
 fn a_reply_or_a_single_message_changes_only_itself() {
     let conversation = [(MessageId(1), true), (MessageId(2), true)];
     assert_eq!(
-        star_click_targets(MessageId(2), false, &conversation),
+        conversation_change_targets(MessageId(2), false, &conversation),
         [MessageId(2)]
     );
-    assert_eq!(star_click_targets(MessageId(7), false, &[]), [MessageId(7)]);
+    assert_eq!(
+        conversation_change_targets(MessageId(7), false, &[]),
+        [MessageId(7)]
+    );
 }

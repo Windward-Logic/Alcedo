@@ -3,7 +3,9 @@
 // opens grouped without touching any real settings. The demo data holds one
 // conversation of three ("Team lunch on Friday?"): it must be one row with an
 // expander, open to three rows and close again, and deleting the collapsed row
-// takes its first message only, which Undo brings back. Run with
+// takes its first message only, which Undo brings back. The unread dot on the
+// collapsed row speaks for the whole conversation: a reply marked unread shows
+// on it, and one click on it reads every message. Run with
 // ALCEDO_MOCK=1 ... run-e2e.sh conversations.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -66,6 +68,42 @@ try {
   });
   await clickOn(expander(first.index));
   await waitUntil('the replies to fold', async () => (await rowCount()) === messages - 2);
+
+  // The unread dot of a collapsed conversation reads all of it: mark a reply
+  // unread, fold the conversation, and the row shows the dot; one click on it
+  // and no message of the conversation is unread any more.
+  const dotOf = (index) => `.row[aria-rowindex="${index}"] .col-unread .cell-button`;
+  const unreadDots = () =>
+    app.run(`return [...document.querySelectorAll('.row:not(.placeholder)')]
+      .filter((row) => row.querySelector('.subject-line')?.textContent.endsWith(${JSON.stringify(SUBJECT)}))
+      .filter((row) => row.querySelector('.unread-dot')).length`);
+  const scrollTo = (index) =>
+    app.run(`document.querySelector('.row[aria-rowindex="${index}"]').scrollIntoView({ block: 'center' })`);
+  const clickExpander = async (index) => {
+    await scrollTo(index);
+    await clickOn(expander(index));
+  };
+  const clickDot = async (index) => {
+    await scrollTo(index);
+    await clickOn(dotOf(index));
+  };
+  await clickExpander(first.index);
+  await waitUntil('both replies under the conversation again', async () => {
+    const under = (await lunchRows()).filter((row) => row.index > first.index && row.index <= first.index + 2);
+    return under.length === 2;
+  });
+  await clickDot(first.index + 1);
+  await waitUntil('a reply to show unread', async () => (await unreadDots()) > 0);
+  await clickExpander(first.index);
+  await waitUntil('the replies to fold again', async () => (await rowCount()) === messages - 2);
+  await waitUntil('the unread dot on the folded row', async () => (await unreadDots()) === 1);
+  await clickDot(first.index);
+  await waitUntil('the dot to go', async () => (await unreadDots()) === 0);
+  await clickExpander(first.index);
+  await waitUntil('the replies again', async () => (await rowCount()) === messages);
+  await waitUntil('no reply left unread', async () => (await unreadDots()) === 0);
+  await clickExpander(first.index);
+  await waitUntil('the replies to fold a last time', async () => (await rowCount()) === messages - 2);
 
   // Delete the collapsed row: only its first message goes, and the two
   // replies stay one conversation of two.

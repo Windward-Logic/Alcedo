@@ -3,7 +3,7 @@
 use super::folders::add_unread;
 use super::send::composer_send_in_progress;
 use super::window_actions::can_drop_messages_on_folder_data;
-use alcedo_app::message_list::conversations::star_click_targets;
+use alcedo_app::message_list::conversations::conversation_change_targets;
 use alcedo_core::mail_feedback::{MoveFeedback, move_toast_title};
 use alcedo_i18n::{tr, trf, trs};
 
@@ -13,7 +13,8 @@ impl MailModel {
     pub(super) fn update_list_actions(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
         match msg {
             MailMsg::ToggleFlag(id, flagged) => {
-                let targets = star_click_targets(id, flagged, &self.row_conversation_stars(id));
+                let targets =
+                    conversation_change_targets(id, flagged, &self.row_conversation_stars(id));
                 for target in &targets {
                     self.set_flag_here(*target, flagged);
                 }
@@ -640,6 +641,13 @@ impl MailModel {
         if ids.is_empty() {
             return;
         }
+        // A selected conversation row stands for all of its messages (the
+        // unread dot and Mark as Read follow the star's rule).
+        let ids = if seen.is_some() {
+            self.with_whole_conversations(ids)
+        } else {
+            ids
+        };
 
         let mut changed_ids = Vec::new();
         for id in &ids {
@@ -734,6 +742,26 @@ impl MailModel {
     /// conversation" skips the flat-list patch and leaves unread styling stuck.
     /// The conversation the row of `id` stands for, with each message's star,
     /// oldest first; empty in the flat list or for a message alone.
+    /// `ids` with every message of each conversation whose first row is among
+    /// them, each message once, in order.
+    fn with_whole_conversations(&self, ids: Vec<MessageId>) -> Vec<MessageId> {
+        let heads = self.conversation_heads();
+        let mut listed = HashSet::new();
+        let mut whole = Vec::with_capacity(ids.len());
+        for id in ids {
+            let members: &[MessageId] = match heads.get(&id) {
+                Some(conversation) => &conversation.member_ids,
+                None => std::slice::from_ref(&id),
+            };
+            for member in members {
+                if listed.insert(*member) {
+                    whole.push(*member);
+                }
+            }
+        }
+        whole
+    }
+
     fn row_conversation_stars(&self, id: MessageId) -> Vec<(MessageId, bool)> {
         if !self.list_uses_conversations() {
             return Vec::new();

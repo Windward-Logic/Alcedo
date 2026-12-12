@@ -1,13 +1,15 @@
 //! What selecting rows, marking them read or starred, and the action table's
 //! view of the selection do to the screen.
 
+use std::collections::HashSet;
+
 use alcedo_core::{Envelope, MessageId, MessageListMode, SpecialUse, UiCommand, folder_is_mutable};
 use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome, folder_menus};
 use crate::actions::{ActionContext, Overrides, ViewFolder};
 use crate::contract::{PatchKind, SelectMode, Target, ViewKey};
-use crate::message_list::conversations::star_click_targets;
+use crate::message_list::conversations::{ThreadSummary, conversation_change_targets};
 
 /// One read or star change.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +24,28 @@ impl FlagChange {
             Self::Seen(seen) => envelope.seen != seen,
             Self::Flagged(flagged) => envelope.flagged != flagged,
         }
+    }
+
+    /// The value this change sets.
+    fn value(self) -> bool {
+        match self {
+            Self::Seen(value) | Self::Flagged(value) => value,
+        }
+    }
+
+    /// What `envelope` has now of the field this change sets.
+    fn current(self, envelope: &Envelope) -> bool {
+        match self {
+            Self::Seen(_) => envelope.seen,
+            Self::Flagged(_) => envelope.flagged,
+        }
+    }
+
+    /// Whether the menus and keys, acting on a selected row that is a
+    /// conversation's first, change the whole conversation, as a click on the
+    /// row's own button does.
+    fn follows_conversations(self) -> bool {
+        matches!(self, Self::Seen(_))
     }
 
     fn apply(self, envelope: &mut Envelope) {
@@ -71,10 +95,12 @@ pub(super) fn select(
 }
 
 /// Mark rows read or starred, here at once and then in the engine. A single row
-/// is always sent (GNOME's `ToggleFlag`), except that unstarring a
-/// conversation's first row unstars its starred messages
-/// ([`star_click_targets`]); a selection sends only the messages that differ
-/// (GNOME's `apply_flags_to_selection`).
+/// is always sent (GNOME's `ToggleFlag`), except that a conversation's first
+/// row stands for its whole conversation: the messages that do not have the new
+/// value yet change ([`conversation_change_targets`]). A selection sends only
+/// the messages that differ, and a selected conversation row counts for its
+/// whole conversation too when marking read or unread (GNOME's
+/// `apply_flags_to_selection`).
 pub(super) fn change_flags<Tz: TimeZone>(
     state: &mut AppState,
     target: Target,
@@ -98,12 +124,7 @@ pub(super) fn change_flags<Tz: TimeZone>(
             ids
         }
         Target::Selection => {
-            let ids: Vec<MessageId> = state
-                .selected_rows()
-                .into_iter()
-                .filter(|envelope| change.changes(envelope))
-                .map(|envelope| envelope.id)
-                .collect();
+            let ids = selection_targets(state, change);
             if ids.is_empty() {
                 return Ok(());
             }
@@ -133,11 +154,17 @@ pub(super) fn change_flags<Tz: TimeZone>(
     Ok(())
 }
 
+/// The conversation a row stands for: the row is the first message of a
+/// conversation of two or more.
+fn conversation_of<'a>(state: &'a AppState, envelope: &Envelope) -> Option<&'a ThreadSummary> {
+    state
+        .list
+        .thread(envelope.thread_id)
+        .filter(|thread| thread.root == envelope.id)
+}
+
 /// The messages a change on one row's own button changes.
 fn row_targets(state: &AppState, id: MessageId, change: FlagChange) -> Vec<MessageId> {
-    let FlagChange::Flagged(star) = change else {
-        return vec![id];
-    };
     let conversation: Vec<(MessageId, bool)> = state
         .list
         .find(id)
@@ -147,11 +174,39 @@ fn row_targets(state: &AppState, id: MessageId, change: FlagChange) -> Vec<Messa
                 .members
                 .iter()
                 .filter_map(|member| state.list.find(*member))
-                .map(|envelope| (envelope.id, envelope.flagged))
+                .map(|envelope| (envelope.id, change.current(envelope)))
                 .collect()
         })
         .unwrap_or_default();
-    star_click_targets(id, star, &conversation)
+    conversation_change_targets(id, change.value(), &conversation)
+}
+
+/// The messages a change on the selection changes, each once, in list order:
+/// those that do not have the new value yet. A selected conversation row
+/// stands for its whole conversation when the change follows conversations.
+fn selection_targets(state: &AppState, change: FlagChange) -> Vec<MessageId> {
+    let mut listed = HashSet::new();
+    let mut ids = Vec::new();
+    for envelope in state.selected_rows() {
+        let members = change
+            .follows_conversations()
+            .then(|| conversation_of(state, envelope))
+            .flatten();
+        let reached: Vec<&Envelope> = match members {
+            Some(thread) => thread
+                .members
+                .iter()
+                .filter_map(|member| state.list.find(*member))
+                .collect(),
+            None => vec![envelope],
+        };
+        for message in reached {
+            if change.changes(message) && listed.insert(message.id) {
+                ids.push(message.id);
+            }
+        }
+    }
+    ids
 }
 
 /// What the selection says about the actions: how many rows, and what they
@@ -170,8 +225,16 @@ pub(super) fn selection_facts(state: &AppState) -> ActionContext {
         .filter_map(|id| state.list.find(*id))
     {
         facts.selected += 1;
-        facts.any_unseen |= !envelope.seen;
-        facts.any_seen |= envelope.seen;
+        // A conversation's first row stands for all of it.
+        let (any_unseen, any_seen) = match conversation_of(state, envelope) {
+            Some(thread) => (
+                thread.unread_count > 0,
+                (thread.unread_count as usize) < thread.members.len(),
+            ),
+            None => (!envelope.seen, envelope.seen),
+        };
+        facts.any_unseen |= any_unseen;
+        facts.any_seen |= any_seen;
         facts.any_unstarred |= !envelope.flagged;
         facts.any_starred |= envelope.flagged;
         let role = state

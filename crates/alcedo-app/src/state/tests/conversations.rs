@@ -443,3 +443,113 @@ fn deleting_a_single_message_takes_just_its_row() {
     assert_eq!(session.ids(), expected);
     assert_eq!(row_of(&session, first).thread_count, 3);
 }
+
+/// The conversation of three, collapsed, with its first message read and both
+/// replies unread. The row shows unread for the whole conversation.
+fn collapsed_with_unread_replies() -> (Session, [MessageId; 3]) {
+    let (mut session, members @ [first, second, third]) = grouped();
+    session.apply(click(first));
+    expand(&mut session, first);
+    for id in [second, third] {
+        session.apply(Intent::SetSeen {
+            target: Target::Message { id },
+            seen: false,
+        });
+    }
+    expand(&mut session, first);
+    assert!(session.state.list.find(first).unwrap().seen);
+    assert!(!row_of(&session, first).seen, "the row shows unread");
+    (session, members)
+}
+
+/// Phase 2 review finding 7, owner's decision: the unread dot on a collapsed
+/// conversation speaks for the whole conversation, as the star does. Before,
+/// it marked the first message, which was read already, and nothing changed.
+#[test]
+fn the_unread_dot_on_a_collapsed_conversation_reads_every_unread_message() {
+    let (mut session, [first, second, third]) = collapsed_with_unread_replies();
+
+    let out = session.apply(Intent::SetSeen {
+        target: Target::Message { id: first },
+        seen: true,
+    });
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![second, third],
+            seen: Some(true),
+            flagged: None,
+        }]
+    ));
+    for id in [first, second, third] {
+        assert!(session.state.list.find(id).unwrap().seen);
+    }
+    assert!(row_of(&session, first).seen);
+}
+
+/// The same rule in the other direction, as for the star.
+#[test]
+fn the_unread_dot_on_a_read_conversation_marks_every_message_unread() {
+    let (mut session, [first, second, third]) = grouped();
+    for id in [first, second, third] {
+        session.state.list.edit(id, |envelope| envelope.seen = true);
+    }
+    session.state.list.touch();
+
+    let out = session.apply(Intent::SetSeen {
+        target: Target::Message { id: first },
+        seen: false,
+    });
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![first, second, third],
+            seen: Some(false),
+            flagged: None,
+        }]
+    ));
+}
+
+#[test]
+fn the_unread_dot_on_a_reply_changes_that_reply_only() {
+    let (mut session, [first, second, _]) = collapsed_with_unread_replies();
+    expand(&mut session, first);
+
+    let out = session.apply(Intent::SetSeen {
+        target: Target::Message { id: second },
+        seen: true,
+    });
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlag {
+            id: second,
+            seen: Some(true),
+            flagged: None,
+        }]
+    ));
+}
+
+/// "Mark as Read" in the menus and the selection bar, with the collapsed
+/// conversation row selected: it must be on, and it reads every unread
+/// message of it. Before, the selected row (the read first message) said
+/// there was nothing unread.
+#[test]
+fn mark_as_read_on_a_collapsed_conversation_reads_the_whole_conversation() {
+    let (mut session, [first, second, third]) = collapsed_with_unread_replies();
+    session.apply(click(first));
+
+    let out = run(&mut session.state, "win.mail-mark-read");
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![second, third],
+            seen: Some(true),
+            flagged: None,
+        }]
+    ));
+    assert!(!super::super::selecting::action_context(&session.state).any_unseen);
+}

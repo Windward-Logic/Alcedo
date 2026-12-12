@@ -99,16 +99,17 @@ pub fn group_rows(
     }
 }
 
-/// The messages a click on a row's star changes to `star`.
+/// The messages a change on one row's own button (the star or the unread dot)
+/// sets to `value`.
 ///
-/// The first row of a conversation stands for all of it, as in Gmail: starring
-/// it stars every message of the conversation that is not starred yet, and
-/// unstarring it unstars every starred one. Any other row changes its own
-/// message. `conversation` is the clicked row's conversation with each
-/// message's starred state, oldest first, when the row is its first.
-pub fn star_click_targets(
+/// The first row of a conversation stands for all of it, as in Gmail: setting
+/// it changes every message of the conversation that does not have `value`
+/// yet. Any other row changes its own message. `conversation` is the clicked
+/// row's conversation with each message's current value of that field (starred
+/// or read), oldest first, when the row is its first.
+pub fn conversation_change_targets(
     clicked: MessageId,
-    star: bool,
+    value: bool,
     conversation: &[(MessageId, bool)],
 ) -> Vec<MessageId> {
     if conversation
@@ -119,7 +120,7 @@ pub fn star_click_targets(
     }
     let to_change: Vec<MessageId> = conversation
         .iter()
-        .filter(|(_, is_starred)| *is_starred != star)
+        .filter(|(_, current)| *current != value)
         .map(|(id, _)| *id)
         .collect();
     if to_change.is_empty() {

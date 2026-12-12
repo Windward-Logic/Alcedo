@@ -231,6 +231,24 @@ impl MailModel {
         MessageLookup::build(&self.envelopes, &self.source_envelopes, &self.conversations)
     }
 
+    /// Each conversation of two or more messages, by its first message: the
+    /// one its row shows. Empty when the list is not grouped.
+    pub(super) fn conversation_heads(&self) -> HashMap<MessageId, &Conversation> {
+        if !self.list_uses_conversations() {
+            return HashMap::new();
+        }
+        self.conversations
+            .iter()
+            .filter(|conversation| conversation.members.len() > 1)
+            .filter_map(|conversation| {
+                conversation
+                    .member_ids
+                    .first()
+                    .map(|first| (*first, conversation))
+            })
+            .collect()
+    }
+
     pub(super) fn sync_selection_chrome(&self) {
         let ids = selected_ids(&self.list_view);
         let count = ids.len() as u32;
@@ -243,8 +261,21 @@ impl MailModel {
         let selected: Vec<&Envelope> = rows.iter().flatten().copied().collect();
         let in_special =
             |env: &Envelope, special: &SpecialUse| self.folder_is_special(env.folder_id, special);
-        let any_unseen = selected.iter().any(|env| !env.seen);
-        let any_seen = selected.iter().any(|env| env.seen);
+        // A conversation's first row stands for all of it.
+        let heads = self.conversation_heads();
+        let (mut any_unseen, mut any_seen) = (false, false);
+        for env in &selected {
+            match heads.get(&env.id) {
+                Some(conversation) => {
+                    any_unseen |= conversation.unread_count > 0;
+                    any_seen |= (conversation.unread_count as usize) < conversation.members.len();
+                }
+                None => {
+                    any_unseen |= !env.seen;
+                    any_seen |= env.seen;
+                }
+            }
+        }
         let any_unstarred = selected.iter().any(|env| !env.flagged);
         let any_starred = selected.iter().any(|env| env.flagged);
         let any_not_junk = selected

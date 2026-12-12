@@ -156,6 +156,8 @@ mod reader;
 use self::extension_views::ViewLeave;
 #[cfg(test)]
 mod delete_tests;
+#[cfg(test)]
+mod flag_tests;
 mod reply;
 mod rules;
 mod search;
