@@ -29,11 +29,15 @@ impl MailModel {
                     &self.auth_required,
                     &self.signatures,
                 );
-                // The demo has no engine to say who the user can write as, so
-                // it tells the window what the engine would at start-up. This
-                // waits for the preferences, which the events refresh.
+                // The demo has no engine to say who the user can write as (or,
+                // in the auth-required demo, which accounts must sign in
+                // again), so it tells the window what the engine would at
+                // start-up. This waits for the preferences, which the events
+                // refresh.
                 if self.mock {
-                    for event in alcedo_app::mock::mock_compose_events(&self.accounts) {
+                    for event in
+                        alcedo_app::mock::mock_startup_events(&self.accounts, self.mock_variant)
+                    {
                         sender.input(MailMsg::Sync(event));
                     }
                 }

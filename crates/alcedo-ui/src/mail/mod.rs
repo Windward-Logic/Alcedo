@@ -557,6 +557,8 @@ impl MailOutput {
 
 pub struct MailInit {
     pub mock: bool,
+    /// Which demo start to show when `mock` is set.
+    pub mock_variant: alcedo_app::mock::MockVariant,
     pub cmd: Sender<UiCommand>,
     pub runtime: Handle,
     pub toasts: adw::ToastOverlay,
@@ -689,6 +691,7 @@ enum FolderMenuTarget {
 
 pub struct MailModel {
     mock: bool,
+    mock_variant: alcedo_app::mock::MockVariant,
     cmd: Sender<UiCommand>,
     runtime: tokio::runtime::Handle,
     accounts: Vec<Account>,
@@ -1478,6 +1481,7 @@ impl Component for MailModel {
 
         let mut model = MailModel {
             mock: init.mock,
+            mock_variant: init.mock_variant,
             cmd: init.cmd,
             runtime: init.runtime.clone(),
             accounts,

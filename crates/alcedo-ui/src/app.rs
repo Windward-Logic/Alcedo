@@ -65,6 +65,8 @@ pub enum ContentPane {
 /// Application initialization passed from the binary.
 pub struct AppInit {
     pub mock: bool,
+    /// Which demo start to show when `mock` is set (`ALCEDO_MOCK`'s value).
+    pub mock_variant: alcedo_app::mock::MockVariant,
     pub cmd: Sender<UiCommand>,
     pub events: Receiver<SyncEvent>,
     pub runtime: tokio::runtime::Handle,
@@ -400,6 +402,7 @@ impl Component for AppModel {
         let mail = MailModel::builder()
             .launch(MailInit {
                 mock: init.mock,
+                mock_variant: init.mock_variant,
                 cmd: init.cmd.clone(),
                 runtime: init.runtime.clone(),
                 toasts: widgets.toasts.clone(),

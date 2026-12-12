@@ -7,8 +7,9 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, SpecialUse};
 use chrono::{DateTime, Duration, Utc};
 
+use super::accounts::MockAccountState;
 use super::compose::MockCompose;
-use crate::mock::{MockData, mock_accounts, mock_folders, mock_thread_id};
+use crate::mock::{MockData, mock_accounts, mock_folders, mock_sign_in_refusals, mock_thread_id};
 use crate::mock_rich::{
     MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
 };
@@ -37,6 +38,8 @@ pub struct MockFixture {
     pub refuse_sync: bool,
     /// Identities, signatures, snippets and the failures of writing mail.
     pub compose: MockCompose,
+    /// Sign-in state, envelope policies and catch-all domains of the accounts.
+    pub account_state: MockAccountState,
 }
 
 impl MockFixture {
@@ -81,9 +84,22 @@ impl MockFixture {
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
             compose,
+            account_state: MockAccountState::default(),
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
+        fixture
+    }
+
+    /// [`Self::standard`] whose server refuses the stored sign-in of the
+    /// Microsoft and the password account (`ALCEDO_MOCK=auth-required`; see
+    /// [`mock_sign_in_refusals`]). Their folders and mail are still there, as
+    /// for an account that worked before.
+    pub fn auth_required(base: DateTime<Utc>) -> Self {
+        let mut fixture = Self::standard(base);
+        fixture.account_state.needs_sign_in = mock_sign_in_refusals(&fixture.accounts)
+            .into_iter()
+            .collect();
         fixture
     }
 
@@ -150,6 +166,7 @@ impl MockFixture {
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
             compose,
+            account_state: MockAccountState::default(),
         };
         fixture.recount_folders();
         fixture
@@ -187,6 +204,7 @@ impl MockFixture {
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
             compose,
+            account_state: MockAccountState::default(),
         };
         fixture.recount_folders();
         fixture

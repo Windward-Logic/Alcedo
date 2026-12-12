@@ -218,7 +218,7 @@ impl EngineState {
             },
             SyncEvent::CatchAllDomainsUpdated {
                 account,
-                domains: Vec::new(),
+                domains: self.catch_all_domains_of(account),
             },
         ]
     }
@@ -657,7 +657,7 @@ impl EngineState {
         }
     }
 
-    fn account(&self, id: AccountId) -> Option<&Account> {
+    pub(super) fn account(&self, id: AccountId) -> Option<&Account> {
         self.fixture
             .accounts
             .iter()

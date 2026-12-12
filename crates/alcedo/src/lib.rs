@@ -52,6 +52,9 @@ pub fn run(extensions: Extensions) {
     }
 
     let mock = std::env::var_os("ALCEDO_MOCK").is_some();
+    let mock_variant = std::env::var("ALCEDO_MOCK")
+        .map(|value| alcedo_ui::mock::MockVariant::from_mock_value(&value))
+        .unwrap_or_default();
     let mailto_from_args = mailto_from_command_line();
 
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -95,6 +98,7 @@ pub fn run(extensions: Extensions) {
 
     app.run::<App>(AppInit {
         mock,
+        mock_variant,
         cmd: ui_cmd_tx,
         events: ui_event_rx,
         runtime: handle,

@@ -499,6 +499,7 @@ fn a_sync_in_conversation_mode_sends_the_messages_then_the_grouped_list() {
     assert_eq!(lists, ["appended", "grouped"]);
 }
 
+mod accounts;
 mod compose;
 mod delete;
 mod folders;

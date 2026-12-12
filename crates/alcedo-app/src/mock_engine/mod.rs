@@ -19,6 +19,7 @@
 //! to send, so they are tested without a runtime. `MockEngine::start` only
 //! moves commands and events between the channels and that state.
 
+mod accounts;
 mod compose;
 mod delete;
 mod fixture;
@@ -36,6 +37,7 @@ use alcedo_core::{
 use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
 
+pub use accounts::{MockAccountState, REFUSED_LOGIN_PASSWORD};
 use compose::ComposeState;
 pub use compose::{FAILING_RECIPIENT_DOMAIN, MockCompose};
 pub use fixture::MockFixture;
@@ -121,6 +123,7 @@ impl EngineState {
             events.extend(self.compose_startup(account));
         }
         events.extend(self.all_unread_counts());
+        events.extend(self.startup_sign_in_refusals());
         events.extend(self.queued_sends_recovered());
         events.push(self.contacts_changed());
         events.push(self.snippets_changed());
@@ -147,7 +150,26 @@ impl EngineState {
     }
 
     pub(crate) fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
+        if let Some(account) = self.parked_account(&command) {
+            return accounts::parked_answer(account);
+        }
         match command {
+            UiCommand::AddAccount(draft) => self.add_account(draft),
+            UiCommand::UpdateAccount { id, update } => self.update_account(id, update),
+            UiCommand::RemoveAccount(id) => self.remove_account(id),
+            UiCommand::SetSmtpEnvelopePolicy {
+                account,
+                same_domain_identity,
+            } => self.set_smtp_envelope_policy(account, same_domain_identity),
+            UiCommand::RefreshSmtpEnvelopePolicy { account } => {
+                self.refresh_smtp_envelope_policy(account)
+            }
+            UiCommand::SetCatchAllDomains { account, domains } => {
+                self.set_catch_all_domains(account, &domains)
+            }
+            UiCommand::UpsertSignature(signature) => self.upsert_signature(signature),
+            UiCommand::UpsertIdentity(identity) => self.upsert_identity(identity),
+            UiCommand::DeleteIdentity { id } => self.delete_identity(id),
             UiCommand::SelectFolder { folder, mode, .. } => {
                 self.list_mode = mode;
                 let list = self.sorted(|envelope| envelope.folder_id == folder);

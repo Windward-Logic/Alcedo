@@ -1,7 +1,8 @@
-//! Where a run keeps the files it writes besides its settings: local compose
-//! drafts, and in mock mode the queued sends. Mock runs keep all of them inside
-//! the config folder, so a demo, a test or a screenshot run can never read, or
-//! on recovery delete, the drafts of a real profile.
+//! Where a run keeps the files it writes besides its settings (local compose
+//! drafts, and in mock mode the queued sends), and where it reads the OAuth
+//! client settings. Mock runs keep all of them inside the config folder, so a
+//! demo, a test or a screenshot run can never read, or on recovery delete, the
+//! drafts of a real profile, nor read its OAuth settings.
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,9 @@ const DRAFTS_FOLDER: &str = "compose-drafts";
 
 /// File the mock engine keeps its queued sends in.
 const MOCK_QUEUED_SENDS_FILE: &str = "mock-queued-sends.json";
+
+/// The OAuth client settings file, the same name the GNOME app reads.
+const OAUTH_CONFIG_FILE: &str = "oauth.toml";
 
 /// The folder local drafts go to. A mock run uses a folder under `config_dir`
 /// and, with no config folder, none at all: it never falls back to the user's
@@ -41,6 +45,29 @@ pub fn drafts_folder(
 /// keeps it.
 pub fn mock_queued_sends_file(config_dir: Option<&Path>) -> Option<PathBuf> {
     config_dir.map(|dir| dir.join(MOCK_QUEUED_SENDS_FILE))
+}
+
+/// The OAuth client settings this run may read (Google's client secret). A mock
+/// run reads only the file in its own config folder, and with no config folder
+/// none at all: it never falls back to the user's `~/.config/alcedo/oauth.toml`.
+/// A real run reads `user_file`, the file the GNOME app reads
+/// (`alcedo_oauth::oauth_config_path()`).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the desktop reads no OAuth settings until browser sign-in (task 4.4) loads them from here"
+    )
+)]
+pub fn oauth_config_file(
+    mock: bool,
+    config_dir: Option<&Path>,
+    user_file: Option<&Path>,
+) -> Option<PathBuf> {
+    if mock {
+        return config_dir.map(|dir| dir.join(OAUTH_CONFIG_FILE));
+    }
+    user_file.map(Path::to_path_buf)
 }
 
 /// The draft store of this run.
@@ -124,6 +151,34 @@ mod tests {
             Some(config.join("mock-queued-sends.json"))
         );
         assert_eq!(mock_queued_sends_file(None), None);
+    }
+
+    #[test]
+    fn a_mock_run_reads_oauth_settings_only_from_its_config_folder() {
+        let config = Path::new("/tmp/throwaway/config");
+        let user_file = Path::new("/home/me/.config/alcedo/oauth.toml");
+        let file = oauth_config_file(true, Some(config), Some(user_file)).unwrap();
+        assert_eq!(file, config.join("oauth.toml"));
+        assert!(file.starts_with(config));
+    }
+
+    #[test]
+    fn a_mock_run_without_a_config_folder_reads_no_oauth_settings_rather_than_the_real_ones() {
+        let user_file = Path::new("/home/me/.config/alcedo/oauth.toml");
+        assert_eq!(oauth_config_file(true, None, Some(user_file)), None);
+    }
+
+    #[test]
+    fn a_real_run_reads_the_oauth_settings_the_gnome_app_reads() {
+        let user_file = Path::new("/home/me/.config/alcedo/oauth.toml");
+        assert_eq!(
+            oauth_config_file(
+                false,
+                Some(Path::new("/home/me/.config/alcedo-desktop")),
+                Some(user_file)
+            ),
+            Some(user_file.to_path_buf())
+        );
     }
 
     #[test]

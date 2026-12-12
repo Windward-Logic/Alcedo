@@ -36,6 +36,7 @@ impl Harness {
         let mail = MailModel::builder()
             .launch(MailInit {
                 mock: true,
+                mock_variant: Default::default(),
                 cmd,
                 runtime: runtime.handle().clone(),
                 toasts: adw::ToastOverlay::new(),

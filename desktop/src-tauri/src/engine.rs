@@ -1,6 +1,7 @@
 //! Which mail engine runs, and starting it: the real `SyncRuntime` on the
 //! user's mail store, or the `MockEngine` on fixture data (`ALCEDO_MOCK`).
 
+use alcedo_app::mock::AUTH_REQUIRED_MODE;
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_core::{SyncEvent, UiCommand};
 use alcedo_store::{StoreError, StoreHandle};
@@ -36,11 +37,14 @@ pub enum MockKind {
     SendError,
     /// Demo data whose server refuses every draft save.
     DraftError,
+    /// Demo data whose server refuses the stored sign-in of two accounts
+    /// (the Microsoft one and the password one), for the sign-in banner.
+    AuthRequired,
 }
 
 impl EngineChoice {
-    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`, `send-error` or
-    /// `draft-error`) and, for `hostile`,
+    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`, `send-error`,
+    /// `draft-error` or `auth-required`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -54,6 +58,7 @@ impl EngineChoice {
             "sync-error" => MockKind::SyncError,
             "send-error" => MockKind::SendError,
             "draft-error" => MockKind::DraftError,
+            AUTH_REQUIRED_MODE => MockKind::AuthRequired,
             "1" | "" | "standard" => MockKind::Standard,
             other => {
                 tracing::warn!(
@@ -157,6 +162,7 @@ fn fixture(kind: &MockKind) -> MockFixture {
             fixture.compose.refuse_draft_saves = true;
             fixture
         }
+        MockKind::AuthRequired => MockFixture::auth_required(now),
         MockKind::Large => MockFixture::large(LARGE_FIXTURE_MESSAGES, now),
         MockKind::Hostile { tracker: None } => MockFixture::hostile(now),
         MockKind::Hostile {
@@ -222,6 +228,10 @@ mod tests {
             EngineChoice::Mock(MockKind::DraftError)
         );
         assert_eq!(
+            EngineChoice::from_env(Some("auth-required"), None),
+            EngineChoice::Mock(MockKind::AuthRequired)
+        );
+        assert_eq!(
             EngineChoice::from_env(Some("hostile"), Some("http://127.0.0.1:18080")),
             EngineChoice::Mock(MockKind::Hostile {
                 tracker: Some("http://127.0.0.1:18080".into())
@@ -235,6 +245,29 @@ mod tests {
         assert!(!fixture(&MockKind::SendError).compose.refuse_draft_saves);
         assert!(fixture(&MockKind::DraftError).compose.refuse_draft_saves);
         assert!(!fixture(&MockKind::Standard).compose.refuse_sends);
+    }
+
+    #[test]
+    fn the_auth_required_kind_starts_with_two_accounts_that_must_sign_in_again() {
+        let auth_required = fixture(&MockKind::AuthRequired);
+        let refused: Vec<&str> = auth_required
+            .accounts
+            .iter()
+            .filter(|account| {
+                auth_required
+                    .account_state
+                    .needs_sign_in
+                    .contains_key(&account.id)
+            })
+            .map(|account| account.email.as_str())
+            .collect();
+        assert_eq!(refused, ["bob@outlook.com", "carol@yahoo.com"]);
+        assert!(
+            fixture(&MockKind::Standard)
+                .account_state
+                .needs_sign_in
+                .is_empty()
+        );
     }
 
     #[test]

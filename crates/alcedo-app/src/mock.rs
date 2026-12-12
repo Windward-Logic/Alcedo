@@ -242,6 +242,99 @@ pub fn mock_compose_events(accounts: &[Account]) -> Vec<SyncEvent> {
     events
 }
 
+/// The `ALCEDO_MOCK` value that starts the demo with accounts whose server
+/// refuses the stored sign-in (both apps read it).
+pub const AUTH_REQUIRED_MODE: &str = "auth-required";
+
+/// Which demo start the GNOME app shows. The desktop has more kinds of mock
+/// (large, hostile, …) and reads the same values in its own engine choice.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MockVariant {
+    /// The standard demo: every account signed in.
+    #[default]
+    Standard,
+    /// [`AUTH_REQUIRED_MODE`]: see [`mock_sign_in_refusals`].
+    AuthRequired,
+}
+
+impl MockVariant {
+    /// From the value of `ALCEDO_MOCK`. Values this enum does not know give
+    /// the standard demo.
+    pub fn from_mock_value(value: &str) -> Self {
+        if value == AUTH_REQUIRED_MODE {
+            Self::AuthRequired
+        } else {
+            Self::Standard
+        }
+    }
+}
+
+/// The demo accounts whose server refuses the stored sign-in in
+/// [`AUTH_REQUIRED_MODE`], with the error text the real engine reports for
+/// each: the Microsoft account's refresh token was revoked
+/// (`alcedo-oauth/src/microsoft.rs:122`, `lib.rs:85,132`), the password
+/// account's password was changed on the server (`alcedo-imap/src/client.rs:155-158`).
+/// One of each, so both ways back in (browser sign-in and a new password) can
+/// be tried; the Google account stays signed in.
+pub fn mock_sign_in_refusals(accounts: &[Account]) -> Vec<(AccountId, String)> {
+    accounts
+        .iter()
+        .filter_map(|account| {
+            let message = match &account.auth {
+                AuthMethod::OAuth2 {
+                    provider: OAuthProvider::Microsoft,
+                } => "auth: microsoft token refresh failed: invalid_grant",
+                AuthMethod::Password => REFUSED_LOGIN_MESSAGE,
+                AuthMethod::OAuth2 { .. } => return None,
+            };
+            Some((account.id, message.to_string()))
+        })
+        .collect()
+}
+
+/// What the real engine says when the IMAP server refuses a password login:
+/// `Error::Imap("login failed: …")` (`alcedo-imap/src/client.rs:155-158`).
+pub const REFUSED_LOGIN_MESSAGE: &str =
+    "imap: login failed: NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)";
+
+/// What an account worker sends when its sign-in is refused: `AuthRequired`
+/// once, then the status line (`alcedo-sync/src/worker/session.rs:93-106`).
+pub fn sign_in_refused_events(account: AccountId, message: &str) -> Vec<SyncEvent> {
+    vec![
+        SyncEvent::AuthRequired {
+            account,
+            message: message.to_string(),
+        },
+        SyncEvent::Status {
+            account,
+            text: SIGN_IN_REQUIRED_STATUS.to_string(),
+        },
+    ]
+}
+
+/// The status line of a worker waiting for sign-in. The engine sends it
+/// untranslated (`alcedo-sync/src/worker/session.rs:105`).
+pub const SIGN_IN_REQUIRED_STATUS: &str = "Sign-in required";
+
+/// The start-up events of the GNOME demo in `variant`: the compose events,
+/// then, in [`MockVariant::AuthRequired`], each refused account's
+/// `AuthRequired` and status.
+pub fn mock_startup_events(accounts: &[Account], variant: MockVariant) -> Vec<SyncEvent> {
+    let mut events = mock_compose_events(accounts);
+    if variant == MockVariant::AuthRequired {
+        for (account, message) in mock_sign_in_refusals(accounts) {
+            events.extend(sign_in_refused_events(account, &message));
+        }
+    }
+    events
+}
+
+/// A stable id in the mock namespace, for things the demo makes while it
+/// runs (an added account).
+pub(crate) fn mock_uuid(name: &str) -> Uuid {
+    Uuid::new_v5(&MOCK_NAMESPACE, name.as_bytes())
+}
+
 /// The demo text snippets, in the order the store lists them.
 pub fn mock_snippets() -> Vec<Snippet> {
     let snippet = |position: i32, name: &str, body: &str| Snippet {
@@ -843,6 +936,71 @@ mod tests {
         let ids: HashSet<_> = mock.envelopes.iter().map(|env| env.id).collect();
         assert_eq!(ids.len(), mock.envelopes.len(), "ids stay unique");
         assert!(mock.envelopes.windows(2).all(|p| p[0].date >= p[1].date));
+    }
+
+    #[test]
+    fn only_the_auth_required_value_picks_the_auth_required_demo() {
+        assert_eq!(
+            MockVariant::from_mock_value("auth-required"),
+            MockVariant::AuthRequired
+        );
+        for other in ["1", "", "large", "Auth-Required"] {
+            assert_eq!(MockVariant::from_mock_value(other), MockVariant::Standard);
+        }
+    }
+
+    #[test]
+    fn the_microsoft_and_the_password_account_must_sign_in_again() {
+        let accounts = mock_accounts();
+
+        let refused: Vec<&str> = mock_sign_in_refusals(&accounts)
+            .into_iter()
+            .map(|(id, _)| {
+                accounts
+                    .iter()
+                    .find(|account| account.id == id)
+                    .map(|account| account.email.as_str())
+                    .unwrap()
+            })
+            .collect();
+
+        assert_eq!(refused, ["bob@outlook.com", "carol@yahoo.com"]);
+    }
+
+    #[test]
+    fn every_refusal_is_one_the_app_treats_as_a_sign_in_failure() {
+        for (_, message) in mock_sign_in_refusals(&mock_accounts()) {
+            let (kind, rest) = message.split_once(": ").unwrap();
+            let error = match kind {
+                "auth" => alcedo_core::Error::Auth(rest.into()),
+                "imap" => alcedo_core::Error::Imap(rest.into()),
+                other => panic!("unexpected kind {other}"),
+            };
+            assert!(alcedo_core::is_auth_failure(&error), "{message}");
+        }
+    }
+
+    #[test]
+    fn the_gnome_auth_required_start_adds_the_refusals_after_the_compose_events() {
+        let accounts = mock_accounts();
+        let standard = mock_startup_events(&accounts, MockVariant::Standard);
+
+        let auth_required = mock_startup_events(&accounts, MockVariant::AuthRequired);
+
+        assert_eq!(standard.len(), mock_compose_events(&accounts).len());
+        let added = &auth_required[standard.len()..];
+        assert!(matches!(
+            added,
+            [
+                SyncEvent::AuthRequired { account: bob, .. },
+                SyncEvent::Status { text: bob_status, .. },
+                SyncEvent::AuthRequired { account: carol, .. },
+                SyncEvent::Status { text: carol_status, .. },
+            ] if *bob == accounts[1].id
+                && *carol == accounts[2].id
+                && bob_status == SIGN_IN_REQUIRED_STATUS
+                && carol_status == SIGN_IN_REQUIRED_STATUS
+        ));
     }
 
     #[test]

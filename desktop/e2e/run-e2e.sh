@@ -33,6 +33,10 @@ export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"
 # compose drafts, the webview's own storage) gets the throwaway one.
 export XDG_DATA_HOME="$WORK/data"
 mkdir -p "$XDG_DATA_HOME"
+# And the user's config folder: OAuth settings (alcedo/oauth.toml) or any other
+# config a run reads are never the owner's own.
+export XDG_CONFIG_HOME="$WORK/xdg-config"
+mkdir -p "$XDG_CONFIG_HOME"
 # attachments.mjs: the folder a debug build's file dialog answers from (it
 # cannot be driven). Read only by debug builds on mock data.
 export ALCEDO_E2E_PICK_DIR="$WORK/pick"
