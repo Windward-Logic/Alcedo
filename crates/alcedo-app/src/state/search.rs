@@ -256,10 +256,11 @@ pub(super) fn submit(
     });
     // An empty answer is a real one, unlike a folder's first.
     state.awaiting_list = Some(ViewKey::Search);
-    // The engine answers this search after any Undo sent before it, so its
-    // results already hold what came back: rows held for Undo would only
-    // add mail the new search does not match.
-    state.restoring.clear();
+    // A mail Undo brought back and the engine has moved back is in the store
+    // again, so this search finds it if it matches; holding it would add it
+    // to results it does not match. One still being moved back stays held:
+    // the store has it in Trash, where the search does not look.
+    state.restoring.release_moved();
     out.commands.push(state.search_command());
     out.patch(PatchKind::ListChanged {
         list: state.list_meta(),

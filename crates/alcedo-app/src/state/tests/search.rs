@@ -702,3 +702,34 @@ fn a_mail_brought_back_by_undo_does_not_follow_into_a_search_it_does_not_match()
 
     assert!(session.ids().is_empty(), "{:?}", session.ids());
 }
+
+#[test]
+fn a_search_typed_before_undo_is_done_keeps_the_mail_coming_back() {
+    let mut session = Session::inbox();
+    search(&mut session, "a");
+    let back = session.row(0);
+    session.apply(click(back));
+    session.apply(Intent::Delete);
+    session.answer();
+    session.apply(Intent::Undo);
+    // Typed before the engine has moved the mail out of Trash: the store
+    // still has it there, so the engine's answer leaves it out.
+    session.apply(search_intent("a", SearchScope::Current, None));
+    session.unsent.clear();
+    let results: Vec<Envelope> = session
+        .state
+        .list
+        .messages()
+        .filter(|envelope| envelope.id != back)
+        .cloned()
+        .collect();
+    session.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: results,
+            kind: EnvelopeListKind::Search,
+        },
+        &base(),
+    );
+
+    assert!(session.ids().contains(&back));
+}

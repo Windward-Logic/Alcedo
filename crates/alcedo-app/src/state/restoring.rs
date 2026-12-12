@@ -28,6 +28,13 @@ impl Restoring {
         self.held.clear();
     }
 
+    /// Stop holding the messages the engine has reported moving back: the
+    /// store has them in their folder again, so anything it lists from now
+    /// on shows them where they belong.
+    pub fn release_moved(&mut self) {
+        self.held.retain(|_, moved| !*moved);
+    }
+
     /// The engine removed `id`. True when that is the expected move back, so
     /// the row must stay.
     pub fn is_move_back(&mut self, id: MessageId) -> bool {
