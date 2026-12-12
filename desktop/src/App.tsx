@@ -250,7 +250,15 @@ function Overlays({
           }
         />
       )}
-      {preferences && <PreferencesDialog key={preferences.id} preferences={preferences} submit={submit} />}
+      {preferences && (
+        <PreferencesDialog
+          key={preferences.id}
+          preferences={preferences}
+          submit={submit}
+          fontPx={screen.settings.editor_font_size}
+          spellCheck={screen.settings.spell_check_inline}
+        />
+      )}
       {addAccount && <AddAccountDialog key={addAccount.id} dialog={addAccount} submit={submit} />}
       {picker && (
         <FolderPickerDialog

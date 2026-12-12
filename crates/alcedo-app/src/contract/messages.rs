@@ -1,6 +1,6 @@
 //! What crosses the IPC channel: user actions in, snapshots and patches out.
 
-use alcedo_core::{AccountId, FolderId, GroupId, MessageId, SnippetId};
+use alcedo_core::{AccountId, FolderId, GroupId, IdentityId, MessageId, SnippetId};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
@@ -10,7 +10,9 @@ use super::dto::{
     MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, SignInDto,
     SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
-use super::preferences::{AccountPasswords, AccountSettingsChange, LeaveAnswer, PreferencesDto};
+use super::preferences::{
+    AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesDto,
+};
 use super::settings::SettingsDto;
 
 /// A user action from the web front end. Grows per phase.
@@ -490,6 +492,63 @@ pub enum Intent {
     /// The Photo row: choose a picture in the system's file dialog.
     PickAvatar {
         page: u32,
+    },
+    /// The From addresses group's switch or catch-all row changed on the
+    /// page `page`; Save sends them.
+    EditFromAddresses {
+        page: u32,
+        change: FromAddressChange,
+    },
+    /// "Add Address" (no `identity`), or a click on one of the account's
+    /// From addresses: the "From address" dialog.
+    OpenIdentityDialog {
+        page: u32,
+        #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+        identity: Option<IdentityId>,
+    },
+    /// Add (or Save) in the "From address" dialog `dialog`.
+    SaveIdentity {
+        page: u32,
+        dialog: u32,
+        name: String,
+        email: String,
+    },
+    /// Cancel, Escape or the close button of the "From address" dialog.
+    CloseIdentityDialog {
+        page: u32,
+    },
+    /// The delete button of a From address: it goes at once, as in GNOME.
+    DeleteIdentity {
+        page: u32,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        identity: IdentityId,
+    },
+    /// The Signature row: the signature dialog.
+    OpenSignatureDialog {
+        page: u32,
+    },
+    /// What the signature dialog's editor holds now.
+    TypeSignature {
+        dialog: u32,
+        html: String,
+    },
+    /// The signature dialog's HTML source was left with `html` in it.
+    LeaveSignatureSource {
+        dialog: u32,
+        html: String,
+    },
+    /// "Insert image" in the signature dialog: the system's file dialog.
+    InsertSignatureImage {
+        dialog: u32,
+    },
+    /// Save in the signature dialog, with what its editor holds then.
+    SaveSignature {
+        dialog: u32,
+        html: String,
+    },
+    /// Cancel, Escape or the close button of the signature dialog.
+    CloseSignatureDialog {
+        dialog: u32,
     },
 }
 

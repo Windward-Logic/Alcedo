@@ -12,7 +12,7 @@ use alcedo_core::{
 };
 use alcedo_i18n::{ntr, tr, trf};
 
-use super::{AppState, Effect, IntentError, Outcome, composing, notices};
+use super::{AppState, Effect, IntentError, Outcome, composing, notices, signature_dialog};
 use crate::attachment_reader::{FailedRead, FileRead, ReadFailure};
 use crate::compose_attachments::{
     format_part_size, inline_image_client_warning, looks_like_inline_image,
@@ -100,6 +100,10 @@ impl AppState {
         images_only: bool,
     ) -> Outcome {
         let mut out = Outcome::default();
+        if signature_dialog::owns(self, composer) {
+            signature_dialog::pictures_picked(self, composer, paths, &mut out);
+            return out;
+        }
         if composing::known(self, composer).is_err() {
             return out;
         }
@@ -113,6 +117,10 @@ impl AppState {
     /// the files were asked for takes nothing.
     pub fn files_read(&mut self, composer: u32, inline: bool, files: Vec<FileRead>) -> Outcome {
         let mut out = Outcome::default();
+        if signature_dialog::owns(self, composer) {
+            signature_dialog::pictures_read(self, composer, files, &mut out);
+            return out;
+        }
         let Ok(message) = composing::known(self, composer) else {
             return out;
         };
@@ -309,7 +317,7 @@ fn warn_if_over_size(state: &mut AppState, id: u32, out: &mut Outcome) {
     }
 }
 
-fn inline_dto(picture: &ComposeInline) -> InlineImageDto {
+pub(super) fn inline_dto(picture: &ComposeInline) -> InlineImageDto {
     InlineImageDto {
         content_id: picture.content_id.clone(),
         name: picture.filename.clone(),
@@ -327,7 +335,7 @@ fn cid_inline(picture: &ComposeInline) -> CidInline {
     }
 }
 
-fn unread_text(failed: &FailedRead) -> String {
+pub(super) fn unread_text(failed: &FailedRead) -> String {
     match (failed.why, failed.name.is_empty()) {
         (ReadFailure::TooLarge, false) => trf!(
             "{filename} is too large to attach (the limit is {limit})",

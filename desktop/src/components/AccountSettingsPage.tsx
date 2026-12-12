@@ -9,6 +9,8 @@ import { AccountChip } from './AccountChip';
 import { ColorButton } from './ColorButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
+import { IdentityDialog } from './IdentityDialog';
+import { SignatureDialog } from './SignatureDialog';
 import { ChoiceRow, EntryRow, PasswordRow, SpinRow, SwitchRow, portOf } from './rows';
 
 interface Props {
@@ -17,6 +19,9 @@ interface Props {
   question: ConfirmDto | null;
   /** Sends in order (the window's queue). */
   send(intent: Intent): void;
+  /** The editor's text size and spell checking, for the signature. */
+  fontPx: number;
+  spellCheck: boolean;
 }
 
 /** What is typed. The passwords stay here until Save; Rust only hears
@@ -32,6 +37,7 @@ interface Typed {
   imapPort: string;
   smtpHost: string;
   smtpPort: string;
+  catchAll: string;
   password: string;
   smtpPassword: string;
 }
@@ -48,6 +54,7 @@ function rowsOf(page: AccountSettingsDto) {
     imapPort: String(page.imap_port),
     smtpHost: page.smtp_host,
     smtpPort: String(page.smtp_port),
+    catchAll: page.catch_all,
   };
 }
 
@@ -75,9 +82,9 @@ function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
   };
 }
 
-/** GNOME's account page: the hero, Identity, Incoming and Outgoing mail,
- * Authentication and Save. Give it the page's id as `key`. */
-export function AccountSettingsPage({ page, question, send }: Props) {
+/** GNOME's account page: the hero, Identity (with the signature), From
+ * addresses, Incoming and Outgoing mail, Authentication and Save. Give it the page's id as `key`. */
+export function AccountSettingsPage({ page, question, send, fontPx, spellCheck }: Props) {
   const [typed, setTyped] = useTyped(page);
   const { id, labels } = page;
   const edit = (change: AccountSettingsChange) => send({ type: 'EditAccountSettings', page: id, change });
@@ -155,8 +162,19 @@ export function AccountSettingsPage({ page, question, send }: Props) {
               <span className="row-detail">{page.sign_in_method}</span>
             </span>
           </div>
+          <SignatureRow page={page} send={send} />
         </div>
       </section>
+
+      <FromAddresses
+        page={page}
+        catchAll={typed.catchAll}
+        onCatchAll={(value) => {
+          type('catchAll', value);
+          send({ type: 'EditFromAddresses', page: id, change: { field: 'catch_all_domains', value } });
+        }}
+        send={send}
+      />
 
       <section className="prefs-group">
         <h3 className="prefs-group-title">{labels.incoming}</h3>
@@ -258,7 +276,104 @@ export function AccountSettingsPage({ page, question, send }: Props) {
       </section>
 
       {question && <ConfirmDialog key={question.id} confirm={question} onAnswer={answer} />}
+      {page.identity_dialog && (
+        <IdentityDialog key={page.identity_dialog.id} page={id} dialog={page.identity_dialog} send={send} />
+      )}
+      {page.signature_dialog && (
+        <SignatureDialog
+          key={page.signature_dialog.id}
+          dialog={page.signature_dialog}
+          fontPx={fontPx}
+          spellCheck={spellCheck}
+          send={send}
+        />
+      )}
     </div>
+  );
+}
+
+/** "Signature": its first line; the row and its pencil open the dialog. */
+function SignatureRow({ page, send }: { page: AccountSettingsDto; send(intent: Intent): void }) {
+  const { labels } = page;
+  const open = () => send({ type: 'OpenSignatureDialog', page: page.id });
+  return (
+    <div className="plain-row signature-row">
+      <button type="button" className="row-activate" onClick={open}>
+        <span className="row-text">
+          <span className="row-title">{labels.signature}</span>
+          <span className="row-detail">{page.signature}</span>
+        </span>
+      </button>
+      <button type="button" className="row-button" aria-label={labels.edit} title={labels.edit} onClick={open}>
+        <Icon name="edit" />
+      </button>
+    </div>
+  );
+}
+
+/** GNOME's From addresses group: the sender switch, the catch-all domains,
+ * the account's extra addresses (a click edits one, the button deletes it at
+ * once) and "Add Address". */
+function FromAddresses({
+  page,
+  catchAll,
+  onCatchAll,
+  send,
+}: {
+  page: AccountSettingsDto;
+  catchAll: string;
+  onCatchAll(value: string): void;
+  send(intent: Intent): void;
+}) {
+  const { id, labels } = page;
+  return (
+    <section className="prefs-group">
+      <h3 className="prefs-group-title">{labels.from_addresses}</h3>
+      <p className="prefs-group-detail">{labels.from_addresses_detail}</p>
+      <div className="boxed-list">
+        <SwitchRow
+          title={labels.same_domain_sender}
+          detail={labels.same_domain_sender_detail}
+          on={page.same_domain_sender}
+          onToggle={(on) => send({ type: 'EditFromAddresses', page: id, change: { field: 'same_domain_sender', on } })}
+        />
+        <div title={labels.catch_all_tooltip}>
+          <EntryRow title={labels.catch_all} value={catchAll} onChange={onCatchAll} />
+        </div>
+        {page.from_addresses.map((address) => (
+          <div key={address.identity} className="plain-row from-address">
+            <button
+              type="button"
+              className="row-activate"
+              aria-label={address.label}
+              onClick={() => send({ type: 'OpenIdentityDialog', page: id, identity: address.identity })}
+            >
+              <span className="row-text">
+                <span className="row-title">{address.email}</span>
+                {address.name && <span className="row-detail">{address.name}</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="row-button"
+              aria-label={labels.delete}
+              title={labels.delete}
+              onClick={() => send({ type: 'DeleteIdentity', page: id, identity: address.identity })}
+            >
+              <Icon name="removeRow" />
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="button-row add-address"
+          onClick={() => send({ type: 'OpenIdentityDialog', page: id, identity: null })}
+        >
+          <Icon name="add" />
+          {labels.add_address}
+        </button>
+      </div>
+    </section>
   );
 }
 

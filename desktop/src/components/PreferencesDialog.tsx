@@ -11,12 +11,15 @@ interface Props {
   preferences: PreferencesDto;
   /** Sends one intent to Rust; the window keeps them in order itself. */
   submit(intent: Intent): Promise<void>;
+  /** The editor's text size and spell checking, for the signature editor. */
+  fontPx: number;
+  spellCheck: boolean;
 }
 
 /** GNOME's Preferences dialog with its Accounts page, and the account page
  * pushed over it. With one page there is no tab bar, as libadwaita shows
  * none for a single page. Give it the window's id as `key`. */
-export function PreferencesDialog({ preferences, submit }: Props) {
+export function PreferencesDialog({ preferences, submit, fontPx, spellCheck }: Props) {
   const send = useInOrder(submit);
   const box = useRef<HTMLDivElement>(null);
   const { id, labels, page } = preferences;
@@ -70,7 +73,14 @@ export function PreferencesDialog({ preferences, submit }: Props) {
         </header>
         <div className="prefs-body">
           {page ? (
-            <AccountSettingsPage key={page.id} page={page} question={preferences.question} send={send} />
+            <AccountSettingsPage
+              key={page.id}
+              page={page}
+              question={preferences.question}
+              send={send}
+              fontPx={fontPx}
+              spellCheck={spellCheck}
+            />
           ) : (
             <AccountsTab preferences={preferences} send={send} />
           )}

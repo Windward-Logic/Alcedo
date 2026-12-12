@@ -95,7 +95,7 @@ interface ToolProps {
   onPress?(): void;
 }
 
-function Tool({ glyph, label, title = label, disabled = false, pressed, onPress }: ToolProps) {
+export function Tool({ glyph, label, title = label, disabled = false, pressed, onPress }: ToolProps) {
   return (
     <button
       type="button"
@@ -211,6 +211,72 @@ function SnippetList({ snippets, offersSearch, onChoose }: { snippets: SnippetDt
 
 const Separator = () => <span className="composer-tool-separator" role="separator" />;
 
+/**
+ * GNOME's HTML formatting tools (`append_html_format_handles`): text styles,
+ * blocks and spacing, then links, pictures, tables, rules, code and clearing.
+ * The composer and the signature dialog show the same group.
+ */
+export function HtmlFormatTools({ isLocked, onAction }: { isLocked: boolean; onAction(action: ToolAction): void }) {
+  const act = (action: ToolAction) => () => onAction(action);
+  const exec = (command: string, value?: string) => act({ kind: 'exec', command, value });
+  return (
+    <>
+      <Tool glyph="bold" label={t('Bold (Ctrl+B)')} disabled={isLocked} onPress={exec('bold')} />
+      <Tool glyph="italic" label={t('Italic (Ctrl+I)')} disabled={isLocked} onPress={exec('italic')} />
+      <Tool glyph="underline" label={t('Underline (Ctrl+U)')} disabled={isLocked} onPress={exec('underline')} />
+      <Tool glyph="strikethrough" label={t('Strikethrough')} disabled={isLocked} onPress={exec('strikethrough')} />
+      <Separator />
+      <Tool glyph="listBullet" label={t('Bulleted list (Ctrl+Shift+8)')} disabled={isLocked} onPress={exec('insertUnorderedList')} />
+      <Tool glyph="listNumber" label={t('Numbered list (Ctrl+Shift+7)')} disabled={isLocked} onPress={exec('insertOrderedList')} />
+      <Tool glyph="quote" label={t('Quote (Ctrl+Shift+9)')} disabled={isLocked} onPress={exec('formatBlock', 'blockquote')} />
+      <ToolMenu label={t('Heading')} button={<ToolGlyph name="heading" />} disabled={isLocked}>
+        {(close) =>
+          HEADINGS.map(({ tag, label }) => (
+            <MenuItem
+              key={tag}
+              label={label()}
+              onChoose={() => {
+                close();
+                onAction({ kind: 'exec', command: 'formatBlock', value: tag });
+              }}
+            />
+          ))
+        }
+      </ToolMenu>
+      <ToolMenu
+        label={t('Line spacing')}
+        button={
+          <>
+            1.5
+            <Icon name="chevronDown" />
+          </>
+        }
+        disabled={isLocked}
+      >
+        {(close) =>
+          SPACINGS.map(({ multiplier, label }) => (
+            <MenuItem
+              key={multiplier}
+              label={label()}
+              onChoose={() => {
+                close();
+                onAction({ kind: 'lineSpacing', multiplier });
+              }}
+            />
+          ))
+        }
+      </ToolMenu>
+      <Separator />
+      <Tool glyph="link" label={t('Insert link (Ctrl+K)')} disabled={isLocked} onPress={act({ kind: 'link' })} />
+      <Tool glyph="image" label={t('Insert image')} disabled={isLocked} onPress={act({ kind: 'image' })} />
+      <Tool glyph="table" label={t('Insert table')} disabled={isLocked} onPress={act({ kind: 'table' })} />
+      <Tool glyph="rule" label={t('Horizontal rule')} disabled={isLocked} onPress={exec('insertHorizontalRule')} />
+      <Tool glyph="code" label={t('Inline code')} disabled={isLocked} onPress={act({ kind: 'wrapTag', tag: 'code' })} />
+      <Tool glyph="clear" label={t('Clear formatting')} disabled={isLocked} onPress={exec('removeFormat')} />
+    </>
+  );
+}
+
 export function ComposeToolbar({
   format,
   isSource,
@@ -227,83 +293,25 @@ export function ComposeToolbar({
 }: Props) {
   const isHtml = format === 'html';
   const isMarkdown = format === 'markdown';
-  const isStyled = isHtml || isMarkdown;
   // GNOME greys the formatting out while the source or the preview is shown.
   const isLocked = isSource || isPreview;
   const act = (action: ToolAction) => () => onAction(action);
-  const exec = (command: string, value?: string) => act({ kind: 'exec', command, value });
   const markdown = (edit: ComposeEdit) => act({ kind: 'markdown', edit });
-  const mark = (html: () => void, md: (() => void) | undefined) => (isLocked ? undefined : isHtml ? html : md);
+  const unlessLocked = (press: () => void) => (isLocked ? undefined : press);
 
   return (
     <div className="composer-tools" role="toolbar" aria-label={t('Formatting toolbar')}>
-      {isStyled && (
+      {isHtml && <HtmlFormatTools isLocked={isLocked} onAction={onAction} />}
+      {isMarkdown && (
         <>
-          <Tool glyph="bold" label={t('Bold (Ctrl+B)')} onPress={mark(exec('bold'), markdown({ kind: 'bold' }))} />
-          <Tool glyph="italic" label={t('Italic (Ctrl+I)')} onPress={mark(exec('italic'), markdown({ kind: 'italic' }))} />
+          <Tool glyph="bold" label={t('Bold (Ctrl+B)')} onPress={unlessLocked(markdown({ kind: 'bold' }))} />
+          <Tool glyph="italic" label={t('Italic (Ctrl+I)')} onPress={unlessLocked(markdown({ kind: 'italic' }))} />
           {/* Markdown has no underline; GNOME shows the button there and it does nothing. */}
-          <Tool glyph="underline" label={t('Underline (Ctrl+U)')} onPress={mark(exec('underline'), undefined)} />
-          <Tool glyph="strikethrough" label={t('Strikethrough')} onPress={mark(exec('strikethrough'), markdown({ kind: 'strikethrough' }))} />
+          <Tool glyph="underline" label={t('Underline (Ctrl+U)')} />
+          <Tool glyph="strikethrough" label={t('Strikethrough')} onPress={unlessLocked(markdown({ kind: 'strikethrough' }))} />
           <Separator />
-        </>
-      )}
-      {isHtml && (
-        <>
-          <Tool glyph="listBullet" label={t('Bulleted list (Ctrl+Shift+8)')} disabled={isLocked} onPress={exec('insertUnorderedList')} />
-          <Tool glyph="listNumber" label={t('Numbered list (Ctrl+Shift+7)')} disabled={isLocked} onPress={exec('insertOrderedList')} />
-          <Tool glyph="quote" label={t('Quote (Ctrl+Shift+9)')} disabled={isLocked} onPress={exec('formatBlock', 'blockquote')} />
-          <ToolMenu label={t('Heading')} button={<ToolGlyph name="heading" />} disabled={isLocked}>
-            {(close) =>
-              HEADINGS.map(({ tag, label }) => (
-                <MenuItem
-                  key={tag}
-                  label={label()}
-                  onChoose={() => {
-                    close();
-                    onAction({ kind: 'exec', command: 'formatBlock', value: tag });
-                  }}
-                />
-              ))
-            }
-          </ToolMenu>
-          <ToolMenu
-            label={t('Line spacing')}
-            button={
-              <>
-                1.5
-                <Icon name="chevronDown" />
-              </>
-            }
-            disabled={isLocked}
-          >
-            {(close) =>
-              SPACINGS.map(({ multiplier, label }) => (
-                <MenuItem
-                  key={multiplier}
-                  label={label()}
-                  onChoose={() => {
-                    close();
-                    onAction({ kind: 'lineSpacing', multiplier });
-                  }}
-                />
-              ))
-            }
-          </ToolMenu>
-          <Separator />
-        </>
-      )}
-      {isStyled && (
-        <>
           <Tool glyph="link" label={t('Insert link (Ctrl+K)')} disabled={isLocked} onPress={act({ kind: 'link' })} />
           <Tool glyph="image" label={t('Insert image')} disabled={isLocked} onPress={act({ kind: 'image' })} />
-        </>
-      )}
-      {isHtml && (
-        <>
-          <Tool glyph="table" label={t('Insert table')} disabled={isLocked} onPress={act({ kind: 'table' })} />
-          <Tool glyph="rule" label={t('Horizontal rule')} disabled={isLocked} onPress={exec('insertHorizontalRule')} />
-          <Tool glyph="code" label={t('Inline code')} disabled={isLocked} onPress={act({ kind: 'wrapTag', tag: 'code' })} />
-          <Tool glyph="clear" label={t('Clear formatting')} disabled={isLocked} onPress={exec('removeFormat')} />
         </>
       )}
       <Tool glyph="attach" label={t('Attach files')} onPress={act({ kind: 'attach' })} />

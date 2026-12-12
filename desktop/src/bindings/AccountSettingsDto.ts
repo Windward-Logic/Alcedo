@@ -2,6 +2,9 @@
 import type { AccountChipDto } from "./AccountChipDto";
 import type { AccountFormField } from "./AccountFormField";
 import type { AccountSettingsLabels } from "./AccountSettingsLabels";
+import type { FromAddressDto } from "./FromAddressDto";
+import type { IdentityDialogDto } from "./IdentityDialogDto";
+import type { SignatureDialogDto } from "./SignatureDialogDto";
 import type { SmtpSecurityChoice } from "./SmtpSecurityChoice";
 
 /**
@@ -51,4 +54,28 @@ signing_in: boolean, can_save: boolean,
 /**
  * The row the last Save refusal marked.
  */
-error_field: AccountFormField | null, };
+error_field: AccountFormField | null, 
+/**
+ * The Signature row's words: the signature's first line, or "None".
+ */
+signature: string, 
+/**
+ * "Send from the saved address itself".
+ */
+same_domain_sender: boolean, 
+/**
+ * The catch-all domains as typed (comma separated).
+ */
+catch_all: string, 
+/**
+ * The account's extra From addresses, in the engine's order.
+ */
+from_addresses: Array<FromAddressDto>, 
+/**
+ * The "From address" dialog, while it is open over the page.
+ */
+identity_dialog: IdentityDialogDto | null, 
+/**
+ * The signature dialog, while it is open over the page.
+ */
+signature_dialog: SignatureDialogDto | null, };

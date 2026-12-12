@@ -2365,7 +2365,9 @@ button.activity-row-head:hover {
 }
 
 /* The add-account dialog: libadwaita's dialog with boxed lists of rows. */
-.dialog.add-account-dialog {
+.dialog.add-account-dialog,
+.dialog.identity-dialog,
+.dialog.signature-dialog {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -2378,7 +2380,8 @@ button.activity-row-head:hover {
   overflow: hidden;
 }
 
-.add-account-header {
+.add-account-header,
+.dialog-header {
   position: relative;
   display: flex;
   align-items: center;
@@ -2387,7 +2390,8 @@ button.activity-row-head:hover {
 }
 
 /* The title stays centred when the spinner comes, as in a header bar. */
-.add-account-header h2 {
+.add-account-header h2,
+.dialog-header h2 {
   position: absolute;
   left: 0;
   right: 0;
@@ -2397,23 +2401,27 @@ button.activity-row-head:hover {
   pointer-events: none;
 }
 
-.add-account-header .pill:first-child {
+.add-account-header .pill:first-child,
+.dialog-header .pill:first-child {
   margin-right: auto;
 }
 
-.add-account-header .pill {
+.add-account-header .pill,
+.dialog-header .pill {
   padding: 6px 16px;
   border-radius: 9px;
   background: rgba(127, 127, 127, 0.18);
   font-weight: 700;
 }
 
-.add-account-header .pill.suggested {
+.add-account-header .pill.suggested,
+.dialog-header .pill.suggested {
   background: var(--accent);
   color: var(--accent-fg);
 }
 
-.add-account-header .pill:disabled {
+.add-account-header .pill:disabled,
+.dialog-header .pill:disabled {
   opacity: 0.5;
 }
 
@@ -2847,6 +2855,75 @@ button.activity-row-head:hover {
 
 .button-row:disabled {
   opacity: 0.5;
+}
+
+/* "Add Address": GNOME's button row at the foot of a list. */
+.button-row.add-address {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 0 0 12px 12px;
+}
+
+.button-row.add-address:hover {
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.from-address,
+.signature-row {
+  padding: 0 12px 0 0;
+}
+
+/* GNOME's "From address" dialog: two entry rows on the dialog's own
+   background, 12px apart. */
+.identity-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+/* GNOME's signature dialog: 560 by 720 at most, the editor above the
+   plain-text preview. */
+.dialog.signature-dialog {
+  width: 560px;
+  height: 720px;
+}
+
+.signature-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 18px 18px;
+}
+
+.signature-page .composer-tools {
+  padding: 8px 0;
+}
+
+.signature-body {
+  display: flex;
+  flex: 1;
+  min-height: 160px;
+  background: var(--view-bg);
+}
+
+.signature-preview-title {
+  padding: 18px 0 12px;
+}
+
+.signature-preview {
+  flex: none;
+  max-height: 120px;
+  margin: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  font-family: inherit;
+  white-space: pre-wrap;
+  background: var(--view-bg);
+  color: var(--view-fg);
 }
 
 /* A colour button and its chooser, as GTK's colour dialog button. */

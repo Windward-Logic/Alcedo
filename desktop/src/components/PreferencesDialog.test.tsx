@@ -5,10 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AccountSettingsDto } from '../bindings/AccountSettingsDto';
 import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
+import type { SignatureDialogDto } from '../bindings/SignatureDialogDto';
+import { IpcContext } from '../ipc/context';
+import { fakeIpc } from '../test/fakeIpc';
 import { PreferencesDialog } from './PreferencesDialog';
 
 const CAROL = '33333333-3333-3333-3333-333333333333';
 const MASK = '********';
+const WORK = '44444444-4444-4444-4444-444444444444';
 
 function page(overrides: Partial<AccountSettingsDto> = {}): AccountSettingsDto {
   return {
@@ -57,6 +61,16 @@ function page(overrides: Partial<AccountSettingsDto> = {}): AccountSettingsDto {
       sign_in_again: 'Sign in again',
       sign_in_again_detail: 'Opens the browser to refresh this account.',
       save: 'Save',
+      signature: 'Signature',
+      edit: 'Edit',
+      from_addresses: 'From addresses',
+      from_addresses_detail: 'Send from a different address on the same server.',
+      same_domain_sender: 'Send from the saved address itself',
+      same_domain_sender_detail: 'Press Save to apply.',
+      catch_all: 'Catch-all domains (comma separated)',
+      catch_all_tooltip: 'Every address on these domains is yours.',
+      add_address: 'Add Address',
+      delete: 'Delete',
     },
     hero_name: 'Carol Yahoo',
     hero_email: 'carol@yahoo.com',
@@ -83,9 +97,46 @@ function page(overrides: Partial<AccountSettingsDto> = {}): AccountSettingsDto {
     signing_in: false,
     can_save: false,
     error_field: null,
+    signature: 'None',
+    same_domain_sender: true,
+    catch_all: '',
+    from_addresses: [
+      { identity: WORK, email: 'carol.work@yahoo.com', name: 'Carol at Work', label: 'From address carol.work@yahoo.com' },
+    ],
+    identity_dialog: null,
+    signature_dialog: null,
     ...overrides,
   };
 }
+
+const identityDialog = (over: Partial<NonNullable<AccountSettingsDto['identity_dialog']>> = {}) => ({
+  id: 1,
+  is_edit: false,
+  name: '',
+  email: '',
+  labels: { title: 'From address', name: 'Name', email: 'Email', cancel: 'Cancel', accept: 'Add', close: 'Close' },
+  ...over,
+});
+
+const signatureDialog = (over: Partial<SignatureDialogDto> = {}): SignatureDialogDto => ({
+  id: 7,
+  editor_url: 'http://alcedo-mail.localhost/compose/7',
+  revision: 0,
+  html: '<p>carol</p>',
+  preview: 'Hi,\n-- \ncarol',
+  inline_request: 0,
+  inline_images: [],
+  toast: null,
+  labels: {
+    title: 'Signature',
+    cancel: 'Cancel',
+    save: 'Save',
+    close: 'Close',
+    plain_text_mail: 'Plain text mail',
+    preview: 'Plain text preview',
+  },
+  ...over,
+});
 
 function prefs(overrides: Partial<PreferencesDto> = {}): PreferencesDto {
   return {
@@ -122,9 +173,13 @@ function renderPrefs(dto: PreferencesDto) {
     sent.push(intent);
     return Promise.resolve();
   });
-  const view = render(<PreferencesDialog key={dto.id} preferences={dto} submit={submit} />);
-  const redraw = (next: PreferencesDto) =>
-    view.rerender(<PreferencesDialog key={next.id} preferences={next} submit={submit} />);
+  const show = (next: PreferencesDto) => (
+    <IpcContext.Provider value={fakeIpc().ipc}>
+      <PreferencesDialog key={next.id} preferences={next} submit={submit} fontPx={14} spellCheck={false} />
+    </IpcContext.Provider>
+  );
+  const view = render(show(dto));
+  const redraw = (next: PreferencesDto) => view.rerender(show(next));
   return { sent, redraw };
 }
 
@@ -312,6 +367,75 @@ describe('AccountSettingsPage', () => {
       page: 4,
       answer: 'save',
       passwords: { password: 'pw', smtp_password: null },
+    });
+  });
+
+  describe('From addresses and the signature', () => {
+    it('opens, adds and deletes From addresses, asking nothing, as GNOME does', async () => {
+      const { sent } = renderPrefs(prefs({ page: page() }));
+      await userEvent.click(screen.getByRole('button', { name: 'From address carol.work@yahoo.com' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add Address' }));
+      await settle();
+      expect(sent).toEqual([
+        { type: 'OpenIdentityDialog', page: 4, identity: WORK },
+        { type: 'DeleteIdentity', page: 4, identity: WORK },
+        { type: 'OpenIdentityDialog', page: 4, identity: null },
+      ]);
+    });
+
+    it('tells Rust the switch and the catch-all domains as typed', async () => {
+      const { sent } = renderPrefs(prefs({ page: page() }));
+      await userEvent.click(screen.getByRole('switch', { name: 'Send from the saved address itself' }));
+      await userEvent.type(screen.getByLabelText('Catch-all domains (comma separated)'), 'a');
+      await settle();
+      expect(sent).toEqual([
+        { type: 'EditFromAddresses', page: 4, change: { field: 'same_domain_sender', on: false } },
+        { type: 'EditFromAddresses', page: 4, change: { field: 'catch_all_domains', value: 'a' } },
+      ]);
+    });
+
+    it('puts the keyboard in Email for a new address, and Enter adds it', async () => {
+      const { sent, redraw } = renderPrefs(prefs({ page: page() }));
+      redraw(prefs({ page: page({ identity_dialog: identityDialog() }) }));
+      const asked = screen.getByRole('dialog', { name: 'From address' });
+      expect(within(asked).getByLabelText('Email')).toHaveFocus();
+      await userEvent.keyboard('carol.home@yahoo.com{Enter}');
+      await settle();
+      expect(sent).toEqual([
+        { type: 'SaveIdentity', page: 4, dialog: 1, name: '', email: 'carol.home@yahoo.com' },
+      ]);
+    });
+
+    it('puts the keyboard in Name for an address the account has, and Escape closes only the dialog', async () => {
+      const editing = identityDialog({ is_edit: true, name: 'Carol at Work', email: 'carol.work@yahoo.com' });
+      const { sent, redraw } = renderPrefs(prefs({ page: page() }));
+      redraw(prefs({ page: page({ identity_dialog: editing }) }));
+      expect(screen.getByLabelText('Name')).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+      await settle();
+      expect(sent).toEqual([{ type: 'CloseIdentityDialog', page: 4 }]);
+    });
+
+    it('shows the signature and opens its dialog from the row or the pencil', async () => {
+      const { sent } = renderPrefs(prefs({ page: page({ signature: 'carol at home' }) }));
+      expect(screen.getByText('carol at home')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /^Signature/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      await settle();
+      expect(sent).toEqual([
+        { type: 'OpenSignatureDialog', page: 4 },
+        { type: 'OpenSignatureDialog', page: 4 },
+      ]);
+    });
+
+    it('shows the plain text preview Rust made, and Cancel sends nothing else', async () => {
+      const { sent } = renderPrefs(prefs({ page: page({ signature_dialog: signatureDialog() }) }));
+      const asked = screen.getByRole('dialog', { name: 'Signature' });
+      expect(within(asked).getByLabelText('Plain text preview').textContent).toBe('Hi,\n-- \ncarol');
+      await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'CloseSignatureDialog', dialog: 7 }]);
     });
   });
 });

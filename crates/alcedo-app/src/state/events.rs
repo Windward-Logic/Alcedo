@@ -1,5 +1,5 @@
 //! How engine events change the screen. The account, folder, list, body,
-//! remote-image, status, draft-save, send, error, sign-in, identity and address-book events are
+//! remote-image, status, draft-save, send, error, sign-in, identity, envelope-policy and address-book events are
 //! claimed; every other event is logged by name and dropped.
 
 use alcedo_core::{
@@ -14,7 +14,7 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing,
-    conversations, drafting, folding, notices, overlays, replying, sending, signing,
+    conversations, drafting, folding, identities, notices, overlays, replying, sending, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -32,8 +32,14 @@ pub(super) fn apply<Tz: TimeZone>(
     match event {
         SyncEvent::IdentitiesUpdated {
             account,
-            identities,
-        } => composing::identities_updated(state, account, identities, &mut out),
+            identities: list,
+        } => {
+            composing::identities_updated(state, account, list, &mut out);
+            identities::identities_updated(state, account);
+        }
+        SyncEvent::SmtpEnvelopePolicy { account, policy } => {
+            identities::policy_updated(state, account, policy);
+        }
         SyncEvent::AccountAdded(account) => {
             let email = account.email.clone();
             account_known(state, account, &mut out);
@@ -223,7 +229,8 @@ pub(super) fn apply<Tz: TimeZone>(
             signing::snippets_updated(state, snippets, &mut out);
         }
         SyncEvent::CatchAllDomainsUpdated { account, domains } => {
-            composing::catch_all_updated(state, account, domains);
+            composing::catch_all_updated(state, account, domains.clone());
+            identities::domains_updated(state, account, domains);
         }
         SyncEvent::RemoteImageSendersChanged { emails } => {
             state.remote_senders = emails

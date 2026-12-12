@@ -25,6 +25,7 @@ mod events;
 mod folder_editing;
 mod folder_menus;
 mod folding;
+mod identities;
 mod intents;
 mod list;
 mod moving;
@@ -41,6 +42,7 @@ mod selecting;
 mod selection;
 mod sending;
 mod sign_in;
+mod signature_dialog;
 mod signing;
 mod view_model;
 
@@ -263,6 +265,12 @@ pub enum IntentError {
     NoPreferencesWindow,
     #[error("that account page is not open")]
     NoAccountPage,
+    #[error("that From address dialog is not open")]
+    NoIdentityDialog,
+    #[error("that account has no such From address")]
+    UnknownIdentity,
+    #[error("that signature dialog is not open")]
+    NoSignatureDialog,
 }
 
 pub struct AppState {

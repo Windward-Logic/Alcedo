@@ -75,7 +75,7 @@ pub(super) fn open_account(
     // The window covers the folder pane, so a page is open only when the
     // person came back here some other way; it stays (it may hold changes).
     if !has_page {
-        account_page::open(state, account);
+        account_page::open(state, account, out);
     }
     refresh(state, out);
     Ok(())
@@ -95,7 +95,7 @@ pub(super) fn show_account(
     if !state.accounts.iter().any(|known| known.id == account) {
         return Err(IntentError::UnknownAccount);
     }
-    account_page::open(state, account);
+    account_page::open(state, account, out);
     refresh(state, out);
     Ok(())
 }

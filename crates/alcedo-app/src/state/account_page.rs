@@ -12,15 +12,21 @@
 //! - The photo: the system's file dialog, then the owner reads and crops the
 //!   file off this task ([`Effect::PrepareAvatar`]); the page shows it at once
 //!   and Save keeps it.
+//! - The From addresses group ([`super::identities`]): its switch and
+//!   catch-all row count as changes; Save sends them before the account
+//!   update, as GNOME does. Its dialogs and the signature dialog
+//!   ([`super::signature_dialog`]) sit over the page and go with it.
 
 use std::path::PathBuf;
 
 use alcedo_core::{Account, AccountId, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
 
+use super::identities::{self, IdentityDialog};
 use super::preferences::{self, Window};
 use super::sign_in::{self, SignInFailure};
-use super::{AppState, Effect, IntentError, Outcome};
+use super::signature_dialog::{self, SignatureDialog};
+use super::{AppState, Effect, IntentError, Outcome, composing};
 use crate::account_settings_form::{
     AccountSettingsForm, SAVED_PASSWORD_MASK, TypedPasswords, settings_field_for_message,
 };
@@ -31,6 +37,7 @@ use crate::contract::{
     AccountChipDto, AccountFormField, AccountPasswords, AccountSettingsChange, AccountSettingsDto,
     AccountSettingsLabels, FormSecret, LeaveAnswer, SettingsSecurityOptionDto, SmtpSecurityChoice,
 };
+use crate::from_addresses::{FromAddressRows, from_addresses_detail};
 
 /// Where the person was going when a changed page asked first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,14 +64,36 @@ pub(super) struct AccountPage {
     sign_in: Option<u32>,
     /// Number of the last photo picked; the read of an earlier one is dropped.
     photo_pick: u32,
+    /// The From addresses group's switch and catch-all row.
+    pub(super) from_rows: FromAddressRows,
+    /// Number of the last "From address" dialog opened on this page.
+    pub(super) last_dialog: u32,
+    pub(super) identity_dialog: Option<IdentityDialog>,
+    /// A From address went to the engine and its answer has not come.
+    pub(super) awaiting_identity: bool,
+    pub(super) signature: Option<SignatureDialog>,
 }
 
-/// Open the page of `account` (known) in the open window.
-pub(super) fn open(state: &mut AppState, account: AccountId) {
+impl AccountPage {
+    /// Rust wrote over rows the page holds as typed: they give way.
+    pub(super) fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    /// Whether Save has something to send (GNOME's `subpage_is_dirty`).
+    fn is_changed(&self, account: &Account) -> bool {
+        self.form.is_changed(account) || self.from_rows.is_changed()
+    }
+}
+
+/// Open the page of `account` (known) in the open window, and ask the
+/// engine for the account's envelope policy, as GNOME does.
+pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) {
     let Some(known) = state.accounts.iter().find(|known| known.id == account) else {
         return;
     };
     let form = AccountSettingsForm::from_account(known);
+    let from_rows = FromAddressRows::new(composing::own_addresses(state, account).1);
     let prefs = &mut state.preferences;
     let Some(window) = prefs.window.as_mut() else {
         return;
@@ -82,7 +111,14 @@ pub(super) fn open(state: &mut AppState, account: AccountId) {
         leave_after_save: None,
         sign_in: None,
         photo_pick: 0,
+        from_rows,
+        last_dialog: 0,
+        identity_dialog: None,
+        awaiting_identity: false,
+        signature: None,
     });
+    out.commands
+        .push(UiCommand::RefreshSmtpEnvelopePolicy { account });
 }
 
 /// Whether the open page holds changes (GNOME's `subpage_is_dirty`).
@@ -94,7 +130,7 @@ pub(super) fn is_changed(state: &AppState) -> bool {
         .accounts
         .iter()
         .find(|known| known.id == page.account)
-        .is_some_and(|account| page.form.is_changed(account))
+        .is_some_and(|account| page.is_changed(account))
 }
 
 /// The page goes (back to the list); the sign-in it started stops.
@@ -279,7 +315,13 @@ pub(super) fn account_updated(state: &mut AppState, account: &Account, out: &mut
 /// save, the wait ends there and the window says why: the main window's
 /// toast is under the Preferences window.
 pub(super) fn engine_refused(state: &mut AppState, account: Option<AccountId>, toast: &str) {
-    let Some(page) = account.and_then(|account| page_of_account(state, account)) else {
+    let Some(account) = account else {
+        return;
+    };
+    if identities::engine_refused(state, account, toast) {
+        return;
+    }
+    let Some(page) = page_of_account(state, account) else {
         return;
     };
     if !page.saving {
@@ -307,7 +349,7 @@ fn send_update(
         return;
     };
     // GNOME's Save is off while the sign-in runs and while nothing changed.
-    if page.sign_in.is_some() || !page.form.is_changed(account) {
+    if page.sign_in.is_some() || !page.is_changed(account) {
         return;
     }
     page.error_field = None;
@@ -326,6 +368,9 @@ fn send_update(
     tracing::info!(account = ?page.account, "account settings: saving");
     page.saving = true;
     page.leave_after_save = leave;
+    // GNOME sends the group's policy and domains first, then the account.
+    out.commands
+        .extend(page.from_rows.commands_for_save(page.account));
     out.commands.push(UiCommand::UpdateAccount {
         id: page.account,
         update,
@@ -336,7 +381,12 @@ fn page(state: &AppState) -> Option<&AccountPage> {
     state.preferences.window.as_ref()?.page.as_ref()
 }
 
-fn page_mut(state: &mut AppState, id: u32) -> Result<&mut AccountPage, IntentError> {
+/// The open page, whichever it is.
+pub(super) fn open_page_mut(state: &mut AppState) -> Option<&mut AccountPage> {
+    state.preferences.window.as_mut()?.page.as_mut()
+}
+
+pub(super) fn page_mut(state: &mut AppState, id: u32) -> Result<&mut AccountPage, IntentError> {
     state
         .preferences
         .window
@@ -346,7 +396,10 @@ fn page_mut(state: &mut AppState, id: u32) -> Result<&mut AccountPage, IntentErr
         .ok_or(IntentError::NoAccountPage)
 }
 
-fn page_of_account(state: &mut AppState, account: AccountId) -> Option<&mut AccountPage> {
+pub(super) fn page_of_account(
+    state: &mut AppState,
+    account: AccountId,
+) -> Option<&mut AccountPage> {
     state
         .preferences
         .window
@@ -438,7 +491,7 @@ impl AppState {
             revision: page.revision,
             resets: page.resets,
             title: account.label().to_string(),
-            labels: labels(form),
+            labels: labels(form, account),
             hero_name: form.hero_name(),
             hero_email: form.email().trim().to_string(),
             hero_chip: AccountChipDto {
@@ -466,8 +519,14 @@ impl AppState {
             password_changed: form.password_changed(),
             smtp_password_changed: form.smtp_password_changed(),
             signing_in: page.sign_in.is_some(),
-            can_save: page.sign_in.is_none() && form.is_changed(account),
+            can_save: page.sign_in.is_none() && page.is_changed(account),
             error_field: page.error_field,
+            signature: signature_dialog::row_summary(self, account.id),
+            same_domain_sender: page.from_rows.same_domain(),
+            catch_all: page.from_rows.catch_all_text().to_string(),
+            from_addresses: self.extra_from_address_dtos(page),
+            identity_dialog: identities::dialog_dto(page),
+            signature_dialog: self.signature_dialog_dto(page),
         })
     }
 }
@@ -487,7 +546,7 @@ fn sign_in_method(account: &Account) -> String {
 
 /// GNOME's words for the page; the user name and password rows' titles
 /// follow "Different SMTP sign-in".
-fn labels(form: &AccountSettingsForm) -> AccountSettingsLabels {
+fn labels(form: &AccountSettingsForm, account: &Account) -> AccountSettingsLabels {
     AccountSettingsLabels {
         identity: tr!("Identity"),
         identity_detail: tr!(
@@ -544,5 +603,19 @@ fn labels(form: &AccountSettingsForm) -> AccountSettingsLabels {
         sign_in_again: tr!("Sign in again"),
         sign_in_again_detail: tr!("Opens the browser to refresh this account."),
         save: tr!("Save"),
+        signature: tr!("Signature"),
+        edit: tr!("Edit"),
+        from_addresses: tr!("From addresses"),
+        from_addresses_detail: from_addresses_detail(&account.auth),
+        same_domain_sender: tr!("Send from the saved address itself"),
+        same_domain_sender_detail: tr!(
+            "When you send from a saved address on this account’s domain, the mail server also treats that address as the sender, and failed-delivery notices come back to it. Turn off if your provider rejects those messages. Press Save to apply."
+        ),
+        catch_all: tr!("Catch-all domains (comma separated)"),
+        catch_all_tooltip: tr!(
+            "Every address on these domains is yours. Replies use the address the mail was sent to."
+        ),
+        add_address: tr!("Add Address"),
+        delete: tr!("Delete"),
     }
 }

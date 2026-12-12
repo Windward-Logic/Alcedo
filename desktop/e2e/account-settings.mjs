@@ -8,9 +8,11 @@
 // file dialog answers from, ALCEDO_E2E_PICK_DIR, and deletes again), and her
 // password is changed: a password the mock server refuses brings the
 // sign-in notice, a good one takes it away, and the field shows the saved
-// password's placeholder again after each save. Each change is checked where
-// the app shows it after the engine answered. "Account Settings…" in the
-// folder pane opens the page again at the end.
+// password's placeholder again after each save. A From address is added and
+// a signature written in the shared editor frame. Each change is checked
+// where the app shows it after the engine answered. "Account Settings…" in
+// the folder pane opens the page again; a new message from Carol's Inbox
+// then offers the new From address and carries the new signature.
 //
 // WebKitWebDriver types capitals as small letters, so everything typed here
 // is in small letters. Every wait is on what the page shows, never on time.
@@ -153,6 +155,72 @@ try {
   await waitUntil('the notice gone', async () => !(await banners()).includes('carol home'));
   await waitUntil('the placeholder again', async () => (await fieldValue('Password')) === MASK);
 
+  // 5. A From address: "Add Address" opens GNOME's dialog; the address the
+  // engine saved shows in the group.
+  const fromRows = () =>
+    value(`[...document.querySelectorAll('${PREFS} .from-address .row-title')].map((t) => t.textContent).join('|')`);
+  await press(`${PREFS} .add-address`);
+  const identityField = (title) =>
+    `//*[contains(@class,"identity-dialog")]//label[.//*[contains(@class,"entry-title")][.="${title}"]]//input`;
+  await app.type(
+    await waitUntil('the From address dialog', () => app.find('xpath', identityField('Name')).catch(() => null)),
+    'carol work',
+  );
+  await app.type(await app.find('xpath', identityField('Email')), 'carol.work@yahoo.com');
+  await app.click(await element('.identity-dialog .pill.suggested'));
+  await waitUntil('the dialog gone', async () => !(await value(`Boolean(document.querySelector('.identity-dialog'))`)));
+  await waitUntil('the new From address on the page', async () => (await fromRows()) === 'carol.work@yahoo.com');
+
+  // 6. The signature, in the shared editor frame. The plain-text preview
+  // follows what is typed; Save puts the first line on the Signature row.
+  const signatureRow = () => value(`document.querySelector('${PREFS} .signature-row .row-detail')?.textContent ?? null`);
+  if ((await signatureRow()) !== 'None') throw new Error('Carol starts with no signature');
+  await press(`${PREFS} .signature-row .row-activate`);
+  const editorFrame = '.signature-dialog iframe.editor-frame';
+  /** Run `script` inside the signature's editor frame. */
+  const inEditor = async (script) => {
+    await app.frame(await element(editorFrame));
+    try {
+      return await value(script);
+    } finally {
+      await app.topFrame();
+    }
+  };
+  await waitUntil('the signature editor ready', async () => {
+    try {
+      return await inEditor(`document.getElementById('editor')?.isContentEditable === true`);
+    } catch {
+      return false;
+    }
+  });
+  await app.run(`document.querySelector('${editorFrame}').scrollIntoView({ block: 'center' })`);
+  await app.frame(await element(editorFrame));
+  await app.run(`const box = document.getElementById('editor');
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);`);
+  await app.request('POST', '/actions', {
+    actions: [
+      {
+        type: 'key',
+        id: 'keyboard',
+        actions: [...'carol at home'].flatMap((key) => [
+          { type: 'keyDown', value: key },
+          { type: 'keyUp', value: key },
+        ]),
+      },
+    ],
+  });
+  await app.topFrame();
+  const preview = () => value(`document.querySelector('.signature-preview')?.textContent ?? ''`);
+  await waitUntil('the plain-text preview', async () => (await preview()) === 'Hi,\n-- \ncarol at home');
+  await app.click(await element('.signature-dialog .pill.suggested'));
+  await waitUntil('the dialog gone', async () => !(await value(`Boolean(document.querySelector('.signature-dialog'))`)));
+  await waitUntil('the signature row', async () => (await signatureRow()) === 'carol at home');
+
   // The window closes; "Account Settings…" opens the page again.
   await app.click(await element(`${PREFS} .round-close`));
   await waitUntil('the window closed', async () => !(await value(`Boolean(document.querySelector('${PREFS}'))`)));
@@ -165,7 +233,31 @@ try {
     ),
   );
   await waitUntil("Carol's page again", async () => (await heroName()) === 'carol home');
+
   await app.click(await element(`${PREFS} .round-close`));
+  await waitUntil('the window closed', async () => !(await value(`Boolean(document.querySelector('${PREFS}'))`)));
+
+  // 7. A new message from Carol's Inbox: the From list offers the address
+  // added on the page, and the body carries the signature written there.
+  // Under WebDriver, choosing "Account Settings…" above leaves Carol's
+  // folders folded away (recorded in the 4.7 report); open them again.
+  if ((await value(`document.querySelector('${carolHeader}').getAttribute('aria-expanded')`)) === 'false') {
+    await app.click(await element(carolHeader));
+  }
+  const carolInbox = '.account[aria-label="carol home"] .folder-button.kind-inbox';
+  await waitUntil("Carol's Inbox in view", async () => (await value(`Boolean(document.querySelector('${carolInbox}'))`)) && (await coveredBy(carolInbox)) === '');
+  await app.click(await element(carolInbox));
+  await waitUntil("Carol's Inbox", () => value(`document.querySelector('${carolInbox}')?.getAttribute('aria-current') === 'true'`));
+  const compose = '.rail-button[aria-label="Compose"]';
+  await waitUntil('Compose to come on', () => value(`document.querySelector('${compose}')?.disabled === false`));
+  await app.click(await element(compose));
+  const body = () => value(`document.querySelector('textarea[aria-label="Message body"]')?.value ?? ''`);
+  await waitUntil('the new signature in the message', async () => (await body()).includes('-- \ncarol at home'));
+  await app.click(await element('button[aria-label="Choose a From address"]'));
+  const fromChoices = () => value(`[...document.querySelectorAll('.composer-choices [role="option"]')].map((o) => o.textContent).join('|')`);
+  await waitUntil('the new From address offered', async () =>
+    (await fromChoices()) === 'carol@yahoo.com|carol work <carol.work@yahoo.com>',
+  );
 
   const opened = (await readFile(process.env.E2E_OPENED_LOG, 'utf8')).trim();
   if (opened) throw new Error(`something was opened: ${opened}`);

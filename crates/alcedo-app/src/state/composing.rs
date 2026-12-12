@@ -1213,6 +1213,13 @@ pub(super) fn identities_updated(
     patch_every(state, out);
 }
 
+/// A new number from the messages' numbers, for an editor page that is not a
+/// message's (the signature dialog's), so the two never share a page.
+pub(super) fn new_editor_id(state: &mut AppState) -> u32 {
+    state.composing.last_id += 1;
+    state.composing.last_id
+}
+
 /// The domains of `account` on which every address is the user's.
 pub(super) fn catch_all_updated(state: &mut AppState, account: AccountId, domains: Vec<String>) {
     state.composing.catch_all.insert(account, domains);

@@ -12,4 +12,4 @@ photo_detail: string, remove_photo: string, sign_in_method: string, incoming: st
 /**
  * What a password row shows for the saved password.
  */
-password_mask: string, sign_in_again: string, sign_in_again_detail: string, save: string, };
+password_mask: string, sign_in_again: string, sign_in_again_detail: string, save: string, signature: string, edit: string, from_addresses: string, from_addresses_detail: string, same_domain_sender: string, same_domain_sender_detail: string, catch_all: string, catch_all_tooltip: string, add_address: string, delete: string, };

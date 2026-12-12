@@ -23,6 +23,7 @@ mod conversations;
 mod delete;
 mod drafting;
 mod folders;
+mod from_addresses;
 mod menus;
 mod moves;
 mod preferences;

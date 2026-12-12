@@ -60,7 +60,7 @@ msgid "SMTP app password"
 msgstr "Mot de passe d’application SMTP"
 
 #: crates/alcedo-app/src/account_form.rs:253
-#: crates/alcedo-app/src/state/account_page.rs:541
+#: crates/alcedo-app/src/state/account_page.rs:600
 #: crates/alcedo-ui/src/account_settings.rs:615
 #: crates/alcedo-ui/src/account_settings.rs:1953
 #: crates/alcedo-ui/src/add_account.rs:100
@@ -71,7 +71,7 @@ msgstr "Mot de passe SMTP"
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:384
+#: crates/alcedo-app/src/state/events.rs:391
 #: crates/alcedo-ui/src/account_settings.rs:1545
 #: crates/alcedo-ui/src/composer.rs:900
 #: crates/alcedo-ui/src/composer.rs:903
@@ -428,6 +428,7 @@ msgstr "Archives"
 #: crates/alcedo-app/src/folder_text.rs:73
 #: crates/alcedo-app/src/folder_text.rs:90
 #: crates/alcedo-app/src/notifications.rs:118
+#: crates/alcedo-app/src/state/account_page.rs:619
 #: crates/alcedo-ui/src/account_settings.rs:2207
 #: crates/alcedo-ui/src/commands.rs:300
 #: crates/alcedo-ui/src/compose_snippets.rs:74
@@ -992,8 +993,10 @@ msgid "Edit Folder"
 msgstr "Modifier le dossier"
 
 #: crates/alcedo-app/src/folder_editor.rs:227
-#: crates/alcedo-app/src/state/account_page.rs:546
+#: crates/alcedo-app/src/state/account_page.rs:605
+#: crates/alcedo-app/src/state/identities.rs:228
 #: crates/alcedo-app/src/state/preferences.rs:247
+#: crates/alcedo-app/src/state/signature_dialog.rs:252
 #: crates/alcedo-ui/src/account_settings.rs:654
 #: crates/alcedo-ui/src/account_settings.rs:1813
 #: crates/alcedo-ui/src/account_settings.rs:2304
@@ -1119,6 +1122,21 @@ msgstr "Supprimer les messages jusqu’à cette date ?"
 msgid "Delete through date"
 msgstr "Supprimer jusqu’à une date"
 
+#: crates/alcedo-app/src/from_addresses.rs:140
+#: crates/alcedo-ui/src/account_settings.rs:2140
+msgid "Extra From addresses only work if you have added them in Gmail under Settings → Accounts → Send mail as. Plus-addresses of this account (like you+shop@gmail.com) usually work. Keep “Send from the saved address itself” off unless Gmail has accepted that address."
+msgstr "Les adresses d’expédition supplémentaires ne fonctionnent que si vous les avez ajoutées dans Gmail sous Paramètres → Comptes → Envoyer des e-mails en tant que. Les adresses « plus » de ce compte (comme vous+achats@gmail.com) fonctionnent généralement. Laissez « Envoyer depuis l’adresse enregistrée elle-même » désactivé, sauf si Gmail a accepté cette adresse."
+
+#: crates/alcedo-app/src/from_addresses.rs:145
+#: crates/alcedo-ui/src/account_settings.rs:2147
+msgid "Extra From addresses only work if Outlook allows this mailbox to send as them. Keep “Send from the saved address itself” off unless Outlook has accepted that address."
+msgstr "Les adresses d’expédition supplémentaires ne fonctionnent que si Outlook autorise cette boîte aux lettres à envoyer en leur nom. Laissez « Envoyer depuis l’adresse enregistrée elle-même » désactivé, sauf si Outlook a accepté cette adresse."
+
+#: crates/alcedo-app/src/from_addresses.rs:148
+#: crates/alcedo-ui/src/account_settings.rs:2152
+msgid "Add extra addresses you can choose as the From address when writing. Saved addresses on this account’s domain can be used as the real sender too (see the switch below). An address you type while writing, or one on another domain, is still sent through this account. Some mail servers reject mail sent from an address they don’t know."
+msgstr "Ajoutez des adresses supplémentaires à choisir comme expéditeur lors de la rédaction. Les adresses enregistrées sur le domaine de ce compte peuvent aussi servir d’expéditeur réel (voir l’interrupteur ci-dessous). Une adresse saisie pendant la rédaction, ou une adresse d’un autre domaine, est quand même envoyée via ce compte. Certains serveurs refusent les messages envoyés depuis une adresse qu’ils ne connaissent pas."
+
 #: crates/alcedo-app/src/message_list/columns.rs:103
 #: crates/alcedo-core/src/rules.rs:326
 #: crates/alcedo-ui/src/composer.rs:1244
@@ -1229,6 +1247,7 @@ msgid "This address is already a From address on this account"
 msgstr "Cette adresse est déjà une adresse d’expédition de ce compte"
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:174
+#: crates/alcedo-app/src/state/signature_dialog.rs:182
 #: crates/alcedo-core/src/snippet.rs:59
 #: crates/alcedo-sync/src/worker/send.rs:18
 #: crates/alcedo-ui/src/compose_attachments.rs:573
@@ -1411,7 +1430,7 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} octet"
 msgstr[1] "{n} octets"
 
-#: crates/alcedo-app/src/state/account_page.rs:199
+#: crates/alcedo-app/src/state/account_page.rs:235
 #: crates/alcedo-app/src/state/adding_account.rs:132
 #: crates/alcedo-ui/src/account_settings.rs:1306
 #: crates/alcedo-ui/src/add_account.rs:485
@@ -1419,8 +1438,8 @@ msgstr[1] "{n} octets"
 msgid "Opening browser for sign-in…"
 msgstr "Ouverture du navigateur pour la connexion…"
 
-#: crates/alcedo-app/src/state/account_page.rs:257
-#: crates/alcedo-app/src/state/account_page.rs:264
+#: crates/alcedo-app/src/state/account_page.rs:293
+#: crates/alcedo-app/src/state/account_page.rs:300
 #: crates/alcedo-ui/src/mail/accounts.rs:67
 #: crates/alcedo-ui/src/mail/accounts.rs:71
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
@@ -1428,40 +1447,41 @@ msgstr "Ouverture du navigateur pour la connexion…"
 msgid "Account saved"
 msgstr "Compte enregistré"
 
-#: crates/alcedo-app/src/state/account_page.rs:480
+#: crates/alcedo-app/src/state/account_page.rs:539
 #: crates/alcedo-ui/src/account_settings.rs:484
 msgid "Google (browser sign-in)"
 msgstr "Google (connexion par le navigateur)"
 
-#: crates/alcedo-app/src/state/account_page.rs:483
+#: crates/alcedo-app/src/state/account_page.rs:542
 #: crates/alcedo-ui/src/account_settings.rs:487
 msgid "Microsoft (browser sign-in)"
 msgstr "Microsoft (connexion par le navigateur)"
 
-#: crates/alcedo-app/src/state/account_page.rs:484
+#: crates/alcedo-app/src/state/account_page.rs:543
 #: crates/alcedo-ui/src/account_settings.rs:488
 msgid "Username and password (already saved)"
 msgstr "Nom d’utilisateur et mot de passe (déjà enregistrés)"
 
-#: crates/alcedo-app/src/state/account_page.rs:492
+#: crates/alcedo-app/src/state/account_page.rs:551
 #: crates/alcedo-ui/src/account_settings.rs:497
 msgid "Identity"
 msgstr "Identité"
 
-#: crates/alcedo-app/src/state/account_page.rs:493
+#: crates/alcedo-app/src/state/account_page.rs:552
 #: crates/alcedo-ui/src/account_settings.rs:499
 msgid "Account name is only a label inside Alcedo. Email is the mailbox address and the default From. Your name is what people see when you react. Leave Chip blank to use initials from the account name."
 msgstr "Le nom du compte n’est qu’une étiquette dans Alcedo. L’adresse e-mail est celle de la boîte aux lettres et l’expéditeur par défaut. Votre nom est ce que les gens voient quand vous réagissez. Laissez Pastille vide pour utiliser les initiales du nom du compte."
 
-#: crates/alcedo-app/src/state/account_page.rs:496
+#: crates/alcedo-app/src/state/account_page.rs:555
 #: crates/alcedo-app/src/state/adding_account.rs:289
 #: crates/alcedo-ui/src/account_settings.rs:425
 #: crates/alcedo-ui/src/add_account.rs:85
 msgid "Account name"
 msgstr "Nom du compte"
 
-#: crates/alcedo-app/src/state/account_page.rs:497
+#: crates/alcedo-app/src/state/account_page.rs:556
 #: crates/alcedo-app/src/state/adding_account.rs:288
+#: crates/alcedo-app/src/state/identities.rs:225
 #: crates/alcedo-ui/src/account_settings.rs:431
 #: crates/alcedo-ui/src/account_settings.rs:2292
 #: crates/alcedo-ui/src/add_account.rs:86
@@ -1470,135 +1490,136 @@ msgstr "Nom du compte"
 msgid "Email"
 msgstr "Adresse e-mail"
 
-#: crates/alcedo-app/src/state/account_page.rs:498
+#: crates/alcedo-app/src/state/account_page.rs:557
 #: crates/alcedo-ui/src/account_settings.rs:437
 msgid "Your name"
 msgstr "Votre nom"
 
-#: crates/alcedo-app/src/state/account_page.rs:499
+#: crates/alcedo-app/src/state/account_page.rs:558
 #: crates/alcedo-ui/src/account_settings.rs:443
 #: crates/alcedo-ui/src/message_list/cells.rs:926
 msgid "Chip"
 msgstr "Pastille"
 
-#: crates/alcedo-app/src/state/account_page.rs:500
+#: crates/alcedo-app/src/state/account_page.rs:559
 #: crates/alcedo-ui/src/account_settings.rs:455
 msgid "Background"
 msgstr "Arrière-plan"
 
-#: crates/alcedo-app/src/state/account_page.rs:501
+#: crates/alcedo-app/src/state/account_page.rs:560
 #: crates/alcedo-ui/src/account_settings.rs:456
 msgid "Color behind the chip initials"
 msgstr "Couleur derrière les initiales de la pastille"
 
-#: crates/alcedo-app/src/state/account_page.rs:502
+#: crates/alcedo-app/src/state/account_page.rs:561
 #: crates/alcedo-ui/src/account_settings.rs:449
 msgid "Chip color"
 msgstr "Couleur de la pastille"
 
-#: crates/alcedo-app/src/state/account_page.rs:503
+#: crates/alcedo-app/src/state/account_page.rs:562
 msgid "Custom color"
 msgstr "Couleur personnalisée"
 
-#: crates/alcedo-app/src/state/account_page.rs:504
+#: crates/alcedo-app/src/state/account_page.rs:563
 #: crates/alcedo-ui/src/account_settings.rs:463
 msgid "Photo"
 msgstr "Photo"
 
-#: crates/alcedo-app/src/state/account_page.rs:506
+#: crates/alcedo-app/src/state/account_page.rs:565
+#: crates/alcedo-app/src/state/signature_dialog.rs:234
 #: crates/alcedo-ui/src/account_settings.rs:2056
 #: crates/alcedo-ui/src/account_settings.rs:2163
 msgid "None"
 msgstr "Aucune"
 
-#: crates/alcedo-app/src/state/account_page.rs:508
+#: crates/alcedo-app/src/state/account_page.rs:567
 #: crates/alcedo-ui/src/account_settings.rs:2059
 msgid "Cropped to a circle"
 msgstr "Recadrée en cercle"
 
-#: crates/alcedo-app/src/state/account_page.rs:510
+#: crates/alcedo-app/src/state/account_page.rs:569
 #: crates/alcedo-ui/src/account_settings.rs:468
 msgid "Remove photo"
 msgstr "Retirer la photo"
 
-#: crates/alcedo-app/src/state/account_page.rs:511
+#: crates/alcedo-app/src/state/account_page.rs:570
 #: crates/alcedo-ui/src/account_settings.rs:491
 msgid "Sign-in method"
 msgstr "Méthode de connexion"
 
-#: crates/alcedo-app/src/state/account_page.rs:512
+#: crates/alcedo-app/src/state/account_page.rs:571
 #: crates/alcedo-ui/src/account_settings.rs:556
 #: crates/alcedo-ui/src/preferences.rs:288
 msgid "Incoming mail"
 msgstr "Courrier entrant"
 
-#: crates/alcedo-app/src/state/account_page.rs:513
+#: crates/alcedo-app/src/state/account_page.rs:572
 #: crates/alcedo-app/src/state/adding_account.rs:300
 #: crates/alcedo-ui/src/account_settings.rs:544
 #: crates/alcedo-ui/src/add_account.rs:113
 msgid "IMAP host"
 msgstr "Serveur IMAP"
 
-#: crates/alcedo-app/src/state/account_page.rs:514
+#: crates/alcedo-app/src/state/account_page.rs:573
 #: crates/alcedo-app/src/state/adding_account.rs:301
 #: crates/alcedo-ui/src/account_settings.rs:552
 #: crates/alcedo-ui/src/add_account.rs:115
 msgid "IMAP port"
 msgstr "Port IMAP"
 
-#: crates/alcedo-app/src/state/account_page.rs:515
+#: crates/alcedo-app/src/state/account_page.rs:574
 #: crates/alcedo-ui/src/account_settings.rs:593
 #: crates/alcedo-ui/src/preferences.rs:350
 msgid "Outgoing mail"
 msgstr "Courrier sortant"
 
-#: crates/alcedo-app/src/state/account_page.rs:516
+#: crates/alcedo-app/src/state/account_page.rs:575
 #: crates/alcedo-app/src/state/adding_account.rs:302
 #: crates/alcedo-ui/src/account_settings.rs:562
 #: crates/alcedo-ui/src/add_account.rs:118
 msgid "SMTP host"
 msgstr "Serveur SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:517
+#: crates/alcedo-app/src/state/account_page.rs:576
 #: crates/alcedo-app/src/state/adding_account.rs:303
 #: crates/alcedo-ui/src/account_settings.rs:570
 #: crates/alcedo-ui/src/add_account.rs:120
 msgid "SMTP port"
 msgstr "Port SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:518
+#: crates/alcedo-app/src/state/account_page.rs:577
 #: crates/alcedo-app/src/state/adding_account.rs:304
 #: crates/alcedo-ui/src/account_settings.rs:575
 #: crates/alcedo-ui/src/add_account.rs:124
 msgid "SMTP security"
 msgstr "Sécurité SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:519
+#: crates/alcedo-app/src/state/account_page.rs:578
 #: crates/alcedo-ui/src/account_settings.rs:576
 msgid "SSL/TLS (port 465) or STARTTLS (port 587). Unencrypted SMTP is not supported."
 msgstr "SSL/TLS (port 465) ou STARTTLS (port 587). Le SMTP non chiffré n’est pas pris en charge."
 
-#: crates/alcedo-app/src/state/account_page.rs:534
+#: crates/alcedo-app/src/state/account_page.rs:593
 #: crates/alcedo-ui/src/account_settings.rs:628
 #: crates/alcedo-ui/src/account_settings.rs:634
 msgid "Authentication"
 msgstr "Authentification"
 
-#: crates/alcedo-app/src/state/account_page.rs:536
+#: crates/alcedo-app/src/state/account_page.rs:595
 #: crates/alcedo-app/src/state/adding_account.rs:294
 #: crates/alcedo-ui/src/account_settings.rs:600
 #: crates/alcedo-ui/src/add_account.rs:92
 msgid "Different SMTP sign-in"
 msgstr "Connexion SMTP distincte"
 
-#: crates/alcedo-app/src/state/account_page.rs:537
+#: crates/alcedo-app/src/state/account_page.rs:596
 #: crates/alcedo-app/src/state/adding_account.rs:295
 #: crates/alcedo-ui/src/account_settings.rs:601
 #: crates/alcedo-ui/src/add_account.rs:93
 msgid "Use a separate username and password for outgoing mail."
 msgstr "Utiliser un nom d’utilisateur et un mot de passe distincts pour le courrier sortant."
 
-#: crates/alcedo-app/src/state/account_page.rs:540
+#: crates/alcedo-app/src/state/account_page.rs:599
 #: crates/alcedo-app/src/state/adding_account.rs:296
 #: crates/alcedo-ui/src/account_settings.rs:611
 #: crates/alcedo-ui/src/account_settings.rs:1952
@@ -1607,20 +1628,63 @@ msgstr "Utiliser un nom d’utilisateur et un mot de passe distincts pour le cou
 msgid "SMTP username"
 msgstr "Nom d’utilisateur SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:542
+#: crates/alcedo-app/src/state/account_page.rs:601
 #: crates/alcedo-app/src/state/adding_account.rs:293
 msgid "Show Password"
 msgstr "Afficher le mot de passe"
 
-#: crates/alcedo-app/src/state/account_page.rs:544
+#: crates/alcedo-app/src/state/account_page.rs:603
 #: crates/alcedo-ui/src/account_settings.rs:619
 msgid "Sign in again"
 msgstr "Se reconnecter"
 
-#: crates/alcedo-app/src/state/account_page.rs:545
+#: crates/alcedo-app/src/state/account_page.rs:604
 #: crates/alcedo-ui/src/account_settings.rs:620
 msgid "Opens the browser to refresh this account."
 msgstr "Ouvre le navigateur pour actualiser ce compte."
+
+#: crates/alcedo-app/src/state/account_page.rs:606
+#: crates/alcedo-app/src/state/signature_dialog.rs:250
+#: crates/alcedo-ui/src/account_settings.rs:512
+#: crates/alcedo-ui/src/signature_dialog.rs:293
+msgid "Signature"
+msgstr "Signature"
+
+#: crates/alcedo-app/src/state/account_page.rs:607
+#: crates/alcedo-ui/src/account_settings.rs:518
+msgid "Edit"
+msgstr "Modifier"
+
+#: crates/alcedo-app/src/state/account_page.rs:608
+#: crates/alcedo-ui/src/account_settings.rs:525
+#: crates/alcedo-ui/src/composer.rs:942
+msgid "From addresses"
+msgstr "Adresses d’expédition"
+
+#: crates/alcedo-app/src/state/account_page.rs:610
+#: crates/alcedo-ui/src/account_settings.rs:530
+msgid "Send from the saved address itself"
+msgstr "Envoyer depuis l’adresse enregistrée elle-même"
+
+#: crates/alcedo-app/src/state/account_page.rs:611
+#: crates/alcedo-ui/src/account_settings.rs:531
+msgid "When you send from a saved address on this account’s domain, the mail server also treats that address as the sender, and failed-delivery notices come back to it. Turn off if your provider rejects those messages. Press Save to apply."
+msgstr "Quand vous envoyez depuis une adresse enregistrée du domaine de ce compte, le serveur la traite aussi comme expéditeur et les avis de non-remise lui reviennent. Désactivez cette option si votre fournisseur refuse ces messages. Appuyez sur Enregistrer pour appliquer."
+
+#: crates/alcedo-app/src/state/account_page.rs:614
+#: crates/alcedo-ui/src/account_settings.rs:2235
+msgid "Catch-all domains (comma separated)"
+msgstr "Domaines attrape-tout (séparés par des virgules)"
+
+#: crates/alcedo-app/src/state/account_page.rs:615
+#: crates/alcedo-ui/src/account_settings.rs:2238
+msgid "Every address on these domains is yours. Replies use the address the mail was sent to."
+msgstr "Toutes les adresses de ces domaines sont les vôtres. Les réponses utilisent l’adresse à laquelle le message a été envoyé."
+
+#: crates/alcedo-app/src/state/account_page.rs:618
+#: crates/alcedo-ui/src/account_settings.rs:535
+msgid "Add Address"
+msgstr "Ajouter une adresse"
 
 #: crates/alcedo-app/src/state/activity.rs:146
 #: crates/alcedo-ui/src/activity_log.rs:227
@@ -1650,7 +1714,9 @@ msgstr "Activité"
 
 #: crates/alcedo-app/src/state/activity.rs:156
 #: crates/alcedo-app/src/state/adding_account.rs:287
+#: crates/alcedo-app/src/state/identities.rs:232
 #: crates/alcedo-app/src/state/preferences.rs:214
+#: crates/alcedo-app/src/state/signature_dialog.rs:253
 #: crates/alcedo-ui/src/activity_log.rs:158
 #: crates/alcedo-ui/src/pgp_banner.rs:183
 #: crates/alcedo-ui/src/rules.rs:60
@@ -1740,8 +1806,10 @@ msgstr "{email} ajouté"
 #: crates/alcedo-app/src/state/adding_account.rs:285
 #: crates/alcedo-app/src/state/asking.rs:461
 #: crates/alcedo-app/src/state/folder_editing.rs:208
+#: crates/alcedo-app/src/state/identities.rs:226
 #: crates/alcedo-app/src/state/overlays.rs:281
 #: crates/alcedo-app/src/state/preferences.rs:248
+#: crates/alcedo-app/src/state/signature_dialog.rs:251
 #: crates/alcedo-ui/src/account_settings.rs:1452
 #: crates/alcedo-ui/src/account_settings.rs:1482
 #: crates/alcedo-ui/src/account_settings.rs:1811
@@ -1779,6 +1847,7 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #: crates/alcedo-app/src/state/adding_account.rs:286
+#: crates/alcedo-app/src/state/identities.rs:230
 #: crates/alcedo-ui/src/account_settings.rs:2306
 #: crates/alcedo-ui/src/add_account.rs:179
 #: crates/alcedo-ui/src/address_popover.rs:284
@@ -1942,30 +2011,31 @@ msgstr "Envoyer quand même"
 msgid "Send Anyway"
 msgstr "Envoyer quand même"
 
-#: crates/alcedo-app/src/state/attaching.rs:190
+#: crates/alcedo-app/src/state/attaching.rs:198
 msgid "Too many files at once (max {n})"
 msgstr "Trop de fichiers à la fois (maximum {n})"
 
-#: crates/alcedo-app/src/state/attaching.rs:252
+#: crates/alcedo-app/src/state/attaching.rs:260
 #: crates/alcedo-ui/src/compose_attachments.rs:661
 msgid "Too many inline images (max 10); the rest were attached"
 msgstr "Trop d’images intégrées (10 au maximum) ; les autres ont été jointes"
 
-#: crates/alcedo-app/src/state/attaching.rs:284
+#: crates/alcedo-app/src/state/attaching.rs:292
 msgid "{filename} is a type of file that some mail programs block or warn about"
 msgstr "{filename} est un type de fichier que certains programmes de messagerie bloquent ou signalent"
 
-#: crates/alcedo-app/src/state/attaching.rs:291
+#: crates/alcedo-app/src/state/attaching.rs:299
 msgid "{n} file is a type that some mail programs block or warn about"
 msgid_plural "{n} files are a type that some mail programs block or warn about"
 msgstr[0] "{n} fichier est d’un type que certains programmes de messagerie bloquent ou signalent"
 msgstr[1] "{n} fichiers sont d’un type que certains programmes de messagerie bloquent ou signalent"
 
-#: crates/alcedo-app/src/state/attaching.rs:332
+#: crates/alcedo-app/src/state/attaching.rs:340
 msgid "{filename} is too large to attach (the limit is {limit})"
 msgstr "{filename} est trop volumineux pour être joint (la limite est {limit})"
 
-#: crates/alcedo-app/src/state/attaching.rs:337
+#: crates/alcedo-app/src/state/attaching.rs:345
+#: crates/alcedo-app/src/state/signature_dialog.rs:175
 #: crates/alcedo-ui/src/compose_attachments.rs:40
 #: crates/alcedo-ui/src/compose_attachments.rs:55
 #: crates/alcedo-ui/src/compose_attachments.rs:68
@@ -1974,16 +2044,16 @@ msgstr "{filename} est trop volumineux pour être joint (la limite est {limit})"
 msgid "Could not read file"
 msgstr "Impossible de lire le fichier"
 
-#: crates/alcedo-app/src/state/attaching.rs:343
+#: crates/alcedo-app/src/state/attaching.rs:351
 msgid "That image is too large to paste (the limit is {limit})"
 msgstr "Cette image est trop volumineuse pour être collée (la limite est {limit})"
 
-#: crates/alcedo-app/src/state/attaching.rs:347
+#: crates/alcedo-app/src/state/attaching.rs:355
 msgid "Could not paste that image"
 msgstr "Impossible de coller cette image"
 
-#: crates/alcedo-app/src/state/composing.rs:1464
-#: crates/alcedo-app/src/state/composing.rs:1514
+#: crates/alcedo-app/src/state/composing.rs:1471
+#: crates/alcedo-app/src/state/composing.rs:1521
 #: crates/alcedo-ui/src/contacts.rs:805
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -1993,7 +2063,7 @@ msgstr[0] "{n} membre"
 msgstr[1] "{n} membres"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1526
+#: crates/alcedo-app/src/state/composing.rs:1533
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Envoyés"
@@ -2052,6 +2122,7 @@ msgid "{unread} unread, {total} total"
 msgstr "{unread} non lus, {total} au total"
 
 #: crates/alcedo-app/src/state/folder_editing.rs:209
+#: crates/alcedo-app/src/state/identities.rs:224
 #: crates/alcedo-ui/src/account_settings.rs:2291
 #: crates/alcedo-ui/src/address_popover.rs:268
 #: crates/alcedo-ui/src/compose_snippets.rs:246
@@ -2065,6 +2136,17 @@ msgstr "Nom"
 #: crates/alcedo-ui/src/folder_editor.rs:465
 msgid "Location"
 msgstr "Emplacement"
+
+#: crates/alcedo-app/src/state/identities.rs:209
+#: crates/alcedo-ui/src/account_settings.rs:2203
+msgid "From address {email}"
+msgstr "Adresse d’expédition {email}"
+
+#: crates/alcedo-app/src/state/identities.rs:223
+#: crates/alcedo-ui/src/account_settings.rs:2330
+#: crates/alcedo-ui/src/composer.rs:932
+msgid "From address"
+msgstr "Adresse d’expédition"
 
 #: crates/alcedo-app/src/state/moving.rs:102
 #: crates/alcedo-ui/src/mail/list_actions.rs:467
@@ -2216,6 +2298,16 @@ msgstr "Échec de l’envoi : {reason}"
 #: crates/alcedo-ui/src/browser_sign_in.rs:70
 msgid "OAuth sign-in was interrupted"
 msgstr "La connexion OAuth a été interrompue"
+
+#: crates/alcedo-app/src/state/signature_dialog.rs:254
+#: crates/alcedo-ui/src/signature_dialog.rs:96
+msgid "Plain text mail"
+msgstr "Message en texte brut"
+
+#: crates/alcedo-app/src/state/signature_dialog.rs:255
+#: crates/alcedo-ui/src/signature_dialog.rs:104
+msgid "Plain text mail preview"
+msgstr "Aperçu du message en texte brut"
 
 #: crates/alcedo-app/src/state/signing.rs:133
 #: crates/alcedo-ui/src/mail/compose.rs:497
@@ -2973,35 +3065,6 @@ msgstr "Images"
 msgid "OpenPGP keys"
 msgstr "Clés OpenPGP"
 
-#: crates/alcedo-ui/src/account_settings.rs:2140
-msgid "Extra From addresses only work if you have added them in Gmail under Settings → Accounts → Send mail as. Plus-addresses of this account (like you+shop@gmail.com) usually work. Keep “Send from the saved address itself” off unless Gmail has accepted that address."
-msgstr "Les adresses d’expédition supplémentaires ne fonctionnent que si vous les avez ajoutées dans Gmail sous Paramètres → Comptes → Envoyer des e-mails en tant que. Les adresses « plus » de ce compte (comme vous+achats@gmail.com) fonctionnent généralement. Laissez « Envoyer depuis l’adresse enregistrée elle-même » désactivé, sauf si Gmail a accepté cette adresse."
-
-#: crates/alcedo-ui/src/account_settings.rs:2147
-msgid "Extra From addresses only work if Outlook allows this mailbox to send as them. Keep “Send from the saved address itself” off unless Outlook has accepted that address."
-msgstr "Les adresses d’expédition supplémentaires ne fonctionnent que si Outlook autorise cette boîte aux lettres à envoyer en leur nom. Laissez « Envoyer depuis l’adresse enregistrée elle-même » désactivé, sauf si Outlook a accepté cette adresse."
-
-#: crates/alcedo-ui/src/account_settings.rs:2152
-msgid "Add extra addresses you can choose as the From address when writing. Saved addresses on this account’s domain can be used as the real sender too (see the switch below). An address you type while writing, or one on another domain, is still sent through this account. Some mail servers reject mail sent from an address they don’t know."
-msgstr "Ajoutez des adresses supplémentaires à choisir comme expéditeur lors de la rédaction. Les adresses enregistrées sur le domaine de ce compte peuvent aussi servir d’expéditeur réel (voir l’interrupteur ci-dessous). Une adresse saisie pendant la rédaction, ou une adresse d’un autre domaine, est quand même envoyée via ce compte. Certains serveurs refusent les messages envoyés depuis une adresse qu’ils ne connaissent pas."
-
-#: crates/alcedo-ui/src/account_settings.rs:2203
-msgid "From address {email}"
-msgstr "Adresse d’expédition {email}"
-
-#: crates/alcedo-ui/src/account_settings.rs:2235
-msgid "Catch-all domains (comma separated)"
-msgstr "Domaines attrape-tout (séparés par des virgules)"
-
-#: crates/alcedo-ui/src/account_settings.rs:2238
-msgid "Every address on these domains is yours. Replies use the address the mail was sent to."
-msgstr "Toutes les adresses de ces domaines sont les vôtres. Les réponses utilisent l’adresse à laquelle le message a été envoyé."
-
-#: crates/alcedo-ui/src/account_settings.rs:2330
-#: crates/alcedo-ui/src/composer.rs:932
-msgid "From address"
-msgstr "Adresse d’expédition"
-
 #: crates/alcedo-ui/src/account_settings.rs:303
 #: crates/alcedo-ui/src/account_settings.rs:308
 #: crates/alcedo-ui/src/account_settings.rs:660
@@ -3016,32 +3079,6 @@ msgstr "Empreinte {fingerprint}"
 #: crates/alcedo-ui/src/account_settings.rs:661
 msgid "No key configured for this account"
 msgstr "Aucune clé configurée pour ce compte"
-
-#: crates/alcedo-ui/src/account_settings.rs:512
-#: crates/alcedo-ui/src/signature_dialog.rs:293
-msgid "Signature"
-msgstr "Signature"
-
-#: crates/alcedo-ui/src/account_settings.rs:518
-msgid "Edit"
-msgstr "Modifier"
-
-#: crates/alcedo-ui/src/account_settings.rs:525
-#: crates/alcedo-ui/src/composer.rs:942
-msgid "From addresses"
-msgstr "Adresses d’expédition"
-
-#: crates/alcedo-ui/src/account_settings.rs:530
-msgid "Send from the saved address itself"
-msgstr "Envoyer depuis l’adresse enregistrée elle-même"
-
-#: crates/alcedo-ui/src/account_settings.rs:531
-msgid "When you send from a saved address on this account’s domain, the mail server also treats that address as the sender, and failed-delivery notices come back to it. Turn off if your provider rejects those messages. Press Save to apply."
-msgstr "Quand vous envoyez depuis une adresse enregistrée du domaine de ce compte, le serveur la traite aussi comme expéditeur et les avis de non-remise lui reviennent. Désactivez cette option si votre fournisseur refuse ces messages. Appuyez sur Enregistrer pour appliquer."
-
-#: crates/alcedo-ui/src/account_settings.rs:535
-msgid "Add Address"
-msgstr "Ajouter une adresse"
 
 #: crates/alcedo-ui/src/account_settings.rs:666
 msgid "Sign outgoing mail"
@@ -5189,14 +5226,6 @@ msgstr "Ardoise"
 #: crates/alcedo-ui/src/settings.rs:208
 msgid "{setting} saved"
 msgstr "{setting} enregistré"
-
-#: crates/alcedo-ui/src/signature_dialog.rs:104
-msgid "Plain text mail preview"
-msgstr "Aperçu du message en texte brut"
-
-#: crates/alcedo-ui/src/signature_dialog.rs:96
-msgid "Plain text mail"
-msgstr "Message en texte brut"
 
 #: crates/alcedo-ui/src/source_viewer.rs:33
 msgid "Save message"

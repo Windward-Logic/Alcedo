@@ -12,8 +12,8 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, activity, adding_account, asking, attaching, columns, composing, conversations,
-    deleting, folder_editing, folder_menus, folding, moving, overlays, palette, preferences,
-    replying, search, sending, sign_in, signing,
+    deleting, folder_editing, folder_menus, folding, identities, moving, overlays, palette,
+    preferences, replying, search, sending, sign_in, signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -281,6 +281,32 @@ pub(super) fn apply<Tz: TimeZone>(
             passwords,
         } => account_page::answer(state, page, answer, &passwords, &mut out)?,
         Intent::PickAvatar { page } => account_page::pick_photo(state, page, &mut out)?,
+        Intent::EditFromAddresses { page, change } => identities::edit(state, page, change)?,
+        Intent::OpenIdentityDialog { page, identity } => {
+            identities::open(state, page, identity)?;
+        }
+        Intent::SaveIdentity {
+            page,
+            dialog,
+            name,
+            email,
+        } => identities::save(state, page, dialog, &name, &email, &mut out)?,
+        Intent::CloseIdentityDialog { page } => identities::close(state, page)?,
+        Intent::DeleteIdentity { page, identity } => {
+            identities::delete(state, page, identity, &mut out)?;
+        }
+        Intent::OpenSignatureDialog { page } => signature_dialog::open(state, page, &mut out)?,
+        Intent::TypeSignature { dialog, html } => signature_dialog::typed(state, dialog, &html)?,
+        Intent::LeaveSignatureSource { dialog, html } => {
+            signature_dialog::source_left(state, dialog, &html)?;
+        }
+        Intent::InsertSignatureImage { dialog } => {
+            signature_dialog::insert_image(state, dialog, &mut out)?;
+        }
+        Intent::SaveSignature { dialog, html } => {
+            signature_dialog::save(state, dialog, &html, &mut out)?;
+        }
+        Intent::CloseSignatureDialog { dialog } => signature_dialog::close(state, dialog)?,
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

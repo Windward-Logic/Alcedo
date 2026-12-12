@@ -38,8 +38,9 @@ pub use messages::{
 };
 pub use preferences::{
     AccountChipDto, AccountPasswords, AccountRowDto, AccountSettingsChange, AccountSettingsDto,
-    AccountSettingsLabels, LeaveAnswer, PreferencesDto, PreferencesLabels, PreferencesTab,
-    PreferencesTabDto, SettingsSecurityOptionDto,
+    AccountSettingsLabels, FromAddressChange, FromAddressDto, IdentityDialogDto,
+    IdentityDialogLabels, LeaveAnswer, PreferencesDto, PreferencesLabels, PreferencesTab,
+    PreferencesTabDto, SettingsSecurityOptionDto, SignatureDialogDto, SignatureDialogLabels,
 };
 pub use settings::{
     FolderPaneAccounts, FolderPath, LastFolder, ReadingPane, SettingsDto, first_run_list_mode,

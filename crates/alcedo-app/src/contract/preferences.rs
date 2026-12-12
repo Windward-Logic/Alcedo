@@ -4,11 +4,11 @@
 //! typed passwords cross from the webview to Rust only, inside
 //! [`FormSecret`], when Save is pressed.
 
-use alcedo_core::AccountId;
+use alcedo_core::{AccountId, IdentityId};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
-use super::dto::ConfirmDto;
+use super::dto::{ConfirmDto, InlineImageDto};
 
 /// A tab of the Preferences window. Phase 5 adds the others.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -133,6 +133,100 @@ pub struct AccountSettingsDto {
     pub can_save: bool,
     /// The row the last Save refusal marked.
     pub error_field: Option<AccountFormField>,
+    /// The Signature row's words: the signature's first line, or "None".
+    pub signature: String,
+    /// "Send from the saved address itself".
+    pub same_domain_sender: bool,
+    /// The catch-all domains as typed (comma separated).
+    pub catch_all: String,
+    /// The account's extra From addresses, in the engine's order.
+    pub from_addresses: Vec<FromAddressDto>,
+    /// The "From address" dialog, while it is open over the page.
+    pub identity_dialog: Option<IdentityDialogDto>,
+    /// The signature dialog, while it is open over the page.
+    pub signature_dialog: Option<SignatureDialogDto>,
+}
+
+/// One of the account's extra From addresses.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct FromAddressDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub identity: IdentityId,
+    pub email: String,
+    /// The name sent with it; may be empty.
+    pub name: String,
+    /// "From address {email}", the row's name for screen readers.
+    pub label: String,
+}
+
+/// GNOME's "From address" dialog: a new address (Add) or one the account
+/// has (Save).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct IdentityDialogDto {
+    /// Grows with each dialog opened; the page keeps what is typed per id.
+    pub id: u32,
+    pub is_edit: bool,
+    /// What the fields start with.
+    pub name: String,
+    pub email: String,
+    pub labels: IdentityDialogLabels,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct IdentityDialogLabels {
+    pub title: String,
+    pub name: String,
+    pub email: String,
+    pub cancel: String,
+    /// "Add", or "Save" for an address the account has.
+    pub accept: String,
+    pub close: String,
+}
+
+/// GNOME's signature dialog: the shared HTML editor and the plain-text
+/// preview. The HTML here is always cleaned by Rust.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SignatureDialogDto {
+    /// Taken from the messages' numbers, so its editor page is no message's.
+    pub id: u32,
+    /// The HTML editor's page on the mail origin.
+    pub editor_url: String,
+    /// Grows each time Rust gives the editor new HTML to load (the dialog
+    /// opened, the HTML source left).
+    pub revision: u32,
+    /// The signature for the editor, pictures shown by address.
+    pub html: String,
+    /// The signature as a plain-text mail carries it.
+    pub preview: String,
+    /// Grows each time Rust has pictures for the editor to put in at its caret.
+    pub inline_request: u32,
+    pub inline_images: Vec<InlineImageDto>,
+    pub toast: Option<DialogToastDto>,
+    pub labels: SignatureDialogLabels,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SignatureDialogLabels {
+    pub title: String,
+    pub cancel: String,
+    pub save: String,
+    pub close: String,
+    pub plain_text_mail: String,
+    pub preview: String,
+}
+
+/// One change in the From addresses group, sent as it happens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "field", rename_all = "snake_case")]
+pub enum FromAddressChange {
+    SameDomainSender { on: bool },
+    CatchAllDomains { value: String },
 }
 
 /// The page's words, in the user's language.
@@ -177,6 +271,16 @@ pub struct AccountSettingsLabels {
     pub sign_in_again: String,
     pub sign_in_again_detail: String,
     pub save: String,
+    pub signature: String,
+    pub edit: String,
+    pub from_addresses: String,
+    pub from_addresses_detail: String,
+    pub same_domain_sender: String,
+    pub same_domain_sender_detail: String,
+    pub catch_all: String,
+    pub catch_all_tooltip: String,
+    pub add_address: String,
+    pub delete: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
