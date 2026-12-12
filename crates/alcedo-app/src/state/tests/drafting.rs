@@ -773,3 +773,29 @@ fn files_that_were_lost_are_named_so_the_person_can_attach_them_again() {
             .any(|text| text.contains("Re-attach files: report.pdf"))
     );
 }
+
+#[test]
+fn a_hostile_html_draft_is_made_safe_before_it_reaches_the_editor() {
+    // A Drafts folder can hold mail another program, or a server rule, put
+    // there; a file left by a crash is read back from disk.
+    let mut session = Session::inbox();
+    let draft: ComposeDraft = serde_json::from_value(serde_json::json!({
+        "account_id": "00000000-0000-0000-0000-000000000001",
+        "to": ["sam@client.org"], "cc": [], "bcc": [], "subject": "Plan",
+        "body_text": "<p>Hi</p><script>alert(1)</script><img src=x onerror=alert(2)>\
+                      <img src=\"https://tracker.example/p.gif\">",
+        "format": "html", "request_mdn": false, "tracking_pixel_url": null
+    }))
+    .unwrap();
+    let found = stored(&draft, &session, ADA);
+    let out = session.state.recovered_drafts(vec![found]);
+    session.unsent.extend(out.commands);
+
+    answer(&mut session, true, false);
+
+    let body = open(&session).body.to_ascii_lowercase();
+    assert!(body.contains("hi"), "{body}");
+    for active in ["<script", "onerror", "tracker.example"] {
+        assert!(!body.contains(active), "{active} in {body}");
+    }
+}
