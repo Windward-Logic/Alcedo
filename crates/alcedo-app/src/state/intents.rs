@@ -11,9 +11,9 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    activity, adding_account, asking, attaching, columns, composing, conversations, deleting,
-    folder_editing, folder_menus, folding, moving, overlays, palette, replying, search, sending,
-    sign_in, signing,
+    account_page, activity, adding_account, asking, attaching, columns, composing, conversations,
+    deleting, folder_editing, folder_menus, folding, moving, overlays, palette, preferences,
+    replying, search, sending, sign_in, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -249,7 +249,10 @@ pub(super) fn apply<Tz: TimeZone>(
             email,
             name,
         } => sign_in::start(state, provider, &email, &name, &mut out)?,
-        Intent::SignInAgain { account } => sign_in::start_again(state, account, &mut out)?,
+        Intent::SignInAgain { account } => {
+            let started = sign_in::start_again(state, account, &mut out)?;
+            account_page::sign_in_started(state, account, started);
+        }
         Intent::CancelSignIn => sign_in::cancel(state, &mut out),
         Intent::OpenAddAccount => adding_account::open(state, &mut out),
         Intent::EditAddAccount { id, change } => {
@@ -257,6 +260,27 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::AddAccount { id, form } => adding_account::submit(state, id, form, &mut out)?,
         Intent::CloseAddAccount { id } => adding_account::close(state, id, &mut out),
+        Intent::OpenPreferences => preferences::open(state, &mut out),
+        Intent::ClosePreferences { id } => preferences::close(state, id, &mut out)?,
+        Intent::OpenAccountSettings { account } => {
+            preferences::open_account(state, account, &mut out)?;
+        }
+        Intent::ShowAccountPage { id, account } => {
+            preferences::show_account(state, id, account, &mut out)?;
+        }
+        Intent::LeaveAccountPage { page } => account_page::leave(state, page, &mut out)?,
+        Intent::EditAccountSettings { page, change } => {
+            account_page::edit(state, page, change, &mut out)?;
+        }
+        Intent::SaveAccountSettings { page, passwords } => {
+            account_page::save(state, page, &passwords, &mut out)?;
+        }
+        Intent::AnswerLeaveAccountPage {
+            page,
+            answer,
+            passwords,
+        } => account_page::answer(state, page, answer, &passwords, &mut out)?,
+        Intent::PickAvatar { page } => account_page::pick_photo(state, page, &mut out)?,
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

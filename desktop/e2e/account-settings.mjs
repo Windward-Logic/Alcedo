@@ -1,0 +1,176 @@
+// The account page in the real app, on mock data (ALCEDO_MOCK=1 ...
+// run-e2e.sh account-settings.mjs). No sign-in is started here: the page's
+// "Sign in again" is covered by the bridge tests on the demo's fake flow.
+//
+// Preferences opens from the main menu on its Accounts list; Carol's page
+// opens from it. Her account is renamed, her chip gets another colour and
+// a photo (a picture this check writes into the folder the debug build's
+// file dialog answers from, ALCEDO_E2E_PICK_DIR, and deletes again), and her
+// password is changed: a password the mock server refuses brings the
+// sign-in notice, a good one takes it away, and the field shows the saved
+// password's placeholder again after each save. Each change is checked where
+// the app shows it after the engine answered. "Account Settings…" in the
+// folder pane opens the page again at the end.
+//
+// WebKitWebDriver types capitals as small letters, so everything typed here
+// is in small letters. Every wait is on what the page shows, never on time.
+import { readFile } from 'node:fs/promises';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { openApp, waitUntil } from './webdriver.mjs';
+
+const [application] = process.argv.slice(2);
+const pickDir = process.env.ALCEDO_E2E_PICK_DIR;
+if (!pickDir) throw new Error('ALCEDO_E2E_PICK_DIR is not set (run-e2e.sh sets it)');
+
+const PREFS = '.prefs-dialog';
+const MASK = '********';
+const BACKSPACE = '';
+const END = '';
+// A 2 × 1 PNG, red then blue: the photo is cut from its middle.
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGO4IwIEdwAHIwIJaMWvLQAAAABJRU5ErkJggg==';
+const PHOTO = join(pickDir, 'carol.png');
+
+const app = await openApp(application);
+try {
+  const value = (expression) => app.run(`return ${expression}`);
+  const element = (selector) => app.find('css selector', selector);
+  const accounts = () => value(`[...document.querySelectorAll('.account')].map((a) => a.getAttribute('aria-label'))`);
+  const field = (title) =>
+    `//*[contains(@class,"prefs-dialog")]//label[.//*[contains(@class,"entry-title")][.="${title}"]]//input`;
+  const input = (title) => waitUntil(`the ${title} field`, () => app.find('xpath', field(title)).catch(() => null));
+  const fieldValue = (title) =>
+    value(`document.evaluate('${field(title)}', document, null, 9, null).singleNodeValue?.value ?? null`);
+  /** Replace what a field holds, as typed. */
+  const retype = async (title, text) => {
+    const box = await input(title);
+    const was = await fieldValue(title);
+    await app.type(box, END + BACKSPACE.repeat(was.length) + text);
+    await waitUntil(`${title} to read ${text}`, async () => (await fieldValue(title)) === text);
+  };
+  const saveEnabled = () => value(`document.querySelector('${PREFS} .button-row.suggested')?.disabled === false`);
+  /** What lies on top of the middle of `selector`, once it is scrolled into
+   * view; empty when it is the element itself. */
+  const coveredBy = (selector) =>
+    value(`(() => {
+      const target = document.querySelector('${selector}');
+      target.scrollIntoView({ block: 'center' });
+      const box = target.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top === target || target.contains(top) ? '' : String(top?.className || top?.tagName || 'nothing');
+    })()`);
+  /** Click `selector` once nothing lies over it (the window's toast sits at
+   * the bottom of a small window for a few seconds). */
+  const press = async (selector) => {
+    await waitUntil(`${selector} to be uncovered`, async () => (await coveredBy(selector)) === '');
+    await app.click(await element(selector));
+  };
+  const save = async () => {
+    await waitUntil('Save to be enabled', saveEnabled);
+    await press(`${PREFS} .button-row.suggested`);
+    await waitUntil('the page saved', async () => !(await saveEnabled()));
+  };
+  const heroName = () => value(`document.querySelector('${PREFS} .account-hero-name')?.textContent ?? null`);
+  const banners = () => value(`[...document.querySelectorAll('.banner.warning')].map((b) => b.textContent).join('|')`);
+  // A menu item's label (the shortcut is beside it in the same button).
+  const menuItem = (label) => `//button[@role="menuitem"][.//*[contains(@class,"menu-label")][.="${label}"]]`;
+  const paneChip = (label) => `.account[aria-label="${label}"] .account-header .avatar`;
+
+  await waitUntil('the folders', async () => (await accounts()).length === 3, 30_000);
+
+  // Preferences from the main menu: the Accounts list, with no tab bar.
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  await app.click(
+    await waitUntil('Preferences in the main menu', () =>
+      app.find('xpath', menuItem('Preferences')).catch(() => null),
+    ),
+  );
+  await waitUntil('the Accounts list', async () =>
+    (await value(`[...document.querySelectorAll('${PREFS} .action-row .row-title')].map((t) => t.textContent).join('|')`)) ===
+    'Alice Gmail|Bob Outlook|Carol Yahoo|Add Account',
+  );
+  await app.click(await app.find('xpath', `//*[contains(@class,"prefs-dialog")]//button[.//*[.="Carol Yahoo"]]`));
+  await waitUntil("Carol's page", async () => (await heroName()) === 'Carol Yahoo');
+  if ((await fieldValue('Password')) !== MASK) throw new Error('the saved password is not shown as the placeholder');
+
+  // 1. A new name: the folder pane shows it once the engine saved it.
+  await retype('Account name', 'carol home');
+  await waitUntil('the hero to follow the name', async () => (await heroName()) === 'carol home');
+  await save();
+  await waitUntil('the new name in the folder pane', async () => (await accounts()).includes('carol home'));
+  await waitUntil('the saved toast', async () =>
+    (await value(`document.querySelector('${PREFS} .dialog-toast')?.textContent ?? ''`)) === 'Account saved',
+  );
+
+  // 2. Another chip colour, from the palette.
+  await app.click(await element(`${PREFS} .color-button`));
+  await waitUntil('the palette in place', () =>
+    value(`document.querySelector('.color-popover')?.style.visibility === ''`),
+  );
+  await app.click(await element('.color-popover [aria-label="#26a269"]'));
+  await save();
+  await waitUntil('the new colour in the folder pane', async () =>
+    (await value(`getComputedStyle(document.querySelector('${paneChip('carol home')}')).backgroundColor`)) ===
+    'rgb(38, 162, 105)',
+  );
+
+  // 3. A photo: the "dialog" answers with the picture written here. The page
+  // shows it from the app's own scheme before Save, the folder pane after.
+  mkdirSync(pickDir, { recursive: true });
+  writeFileSync(PHOTO, Buffer.from(PNG_BASE64, 'base64'));
+  try {
+    await app.click(await element(`${PREFS} .photo-row .row-activate`));
+    await waitUntil('the cropped photo on the page', () =>
+      value(`(() => {
+        const img = document.querySelector('${PREFS} .account-hero img');
+        return Boolean(img && img.src.includes('/avatar/') && img.src.includes('/pending') && img.complete && img.naturalWidth === 256);
+      })()`),
+    );
+  } finally {
+    rmSync(PHOTO, { force: true });
+  }
+  await waitUntil('the photo row to say so', async () =>
+    (await value(`document.querySelector('${PREFS} .photo-row .row-detail')?.textContent`)) === 'Cropped to a circle',
+  );
+  await save();
+  await waitUntil('the photo in the folder pane', () =>
+    value(`(() => {
+      const img = document.querySelector('${paneChip('carol home')}');
+      return Boolean(img && img.tagName === 'IMG' && !img.src.includes('/pending') && img.complete && img.naturalWidth === 256);
+    })()`),
+  );
+
+  // 4. A new password. The mock server refuses this one: Carol must sign in
+  // again. The field shows the placeholder again after the save.
+  await retype('Password', 'wrong-password');
+  await save();
+  await waitUntil('the sign-in notice', async () => (await banners()).startsWith('carol home:'));
+  await waitUntil('the placeholder again', async () => (await fieldValue('Password')) === MASK);
+  await retype('Password', 'good-password');
+  await save();
+  await waitUntil('the notice gone', async () => !(await banners()).includes('carol home'));
+  await waitUntil('the placeholder again', async () => (await fieldValue('Password')) === MASK);
+
+  // The window closes; "Account Settings…" opens the page again.
+  await app.click(await element(`${PREFS} .round-close`));
+  await waitUntil('the window closed', async () => !(await value(`Boolean(document.querySelector('${PREFS}'))`)));
+  const carolHeader = '.account[aria-label="carol home"] .account-header';
+  await waitUntil("Carol's heading in view", async () => (await coveredBy(carolHeader)) === '');
+  await app.rightClick(await element(carolHeader));
+  await app.click(
+    await waitUntil('Account Settings in the menu', () =>
+      app.find('xpath', menuItem('Account Settings…')).catch(() => null),
+    ),
+  );
+  await waitUntil("Carol's page again", async () => (await heroName()) === 'carol home');
+  await app.click(await element(`${PREFS} .round-close`));
+
+  const opened = (await readFile(process.env.E2E_OPENED_LOG, 'utf8')).trim();
+  if (opened) throw new Error(`something was opened: ${opened}`);
+  console.log(JSON.stringify({ result: 'PASSED', accounts: await accounts() }));
+} finally {
+  rmSync(PHOTO, { force: true });
+  await app.close();
+}

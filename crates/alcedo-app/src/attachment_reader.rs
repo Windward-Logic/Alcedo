@@ -31,7 +31,7 @@ impl std::fmt::Debug for ReadFile {
 pub enum ReadFailure {
     /// Missing, not allowed, not a plain file, or a name that cannot be sent.
     Unreadable,
-    /// Over [`MAX_FILE_BYTES`].
+    /// Over [`MAX_FILE_BYTES`] (or the bound [`read_picked_file`] was given).
     TooLarge,
 }
 
@@ -52,45 +52,49 @@ pub fn read_files(paths: &[PathBuf]) -> Vec<FileRead> {
 
 fn read_file(path: &Path) -> FileRead {
     let name = attachment_name(path).filter(|name| filename_is_safe(name));
-    let failed = |why| {
-        Err(FailedRead {
-            name: name.clone().unwrap_or_default(),
+    match read_bounded(path, name.is_some(), MAX_FILE_BYTES) {
+        Ok(bytes) => Ok(ReadFile {
+            name: name.unwrap_or_default(),
+            bytes,
+        }),
+        Err(why) => Err(FailedRead {
+            name: name.unwrap_or_default(),
             why,
-        })
-    };
-    // A path from the page is never taken as relative to wherever the app runs.
-    if name.is_none() || !path.is_absolute() {
-        return failed(ReadFailure::Unreadable);
+        }),
     }
-    let Ok(file) = File::open(path) else {
-        return failed(ReadFailure::Unreadable);
-    };
-    let Ok(metadata) = file.metadata() else {
-        return failed(ReadFailure::Unreadable);
-    };
+}
+
+/// Read one file the person picked under the same rules as an attachment
+/// (an absolute path to a plain file with a name that can be sent), but at
+/// most `max_bytes` long. Blocks until it is read.
+pub fn read_picked_file(path: &Path, max_bytes: u64) -> Result<Vec<u8>, ReadFailure> {
+    let has_safe_name = attachment_name(path).is_some_and(|name| filename_is_safe(&name));
+    read_bounded(path, has_safe_name, max_bytes)
+}
+
+fn read_bounded(path: &Path, has_safe_name: bool, max_bytes: u64) -> Result<Vec<u8>, ReadFailure> {
+    // A path from the page is never taken as relative to wherever the app runs.
+    if !has_safe_name || !path.is_absolute() {
+        return Err(ReadFailure::Unreadable);
+    }
+    let file = File::open(path).map_err(|_| ReadFailure::Unreadable)?;
+    let metadata = file.metadata().map_err(|_| ReadFailure::Unreadable)?;
     // A device or pipe has no end: only plain files are read.
     if !metadata.is_file() {
-        return failed(ReadFailure::Unreadable);
+        return Err(ReadFailure::Unreadable);
     }
-    if metadata.len() > MAX_FILE_BYTES {
-        return failed(ReadFailure::TooLarge);
+    if metadata.len() > max_bytes {
+        return Err(ReadFailure::TooLarge);
     }
     let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
     // One byte past the limit shows a file that grew while it was read.
-    if file
-        .take(MAX_FILE_BYTES + 1)
+    file.take(max_bytes + 1)
         .read_to_end(&mut bytes)
-        .is_err()
-    {
-        return failed(ReadFailure::Unreadable);
+        .map_err(|_| ReadFailure::Unreadable)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(ReadFailure::TooLarge);
     }
-    if bytes.len() as u64 > MAX_FILE_BYTES {
-        return failed(ReadFailure::TooLarge);
-    }
-    Ok(ReadFile {
-        name: name.clone().unwrap_or_default(),
-        bytes,
-    })
+    Ok(bytes)
 }
 
 #[cfg(test)]
@@ -175,5 +179,28 @@ mod tests {
                 why: ReadFailure::TooLarge
             }
         );
+    }
+
+    #[test]
+    fn a_picked_file_is_read_up_to_its_own_bound() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("photo.png");
+        std::fs::write(&path, b"12345").unwrap();
+        assert_eq!(read_picked_file(&path, 5).unwrap(), b"12345");
+        assert_eq!(read_picked_file(&path, 4), Err(ReadFailure::TooLarge));
+    }
+
+    #[test]
+    fn a_picked_file_follows_the_attachments_path_rules() {
+        let dir = tempfile::tempdir().unwrap();
+        let sneaky = dir.path().join("sub").join("..").join("photo.png");
+        for path in [Path::new("photo.png"), dir.path(), sneaky.as_path()] {
+            assert_eq!(
+                read_picked_file(path, 10),
+                Err(ReadFailure::Unreadable),
+                "{}",
+                path.display()
+            );
+        }
     }
 }

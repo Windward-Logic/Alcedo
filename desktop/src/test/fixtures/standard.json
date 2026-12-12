@@ -7,21 +7,24 @@
         "label": "Alice Gmail",
         "email": "alice@gmail.com",
         "accent": "#3584e4",
-        "avatar_text": "AG"
+        "avatar_text": "AG",
+        "photo_url": null
       },
       {
         "id": "22222222-2222-2222-2222-222222222222",
         "label": "Bob Outlook",
         "email": "bob@outlook.com",
         "accent": "#8661c5",
-        "avatar_text": "BO"
+        "avatar_text": "BO",
+        "photo_url": null
       },
       {
         "id": "33333333-3333-3333-3333-333333333333",
         "label": "Carol Yahoo",
         "email": "carol@yahoo.com",
         "accent": "#720e9e",
-        "avatar_text": "CY"
+        "avatar_text": "CY",
+        "photo_url": null
       }
     ],
     "folder_trees": [
@@ -935,7 +938,8 @@
       }
     ],
     "sign_in": null,
-    "add_account": null
+    "add_account": null,
+    "preferences": null
   },
   "window": {
     "view": {
@@ -1820,21 +1824,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -2769,7 +2776,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -3649,21 +3657,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -4586,7 +4597,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -5440,21 +5452,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -6469,7 +6484,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -7349,21 +7365,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -8432,7 +8451,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -9312,21 +9332,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -10317,7 +10340,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -11197,21 +11221,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -12228,7 +12255,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -13108,21 +13136,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -14127,7 +14158,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -15007,21 +15039,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -15935,7 +15970,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -16815,21 +16851,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -17779,7 +17818,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -17879,21 +17919,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -19198,7 +19241,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -20078,21 +20122,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -21458,7 +21505,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {
@@ -22338,21 +22386,24 @@
           "label": "Alice Gmail",
           "email": "alice@gmail.com",
           "accent": "#3584e4",
-          "avatar_text": "AG"
+          "avatar_text": "AG",
+          "photo_url": null
         },
         {
           "id": "22222222-2222-2222-2222-222222222222",
           "label": "Bob Outlook",
           "email": "bob@outlook.com",
           "accent": "#8661c5",
-          "avatar_text": "BO"
+          "avatar_text": "BO",
+          "photo_url": null
         },
         {
           "id": "33333333-3333-3333-3333-333333333333",
           "label": "Carol Yahoo",
           "email": "carol@yahoo.com",
           "accent": "#720e9e",
-          "avatar_text": "CY"
+          "avatar_text": "CY",
+          "photo_url": null
         }
       ],
       "folder_trees": [
@@ -23317,7 +23368,8 @@
         }
       ],
       "sign_in": null,
-      "add_account": null
+      "add_account": null,
+      "preferences": null
     },
     "window": {
       "view": {

@@ -11,12 +11,14 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
 #: crates/alcedo-app/src/account_form.rs:232
+#: crates/alcedo-app/src/account_settings_form.rs:353
 #: crates/alcedo-ui/src/account_settings.rs:1951
 #: crates/alcedo-ui/src/add_account.rs:294
 msgid "IMAP username"
 msgstr "Nom d’utilisateur IMAP"
 
 #: crates/alcedo-app/src/account_form.rs:234
+#: crates/alcedo-app/src/account_settings_form.rs:355
 #: crates/alcedo-ui/src/account_settings.rs:477
 #: crates/alcedo-ui/src/account_settings.rs:1957
 #: crates/alcedo-ui/src/add_account.rs:87
@@ -30,6 +32,7 @@ msgid "IMAP app password"
 msgstr "Mot de passe d’application IMAP"
 
 #: crates/alcedo-app/src/account_form.rs:243
+#: crates/alcedo-app/src/account_settings_form.rs:361
 #: crates/alcedo-ui/src/account_settings.rs:1952
 #: crates/alcedo-ui/src/add_account.rs:287
 msgid "IMAP password"
@@ -41,6 +44,7 @@ msgid "App password"
 msgstr "Mot de passe d’application"
 
 #: crates/alcedo-app/src/account_form.rs:245
+#: crates/alcedo-app/src/account_settings_form.rs:363
 #: crates/alcedo-ui/src/account_settings.rs:608
 #: crates/alcedo-ui/src/account_settings.rs:1958
 #: crates/alcedo-ui/src/add_account.rs:89
@@ -56,12 +60,40 @@ msgid "SMTP app password"
 msgstr "Mot de passe d’application SMTP"
 
 #: crates/alcedo-app/src/account_form.rs:253
+#: crates/alcedo-app/src/state/account_page.rs:541
 #: crates/alcedo-ui/src/account_settings.rs:616
 #: crates/alcedo-ui/src/account_settings.rs:1954
 #: crates/alcedo-ui/src/add_account.rs:100
 #: crates/alcedo-ui/src/add_account.rs:292
 msgid "SMTP password"
 msgstr "Mot de passe SMTP"
+
+#: crates/alcedo-app/src/account_settings_form.rs:248
+#: crates/alcedo-app/src/message_list/columns.rs:79
+#: crates/alcedo-app/src/state/activity.rs:94
+#: crates/alcedo-app/src/state/events.rs:384
+#: crates/alcedo-ui/src/account_settings.rs:1546
+#: crates/alcedo-ui/src/composer.rs:900
+#: crates/alcedo-ui/src/composer.rs:903
+#: crates/alcedo-ui/src/mail/accounts.rs:435
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:190
+#: crates/alcedo-ui/src/message_list/cells.rs:871
+#: crates/alcedo-ui/src/message_list/column_picker.rs:11
+#: crates/alcedo-ui/src/rule_editor.rs:233
+#: crates/alcedo-ui/src/rules.rs:214
+msgid "Account"
+msgstr "Compte"
+
+#: crates/alcedo-app/src/account_settings_form.rs:373
+#: crates/alcedo-ui/src/account_settings.rs:1955
+msgid "Each saved password appears as dots. Replace the dots only to change that password. Mail filters keep using the incoming sign-in."
+msgstr "Chaque mot de passe enregistré apparaît sous forme de points. Remplacez les points uniquement pour changer ce mot de passe. Les filtres de messagerie continuent d’utiliser la connexion entrante."
+
+#: crates/alcedo-app/src/account_settings_form.rs:377
+#: crates/alcedo-ui/src/account_settings.rs:630
+#: crates/alcedo-ui/src/account_settings.rs:1959
+msgid "The saved password appears as dots. Replace the dots only to change it."
+msgstr "Le mot de passe enregistré apparaît sous forme de points. Remplacez les points uniquement pour le changer."
 
 #: crates/alcedo-app/src/account_validation.rs:13
 #: crates/alcedo-ui/src/account_settings.rs:2364
@@ -166,6 +198,7 @@ msgid "More forward options"
 msgstr "Plus d’options de transfert"
 
 #: crates/alcedo-app/src/actions/menus.rs:267
+#: crates/alcedo-app/src/state/preferences.rs:215
 #: crates/alcedo-ui/src/account_settings.rs:740
 #: crates/alcedo-ui/src/account_settings.rs:740
 #: crates/alcedo-ui/src/contacts.rs:178
@@ -454,6 +487,7 @@ msgid "Contacts"
 msgstr "Contacts"
 
 #: crates/alcedo-app/src/actions/table.rs:453
+#: crates/alcedo-app/src/state/preferences.rs:213
 #: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
@@ -539,7 +573,8 @@ msgid "Edit Folder…"
 msgstr "Modifier le dossier…"
 
 #: crates/alcedo-app/src/actions/table.rs:555
-#: crates/alcedo-app/src/state/adding_account.rs:280
+#: crates/alcedo-app/src/state/adding_account.rs:284
+#: crates/alcedo-app/src/state/preferences.rs:220
 #: crates/alcedo-ui/src/account_settings.rs:124
 #: crates/alcedo-ui/src/add_account.rs:184
 #: crates/alcedo-ui/src/add_account.rs:197
@@ -699,7 +734,7 @@ msgstr "Tout _supprimer jusqu’à une date…"
 msgid "Account _Settings…"
 msgstr "_Paramètres du compte…"
 
-#: crates/alcedo-app/src/actions/table.rs:787
+#: crates/alcedo-app/src/actions/table.rs:791
 #: crates/alcedo-app/src/folder_menu.rs:128
 #: crates/alcedo-ui/src/menu.rs:247
 msgid "_Hide Account"
@@ -734,6 +769,29 @@ msgstr "« {filename} » est encore en cours de téléchargement"
 #: crates/alcedo-app/src/attachment_save.rs:66
 msgid "“{filename}” didn’t download completely, so it wasn’t saved. Reopen the message to download it again."
 msgstr "« {filename} » n’a pas été entièrement téléchargé et n’a donc pas été enregistré. Rouvrez le message pour le télécharger à nouveau."
+
+#: crates/alcedo-app/src/avatar_rules.rs:65
+#: crates/alcedo-ui/src/account_chip.rs:68
+#: crates/alcedo-ui/src/account_chip.rs:80
+#: crates/alcedo-ui/src/account_chip.rs:83
+#: crates/alcedo-ui/src/account_settings.rs:2094
+msgid "Could not read image"
+msgstr "Impossible de lire l’image"
+
+#: crates/alcedo-app/src/avatar_rules.rs:66
+#: crates/alcedo-ui/src/account_chip.rs:71
+msgid "Image is too large (max 10 MB)"
+msgstr "L’image est trop grande (10 Mo au maximum)"
+
+#: crates/alcedo-app/src/avatar_rules.rs:67
+#: crates/alcedo-ui/src/account_chip.rs:90
+#: crates/alcedo-ui/src/account_chip.rs:94
+msgid "Could not crop image"
+msgstr "Impossible de recadrer l’image"
+
+#: crates/alcedo-app/src/avatar_rules.rs:68
+msgid "Could not save image"
+msgstr "Impossible d’enregistrer l’image"
 
 #: crates/alcedo-app/src/compose_attachments.rs:261
 #: crates/alcedo-app/src/search_suggestions.rs:380
@@ -934,6 +992,8 @@ msgid "Edit Folder"
 msgstr "Modifier le dossier"
 
 #: crates/alcedo-app/src/folder_editor.rs:227
+#: crates/alcedo-app/src/state/account_page.rs:546
+#: crates/alcedo-app/src/state/preferences.rs:247
 #: crates/alcedo-ui/src/account_settings.rs:655
 #: crates/alcedo-ui/src/account_settings.rs:1814
 #: crates/alcedo-ui/src/account_settings.rs:2313
@@ -1133,21 +1193,6 @@ msgstr "De"
 #: crates/alcedo-ui/src/rule_editor.rs:673
 msgid "Folder"
 msgstr "Dossier"
-
-#: crates/alcedo-app/src/message_list/columns.rs:79
-#: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:379
-#: crates/alcedo-ui/src/account_settings.rs:1546
-#: crates/alcedo-ui/src/composer.rs:900
-#: crates/alcedo-ui/src/composer.rs:903
-#: crates/alcedo-ui/src/mail/accounts.rs:435
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:190
-#: crates/alcedo-ui/src/message_list/cells.rs:871
-#: crates/alcedo-ui/src/message_list/column_picker.rs:11
-#: crates/alcedo-ui/src/rule_editor.rs:233
-#: crates/alcedo-ui/src/rules.rs:214
-msgid "Account"
-msgstr "Compte"
 
 #: crates/alcedo-app/src/message_list/columns.rs:91
 #: crates/alcedo-ui/src/message_list/column_picker.rs:12
@@ -1366,6 +1411,217 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} octet"
 msgstr[1] "{n} octets"
 
+#: crates/alcedo-app/src/state/account_page.rs:199
+#: crates/alcedo-app/src/state/adding_account.rs:132
+#: crates/alcedo-ui/src/account_settings.rs:1307
+#: crates/alcedo-ui/src/add_account.rs:485
+#: crates/alcedo-ui/src/mail/accounts.rs:117
+msgid "Opening browser for sign-in…"
+msgstr "Ouverture du navigateur pour la connexion…"
+
+#: crates/alcedo-app/src/state/account_page.rs:257
+#: crates/alcedo-app/src/state/account_page.rs:264
+#: crates/alcedo-ui/src/mail/accounts.rs:67
+#: crates/alcedo-ui/src/mail/accounts.rs:71
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
+#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
+msgid "Account saved"
+msgstr "Compte enregistré"
+
+#: crates/alcedo-app/src/state/account_page.rs:480
+#: crates/alcedo-ui/src/account_settings.rs:485
+msgid "Google (browser sign-in)"
+msgstr "Google (connexion par le navigateur)"
+
+#: crates/alcedo-app/src/state/account_page.rs:483
+#: crates/alcedo-ui/src/account_settings.rs:488
+msgid "Microsoft (browser sign-in)"
+msgstr "Microsoft (connexion par le navigateur)"
+
+#: crates/alcedo-app/src/state/account_page.rs:484
+#: crates/alcedo-ui/src/account_settings.rs:489
+msgid "Username and password (already saved)"
+msgstr "Nom d’utilisateur et mot de passe (déjà enregistrés)"
+
+#: crates/alcedo-app/src/state/account_page.rs:492
+#: crates/alcedo-ui/src/account_settings.rs:498
+msgid "Identity"
+msgstr "Identité"
+
+#: crates/alcedo-app/src/state/account_page.rs:493
+#: crates/alcedo-ui/src/account_settings.rs:500
+msgid "Account name is only a label inside Alcedo. Email is the mailbox address and the default From. Your name is what people see when you react. Leave Chip blank to use initials from the account name."
+msgstr "Le nom du compte n’est qu’une étiquette dans Alcedo. L’adresse e-mail est celle de la boîte aux lettres et l’expéditeur par défaut. Votre nom est ce que les gens voient quand vous réagissez. Laissez Pastille vide pour utiliser les initiales du nom du compte."
+
+#: crates/alcedo-app/src/state/account_page.rs:496
+#: crates/alcedo-app/src/state/adding_account.rs:289
+#: crates/alcedo-ui/src/account_settings.rs:426
+#: crates/alcedo-ui/src/add_account.rs:85
+msgid "Account name"
+msgstr "Nom du compte"
+
+#: crates/alcedo-app/src/state/account_page.rs:497
+#: crates/alcedo-app/src/state/adding_account.rs:288
+#: crates/alcedo-ui/src/account_settings.rs:432
+#: crates/alcedo-ui/src/account_settings.rs:2301
+#: crates/alcedo-ui/src/add_account.rs:86
+#: crates/alcedo-ui/src/address_popover.rs:273
+#: crates/alcedo-ui/src/contacts.rs:898
+msgid "Email"
+msgstr "Adresse e-mail"
+
+#: crates/alcedo-app/src/state/account_page.rs:498
+#: crates/alcedo-ui/src/account_settings.rs:438
+msgid "Your name"
+msgstr "Votre nom"
+
+#: crates/alcedo-app/src/state/account_page.rs:499
+#: crates/alcedo-ui/src/account_settings.rs:444
+#: crates/alcedo-ui/src/message_list/cells.rs:926
+msgid "Chip"
+msgstr "Pastille"
+
+#: crates/alcedo-app/src/state/account_page.rs:500
+#: crates/alcedo-ui/src/account_settings.rs:456
+msgid "Background"
+msgstr "Arrière-plan"
+
+#: crates/alcedo-app/src/state/account_page.rs:501
+#: crates/alcedo-ui/src/account_settings.rs:457
+msgid "Color behind the chip initials"
+msgstr "Couleur derrière les initiales de la pastille"
+
+#: crates/alcedo-app/src/state/account_page.rs:502
+#: crates/alcedo-ui/src/account_settings.rs:450
+msgid "Chip color"
+msgstr "Couleur de la pastille"
+
+#: crates/alcedo-app/src/state/account_page.rs:503
+msgid "Custom color"
+msgstr "Couleur personnalisée"
+
+#: crates/alcedo-app/src/state/account_page.rs:504
+#: crates/alcedo-ui/src/account_settings.rs:464
+msgid "Photo"
+msgstr "Photo"
+
+#: crates/alcedo-app/src/state/account_page.rs:506
+#: crates/alcedo-ui/src/account_settings.rs:514
+#: crates/alcedo-ui/src/account_settings.rs:2057
+msgid "None"
+msgstr "Aucune"
+
+#: crates/alcedo-app/src/state/account_page.rs:508
+#: crates/alcedo-ui/src/account_settings.rs:2060
+msgid "Cropped to a circle"
+msgstr "Recadrée en cercle"
+
+#: crates/alcedo-app/src/state/account_page.rs:510
+#: crates/alcedo-ui/src/account_settings.rs:469
+msgid "Remove photo"
+msgstr "Retirer la photo"
+
+#: crates/alcedo-app/src/state/account_page.rs:511
+#: crates/alcedo-ui/src/account_settings.rs:492
+msgid "Sign-in method"
+msgstr "Méthode de connexion"
+
+#: crates/alcedo-app/src/state/account_page.rs:512
+#: crates/alcedo-ui/src/account_settings.rs:557
+#: crates/alcedo-ui/src/preferences.rs:288
+msgid "Incoming mail"
+msgstr "Courrier entrant"
+
+#: crates/alcedo-app/src/state/account_page.rs:513
+#: crates/alcedo-app/src/state/adding_account.rs:300
+#: crates/alcedo-ui/src/account_settings.rs:545
+#: crates/alcedo-ui/src/add_account.rs:113
+msgid "IMAP host"
+msgstr "Serveur IMAP"
+
+#: crates/alcedo-app/src/state/account_page.rs:514
+#: crates/alcedo-app/src/state/adding_account.rs:301
+#: crates/alcedo-ui/src/account_settings.rs:553
+#: crates/alcedo-ui/src/add_account.rs:115
+msgid "IMAP port"
+msgstr "Port IMAP"
+
+#: crates/alcedo-app/src/state/account_page.rs:515
+#: crates/alcedo-ui/src/account_settings.rs:594
+#: crates/alcedo-ui/src/preferences.rs:350
+msgid "Outgoing mail"
+msgstr "Courrier sortant"
+
+#: crates/alcedo-app/src/state/account_page.rs:516
+#: crates/alcedo-app/src/state/adding_account.rs:302
+#: crates/alcedo-ui/src/account_settings.rs:563
+#: crates/alcedo-ui/src/add_account.rs:118
+msgid "SMTP host"
+msgstr "Serveur SMTP"
+
+#: crates/alcedo-app/src/state/account_page.rs:517
+#: crates/alcedo-app/src/state/adding_account.rs:303
+#: crates/alcedo-ui/src/account_settings.rs:571
+#: crates/alcedo-ui/src/add_account.rs:120
+msgid "SMTP port"
+msgstr "Port SMTP"
+
+#: crates/alcedo-app/src/state/account_page.rs:518
+#: crates/alcedo-app/src/state/adding_account.rs:304
+#: crates/alcedo-ui/src/account_settings.rs:576
+#: crates/alcedo-ui/src/add_account.rs:124
+msgid "SMTP security"
+msgstr "Sécurité SMTP"
+
+#: crates/alcedo-app/src/state/account_page.rs:519
+#: crates/alcedo-ui/src/account_settings.rs:577
+msgid "SSL/TLS (port 465) or STARTTLS (port 587). Unencrypted SMTP is not supported."
+msgstr "SSL/TLS (port 465) ou STARTTLS (port 587). Le SMTP non chiffré n’est pas pris en charge."
+
+#: crates/alcedo-app/src/state/account_page.rs:534
+#: crates/alcedo-ui/src/account_settings.rs:629
+#: crates/alcedo-ui/src/account_settings.rs:635
+msgid "Authentication"
+msgstr "Authentification"
+
+#: crates/alcedo-app/src/state/account_page.rs:536
+#: crates/alcedo-app/src/state/adding_account.rs:294
+#: crates/alcedo-ui/src/account_settings.rs:601
+#: crates/alcedo-ui/src/add_account.rs:92
+msgid "Different SMTP sign-in"
+msgstr "Connexion SMTP distincte"
+
+#: crates/alcedo-app/src/state/account_page.rs:537
+#: crates/alcedo-app/src/state/adding_account.rs:295
+#: crates/alcedo-ui/src/account_settings.rs:602
+#: crates/alcedo-ui/src/add_account.rs:93
+msgid "Use a separate username and password for outgoing mail."
+msgstr "Utiliser un nom d’utilisateur et un mot de passe distincts pour le courrier sortant."
+
+#: crates/alcedo-app/src/state/account_page.rs:540
+#: crates/alcedo-app/src/state/adding_account.rs:296
+#: crates/alcedo-ui/src/account_settings.rs:612
+#: crates/alcedo-ui/src/account_settings.rs:1953
+#: crates/alcedo-ui/src/add_account.rs:98
+#: crates/alcedo-ui/src/add_account.rs:295
+msgid "SMTP username"
+msgstr "Nom d’utilisateur SMTP"
+
+#: crates/alcedo-app/src/state/account_page.rs:542
+#: crates/alcedo-app/src/state/adding_account.rs:293
+msgid "Show Password"
+msgstr "Afficher le mot de passe"
+
+#: crates/alcedo-app/src/state/account_page.rs:544
+#: crates/alcedo-ui/src/account_settings.rs:620
+msgid "Sign in again"
+msgstr "Se reconnecter"
+
+#: crates/alcedo-app/src/state/account_page.rs:545
+#: crates/alcedo-ui/src/account_settings.rs:621
+msgid "Opens the browser to refresh this account."
+msgstr "Ouvre le navigateur pour actualiser ce compte."
+
 #: crates/alcedo-app/src/state/activity.rs:146
 #: crates/alcedo-ui/src/activity_log.rs:227
 msgid "No activity yet"
@@ -1393,7 +1649,8 @@ msgid "Activity"
 msgstr "Activité"
 
 #: crates/alcedo-app/src/state/activity.rs:156
-#: crates/alcedo-app/src/state/adding_account.rs:283
+#: crates/alcedo-app/src/state/adding_account.rs:287
+#: crates/alcedo-app/src/state/preferences.rs:214
 #: crates/alcedo-ui/src/activity_log.rs:158
 #: crates/alcedo-ui/src/pgp_banner.rs:183
 #: crates/alcedo-ui/src/rules.rs:60
@@ -1444,6 +1701,8 @@ msgid "Sync"
 msgstr "Synchronisation"
 
 #: crates/alcedo-app/src/state/activity.rs:195
+#: crates/alcedo-app/src/state/preferences.rs:216
+#: crates/alcedo-app/src/state/preferences.rs:224
 #: crates/alcedo-ui/src/account_settings.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:140
 #: crates/alcedo-ui/src/activity_log.rs:200
@@ -1473,22 +1732,16 @@ msgstr "Journal d’activité enregistré"
 msgid "Could not save activity log"
 msgstr "Impossible d’enregistrer le journal d’activité"
 
-#: crates/alcedo-app/src/state/adding_account.rs:132
-#: crates/alcedo-ui/src/account_settings.rs:1307
-#: crates/alcedo-ui/src/add_account.rs:485
-#: crates/alcedo-ui/src/mail/accounts.rs:117
-msgid "Opening browser for sign-in…"
-msgstr "Ouverture du navigateur pour la connexion…"
-
-#: crates/alcedo-app/src/state/adding_account.rs:194
+#: crates/alcedo-app/src/state/adding_account.rs:198
 #: crates/alcedo-ui/src/folder_bar.rs:1180
 msgid "{email} added"
 msgstr "{email} ajouté"
 
-#: crates/alcedo-app/src/state/adding_account.rs:281
+#: crates/alcedo-app/src/state/adding_account.rs:285
 #: crates/alcedo-app/src/state/asking.rs:461
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/overlays.rs:281
+#: crates/alcedo-app/src/state/preferences.rs:248
 #: crates/alcedo-ui/src/account_settings.rs:1453
 #: crates/alcedo-ui/src/account_settings.rs:1483
 #: crates/alcedo-ui/src/account_settings.rs:1812
@@ -1525,7 +1778,7 @@ msgstr "{email} ajouté"
 msgid "Cancel"
 msgstr "Annuler"
 
-#: crates/alcedo-app/src/state/adding_account.rs:282
+#: crates/alcedo-app/src/state/adding_account.rs:286
 #: crates/alcedo-ui/src/account_settings.rs:2315
 #: crates/alcedo-ui/src/add_account.rs:179
 #: crates/alcedo-ui/src/address_popover.rs:284
@@ -1535,101 +1788,32 @@ msgstr "Annuler"
 msgid "Add"
 msgstr "Ajouter"
 
-#: crates/alcedo-app/src/state/adding_account.rs:284
-#: crates/alcedo-ui/src/account_settings.rs:432
-#: crates/alcedo-ui/src/account_settings.rs:2301
-#: crates/alcedo-ui/src/add_account.rs:86
-#: crates/alcedo-ui/src/address_popover.rs:273
-#: crates/alcedo-ui/src/contacts.rs:898
-msgid "Email"
-msgstr "Adresse e-mail"
-
-#: crates/alcedo-app/src/state/adding_account.rs:285
-#: crates/alcedo-ui/src/account_settings.rs:426
-#: crates/alcedo-ui/src/add_account.rs:85
-msgid "Account name"
-msgstr "Nom du compte"
-
-#: crates/alcedo-app/src/state/adding_account.rs:286
+#: crates/alcedo-app/src/state/adding_account.rs:290
 #: crates/alcedo-ui/src/add_account.rs:103
 msgid "Provider"
 msgstr "Fournisseur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:289
-msgid "Show Password"
-msgstr "Afficher le mot de passe"
-
-#: crates/alcedo-app/src/state/adding_account.rs:290
-#: crates/alcedo-ui/src/account_settings.rs:601
-#: crates/alcedo-ui/src/add_account.rs:92
-msgid "Different SMTP sign-in"
-msgstr "Connexion SMTP distincte"
-
-#: crates/alcedo-app/src/state/adding_account.rs:291
-#: crates/alcedo-ui/src/account_settings.rs:602
-#: crates/alcedo-ui/src/add_account.rs:93
-msgid "Use a separate username and password for outgoing mail."
-msgstr "Utiliser un nom d’utilisateur et un mot de passe distincts pour le courrier sortant."
-
-#: crates/alcedo-app/src/state/adding_account.rs:292
-#: crates/alcedo-ui/src/account_settings.rs:612
-#: crates/alcedo-ui/src/account_settings.rs:1953
-#: crates/alcedo-ui/src/add_account.rs:98
-#: crates/alcedo-ui/src/add_account.rs:295
-msgid "SMTP username"
-msgstr "Nom d’utilisateur SMTP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:294
+#: crates/alcedo-app/src/state/adding_account.rs:298
 #: crates/alcedo-ui/src/add_account.rs:145
 msgid "Server Settings"
 msgstr "Paramètres du serveur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:295
+#: crates/alcedo-app/src/state/adding_account.rs:299
 #: crates/alcedo-ui/src/add_account.rs:146
 msgid "Filled in from your email address when Alcedo recognizes it."
 msgstr "Rempli à partir de votre adresse e-mail quand Alcedo la reconnaît."
 
-#: crates/alcedo-app/src/state/adding_account.rs:296
-#: crates/alcedo-ui/src/account_settings.rs:545
-#: crates/alcedo-ui/src/add_account.rs:113
-msgid "IMAP host"
-msgstr "Serveur IMAP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:297
-#: crates/alcedo-ui/src/account_settings.rs:553
-#: crates/alcedo-ui/src/add_account.rs:115
-msgid "IMAP port"
-msgstr "Port IMAP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:298
-#: crates/alcedo-ui/src/account_settings.rs:563
-#: crates/alcedo-ui/src/add_account.rs:118
-msgid "SMTP host"
-msgstr "Serveur SMTP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:299
-#: crates/alcedo-ui/src/account_settings.rs:571
-#: crates/alcedo-ui/src/add_account.rs:120
-msgid "SMTP port"
-msgstr "Port SMTP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:300
-#: crates/alcedo-ui/src/account_settings.rs:576
-#: crates/alcedo-ui/src/add_account.rs:124
-msgid "SMTP security"
-msgstr "Sécurité SMTP"
-
-#: crates/alcedo-app/src/state/adding_account.rs:301
+#: crates/alcedo-app/src/state/adding_account.rs:305
 #: crates/alcedo-ui/src/add_account.rs:160
 msgid "Browser sign-in"
 msgstr "Connexion par le navigateur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:302
+#: crates/alcedo-app/src/state/adding_account.rs:306
 #: crates/alcedo-ui/src/add_account.rs:161
 msgid "Click Add to open your browser and complete sign-in."
 msgstr "Cliquez sur Ajouter pour ouvrir votre navigateur et terminer la connexion."
 
-#: crates/alcedo-app/src/state/adding_account.rs:303
+#: crates/alcedo-app/src/state/adding_account.rs:307
 #: crates/alcedo-ui/src/mail/accounts.rs:570
 msgid "Waiting for browser…"
 msgstr "En attente du navigateur…"
@@ -1715,6 +1899,7 @@ msgstr "Votre message n’a pas été envoyé."
 
 #: crates/alcedo-app/src/state/asking.rs:426
 #: crates/alcedo-app/src/state/asking.rs:464
+#: crates/alcedo-app/src/state/preferences.rs:249
 #: crates/alcedo-ui/src/account_settings.rs:1813
 #: crates/alcedo-ui/src/composer.rs:2519
 #: crates/alcedo-ui/src/mail/drafts.rs:39
@@ -1965,6 +2150,21 @@ msgstr "Filtrer les commandes"
 msgid "No matching commands"
 msgstr "Aucune commande correspondante"
 
+#: crates/alcedo-app/src/state/preferences.rs:197
+#: crates/alcedo-app/src/status_text.rs:57
+#: crates/alcedo-ui/src/account_settings.rs:178
+#: crates/alcedo-ui/src/folder_bar.rs:1167
+#: crates/alcedo-ui/src/folder_bar.rs:1333
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:372
+msgid "Sign-in required"
+msgstr "Connexion requise"
+
+#: crates/alcedo-app/src/state/preferences.rs:219
+#: crates/alcedo-ui/src/account_settings.rs:119
+#: crates/alcedo-ui/src/account_settings.rs:167
+msgid "Add an email account to send and receive mail."
+msgstr "Ajoutez un compte de messagerie pour envoyer et recevoir des e-mails."
+
 #: crates/alcedo-app/src/state/search.rs:88
 #: crates/alcedo-app/src/state/search.rs:95
 #: crates/alcedo-app/src/state/search.rs:98
@@ -2012,7 +2212,7 @@ msgstr "Échec de l’envoi"
 msgid "Send failed: {reason}"
 msgstr "Échec de l’envoi : {reason}"
 
-#: crates/alcedo-app/src/state/sign_in.rs:290
+#: crates/alcedo-app/src/state/sign_in.rs:304
 #: crates/alcedo-ui/src/browser_sign_in.rs:70
 msgid "OAuth sign-in was interrupted"
 msgstr "La connexion OAuth a été interrompue"
@@ -2022,21 +2222,21 @@ msgstr "La connexion OAuth a été interrompue"
 msgid "Signature images were left out because this message already has 10 images."
 msgstr "Les images de la signature ont été omises, car ce message contient déjà 10 images."
 
-#: crates/alcedo-app/src/state/view_model.rs:277
+#: crates/alcedo-app/src/state/view_model.rs:278
 #: crates/alcedo-ui/src/status_bar.rs:185
 msgid "Never synced"
 msgstr "Jamais synchronisé"
 
-#: crates/alcedo-app/src/state/view_model.rs:319
-#: crates/alcedo-app/src/state/view_model.rs:321
-#: crates/alcedo-app/src/state/view_model.rs:329
+#: crates/alcedo-app/src/state/view_model.rs:320
+#: crates/alcedo-app/src/state/view_model.rs:322
+#: crates/alcedo-app/src/state/view_model.rs:330
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr "Inconnu"
 
-#: crates/alcedo-app/src/state/view_model.rs:378
+#: crates/alcedo-app/src/state/view_model.rs:379
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -2137,14 +2337,6 @@ msgstr "À jour"
 #: crates/alcedo-app/src/status_text.rs:56
 msgid "Polling"
 msgstr "Interrogation"
-
-#: crates/alcedo-app/src/status_text.rs:57
-#: crates/alcedo-ui/src/account_settings.rs:178
-#: crates/alcedo-ui/src/folder_bar.rs:1167
-#: crates/alcedo-ui/src/folder_bar.rs:1333
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:372
-msgid "Sign-in required"
-msgstr "Connexion requise"
 
 #: crates/alcedo-app/src/status_text.rs:58
 msgid "Mock data"
@@ -2711,26 +2903,6 @@ msgstr "Reconnexion…"
 msgid "Loading {folder}…"
 msgstr "Chargement de {folder}…"
 
-#: crates/alcedo-ui/src/account_chip.rs:66
-#: crates/alcedo-ui/src/account_chip.rs:77
-#: crates/alcedo-ui/src/account_settings.rs:2094
-msgid "Could not read image"
-msgstr "Impossible de lire l’image"
-
-#: crates/alcedo-ui/src/account_chip.rs:69
-msgid "Image is too large (max 10 MB)"
-msgstr "L’image est trop grande (10 Mo au maximum)"
-
-#: crates/alcedo-ui/src/account_chip.rs:84
-#: crates/alcedo-ui/src/account_chip.rs:92
-msgid "Could not crop image"
-msgstr "Impossible de recadrer l’image"
-
-#: crates/alcedo-ui/src/account_settings.rs:119
-#: crates/alcedo-ui/src/account_settings.rs:167
-msgid "Add an email account to send and receive mail."
-msgstr "Ajoutez un compte de messagerie pour envoyer et recevoir des e-mails."
-
 #: crates/alcedo-ui/src/account_settings.rs:1404
 msgid "Choose a passphrase"
 msgstr "Choisissez une phrase secrète"
@@ -2757,10 +2929,6 @@ msgstr "Supprimer le compte ?"
 #: crates/alcedo-ui/src/account_settings.rs:1478
 msgid "Mail for {email} will be deleted from this computer. The mailbox on the server is not deleted."
 msgstr "Les messages de {email} seront supprimés de cet ordinateur. La boîte aux lettres sur le serveur n’est pas supprimée."
-
-#: crates/alcedo-ui/src/account_settings.rs:1955
-msgid "Each saved password appears as dots. Replace the dots only to change that password. Mail filters keep using the incoming sign-in."
-msgstr "Chaque mot de passe enregistré apparaît sous forme de points. Remplacez les points uniquement pour changer ce mot de passe. Les filtres de messagerie continuent d’utiliser la connexion entrante."
 
 #: crates/alcedo-ui/src/account_settings.rs:1971
 #: crates/alcedo-ui/src/account_settings.rs:2025
@@ -2791,10 +2959,6 @@ msgstr "Laissez la phrase secrète vide si la clé n’est pas chiffrée."
 #: crates/alcedo-ui/src/account_settings.rs:2036
 msgid "Import"
 msgstr "Importer"
-
-#: crates/alcedo-ui/src/account_settings.rs:2060
-msgid "Cropped to a circle"
-msgstr "Recadrée en cercle"
 
 #: crates/alcedo-ui/src/account_settings.rs:2070
 msgid "Choose chip photo"
@@ -2853,68 +3017,10 @@ msgstr "Empreinte {fingerprint}"
 msgid "No key configured for this account"
 msgstr "Aucune clé configurée pour ce compte"
 
-#: crates/alcedo-ui/src/account_settings.rs:438
-msgid "Your name"
-msgstr "Votre nom"
-
-#: crates/alcedo-ui/src/account_settings.rs:444
-#: crates/alcedo-ui/src/message_list/cells.rs:926
-msgid "Chip"
-msgstr "Pastille"
-
-#: crates/alcedo-ui/src/account_settings.rs:450
-msgid "Chip color"
-msgstr "Couleur de la pastille"
-
-#: crates/alcedo-ui/src/account_settings.rs:456
-msgid "Background"
-msgstr "Arrière-plan"
-
-#: crates/alcedo-ui/src/account_settings.rs:457
-msgid "Color behind the chip initials"
-msgstr "Couleur derrière les initiales de la pastille"
-
-#: crates/alcedo-ui/src/account_settings.rs:464
-msgid "Photo"
-msgstr "Photo"
-
-#: crates/alcedo-ui/src/account_settings.rs:469
-msgid "Remove photo"
-msgstr "Retirer la photo"
-
-#: crates/alcedo-ui/src/account_settings.rs:485
-msgid "Google (browser sign-in)"
-msgstr "Google (connexion par le navigateur)"
-
-#: crates/alcedo-ui/src/account_settings.rs:488
-msgid "Microsoft (browser sign-in)"
-msgstr "Microsoft (connexion par le navigateur)"
-
-#: crates/alcedo-ui/src/account_settings.rs:489
-msgid "Username and password (already saved)"
-msgstr "Nom d’utilisateur et mot de passe (déjà enregistrés)"
-
-#: crates/alcedo-ui/src/account_settings.rs:492
-msgid "Sign-in method"
-msgstr "Méthode de connexion"
-
-#: crates/alcedo-ui/src/account_settings.rs:498
-msgid "Identity"
-msgstr "Identité"
-
-#: crates/alcedo-ui/src/account_settings.rs:500
-msgid "Account name is only a label inside Alcedo. Email is the mailbox address and the default From. Your name is what people see when you react. Leave Chip blank to use initials from the account name."
-msgstr "Le nom du compte n’est qu’une étiquette dans Alcedo. L’adresse e-mail est celle de la boîte aux lettres et l’expéditeur par défaut. Votre nom est ce que les gens voient quand vous réagissez. Laissez Pastille vide pour utiliser les initiales du nom du compte."
-
 #: crates/alcedo-ui/src/account_settings.rs:513
 #: crates/alcedo-ui/src/signature_dialog.rs:293
 msgid "Signature"
 msgstr "Signature"
-
-#: crates/alcedo-ui/src/account_settings.rs:514
-#: crates/alcedo-ui/src/account_settings.rs:2057
-msgid "None"
-msgstr "Aucune"
 
 #: crates/alcedo-ui/src/account_settings.rs:519
 msgid "Edit"
@@ -2936,38 +3042,6 @@ msgstr "Quand vous envoyez depuis une adresse enregistrée du domaine de ce comp
 #: crates/alcedo-ui/src/account_settings.rs:536
 msgid "Add Address"
 msgstr "Ajouter une adresse"
-
-#: crates/alcedo-ui/src/account_settings.rs:557
-#: crates/alcedo-ui/src/preferences.rs:288
-msgid "Incoming mail"
-msgstr "Courrier entrant"
-
-#: crates/alcedo-ui/src/account_settings.rs:577
-msgid "SSL/TLS (port 465) or STARTTLS (port 587). Unencrypted SMTP is not supported."
-msgstr "SSL/TLS (port 465) ou STARTTLS (port 587). Le SMTP non chiffré n’est pas pris en charge."
-
-#: crates/alcedo-ui/src/account_settings.rs:594
-#: crates/alcedo-ui/src/preferences.rs:350
-msgid "Outgoing mail"
-msgstr "Courrier sortant"
-
-#: crates/alcedo-ui/src/account_settings.rs:620
-msgid "Sign in again"
-msgstr "Se reconnecter"
-
-#: crates/alcedo-ui/src/account_settings.rs:621
-msgid "Opens the browser to refresh this account."
-msgstr "Ouvre le navigateur pour actualiser ce compte."
-
-#: crates/alcedo-ui/src/account_settings.rs:629
-#: crates/alcedo-ui/src/account_settings.rs:635
-msgid "Authentication"
-msgstr "Authentification"
-
-#: crates/alcedo-ui/src/account_settings.rs:630
-#: crates/alcedo-ui/src/account_settings.rs:1959
-msgid "The saved password appears as dots. Replace the dots only to change it."
-msgstr "Le mot de passe enregistré apparaît sous forme de points. Remplacez les points uniquement pour le changer."
 
 #: crates/alcedo-ui/src/account_settings.rs:667
 msgid "Sign outgoing mail"
@@ -3891,13 +3965,6 @@ msgstr "Compte supprimé"
 #: crates/alcedo-ui/src/mail/accounts.rs:312
 msgid "Open inbox"
 msgstr "Ouvrir la boîte de réception"
-
-#: crates/alcedo-ui/src/mail/accounts.rs:67
-#: crates/alcedo-ui/src/mail/accounts.rs:71
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
-#: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
-msgid "Account saved"
-msgstr "Compte enregistré"
 
 #: crates/alcedo-ui/src/mail/delete.rs:584
 #: crates/alcedo-ui/src/mail/delete.rs:589

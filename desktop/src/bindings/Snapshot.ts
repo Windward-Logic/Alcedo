@@ -12,6 +12,7 @@ import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { MenuDto } from "./MenuDto";
 import type { PaletteDto } from "./PaletteDto";
+import type { PreferencesDto } from "./PreferencesDto";
 import type { ReaderDto } from "./ReaderDto";
 import type { SettingsDto } from "./SettingsDto";
 import type { SignInDto } from "./SignInDto";
@@ -47,4 +48,9 @@ sign_in: SignInDto | null,
 /**
  * The add-account dialog, while it is open.
  */
-add_account: AddAccountDto | null, };
+add_account: AddAccountDto | null, 
+/**
+ * The Preferences window, while it is open. Boxed: the page's labels
+ * make it large, and a snapshot is often held by value.
+ */
+preferences: PreferencesDto | null, };

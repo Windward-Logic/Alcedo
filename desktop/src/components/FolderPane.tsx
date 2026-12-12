@@ -8,6 +8,7 @@ import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
 import { carriesMessage, draggedMessage } from '../state/dragMessages';
 import { sameView } from '../state/screen';
+import { AccountChip } from './AccountChip';
 import type { Point } from './ContextMenu';
 import { Icon } from './Icon';
 
@@ -81,9 +82,10 @@ export function FolderPane({
                 onContextMenu={menuFor({ kind: 'account', account: account.id })}
               >
                 <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
-                <span className="avatar" style={{ background: account.accent }}>
-                  {account.avatar_text}
-                </span>
+                <AccountChip
+                  chip={{ text: account.avatar_text, accent: account.accent, photo_url: account.photo_url }}
+                  size={20}
+                />
                 <span className="account-label">{account.label}</span>
               </button>
               {!tree.collapsed && (

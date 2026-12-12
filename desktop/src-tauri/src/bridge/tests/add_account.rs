@@ -44,7 +44,7 @@ impl Running {
     }
 
     /// Every patch as JSON into `seen`, up to the first `found` accepts.
-    async fn collect_until<T>(
+    pub(super) async fn collect_until<T>(
         &mut self,
         seen: &mut Vec<String>,
         mut found: impl FnMut(&PatchKind) -> Option<T>,

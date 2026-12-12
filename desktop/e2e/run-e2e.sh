@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs one end-to-end check (accounts-add.mjs, columns.mjs, conversations.mjs, delete.mjs, editor-guard.mjs, errors.mjs, folders.mjs, guard.mjs, hostile.mjs, large.mjs, links.mjs,
+# Runs one end-to-end check (accounts-add.mjs, account-settings.mjs, columns.mjs, conversations.mjs, delete.mjs, editor-guard.mjs, errors.mjs, folders.mjs, guard.mjs, hostile.mjs, large.mjs, links.mjs,
 # attachments.mjs, compose.mjs, drafts.mjs, formats.mjs, popout.mjs, recipients.mjs, reply.mjs, reply-hostile.mjs, move.mjs, reload.mjs, search.mjs, select.mjs, send.mjs or shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
@@ -10,6 +10,8 @@
 # send.mjs runs on ALCEDO_MOCK=1: its failing send uses a recipient the mock server refuses.
 # accounts-add.mjs runs on ALCEDO_MOCK=1: its sign-ins are the demo's fake flow, and its
 # refused login is the mock server's wrong password.
+# account-settings.mjs runs on ALCEDO_MOCK=1: its refused password is the mock
+# server's wrong password, and its photo comes through ALCEDO_E2E_PICK_DIR.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SCRIPT=$1
@@ -39,8 +41,8 @@ mkdir -p "$XDG_DATA_HOME"
 # config a run reads are never the owner's own.
 export XDG_CONFIG_HOME="$WORK/xdg-config"
 mkdir -p "$XDG_CONFIG_HOME"
-# attachments.mjs: the folder a debug build's file dialog answers from (it
-# cannot be driven). Read only by debug builds on mock data.
+# attachments.mjs and account-settings.mjs: the folder a debug build's file
+# dialogs answer from (they cannot be driven). Read only by debug builds on mock data.
 export ALCEDO_E2E_PICK_DIR="$WORK/pick"
 mkdir -p "$ALCEDO_E2E_PICK_DIR"
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &

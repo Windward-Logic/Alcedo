@@ -1,5 +1,7 @@
 //! The `alcedo-mail` scheme: serves prepared mail documents and their inline
-//! images to the reader's sandboxed frame.
+//! images to the reader's sandboxed frame, and account chip photos to the
+//! app's own page (`/avatar/<account>`, and `/avatar/<account>/pending` for
+//! the one picked on an account page and not saved yet).
 //!
 //! [`build_response`] is pure: it reads only the [`ResourceStore`] it is given
 //! (never the file system), so every header is unit-tested. The headers are
@@ -8,7 +10,7 @@
 //! document was prepared with remote images allowed.
 
 use alcedo_app::mail_document::{PREVIEW_PATH_PREFIX, PreparedDocument};
-use alcedo_core::MessageId;
+use alcedo_core::{AccountId, MessageId};
 use tauri::http::{Response, StatusCode, header};
 
 use crate::webview_policy::mail_origin;
@@ -26,6 +28,8 @@ pub trait ResourceStore {
     fn inline_image(&self, sha256: &str) -> Option<&[u8]>;
     /// A composer's Markdown preview, rendered by `AppState`.
     fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument>;
+    /// The chip photo of `account`, or (`pending`) the one on its open page.
+    fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]>;
 }
 
 /// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
@@ -47,7 +51,33 @@ pub fn build_response(
     if let Some(id) = path.strip_prefix(PREVIEW_PATH_PREFIX) {
         return preview_response(id, query, store, frame_ancestors);
     }
+    if let Some(rest) = path.strip_prefix("/avatar/") {
+        return avatar_response(rest, store);
+    }
     not_found()
+}
+
+/// `<account>` or `<account>/pending`, the account id in its one written
+/// form (lower case, with hyphens). The `?v=` that names the photo's bytes is
+/// only for the webview's cache and is not read.
+fn avatar_response(rest: &str, store: &impl ResourceStore) -> Response<Vec<u8>> {
+    let (id, pending) = match rest.strip_suffix("/pending") {
+        Some(id) => (id, true),
+        None => (rest, false),
+    };
+    let Some(account) = parse_account_id(id) else {
+        return not_found();
+    };
+    let Some(bytes) = store.avatar(account, pending) else {
+        return not_found();
+    };
+    raster_response(bytes)
+}
+
+fn parse_account_id(text: &str) -> Option<AccountId> {
+    let id = uuid::Uuid::try_parse(text).ok()?;
+    let canonical = id.hyphenated().to_string();
+    (canonical == text).then_some(AccountId(id))
 }
 
 fn message_response(
@@ -108,6 +138,11 @@ fn inline_image_response(sha: &str, store: &impl ResourceStore) -> Response<Vec<
     let Some(bytes) = store.inline_image(sha) else {
         return not_found();
     };
+    raster_response(bytes)
+}
+
+/// A picture, only if its first bytes say it is one (never HTML or SVG).
+fn raster_response(bytes: &[u8]) -> Response<Vec<u8>> {
     let Some(mime) = alcedo_core::raster_image_mime(bytes) else {
         return not_found();
     };
@@ -181,6 +216,7 @@ mod tests {
         documents: HashMap<(MessageId, String), PreparedDocument>,
         images: HashMap<String, Vec<u8>>,
         previews: HashMap<(u32, String), PreparedDocument>,
+        avatars: HashMap<(AccountId, bool), Vec<u8>>,
     }
 
     impl ResourceStore for Store {
@@ -192,6 +228,9 @@ mod tests {
         }
         fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument> {
             self.previews.get(&(composer, key.to_string()))
+        }
+        fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]> {
+            self.avatars.get(&(account, pending)).map(Vec::as_slice)
         }
     }
 
@@ -367,5 +406,64 @@ mod tests {
             let response = build_response(path, &store, ANCESTORS);
             assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
         }
+    }
+
+    const ACCOUNT: &str = "33333333-3333-3333-3333-333333333333";
+
+    fn with_photo(pending: bool, bytes: &[u8]) -> Store {
+        let mut store = Store::default();
+        let account = AccountId(uuid::Uuid::parse_str(ACCOUNT).unwrap());
+        store.avatars.insert((account, pending), bytes.to_vec());
+        store
+    }
+
+    #[test]
+    fn an_accounts_photo_is_served_as_a_picture() {
+        let store = with_photo(false, PNG);
+        let response = build_response(&format!("/avatar/{ACCOUNT}?v=0123"), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
+        assert_eq!(
+            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+            "nosniff"
+        );
+        assert_eq!(response.body(), PNG);
+        let pending = build_response(&format!("/avatar/{ACCOUNT}/pending"), &store, ANCESTORS);
+        assert_eq!(
+            pending.status(),
+            StatusCode::NOT_FOUND,
+            "the saved one is not the pending one"
+        );
+    }
+
+    #[test]
+    fn the_photo_picked_on_a_page_is_served_under_pending() {
+        let store = with_photo(true, PNG);
+        let response = build_response(&format!("/avatar/{ACCOUNT}/pending?v=1"), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn a_photo_is_found_only_by_the_account_ids_written_form() {
+        let store = with_photo(false, PNG);
+        for path in [
+            "/avatar/33333333333333333333333333333333",
+            "/avatar/{33333333-3333-3333-3333-333333333333}",
+            "/avatar/urn:uuid:33333333-3333-3333-3333-333333333333",
+            "/avatar/33333333-3333-3333-3333-333333333333/",
+            "/avatar/33333333-3333-3333-3333-333333333333/other",
+            "/avatar/../msg/1",
+            "/avatar/",
+        ] {
+            let response = build_response(path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_photo_that_is_not_a_picture_is_never_served() {
+        let store = with_photo(false, b"<svg onload=alert(1)>");
+        let response = build_response(&format!("/avatar/{ACCOUNT}"), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

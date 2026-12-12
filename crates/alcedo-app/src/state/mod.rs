@@ -11,6 +11,7 @@
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
+mod account_page;
 mod activity;
 mod adding_account;
 mod asking;
@@ -30,6 +31,7 @@ mod moving;
 mod notices;
 mod overlays;
 mod palette;
+mod preferences;
 mod reader;
 mod removals;
 mod replying;
@@ -73,6 +75,7 @@ use folding::FolderWork;
 use list::ViewList;
 use notices::Notices;
 use overlays::Overlays;
+use preferences::Preferences;
 use reader::{LoadedBody, OpenReader};
 use removals::Removals;
 use restoring::Restoring;
@@ -185,6 +188,14 @@ pub enum Effect {
     },
     /// Stop the browser sign-in `sign_in`: its flow and local listener go.
     CancelSignIn { sign_in: u32 },
+    /// Show the system's file dialog for one picture, the photo of the
+    /// account page `page`; the answer comes back as
+    /// [`AppState::set_avatar_from_path`].
+    PickAvatar { page: u32 },
+    /// Read the picture at `path` and crop it as a chip photo
+    /// (`crate::avatar_rules`), without blocking; the answer comes back as
+    /// [`AppState::avatar_prepared`] with `page` and `pick`.
+    PrepareAvatar { page: u32, pick: u32, path: PathBuf },
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -248,6 +259,10 @@ pub enum IntentError {
     NotBrowserSignIn,
     #[error("that add-account dialog is not open")]
     NoAddAccountDialog,
+    #[error("that preferences window is not open")]
+    NoPreferencesWindow,
+    #[error("that account page is not open")]
+    NoAccountPage,
 }
 
 pub struct AppState {
@@ -312,6 +327,7 @@ pub struct AppState {
     last_sync_shown: String,
     sign_ins: SignIns,
     adding_account: AddingAccount,
+    preferences: Preferences,
 }
 
 impl AppState {
@@ -370,6 +386,7 @@ impl AppState {
             last_sync_shown: String::new(),
             sign_ins: SignIns::default(),
             adding_account: AddingAccount::default(),
+            preferences: Preferences::default(),
         }
     }
 
@@ -430,6 +447,7 @@ impl AppState {
             )),
             sign_in: self.sign_in_dto(),
             add_account: self.add_account_dto(),
+            preferences: self.preferences_dto().map(Box::new),
         }
     }
 
@@ -465,6 +483,7 @@ impl AppState {
     pub fn apply_event<Tz: TimeZone>(&mut self, event: SyncEvent, now: &DateTime<Tz>) -> Outcome {
         self.take_time(now);
         let mut out = events::apply(self, event, now);
+        preferences::refresh(self, &mut out);
         activity::flush(self, &mut out);
         out
     }
@@ -476,6 +495,7 @@ impl AppState {
     ) -> Result<Outcome, IntentError> {
         self.take_time(now);
         let mut out = intents::apply(self, intent, now)?;
+        preferences::refresh(self, &mut out);
         activity::flush(self, &mut out);
         Ok(out)
     }

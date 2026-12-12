@@ -77,6 +77,7 @@ impl AppState {
                 email: account.email.clone(),
                 accent: account.accent_color.clone(),
                 avatar_text: chip_text(account),
+                photo_url: self.photo_url(account.id, &account.avatar_image, false),
             })
             .collect()
     }
@@ -418,7 +419,7 @@ impl AppState {
 
 /// The account chip: the user's own two letters, else initials of the label
 /// (as the GNOME app draws it).
-fn chip_text(account: &Account) -> String {
+pub(super) fn chip_text(account: &Account) -> String {
     let custom = sanitize_avatar_text(&account.avatar_text);
     if custom.is_empty() {
         avatar_from_label(account.label())

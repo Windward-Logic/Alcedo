@@ -10,6 +10,7 @@
 mod accounts;
 mod dto;
 mod messages;
+mod preferences;
 mod settings;
 
 pub use accounts::{
@@ -34,6 +35,11 @@ pub use dto::{
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
+};
+pub use preferences::{
+    AccountChipDto, AccountPasswords, AccountRowDto, AccountSettingsChange, AccountSettingsDto,
+    AccountSettingsLabels, LeaveAnswer, PreferencesDto, PreferencesLabels, PreferencesTab,
+    PreferencesTabDto, SettingsSecurityOptionDto,
 };
 pub use settings::{
     FolderPaneAccounts, FolderPath, LastFolder, ReadingPane, SettingsDto, first_run_list_mode,

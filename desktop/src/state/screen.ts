@@ -14,6 +14,7 @@ import type { ListMeta } from '../bindings/ListMeta';
 import type { MenuDto } from '../bindings/MenuDto';
 import type { PaletteDto } from '../bindings/PaletteDto';
 import type { Patch } from '../bindings/Patch';
+import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
 import type { SignInDto } from '../bindings/SignInDto';
@@ -58,6 +59,8 @@ export interface Screen {
   signIn: SignInDto | null;
   /** The add-account dialog, while it is open. */
   addAccount: AddAccountDto | null;
+  /** The Preferences window, while it is open. */
+  preferences: PreferencesDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -95,6 +98,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     folderEditor: snapshot.folder_editor,
     signIn: snapshot.sign_in,
     addAccount: snapshot.add_account,
+    preferences: snapshot.preferences,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -170,6 +174,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'AddAccount':
       next.addAccount = kind.dialog;
+      break;
+    case 'Preferences':
+      next.preferences = kind.preferences;
       break;
   }
   return { kind: 'applied', screen: next };

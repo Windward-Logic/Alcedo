@@ -25,6 +25,7 @@ mod drafting;
 mod folders;
 mod menus;
 mod moves;
+mod preferences;
 mod questions;
 mod reply;
 mod search;

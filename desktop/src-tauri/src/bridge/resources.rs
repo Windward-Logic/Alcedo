@@ -1,9 +1,11 @@
 //! Size-bounded caches of what the `alcedo-mail` protocol serves: prepared
-//! mail documents and inline images. Owned by the bridge task only.
+//! mail documents and inline images. Owned by the bridge task only. Chip
+//! photos are not cached here: [`Served`] reads them from the state.
 
 use alcedo_app::mail_document::PreparedDocument;
+use alcedo_app::state::AppState;
 use alcedo_core::byte_lru::{ByteLru, ByteWeight};
-use alcedo_core::{CidInline, MessageId};
+use alcedo_core::{AccountId, CidInline, MessageId};
 
 use crate::protocol::ResourceStore;
 
@@ -71,7 +73,32 @@ impl ResourceCache {
     }
 }
 
-impl ResourceStore for ResourceCache {
+/// What the protocol serves: the caches, and the accounts' photos as the
+/// state holds them.
+pub struct Served<'a> {
+    pub cache: &'a ResourceCache,
+    pub state: &'a AppState,
+}
+
+impl ResourceStore for Served<'_> {
+    fn document(&self, message: MessageId, key: &str) -> Option<&PreparedDocument> {
+        self.cache.document(message, key)
+    }
+
+    fn inline_image(&self, sha256: &str) -> Option<&[u8]> {
+        self.cache.inline_image(sha256)
+    }
+
+    fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument> {
+        self.cache.preview(composer, key)
+    }
+
+    fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]> {
+        self.state.avatar_image(account, pending)
+    }
+}
+
+impl ResourceCache {
     fn document(&self, message: MessageId, key: &str) -> Option<&PreparedDocument> {
         self.documents
             .get(&(message, key.to_string()))

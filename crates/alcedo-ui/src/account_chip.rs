@@ -12,8 +12,10 @@ use relm4::gtk::gdk;
 use relm4::gtk::gdk_pixbuf;
 use relm4::gtk::glib;
 
-const AVATAR_IMAGE_SIZE: i32 = 256;
-const MAX_AVATAR_SOURCE_BYTES: usize = 10 * 1024 * 1024;
+use alcedo_app::avatar_rules::{
+    AVATAR_IMAGE_SIZE, MAX_AVATAR_SOURCE_BYTES, centre_square, is_outside_circle,
+};
+
 const COLOR_TEXTURE_SIZE: i32 = 128;
 
 /// Apply initials, background color, and optional photo to an account chip.
@@ -65,30 +67,30 @@ pub fn crop_avatar_image(bytes: &[u8]) -> Result<Vec<u8>, &'static str> {
     if bytes.is_empty() {
         return Err(trs!("Could not read image"));
     }
-    if bytes.len() > MAX_AVATAR_SOURCE_BYTES {
+    if bytes.len() as u64 > MAX_AVATAR_SOURCE_BYTES {
         return Err(trs!("Image is too large (max 10 MB)"));
     }
     let pixbuf = gdk_pixbuf::Pixbuf::from_read(Cursor::new(bytes.to_vec()))
         .map_err(|_| "Could not read image")?;
     let pixbuf = pixbuf.apply_embedded_orientation().unwrap_or(pixbuf);
-    let width = pixbuf.width();
-    let height = pixbuf.height();
-    if width < 1 || height < 1 {
+    let (Ok(width), Ok(height)) = (
+        u32::try_from(pixbuf.width()),
+        u32::try_from(pixbuf.height()),
+    ) else {
         return Err(trs!("Could not read image"));
-    }
-    let side = width.min(height);
-    let x = (width - side) / 2;
-    let y = (height - side) / 2;
+    };
+    let Some(crop) = centre_square(width, height) else {
+        return Err(trs!("Could not read image"));
+    };
+    // Every value here is at most the picture's own i32 size.
+    let (x, y, side) = (crop.x as i32, crop.y as i32, crop.side as i32);
     let square = pixbuf.new_subpixbuf(x, y, side, side);
-    let sized = if side == AVATAR_IMAGE_SIZE {
+    let size = AVATAR_IMAGE_SIZE as i32;
+    let sized = if side == size {
         square.copy().ok_or_else(|| trs!("Could not crop image"))?
     } else {
         square
-            .scale_simple(
-                AVATAR_IMAGE_SIZE,
-                AVATAR_IMAGE_SIZE,
-                gdk_pixbuf::InterpType::Bilinear,
-            )
+            .scale_simple(size, size, gdk_pixbuf::InterpType::Bilinear)
             .ok_or_else(|| trs!("Could not crop image"))?
     };
     let sized = if sized.has_alpha() {
@@ -105,18 +107,12 @@ pub fn crop_avatar_image(bytes: &[u8]) -> Result<Vec<u8>, &'static str> {
 }
 
 fn apply_circle_alpha(pixbuf: &gdk_pixbuf::Pixbuf) {
-    let width = pixbuf.width();
-    let height = pixbuf.height();
-    let cx = (f64::from(width) - 1.0) / 2.0;
-    let cy = (f64::from(height) - 1.0) / 2.0;
-    let radius = f64::from(width.min(height)) / 2.0;
-    let radius_sq = radius * radius;
+    let width = pixbuf.width().max(0) as u32;
+    let height = pixbuf.height().max(0) as u32;
     for y in 0..height {
         for x in 0..width {
-            let dx = f64::from(x) - cx;
-            let dy = f64::from(y) - cy;
-            if dx * dx + dy * dy > radius_sq {
-                pixbuf.put_pixel(x as u32, y as u32, 0, 0, 0, 0);
+            if is_outside_circle(x, y, width, height) {
+                pixbuf.put_pixel(x, y, 0, 0, 0, 0);
             }
         }
     }

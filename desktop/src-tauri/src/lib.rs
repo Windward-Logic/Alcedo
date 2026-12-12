@@ -4,6 +4,7 @@
 //! domain, TLS crypto provider, logging, then a Tokio runtime that Tauri also
 //! uses. `ALCEDO_MOCK` starts the mock engine and never opens the mail store.
 
+mod avatar_image;
 mod bridge;
 #[cfg(test)]
 mod command_guard_tests;

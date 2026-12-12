@@ -10,6 +10,7 @@ use super::dto::{
     MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, SignInDto,
     SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
+use super::preferences::{AccountPasswords, AccountSettingsChange, LeaveAnswer, PreferencesDto};
 use super::settings::SettingsDto;
 
 /// A user action from the web front end. Grows per phase.
@@ -445,6 +446,51 @@ pub enum Intent {
     CloseAddAccount {
         id: u32,
     },
+    /// "Preferences" (main menu, Ctrl+,): open the Preferences window on its
+    /// Accounts tab, or leave it as it is when open.
+    OpenPreferences,
+    /// The window's close button or Escape on the list. A changed account
+    /// page asks first.
+    ClosePreferences {
+        id: u32,
+    },
+    /// "Account Settings…" on an account in the folder pane: the Preferences
+    /// window with that account's page open.
+    OpenAccountSettings {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// An account clicked in the Preferences window `id`.
+    ShowAccountPage {
+        id: u32,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// The account page's back button or Escape. A changed page asks first.
+    LeaveAccountPage {
+        page: u32,
+    },
+    /// Something changed on the account page `page`.
+    EditAccountSettings {
+        page: u32,
+        change: AccountSettingsChange,
+    },
+    /// Save on the account page `page`, with the passwords typed there.
+    SaveAccountSettings {
+        page: u32,
+        passwords: AccountPasswords,
+    },
+    /// The answer to "Save changes to …?" on the page `page`; Save carries
+    /// the typed passwords as Save does.
+    AnswerLeaveAccountPage {
+        page: u32,
+        answer: LeaveAnswer,
+        passwords: AccountPasswords,
+    },
+    /// The Photo row: choose a picture in the system's file dialog.
+    PickAvatar {
+        page: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -546,6 +592,9 @@ pub struct Snapshot {
     pub sign_in: Option<SignInDto>,
     /// The add-account dialog, while it is open.
     pub add_account: Option<AddAccountDto>,
+    /// The Preferences window, while it is open. Boxed: the page's labels
+    /// make it large, and a snapshot is often held by value.
+    pub preferences: Option<Box<PreferencesDto>>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -643,5 +692,9 @@ pub enum PatchKind {
     /// The add-account dialog on screen now, if any.
     AddAccount {
         dialog: Option<Box<AddAccountDto>>,
+    },
+    /// The Preferences window on screen now, if any.
+    Preferences {
+        preferences: Option<Box<PreferencesDto>>,
     },
 }

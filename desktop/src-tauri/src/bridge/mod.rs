@@ -28,6 +28,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use alcedo_app::attachment_reader::{FileRead, read_files};
+use alcedo_app::avatar_rules::AvatarRefusal;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
@@ -45,6 +46,7 @@ use crate::engine::EngineLink;
 use crate::protocol;
 use crate::sign_in::SignInSetup;
 pub use resources::ResourceCache;
+use resources::Served;
 
 /// Event name the webview listens on for patches.
 pub const PATCH_EVENT: &str = "alcedo://patch";
@@ -81,6 +83,9 @@ pub trait Host: Send + 'static {
     /// The dialog stands over the window of the message `composer`, or the
     /// main window when it has none.
     fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone);
+    /// Ask which picture to use as an account's chip photo: the system's
+    /// file dialog over the main window, for one picture. Returns at once.
+    fn pick_photo(&self, done: PickDone);
     /// Open the window of the message `composer`, named `title`, or bring it
     /// forward. Returns at once.
     fn show_composer_window(&self, composer: u32, title: &str);
@@ -196,6 +201,17 @@ enum Request {
         composer: u32,
         images_only: bool,
         paths: Vec<PathBuf>,
+    },
+    /// The photo dialog of the account page `page` ended with this file.
+    AvatarPicked {
+        page: u32,
+        path: PathBuf,
+    },
+    /// The picture of the pick `pick` was read and cropped off the bridge task.
+    AvatarPrepared {
+        page: u32,
+        pick: u32,
+        result: Result<Vec<u8>, AvatarRefusal>,
     },
     /// Files were read off the bridge task.
     FilesRead {
@@ -503,9 +519,13 @@ impl<H: Host> Bridge<H> {
                 path_and_query,
                 reply,
             } => {
+                let served = Served {
+                    cache: &self.resources,
+                    state: &self.state,
+                };
                 let _ = reply.send(protocol::build_response(
                     &path_and_query,
-                    &self.resources,
+                    &served,
                     &self.frame_ancestors,
                 ));
             }
@@ -533,6 +553,14 @@ impl<H: Host> Bridge<H> {
                 paths,
             } => {
                 let outcome = self.state.files_picked(composer, paths, images_only);
+                self.carry_out(outcome);
+            }
+            Request::AvatarPicked { page, path } => {
+                let outcome = self.state.set_avatar_from_path(page, path);
+                self.carry_out(outcome);
+            }
+            Request::AvatarPrepared { page, pick, result } => {
+                let outcome = self.state.avatar_prepared(page, pick, result);
                 self.carry_out(outcome);
             }
             Request::FilesRead {
@@ -709,6 +737,28 @@ impl<H: Host> Bridge<H> {
                             inline,
                             files,
                         });
+                    }
+                });
+            }
+            Effect::PickAvatar { page } => {
+                tracing::info!(page, "asking which picture to use as a chip photo");
+                let replies = self.replies.clone();
+                self.host.pick_photo(Box::new(move |paths| {
+                    let Some(path) = paths.into_iter().next() else {
+                        return;
+                    };
+                    if let Some(replies) = replies.upgrade() {
+                        let _ = replies.send(Request::AvatarPicked { page, path });
+                    }
+                }));
+            }
+            Effect::PrepareAvatar { page, pick, path } => {
+                let replies = self.replies.clone();
+                // A read of up to 10 MB and a decode: never on the bridge task.
+                tokio::task::spawn_blocking(move || {
+                    let result = crate::avatar_image::prepare(&path);
+                    if let Some(replies) = replies.upgrade() {
+                        let _ = replies.send(Request::AvatarPrepared { page, pick, result });
                     }
                 });
             }

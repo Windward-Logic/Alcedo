@@ -15,6 +15,9 @@ use crate::settings_store;
 use crate::webview_policy::TrustedOrigins;
 use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW};
 
+/// The picture types GNOME's photo dialog offers (JPEG, PNG, GIF, WebP).
+const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp"];
+
 pub struct TauriHost {
     app: AppHandle,
     /// `None` when the system has no config folder: settings then last for
@@ -106,7 +109,42 @@ impl Host for TauriHost {
             .of(composer)
             .unwrap_or(MAIN_WINDOW)
             .to_owned();
-        pick_with_dialog(&self.app, parent, images_only, extensions.to_vec(), done);
+        let title = if images_only {
+            alcedo_i18n::tr!("Insert image")
+        } else {
+            alcedo_i18n::tr!("Attach files")
+        };
+        let request = PickDialog {
+            parent,
+            title,
+            multiple: true,
+            images: images_only.then(|| extensions.to_vec()),
+            all_files: true,
+        };
+        pick_with_dialog(&self.app, request, done);
+    }
+
+    fn pick_photo(&self, done: PickDone) {
+        // A test run answers for the dialog, which cannot be driven.
+        #[cfg(debug_assertions)]
+        if let Some(paths) = crate::e2e_files::offered_files() {
+            done(paths);
+            return;
+        }
+        // GNOME's photo dialog offers pictures only.
+        let request = PickDialog {
+            parent: MAIN_WINDOW.to_owned(),
+            title: alcedo_i18n::tr!("Choose chip photo"),
+            multiple: false,
+            images: Some(
+                PHOTO_EXTENSIONS
+                    .iter()
+                    .map(|ext| (*ext).to_owned())
+                    .collect(),
+            ),
+            all_files: false,
+        };
+        pick_with_dialog(&self.app, request, done);
     }
 
     fn show_composer_window(&self, composer: u32, title: &str) {
@@ -260,54 +298,56 @@ fn save_with_dialog(_app: &AppHandle, _file_name: String, _text: String, done: S
     done(alcedo_app::state::SaveOutcome::Failed);
 }
 
-/// The system's "open" dialog over the window `parent` (the main window when
-/// it is not open), for several files. Pictures first when `images_only`;
-/// "All files" is always another choice. `done` hears the files, or none when
-/// the dialog is closed.
-#[cfg(target_os = "linux")]
-fn pick_with_dialog(
-    app: &AppHandle,
+/// An "open" dialog: over which window, named what, for one picture or
+/// several files.
+struct PickDialog {
+    /// The window it stands over (the main window when that one is gone).
     parent: String,
-    images_only: bool,
-    extensions: Vec<String>,
-    done: PickDone,
-) {
+    title: String,
+    multiple: bool,
+    /// Pictures first, with these types besides `image/*`.
+    images: Option<Vec<String>>,
+    /// "All files" as another choice.
+    all_files: bool,
+}
+
+/// The system's "open" dialog. `done` hears the files, or none when the
+/// dialog is closed.
+#[cfg(target_os = "linux")]
+fn pick_with_dialog(app: &AppHandle, request: PickDialog, done: PickDone) {
     use gtk::prelude::*;
     use tauri::Manager;
 
     let handle = app.clone();
     let queued = app.run_on_main_thread(move || {
         let parent = handle
-            .get_webview_window(&parent)
+            .get_webview_window(&request.parent)
             .or_else(|| handle.get_webview_window(MAIN_WINDOW))
             .and_then(|window| window.gtk_window().ok());
-        let title = if images_only {
-            alcedo_i18n::tr!("Insert image")
-        } else {
-            alcedo_i18n::tr!("Attach files")
-        };
         let dialog = gtk::FileChooserNative::new(
-            Some(&title),
+            Some(&request.title),
             parent.as_ref(),
             gtk::FileChooserAction::Open,
             Some(&alcedo_i18n::tr!("Open")),
             Some(&alcedo_i18n::tr!("Cancel")),
         );
-        dialog.set_select_multiple(true);
-        let all_files = gtk::FileFilter::new();
-        all_files.set_name(Some(&alcedo_i18n::tr!("All files")));
-        all_files.add_pattern("*");
-        if images_only {
+        dialog.set_select_multiple(request.multiple);
+        if let Some(extensions) = &request.images {
             let images = gtk::FileFilter::new();
             images.set_name(Some(&alcedo_i18n::tr!("Images")));
             images.add_mime_type("image/*");
-            for extension in &extensions {
+            for extension in extensions {
                 images.add_pattern(&format!("*.{extension}"));
             }
             dialog.add_filter(images.clone());
             dialog.set_filter(&images);
         }
-        dialog.add_filter(all_files);
+        if request.all_files {
+            let all_files = gtk::FileFilter::new();
+            all_files.set_name(Some(&alcedo_i18n::tr!("All files")));
+            all_files.add_pattern("*");
+            dialog.add_filter(all_files);
+        }
         let done = std::cell::Cell::new(Some(done));
         // The dialog stays alive in its own signal handler until it answers.
         let keep = dialog.clone();
@@ -329,24 +369,17 @@ fn pick_with_dialog(
 
 /// Other systems use the `rfd` crate's native dialog.
 #[cfg(not(target_os = "linux"))]
-fn pick_with_dialog(
-    _app: &AppHandle,
-    _parent: String,
-    images_only: bool,
-    extensions: Vec<String>,
-    done: PickDone,
-) {
+fn pick_with_dialog(_app: &AppHandle, request: PickDialog, done: PickDone) {
     tauri::async_runtime::spawn(async move {
-        let title = if images_only {
-            alcedo_i18n::tr!("Insert image")
-        } else {
-            alcedo_i18n::tr!("Attach files")
-        };
-        let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
-        if images_only {
-            dialog = dialog.add_filter(alcedo_i18n::tr!("Images"), &extensions);
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(request.title);
+        if let Some(extensions) = &request.images {
+            dialog = dialog.add_filter(alcedo_i18n::tr!("Images"), extensions);
         }
-        let picked = dialog.pick_files().await.unwrap_or_default();
+        let picked = if request.multiple {
+            dialog.pick_files().await.unwrap_or_default()
+        } else {
+            dialog.pick_file().await.into_iter().collect()
+        };
         done(
             picked
                 .iter()

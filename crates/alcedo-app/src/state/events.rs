@@ -13,8 +13,8 @@ use chrono::{DateTime, TimeZone};
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
-    AppState, Effect, Outcome, adding_account, asking, columns, composing, conversations, drafting,
-    folding, notices, overlays, replying, sending, signing,
+    AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing,
+    conversations, drafting, folding, notices, overlays, replying, sending, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -39,7 +39,11 @@ pub(super) fn apply<Tz: TimeZone>(
             account_known(state, account, &mut out);
             adding_account::account_added(state, &email, &mut out);
         }
-        SyncEvent::AccountUpdated(account) => account_known(state, account, &mut out),
+        SyncEvent::AccountUpdated(account) => {
+            let saved = account.clone();
+            account_known(state, account, &mut out);
+            account_page::account_updated(state, &saved, &mut out);
+        }
         SyncEvent::AccountRemoved(account) => {
             remove_account(state, account, now, &mut out);
             composing::accounts_changed(state, &mut out);
@@ -354,6 +358,7 @@ fn engine_error(
         .and_then(|id| state.accounts.iter().find(|a| a.id == id))
         .map(|a| a.email.clone());
     let toast = sync_error_toast(email.as_deref(), message);
+    account_page::engine_refused(state, account, &toast);
     let title = redact_url_userinfo(message);
     state.record_sync_failure(account, &title, message);
     let elapsed = state.utc_now() - state.started_at.unwrap_or_else(|| state.utc_now());

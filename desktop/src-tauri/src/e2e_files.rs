@@ -1,7 +1,8 @@
 //! Test-only answer for the file dialog, which no test can drive: when a run
-//! on mock data names a folder in `ALCEDO_E2E_PICK_DIR`, "Attach files" and
-//! "Insert image" answer with the files in that folder instead of showing the
-//! dialog (`e2e/attachments.mjs` fills the folder, `e2e/run-e2e.sh` names it).
+//! on mock data names a folder in `ALCEDO_E2E_PICK_DIR`, "Attach files",
+//! "Insert image" and the account page's photo dialog answer with the files
+//! in that folder instead of showing the dialog (`e2e/attachments.mjs` and
+//! `e2e/account-settings.mjs` fill the folder, `e2e/run-e2e.sh` names it).
 //!
 //! The module is compiled into debug builds only (`lib.rs`), so a release
 //! binary has neither the switch nor the way to answer for the person.

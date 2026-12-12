@@ -7,4 +7,9 @@ export type AccountDto = { id: string, label: string, email: string,
 /**
  * CSS colour of the account chip.
  */
-accent: string, avatar_text: string, };
+accent: string, avatar_text: string, 
+/**
+ * Where the account's photo is served, when it has one; the chip shows
+ * it in place of the letters. A new photo gets a new address.
+ */
+photo_url: string | null, };

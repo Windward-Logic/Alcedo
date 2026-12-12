@@ -371,7 +371,7 @@ pub fn password_draft(form: &AccountForm) -> Result<AccountDraft, &'static str> 
 }
 
 /// A typed port; one that does not fit is 0, which core's check refuses.
-fn port(typed: u32) -> u16 {
+pub(crate) fn port(typed: u32) -> u16 {
     u16::try_from(typed).unwrap_or(0)
 }
 

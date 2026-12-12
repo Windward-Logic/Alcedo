@@ -120,7 +120,7 @@ fn the_inbox_menu_has_no_rename_or_delete() {
 }
 
 #[test]
-fn an_account_heading_offers_only_a_new_folder() {
+fn an_account_heading_offers_a_new_folder_and_its_settings() {
     let (mut session, _) = inbox();
     let account = account(&session);
 
@@ -130,7 +130,7 @@ fn an_account_heading_offers_only_a_new_folder() {
 
     assert_eq!(
         items(&session),
-        ["New Folder…", "-Account Settings…", "-Hide Account"]
+        ["New Folder…", "Account Settings…", "-Hide Account"]
     );
 }
 

@@ -41,6 +41,9 @@ tauri-plugin-opener = "2.7"
 chrono = { version = "0.4", features = ["serde"] }
 directories = "6"
 flume = "0.11"
+# Chip photos (avatar_image.rs): decode, turn upright, crop and write PNG, as
+# GNOME does with GdkPixbuf. Only the four picture types GNOME offers.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 # Native error dialog at start-up (the Tauri dialog plugin needs Rust 1.94).
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }

@@ -453,7 +453,7 @@ pub const ACTIONS: &[ActionSpec] = &[
         label: || trs!("Preferences"),
         bindings: &[bound("app.preferences", App, &["<Primary>comma"])],
         palette: palette(Category::GoTo, ActionIcon::Settings, &["settings"]),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenPreferences),
         ..PLAIN
     },
     ActionSpec {
@@ -775,11 +775,15 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |context| on_folder(context, |folder| Intent::DeleteFolderBefore { folder }),
         ..PLAIN
     },
-    // Account settings and hiding an account arrive in later phases.
+    // Hiding an account arrives in a later phase.
     ActionSpec {
         id: FOLDER_ACCOUNT_SETTINGS,
         label: || trs!("Account _Settings…"),
-        enabled_when: not_yet,
+        enabled_when: |context| context.folder.as_ref().is_some_and(|f| f.account.is_some()),
+        intent: |context| {
+            let account = context.folder.as_ref()?.account?;
+            Some(Intent::OpenAccountSettings { account })
+        },
         ..PLAIN
     },
     ActionSpec {

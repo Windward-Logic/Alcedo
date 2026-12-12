@@ -1,0 +1,284 @@
+import { useState } from 'react';
+
+import type { AccountPasswords } from '../bindings/AccountPasswords';
+import type { AccountSettingsChange } from '../bindings/AccountSettingsChange';
+import type { AccountSettingsDto } from '../bindings/AccountSettingsDto';
+import type { ConfirmDto } from '../bindings/ConfirmDto';
+import type { Intent } from '../bindings/Intent';
+import { AccountChip } from './AccountChip';
+import { ColorButton } from './ColorButton';
+import { ConfirmDialog } from './ConfirmDialog';
+import { Icon } from './Icon';
+import { ChoiceRow, EntryRow, PasswordRow, SpinRow, SwitchRow, portOf } from './rows';
+
+interface Props {
+  page: AccountSettingsDto;
+  /** "Save changes to …?", while it is asked. */
+  question: ConfirmDto | null;
+  /** Sends in order (the window's queue). */
+  send(intent: Intent): void;
+}
+
+/** What is typed. The passwords stay here until Save; Rust only hears
+ * whether their fields still hold the saved-password placeholder. */
+interface Typed {
+  displayName: string;
+  email: string;
+  senderName: string;
+  chip: string;
+  username: string;
+  smtpUsername: string;
+  imapHost: string;
+  imapPort: string;
+  smtpHost: string;
+  smtpPort: string;
+  password: string;
+  smtpPassword: string;
+}
+
+function rowsOf(page: AccountSettingsDto) {
+  return {
+    displayName: page.display_name,
+    email: page.email,
+    senderName: page.sender_name,
+    chip: page.chip,
+    username: page.username,
+    smtpUsername: page.smtp_username,
+    imapHost: page.imap_host,
+    imapPort: String(page.imap_port),
+    smtpHost: page.smtp_host,
+    smtpPort: String(page.smtp_port),
+  };
+}
+
+/** The typed text. A new `revision` means Rust rewrote rows (the chip cut
+ * down, the SMTP port following its security): the typed text gives way. A
+ * new `resets` means the page is the saved account again: the passwords go
+ * back to the placeholder too. */
+function useTyped(page: AccountSettingsDto) {
+  const mask = page.labels.password_mask;
+  const [typed, setTyped] = useState<Typed>(() => ({ ...rowsOf(page), password: mask, smtpPassword: mask }));
+  const [seen, setSeen] = useState({ revision: page.revision, resets: page.resets });
+  if (page.revision !== seen.revision || page.resets !== seen.resets) {
+    const reset = page.resets !== seen.resets;
+    setSeen({ revision: page.revision, resets: page.resets });
+    setTyped((now) => ({ ...now, ...rowsOf(page), ...(reset ? { password: mask, smtpPassword: mask } : {}) }));
+  }
+  return [typed, setTyped] as const;
+}
+
+/** A password field, only when it was changed from the placeholder. */
+function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
+  return {
+    password: page.password_changed ? typed.password : null,
+    smtp_password: page.smtp_password_changed ? typed.smtpPassword : null,
+  };
+}
+
+/** GNOME's account page: the hero, Identity, Incoming and Outgoing mail,
+ * Authentication and Save. Give it the page's id as `key`. */
+export function AccountSettingsPage({ page, question, send }: Props) {
+  const [typed, setTyped] = useTyped(page);
+  const { id, labels } = page;
+  const edit = (change: AccountSettingsChange) => send({ type: 'EditAccountSettings', page: id, change });
+  const marked = (field: AccountSettingsDto['error_field']) => page.error_field === field;
+  const type = (field: keyof Typed, value: string) => setTyped((now) => ({ ...now, [field]: value }));
+  const text = (field: keyof Typed, change: (value: string) => AccountSettingsChange) => (value: string) => {
+    type(field, value);
+    edit(change(value));
+  };
+  const port = (field: 'imapPort' | 'smtpPort') => (value: string) => {
+    type(field, value);
+    const typedPort = portOf(value);
+    edit(field === 'imapPort' ? { field: 'imap_port', port: typedPort } : { field: 'smtp_port', port: typedPort });
+  };
+  const password = (field: 'password' | 'smtpPassword') => (value: string) => {
+    const was = typed[field] !== labels.password_mask;
+    type(field, value);
+    const changed = value !== labels.password_mask;
+    if (changed === was) return;
+    edit(field === 'password' ? { field: 'password_changed', changed } : { field: 'smtp_password_changed', changed });
+  };
+  const save = () => {
+    if (page.can_save) send({ type: 'SaveAccountSettings', page: id, passwords: passwordsOf(page, typed) });
+  };
+  const answer = (accept: boolean, _date: string | null, other = false) => {
+    const choice = accept ? 'save' : other ? 'discard' : 'cancel';
+    send({ type: 'AnswerLeaveAccountPage', page: id, answer: choice, passwords: passwordsOf(page, typed) });
+  };
+
+  return (
+    <div className="prefs-page">
+      <div className="account-hero">
+        <AccountChip chip={page.hero_chip} size={72} />
+        <span className="account-hero-name">{page.hero_name}</span>
+        <span className="account-hero-email">{page.hero_email}</span>
+      </div>
+
+      <section className="prefs-group">
+        <h3 className="prefs-group-title">{labels.identity}</h3>
+        <p className="prefs-group-detail">{labels.identity_detail}</p>
+        <div className="boxed-list">
+          <EntryRow
+            title={labels.display_name}
+            value={typed.displayName}
+            onChange={text('displayName', (value) => ({ field: 'display_name', value }))}
+          />
+          <EntryRow
+            title={labels.email}
+            value={typed.email}
+            error={marked('email')}
+            onChange={text('email', (value) => ({ field: 'email', value }))}
+          />
+          <EntryRow
+            title={labels.sender_name}
+            value={typed.senderName}
+            onChange={text('senderName', (value) => ({ field: 'sender_name', value }))}
+          />
+          <EntryRow title={labels.chip} value={typed.chip} onChange={text('chip', (value) => ({ field: 'chip', value }))} />
+          <div className="plain-row">
+            <span className="row-text">
+              <span className="row-title">{labels.background}</span>
+              <span className="row-detail">{labels.background_detail}</span>
+            </span>
+            <ColorButton
+              color={page.accent}
+              title={labels.chip_color}
+              customLabel={labels.custom_color}
+              onChoose={(color) => edit({ field: 'accent', color })}
+            />
+          </div>
+          <PhotoRow page={page} send={send} onClear={() => edit({ field: 'clear_photo' })} />
+          <div className="plain-row">
+            <span className="row-text">
+              <span className="row-title">{labels.sign_in_method}</span>
+              <span className="row-detail">{page.sign_in_method}</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="prefs-group">
+        <h3 className="prefs-group-title">{labels.incoming}</h3>
+        <div className="boxed-list">
+          <EntryRow
+            title={labels.imap_host}
+            value={typed.imapHost}
+            error={marked('imap_host')}
+            disabled={!page.hosts_editable}
+            onChange={text('imapHost', (value) => ({ field: 'imap_host', value }))}
+          />
+          <SpinRow title={labels.imap_port} value={typed.imapPort} error={marked('imap_port')} onChange={port('imapPort')} />
+        </div>
+      </section>
+
+      <section className="prefs-group">
+        <h3 className="prefs-group-title">{labels.outgoing}</h3>
+        <div className="boxed-list">
+          <EntryRow
+            title={labels.smtp_host}
+            value={typed.smtpHost}
+            error={marked('smtp_host')}
+            disabled={!page.hosts_editable}
+            onChange={text('smtpHost', (value) => ({ field: 'smtp_host', value }))}
+          />
+          <SpinRow title={labels.smtp_port} value={typed.smtpPort} error={marked('smtp_port')} onChange={port('smtpPort')} />
+          <ChoiceRow
+            title={labels.smtp_security}
+            detail={labels.smtp_security_detail}
+            value={page.smtp_security}
+            options={labels.securities.map((option) => ({ value: option.security, label: option.label }))}
+            onChoose={(security) => edit({ field: 'smtp_security', security })}
+          />
+        </div>
+      </section>
+
+      <section className="prefs-group">
+        <h3 className="prefs-group-title">{labels.authentication}</h3>
+        {labels.authentication_detail && <p className="prefs-group-detail">{labels.authentication_detail}</p>}
+        <div className="boxed-list">
+          {page.is_browser_sign_in ? (
+            <button
+              type="button"
+              className="action-row"
+              disabled={page.signing_in}
+              onClick={() => send({ type: 'SignInAgain', account: page.account })}
+            >
+              <span className="row-text">
+                <span className="row-title">{labels.sign_in_again}</span>
+                <span className="row-detail">{labels.sign_in_again_detail}</span>
+              </span>
+              {page.signing_in && <span className="spinner" role="progressbar" aria-label={labels.sign_in_again} />}
+            </button>
+          ) : (
+            <>
+              <SwitchRow
+                title={labels.split}
+                detail={labels.split_detail}
+                on={page.split_credentials}
+                onToggle={(on) => edit({ field: 'split_credentials', on })}
+              />
+              <EntryRow
+                title={labels.username}
+                value={typed.username}
+                onChange={text('username', (value) => ({ field: 'username', value }))}
+              />
+              <PasswordRow
+                title={labels.password}
+                peekLabel={labels.show_password}
+                value={typed.password}
+                error={false}
+                onChange={password('password')}
+              />
+              {page.split_credentials && (
+                <>
+                  <EntryRow
+                    title={labels.smtp_username}
+                    value={typed.smtpUsername}
+                    onChange={text('smtpUsername', (value) => ({ field: 'smtp_username', value }))}
+                  />
+                  <PasswordRow
+                    title={labels.smtp_password}
+                    peekLabel={labels.show_password}
+                    value={typed.smtpPassword}
+                    error={false}
+                    onChange={password('smtpPassword')}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="prefs-group">
+        <button type="button" className="button-row suggested" disabled={!page.can_save} onClick={save}>
+          {labels.save}
+        </button>
+      </section>
+
+      {question && <ConfirmDialog key={question.id} confirm={question} onAnswer={answer} />}
+    </div>
+  );
+}
+
+/** "Photo": choose a picture in the system's dialog; the clear button takes
+ * it away again. */
+function PhotoRow({ page, send, onClear }: { page: AccountSettingsDto; send(intent: Intent): void; onClear(): void }) {
+  const { labels } = page;
+  return (
+    <div className="plain-row photo-row">
+      <button type="button" className="row-activate" onClick={() => send({ type: 'PickAvatar', page: page.id })}>
+        <span className="row-text">
+          <span className="row-title">{labels.photo}</span>
+          <span className="row-detail">{labels.photo_detail}</span>
+        </span>
+      </button>
+      {page.has_photo && (
+        <button type="button" className="row-button" aria-label={labels.remove_photo} title={labels.remove_photo} onClick={onClear}>
+          <Icon name="clear" />
+        </button>
+      )}
+    </div>
+  );
+}

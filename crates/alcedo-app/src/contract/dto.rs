@@ -149,6 +149,9 @@ pub struct AccountDto {
     /// CSS colour of the account chip.
     pub accent: String,
     pub avatar_text: String,
+    /// Where the account's photo is served, when it has one; the chip shows
+    /// it in place of the letters. A new photo gets a new address.
+    pub photo_url: Option<String>,
 }
 
 /// One account's folders in tree order, ready to draw.

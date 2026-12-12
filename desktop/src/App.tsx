@@ -14,6 +14,7 @@ import { FolderPane } from './components/FolderPane';
 import { FolderPickerDialog } from './components/FolderPickerDialog';
 import { MailToolbar, MainMenuButton } from './components/HeaderButtons';
 import { MessageList } from './components/MessageList';
+import { PreferencesDialog } from './components/PreferencesDialog';
 import { Reader } from './components/Reader';
 import { SearchBar } from './components/SearchBar';
 import { StatusBar } from './components/StatusBar';
@@ -48,14 +49,24 @@ const BUTTON_MENUS: Partial<Record<string, Intent>> = {
 
 type Covering = Pick<
   Screen,
-  'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'addAccount' | 'menu' | 'palette'
+  'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'addAccount' | 'preferences' | 'menu' | 'palette'
 >;
 
 /** The keys in effect. A question or a dialog takes them all; behind a menu or
  * the palette only those that work anywhere stay, and the ones that close the
  * palette again. */
-function keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, menu, palette }: Covering): ActionDto[] {
-  if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount) return NO_ACTIONS;
+function keysInEffect({
+  actions,
+  confirm,
+  picker,
+  folderEditor,
+  activity,
+  addAccount,
+  preferences,
+  menu,
+  palette,
+}: Covering): ActionDto[] {
+  if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount ?? preferences) return NO_ACTIONS;
   if (!menu && !palette) return actions;
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
 }
@@ -74,10 +85,10 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
     [send],
   );
   const runAction = useCallback((id: string) => sendAfterBody({ type: 'RunAction', id }), [sendAfterBody]);
-  const { actions, confirm, picker, folderEditor, activity, addAccount, menu, palette } = screen;
+  const { actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
   const keys = useMemo(
-    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, menu, palette }),
-    [actions, confirm, picker, folderEditor, activity, addAccount, menu, palette],
+    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette }),
+    [actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette],
   );
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
@@ -181,7 +192,9 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 }
 
 /** What lies over the window: toasts, the activity log, a question, the
- * folder dialogs, the add-account dialog, the menus and the command palette. */
+ * folder dialogs, the Preferences window, the add-account dialog (over the
+ * Preferences window, as GNOME presents it), the menus and the command
+ * palette. */
 function Overlays({
   screen,
   send,
@@ -199,7 +212,7 @@ function Overlays({
   const undo = useCallback((id: number) => send({ type: 'UndoToast', id }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
-  const { confirm, picker, folderEditor, activity, addAccount, menu, palette } = screen;
+  const { confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
   // A composer window shows the toasts about its own message.
   const mainToasts = useMemo(() => screen.toasts.filter((toast) => toast.window === null), [screen.toasts]);
   return (
@@ -237,6 +250,7 @@ function Overlays({
           }
         />
       )}
+      {preferences && <PreferencesDialog key={preferences.id} preferences={preferences} submit={submit} />}
       {addAccount && <AddAccountDialog key={addAccount.id} dialog={addAccount} submit={submit} />}
       {picker && (
         <FolderPickerDialog

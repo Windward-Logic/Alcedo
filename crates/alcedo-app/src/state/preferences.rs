@@ -1,0 +1,291 @@
+//! The Preferences window (GNOME's `adw::PreferencesDialog`), with only its
+//! Accounts tab so far: the list of accounts and "Add Account", and the
+//! account page pushed over it ([`super::account_page`]).
+//!
+//! - One window at a time, numbered; "Preferences" again leaves it as it is.
+//! - Leaving a changed account page (back, Escape, the close button) asks
+//!   GNOME's "Save changes to …?" first: Cancel stays, Discard leaves, Save
+//!   leaves once the engine has saved the account.
+//! - The window has its own toast, as GNOME's dialog does ("Account saved",
+//!   Save refusals, a photo that could not be read).
+//!
+//! The window is redrawn after every event and intent ([`refresh`]); a patch
+//! goes out only when what it shows changed.
+
+use alcedo_core::{AccountId, compose_status::unsaved_account_heading};
+use alcedo_i18n::{tr, trm};
+use sha2::{Digest, Sha256};
+
+use super::account_page::{self, AccountPage, Leave};
+use super::{AppState, IntentError, Outcome};
+use crate::contract::{
+    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesDto,
+    PreferencesLabels, PreferencesTab, PreferencesTabDto,
+};
+
+#[derive(Debug, Default)]
+pub(super) struct Preferences {
+    /// Number of the last window opened.
+    last: u32,
+    /// Number of the last account page opened, across windows.
+    pub(super) last_page: u32,
+    /// Number of the last question asked.
+    last_question: u32,
+    pub(super) window: Option<Window>,
+    /// The window as last sent.
+    shown: Option<PreferencesDto>,
+}
+
+#[derive(Debug)]
+pub(super) struct Window {
+    id: u32,
+    pub(super) page: Option<AccountPage>,
+    /// "Save changes to …?", and where the person was going.
+    pub(super) question: Option<(u32, Leave)>,
+    toast: Option<DialogToastDto>,
+}
+
+/// "Preferences": open the window, or leave it as it is when open.
+pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
+    let prefs = &mut state.preferences;
+    if prefs.window.is_none() {
+        prefs.last = prefs.last.wrapping_add(1);
+        tracing::info!(window = prefs.last, "preferences opened");
+        prefs.window = Some(Window {
+            id: prefs.last,
+            page: None,
+            question: None,
+            toast: None,
+        });
+    }
+    refresh(state, out);
+}
+
+/// "Account Settings…" on an account: the window, with the account's page.
+pub(super) fn open_account(
+    state: &mut AppState,
+    account: AccountId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if !state.accounts.iter().any(|known| known.id == account) {
+        return Err(IntentError::UnknownAccount);
+    }
+    open(state, out);
+    let has_page = window(state).is_some_and(|window| window.page.is_some());
+    // The window covers the folder pane, so a page is open only when the
+    // person came back here some other way; it stays (it may hold changes).
+    if !has_page {
+        account_page::open(state, account);
+    }
+    refresh(state, out);
+    Ok(())
+}
+
+/// An account clicked in the list of the window `id`.
+pub(super) fn show_account(
+    state: &mut AppState,
+    id: u32,
+    account: AccountId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let window = window_mut(state, id)?;
+    if window.page.is_some() {
+        return Ok(());
+    }
+    if !state.accounts.iter().any(|known| known.id == account) {
+        return Err(IntentError::UnknownAccount);
+    }
+    account_page::open(state, account);
+    refresh(state, out);
+    Ok(())
+}
+
+/// The close button, or Escape on the list.
+pub(super) fn close(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(), IntentError> {
+    window_mut(state, id)?;
+    leave(state, Leave::Close, out);
+    refresh(state, out);
+    Ok(())
+}
+
+/// Back or close: a changed page asks first; otherwise go.
+pub(super) fn leave(state: &mut AppState, leave: Leave, out: &mut Outcome) {
+    let Some(window) = state.preferences.window.as_ref() else {
+        return;
+    };
+    if window.question.is_some() {
+        return;
+    }
+    if account_page::is_changed(state) {
+        let prefs = &mut state.preferences;
+        prefs.last_question = prefs.last_question.wrapping_add(1);
+        let id = prefs.last_question;
+        if let Some(window) = prefs.window.as_mut() {
+            window.question = Some((id, leave));
+        }
+        return;
+    }
+    go(state, leave, out);
+}
+
+/// Leave the page, or close the window, without asking.
+pub(super) fn go(state: &mut AppState, leave: Leave, out: &mut Outcome) {
+    account_page::close(state, out);
+    if leave == Leave::Close {
+        tracing::info!("preferences closed");
+        state.preferences.window = None;
+    }
+}
+
+/// Put away the question, giving where the person was going.
+pub(super) fn take_question(state: &mut AppState) -> Option<Leave> {
+    let window = state.preferences.window.as_mut()?;
+    window.question.take().map(|(_, leave)| leave)
+}
+
+/// Say `text` in the window's toast; a new toast even with the same words.
+pub(super) fn toast(state: &mut AppState, text: String) {
+    let Some(window) = state.preferences.window.as_mut() else {
+        return;
+    };
+    let number = window.toast.as_ref().map_or(1, |shown| shown.number + 1);
+    window.toast = Some(DialogToastDto { number, text });
+}
+
+pub(super) fn is_open(state: &AppState) -> bool {
+    state.preferences.window.is_some()
+}
+
+fn window(state: &AppState) -> Option<&Window> {
+    state.preferences.window.as_ref()
+}
+
+fn window_mut(state: &mut AppState, id: u32) -> Result<&mut Window, IntentError> {
+    state
+        .preferences
+        .window
+        .as_mut()
+        .filter(|window| window.id == id)
+        .ok_or(IntentError::NoPreferencesWindow)
+}
+
+/// Bring the window up to date with the accounts and send it if it changed.
+pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
+    account_page::settle(state, out);
+    let dto = state.preferences_dto();
+    if state.preferences.shown == dto {
+        return;
+    }
+    state.preferences.shown = dto.clone();
+    out.patch(PatchKind::Preferences {
+        preferences: dto.map(Box::new),
+    });
+}
+
+impl AppState {
+    pub(super) fn preferences_dto(&self) -> Option<PreferencesDto> {
+        let window = self.preferences.window.as_ref()?;
+        let accounts: Vec<AccountRowDto> = self
+            .ordered_accounts()
+            .into_iter()
+            .map(|account| {
+                let needs_sign_in = self.auth_required.contains_key(&account.id);
+                AccountRowDto {
+                    account: account.id,
+                    title: account.label().to_string(),
+                    subtitle: if needs_sign_in {
+                        tr!("Sign-in required")
+                    } else {
+                        account.email.clone()
+                    },
+                    needs_sign_in,
+                    chip: AccountChipDto {
+                        text: super::view_model::chip_text(account),
+                        accent: account.accent_color.clone(),
+                        photo_url: self.photo_url(account.id, &account.avatar_image, false),
+                    },
+                }
+            })
+            .collect();
+        Some(PreferencesDto {
+            id: window.id,
+            labels: PreferencesLabels {
+                title: tr!("Preferences"),
+                close: tr!("Close"),
+                back: tr!("Back"),
+                accounts: tr!("Accounts"),
+                accounts_detail: accounts
+                    .is_empty()
+                    .then(|| tr!("Add an email account to send and receive mail.")),
+                add_account: tr!("Add Account"),
+            },
+            tabs: vec![PreferencesTabDto {
+                tab: PreferencesTab::Accounts,
+                label: tr!("Accounts"),
+            }],
+            tab: PreferencesTab::Accounts,
+            accounts,
+            page: window
+                .page
+                .as_ref()
+                .and_then(|page| self.account_settings_dto(page)),
+            question: window
+                .question
+                .as_ref()
+                .and_then(|(id, _)| self.leave_question(*id)),
+            toast: window.toast.clone(),
+        })
+    }
+
+    fn leave_question(&self, id: u32) -> Option<ConfirmDto> {
+        let page = self.preferences.window.as_ref()?.page.as_ref()?;
+        let account = self.accounts.iter().find(|a| a.id == page.account)?;
+        Some(ConfirmDto {
+            id,
+            title: unsaved_account_heading(&page.form.question_name(account)),
+            body: trm!(alcedo_core::compose_status::UNSAVED_ACCOUNT_BODY).to_string(),
+            accept_label: tr!("Save"),
+            cancel_label: tr!("Cancel"),
+            other_label: Some(tr!("Discard")),
+            date: None,
+            detail: None,
+            is_destructive: false,
+        })
+    }
+
+    /// Where a photo is served: an account's saved one, or (`pending`) the
+    /// one on its open page. The address names the bytes, so the picture is
+    /// fetched again only when it changed.
+    pub(super) fn photo_url(
+        &self,
+        account: AccountId,
+        photo: &[u8],
+        pending: bool,
+    ) -> Option<String> {
+        if photo.is_empty() {
+            return None;
+        }
+        let digest = Sha256::digest(photo);
+        let version: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
+        let which = if pending { "/pending" } else { "" };
+        Some(format!(
+            "{}/avatar/{}{which}?v={version}",
+            self.config.mail_origin, account.0
+        ))
+    }
+
+    /// The photo the address `/avatar/<account>` (or, `pending`, the open
+    /// page's `/avatar/<account>/pending`) serves, if there is one.
+    pub fn avatar_image(&self, account: AccountId, pending: bool) -> Option<&[u8]> {
+        let photo = if pending {
+            let page = self.preferences.window.as_ref()?.page.as_ref()?;
+            (page.account == account).then(|| page.form.photo())?
+        } else {
+            self.accounts
+                .iter()
+                .find(|known| known.id == account)
+                .map(|known| known.avatar_image.as_slice())?
+        };
+        (!photo.is_empty()).then_some(photo)
+    }
+}

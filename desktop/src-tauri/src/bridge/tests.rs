@@ -21,6 +21,7 @@ use super::{
 use crate::engine::EngineLink;
 use crate::sign_in::SignInSetup;
 
+mod account_settings;
 mod add_account;
 mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
@@ -51,6 +52,8 @@ struct Recorded {
     closed_windows: Vec<u32>,
     /// The message each file dialog stood over.
     pick_parents: Vec<u32>,
+    /// Photo dialogs shown.
+    photo_picks: u32,
 }
 
 struct FakeHost {
@@ -92,6 +95,12 @@ impl Host for FakeHost {
     fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone) {
         self.recorded.lock().unwrap().pick_parents.push(composer);
         self.pick(images_only, extensions, done);
+    }
+    fn pick_photo(&self, done: PickDone) {
+        let mut recorded = self.recorded.lock().unwrap();
+        recorded.photo_picks += 1;
+        // The person picks at once.
+        done(recorded.offered_files.clone());
     }
     fn show_composer_window(&self, composer: u32, title: &str) {
         self.recorded

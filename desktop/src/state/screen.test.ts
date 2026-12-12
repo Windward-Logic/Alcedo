@@ -31,6 +31,26 @@ describe('applyPatch', () => {
     expect(result.screen.folderTrees[0]!.collapsed).toBe(true);
   });
 
+  it('opens and closes the Preferences window', () => {
+    expect(screen.preferences).toBeNull();
+    const preferences = {
+      id: 1,
+      labels: { title: 'Preferences', close: 'Close', back: 'Back', accounts: 'Accounts', accounts_detail: null, add_account: 'Add Account' },
+      tabs: [{ tab: 'accounts' as const, label: 'Accounts' }],
+      tab: 'accounts' as const,
+      accounts: [],
+      page: null,
+      question: null,
+      toast: null,
+    };
+    const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });
+    if (opened.kind !== 'applied') throw new Error(opened.kind);
+    expect(opened.screen.preferences).toEqual(preferences);
+    const closed = applyPatch(opened.screen, { seq: screen.seq + 2, kind: { type: 'Preferences', preferences: null } });
+    if (closed.kind !== 'applied') throw new Error(closed.kind);
+    expect(closed.screen.preferences).toBeNull();
+  });
+
   it('reports a gap and a stale patch', () => {
     expect(applyPatch(screen, { seq: screen.seq + 2, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('gap');
     expect(applyPatch(screen, { seq: screen.seq, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('stale');

@@ -17,7 +17,7 @@
 use alcedo_core::{AccountDraft, AccountId, AuthMethod, OAuthProvider, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
 
-use super::{AppState, Effect, IntentError, Outcome, adding_account};
+use super::{AppState, Effect, IntentError, Outcome, account_page, adding_account, preferences};
 use crate::account_drafts::{account_identity, oauth_account_draft, sign_in_again_update};
 use crate::account_validation::validation_text;
 use crate::contract::{PatchKind, SignInDto, SignInProvider, SignInStateDto};
@@ -85,6 +85,13 @@ impl AppState {
                     return out;
                 }
                 (None, ended)
+            }
+            // The account page's "Sign in again" ends on its page.
+            Purpose::Again(_) if account_page::owns_sign_in(self, sign_in) => {
+                account_page::sign_in_ended(self, sign_in, result, &mut out);
+                show(self, None, &mut out);
+                preferences::refresh(self, &mut out);
+                return out;
             }
             Purpose::Again(account) => {
                 let Some(ended) = sign_in_again(self, account, result, &mut out) else {
@@ -162,12 +169,13 @@ pub(super) fn begin_new_account(
     ))
 }
 
-/// `Intent::SignInAgain`: the account's own provider and address.
+/// `Intent::SignInAgain`: the account's own provider and address. Returns
+/// the sign-in's number.
 pub(super) fn start_again(
     state: &mut AppState,
     account: AccountId,
     out: &mut Outcome,
-) -> Result<(), IntentError> {
+) -> Result<u32, IntentError> {
     refuse_a_second(state)?;
     let account = state
         .accounts
@@ -178,8 +186,7 @@ pub(super) fn start_again(
         return Err(IntentError::NotBrowserSignIn);
     };
     let (id, email) = (account.id, account.email.clone());
-    begin(state, provider, email, Purpose::Again(id), out);
-    Ok(())
+    Ok(begin(state, provider, email, Purpose::Again(id), out))
 }
 
 /// `Intent::CancelSignIn`: stop the running sign-in, or put away how the
@@ -285,11 +292,17 @@ fn sign_in_again(
 }
 
 fn failed(failure: SignInFailure) -> SignInStateDto {
-    let message = match failure {
+    SignInStateDto::Failed {
+        message: failure_text(failure),
+    }
+}
+
+/// What to say about a sign-in that gave no tokens.
+pub(super) fn failure_text(failure: SignInFailure) -> String {
+    match failure {
         SignInFailure::Refused(message) => message,
         SignInFailure::Interrupted => tr!("OAuth sign-in was interrupted"),
-    };
-    SignInStateDto::Failed { message }
+    }
 }
 
 /// A check before the browser failed: nothing starts, the screen says why.
