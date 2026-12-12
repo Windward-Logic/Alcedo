@@ -275,6 +275,41 @@ pub struct SelectionDto {
     pub focus: Option<FocusDto>,
     /// What the reader says instead of a message when several are selected.
     pub placeholder: Option<String>,
+    /// The bar over the list while several rows are selected.
+    pub bar: Option<Box<SelectionBarDto>>,
+}
+
+/// The bar over the list while several messages are selected: how many, and
+/// the buttons that act on all of them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SelectionBarDto {
+    /// "5,000 selected".
+    pub label: String,
+    pub read: SelectionToggleDto,
+    pub star: SelectionToggleDto,
+    pub archive: HeaderButtonDto,
+    pub delete: HeaderButtonDto,
+    pub select_all: HeaderButtonDto,
+}
+
+/// A button that is pressed when every selected message has what it sets
+/// (read, starred), and half pressed when only some have.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SelectionToggleDto {
+    /// The action a press runs.
+    pub button: HeaderButtonDto,
+    pub state: ToggleState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum ToggleState {
+    Off,
+    On,
+    Mixed,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

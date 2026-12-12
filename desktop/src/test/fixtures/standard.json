@@ -281,7 +281,8 @@
           "id": 31,
           "index": 0
         },
-        "placeholder": null
+        "placeholder": null,
+        "bar": null
       },
       "sort": {
         "column": "date",
@@ -2007,7 +2008,51 @@
             "id": 34,
             "index": 3
           },
-          "placeholder": "3 messages selected"
+          "placeholder": "3 messages selected",
+          "bar": {
+            "label": "3 selected",
+            "read": {
+              "button": {
+                "action": "win.mail-mark-read",
+                "label": "Mark as Read",
+                "tooltip": "Mixed read state — click to mark all read or unread",
+                "icon": "mail",
+                "enabled": true
+              },
+              "state": "mixed"
+            },
+            "star": {
+              "button": {
+                "action": "win.mail-star",
+                "label": "Star",
+                "tooltip": "Star (S)",
+                "icon": "star",
+                "enabled": true
+              },
+              "state": "off"
+            },
+            "archive": {
+              "action": "win.mail-archive",
+              "label": "Archive",
+              "tooltip": "Archive (E)",
+              "icon": "archive",
+              "enabled": true
+            },
+            "delete": {
+              "action": "win.mail-delete",
+              "label": "Delete",
+              "tooltip": "Delete (#)",
+              "icon": "trash",
+              "enabled": true
+            },
+            "select_all": {
+              "action": "win.mail-select-all",
+              "label": "Select All",
+              "tooltip": "Select All (Ctrl+A)",
+              "icon": "selectAll",
+              "enabled": true
+            }
+          }
         },
         "sort": {
           "column": "date",
@@ -3701,7 +3746,8 @@
             "id": 32,
             "index": 1
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -5404,7 +5450,8 @@
             "id": 35,
             "index": 1
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -7216,7 +7263,8 @@
             "id": 32,
             "index": 2
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -9092,7 +9140,8 @@
             "id": 32,
             "index": 2
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -10890,7 +10939,8 @@
             "id": 35,
             "index": 1
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -12705,7 +12755,8 @@
             "id": 35,
             "index": 1
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -14517,7 +14568,8 @@
             "id": 31,
             "index": 0
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -16238,7 +16290,8 @@
             "id": 4,
             "index": 0
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -17215,7 +17268,8 @@
             "id": 31,
             "index": 0
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -19327,7 +19381,8 @@
             "id": 31,
             "index": 0
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",
@@ -21500,7 +21555,8 @@
             "id": 32,
             "index": 1
           },
-          "placeholder": null
+          "placeholder": null,
+          "bar": null
         },
         "sort": {
           "column": "date",

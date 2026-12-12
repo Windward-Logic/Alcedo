@@ -5,7 +5,7 @@ use chrono::DateTime;
 
 use super::menus::laid_out_ids;
 use super::*;
-use crate::contract::{MenuItemDto, PaletteRowDto, Target};
+use crate::contract::{MenuItemDto, PaletteRowDto, Target, ToggleState};
 use crate::message_list::columns::user_column_ids;
 
 fn overriding(id: &str, accelerator: &str) -> ActionContext {
@@ -382,4 +382,111 @@ fn get_pro_is_in_the_main_menu_until_pro_is_installed() {
         pro_installed: true,
         ..ActionContext::default()
     }));
+}
+
+fn selecting(selected: u32, total: u32) -> ActionContext {
+    ActionContext {
+        total,
+        selected,
+        any_unseen: true,
+        any_unstarred: true,
+        any_not_archive: true,
+        ..ActionContext::default()
+    }
+}
+
+#[test]
+fn selection_bar_shows_only_while_several_are_selected() {
+    assert_eq!(selection_bar_dto(&selecting(0, 10)), None);
+    assert_eq!(selection_bar_dto(&selecting(1, 10)), None);
+    assert!(selection_bar_dto(&selecting(2, 10)).is_some());
+}
+
+#[test]
+fn selection_bar_counts_with_a_thousands_separator() {
+    let bar = selection_bar_dto(&selecting(50_000, 50_000)).unwrap();
+    assert_eq!(bar.label, "50,000 selected");
+}
+
+#[test]
+fn selection_bar_read_button_marks_read_until_all_are_read() {
+    let toggle = |any_seen, any_unseen| {
+        let context = ActionContext {
+            any_seen,
+            any_unseen,
+            ..selecting(3, 10)
+        };
+        selection_bar_dto(&context).unwrap().read
+    };
+
+    let unread = toggle(false, true);
+    assert_eq!(unread.state, ToggleState::Off);
+    assert_eq!(unread.button.action, "win.mail-mark-read");
+    assert_eq!(unread.button.icon, ActionIcon::Mail);
+
+    let read = toggle(true, false);
+    assert_eq!(read.state, ToggleState::On);
+    assert_eq!(read.button.action, "win.mail-mark-unread");
+    assert_eq!(read.button.icon, ActionIcon::MailRead);
+
+    let mixed = toggle(true, true);
+    assert_eq!(mixed.state, ToggleState::Mixed);
+    assert_eq!(mixed.button.action, "win.mail-mark-read");
+    assert_eq!(
+        mixed.button.tooltip,
+        "Mixed read state — click to mark all read or unread"
+    );
+    assert!(mixed.button.enabled);
+}
+
+#[test]
+fn selection_bar_star_button_unstars_only_when_all_are_starred() {
+    let toggle = |any_starred, any_unstarred| {
+        let context = ActionContext {
+            any_starred,
+            any_unstarred,
+            ..selecting(3, 10)
+        };
+        selection_bar_dto(&context).unwrap().star
+    };
+
+    assert_eq!(toggle(false, true).button.action, "win.mail-star");
+    assert_eq!(toggle(true, true).button.action, "win.mail-star");
+    assert_eq!(toggle(true, true).state, ToggleState::Mixed);
+    let starred = toggle(true, false);
+    assert_eq!(starred.state, ToggleState::On);
+    assert_eq!(starred.button.action, "win.mail-unstar");
+    assert_eq!(starred.button.label, "Unstar");
+}
+
+#[test]
+fn selection_bar_buttons_follow_what_the_actions_allow() {
+    // Everything is selected and already filed in the archive.
+    let context = ActionContext {
+        any_not_archive: false,
+        ..selecting(10, 10)
+    };
+    let bar = selection_bar_dto(&context).unwrap();
+
+    assert!(!bar.select_all.enabled);
+    assert!(!bar.archive.enabled);
+    assert!(bar.delete.enabled);
+
+    let partly = selection_bar_dto(&selecting(2, 10)).unwrap();
+    assert!(partly.select_all.enabled);
+    assert!(partly.archive.enabled);
+}
+
+#[test]
+fn selection_bar_actions_are_actions_of_the_table() {
+    let bar = selection_bar_dto(&selecting(2, 10)).unwrap();
+    for id in [
+        &bar.read.button.action,
+        &bar.star.button.action,
+        &bar.archive.action,
+        &bar.delete.action,
+        &bar.select_all.action,
+    ] {
+        assert!(find(id).is_some(), "{id} is not an action");
+    }
 }

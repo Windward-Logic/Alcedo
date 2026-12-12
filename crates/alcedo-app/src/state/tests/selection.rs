@@ -440,3 +440,69 @@ fn removal_elsewhere_leaves_a_cleared_selection_cleared() {
     assert_eq!(state.open_id(), None);
     assert!(!opens_or_marks_anything(&out));
 }
+
+#[test]
+fn bar_appears_with_the_second_row_and_goes_with_it() {
+    let (_, mut state, _) = inbox_state();
+    assert_eq!(state.list_meta().selection.bar, None);
+
+    let third = id_at(&state, 2);
+    apply(&mut state, ctrl_click(third));
+    let bar = state.list_meta().selection.bar.expect("two rows selected");
+    assert_eq!(bar.label, "2 selected");
+
+    apply(&mut state, ctrl_click(third));
+    assert_eq!(state.list_meta().selection.bar, None);
+}
+
+#[test]
+fn bar_toggles_follow_the_selected_rows() {
+    let (_, mut state, _) = inbox_state();
+    let third = id_at(&state, 2);
+    apply(&mut state, shift_click(third));
+    run(&mut state, "win.mail-mark-read");
+    run(&mut state, "win.mail-star");
+
+    let bar = state.list_meta().selection.bar.unwrap();
+    assert_eq!(bar.read.state, ToggleState::On);
+    assert_eq!(bar.read.button.action, "win.mail-mark-unread");
+    assert_eq!(bar.star.state, ToggleState::On);
+    assert_eq!(bar.star.button.action, "win.mail-unstar");
+
+    // One row goes back to unread: the read button is half pressed.
+    let first = id_at(&state, 0);
+    apply(
+        &mut state,
+        Intent::SetSeen {
+            target: Target::Message { id: first },
+            seen: false,
+        },
+    );
+    let bar = state.list_meta().selection.bar.unwrap();
+    assert_eq!(bar.read.state, ToggleState::Mixed);
+    assert_eq!(bar.read.button.action, "win.mail-mark-read");
+}
+
+#[test]
+fn bar_select_all_is_used_up_once_everything_is_selected() {
+    let (_, mut state, _) = inbox_state();
+    let third = id_at(&state, 2);
+    apply(&mut state, ctrl_click(third));
+    let before = state.list_meta().selection.bar.unwrap();
+    assert!(before.select_all.enabled);
+
+    run(&mut state, &before.select_all.action);
+
+    let after = state.list_meta().selection.bar.unwrap();
+    assert_eq!(after.label, format!("{} selected", state.list.len()));
+    assert!(!after.select_all.enabled);
+}
+
+#[test]
+fn bar_counts_rows_never_fetched() {
+    let mut state = large_inbox_state();
+    run(&mut state, "win.mail-select-all");
+
+    let bar = state.list_meta().selection.bar.unwrap();
+    assert_eq!(bar.label, "50,000 selected");
+}

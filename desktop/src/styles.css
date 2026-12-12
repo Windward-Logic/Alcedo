@@ -1680,3 +1680,53 @@ button.activity-row-head:hover {
   margin: 0;
   color: var(--dim-fg);
 }
+
+/* The bar over the list while several messages are selected (GNOME's
+   ActionBar: flat icon buttons, the count dimmed, Select All at the end). */
+.selection-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--header-bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.selection-count {
+  margin-right: 8px;
+  color: var(--dim-fg);
+  font-size: 12px;
+}
+
+.sel-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.sel-button:enabled:hover,
+.sel-toggle.on {
+  background: var(--accent-soft);
+}
+
+.sel-toggle.mixed {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  opacity: 0.8;
+}
+
+.sel-button:disabled {
+  color: var(--dim-fg);
+  opacity: 0.5;
+}
+
+/* Select All is the one labelled button, pushed to the end. */
+.sel-label {
+  margin-left: auto;
+  font-weight: 700;
+}

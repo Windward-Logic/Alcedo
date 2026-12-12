@@ -7,11 +7,12 @@ use alcedo_i18n::{tr, trs};
 use super::{ActionContext, ActionSpec, find};
 use crate::contract::{
     ActionIcon, ActionScope, HeaderButtonDto, HeaderDto, MenuAnchor, MenuDto, MenuItemDto,
-    MenuSectionDto, MenuSectionStyle,
+    MenuSectionDto, MenuSectionStyle, SelectionBarDto, SelectionToggleDto, ToggleState,
 };
 use crate::folder_menu::{FolderMenuSpec, folder_menu_entries, without_mnemonic};
 use crate::message_list::columns::user_column_ids;
 use crate::shortcuts::key_labels;
+use crate::status_text::selection_count_label;
 
 struct Section {
     title: Option<fn() -> &'static str>,
@@ -301,6 +302,71 @@ pub fn header_dto(context: &ActionContext) -> HeaderDto {
     }
 }
 
+/// A button that sets one thing (read, starred) on every selected message. It
+/// runs `set` unless every message has it already, which it takes away with
+/// `clear`, as GNOME's toggles do. `tooltip_when_mixed` replaces the tooltip
+/// while only some messages have it.
+struct Toggle {
+    set: (&'static str, ActionIcon),
+    clear: (&'static str, ActionIcon),
+    tooltip_when_mixed: fn() -> String,
+}
+
+impl Toggle {
+    fn dto(
+        &self,
+        any_on: bool,
+        any_off: bool,
+        context: &ActionContext,
+    ) -> Option<SelectionToggleDto> {
+        let state = match (any_on, any_off) {
+            (true, true) => ToggleState::Mixed,
+            (true, false) => ToggleState::On,
+            _ => ToggleState::Off,
+        };
+        let mut button = header_button(
+            if state == ToggleState::On {
+                self.clear
+            } else {
+                self.set
+            },
+            context,
+        )?;
+        if state == ToggleState::Mixed {
+            button.tooltip = (self.tooltip_when_mixed)();
+        }
+        Some(SelectionToggleDto { button, state })
+    }
+}
+
+const READ_TOGGLE: Toggle = Toggle {
+    set: ("win.mail-mark-read", ActionIcon::Mail),
+    clear: ("win.mail-mark-unread", ActionIcon::MailRead),
+    tooltip_when_mixed: || tr!("Mixed read state — click to mark all read or unread"),
+};
+const STAR_TOGGLE: Toggle = Toggle {
+    set: ("win.mail-star", ActionIcon::Star),
+    clear: ("win.mail-unstar", ActionIcon::Star),
+    tooltip_when_mixed: || tr!("Mixed star state — click to star or unstar all"),
+};
+
+/// The bar over the list, as GNOME's `SelectionBar`: shown while more than one
+/// message is selected. `context` needs the selection's facts (`total`,
+/// `selected`, the `any_` flags) and the user's keys.
+pub fn selection_bar_dto(context: &ActionContext) -> Option<SelectionBarDto> {
+    if context.selected < 2 {
+        return None;
+    }
+    Some(SelectionBarDto {
+        label: selection_count_label(context.selected),
+        read: READ_TOGGLE.dto(context.any_seen, context.any_unseen, context)?,
+        star: STAR_TOGGLE.dto(context.any_starred, context.any_unstarred, context)?,
+        archive: header_button(("win.mail-archive", ActionIcon::Archive), context)?,
+        delete: header_button(("win.mail-delete", ActionIcon::Trash), context)?,
+        select_all: header_button(("win.mail-select-all", ActionIcon::SelectAll), context)?,
+    })
+}
+
 /// Every id a layout names, for the test that each is an action.
 #[cfg(test)]
 pub(super) fn laid_out_ids() -> Vec<&'static str> {
@@ -317,5 +383,9 @@ pub(super) fn laid_out_ids() -> Vec<&'static str> {
     ids(MAIN_MENU, &mut found);
     found.push(MAIN_MENU_BUTTON.0);
     found.extend(MAIL_BUTTONS.iter().map(|(id, _)| *id));
+    for toggle in [&READ_TOGGLE, &STAR_TOGGLE] {
+        found.extend([toggle.set.0, toggle.clear.0]);
+    }
+    found.extend(["win.mail-archive", "win.mail-delete", "win.mail-select-all"]);
     found
 }

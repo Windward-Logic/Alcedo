@@ -9,8 +9,9 @@ use alcedo_core::{
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
+use super::selecting::selection_facts;
 use super::{AppState, Outcome};
-use crate::actions::{ActionContext, Overrides, header_dto};
+use crate::actions::{ActionContext, Overrides, header_dto, selection_bar_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
     FolderNodeDto, FolderTreeDto, HeaderDto, ListMeta, PatchKind, ReaderDto, RowDto, SelectionDto,
@@ -161,6 +162,9 @@ impl AppState {
                 count,
                 focus,
                 placeholder: (count > 1).then(|| multi_placeholder_title(count)),
+                bar: (count > 1)
+                    .then(|| selection_bar_dto(&selection_facts(self)).map(Box::new))
+                    .flatten(),
             },
             sort: self.sort_dto(),
             columns: self.column_dtos(),

@@ -99,6 +99,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               showPreview={settings.show_message_preview}
               density={settings.list_density}
               onSelect={(id, mode) => send({ type: 'Select', ids: [id], mode })}
+              onRunAction={runAction}
               onSetSeen={(id, seen) => send({ type: 'SetSeen', target: { kind: 'message', id }, seen })}
               onSetFlagged={(id, flagged) => send({ type: 'SetFlagged', target: { kind: 'message', id }, flagged })}
               onToggleThread={(id) => send({ type: 'ToggleThread', id })}

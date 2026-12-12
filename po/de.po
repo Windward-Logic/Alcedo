@@ -86,35 +86,45 @@ msgstr "Diese Adresse verwendet Microsoft OAuth"
 msgid "Use an app password for this address, not OAuth"
 msgstr "Verwenden Sie für diese Adresse ein App-Passwort, nicht OAuth"
 
-#: crates/alcedo-app/src/actions/menus.rs:106
+#: crates/alcedo-app/src/actions/menus.rs:107
 #: crates/alcedo-ui/src/menu.rs:425
 msgid "Go To"
 msgstr "Gehe zu"
 
-#: crates/alcedo-app/src/actions/menus.rs:113
+#: crates/alcedo-app/src/actions/menus.rs:114
 #: crates/alcedo-ui/src/menu.rs:427
 msgid "Message"
 msgstr "Nachricht"
 
-#: crates/alcedo-app/src/actions/menus.rs:118
-#: crates/alcedo-app/src/actions/mod.rs:158
+#: crates/alcedo-app/src/actions/menus.rs:119
+#: crates/alcedo-app/src/actions/mod.rs:160
 #: crates/alcedo-ui/src/commands.rs:37
 #: crates/alcedo-ui/src/menu.rs:428
 msgid "View"
 msgstr "Ansicht"
 
-#: crates/alcedo-app/src/actions/menus.rs:215
+#: crates/alcedo-app/src/actions/menus.rs:216
 #: crates/alcedo-ui/src/account_settings.rs:757
 #: crates/alcedo-ui/src/account_settings.rs:757
 #: crates/alcedo-ui/src/contacts.rs:178
 msgid "Back"
 msgstr "Zurück"
 
-#: crates/alcedo-app/src/actions/menus.rs:300
+#: crates/alcedo-app/src/actions/menus.rs:301
 msgid "Message actions"
 msgstr "Nachrichtenaktionen"
 
-#: crates/alcedo-app/src/actions/mod.rs:154
+#: crates/alcedo-app/src/actions/menus.rs:345
+#: crates/alcedo-ui/src/message_list/pane.rs:218
+msgid "Mixed read state — click to mark all read or unread"
+msgstr "Gemischter Lesestatus – klicken, um alle als gelesen oder ungelesen zu markieren"
+
+#: crates/alcedo-app/src/actions/menus.rs:350
+#: crates/alcedo-ui/src/message_list/pane.rs:228
+msgid "Mixed star state — click to star or unstar all"
+msgstr "Gemischte Markierung – klicken, um alle zu markieren oder die Markierung zu entfernen"
+
+#: crates/alcedo-app/src/actions/mod.rs:156
 #: crates/alcedo-app/src/actions/table.rs:383
 #: crates/alcedo-app/src/state/activity.rs:180
 #: crates/alcedo-ui/src/activity_log.rs:198
@@ -126,12 +136,12 @@ msgstr "Nachrichtenaktionen"
 msgid "Mail"
 msgstr "E-Mail"
 
-#: crates/alcedo-app/src/actions/mod.rs:155
+#: crates/alcedo-app/src/actions/mod.rs:157
 #: crates/alcedo-ui/src/commands.rs:34
 msgid "Go to"
 msgstr "Gehe zu"
 
-#: crates/alcedo-app/src/actions/mod.rs:156
+#: crates/alcedo-app/src/actions/mod.rs:158
 #: crates/alcedo-app/src/actions/table.rs:405
 #: crates/alcedo-ui/src/app.rs:203
 #: crates/alcedo-ui/src/app.rs:367
@@ -149,7 +159,7 @@ msgstr "Gehe zu"
 msgid "Compose"
 msgstr "Verfassen"
 
-#: crates/alcedo-app/src/actions/mod.rs:157
+#: crates/alcedo-app/src/actions/mod.rs:159
 #: crates/alcedo-app/src/actions/table.rs:613
 #: crates/alcedo-ui/src/commands.rs:36
 msgid "Search"
@@ -1459,29 +1469,29 @@ msgstr "Keine passenden Befehle"
 #: crates/alcedo-app/src/state/search.rs:95
 #: crates/alcedo-app/src/state/search.rs:98
 #: crates/alcedo-app/src/state/search.rs:100
-#: crates/alcedo-ui/src/mail/search.rs:259
-#: crates/alcedo-ui/src/mail/search.rs:269
-#: crates/alcedo-ui/src/mail/search.rs:271
+#: crates/alcedo-ui/src/mail/search.rs:260
+#: crates/alcedo-ui/src/mail/search.rs:270
+#: crates/alcedo-ui/src/mail/search.rs:272
 #: crates/alcedo-ui/src/search_bar.rs:42
 msgid "All mail"
 msgstr "Alle E-Mails"
 
-#: crates/alcedo-app/src/state/view_model.rs:276
+#: crates/alcedo-app/src/state/view_model.rs:280
 #: crates/alcedo-ui/src/status_bar.rs:185
 msgid "Never synced"
 msgstr "Nie synchronisiert"
 
-#: crates/alcedo-app/src/state/view_model.rs:318
-#: crates/alcedo-app/src/state/view_model.rs:320
-#: crates/alcedo-app/src/state/view_model.rs:328
+#: crates/alcedo-app/src/state/view_model.rs:322
+#: crates/alcedo-app/src/state/view_model.rs:324
+#: crates/alcedo-app/src/state/view_model.rs:332
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr "Unbekannt"
 
-#: crates/alcedo-app/src/state/view_model.rs:377
-#: crates/alcedo-app/src/status_text.rs:139
+#: crates/alcedo-app/src/state/view_model.rs:381
+#: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
 msgid "{n} unread"
@@ -1495,33 +1505,34 @@ msgctxt "thousands separator"
 msgid ","
 msgstr "."
 
-#: crates/alcedo-app/src/status_text.rs:131
+#: crates/alcedo-app/src/status_text.rs:130
 #: crates/alcedo-ui/src/message_list/mod.rs:1069
 msgid "No messages"
 msgstr "Keine Nachrichten"
 
-#: crates/alcedo-app/src/status_text.rs:134
+#: crates/alcedo-app/src/status_text.rs:133
 msgid "{n} message"
 msgid_plural "{n} messages"
 msgstr[0] "{n} Nachricht"
 msgstr[1] "{n} Nachrichten"
 
-#: crates/alcedo-app/src/status_text.rs:138
+#: crates/alcedo-app/src/status_text.rs:137
 msgid "no unread"
 msgstr "keine ungelesenen"
 
-#: crates/alcedo-app/src/status_text.rs:145
+#: crates/alcedo-app/src/status_text.rs:144
 msgid "{n} starred"
 msgid_plural "{n} starred"
 msgstr[0] "{n} markiert"
 msgstr[1] "{n} markiert"
 
 #. TRANSLATORS: position of the selected message, e.g. "3 of 40".
-#: crates/alcedo-app/src/status_text.rs:158
+#: crates/alcedo-app/src/status_text.rs:157
 msgid "{index} of {total}"
 msgstr "{index} von {total}"
 
-#: crates/alcedo-app/src/status_text.rs:172
+#: crates/alcedo-app/src/status_text.rs:171
+#: crates/alcedo-app/src/status_text.rs:188
 #: crates/alcedo-ui/src/contacts.rs:782
 #: crates/alcedo-ui/src/message_list/pane.rs:199
 msgid "{n} selected"
@@ -1529,41 +1540,41 @@ msgid_plural "{n} selected"
 msgstr[0] "{n} ausgewählt"
 msgstr[1] "{n} ausgewählt"
 
-#: crates/alcedo-app/src/status_text.rs:181
+#: crates/alcedo-app/src/status_text.rs:180
 msgid "{n} message selected"
 msgid_plural "{n} messages selected"
 msgstr[0] "{n} Nachricht ausgewählt"
 msgstr[1] "{n} Nachrichten ausgewählt"
 
 #. TRANSLATORS: tooltip; {status} is a sync state such as "Up to date".
-#: crates/alcedo-app/src/status_text.rs:194
+#: crates/alcedo-app/src/status_text.rs:201
 msgid "{email} — {status}. Activity log"
 msgstr "{email} – {status}. Aktivitätsprotokoll"
 
-#: crates/alcedo-app/src/status_text.rs:200
+#: crates/alcedo-app/src/status_text.rs:207
 #: crates/alcedo-ui/src/preferences.rs:207
 #: crates/alcedo-ui/src/status_bar.rs:62
 msgid "Activity log"
 msgstr "Aktivitätsprotokoll"
 
-#: crates/alcedo-app/src/status_text.rs:207
+#: crates/alcedo-app/src/status_text.rs:214
 msgid "Last sync just now"
 msgstr "Zuletzt synchronisiert gerade eben"
 
 #. TRANSLATORS: {n} minutes; keep it short, it sits in the status bar.
-#: crates/alcedo-app/src/status_text.rs:210
+#: crates/alcedo-app/src/status_text.rs:217
 msgid "Last sync {n}m ago"
 msgid_plural "Last sync {n}m ago"
 msgstr[0] "Zuletzt synchronisiert vor {n} Min."
 msgstr[1] "Zuletzt synchronisiert vor {n} Min."
 
-#: crates/alcedo-app/src/status_text.rs:212
+#: crates/alcedo-app/src/status_text.rs:219
 msgid "Last sync {n}h ago"
 msgid_plural "Last sync {n}h ago"
 msgstr[0] "Zuletzt synchronisiert vor {n} Std."
 msgstr[1] "Zuletzt synchronisiert vor {n} Std."
 
-#: crates/alcedo-app/src/status_text.rs:214
+#: crates/alcedo-app/src/status_text.rs:221
 msgid "Last sync {n}d ago"
 msgid_plural "Last sync {n}d ago"
 msgstr[0] "Zuletzt synchronisiert vor {n} T."
@@ -4078,14 +4089,6 @@ msgid "{n} new message"
 msgid_plural "{n} new messages"
 msgstr[0] "{n} neue Nachricht"
 msgstr[1] "{n} neue Nachrichten"
-
-#: crates/alcedo-ui/src/message_list/pane.rs:218
-msgid "Mixed read state — click to mark all read or unread"
-msgstr "Gemischter Lesestatus – klicken, um alle als gelesen oder ungelesen zu markieren"
-
-#: crates/alcedo-ui/src/message_list/pane.rs:228
-msgid "Mixed star state — click to star or unstar all"
-msgstr "Gemischte Markierung – klicken, um alle zu markieren oder die Markierung zu entfernen"
 
 #: crates/alcedo-ui/src/message_list/pane.rs:464
 #: crates/alcedo-ui/src/search_bar.rs:41
