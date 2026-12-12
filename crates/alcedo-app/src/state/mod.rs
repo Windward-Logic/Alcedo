@@ -37,6 +37,7 @@ mod search;
 mod selecting;
 mod selection;
 mod sending;
+mod signing;
 mod view_model;
 
 #[cfg(test)]
@@ -218,6 +219,8 @@ pub enum IntentError {
     UnknownComposer,
     #[error("no such contact group")]
     UnknownGroup,
+    #[error("no such snippet")]
+    UnknownSnippet,
 }
 
 pub struct AppState {

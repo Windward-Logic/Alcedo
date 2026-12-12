@@ -21,7 +21,7 @@ msgid "Email must contain @"
 msgstr ""
 
 #: crates/alcedo-app/src/account_validation.rs:15
-#: crates/alcedo-app/src/state/sending.rs:140
+#: crates/alcedo-app/src/state/sending.rs:139
 #: crates/alcedo-ui/src/composer.rs:1212
 msgid "Email is invalid"
 msgstr ""
@@ -152,7 +152,7 @@ msgstr ""
 #: crates/alcedo-ui/src/commands.rs:35
 #: crates/alcedo-ui/src/composer.rs:675
 #: crates/alcedo-ui/src/composer.rs:1880
-#: crates/alcedo-ui/src/mail/compose.rs:196
+#: crates/alcedo-ui/src/mail/compose.rs:197
 #: crates/alcedo-ui/src/mail/drafts.rs:125
 #: crates/alcedo-ui/src/mail/drafts.rs:150
 #: crates/alcedo-ui/src/mail/send.rs:315
@@ -300,7 +300,7 @@ msgstr ""
 #: crates/alcedo-app/src/notifications.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:2247
 #: crates/alcedo-ui/src/commands.rs:300
-#: crates/alcedo-ui/src/compose_snippets.rs:73
+#: crates/alcedo-ui/src/compose_snippets.rs:74
 #: crates/alcedo-ui/src/contacts.rs:273
 #: crates/alcedo-ui/src/contacts.rs:744
 #: crates/alcedo-ui/src/contacts.rs:1185
@@ -529,7 +529,7 @@ msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:668
 #: crates/alcedo-app/src/state/removals.rs:402
-#: crates/alcedo-app/src/state/sending.rs:236
+#: crates/alcedo-app/src/state/sending.rs:235
 #: crates/alcedo-ui/src/mail/delete.rs:134
 #: crates/alcedo-ui/src/mail/delete.rs:163
 #: crates/alcedo-ui/src/mail/send_guard.rs:68
@@ -839,7 +839,7 @@ msgstr ""
 #: crates/alcedo-ui/src/account_settings.rs:672
 #: crates/alcedo-ui/src/account_settings.rs:1845
 #: crates/alcedo-ui/src/account_settings.rs:2344
-#: crates/alcedo-ui/src/compose_snippets.rs:284
+#: crates/alcedo-ui/src/compose_snippets.rs:282
 #: crates/alcedo-ui/src/contacts.rs:908
 #: crates/alcedo-ui/src/contacts.rs:1118
 #: crates/alcedo-ui/src/folder_editor.rs:317
@@ -1038,7 +1038,7 @@ msgstr ""
 
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:362
+#: crates/alcedo-app/src/state/events.rs:371
 #: crates/alcedo-ui/src/account_settings.rs:1577
 #: crates/alcedo-ui/src/composer.rs:900
 #: crates/alcedo-ui/src/composer.rs:903
@@ -1064,7 +1064,7 @@ msgid "Too many inline images (max 10)"
 msgstr ""
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:327
-#: crates/alcedo-app/src/state/sending.rs:220
+#: crates/alcedo-app/src/state/sending.rs:219
 #: crates/alcedo-sync/src/runtime.rs:343
 msgid "Could not queue message for sending"
 msgstr ""
@@ -1197,7 +1197,7 @@ msgid "Message sent from {email}"
 msgstr ""
 
 #: crates/alcedo-app/src/send_rules.rs:52
-#: crates/alcedo-app/src/state/sending.rs:335
+#: crates/alcedo-app/src/state/sending.rs:334
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:38
 msgid "Message sent"
 msgstr ""
@@ -1455,7 +1455,7 @@ msgstr ""
 #: crates/alcedo-ui/src/activity_log.rs:343
 #: crates/alcedo-ui/src/add_account.rs:166
 #: crates/alcedo-ui/src/address_popover.rs:283
-#: crates/alcedo-ui/src/compose_snippets.rs:282
+#: crates/alcedo-ui/src/compose_snippets.rs:280
 #: crates/alcedo-ui/src/compose_toolbar.rs:1326
 #: crates/alcedo-ui/src/compose_toolbar.rs:1397
 #: crates/alcedo-ui/src/compose_toolbar.rs:1446
@@ -1466,7 +1466,7 @@ msgstr ""
 #: crates/alcedo-ui/src/folder_picker.rs:290
 #: crates/alcedo-ui/src/keyboard_prefs.rs:120
 #: crates/alcedo-ui/src/keyboard_prefs.rs:159
-#: crates/alcedo-ui/src/mail/compose.rs:373
+#: crates/alcedo-ui/src/mail/compose.rs:374
 #: crates/alcedo-ui/src/mail/delete.rs:446
 #: crates/alcedo-ui/src/mail/delete.rs:476
 #: crates/alcedo-ui/src/mail/folder_ops.rs:52
@@ -1483,22 +1483,22 @@ msgid "Cancel"
 msgstr ""
 
 #: crates/alcedo-app/src/state/asking.rs:324
-#: crates/alcedo-ui/src/mail/compose.rs:364
+#: crates/alcedo-ui/src/mail/compose.rs:365
 msgid "another account"
 msgstr ""
 
 #: crates/alcedo-app/src/state/asking.rs:330
-#: crates/alcedo-ui/src/mail/compose.rs:366
+#: crates/alcedo-ui/src/mail/compose.rs:367
 msgid "Send from a different account?"
 msgstr ""
 
 #: crates/alcedo-app/src/state/asking.rs:331
-#: crates/alcedo-ui/src/mail/compose.rs:367
+#: crates/alcedo-ui/src/mail/compose.rs:368
 msgid "This will send from {from_email}. You're viewing {viewing}."
 msgstr ""
 
 #: crates/alcedo-app/src/state/asking.rs:336
-#: crates/alcedo-ui/src/mail/compose.rs:374
+#: crates/alcedo-ui/src/mail/compose.rs:375
 msgid "Send anyway"
 msgstr ""
 
@@ -1547,8 +1547,8 @@ msgstr ""
 msgid "Could not paste that image"
 msgstr ""
 
-#: crates/alcedo-app/src/state/composing.rs:1132
-#: crates/alcedo-app/src/state/composing.rs:1182
+#: crates/alcedo-app/src/state/composing.rs:1206
+#: crates/alcedo-app/src/state/composing.rs:1256
 #: crates/alcedo-ui/src/contacts.rs:805
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -1558,7 +1558,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1194
+#: crates/alcedo-app/src/state/composing.rs:1268
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr ""
@@ -1594,7 +1594,7 @@ msgid "Re-attach files: {files}"
 msgstr ""
 
 #: crates/alcedo-app/src/state/drafting.rs:662
-#: crates/alcedo-app/src/state/sending.rs:479
+#: crates/alcedo-app/src/state/sending.rs:460
 msgid "{n} more saved draft is still on this computer; it comes back at the next start"
 msgid_plural "{n} more saved drafts are still on this computer; they come back at the next start"
 msgstr[0] ""
@@ -1619,7 +1619,7 @@ msgstr ""
 #: crates/alcedo-app/src/state/folder_editing.rs:209
 #: crates/alcedo-ui/src/account_settings.rs:2331
 #: crates/alcedo-ui/src/address_popover.rs:268
-#: crates/alcedo-ui/src/compose_snippets.rs:248
+#: crates/alcedo-ui/src/compose_snippets.rs:246
 #: crates/alcedo-ui/src/contacts.rs:896
 #: crates/alcedo-ui/src/contacts.rs:1101
 #: crates/alcedo-ui/src/folder_editor.rs:431
@@ -1726,44 +1726,49 @@ msgstr ""
 msgid "All mail"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:131
+#: crates/alcedo-app/src/state/sending.rs:130
 #: crates/alcedo-ui/src/composer.rs:1198
 msgid "Still attaching files. Try again in a moment."
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:143
+#: crates/alcedo-app/src/state/sending.rs:142
 #: crates/alcedo-ui/src/mail/send.rs:131
 #: crates/alcedo-ui/src/mail/send.rs:389
 msgid "Add at least one recipient"
 msgstr ""
 
 #. TRANSLATORS: {address} is what was typed in To, Cc or Bcc.
-#: crates/alcedo-app/src/state/sending.rs:146
+#: crates/alcedo-app/src/state/sending.rs:145
 msgid "Not an email address: {address}"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:153
+#: crates/alcedo-app/src/state/sending.rs:152
 #: crates/alcedo-ui/src/mail/send.rs:384
 msgid "A message is already sending"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:226
+#: crates/alcedo-app/src/state/sending.rs:225
 #: crates/alcedo-ui/src/composer.rs:585
 msgid "Sending…"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:299
+#: crates/alcedo-app/src/state/sending.rs:298
 msgid "The message you were writing was saved to Drafts"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:365
+#: crates/alcedo-app/src/state/sending.rs:364
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:176
 msgid "Send failed"
 msgstr ""
 
-#: crates/alcedo-app/src/state/sending.rs:373
+#: crates/alcedo-app/src/state/sending.rs:370
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:189
 msgid "Send failed: {reason}"
+msgstr ""
+
+#: crates/alcedo-app/src/state/signing.rs:130
+#: crates/alcedo-ui/src/mail/compose.rs:555
+msgid "Signature images were left out because this message already has 10 images."
 msgstr ""
 
 #: crates/alcedo-app/src/state/view_model.rs:277
@@ -1924,7 +1929,7 @@ msgid "Attachments total about {total}. Many mail servers reject messages over {
 msgstr ""
 
 #: crates/alcedo-core/src/commands.rs:466
-#: crates/alcedo-ui/src/compose_snippets.rs:253
+#: crates/alcedo-ui/src/compose_snippets.rs:251
 #: crates/alcedo-ui/src/compose_toolbar.rs:755
 #: crates/alcedo-ui/src/preferences.rs:239
 msgid "Plain text"
@@ -3147,51 +3152,51 @@ msgstr ""
 msgid "HTML source"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:117
+#: crates/alcedo-ui/src/compose_snippets.rs:118
 msgid "Search snippets"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:136
+#: crates/alcedo-ui/src/compose_snippets.rs:137
 msgid "No snippets yet"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:143
+#: crates/alcedo-ui/src/compose_snippets.rs:144
 msgid "Manage snippets…"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:157
-#: crates/alcedo-ui/src/compose_snippets.rs:163
+#: crates/alcedo-ui/src/compose_snippets.rs:158
+#: crates/alcedo-ui/src/compose_snippets.rs:164
 msgid "Insert snippet"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:243
+#: crates/alcedo-ui/src/compose_snippets.rs:241
 msgid "Edit snippet"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:245
+#: crates/alcedo-ui/src/compose_snippets.rs:243
 msgid "New snippet"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:253
+#: crates/alcedo-ui/src/compose_snippets.rs:251
 #: crates/alcedo-ui/src/compose_toolbar.rs:755
 #: crates/alcedo-ui/src/preferences.rs:239
 msgid "Markdown"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:255
+#: crates/alcedo-ui/src/compose_snippets.rs:253
 msgid "Format"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:28
+#: crates/alcedo-ui/src/compose_snippets.rs:29
 msgid "Add Snippet"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:39
-#: crates/alcedo-ui/src/compose_snippets.rs:125
+#: crates/alcedo-ui/src/compose_snippets.rs:40
+#: crates/alcedo-ui/src/compose_snippets.rs:126
 msgid "Snippets"
 msgstr ""
 
-#: crates/alcedo-ui/src/compose_snippets.rs:40
+#: crates/alcedo-ui/src/compose_snippets.rs:41
 msgid "Insert from the compose toolbar. Placeholders: {{first_name}}, {{full_name}}, {{email}}."
 msgstr ""
 
@@ -3812,10 +3817,6 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:146
 msgid "Account saved"
-msgstr ""
-
-#: crates/alcedo-ui/src/mail/compose.rs:556
-msgid "Signature images were left out because this message already has 10 images."
 msgstr ""
 
 #: crates/alcedo-ui/src/mail/delete.rs:584

@@ -22,8 +22,8 @@ pub use dto::{
     MenuTarget, PaletteDto, PaletteRowDto, PickerRowDto, ReaderDto, RecipientDto, RecipientField,
     RecipientFieldDto, RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab,
     RecipientSuggestionDto, RecipientSuggestionKind, ReplyMode, RowDto, SearchDto, SearchFilter,
-    SearchScope, SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto, SortDto,
-    StatusDto, SuggestionKind, ToastDto, ToggleState, UnreadDto, ViewKey,
+    SearchScope, SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto,
+    SnippetDto, SortDto, StatusDto, SuggestionKind, ToastDto, ToggleState, UnreadDto, ViewKey,
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,

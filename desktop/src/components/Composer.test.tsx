@@ -38,6 +38,11 @@ const draft: ComposerDto = {
   inline_request: 0,
   inline_images: [],
   max_pasted_image_bytes: 10485760,
+  include_signature: true,
+  snippets: [],
+  offers_snippet_search: false,
+  snippet_request: 0,
+  snippet_text: '',
 };
 
 const chip = (text: string, over: Partial<RecipientDto> = {}): RecipientDto => ({
@@ -653,6 +658,83 @@ describe('Composer', () => {
       expect(dialog.getByRole('spinbutton', { name: 'Columns' })).toHaveValue(1);
       fireEvent.keyDown(rows, { key: 'Escape' });
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  describe('signatures and snippets', () => {
+    const snippets = (count: number) =>
+      Array.from({ length: count }, (_, n) => ({ id: `s${n}`, name: n === 0 ? 'Thanks' : `Snippet ${n}` }));
+
+    it('sends the body, then the switch the other way round, when Include signature is pressed', async () => {
+      const { sent } = renderComposer();
+      type(bodyField(), 'Hello');
+      const toggle = screen.getByRole('button', { name: 'Include signature' });
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(toggle);
+      await settle();
+      expect(sent).toEqual([
+        { type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' },
+        { type: 'ComposerSignature', id: 1, include: false },
+      ]);
+    });
+
+    it('greys the signature switch and the snippets while the preview is shown, as GNOME does', () => {
+      renderComposer({ ...draft, preview_url: 'http://preview.test/1', snippets: snippets(2) });
+      expect(screen.getByRole('button', { name: 'Include signature' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Insert snippet' })).toBeDisabled();
+    });
+
+    it('shows the switch as Rust has it', () => {
+      renderComposer({ ...draft, include_signature: false });
+      expect(screen.getByRole('button', { name: 'Include signature' })).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('lists the snippets Rust gives and asks for the one chosen', async () => {
+      const { sent } = renderComposer({ ...draft, snippets: snippets(2) });
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Thanks' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'InsertSnippet', id: 1, snippet: 's0' }]);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('says when there are no snippets', () => {
+      renderComposer();
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      expect(screen.getByText('No snippets yet')).toBeInTheDocument();
+    });
+
+    it('shows a search box only when Rust offers one, and narrows the list by name', () => {
+      const { update } = renderComposer({ ...draft, snippets: snippets(3) });
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      expect(screen.queryByRole('searchbox', { name: 'Search snippets' })).toBeNull();
+      fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Thanks' }), { key: 'Escape' });
+      update({ ...draft, snippets: snippets(7), offers_snippet_search: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      const search = screen.getByRole('searchbox', { name: 'Search snippets' });
+      expect(search).toHaveFocus();
+      fireEvent.change(search, { target: { value: 'snippet 3' } });
+      expect(screen.queryByRole('menuitem', { name: 'Thanks' })).toBeNull();
+      expect(screen.getByRole('menuitem', { name: 'Snippet 3' })).toBeInTheDocument();
+    });
+
+    it('puts the text of a snippet in at the caret, once per request', () => {
+      const { update } = renderComposer({ ...draft, body: 'Hi ' });
+      bodyField().focus();
+      (bodyField() as HTMLTextAreaElement).setSelectionRange(3, 3);
+      update({ ...draft, body: 'Hi ', snippet_request: 1, snippet_text: 'Sam, thanks.' });
+      expect(bodyField()).toHaveValue('Hi Sam, thanks.');
+      update({ ...draft, body: 'Hi ', snippet_request: 1, snippet_text: 'Sam, thanks.', revision: 1 });
+      expect(bodyField()).toHaveValue('Hi Sam, thanks.');
+    });
+
+    it('does not send a body typed before Rust changed the signature over the new one', async () => {
+      const { sent, update } = renderComposer();
+      type(bodyField(), 'old text');
+      update({ ...draft, body: 'new body', body_revision: 1 });
+      await settle(BODY_PAUSE_MS * 2);
+      expect(bodyField()).toHaveValue('new body');
+      expect(sent).toEqual([]);
     });
   });
 });

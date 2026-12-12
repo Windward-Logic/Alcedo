@@ -14,7 +14,7 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, columns, composing, conversations, drafting, folding, notices,
-    overlays, replying, sending,
+    overlays, replying, sending, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -227,6 +227,12 @@ pub(super) fn apply<Tz: TimeZone>(
             sending::progress(state, progress, &mut out);
         }
         SyncEvent::QueuedSendsRecovered(sends) => sending::recovered(state, sends, &mut out),
+        SyncEvent::SignaturesUpdated { account, signature } => {
+            signing::signature_updated(state, account, signature);
+        }
+        SyncEvent::SnippetsUpdated { snippets } => {
+            signing::snippets_updated(state, snippets, &mut out);
+        }
         SyncEvent::CatchAllDomainsUpdated { account, domains } => {
             composing::catch_all_updated(state, account, domains);
         }

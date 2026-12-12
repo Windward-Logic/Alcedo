@@ -21,6 +21,11 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { openApp, waitUntil } from './webdriver.mjs';
 
+// The demo's first account signs new mail: text is typed above the signature.
+const SIGNATURE = '-- \nAlice\nSent from Alcedo';
+const START = '\ue013'.repeat(12) + '\ue011';
+const NEWLINE = '\ue007';
+
 const [application, , out] = process.argv.slice(2);
 const configDir = process.env.ALCEDO_DESKTOP_CONFIG_DIR;
 if (!configDir) throw new Error('run through run-e2e.sh: ALCEDO_DESKTOP_CONFIG_DIR is not set');
@@ -170,7 +175,7 @@ async function write(app, h, to, subject, text) {
   await waitUntil('the composer', () => h.isComposing());
   await app.type(await h.field('To'), to);
   await app.type(await h.field('Subject'), subject);
-  await app.type(await h.element('textarea[aria-label="Message body"]'), text);
+  await app.type(await h.element('textarea[aria-label="Message body"]'), `${START}${text}${NEWLINE}`);
 }
 
 const countdown = `Sending in ${DELAY_SECONDS} seconds`;
@@ -191,7 +196,7 @@ async function sendUndoSendFail() {
     await app.click(await h.undoOn(countdown));
     await waitUntil('the message back', () => h.isComposing());
     const back = await h.written();
-    if (back !== 'pat@example.com|Lunch|See you at noon.') throw new Error(`the message came back as ${back}`);
+    if (back !== `pat@example.com|Lunch|See you at noon.\n${SIGNATURE}`) throw new Error(`the message came back as ${back}`);
     await h.toastShows('Sending canceled — message kept as a draft');
     await waitUntil('the countdown to go', async () => !(await h.toasts()).includes(countdown));
     await waitUntil('the queued copy to be forgotten', () => queued().length === 0);
@@ -215,7 +220,7 @@ async function sendUndoSendFail() {
     await h.toastShows('Send failed: smtp: the server refused the message', (DELAY_SECONDS + 10) * 1000);
     await waitUntil('the refused message back', () => h.isComposing());
     const refused = await h.written();
-    if (refused !== 'pat@fail.example|Plan|Tomorrow at ten.') throw new Error(`the refused message came back as ${refused}`);
+    if (refused !== `pat@fail.example|Plan|Tomorrow at ten.\n${SIGNATURE}`) throw new Error(`the refused message came back as ${refused}`);
     await waitUntil('the queued copy to be forgotten', () => queued().length === 0);
 
     // Discarded, so the next part's start has only the queued send to offer.

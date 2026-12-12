@@ -18,6 +18,11 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { openApp, waitUntil } from './webdriver.mjs';
 
+// The demo's first account signs new mail: text is typed above the signature.
+const SIGNATURE = '-- \nAlice\nSent from Alcedo';
+const START = '\ue013'.repeat(12) + '\ue011';
+const NEWLINE = '\ue007';
+
 const [application] = process.argv.slice(2);
 const pickDir = process.env.ALCEDO_E2E_PICK_DIR;
 const configDir = process.env.ALCEDO_DESKTOP_CONFIG_DIR;
@@ -118,7 +123,7 @@ async function startComposing(app, h) {
   await waitUntil('the composer', () => h.value(`Boolean(document.querySelector('.composer:not([hidden])'))`));
   await app.type(await h.field('To'), 'pat@example.com');
   await app.type(await h.field('Subject'), 'Lunch');
-  await app.type(await h.element('textarea[aria-label="Message body"]'), 'See you at noon.');
+  await app.type(await h.element('textarea[aria-label="Message body"]'), `${START}See you at noon.${NEWLINE}`);
   offer({ 'report.pdf': PDF });
   await h.clickOn('.composer-tools button[aria-label="Attach files"]');
   await waitUntil('the attachment chip', async () => (await h.chips()).length === 1);
@@ -136,7 +141,7 @@ async function saveToDrafts() {
     // The row is in Drafts; the first row of a list that is drawn opens nothing.
     await h.clickOn(h.draftsFolder);
     await waitUntil('the draft in Drafts', async () => (await h.listedSubjects()).includes('Lunch'));
-    if ((await h.written()) !== 'pat@example.com|Lunch|See you at noon.') throw new Error('the message changed');
+    if ((await h.written()) !== `pat@example.com|Lunch|See you at noon.\n${SIGNATURE}`) throw new Error('the message changed');
 
     // A mail covers the composer; the draft's row brings the message back.
     await h.clickOn('.everything');
@@ -147,7 +152,7 @@ async function saveToDrafts() {
     await waitUntil('the draft in Drafts', async () => (await h.listedSubjects()).includes('Lunch'));
     await h.clickOn('.row:not(.placeholder)');
     await waitUntil('the composer again', () => h.value(`Boolean(document.querySelector('.composer:not([hidden])'))`));
-    if ((await h.written()) !== 'pat@example.com|Lunch|See you at noon.') throw new Error(`the draft opened as ${await h.written()}`);
+    if ((await h.written()) !== `pat@example.com|Lunch|See you at noon.\n${SIGNATURE}`) throw new Error(`the draft opened as ${await h.written()}`);
     if ((await h.chips()).length !== 1) throw new Error('the attachment did not come back');
 
     // Discard deletes the copy in Drafts.
@@ -174,7 +179,7 @@ async function crashAndRecover() {
     const json = files.filter((name) => name.endsWith('.json'));
     if (json.length !== 1) throw new Error(`expected one draft file, found ${files.join(', ')}`);
     const kept = JSON.parse(readFileSync(join(localDrafts, json[0]), 'utf8'));
-    if (kept.draft.subject !== 'Lunch' || kept.draft.body_text !== 'See you at noon.') throw new Error('the file lacks the message');
+    if (kept.draft.subject !== 'Lunch' || kept.draft.body_text !== `See you at noon.\n${SIGNATURE}`) throw new Error('the file lacks the message');
 
     crash();
     await app.close();
@@ -187,7 +192,7 @@ async function crashAndRecover() {
         await app.click(await app.find('xpath', "//*[contains(@class,'dialog-buttons')]//button[normalize-space()='Restore']"));
         await waitUntil('the composer', () => h.value(`Boolean(document.querySelector('.composer:not([hidden])'))`));
         const back = await h.written();
-        if (back !== 'pat@example.com|Lunch|See you at noon.') throw new Error(`restored as ${back}`);
+        if (back !== `pat@example.com|Lunch|See you at noon.\n${SIGNATURE}`) throw new Error(`restored as ${back}`);
         await waitUntil('the attachment chip', async () => (await h.chips()).length === 1);
         if (!(await h.chips())[0].includes('report.pdf')) throw new Error(`chip: ${await h.chips()}`);
         // The file is written again under the new session, with the bytes.

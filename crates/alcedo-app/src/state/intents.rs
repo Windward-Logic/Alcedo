@@ -12,7 +12,7 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
-    folder_menus, folding, moving, overlays, palette, replying, search, sending,
+    folder_menus, folding, moving, overlays, palette, replying, search, sending, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -76,6 +76,12 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::RecipientEdit { id, field, text } => {
             composing::edit_recipient(state, id, field, &text, &mut out)?;
+        }
+        Intent::ComposerSignature { id, include } => {
+            signing::set_included(state, id, include, &mut out)?;
+        }
+        Intent::InsertSnippet { id, snippet } => {
+            signing::insert_snippet(state, id, snippet, &mut out)?;
         }
         Intent::Discard { id } => composing::discard(state, id, &mut out)?,
         Intent::Send { id } => sending::send(state, id, &mut out)?,

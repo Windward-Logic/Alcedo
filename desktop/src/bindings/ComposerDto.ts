@@ -5,6 +5,7 @@ import type { ComposerAccountDto } from "./ComposerAccountDto";
 import type { ComposerFocus } from "./ComposerFocus";
 import type { InlineImageDto } from "./InlineImageDto";
 import type { RecipientFieldDto } from "./RecipientFieldDto";
+import type { SnippetDto } from "./SnippetDto";
 
 /**
  * The message being written. The subject and From are what the page starts
@@ -77,4 +78,26 @@ inline_images: Array<InlineImageDto>,
  * The most bytes of a picture pasted from the clipboard; a bigger one is
  * reported, not sent.
  */
-max_pasted_image_bytes: number, };
+max_pasted_image_bytes: number, 
+/**
+ * The "Include signature" switch.
+ */
+include_signature: boolean, 
+/**
+ * The snippets, in the order the menu lists them.
+ */
+snippets: Array<SnippetDto>, 
+/**
+ * The menu has enough snippets to be worth a search box.
+ */
+offers_snippet_search: boolean, 
+/**
+ * Grows each time Rust has a snippet's text for the body to put in at
+ * its caret.
+ */
+snippet_request: number, 
+/**
+ * The text of the latest request, in the message's format (HTML is made
+ * safe).
+ */
+snippet_text: string, };

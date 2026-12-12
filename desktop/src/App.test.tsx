@@ -204,6 +204,11 @@ const draft: ComposerDto = {
   inline_request: 0,
   inline_images: [],
   max_pasted_image_bytes: 10485760,
+  include_signature: true,
+  snippets: [],
+  offers_snippet_search: false,
+  snippet_request: 0,
+  snippet_text: '',
 };
 
 describe('the composer', () => {

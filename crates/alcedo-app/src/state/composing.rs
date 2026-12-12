@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 use super::asking::{self, Ask};
 use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
+use super::signing::{self, Signing};
 use super::{AppState, Effect, IntentError, Outcome, intents};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
@@ -42,6 +43,7 @@ use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
 use crate::recipient_picker::{PickerItem, PickerKind, picker_items};
 use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
 use crate::search_suggestions::split_matches;
+use crate::signature_rules::{signed_body, visible_text};
 
 /// Longest text taken from a recipient field to look suggestions up for, in
 /// characters.
@@ -61,6 +63,8 @@ pub(super) struct Composing {
     /// Everything starts in (GNOME's `last-account`, for this run).
     last_account: Option<AccountId>,
     last_id: u32,
+    /// The accounts' signatures and the snippets, as the engine told them.
+    pub(super) signing: Signing,
 }
 
 impl Composing {
@@ -159,6 +163,19 @@ pub(super) struct Composer {
     pub(super) inline_request: u32,
     /// See [`ComposerDto::inline_images`].
     pub(super) inline_batch: Vec<InlineImageDto>,
+    /// Whether the account's signature belongs in the message (GNOME's
+    /// "Include signature"); on for every message that starts.
+    pub(super) include_signature: bool,
+    /// The body holds a signature that was put in by the rules, so a body of
+    /// nothing else is not something to lose.
+    pub(super) has_signature: bool,
+    /// What the body shows when the signature is all it holds. Text typed
+    /// anywhere else makes the body differ, even below the signature.
+    pub(super) bare_signature: String,
+    /// See [`ComposerDto::snippet_request`].
+    pub(super) snippet_request: u32,
+    /// See [`ComposerDto::snippet_text`].
+    pub(super) snippet_text: String,
 }
 
 impl Composer {
@@ -167,12 +184,17 @@ impl Composer {
         // An HTML body the editor has touched keeps empty blocks with its own
         // spacing in them; only its words count.
         let text;
-        let body = if self.format == ComposeFormat::Html {
-            text = html_to_plain_email(&self.body);
-            &text
-        } else {
-            &self.body
-        };
+        // A new message that holds only its signature is untouched: as
+        // GNOME's autosave already treats it, and the other mail programs.
+        let body =
+            if self.has_signature && visible_text(&self.body, self.format) == self.bare_signature {
+                ""
+            } else if self.format == ComposeFormat::Html {
+                text = html_to_plain_email(&self.body);
+                &text
+            } else {
+                &self.body
+            };
         DraftContents {
             has_recipients: recipients.iter().any(|field| !field.is_empty()),
             subject: &self.subject,
@@ -203,6 +225,54 @@ impl Composer {
         self.preview_url = None;
         self.body_revision += 1;
         self.note_markdown_look();
+    }
+
+    /// Whether the signature is the last thing in the body, so that taking it
+    /// out (which cuts from it to the end) loses nothing the person wrote.
+    /// Words or pictures typed below it, or a quote, make this false.
+    pub(super) fn signature_is_last(&self) -> bool {
+        if !self.has_signature {
+            return false;
+        }
+        let stripped = signed_body(&self.body, self.format, None, false);
+        let Some(tail) = self.body.strip_prefix(stripped.as_str()) else {
+            return false;
+        };
+        visible_text(tail, self.format) == self.bare_signature
+    }
+
+    /// The signature the rules put in goes out of the body; the user's text
+    /// stays. `signing::resign` follows, which also sees to its pictures and
+    /// to `has_signature`.
+    pub(super) fn take_out_signature(&mut self) {
+        if !self.has_signature {
+            return;
+        }
+        let stripped = signed_body(&self.body, self.format, None, false);
+        if stripped != self.body {
+            self.set_signed_body(stripped);
+        }
+    }
+
+    /// The rules gave the body another signature: the page loads the new body.
+    pub(super) fn set_signed_body(&mut self, body: String) {
+        self.body = body;
+        self.body_revision += 1;
+        self.note_markdown_look();
+    }
+
+    /// The address of the first recipient in To, chip or typed: what a
+    /// snippet's placeholders are filled from.
+    pub(super) fn first_recipient_email(&self) -> Option<String> {
+        self.to
+            .chips
+            .iter()
+            .find_map(|chip| chip.address.as_ref().map(|address| address.email.clone()))
+            .or_else(|| {
+                read_recipients(&self.to.pending)
+                    .into_iter()
+                    .find_map(|chip| chip.address.map(|address| address.email))
+            })
     }
 
     /// Returns whether the preview button should now show or hide.
@@ -261,7 +331,10 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
         // account on screen.
         Some(composer) if composer.shown => follow_account(state, account, out),
         Some(composer) if composer.has_something_to_lose() => {}
-        _ => open(state, account, out),
+        _ => {
+            open(state, account, out);
+            signing::resign(state, out);
+        }
     }
     if let Some(composer) = state.composing.composer.as_mut() {
         composer.shown = true;
@@ -302,6 +375,11 @@ fn blank(state: &mut AppState, account: AccountId) -> Composer {
         reads_pending: 0,
         inline_request: 0,
         inline_batch: Vec::new(),
+        include_signature: true,
+        has_signature: false,
+        bare_signature: String::new(),
+        snippet_request: 0,
+        snippet_text: String::new(),
     }
 }
 
@@ -384,6 +462,9 @@ pub(super) fn open_from_draft(
     } else {
         draft.body_text
     };
+    // A signature already in the body is the rules' to swap; none is added.
+    composer.has_signature =
+        signed_body(&composer.body, composer.format, None, false) != composer.body;
     if draft.in_reply_to.is_some() || draft.references.is_some() || draft.thread_id.is_some() {
         composer.threading = Some(Threading {
             in_reply_to: draft.in_reply_to,
@@ -420,7 +501,7 @@ fn inline_dto(picture: &ComposeInline) -> InlineImageDto {
     }
 }
 
-fn cid_inline(picture: &ComposeInline) -> CidInline {
+pub(super) fn cid_inline(picture: &ComposeInline) -> CidInline {
     CidInline {
         sha256: sha256_hex(&picture.bytes),
         mime: picture.mime.clone(),
@@ -796,8 +877,21 @@ pub(super) fn switch_format(
     let Ok(composer) = known(state, id) else {
         return;
     };
-    composer.convert_to(format);
+    // The signature goes before the text is converted, so that it is found
+    // again afterwards and is not carried over as plain words.
     let account = composer.account;
+    // Only when it is the last thing: below it, the cut would take words or
+    // pictures with it. Then the signature is converted as words, as GNOME
+    // does, and is no longer one.
+    if composer.signature_is_last() {
+        composer.take_out_signature();
+        composer.convert_to(format);
+        signing::resign(state, out);
+    } else {
+        composer.convert_to(format);
+        composer.has_signature = false;
+        composer.bare_signature = String::new();
+    }
     let overrides = format_overrides_after_choice(
         ComposeFormat::from_gsettings(&state.settings.compose_format),
         decode_format_overrides(&state.settings.compose_format_by_account),
@@ -991,6 +1085,8 @@ pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut 
     composer.threading = Some(prepared.threading);
     composer.focus = prepared.focus;
     composer.focus_request += 1;
+    composer.has_signature = prepared.has_signature;
+    signing::hold_pictures(composer, prepared.text.inlines, out);
     composer.note_markdown_look();
     let id = composer.id;
     patch(state, out);
@@ -1009,6 +1105,7 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
         .composing
         .catch_all
         .retain(|id, _| accounts.iter().any(|account| account.id == *id));
+    signing::accounts_changed(state);
     let Some(account) = state.composing.composer.as_ref().map(|c| c.account) else {
         return;
     };
@@ -1052,10 +1149,14 @@ fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
         composer.account = account;
         composer.from = from;
         composer.revision += 1;
+        // The old signature goes before the body is converted, so that it is
+        // found, and not carried over as text; the new one comes after.
+        composer.take_out_signature();
         if format_switch(composer.format, format, &composer.body) == FormatSwitch::Convert {
             composer.convert_to(format);
         }
         let id = composer.id;
+        signing::resign(state, out);
         changed(state, id, out);
     }
 }
@@ -1268,6 +1369,11 @@ impl AppState {
             inline_request: composer.inline_request,
             inline_images: composer.inline_batch.clone(),
             max_pasted_image_bytes: MAX_PASTED_IMAGE_BYTES as u64,
+            include_signature: composer.include_signature,
+            snippets: self.composing.signing.menu(),
+            offers_snippet_search: self.composing.signing.offers_search(),
+            snippet_request: composer.snippet_request,
+            snippet_text: composer.snippet_text.clone(),
         })
     }
 }

@@ -151,6 +151,31 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
     void pasteImage(image);
   };
 
+  // A snippet Rust has the text of goes in at the caret, once for each
+  // request: HTML into the editor, text into the box.
+  const insertedSnippet = useRef(`${id}:${composer.snippet_request}`);
+  useEffect(() => {
+    const request = `${id}:${composer.snippet_request}`;
+    if (request === insertedSnippet.current) return;
+    insertedSnippet.current = request;
+    if (isHtml) {
+      editor.current?.insertHTML(composer.snippet_text);
+      editor.current?.focus();
+    } else if (text.current) {
+      const area = text.current;
+      replaceRange(area, [area.selectionStart, area.selectionEnd], composer.snippet_text, type);
+    }
+    // Only a new request inserts; the other values are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, composer.snippet_request]);
+
+  // The body as typed goes first, so Rust changes the signature of what is
+  // on screen.
+  const toggleSignature = () => {
+    flush();
+    send({ type: 'ComposerSignature', id, include: !composer.include_signature });
+  };
+
   const showSource = (shown: boolean) => {
     if (shown) {
       flush();
@@ -321,8 +346,13 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         isSource={isSource}
         isPreview={isPreview}
         canPreview={composer.can_preview}
+        includeSignature={composer.include_signature}
+        snippets={composer.snippets}
+        offersSnippetSearch={composer.offers_snippet_search}
         onAction={act}
         onFormat={chooseFormat}
+        onToggleSignature={toggleSignature}
+        onSnippet={(snippet) => send({ type: 'InsertSnippet', id, snippet })}
       >
         <AttachmentChips
           attachments={composer.attachments}

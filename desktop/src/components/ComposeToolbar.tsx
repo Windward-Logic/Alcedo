@@ -6,6 +6,7 @@ import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef,
 
 import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposeEdit } from '../bindings/ComposeEdit';
+import type { SnippetDto } from '../bindings/SnippetDto';
 import { t } from '../i18n/t';
 import { Icon } from './Icon';
 import { TOOL_GLYPHS, type ToolGlyphName } from './toolGlyphs';
@@ -31,8 +32,16 @@ interface Props {
   isPreview: boolean;
   /** Plain text that looks like Markdown may be previewed too. */
   canPreview: boolean;
+  /** The "Include signature" switch. */
+  includeSignature: boolean;
+  /** The snippets, in the order the menu lists them. */
+  snippets: SnippetDto[];
+  /** The menu has enough snippets to be worth a search box. */
+  offersSnippetSearch: boolean;
   onAction(action: ToolAction): void;
   onFormat(format: BodyFormat): void;
+  onToggleSignature(): void;
+  onSnippet(id: string): void;
   /** Shown at the end of the row, as GNOME shows the attached files. */
   children?: ReactNode;
 }
@@ -112,7 +121,7 @@ function ToolMenu({ label, button, disabled, children }: { label: string; button
   const list = useRef<HTMLUListElement>(null);
   const items = () => Array.from(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
   useEffect(() => {
-    if (isOpen) items()[0]?.focus();
+    if (isOpen) (list.current?.querySelector<HTMLElement>('[data-autofocus]') ?? items()[0])?.focus();
   }, [isOpen]);
   const onKeyDown = (event: KeyboardEvent) => {
     if (!isOpen) return;
@@ -162,10 +171,60 @@ function MenuItem({ label, onChoose }: { label: string; onChoose(): void }) {
   );
 }
 
+/** The snippets to choose from; a search box narrows them when there are
+ * many (GNOME's rule: Rust says when). */
+function SnippetList({ snippets, offersSearch, onChoose }: { snippets: SnippetDto[]; offersSearch: boolean; onChoose(id: string): void }) {
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const shown = needle === '' ? snippets : snippets.filter((snippet) => snippet.name.toLowerCase().includes(needle));
+  return (
+    <>
+      {offersSearch && (
+        <li role="none">
+          <input
+            data-autofocus
+            type="search"
+            className="composer-tool-search"
+            aria-label={t('Search snippets')}
+            placeholder={t('Search snippets')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </li>
+      )}
+      {shown.length === 0 && (
+        <li role="none" className="composer-tool-empty">
+          {t('No snippets yet')}
+        </li>
+      )}
+      {shown.map((snippet) => (
+        <MenuItem key={snippet.id} label={snippet.name} onChoose={() => onChoose(snippet.id)} />
+      ))}
+      <li role="none">
+        <button type="button" role="menuitem" disabled title={t('Coming soon')} onMouseDown={keepFocus}>
+          {t('Manage snippets…')}
+        </button>
+      </li>
+    </>
+  );
+}
+
 const Separator = () => <span className="composer-tool-separator" role="separator" />;
 
-export function ComposeToolbar({ format, isSource, isPreview, canPreview, onAction, onFormat, children }: Props) {
-  const soon = t('Coming soon');
+export function ComposeToolbar({
+  format,
+  isSource,
+  isPreview,
+  canPreview,
+  includeSignature,
+  snippets,
+  offersSnippetSearch,
+  onAction,
+  onFormat,
+  onToggleSignature,
+  onSnippet,
+  children,
+}: Props) {
   const isHtml = format === 'html';
   const isMarkdown = format === 'markdown';
   const isStyled = isHtml || isMarkdown;
@@ -249,8 +308,19 @@ export function ComposeToolbar({ format, isSource, isPreview, canPreview, onActi
       )}
       <Tool glyph="attach" label={t('Attach files')} onPress={act({ kind: 'attach' })} />
       <Separator />
-      <Tool glyph="signature" label={t('Include signature')} title={soon} />
-      <Tool glyph="snippets" label={t('Insert snippet')} title={soon} />
+      <Tool glyph="signature" label={t('Include signature')} disabled={isLocked} pressed={includeSignature} onPress={onToggleSignature} />
+      <ToolMenu label={t('Insert snippet')} button={<ToolGlyph name="snippets" />} disabled={isLocked}>
+        {(close) => (
+          <SnippetList
+            snippets={snippets}
+            offersSearch={offersSnippetSearch}
+            onChoose={(id) => {
+              close();
+              onSnippet(id);
+            }}
+          />
+        )}
+      </ToolMenu>
       {isMarkdown && (
         <>
           <Tool glyph="quote" label={t('Quote')} disabled={isLocked} onPress={markdown({ kind: 'quote' })} />

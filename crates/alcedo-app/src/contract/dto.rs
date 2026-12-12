@@ -1,7 +1,7 @@
 //! Screen-shaped data the web front end draws. Built from engine types by
 //! [`crate::state::AppState`]; never carries secrets or raw bytes.
 
-use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SpecialUse};
+use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SnippetId, SpecialUse};
 use serde::{Deserialize, Serialize};
 
 use crate::date_label::DateLabelKind;
@@ -728,6 +728,28 @@ pub struct ComposerDto {
     /// reported, not sent.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub max_pasted_image_bytes: u64,
+    /// The "Include signature" switch.
+    pub include_signature: bool,
+    /// The snippets, in the order the menu lists them.
+    pub snippets: Vec<SnippetDto>,
+    /// The menu has enough snippets to be worth a search box.
+    pub offers_snippet_search: bool,
+    /// Grows each time Rust has a snippet's text for the body to put in at
+    /// its caret.
+    pub snippet_request: u32,
+    /// The text of the latest request, in the message's format (HTML is made
+    /// safe).
+    pub snippet_text: String,
+}
+
+/// A snippet in the compose toolbar's menu.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetDto {
+    /// Names the snippet in `InsertSnippet`.
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: SnippetId,
+    pub name: String,
 }
 
 /// A file attached to the message being written.

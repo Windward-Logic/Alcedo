@@ -90,6 +90,13 @@ impl ComposeParts {
         self.shas.retain(|cid, _| self.inlines.contains_key(cid));
     }
 
+    /// Drop the pictures named by `cids` for good, shown or parked.
+    pub fn forget(&mut self, cids: &HashSet<String>) {
+        self.inlines.retain(|cid, _| !cids.contains(cid));
+        self.parked.retain(|cid| !cids.contains(cid));
+        self.shas.retain(|cid, _| !cids.contains(cid));
+    }
+
     /// Add pictures up to the per-message limit; returns `(accepted, overflow)`.
     /// Pictures the body no longer mentions do not use up the limit.
     pub fn add_inlines(

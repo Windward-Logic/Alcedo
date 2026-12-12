@@ -23,8 +23,8 @@ use crate::activity_log::KIND_MAIL;
 use crate::compose_draft_store::{FreshFile, LocalDraft, RecoveredDraft, SavedFile};
 use crate::draft_rules::{
     compose_message_id_for_email, delete_imap_draft_command, imap_draft_may_be_on_server,
-    imap_draft_message_id_eq, imap_draft_needs_identity, is_untouched_new_compose,
-    normalize_message_id, placeholder_imap_draft,
+    imap_draft_message_id_eq, imap_draft_needs_identity, normalize_message_id,
+    placeholder_imap_draft,
 };
 
 /// How many composers that were replaced while their save was on its way are
@@ -122,7 +122,7 @@ impl AppState {
         let Some(open) = composer_of(self, composer) else {
             return out;
         };
-        if !open.has_something_to_lose() || is_untouched_new_compose(&light, open.copy.saved_to) {
+        if !open.has_something_to_lose() {
             clear_local(open, &mut out);
             return out;
         }
@@ -155,15 +155,9 @@ impl AppState {
             let email = open.sender_email();
             open.copy.imap = Some(placeholder_imap_draft(compose_message_id_for_email(&email)));
         }
-        let was_saved_to = open.copy.saved_to;
         let Some(draft) = composing::draft_of(self, composer, true) else {
             return out;
         };
-        // A new message that holds only the signature stays off Drafts, until
-        // it has a copy there that would otherwise go stale.
-        if is_untouched_new_compose(&draft, was_saved_to) {
-            return out;
-        }
         if let Some(open) = composer_of(self, composer) {
             open.copy.saved_to = Some(draft.account_id);
             open.copy.local_saves_at_send = open.copy.local_saves;

@@ -2115,7 +2115,30 @@ button.activity-row-head:hover {
 .composer-tool-choices {
   right: auto;
   left: 0;
-  min-width: 140px;
+  min-width: 200px;
+  white-space: nowrap;
+}
+
+.composer-tool-search {
+  width: 100%;
+  min-width: 180px;
+  margin-bottom: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--view-bg);
+  color: inherit;
+  font: inherit;
+}
+
+.composer-tool-empty {
+  padding: 8px;
+  color: var(--text-dim, inherit);
+  opacity: 0.7;
+}
+
+.composer-choices button:disabled {
+  opacity: 0.5;
 }
 
 .composer-format {

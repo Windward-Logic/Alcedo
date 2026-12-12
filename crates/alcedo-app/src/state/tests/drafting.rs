@@ -493,6 +493,24 @@ fn picking_a_draft_in_the_drafts_folder_opens_it_in_the_composer() {
 }
 
 #[test]
+fn opening_a_saved_draft_does_not_put_a_signature_into_it() {
+    let (mut session, _) = with_a_saved_draft();
+    for event in crate::mock::mock_compose_events(&session.state.accounts) {
+        session.state.apply_event(event, &base());
+    }
+    let drafts = drafts_view(&session, ADA);
+    go(&mut session, drafts);
+    let row = session.row(0);
+    session.apply(Intent::Select {
+        ids: vec![row],
+        mode: SelectMode::Replace,
+    });
+    session.answer();
+
+    assert_eq!(open(&session).body, "Hello Sam");
+}
+
+#[test]
 fn an_answer_for_a_draft_that_was_not_asked_for_opens_nothing() {
     let (mut session, _) = with_a_saved_draft();
     let drafts = drafts_view(&session, ADA);

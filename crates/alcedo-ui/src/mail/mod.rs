@@ -23,9 +23,7 @@ use alcedo_core::{
     query_has_folder_operator, reaction_block_reason, reaction_bodies, reaction_from_display_name,
     reaction_reader_body, rename_imap_map, should_load_remote_images, should_toast_sync_failure,
 };
-use alcedo_html::{
-    apply_signature, cid_map_key, remove_inline_imgs, rewrite_cids, signature_inlines_for_body,
-};
+use alcedo_html::{apply_signature, cid_map_key, rewrite_cids, signature_inlines_for_body};
 use alcedo_widgets::CidCache;
 use chrono::{Local, NaiveDate, Utc};
 use relm4::Sender;

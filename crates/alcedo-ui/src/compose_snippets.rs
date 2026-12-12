@@ -4,6 +4,7 @@ use alcedo_i18n::{tr, trs};
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use alcedo_app::snippet_rules;
 use alcedo_core::{ComposeFormat, Snippet, SnippetId};
 use relm4::Sender;
 use relm4::adw;
@@ -115,7 +116,7 @@ pub fn build_snippets_popover(
 
     let search_entry = gtk::SearchEntry::builder()
         .placeholder_text(tr!("Search snippets"))
-        .visible(snippets.len() > 5)
+        .visible(snippet_rules::offers_search(snippets.len()))
         .build();
 
     let listbox = gtk::ListBox::builder()
@@ -185,18 +186,15 @@ pub fn build_snippets_popover(
         else {
             return;
         };
-        search_entry_refresh.set_visible(snippets.len() > 5);
+        search_entry_refresh.set_visible(snippet_rules::offers_search(snippets.len()));
         while let Some(child) = listbox_refresh.first_child() {
             listbox_refresh.remove(&child);
         }
 
         let filter = search_entry_refresh.text().to_string();
         let needle = filter.trim().to_ascii_lowercase();
-        let mut sorted = snippets.to_vec();
-        sorted.sort_by_key(|snippet| snippet.position);
-
         let mut visible = 0usize;
-        for snippet in sorted {
+        for snippet in snippet_rules::in_menu_order(snippets) {
             if !needle.is_empty() && !snippet.name.to_ascii_lowercase().contains(&needle) {
                 continue;
             }

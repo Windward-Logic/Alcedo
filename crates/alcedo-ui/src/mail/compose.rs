@@ -8,6 +8,7 @@ use alcedo_app::draft_rules::{
     account_left_by_draft, composer_draft_is_in_folder, delete_imap_draft_command,
 };
 use alcedo_app::send_rules::send_from_mismatches_selected_account;
+use alcedo_app::signature_rules::fit_pictures;
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
@@ -521,7 +522,7 @@ impl MailModel {
             .collect();
         let signature = self.signatures.get(&account_id);
         let mut updated = apply_signature(&body, format, signature, include);
-        let mut dropped = false;
+        let dropped;
         {
             let mut inlines = widgets.inlines_mut();
             // Images parked for undo must not use up the per-message limit.
@@ -540,14 +541,12 @@ impl MailModel {
                     inlines.remove(&inline.content_id);
                 }
             }
-            for inline in signature_inlines_for_body(signature, &updated) {
-                if inlines.len() >= MAX_COMPOSE_INLINES {
-                    updated =
-                        remove_inline_imgs(&updated, std::slice::from_ref(&inline.content_id));
-                    dropped = true;
-                } else {
-                    inlines.insert(inline.content_id.clone(), inline);
-                }
+            let room = MAX_COMPOSE_INLINES.saturating_sub(inlines.len());
+            let fitted = fit_pictures(updated, signature, room);
+            dropped = fitted.dropped;
+            updated = fitted.body;
+            for inline in fitted.inlines {
+                inlines.insert(inline.content_id.clone(), inline);
             }
         }
         if dropped {

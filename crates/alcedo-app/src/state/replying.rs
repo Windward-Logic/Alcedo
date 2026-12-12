@@ -18,6 +18,7 @@ use crate::compose_attachments::strip_cid_images;
 use crate::compose_rules::from_label;
 use crate::contract::ComposerFocus;
 use crate::reply_draft::{DraftText, forward_text, quote_source, reply_text};
+use crate::signature_rules::{cleaned_for, has_text};
 
 /// What the user asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +47,8 @@ pub(super) struct Prepared {
     pub format: ComposeFormat,
     pub threading: Threading,
     pub focus: ComposerFocus,
+    /// The text carries the account's signature.
+    pub has_signature: bool,
 }
 
 /// The user asked to reply to, or forward, the open message `id`. A message
@@ -163,8 +166,14 @@ fn prepare<Tz: TimeZone>(
     } else {
         quoted
     };
-    // The signature joins every new message in 3.9.
-    let signature = None;
+    // The signature is made safe for the format it goes into, as for a new
+    // message; a reply is not a way round that.
+    let signature = state
+        .composing
+        .signing
+        .signature_of(account.id)
+        .map(|signature| cleaned_for(signature, format));
+    let signature = signature.as_ref();
     let zone = now.timezone();
     let parent = body.message_id_header.as_deref();
     let planned = match reply {
@@ -211,5 +220,6 @@ fn prepare<Tz: TimeZone>(
             thread: Some(envelope.thread_id),
         },
         focus: planned.focus,
+        has_signature: has_text(signature),
     })
 }

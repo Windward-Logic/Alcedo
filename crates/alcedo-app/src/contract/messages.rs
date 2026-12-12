@@ -1,6 +1,6 @@
 //! What crosses the IPC channel: user actions in, snapshots and patches out.
 
-use alcedo_core::{AccountId, FolderId, GroupId, MessageId};
+use alcedo_core::{AccountId, FolderId, GroupId, MessageId, SnippetId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
@@ -117,6 +117,17 @@ pub enum Intent {
         id: u32,
         field: RecipientField,
         text: String,
+    },
+    /// The "Include signature" switch. The page sent the body first.
+    ComposerSignature {
+        id: u32,
+        include: bool,
+    },
+    /// Put a snippet into the body, at the caret.
+    InsertSnippet {
+        id: u32,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        snippet: SnippetId,
     },
     /// Close the composer, after a question when it holds something.
     Discard {

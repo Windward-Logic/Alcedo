@@ -71,7 +71,15 @@ try {
   });
   await app.run(`document.querySelector('iframe.editor-frame').scrollIntoView({ block: 'center' })`);
   await app.frame(await element('iframe.editor-frame'));
-  await app.click(await element('#editor'));
+  // The caret goes to the empty line above the signature (a click would land
+  // after it, in the empty space below).
+  await app.run(`const box = document.getElementById('editor');
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box.firstElementChild);
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);`);
   await chord(CONTROL, 'b');
   await press([...'Bold words']);
   await app.topFrame();
@@ -126,7 +134,7 @@ try {
   await waitUntil('the question again', async () => (await question()) === 'Switch to Plain Text?');
   await clickOn('.dialog-buttons .destructive');
   await formatIs('plain');
-  await waitUntil('the words as plain text', async () => /^Bold\b.*\bwords$/s.test((await textBody())?.trim() ?? '')).catch(async (error) => {
+  await waitUntil('the words as plain text', async () => /^Bold\b.*\bwords\s*-- \nAlice\nSent from Alcedo$/s.test((await textBody())?.trim() ?? '')).catch(async (error) => {
     throw new Error(`${error.message}: ${JSON.stringify(await textBody())}`);
   });
 

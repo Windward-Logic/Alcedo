@@ -98,6 +98,12 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
     timer.current = window.setTimeout(flush, BODY_PAUSE_MS);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Rust rewrote the body (another account's signature, another format): what
+  // was typed before then must not go back to Rust over the new one.
+  useEffect(() => {
+    window.clearTimeout(timer.current);
+    unsent.current = null;
+  }, [composer.body_revision]);
   return { body, type, flush, takeBody };
 }
 
