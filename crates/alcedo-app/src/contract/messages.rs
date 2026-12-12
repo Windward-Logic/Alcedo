@@ -313,6 +313,10 @@ pub enum Intent {
         accept: bool,
         /// The date field's value, when the question has one.
         date: Option<String>,
+        /// The question's third answer was chosen (it has one when its
+        /// `other_label` is set); `accept` is false then.
+        #[serde(default)]
+        other: bool,
     },
     /// A toast timed out or was closed.
     DismissToast {

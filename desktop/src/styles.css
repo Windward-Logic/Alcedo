@@ -1792,12 +1792,26 @@ button.activity-row-head:hover {
   border-bottom: 1px solid var(--border);
 }
 
-.composer-title {
+.composer-heading {
   flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.composer-title {
   margin: 0;
   font-size: 14px;
   font-weight: 700;
-  text-align: center;
+}
+
+.composer-status {
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--muted, inherit);
+  opacity: 0.75;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer-button,

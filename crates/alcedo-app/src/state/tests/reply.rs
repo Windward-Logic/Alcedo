@@ -579,7 +579,7 @@ fn a_forward_is_not_in_reply_to_anything_but_stays_in_the_thread() {
     let threading = super::super::composing::threading_of_open(&session.state).expect("threading");
     assert_eq!(threading.in_reply_to, None);
     assert_eq!(threading.references, None);
-    assert_eq!(threading.thread, thread);
+    assert_eq!(threading.thread, Some(thread));
 }
 
 // When the mail's body is not there yet, and what happens to a message being

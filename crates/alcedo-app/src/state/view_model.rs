@@ -166,7 +166,9 @@ impl AppState {
             selection: SelectionDto {
                 count,
                 focus,
-                placeholder: (count > 1).then(|| multi_placeholder_title(count)),
+                placeholder: (count > 1)
+                    .then(|| multi_placeholder_title(count))
+                    .or_else(|| self.opening_draft_text()),
                 bar: (count > 1)
                     .then(|| selection_bar_dto(&context).map(Box::new))
                     .flatten(),

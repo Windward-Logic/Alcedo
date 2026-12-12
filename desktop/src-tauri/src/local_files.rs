@@ -7,23 +7,31 @@ use std::path::{Path, PathBuf};
 
 use alcedo_app::compose_draft_store::DraftStore;
 
-/// Folder name for local drafts, under the config folder in mock mode.
-const MOCK_DRAFTS_FOLDER: &str = "compose-drafts";
+/// Folder name for local drafts, under the config folder in mock mode and
+/// beside the database when `ALCEDO_DB` names one.
+const DRAFTS_FOLDER: &str = "compose-drafts";
 
 /// File the mock engine keeps its queued sends in.
 const MOCK_QUEUED_SENDS_FILE: &str = "mock-queued-sends.json";
 
 /// The folder local drafts go to. A mock run uses a folder under `config_dir`
 /// and, with no config folder, none at all: it never falls back to the user's
-/// data folder. A real run uses the user's own drafts folder, the same one the
-/// GNOME app uses (the two share their data on Linux).
+/// data folder. A real run on a database named by `ALCEDO_DB` (a test or a
+/// second profile) keeps its drafts beside that database, so it can never
+/// read, or on recovery delete, the drafts of the user's own profile. Any
+/// other real run uses the user's own drafts folder, the same one the GNOME
+/// app uses (the two share their data on Linux).
 pub fn drafts_folder(
     mock: bool,
     config_dir: Option<&Path>,
     data_local_dir: Option<&Path>,
+    database: Option<&Path>,
 ) -> Option<PathBuf> {
     if mock {
-        return config_dir.map(|dir| dir.join(MOCK_DRAFTS_FOLDER));
+        return config_dir.map(|dir| dir.join(DRAFTS_FOLDER));
+    }
+    if let Some(database) = database {
+        return database.parent().map(|dir| dir.join(DRAFTS_FOLDER));
     }
     data_local_dir.map(|dir| dir.join("alcedo").join("compose-drafts"))
 }
@@ -39,7 +47,14 @@ pub fn mock_queued_sends_file(config_dir: Option<&Path>) -> Option<PathBuf> {
 pub fn draft_store(mock: bool, config_dir: Option<&Path>) -> Option<DraftStore> {
     let data_local_dir =
         directories::BaseDirs::new().map(|dirs| dirs.data_local_dir().to_path_buf());
-    drafts_folder(mock, config_dir, data_local_dir.as_deref()).map(DraftStore::in_folder_now)
+    let database = std::env::var_os("ALCEDO_DB").map(PathBuf::from);
+    drafts_folder(
+        mock,
+        config_dir,
+        data_local_dir.as_deref(),
+        database.as_deref(),
+    )
+    .map(DraftStore::in_folder_now)
 }
 
 #[cfg(test)]
@@ -49,13 +64,18 @@ mod tests {
     #[test]
     fn a_mock_run_keeps_its_drafts_under_the_config_folder() {
         let config = Path::new("/tmp/throwaway/config");
-        let folder = drafts_folder(true, Some(config), Some(Path::new("/home/me/.local/share")));
+        let folder = drafts_folder(
+            true,
+            Some(config),
+            Some(Path::new("/home/me/.local/share")),
+            None,
+        );
         assert_eq!(folder, Some(config.join("compose-drafts")));
     }
 
     #[test]
     fn a_mock_run_without_a_config_folder_keeps_no_drafts_rather_than_use_the_real_ones() {
-        let folder = drafts_folder(true, None, Some(Path::new("/home/me/.local/share")));
+        let folder = drafts_folder(true, None, Some(Path::new("/home/me/.local/share")), None);
         assert_eq!(folder, None);
     }
 
@@ -65,11 +85,35 @@ mod tests {
             false,
             Some(Path::new("/home/me/.config/alcedo-desktop")),
             Some(Path::new("/home/me/.local/share")),
+            None,
         );
         assert_eq!(
             folder,
             Some(PathBuf::from("/home/me/.local/share/alcedo/compose-drafts"))
         );
+    }
+
+    #[test]
+    fn a_real_run_on_another_database_keeps_its_drafts_beside_it() {
+        let folder = drafts_folder(
+            false,
+            Some(Path::new("/home/me/.config/alcedo-desktop")),
+            Some(Path::new("/home/me/.local/share")),
+            Some(Path::new("/tmp/throwaway/alcedo.db")),
+        );
+        assert_eq!(folder, Some(PathBuf::from("/tmp/throwaway/compose-drafts")));
+    }
+
+    #[test]
+    fn a_mock_run_keeps_to_its_config_folder_whatever_the_database_variable_says() {
+        let config = Path::new("/tmp/throwaway/config");
+        let folder = drafts_folder(
+            true,
+            Some(config),
+            Some(Path::new("/home/me/.local/share")),
+            Some(Path::new("/home/me/.local/share/alcedo/alcedo.db")),
+        );
+        assert_eq!(folder, Some(config.join("compose-drafts")));
     }
 
     #[test]

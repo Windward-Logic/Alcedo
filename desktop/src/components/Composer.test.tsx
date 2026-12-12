@@ -34,6 +34,7 @@ const draft: ComposerDto = {
   can_preview: false,
   attachments: [],
   is_reading_files: false,
+  status: '',
   inline_request: 0,
   inline_images: [],
   max_pasted_image_bytes: 10485760,
@@ -71,6 +72,13 @@ const type = (field: HTMLElement, value: string) => fireEvent.change(field, { ta
 describe('Composer', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it('shows where the message is saved under the title, and nothing while it is not', () => {
+    const { update } = renderComposer();
+    expect(screen.queryByRole('status')).toBeNull();
+    update({ ...draft, status: 'Saved locally' });
+    expect(screen.getByRole('status')).toHaveTextContent('Saved locally');
+  });
 
   it('starts with the keyboard in To', () => {
     renderComposer();

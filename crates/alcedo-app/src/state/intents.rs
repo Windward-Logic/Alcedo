@@ -125,8 +125,13 @@ pub(super) fn apply<Tz: TimeZone>(
         },
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
-        Intent::AnswerConfirm { id, accept, date } => {
-            asking::answer(state, id, accept, date.as_deref(), now, &mut out)?;
+        Intent::AnswerConfirm {
+            id,
+            accept,
+            date,
+            other,
+        } => {
+            asking::answer(state, id, accept, other, date.as_deref(), now, &mut out)?;
         }
         Intent::DismissToast { id } => deleting::dismiss_toast(state, id, &mut out),
         Intent::OpenActivityLog => activity::open(state, &mut out),

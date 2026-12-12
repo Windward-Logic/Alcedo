@@ -254,23 +254,22 @@ fn start_app(
         },
         settings,
     );
+    // Made here, in one place, so a mock run can only ever get a folder under
+    // its config folder.
+    let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
+    tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
     let bridge = bridge::spawn(
         runtime,
         state,
-        TauriHost::new(app.handle().clone(), settings_path),
+        TauriHost::new(app.handle().clone(), settings_path, drafts),
         engine,
         BridgeConfig {
+            autosave_pauses: bridge::AutosavePauses::default(),
             frame_ancestors: trusted.frame_ancestors(),
             clock: Local::now,
         },
     );
     app.manage(bridge.clone());
-    // Task 3.7 reads this to autosave and recover drafts. It is made here, in
-    // one place, so a mock run can only ever get a folder under its config
-    // folder.
-    let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
-    tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
-    app.manage(drafts);
     open_main_window(app, bridge, trusted, size, &spell_language)
 }
 

@@ -6,6 +6,13 @@ import type { DateFieldDto } from "./DateFieldDto";
  */
 export type ConfirmDto = { id: number, title: string, body: string, accept_label: string, cancel_label: string, 
 /**
+ * A third answer, between the two, when there is one (the saved drafts
+ * of the last session: Restore, Discard, or decide later). Empty
+ * `cancel_label` then means there is no Cancel button; Escape still
+ * answers "no".
+ */
+other_label: string | null, 
+/**
  * A date to choose before accepting.
  */
 date: DateFieldDto | null, 

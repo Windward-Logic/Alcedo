@@ -4,20 +4,23 @@ import type { ConfirmDto } from '../bindings/ConfirmDto';
 
 interface Props {
   confirm: ConfirmDto;
-  /** `date` is the date field's value when the question has one. */
-  onAnswer(accept: boolean, date: string | null): void;
+  /** `date` is the date field's value when the question has one. `other` is the
+   * question's third answer; `accept` is false then. */
+  onAnswer(accept: boolean, date: string | null, other?: boolean): void;
 }
 
 /** A question before something that cannot be undone, or before a link that
- * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. Give it the question's id as
+ * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. A question with no Cancel button (the saved drafts) puts the focus on
+ * its suggested answer, and Escape still answers no. Give it the question's id as
  * `key`: the chosen date is held here. */
 export function ConfirmDialog({ confirm, onAnswer }: Props) {
   const [date, setDate] = useState(confirm.date?.value ?? null);
   const dialog = useRef<HTMLDivElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  const hasCancel = confirm.cancel_label !== '';
   useEffect(() => {
     const before = document.activeElement;
-    cancel.current?.focus();
+    first.current?.focus();
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
@@ -59,11 +62,19 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
           />
         )}
         <div className="dialog-buttons">
-          <button type="button" ref={cancel} onClick={() => onAnswer(false, null)}>
-            {confirm.cancel_label}
-          </button>
+          {hasCancel && (
+            <button type="button" ref={first} onClick={() => onAnswer(false, null)}>
+              {confirm.cancel_label}
+            </button>
+          )}
+          {confirm.other_label !== null && (
+            <button type="button" className="destructive" onClick={() => onAnswer(false, null, true)}>
+              {confirm.other_label}
+            </button>
+          )}
           <button
             type="button"
+            ref={hasCancel ? undefined : first}
             className={confirm.is_destructive ? 'destructive' : 'suggested'}
             // A cleared date field has nothing to delete up to.
             disabled={confirm.date !== null && !date}

@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{Patch, SettingsDto};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
@@ -15,11 +16,18 @@ pub struct TauriHost {
     /// `None` when the system has no config folder: settings then last for
     /// this run only.
     settings_path: Option<PathBuf>,
+    /// Where messages being written are kept. `None` when no folder is safe
+    /// to use: nothing is kept then, and nothing is recovered.
+    drafts: Option<DraftStore>,
 }
 
 impl TauriHost {
-    pub fn new(app: AppHandle, settings_path: Option<PathBuf>) -> Self {
-        Self { app, settings_path }
+    pub fn new(app: AppHandle, settings_path: Option<PathBuf>, drafts: Option<DraftStore>) -> Self {
+        Self {
+            app,
+            settings_path,
+            drafts,
+        }
     }
 }
 
@@ -70,6 +78,31 @@ impl Host for TauriHost {
         let result = tokio::task::block_in_place(|| settings_store::save(path, settings));
         if let Err(err) = result {
             tracing::warn!(%err, "could not save the settings");
+        }
+    }
+
+    fn save_local_draft(&self, composer: u32, local: LocalDraft) {
+        if let Some(store) = &self.drafts {
+            store.save_local(DraftSlot::window(u64::from(composer)), local);
+        }
+    }
+
+    fn clear_local_draft(&self, composer: u32) {
+        if let Some(store) = &self.drafts {
+            store.clear(DraftSlot::window(u64::from(composer)));
+        }
+    }
+
+    fn load_recovered_drafts(&self) -> Vec<RecoveredDraft> {
+        self.drafts
+            .as_ref()
+            .map(DraftStore::load_recovered)
+            .unwrap_or_default()
+    }
+
+    fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
+        if let Some(store) = &self.drafts {
+            store.forget(drafts);
         }
     }
 }

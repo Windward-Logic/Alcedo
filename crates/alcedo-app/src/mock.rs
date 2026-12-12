@@ -321,6 +321,10 @@ fn junk_folder_id(account_index: usize) -> FolderId {
     FolderId(500 + account_index as i64)
 }
 
+fn drafts_folder_id(account_index: usize) -> FolderId {
+    FolderId(700 + account_index as i64)
+}
+
 fn nosel_folder_id(account_index: usize) -> FolderId {
     FolderId(300 + account_index as i64)
 }
@@ -369,6 +373,11 @@ pub(crate) fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folde
             } else {
                 "Sent".to_string()
             };
+            let drafts_imap_name = if is_gmail(account) {
+                "[Gmail]/Drafts".to_string()
+            } else {
+                "Drafts".to_string()
+            };
             let junk_imap_name = if is_gmail(account) {
                 "[Gmail]/Spam".to_string()
             } else {
@@ -394,6 +403,19 @@ pub(crate) fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folde
                     highest_modseq: None,
                     unread: inbox_unread,
                     total: inbox_total,
+                },
+                Folder {
+                    id: drafts_folder_id(account_index),
+                    account_id: account.id,
+                    imap_name: drafts_imap_name,
+                    delimiter: "/".to_string(),
+                    special: SpecialUse::Drafts,
+                    selectable: true,
+                    uidvalidity: None,
+                    uidnext: None,
+                    highest_modseq: None,
+                    unread: 0,
+                    total: 0,
                 },
                 Folder {
                     id: sent_folder_id(account_index),

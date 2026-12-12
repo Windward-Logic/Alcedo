@@ -18,8 +18,10 @@ mod resources;
 mod tests;
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use alcedo_app::attachment_reader::{FileRead, read_files};
+use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
     RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
@@ -64,12 +66,44 @@ pub trait Host: Send + 'static {
     /// pictures first when `images_only` (`extensions` are the picture types
     /// to offer besides `image/*`). Returns at once: the dialog is the person's.
     fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone);
+    /// Keep a message in the file that brings it back after a crash. Returns
+    /// at once; the store writes on its own thread.
+    fn save_local_draft(&self, composer: u32, local: LocalDraft);
+    /// Remove the file of the message `composer`.
+    fn clear_local_draft(&self, composer: u32);
+    /// The drafts an earlier session left behind (read once, at start).
+    fn load_recovered_drafts(&self) -> Vec<RecoveredDraft>;
+    /// Remove drafts of an earlier session.
+    fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]);
+}
+
+/// The pause after the last change before a message is kept in a file on this
+/// computer, and before it is saved to the Drafts folder: GNOME's.
+pub const LOCAL_AUTOSAVE_PAUSE: Duration = Duration::from_millis(200);
+pub const IMAP_AUTOSAVE_PAUSE: Duration = Duration::from_millis(3000);
+
+#[derive(Clone, Copy)]
+pub struct AutosavePauses {
+    pub local: Duration,
+    pub imap: Duration,
+}
+
+impl Default for AutosavePauses {
+    fn default() -> Self {
+        Self {
+            local: LOCAL_AUTOSAVE_PAUSE,
+            imap: IMAP_AUTOSAVE_PAUSE,
+        }
+    }
 }
 
 /// Reads the wall clock; a parameter so tests can fix the time.
 pub type Clock = fn() -> DateTime<Local>;
 
 pub struct BridgeConfig {
+    /// See [`LOCAL_AUTOSAVE_PAUSE`] and [`IMAP_AUTOSAVE_PAUSE`]; a parameter so
+    /// tests need not wait seconds.
+    pub autosave_pauses: AutosavePauses,
     /// Origins allowed to embed a mail document (`frame-ancestors`).
     pub frame_ancestors: String,
     pub clock: Clock,
@@ -142,6 +176,14 @@ enum Request {
         composer: u32,
         inline: bool,
         files: Vec<FileRead>,
+    },
+    /// The short pause after the last change of a message ended.
+    LocalAutosaveDue {
+        composer: u32,
+    },
+    /// The long pause after the last change of a message ended.
+    ImapAutosaveDue {
+        composer: u32,
     },
     /// A picture from the clipboard, as raw bytes.
     PastedImage {
@@ -297,6 +339,8 @@ pub fn spawn<H: Host>(
         frame_ancestors: config.frame_ancestors,
         clock: config.clock,
         pending_window_size: None,
+        autosave: None,
+        autosave_pauses: config.autosave_pauses,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -316,6 +360,10 @@ struct Bridge<H> {
     frame_ancestors: String,
     clock: Clock,
     pending_window_size: Option<(u32, u32)>,
+    /// The pauses running for the message being written; each change replaces
+    /// them. Owned by this task alone.
+    autosave: Option<[AbortOnDrop; 2]>,
+    autosave_pauses: AutosavePauses,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -328,6 +376,15 @@ impl<H: Host> Bridge<H> {
     ) {
         let start = self.state.start();
         self.carry_out(start);
+        let recovered = self.host.load_recovered_drafts();
+        if !recovered.is_empty() {
+            tracing::info!(
+                count = recovered.len(),
+                "drafts from an earlier session found"
+            );
+            let outcome = self.state.recovered_drafts(recovered);
+            self.carry_out(outcome);
+        }
         let mut engine_running = true;
         loop {
             tokio::select! {
@@ -427,6 +484,14 @@ impl<H: Host> Bridge<H> {
                 files,
             } => {
                 let outcome = self.state.files_read(composer, inline, files);
+                self.carry_out(outcome);
+            }
+            Request::LocalAutosaveDue { composer } => {
+                let outcome = self.state.autosave_local(composer);
+                self.carry_out(outcome);
+            }
+            Request::ImapAutosaveDue { composer } => {
+                let outcome = self.state.autosave_imap(composer);
                 self.carry_out(outcome);
             }
             Request::PastedImage {
@@ -566,11 +631,46 @@ impl<H: Host> Bridge<H> {
                     }
                 });
             }
+            Effect::AutosaveSoon { composer } => self.restart_autosave(composer),
+            Effect::SaveLocalDraft { composer, local } => {
+                self.host.save_local_draft(composer, *local);
+            }
+            Effect::ClearLocalDraft { composer } => {
+                self.host.clear_local_draft(composer);
+            }
+            Effect::ForgetRecoveredDrafts { drafts } => {
+                tracing::info!(count = drafts.len(), "drafts of an earlier session removed");
+                self.host.forget_recovered_drafts(&drafts);
+            }
             Effect::Quit => {
                 tracing::info!("quit asked for");
                 self.host.quit();
             }
         }
+    }
+
+    /// A change: both pauses start over. An earlier pair is cancelled, so a
+    /// message that is typed in without a stop is saved once, after the stop.
+    fn restart_autosave(&mut self, composer: u32) {
+        let replies = self.replies.clone();
+        let pauses = self.autosave_pauses;
+        let wait = |pause: Duration, due: fn(u32) -> Request| {
+            let replies = replies.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(pause).await;
+                if let Some(replies) = replies.upgrade() {
+                    let _ = replies.send(due(composer));
+                }
+            })
+        };
+        self.autosave = Some([
+            AbortOnDrop(wait(pauses.local, |composer| Request::LocalAutosaveDue {
+                composer,
+            })),
+            AbortOnDrop(wait(pauses.imap, |composer| Request::ImapAutosaveDue {
+                composer,
+            })),
+        ]);
     }
 
     fn emit(&mut self, kind: PatchKind) {
@@ -579,6 +679,15 @@ impl<H: Host> Bridge<H> {
             seq: self.seq,
             kind,
         });
+    }
+}
+
+/// A pause that stops when it is dropped.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 

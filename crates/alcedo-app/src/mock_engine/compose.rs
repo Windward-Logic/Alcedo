@@ -30,8 +30,11 @@
 //! `https` rule, a newer copy of a draft on the server (`replaced_newer`,
 //! `kept_newer`), the attachments of the Sent copy, and Markdown or HTML turned
 //! into the two bodies of the sent message (the Sent copy shows the text as
-//! typed). The mock has no Drafts folder in its standard data: an account
-//! without one answers `ImapDraftSaveFailed`, as the real engine does.
+//! typed). The standard data has a Drafts folder for each account, so a save
+//! works; an account without one answers `ImapDraftSaveFailed`, as the real
+//! engine does. **Opening a draft** (`OpenMessage` of a saved row) answers
+//! `ImapDraftReady` with the draft as last saved, files included; a prefetch of
+//! the same row answers nothing, as the real engine does.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -97,6 +100,9 @@ pub(super) struct ComposeState {
     closed: HashSet<String>,
     /// The Message-ID of each draft row the mock made.
     draft_headers: HashMap<MessageId, String>,
+    /// What each draft row was saved from, so opening it gives the message back
+    /// with its files, as the real engine's stored copy does.
+    saved_drafts: HashMap<MessageId, ComposeDraft>,
     /// The last UID given out in each folder. A server never reuses one, even
     /// after the message that had it is deleted.
     last_uid: HashMap<FolderId, u32>,
@@ -117,6 +123,7 @@ impl ComposeState {
             snippets: compose.snippets.clone(),
             closed: HashSet::new(),
             draft_headers: HashMap::new(),
+            saved_drafts: HashMap::new(),
             last_uid: HashMap::new(),
             serial: 0,
             address_book: None,
@@ -481,6 +488,7 @@ impl EngineState {
             }),
             ..draft
         };
+        self.compose.saved_drafts.insert(row, saved.clone());
         let mut events = vec![SyncEvent::ImapDraftSaved {
             account: account.id,
             draft: saved,
@@ -496,6 +504,20 @@ impl EngineState {
         events.extend(self.restored_list(drafts));
         events.extend(self.sync_tail(account.id, drafts));
         events
+    }
+
+    /// Opening a row of a Drafts folder gives the saved message back, not a
+    /// body to read (the real engine does the same for an open the person
+    /// asked for; a prefetch of a draft does nothing). `None` for any other row.
+    pub(super) fn open_draft(&self, id: MessageId, interactive: bool) -> Option<Vec<SyncEvent>> {
+        let draft = self.compose.saved_drafts.get(&id)?;
+        if !interactive {
+            return Some(Vec::new());
+        }
+        Some(vec![SyncEvent::ImapDraftReady {
+            message_id: id,
+            draft: draft.clone(),
+        }])
     }
 
     /// Delete a draft's copies from the server. The draft is closed first, so a
@@ -572,6 +594,7 @@ impl EngineState {
             .retain(|row| !doomed.contains(&row.id));
         for id in &doomed {
             self.compose.draft_headers.remove(id);
+            self.compose.saved_drafts.remove(id);
             self.fixture.bodies.remove(id);
         }
         !doomed.is_empty()

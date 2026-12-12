@@ -20,6 +20,7 @@ mod columns;
 mod compose;
 mod conversations;
 mod delete;
+mod drafting;
 mod folders;
 mod menus;
 mod moves;
@@ -615,6 +616,7 @@ fn answer(state: &mut AppState, id: u32, accept: bool) -> Outcome {
         id,
         accept,
         date: None,
+        other: false,
     };
     state.apply_intent(intent, &base()).unwrap()
 }

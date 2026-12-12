@@ -18,6 +18,7 @@ mod columns;
 mod composing;
 mod conversations;
 mod deleting;
+mod drafting;
 mod events;
 mod folder_editing;
 mod folder_menus;
@@ -137,6 +138,23 @@ pub enum Effect {
         composer: u32,
         inline: bool,
         paths: Vec<PathBuf>,
+    },
+    /// Start the pauses after which the message `composer` is saved: a short
+    /// one for the file on this computer, a longer one for the Drafts folder
+    /// ([`AppState::autosave_local`], [`AppState::autosave_imap`]). It
+    /// replaces the pauses of any earlier call, so each change starts them over.
+    AutosaveSoon { composer: u32 },
+    /// Keep the message `composer` in the file that brings it back after a
+    /// crash. Boxed: it can hold files.
+    SaveLocalDraft {
+        composer: u32,
+        local: Box<crate::compose_draft_store::LocalDraft>,
+    },
+    /// Remove the file that brings the message `composer` back.
+    ClearLocalDraft { composer: u32 },
+    /// Remove these drafts of an earlier session, restored or discarded.
+    ForgetRecoveredDrafts {
+        drafts: Vec<crate::compose_draft_store::RecoveredDraft>,
     },
     /// Close the app.
     Quit,
@@ -551,6 +569,19 @@ impl AppState {
         out: &mut Outcome,
     ) {
         if self.list.find(id).is_none() {
+            return;
+        }
+        // A draft is written in the composer, not read; only a pick opens it.
+        if drafting::is_draft_row(self, id) {
+            if self.reader.take().is_some() {
+                out.patch(PatchKind::Reader { reader: None });
+            }
+            if matches!(cause, OpenCause::Picked) {
+                drafting::open_chosen(self, id, out);
+            }
+            out.patch(PatchKind::ListChanged {
+                list: self.list_meta(),
+            });
             return;
         }
         // A mail opened behind the composer has not been seen.

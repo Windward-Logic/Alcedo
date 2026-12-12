@@ -19,6 +19,7 @@ const question = {
   body: 'This cannot be undone.',
   accept_label: 'Delete Permanently',
   cancel_label: 'Cancel',
+  other_label: null,
   date: null,
   detail: null,
   is_destructive: true,
@@ -95,7 +96,7 @@ describe('App', () => {
     pressDelete();
     expect(ipc.intent).not.toHaveBeenCalled();
     await userEvent.keyboard('{Escape}');
-    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: false, date: null }]]);
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: false, date: null, other: false }]]);
   });
 
   it('accepts only from the destructive button', async () => {
@@ -104,7 +105,7 @@ describe('App', () => {
     await userEvent.keyboard('{Tab}');
     expect(screen.getByRole('button', { name: 'Delete Permanently' })).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: true, date: null }]]);
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 4, accept: true, date: null, other: false }]]);
     emit({ type: 'Confirm', confirm: null });
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -199,6 +200,7 @@ const draft: ComposerDto = {
   can_preview: false,
   attachments: [],
   is_reading_files: false,
+  status: '',
   inline_request: 0,
   inline_images: [],
   max_pasted_image_bytes: 10485760,

@@ -20,4 +20,9 @@ export type Intent = { "type": "ComposeNew", to: string | null, } | { "type": "R
 /**
  * The date field's value, when the question has one.
  */
-date: string | null, } | { "type": "DismissToast", id: number, } | { "type": "OpenActivityLog" } | { "type": "CloseActivityLog" } | { "type": "ClearActivityLog" } | { "type": "SetActivityFilter", kind: number, on: boolean, } | { "type": "CopyActivityLog" } | { "type": "SaveActivityLog" } | { "type": "RefreshClock" } | { "type": "RunAction", id: string, } | { "type": "LoadRemoteImages", id: number, } | { "type": "AlwaysLoadFrom", emails: Array<string>, } | { "type": "OpenLink", url: string, } | { "type": "SetTheme", paint: ThemePaintDto, } | { "type": "ToggleFolder", account: string, path: string, } | { "type": "ToggleAccount", account: string, };
+date: string | null, 
+/**
+ * The question's third answer was chosen (it has one when its
+ * `other_label` is set); `accept` is false then.
+ */
+other: boolean, } | { "type": "DismissToast", id: number, } | { "type": "OpenActivityLog" } | { "type": "CloseActivityLog" } | { "type": "ClearActivityLog" } | { "type": "SetActivityFilter", kind: number, on: boolean, } | { "type": "CopyActivityLog" } | { "type": "SaveActivityLog" } | { "type": "RefreshClock" } | { "type": "RunAction", id: string, } | { "type": "LoadRemoteImages", id: number, } | { "type": "AlwaysLoadFrom", emails: Array<string>, } | { "type": "OpenLink", url: string, } | { "type": "SetTheme", paint: ThemePaintDto, } | { "type": "ToggleFolder", account: string, path: string, } | { "type": "ToggleAccount", account: string, };

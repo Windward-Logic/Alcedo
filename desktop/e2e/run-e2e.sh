@@ -1,11 +1,12 @@
 #!/bin/bash
 # Runs one end-to-end check (columns.mjs, conversations.mjs, delete.mjs, editor-guard.mjs, errors.mjs, folders.mjs, guard.mjs, hostile.mjs, large.mjs, links.mjs,
-# attachments.mjs, compose.mjs, formats.mjs, recipients.mjs, reply.mjs, reply-hostile.mjs, move.mjs, reload.mjs, search.mjs, select.mjs or shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
+# attachments.mjs, compose.mjs, drafts.mjs, formats.mjs, recipients.mjs, reply.mjs, reply-hostile.mjs, move.mjs, reload.mjs, search.mjs, select.mjs or shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
 # Run inside the private headless shell:
 #   ALCEDO_MOCK=large dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh large.mjs
 # errors.mjs needs ALCEDO_MOCK=sync-error (every sync is refused once).
+# drafts.mjs runs on ALCEDO_MOCK=1, and again on ALCEDO_MOCK=draft-error (crash and recover).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 SCRIPT=$1

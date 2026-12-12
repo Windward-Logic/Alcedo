@@ -325,6 +325,7 @@ fn delete_before(
             id,
             accept: true,
             date: Some(date.into()),
+            other: false,
         },
         &base(),
     )?;

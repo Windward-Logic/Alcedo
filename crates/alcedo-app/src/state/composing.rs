@@ -4,7 +4,11 @@
 
 use std::collections::HashMap;
 
-use alcedo_core::{AccountId, AccountIdentity, ComposeFormat, GroupId};
+use alcedo_core::compose_status::draft_status_subtitle;
+use alcedo_core::{
+    AccountId, AccountIdentity, CidInline, ComposeAttachment, ComposeDraft, ComposeFormat,
+    ComposeInline, GroupId,
+};
 use alcedo_html::{
     cid_imgs_for_display, cid_imgs_for_send, convert_compose_format, html_to_plain_email,
     looks_like_markdown, sanitize_compose_html,
@@ -13,17 +17,19 @@ use alcedo_i18n::{ntr, trf};
 use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
+use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
 use super::{AppState, Effect, IntentError, Outcome, intents};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
     strip_cid_images,
 };
+use crate::compose_draft_store::sha256_hex;
 use crate::compose_parts::{ComposeParts, MAX_PASTED_IMAGE_BYTES, is_risky};
 use crate::compose_rules::{
     DraftContents, FormatSwitch, decode_format_overrides, encode_format_overrides,
     format_for_account, format_overrides_after_choice, format_switch, from_account_label,
-    from_choices, from_label, should_retarget_from,
+    from_choices, from_identity_label, from_label, should_retarget_from,
 };
 use crate::contract::{
     AttachmentChipDto, BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, ComposerFocus,
@@ -45,7 +51,9 @@ const MAX_PICKER_PAGE: u32 = 100;
 
 #[derive(Debug, Default)]
 pub(super) struct Composing {
-    composer: Option<Composer>,
+    pub(super) composer: Option<Composer>,
+    /// The copies of the message being written, and what a crash left.
+    pub(super) drafting: Drafting,
     identities: HashMap<AccountId, Vec<AccountIdentity>>,
     /// Each account's catch-all domains: addresses on them are the user's.
     catch_all: HashMap<AccountId, Vec<String>>,
@@ -115,16 +123,16 @@ fn recipient_dto(recipient: &Recipient) -> RecipientDto {
 #[derive(Debug)]
 pub(super) struct Composer {
     pub(super) id: u32,
-    account: AccountId,
+    pub(super) account: AccountId,
     /// What the From field holds; read as an address when it is sent.
-    from: String,
+    pub(super) from: String,
     to: Recipients,
     cc: Recipients,
     bcc: Recipients,
     subject: String,
     pub(super) body: String,
     pub(super) format: ComposeFormat,
-    shown: bool,
+    pub(super) shown: bool,
     /// See [`ComposerDto::focus_request`].
     focus_request: u32,
     focus: ComposerFocus,
@@ -143,6 +151,8 @@ pub(super) struct Composer {
     looks_like_markdown: bool,
     /// The files and pictures the message carries. Their bytes never leave Rust.
     pub(super) parts: ComposeParts,
+    /// Where the message is saved: this computer, and the Drafts folder.
+    pub(super) copy: DraftCopy,
     /// Reads of picked or dropped files that have not ended.
     pub(super) reads_pending: u32,
     /// See [`ComposerDto::inline_request`].
@@ -152,7 +162,7 @@ pub(super) struct Composer {
 }
 
 impl Composer {
-    fn has_something_to_lose(&self) -> bool {
+    pub(super) fn has_something_to_lose(&self) -> bool {
         let recipients = [&self.to, &self.cc, &self.bcc];
         // An HTML body the editor has touched keeps empty blocks with its own
         // spacing in them; only its words count.
@@ -249,9 +259,9 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
     match state.composing.composer.as_ref() {
         // As in GNOME, Compose over an open composer moves its From to the
         // account on screen.
-        Some(composer) if composer.shown => follow_account(state, account),
+        Some(composer) if composer.shown => follow_account(state, account, out),
         Some(composer) if composer.has_something_to_lose() => {}
-        _ => open(state, account),
+        _ => open(state, account, out),
     }
     if let Some(composer) = state.composing.composer.as_mut() {
         composer.shown = true;
@@ -264,10 +274,11 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
     patch(state, out);
 }
 
-fn open(state: &mut AppState, account: AccountId) {
+/// A message with nothing in it, from `account`, numbered for the page.
+fn blank(state: &mut AppState, account: AccountId) -> Composer {
     state.composing.last_id += 1;
     let format = starting_format(state, account);
-    state.composing.composer = Some(Composer {
+    Composer {
         id: state.composing.last_id,
         account,
         from: account_email(state, account),
@@ -287,10 +298,220 @@ fn open(state: &mut AppState, account: AccountId) {
         preview_url: None,
         looks_like_markdown: false,
         parts: ComposeParts::default(),
+        copy: DraftCopy::default(),
         reads_pending: 0,
         inline_request: 0,
         inline_batch: Vec::new(),
-    });
+    }
+}
+
+/// Start a new message, in place of one that holds nothing. A copy of the old
+/// one in the Drafts folder, left from when it held something, goes with it.
+fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) {
+    let fresh = blank(state, account);
+    if let Some(old) = state.composing.composer.replace(fresh) {
+        drafting::delete_copies(&old, out);
+    }
+}
+
+/// The message in `draft` as the one being written, in place of what was
+/// there (which the caller has dealt with). Its pictures are stored for the
+/// editor to show. `false` when the account is not one of ours.
+pub(super) fn open_from_draft(
+    state: &mut AppState,
+    draft: ComposeDraft,
+    out: &mut Outcome,
+) -> bool {
+    if !state
+        .accounts
+        .iter()
+        .any(|account| account.id == draft.account_id)
+    {
+        return false;
+    }
+    let mut composer = blank(state, draft.account_id);
+    let identities = state
+        .composing
+        .identities
+        .get(&draft.account_id)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    composer.from = match (&draft.custom_from, draft.identity_id) {
+        (Some(custom), _) => custom.clone(),
+        (None, Some(id)) => identities
+            .iter()
+            .find(|identity| identity.id == id)
+            .map(from_identity_label)
+            .unwrap_or_else(|| composer.from.clone()),
+        (None, None) => composer.from.clone(),
+    };
+    for (field, written) in [
+        (&mut composer.to, &draft.to),
+        (&mut composer.cc, &draft.cc),
+        (&mut composer.bcc, &draft.bcc),
+    ] {
+        add_recipients(
+            &mut field.chips,
+            written.iter().flat_map(|text| read_recipients(text)),
+        );
+    }
+    composer.subject = draft.subject;
+    composer.format = draft.format;
+    composer.body = if draft.format == ComposeFormat::Html {
+        sanitize_compose_html(&draft.body_text)
+    } else {
+        draft.body_text
+    };
+    if draft.in_reply_to.is_some() || draft.references.is_some() || draft.thread_id.is_some() {
+        composer.threading = Some(Threading {
+            in_reply_to: draft.in_reply_to,
+            references: draft.references,
+            thread: draft.thread_id,
+        });
+    }
+    for attachment in draft.attachments {
+        composer.parts.attach(attachment);
+    }
+    let shown = referenced_inline_cids_in_text(composer.format, &composer.body);
+    let (kept, _overflow) = composer.parts.add_inlines(draft.inlines, &shown);
+    if !kept.is_empty() {
+        composer.inline_request += 1;
+        composer.inline_batch = kept.iter().map(inline_dto).collect();
+        out.effects.push(Effect::StoreInlineImages {
+            images: kept.iter().map(cid_inline).collect(),
+        });
+    }
+    composer.copy = DraftCopy::of_saved(draft.imap_draft, composer.account);
+    composer.focus = ComposerFocus::Body;
+    composer.focus_request += 1;
+    composer.note_markdown_look();
+    state.composing.composer = Some(composer);
+    patch(state, out);
+    true
+}
+
+fn inline_dto(picture: &ComposeInline) -> InlineImageDto {
+    InlineImageDto {
+        content_id: picture.content_id.clone(),
+        name: picture.filename.clone(),
+        sha256: sha256_hex(&picture.bytes),
+    }
+}
+
+fn cid_inline(picture: &ComposeInline) -> CidInline {
+    CidInline {
+        sha256: sha256_hex(&picture.bytes),
+        mime: picture.mime.clone(),
+        bytes: picture.bytes.clone(),
+        cid: Some(picture.content_id.clone()),
+    }
+}
+
+/// The message as the engine and the local file take it. `with_bytes` false
+/// leaves the bytes of files and pictures out: the local file keeps them apart.
+pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<ComposeDraft> {
+    let composer = state.composing.composer.as_ref().filter(|c| c.id == id)?;
+    let account = state
+        .accounts
+        .iter()
+        .find(|account| account.id == composer.account)?;
+    let identities = state
+        .composing
+        .identities
+        .get(&composer.account)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let (identity_id, custom_from) = composer.identity_for_from(account, identities);
+    let strings = |field: &Recipients| -> Vec<String> {
+        let typed = field.pending.trim();
+        field
+            .chips
+            .iter()
+            .map(|chip| chip.text.clone())
+            .chain((!typed.is_empty()).then(|| typed.to_string()))
+            .collect()
+    };
+    let bytes = |bytes: &[u8]| {
+        if with_bytes {
+            bytes.to_vec()
+        } else {
+            Vec::new()
+        }
+    };
+    Some(ComposeDraft {
+        account_id: composer.account,
+        to: strings(&composer.to),
+        cc: strings(&composer.cc),
+        bcc: strings(&composer.bcc),
+        subject: composer.subject.clone(),
+        body_text: composer.body.clone(),
+        format: composer.format,
+        request_mdn: false,
+        tracking_pixel_url: None,
+        attachments: composer
+            .parts
+            .attachments()
+            .iter()
+            .map(|attached| ComposeAttachment {
+                filename: attached.part.filename.clone(),
+                mime: attached.part.mime.clone(),
+                bytes: bytes(&attached.part.bytes),
+            })
+            .collect(),
+        inlines: composer
+            .parts
+            .live_inlines()
+            .into_iter()
+            .map(|picture| ComposeInline {
+                content_id: picture.content_id.clone(),
+                filename: picture.filename.clone(),
+                mime: picture.mime.clone(),
+                bytes: bytes(&picture.bytes),
+            })
+            .collect(),
+        collect_outgoing_contacts: true,
+        in_reply_to: composer
+            .threading
+            .as_ref()
+            .and_then(|t| t.in_reply_to.clone()),
+        references: composer
+            .threading
+            .as_ref()
+            .and_then(|t| t.references.clone()),
+        thread_id: composer.threading.as_ref().and_then(|t| t.thread),
+        approve_contact_email: None,
+        sign: false,
+        encrypt: false,
+        autocrypt_header: None,
+        identity_id,
+        custom_from,
+        imap_draft: composer.copy.imap.clone(),
+        reaction_emoji: None,
+    })
+}
+
+impl Composer {
+    /// What the From field holds, as the engine names it: one of the account's
+    /// identities, or an address typed in.
+    fn identity_for_from(
+        &self,
+        account: &alcedo_core::Account,
+        identities: &[AccountIdentity],
+    ) -> (Option<alcedo_core::IdentityId>, Option<String>) {
+        let text = self.from.trim();
+        if text.is_empty() {
+            return (None, None);
+        }
+        for choice in from_choices(identities) {
+            if from_label(&choice, account, identities).eq_ignore_ascii_case(text) {
+                return match choice {
+                    alcedo_core::ComposeFromChoice::Identity(id) => (Some(id), None),
+                    _ => (None, None),
+                };
+            }
+        }
+        (None, Some(text.to_string()))
+    }
 }
 
 pub(super) fn edit(
@@ -304,8 +525,9 @@ pub(super) fn edit(
         if !state.accounts.iter().any(|known| known.id == account) {
             return Err(IntentError::UnknownAccount);
         }
-        retarget(state, account);
+        retarget(state, account, out);
         patch(state, out);
+        changed(state, id, out);
         return Ok(());
     }
     // The page holds what was typed already, so nothing is sent back.
@@ -318,7 +540,14 @@ pub(super) fn edit(
         ComposerChange::From { value } => composer.from = value,
         ComposerChange::Account { .. } => {}
     }
+    changed(state, id, out);
     Ok(())
+}
+
+/// What is in the message changed: the copies of it are made again once the
+/// typing pauses.
+pub(super) fn changed(state: &AppState, id: u32, out: &mut Outcome) {
+    drafting::changed(state, id, out);
 }
 
 /// What is typed in a recipient field becomes chips.
@@ -330,6 +559,7 @@ pub(super) fn commit_recipients(
 ) -> Result<(), IntentError> {
     known(state, id)?.recipients_mut(field).commit();
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -346,6 +576,7 @@ pub(super) fn add_recipients_from_text(
     recipients.pending.clear();
     add_recipients(&mut recipients.chips, read_recipients(text));
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -371,6 +602,7 @@ pub(super) fn add_group(
         members.into_iter().map(Recipient::from_address),
     );
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -389,6 +621,7 @@ pub(super) fn remove_recipient(
     };
     chips.remove(at);
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -411,6 +644,7 @@ pub(super) fn edit_recipient(
     recipients.pending = recipients.chips.remove(at).text;
     composer.pending_revision += 1;
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -436,6 +670,7 @@ pub(super) fn set_body(
     if composer.note_markdown_look() {
         patch(state, out);
     }
+    changed(state, id, out);
     Ok(())
 }
 
@@ -497,6 +732,7 @@ pub(super) fn switch_format(
     state.settings.compose_format_by_account = encode_format_overrides(&overrides);
     intents::save_settings(state, out);
     patch(state, out);
+    changed(state, id, out);
 }
 
 /// The HTML source view was left: what it holds is made safe and goes back
@@ -515,6 +751,7 @@ pub(super) fn set_html_source(
     composer.body = sanitize_compose_html(&cid_imgs_for_send(html));
     composer.body_revision += 1;
     patch(state, out);
+    changed(state, id, out);
     Ok(())
 }
 
@@ -570,12 +807,12 @@ pub(super) fn discard(state: &mut AppState, id: u32, out: &mut Outcome) -> Resul
 
 /// The question was answered with yes.
 pub(super) fn close(state: &mut AppState, id: u32, out: &mut Outcome) {
-    if state
+    if let Some(composer) = state
         .composing
         .composer
         .take_if(|composer| composer.id == id)
-        .is_some()
     {
+        drafting::delete_copies(&composer, out);
         patch(state, out);
     }
 }
@@ -600,7 +837,7 @@ pub(super) fn view_chosen(state: &mut AppState, left: ViewKey, out: &mut Outcome
     if let Some(account) = chosen
         && state.composing.is_shown()
     {
-        follow_account(state, account);
+        follow_account(state, account, out);
         patch(state, out);
     }
 }
@@ -657,7 +894,7 @@ pub(super) fn threading_of_open(state: &AppState) -> Option<&Threading> {
 /// Start a reply or a forward in place of the message being written. The one
 /// being written was asked about before, if it held something.
 pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut Outcome) {
-    open(state, prepared.account);
+    open(state, prepared.account, out);
     let Some(composer) = state.composing.composer.as_mut() else {
         return;
     };
@@ -680,7 +917,9 @@ pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut 
     composer.focus = prepared.focus;
     composer.focus_request += 1;
     composer.note_markdown_look();
+    let id = composer.id;
     patch(state, out);
+    changed(state, id, out);
 }
 
 /// Accounts were added, changed or removed. A message whose account went away
@@ -700,7 +939,7 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
     };
     if !state.accounts.iter().any(|known| known.id == account) {
         match compose_account(state) {
-            Some(next) => retarget(state, next),
+            Some(next) => retarget(state, next, out),
             None => state.composing.composer = None,
         }
     }
@@ -709,12 +948,12 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
 
 /// The folder on screen changed account: a new message follows it, a reply or
 /// a forward stays with the account of the mail it answers.
-fn follow_account(state: &mut AppState, account: AccountId) {
+fn follow_account(state: &mut AppState, account: AccountId, out: &mut Outcome) {
     let Some(composer) = state.composing.composer.as_ref() else {
         return;
     };
     if should_retarget_from(composer.account, account, composer.threading.is_some()) {
-        retarget(state, account);
+        retarget(state, account, out);
     }
 }
 
@@ -722,7 +961,7 @@ fn follow_account(state: &mut AppState, account: AccountId) {
 /// account's own address and format. The body is converted as GNOME does,
 /// except that formatting HTML cannot carry elsewhere is kept, in HTML: a
 /// question because a folder was opened would surprise.
-fn retarget(state: &mut AppState, account: AccountId) {
+fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
     let Some(current) = state.composing.composer.as_ref().map(|c| c.account) else {
         return;
     };
@@ -732,12 +971,17 @@ fn retarget(state: &mut AppState, account: AccountId) {
     let from = account_email(state, account);
     let format = starting_format(state, account);
     if let Some(composer) = state.composing.composer.as_mut() {
+        // The copy in the old account's Drafts folder is retired; the next
+        // save starts one in the new account.
+        drafting::retire_copy(composer, account, out);
         composer.account = account;
         composer.from = from;
         composer.revision += 1;
         if format_switch(composer.format, format, &composer.body) == FormatSwitch::Convert {
             composer.convert_to(format);
         }
+        let id = composer.id;
+        changed(state, id, out);
     }
 }
 
@@ -943,6 +1187,7 @@ impl AppState {
                     is_risky: is_risky(&lists, &attached.part.filename, &attached.part.bytes),
                 })
                 .collect(),
+            status: draft_status_subtitle(composer.copy.status).to_string(),
             is_reading_files: composer.reads_pending > 0,
             inline_request: composer.inline_request,
             inline_images: composer.inline_batch.clone(),

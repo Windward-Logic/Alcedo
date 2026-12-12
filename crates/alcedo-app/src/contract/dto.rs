@@ -496,6 +496,11 @@ pub struct ConfirmDto {
     pub body: String,
     pub accept_label: String,
     pub cancel_label: String,
+    /// A third answer, between the two, when there is one (the saved drafts
+    /// of the last session: Restore, Discard, or decide later). Empty
+    /// `cancel_label` then means there is no Cancel button; Escape still
+    /// answers "no".
+    pub other_label: Option<String>,
     /// A date to choose before accepting.
     pub date: Option<DateFieldDto>,
     /// Text to show whole below the body: the address a link opens.
@@ -711,6 +716,9 @@ pub struct ComposerDto {
     pub attachments: Vec<AttachmentChipDto>,
     /// Files are being read: a send must wait for them.
     pub is_reading_files: bool,
+    /// Where the message is saved, as the title's subtitle: on this computer,
+    /// in the Drafts folder, or the Drafts folder refused it. Empty hides it.
+    pub status: String,
     /// Grows each time Rust has pictures for the body to show at its caret.
     pub inline_request: u32,
     /// The pictures of the latest request. Their bytes are served at

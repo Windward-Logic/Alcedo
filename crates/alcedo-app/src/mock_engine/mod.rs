@@ -167,9 +167,12 @@ impl EngineState {
                 let list = self.search(&query, folder_ids.as_deref());
                 vec![list_event(list, mode, EnvelopeListKind::Search)]
             }
-            UiCommand::OpenMessage(id) | UiCommand::PrefetchMessage(id) => {
-                self.body_ready(id).into_iter().collect()
-            }
+            UiCommand::OpenMessage(id) => self
+                .open_draft(id, true)
+                .unwrap_or_else(|| self.body_ready(id).into_iter().collect()),
+            UiCommand::PrefetchMessage(id) => self
+                .open_draft(id, false)
+                .unwrap_or_else(|| self.body_ready(id).into_iter().collect()),
             UiCommand::SetFlag { id, seen, flagged } => self.set_flags(&[id], seen, flagged),
             UiCommand::SetFlags { ids, seen, flagged } => self.set_flags(&ids, seen, flagged),
             UiCommand::DeleteMessages { ids } => self.delete_messages(&ids),

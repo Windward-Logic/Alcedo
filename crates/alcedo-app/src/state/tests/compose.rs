@@ -933,6 +933,7 @@ fn a_format_question_overtaken_by_discard_switches_nothing() {
         id: asked,
         accept: true,
         date: None,
+        other: false,
     });
 
     assert!(composer(&session).is_none());

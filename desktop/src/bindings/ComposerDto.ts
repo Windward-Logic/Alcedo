@@ -60,6 +60,11 @@ attachments: Array<AttachmentChipDto>,
  */
 is_reading_files: boolean, 
 /**
+ * Where the message is saved, as the title's subtitle: on this computer,
+ * in the Drafts folder, or the Drafts folder refused it. Empty hides it.
+ */
+status: string, 
+/**
  * Grows each time Rust has pictures for the body to show at its caret.
  */
 inline_request: number, 

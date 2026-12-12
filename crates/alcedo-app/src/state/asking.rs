@@ -3,11 +3,13 @@
 //! leave only through an accepted question.
 
 use alcedo_core::{ComposeFormat, Folder, FolderId, MessageId};
-use alcedo_i18n::{tr, trf};
+use alcedo_i18n::{ntr, tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::replying::{self, Reply};
-use super::{AppState, IntentError, Outcome, activity, composing, deleting, folding, intents};
+use super::{
+    AppState, IntentError, Outcome, activity, composing, deleting, drafting, folding, intents,
+};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
 use crate::folder_text::{
@@ -47,6 +49,9 @@ pub(super) enum Ask {
         composer: u32,
         format: ComposeFormat,
     },
+    /// The drafts an earlier session left on this computer: restore them,
+    /// discard them, or (Escape) decide at the next start.
+    RestoreDrafts,
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -72,6 +77,7 @@ pub(super) fn answer<Tz: TimeZone>(
     state: &mut AppState,
     id: u32,
     accept: bool,
+    other: bool,
     date: Option<&str>,
     now: &DateTime<Tz>,
     out: &mut Outcome,
@@ -90,6 +96,10 @@ pub(super) fn answer<Tz: TimeZone>(
         return Ok(());
     };
     out.patch(confirm_patch(state));
+    if matches!(question.ask, Ask::RestoreDrafts) {
+        drafting::answer_recovery(state, accept, other, out);
+        return Ok(());
+    }
     if !accept {
         return Ok(());
     }
@@ -113,6 +123,7 @@ pub(super) fn answer<Tz: TimeZone>(
         Ask::SwitchFormat { composer, format } => {
             composing::switch_format(state, composer, format, out);
         }
+        Ask::RestoreDrafts => {}
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -159,6 +170,30 @@ fn switch_format_question(format: ComposeFormat) -> QuestionText {
     }
 }
 
+/// The question at start-up about the drafts a crash left (GNOME's words).
+fn restore_drafts_question(count: usize) -> QuestionText {
+    let (title, body) = if count == 1 {
+        (
+            tr!("Restore unsent message?"),
+            tr!("Alcedo saved a draft from your last session."),
+        )
+    } else {
+        (
+            ntr!(
+                "Restore {n} unsent message?",
+                "Restore {n} unsent messages?",
+                count
+            ),
+            tr!("Alcedo saved drafts from your last session."),
+        )
+    };
+    QuestionText {
+        title,
+        body,
+        accept_label: tr!("Restore"),
+    }
+}
+
 fn confirm_patch(state: &AppState) -> PatchKind {
     PatchKind::Confirm {
         confirm: state.confirm_dto(),
@@ -199,6 +234,7 @@ impl AppState {
                 accept_label: tr!("Discard"),
             },
             Ask::SwitchFormat { format, .. } => switch_format_question(*format),
+            Ask::RestoreDrafts => restore_drafts_question(self.recovered_count()),
             Ask::DeleteFolder(id) => self.folder_question(*id, delete_folder_question)?,
             Ask::EmptyFolder(id) => self.folder_question(*id, empty_folder_question)?,
             Ask::DeleteBefore { folder, today } => {
@@ -216,12 +252,16 @@ impl AppState {
             accept_label: text.accept_label,
             cancel_label: match question.ask {
                 Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => tr!("Keep editing"),
+                // Escape is its "not now"; it has no button.
+                Ask::RestoreDrafts => String::new(),
                 _ => tr!("Cancel"),
             },
+            other_label: matches!(question.ask, Ask::RestoreDrafts).then(|| tr!("Discard")),
             date,
             detail,
-            // Every other question is about removing mail or a draft.
-            is_destructive: !matches!(question.ask, Ask::OpenLink { .. }),
+            // Every other question is about removing mail or a draft; the
+            // restore question's suggested answer keeps a draft.
+            is_destructive: !matches!(question.ask, Ask::OpenLink { .. } | Ask::RestoreDrafts),
         })
     }
 

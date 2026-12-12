@@ -5,18 +5,23 @@
 //! each other. The folder is the caller's choice ([`DraftStore::in_folder`]);
 //! the GNOME app uses `<data>/alcedo/compose-drafts` through the free
 //! functions at the bottom. Files are written `0600` on a background
-//! thread, and attachment / inline bytes are left out of the JSON (only their
-//! file names are kept so the user can be told what to re-attach). On the next
-//! launch every file from an earlier session is offered for restore.
+//! thread. [`DraftStore::save`] leaves attachment and inline bytes out of the
+//! JSON (only their file names are kept so the user can be told what to
+//! re-attach); [`DraftStore::save_local`] keeps them, each once, in a folder
+//! beside the JSON named by the SHA-256 of its bytes, so a recovered draft has
+//! its files. On the next launch every file from an earlier session is
+//! offered for restore.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Sender};
 
-use alcedo_core::ComposeDraft;
 use alcedo_core::private_fs::{create_private_dir_all, write_private_file_atomic};
+use alcedo_core::{ComposeAttachment, ComposeDraft, ComposeInline};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tracing::warn;
 
 /// Which composer a saved draft belongs to within this session.
@@ -34,7 +39,7 @@ impl DraftSlot {
 }
 
 /// A draft recovered from an earlier session.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct RecoveredDraft {
     pub draft: ComposeDraft,
     /// Names of attachments / inline images that were not saved and must be re-added.
@@ -42,11 +47,89 @@ pub struct RecoveredDraft {
     path: PathBuf,
 }
 
+/// A file kept beside a draft's JSON: an attachment, or a picture shown in the
+/// body when `content_id` is set. Its bytes are in the draft's `.files` folder
+/// under `sha256`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedFile {
+    pub sha256: String,
+    pub filename: String,
+    pub mime: String,
+    pub content_id: Option<String>,
+}
+
+/// The bytes of a file the folder does not hold yet.
+#[derive(Clone)]
+pub struct FreshFile {
+    pub sha256: String,
+    pub bytes: Vec<u8>,
+}
+
+impl std::fmt::Debug for FreshFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FreshFile")
+            .field("sha256", &self.sha256)
+            .field("bytes", &format_args!("len={}", self.bytes.len()))
+            .finish()
+    }
+}
+
+/// One composer's draft for [`DraftStore::save_local`]: the message without
+/// its file bytes, the whole list of its files, and the bytes of those the
+/// store was not given before.
+#[derive(Clone, Debug)]
+pub struct LocalDraft {
+    pub draft: ComposeDraft,
+    pub files: Vec<SavedFile>,
+    pub fresh: Vec<FreshFile>,
+}
+
+impl RecoveredDraft {
+    /// A draft that came from no file, as a test or a caller that holds one
+    /// in memory needs; forgetting it removes nothing.
+    pub fn without_file(draft: ComposeDraft, missing_files: Vec<String>) -> Self {
+        Self {
+            draft,
+            missing_files,
+            path: PathBuf::new(),
+        }
+    }
+
+    /// The folder beside the draft's file that holds its files' bytes.
+    fn files_dir(&self) -> PathBuf {
+        files_dir_beside(&self.path)
+    }
+}
+
+/// `x-3.json` keeps its files in `x-3.files`.
+fn files_dir_beside(json: &Path) -> PathBuf {
+    json.with_extension("files")
+}
+
 #[derive(Serialize, Deserialize)]
 struct StoredDraft {
     draft: ComposeDraft,
     #[serde(default)]
     missing_files: Vec<String>,
+    #[serde(default)]
+    files: Vec<SavedFile>,
+}
+
+/// The SHA-256 of `bytes`, as the lower-case hex a file is named by.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Whether `name` can name a file in a `.files` folder: what [`sha256_hex`]
+/// makes, nothing a path could be built from.
+fn is_file_hash(name: &str) -> bool {
+    name.len() == 64
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 impl StoredDraft {
@@ -65,6 +148,7 @@ impl StoredDraft {
         Self {
             draft,
             missing_files,
+            files: Vec::new(),
         }
     }
 }
@@ -103,6 +187,10 @@ impl DraftDir {
 
     fn path_for(&self, slot: DraftSlot) -> PathBuf {
         self.root.join(format!("{}-{}.json", self.session, slot.0))
+    }
+
+    fn files_dir_for(&self, slot: DraftSlot) -> PathBuf {
+        files_dir_beside(&self.path_for(slot))
     }
 
     fn encode(draft: &ComposeDraft) -> Option<Vec<u8>> {
@@ -156,11 +244,7 @@ impl DraftDir {
                     })
                     .ok();
                 match stored {
-                    Some(stored) => Some(RecoveredDraft {
-                        draft: stored.draft,
-                        missing_files: stored.missing_files,
-                        path,
-                    }),
+                    Some(stored) => Some(with_saved_files(stored, path)),
                     None => {
                         set_aside_unreadable(&path);
                         None
@@ -168,6 +252,46 @@ impl DraftDir {
                 }
             })
             .collect()
+    }
+}
+
+/// The draft with the files its `.files` folder still holds put back. A file
+/// that is gone, or whose bytes are not what its name says, is listed in
+/// `missing_files` so the person can be told to attach it again.
+fn with_saved_files(stored: StoredDraft, path: PathBuf) -> RecoveredDraft {
+    let StoredDraft {
+        mut draft,
+        mut missing_files,
+        files,
+    } = stored;
+    let dir = files_dir_beside(&path);
+    for file in files {
+        let bytes = is_file_hash(&file.sha256)
+            .then(|| fs::read(dir.join(&file.sha256)).ok())
+            .flatten()
+            .filter(|bytes| sha256_hex(bytes) == file.sha256);
+        let Some(bytes) = bytes else {
+            missing_files.push(file.filename);
+            continue;
+        };
+        match file.content_id {
+            None => draft.attachments.push(ComposeAttachment {
+                filename: file.filename,
+                mime: file.mime,
+                bytes,
+            }),
+            Some(content_id) => draft.inlines.push(ComposeInline {
+                content_id,
+                filename: file.filename,
+                mime: file.mime,
+                bytes,
+            }),
+        }
+    }
+    RecoveredDraft {
+        draft,
+        missing_files,
+        path,
     }
 }
 
@@ -186,6 +310,50 @@ fn set_aside_unreadable(path: &Path) {
 enum Job {
     Write(PathBuf, Vec<u8>),
     Remove(PathBuf),
+    RemoveDir(PathBuf),
+    WriteLocal(Box<LocalWrite>),
+}
+
+/// A draft with files, ready to be written.
+struct LocalWrite {
+    json: PathBuf,
+    data: Vec<u8>,
+    files_dir: PathBuf,
+    fresh: Vec<FreshFile>,
+    keep: HashSet<String>,
+}
+
+impl LocalWrite {
+    /// Files first, so the JSON never names a file that is not there yet; then
+    /// the files no longer named go.
+    fn run(self) {
+        if !self.fresh.is_empty()
+            && let Err(err) = create_private_dir_all(&self.files_dir)
+        {
+            warn!(error = %err, "failed to create compose draft files folder");
+            return;
+        }
+        for file in &self.fresh {
+            let path = self.files_dir.join(&file.sha256);
+            if is_file_hash(&file.sha256)
+                && !path.exists()
+                && let Err(err) = write_private_file_atomic(&path, &file.bytes)
+            {
+                warn!(error = %err, "failed to write a compose draft file");
+            }
+        }
+        DraftDir::write(&self.json, &self.data);
+        for entry in fs::read_dir(&self.files_dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let named = entry.file_name().to_string_lossy().into_owned();
+            if !self.keep.contains(&named) {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
 }
 
 /// Single background writer so file I/O never blocks the GTK main loop and
@@ -204,6 +372,10 @@ fn writer() -> &'static Sender<Job> {
                         Job::Remove(path) => {
                             let _ = fs::remove_file(path);
                         }
+                        Job::RemoveDir(path) => {
+                            let _ = fs::remove_dir_all(path);
+                        }
+                        Job::WriteLocal(write) => write.run(),
                     }
                 }
             })
@@ -263,9 +435,49 @@ impl DraftStore {
         let _ = writer().send(Job::Write(self.dir.path_for(slot), data));
     }
 
+    /// Persist the in-progress draft of one composer with its files. `local`
+    /// names every file the draft has; only the `fresh` ones carry bytes, the
+    /// others were given by an earlier call for the same slot. The drafts of
+    /// the other apps are not touched by this, and [`Self::save`] is unchanged.
+    pub fn save_local(&self, slot: DraftSlot, local: LocalDraft) {
+        if let Some(write) = self.prepare_local(slot, local) {
+            let _ = writer().send(Job::WriteLocal(Box::new(write)));
+        }
+    }
+
+    fn prepare_local(&self, slot: DraftSlot, local: LocalDraft) -> Option<LocalWrite> {
+        let LocalDraft {
+            draft,
+            files,
+            fresh,
+        } = local;
+        let keep = files.iter().map(|file| file.sha256.clone()).collect();
+        let stored = StoredDraft {
+            draft: ComposeDraft {
+                attachments: Vec::new(),
+                inlines: Vec::new(),
+                ..draft
+            },
+            missing_files: Vec::new(),
+            files,
+        };
+        let Ok(data) = serde_json::to_vec(&stored) else {
+            warn!("failed to serialize compose draft");
+            return None;
+        };
+        Some(LocalWrite {
+            json: self.dir.path_for(slot),
+            data,
+            files_dir: self.dir.files_dir_for(slot),
+            fresh,
+            keep,
+        })
+    }
+
     /// Remove one composer's saved draft after send or explicit discard.
     pub fn clear(&self, slot: DraftSlot) {
         let _ = writer().send(Job::Remove(self.dir.path_for(slot)));
+        let _ = writer().send(Job::RemoveDir(self.dir.files_dir_for(slot)));
     }
 
     /// Drafts left behind by earlier sessions (e.g. after a crash).
@@ -277,6 +489,7 @@ impl DraftStore {
     pub fn forget(&self, drafts: &[RecoveredDraft]) {
         for draft in drafts {
             let _ = writer().send(Job::Remove(draft.path.clone()));
+            let _ = writer().send(Job::RemoveDir(draft.files_dir()));
         }
     }
 }
@@ -492,6 +705,201 @@ mod tests {
             .map(|r| r.draft.subject)
             .collect();
         assert_eq!(subjects, ["left behind"]);
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    fn saved(name: &str, bytes: &[u8], content_id: Option<&str>) -> (SavedFile, FreshFile) {
+        let sha256 = sha256_hex(bytes);
+        (
+            SavedFile {
+                sha256: sha256.clone(),
+                filename: name.into(),
+                mime: "application/octet-stream".into(),
+                content_id: content_id.map(str::to_string),
+            },
+            FreshFile {
+                sha256,
+                bytes: bytes.to_vec(),
+            },
+        )
+    }
+
+    fn write_local(
+        store: &DraftStore,
+        slot: DraftSlot,
+        subject: &str,
+        files: Vec<(SavedFile, Option<FreshFile>)>,
+    ) {
+        let local = LocalDraft {
+            draft: draft(subject),
+            files: files.iter().map(|(file, _)| file.clone()).collect(),
+            fresh: files.into_iter().filter_map(|(_, fresh)| fresh).collect(),
+        };
+        store.prepare_local(slot, local).expect("a write").run();
+    }
+
+    #[test]
+    fn files_given_to_save_local_come_back_with_the_recovered_draft() {
+        let root = scratch("local-files");
+        let before = DraftStore::in_folder(root.clone(), 1, 1);
+        let (pdf, pdf_bytes) = saved("report.pdf", &[0xAB; 4096], None);
+        let (logo, logo_bytes) = saved("logo.png", &[0xCD; 64], Some("logo@x"));
+        write_local(
+            &before,
+            DraftSlot::window(1),
+            "with files",
+            vec![(pdf, Some(pdf_bytes)), (logo, Some(logo_bytes))],
+        );
+        let raw = fs::read(before.dir.path_for(DraftSlot::window(1))).unwrap();
+        assert!(
+            raw.len() < 2048,
+            "bytes leaked into the JSON: {}",
+            raw.len()
+        );
+
+        let recovered = DraftStore::in_folder(root.clone(), 2, 1).load_recovered();
+
+        assert_eq!(recovered.len(), 1);
+        let draft = &recovered[0].draft;
+        assert_eq!(draft.attachments.len(), 1);
+        assert_eq!(draft.attachments[0].filename, "report.pdf");
+        assert_eq!(draft.attachments[0].bytes, vec![0xAB; 4096]);
+        assert_eq!(draft.inlines.len(), 1);
+        assert_eq!(draft.inlines[0].content_id, "logo@x");
+        assert_eq!(draft.inlines[0].bytes, vec![0xCD; 64]);
+        assert!(recovered[0].missing_files.is_empty());
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_later_save_keeps_the_files_it_names_without_their_bytes_and_drops_the_rest() {
+        let root = scratch("local-prune");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        let (keep, keep_bytes) = saved("keep.txt", b"keep", None);
+        let (drop, drop_bytes) = saved("drop.txt", b"drop", None);
+        let slot = DraftSlot::window(1);
+        write_local(
+            &store,
+            slot,
+            "one",
+            vec![
+                (keep.clone(), Some(keep_bytes)),
+                (drop.clone(), Some(drop_bytes)),
+            ],
+        );
+        write_local(&store, slot, "two", vec![(keep.clone(), None)]);
+
+        let dir = store.dir.files_dir_for(slot);
+        assert!(dir.join(&keep.sha256).is_file());
+        assert!(
+            !dir.join(&drop.sha256).exists(),
+            "a file no longer named is removed"
+        );
+        let recovered = DraftStore::in_folder(root.clone(), 2, 1).load_recovered();
+        assert_eq!(recovered[0].draft.subject, "two");
+        assert_eq!(recovered[0].draft.attachments[0].bytes, b"keep");
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_is_gone_or_changed_on_disk_is_reported_not_attached() {
+        let root = scratch("local-damaged");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        let slot = DraftSlot::window(1);
+        let (gone, gone_bytes) = saved("gone.txt", b"gone", None);
+        let (changed, changed_bytes) = saved("changed.txt", b"changed", None);
+        let (fine, fine_bytes) = saved("fine.txt", b"fine", None);
+        write_local(
+            &store,
+            slot,
+            "damaged",
+            vec![
+                (gone.clone(), Some(gone_bytes)),
+                (changed.clone(), Some(changed_bytes)),
+                (fine, Some(fine_bytes)),
+            ],
+        );
+        let dir = store.dir.files_dir_for(slot);
+        fs::remove_file(dir.join(&gone.sha256)).unwrap();
+        fs::write(dir.join(&changed.sha256), b"something else").unwrap();
+
+        let recovered = DraftStore::in_folder(root.clone(), 2, 1).load_recovered();
+
+        let names: Vec<_> = recovered[0]
+            .draft
+            .attachments
+            .iter()
+            .map(|a| a.filename.as_str())
+            .collect();
+        assert_eq!(names, ["fine.txt"]);
+        assert_eq!(recovered[0].missing_files, ["gone.txt", "changed.txt"]);
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_name_that_is_not_a_hash_is_never_turned_into_a_path() {
+        let root = scratch("local-traversal");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        fs::create_dir_all(&root).unwrap();
+        fs::write(root.parent().unwrap().join("secret"), b"private").unwrap();
+        let hostile = SavedFile {
+            sha256: "../../secret".into(),
+            filename: "secret.txt".into(),
+            mime: "text/plain".into(),
+            content_id: None,
+        };
+        write_local(
+            &store,
+            DraftSlot::window(1),
+            "hostile",
+            vec![(hostile, None)],
+        );
+
+        let recovered = DraftStore::in_folder(root.clone(), 2, 1).load_recovered();
+
+        assert!(recovered[0].draft.attachments.is_empty());
+        assert_eq!(recovered[0].missing_files, ["secret.txt"]);
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_to_write_under_a_name_that_is_not_a_hash_is_not_written() {
+        let root = scratch("local-escape");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        let (mut file, mut bytes) = saved("escape.txt", b"escape", None);
+        file.sha256 = "../escaped".into();
+        bytes.sha256 = "../escaped".into();
+        write_local(&store, DraftSlot::window(1), "x", vec![(file, Some(bytes))]);
+        assert!(!root.join("escaped").exists());
+        assert!(
+            !store
+                .dir
+                .files_dir_for(DraftSlot::window(1))
+                .join("../escaped")
+                .exists()
+        );
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn forgetting_a_recovered_draft_removes_its_file_and_its_files_folder() {
+        let root = scratch("local-forget");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        let (file, bytes) = saved("a.txt", b"a", None);
+        write_local(&store, DraftSlot::window(1), "x", vec![(file, Some(bytes))]);
+        let later = DraftStore::in_folder(root.clone(), 2, 1);
+        let recovered = later.load_recovered();
+        let (json, files) = (recovered[0].path.clone(), recovered[0].files_dir());
+        assert!(json.is_file() && files.is_dir());
+
+        later.forget(&recovered);
+
+        // The removal runs on the writer thread; wait for it, but not for ever.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while (json.exists() || files.exists()) && std::time::Instant::now() < end {
+            std::thread::yield_now();
+        }
+        assert!(!json.exists() && !files.exists());
         fs::remove_dir_all(root.parent().unwrap()).unwrap();
     }
 }

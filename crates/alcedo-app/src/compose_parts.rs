@@ -41,6 +41,8 @@ pub enum PasteError {
 pub struct Attached {
     pub id: u32,
     pub part: ComposeAttachment,
+    /// Hashed once, when the file was added: the local draft names files by it.
+    pub sha256: String,
 }
 
 /// What a message carries besides its text.
@@ -66,9 +68,11 @@ impl ComposeParts {
     /// Add a file; the page names it by the returned number from now on.
     pub fn attach(&mut self, part: ComposeAttachment) -> u32 {
         self.last_id += 1;
+        let sha256 = sha256_of(&part.bytes);
         self.attachments.push(Attached {
             id: self.last_id,
             part,
+            sha256,
         });
         self.last_id
     }
@@ -102,6 +106,19 @@ impl ComposeParts {
                 .insert(image.content_id.clone(), sha256_of(&image.bytes));
         }
         (accepted, overflow)
+    }
+
+    /// The pictures the body shows, in the order of their content ids, which
+    /// is a fixed order a draft can be compared in.
+    pub fn live_inlines(&self) -> Vec<&ComposeInline> {
+        let mut shown: Vec<&ComposeInline> = self
+            .inlines
+            .iter()
+            .filter(|(cid, _)| !self.parked.contains(*cid))
+            .map(|(_, image)| image)
+            .collect();
+        shown.sort_by(|a, b| a.content_id.cmp(&b.content_id));
+        shown
     }
 
     /// The address (`/cid/<sha256>`) each held picture is shown from, by content id.

@@ -286,6 +286,7 @@ fn an_answer_to_an_old_question_does_nothing() {
         id: old,
         accept: true,
         date: None,
+        other: false,
     });
 
     assert!(out.commands.is_empty());

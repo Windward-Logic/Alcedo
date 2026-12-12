@@ -84,6 +84,7 @@ impl Session {
             id,
             accept,
             date: None,
+            other: false,
         })
     }
 }

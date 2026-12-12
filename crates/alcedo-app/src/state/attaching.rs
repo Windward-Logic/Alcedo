@@ -80,6 +80,7 @@ pub(super) fn remove(
 ) -> Result<(), IntentError> {
     if composing::known(state, id)?.parts.remove(attachment) {
         composing::patch(state, out);
+        composing::changed(state, id, out);
     }
     Ok(())
 }
@@ -126,6 +127,7 @@ impl AppState {
         place_pictures(self, composer, pictures, &mut to_attach, &mut out);
         attach_files(self, composer, to_attach, &mut out);
         composing::patch(self, &mut out);
+        composing::changed(self, composer, &mut out);
         out
     }
 
@@ -147,6 +149,7 @@ impl AppState {
             Err(why) => notices::say(self, paste_error_text(why), &mut out),
         }
         composing::patch(self, &mut out);
+        composing::changed(self, composer, &mut out);
         Ok(out)
     }
 

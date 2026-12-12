@@ -29,14 +29,11 @@ pub(super) enum Reply {
 /// The headers that tie a reply to the mail it answers, and the thread it
 /// belongs to. Sending (3.8) writes them into the message.
 #[derive(Debug)]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "read when the message is sent, in task 3.8")
-)]
 pub(super) struct Threading {
     pub in_reply_to: Option<String>,
     pub references: Option<String>,
-    pub thread: alcedo_core::ThreadId,
+    /// `None` for a draft that was saved without one.
+    pub thread: Option<alcedo_core::ThreadId>,
 }
 
 /// What a new reply or forward starts with.
@@ -211,7 +208,7 @@ fn prepare<Tz: TimeZone>(
         threading: Threading {
             in_reply_to: planned.in_reply_to,
             references: planned.references,
-            thread: envelope.thread_id,
+            thread: Some(envelope.thread_id),
         },
         focus: planned.focus,
     })

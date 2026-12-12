@@ -2,8 +2,8 @@
 //! (see `compose.rs` for the order and what is not modelled).
 
 use alcedo_core::{
-    ComposeAttachment, ComposeDraft, ComposeFormat, ComposeInline, Folder, ImapDraftRef,
-    QueuedSend, QueuedSendId, SendState, Snippet, SnippetId,
+    ComposeAttachment, ComposeDraft, ComposeFormat, ComposeInline, ImapDraftRef, QueuedSend,
+    QueuedSendId, SendState, Snippet, SnippetId,
 };
 use uuid::Uuid;
 
@@ -29,22 +29,11 @@ fn draft(state: &EngineState) -> ComposeDraft {
     draft_for(account_id(state, 0), "Sam <sam@elsewhere.test>", "Plans")
 }
 
-/// Give the first account a Drafts folder, which the standard data lacks.
-fn add_drafts_folder(state: &mut EngineState) -> FolderId {
-    let (account, folders) = &mut state.fixture.folders[0];
-    let template = folders[0].clone();
-    let id = FolderId(900);
-    folders.push(Folder {
-        id,
-        account_id: *account,
-        imap_name: "Drafts".into(),
-        special: SpecialUse::Drafts,
-        selectable: true,
-        unread: 0,
-        total: 0,
-        ..template
-    });
-    id
+/// The first account's Drafts folder, which the standard data has.
+fn drafts_folder_of_first(state: &EngineState) -> FolderId {
+    state
+        .special_folder(account_id(state, 0), &SpecialUse::Drafts)
+        .expect("Drafts")
 }
 
 fn folder_rows(state: &EngineState, folder: FolderId) -> Vec<Envelope> {
@@ -451,7 +440,7 @@ fn an_account_without_a_sent_folder_still_sends_but_files_no_copy() {
 #[test]
 fn sending_a_saved_draft_removes_it_from_drafts_and_a_late_autosave_does_not_bring_it_back() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let saved = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
     assert_eq!(folder_rows(&state, drafts).len(), 1);
     let mut with_ref = draft(&state);
@@ -471,6 +460,11 @@ fn sending_a_saved_draft_removes_it_from_drafts_and_a_late_autosave_does_not_bri
 #[test]
 fn an_account_without_a_drafts_folder_answers_that_it_cannot_save() {
     let mut state = engine();
+    let first = account_id(&state, 0);
+    state.fixture.folders[0]
+        .1
+        .retain(|folder| folder.special != SpecialUse::Drafts);
+    assert!(state.special_folder(first, &SpecialUse::Drafts).is_none());
     let events = state.handle(UiCommand::SaveImapDraft(draft(&state)));
     assert_eq!(shape(&events), ["draft-save-failed"]);
     assert_eq!(failure_text(&events), "This account has no Drafts folder");
@@ -479,7 +473,7 @@ fn an_account_without_a_drafts_folder_answers_that_it_cannot_save() {
 #[test]
 fn a_saved_draft_comes_back_with_its_reference_and_is_listed_in_drafts() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let events = state.handle(UiCommand::SaveImapDraft(draft(&state)));
 
     assert_eq!(
@@ -509,7 +503,7 @@ fn a_saved_draft_comes_back_with_its_reference_and_is_listed_in_drafts() {
 #[test]
 fn saving_again_with_the_reference_replaces_the_copy_and_keeps_the_message_id() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let first = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
     let mut edited = draft(&state);
     edited.subject = "Plans, edited".into();
@@ -527,7 +521,7 @@ fn saving_again_with_the_reference_replaces_the_copy_and_keeps_the_message_id() 
 #[test]
 fn a_reference_whose_copy_is_gone_is_reported_as_removed() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let gone = ImapDraftRef {
         folder_id: drafts,
         uid: 77,
@@ -547,19 +541,12 @@ fn a_reference_whose_copy_is_gone_is_reported_as_removed() {
 #[test]
 fn a_reference_into_another_accounts_drafts_keeps_only_the_message_id() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     // The composer's From changed to the second account, which has Drafts too.
     let second_account = account_id(&state, 1);
-    let (_, folders) = &mut state.fixture.folders[1];
-    let template = folders[0].clone();
-    folders.push(Folder {
-        id: FolderId(901),
-        account_id: second_account,
-        imap_name: "Drafts".into(),
-        special: SpecialUse::Drafts,
-        selectable: true,
-        ..template
-    });
+    let second_drafts = state
+        .special_folder(second_account, &SpecialUse::Drafts)
+        .expect("Drafts");
     let mut moved = draft_for(second_account, "a@b.test", "Moved");
     moved.imap_draft = Some(ImapDraftRef {
         folder_id: drafts,
@@ -571,14 +558,14 @@ fn a_reference_into_another_accounts_drafts_keeps_only_the_message_id() {
 
     let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(moved)));
 
-    assert_eq!(reference.folder_id, FolderId(901));
+    assert_eq!(reference.folder_id, second_drafts);
     assert_eq!(reference.message_id, "<keep@alcedo.mock>");
 }
 
 #[test]
 fn a_draft_the_server_refuses_fails_to_save_and_leaves_nothing_in_drafts() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let bad = draft_for(
         account_id(&state, 0),
         &format!("x@{FAILING_RECIPIENT_DOMAIN}"),
@@ -596,7 +583,6 @@ fn a_draft_the_server_refuses_fails_to_save_and_leaves_nothing_in_drafts() {
 #[test]
 fn a_draft_with_too_many_inline_images_is_refused() {
     let mut state = engine();
-    add_drafts_folder(&mut state);
     let mut crowded = draft(&state);
     crowded.inlines = (0..11)
         .map(|n| ComposeInline {
@@ -613,7 +599,7 @@ fn a_draft_with_too_many_inline_images_is_refused() {
 #[test]
 fn deleting_a_draft_removes_it_and_syncs_drafts() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
 
     let events = state.handle(UiCommand::DeleteImapDraft {
@@ -630,7 +616,7 @@ fn deleting_a_draft_removes_it_and_syncs_drafts() {
 #[test]
 fn a_draft_deleted_before_its_first_save_answered_is_found_in_drafts_by_message_id() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
 
     // The composer only knows the Message-ID: folder 0 and no UID.
@@ -647,7 +633,6 @@ fn a_draft_deleted_before_its_first_save_answered_is_found_in_drafts_by_message_
 #[test]
 fn deleting_a_draft_that_is_not_there_sends_nothing() {
     let mut state = engine();
-    add_drafts_folder(&mut state);
     let events = state.handle(UiCommand::DeleteImapDraft {
         account: account_id(&state, 0),
         folder: FolderId(0),
@@ -676,7 +661,7 @@ fn deleting_in_a_folder_the_engine_does_not_have_is_an_error_of_that_account() {
 #[test]
 fn a_save_that_arrives_after_the_draft_was_deleted_is_dropped_without_a_word() {
     let mut state = engine();
-    let drafts = add_drafts_folder(&mut state);
+    let drafts = drafts_folder_of_first(&state);
     let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
     state.handle(UiCommand::DeleteImapDraft {
         account: account_id(&state, 0),
@@ -753,4 +738,74 @@ fn deleting_a_snippet_sends_the_list_without_it() {
     // Deleting what is not there still answers, as the engine's DELETE does.
     let again = state.handle(UiCommand::DeleteSnippet(first.id));
     assert_eq!(shape(&again), ["snippets"]);
+}
+
+// --- opening a saved draft ---
+
+fn draft_ready(events: &[SyncEvent]) -> Option<(MessageId, ComposeDraft)> {
+    events.iter().find_map(|event| match event {
+        SyncEvent::ImapDraftReady { message_id, draft } => Some((*message_id, draft.clone())),
+        _ => None,
+    })
+}
+
+#[test]
+fn opening_a_saved_draft_gives_the_message_back_with_its_files() {
+    let mut state = engine();
+    let drafts = drafts_folder_of_first(&state);
+    let mut saved = draft(&state);
+    saved.attachments = vec![ComposeAttachment {
+        filename: "notes.txt".into(),
+        mime: "text/plain".into(),
+        bytes: b"hello".to_vec(),
+    }];
+    let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(saved)));
+    let row = folder_rows(&state, drafts)[0].id;
+
+    let events = state.handle(UiCommand::OpenMessage(row));
+
+    let (id, opened) = draft_ready(&events).expect("the draft");
+    assert_eq!(id, row);
+    assert_eq!(opened.subject, "Plans");
+    assert_eq!(opened.to, ["Sam <sam@elsewhere.test>"]);
+    assert_eq!(opened.attachments[0].bytes, b"hello");
+    assert_eq!(opened.imap_draft, Some(reference));
+    assert!(
+        events
+            .iter()
+            .all(|event| !matches!(event, SyncEvent::BodyReady { .. })),
+        "a draft is opened to be written, not read"
+    );
+}
+
+#[test]
+fn a_prefetch_of_a_draft_answers_nothing() {
+    let mut state = engine();
+    let drafts = drafts_folder_of_first(&state);
+    state.handle(UiCommand::SaveImapDraft(draft(&state)));
+    let row = folder_rows(&state, drafts)[0].id;
+    assert!(state.handle(UiCommand::PrefetchMessage(row)).is_empty());
+}
+
+#[test]
+fn a_draft_saved_again_opens_as_it_was_saved_last_and_a_deleted_one_not_at_all() {
+    let mut state = engine();
+    let drafts = drafts_folder_of_first(&state);
+    let first = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
+    let mut edited = draft(&state);
+    edited.subject = "Plans, edited".into();
+    edited.imap_draft = Some(first.clone());
+    let second = saved_ref(&state.handle(UiCommand::SaveImapDraft(edited)));
+    let row = folder_rows(&state, drafts)[0].id;
+
+    let (_, opened) = draft_ready(&state.handle(UiCommand::OpenMessage(row))).expect("the draft");
+    assert_eq!(opened.subject, "Plans, edited");
+
+    state.handle(UiCommand::DeleteImapDraft {
+        account: account_id(&state, 0),
+        folder: second.folder_id,
+        uid: second.uid,
+        message_id: second.message_id,
+    });
+    assert!(draft_ready(&state.handle(UiCommand::OpenMessage(row))).is_none());
 }

@@ -180,7 +180,7 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
         <ConfirmDialog
           key={confirm.id}
           confirm={confirm}
-          onAnswer={(accept, date) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date })}
+          onAnswer={(accept, date, other = false) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
         />
       )}
       {folderEditor && (

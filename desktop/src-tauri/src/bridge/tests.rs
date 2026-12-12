@@ -15,8 +15,11 @@ use chrono::{DateTime, Local, TimeZone, Utc};
 use tauri::http::{StatusCode, header};
 use tokio::sync::mpsc;
 
-use super::{BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn};
+use super::{
+    AutosavePauses, BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn,
+};
 use crate::engine::EngineLink;
+use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
 const WAIT: Duration = Duration::from_secs(10);
@@ -31,6 +34,12 @@ struct Recorded {
     /// What the fake file dialog answers with, and what it was asked.
     offered_files: Vec<std::path::PathBuf>,
     picks: Vec<(bool, Vec<String>)>,
+    /// Messages the fake store was given, the ones it was told to clear, what
+    /// it offers as left by an earlier session, and what it was told to forget.
+    local_saves: Vec<(u32, LocalDraft)>,
+    local_clears: Vec<u32>,
+    left_behind: Vec<RecoveredDraft>,
+    forgotten: usize,
 }
 
 struct FakeHost {
@@ -65,6 +74,22 @@ impl Host for FakeHost {
     fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone) {
         self.pick(images_only, extensions, done);
     }
+    fn save_local_draft(&self, composer: u32, local: LocalDraft) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .local_saves
+            .push((composer, local));
+    }
+    fn clear_local_draft(&self, composer: u32) {
+        self.recorded.lock().unwrap().local_clears.push(composer);
+    }
+    fn load_recovered_drafts(&self) -> Vec<RecoveredDraft> {
+        self.recorded.lock().unwrap().left_behind.clone()
+    }
+    fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
+        self.recorded.lock().unwrap().forgotten += drafts.len();
+    }
 }
 
 impl FakeHost {
@@ -95,13 +120,28 @@ fn start(fixture: MockFixture) -> Running {
     start_with(fixture, SettingsDto::default())
 }
 
+fn start_with_left_behind(fixture: MockFixture, left_behind: Vec<RecoveredDraft>) -> Running {
+    start_in(fixture, SettingsDto::default(), left_behind)
+}
+
 fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
+    start_in(fixture, settings, Vec::new())
+}
+
+fn start_in(
+    fixture: MockFixture,
+    settings: SettingsDto,
+    left_behind: Vec<RecoveredDraft>,
+) -> Running {
     let runtime = tokio::runtime::Handle::current();
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
     MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture.clone());
     let (patch_tx, patch_rx) = mpsc::unbounded_channel();
-    let recorded = Arc::new(Mutex::new(Recorded::default()));
+    let recorded = Arc::new(Mutex::new(Recorded {
+        left_behind,
+        ..Recorded::default()
+    }));
     let state = AppState::new(
         AppConfig {
             mail_origin: MAIL_ORIGIN.into(),
@@ -124,6 +164,10 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
             has_accounts: true,
         },
         BridgeConfig {
+            autosave_pauses: AutosavePauses {
+                local: Duration::from_millis(30),
+                imap: Duration::from_millis(150),
+            },
             frame_ancestors: "tauri://localhost".into(),
             clock: fixed_now,
         },
@@ -1021,4 +1065,107 @@ async fn a_paste_for_a_message_that_is_not_open_is_an_error_not_a_crash() {
     let app = start(MockFixture::standard(base()));
     let result = app.bridge.attach_pasted(99, PNG.to_vec()).await;
     assert!(matches!(result, Err(BridgeError::Intent(_))));
+}
+
+// --- autosave ---
+
+/// Let the bridge task and the engine run until nothing is left to do now.
+async fn settle() {
+    for _ in 0..20 {
+        tokio::task::yield_now().await;
+    }
+}
+
+impl Running {
+    async fn subject(&self, id: u32, value: &str) {
+        self.bridge
+            .intent(Intent::ComposerEdit {
+                id,
+                change: alcedo_app::contract::ComposerChange::Subject {
+                    value: value.into(),
+                },
+            })
+            .await
+            .unwrap();
+    }
+
+    fn local_saved_subjects(&self) -> Vec<String> {
+        self.recorded
+            .lock()
+            .unwrap()
+            .local_saves
+            .iter()
+            .map(|(_, local)| local.draft.subject.clone())
+            .collect()
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn typing_without_a_stop_is_kept_once_after_the_stop() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+
+    for word in ["a", "ab", "abc"] {
+        app.subject(id, word).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        settle().await;
+    }
+    assert!(app.local_saved_subjects().is_empty(), "no stop yet");
+    tokio::time::sleep(Duration::from_millis(15)).await;
+    settle().await;
+
+    assert_eq!(app.local_saved_subjects(), ["abc"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_file_comes_first_and_the_drafts_folder_after_the_long_pause() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+    app.subject(id, "Plan").await;
+
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    settle().await;
+    assert_eq!(app.local_saved_subjects(), ["Plan"]);
+    assert!(app.recorded.lock().unwrap().local_clears.is_empty());
+
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    settle().await;
+    // The engine answered the save: the server copy covers the file.
+    assert_eq!(app.recorded.lock().unwrap().local_clears, [id]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn drafts_left_by_a_crash_are_asked_about_and_discarding_removes_them() {
+    let fixture = MockFixture::standard(base());
+    let account = fixture.accounts[0].id;
+    let draft = serde_json::from_value(serde_json::json!({
+        "account_id": account, "to": [], "cc": [], "bcc": [], "subject": "Left behind",
+        "body_text": "hi", "request_mdn": false, "tracking_pixel_url": null
+    }))
+    .unwrap();
+    let mut app = start_with_left_behind(
+        fixture,
+        vec![RecoveredDraft::without_file(draft, Vec::new())],
+    );
+
+    let question = app
+        .wait_for(|kind| match kind {
+            PatchKind::Confirm {
+                confirm: Some(confirm),
+            } => Some(confirm.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(question.title, "Restore unsent message?");
+    app.bridge
+        .intent(Intent::AnswerConfirm {
+            id: question.id,
+            accept: false,
+            date: None,
+            other: true,
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(app.recorded.lock().unwrap().forgotten, 1);
 }

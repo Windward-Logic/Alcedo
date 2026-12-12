@@ -188,7 +188,14 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
         >
           <Icon name="trash" />
         </button>
-        <h2 className="composer-title">{t('Compose')}</h2>
+        <div className="composer-heading">
+          <h2 className="composer-title">{t('Compose')}</h2>
+          {composer.status && (
+            <p className="composer-status" role="status">
+              {composer.status}
+            </p>
+          )}
+        </div>
         <Toggle label={t('Cc')} on={showCc} showTitle={t('Show Cc')} hideTitle={t('Hide Cc')} onToggle={setShowCc} />
         <Toggle label={t('Bcc')} on={showBcc} showTitle={t('Show Bcc')} hideTitle={t('Hide Bcc')} onToggle={setShowBcc} />
         <button type="button" className="composer-button" disabled title={t('Coming soon')} aria-label={t('Open in New Window')}>
