@@ -2,6 +2,7 @@
 
 use alcedo_app::compose_rules::{
     decode_format_overrides, encode_format_overrides, format_for_account,
+    format_overrides_after_choice,
 };
 use alcedo_app::shortcuts::{decode_overrides, encode_overrides};
 use alcedo_i18n::{trf, trs};
@@ -348,12 +349,12 @@ pub fn compose_format_for_account(account_id: AccountId) -> ComposeFormat {
 }
 
 pub fn set_compose_format_for_account(account_id: AccountId, format: ComposeFormat) {
-    let mut overrides = compose_format_overrides();
-    if format == compose_format() {
-        overrides.remove(&account_id);
-    } else {
-        overrides.insert(account_id, format);
-    }
+    let overrides = format_overrides_after_choice(
+        compose_format(),
+        compose_format_overrides(),
+        account_id,
+        format,
+    );
     set_compose_format_overrides(&overrides);
 }
 

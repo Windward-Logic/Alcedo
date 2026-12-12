@@ -113,6 +113,23 @@ pub fn format_for_account(
     overrides.get(&account).copied().unwrap_or(default)
 }
 
+/// The accounts' own formats after `chosen` was picked for `account`. One
+/// that matches the format for all accounts is not kept, so a later change of
+/// that format reaches the account too.
+pub fn format_overrides_after_choice(
+    default: ComposeFormat,
+    mut overrides: HashMap<AccountId, ComposeFormat>,
+    account: AccountId,
+    chosen: ComposeFormat,
+) -> HashMap<AccountId, ComposeFormat> {
+    if chosen == default {
+        overrides.remove(&account);
+    } else {
+        overrides.insert(account, chosen);
+    }
+    overrides
+}
+
 /// What a composer holds, as far as closing it without asking is concerned.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DraftContents<'a> {
@@ -263,6 +280,22 @@ mod tests {
         let format = |account| format_for_account(ComposeFormat::Html, &overrides, account);
         assert_eq!(format(own), ComposeFormat::Markdown);
         assert_eq!(format(other), ComposeFormat::Html);
+    }
+
+    #[test]
+    fn a_chosen_format_is_kept_for_the_account_unless_it_is_the_general_one() {
+        let own = AccountId(Uuid::from_u128(1));
+        let other = AccountId(Uuid::from_u128(2));
+        let start = HashMap::from([(other, ComposeFormat::Markdown)]);
+        let chosen =
+            format_overrides_after_choice(ComposeFormat::Plain, start, own, ComposeFormat::Html);
+        assert_eq!(
+            chosen,
+            HashMap::from([(own, ComposeFormat::Html), (other, ComposeFormat::Markdown)])
+        );
+        let back =
+            format_overrides_after_choice(ComposeFormat::Plain, chosen, own, ComposeFormat::Plain);
+        assert_eq!(back, HashMap::from([(other, ComposeFormat::Markdown)]));
     }
 
     #[test]

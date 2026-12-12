@@ -5,6 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use alcedo_app::compose_edits::{
+    html_table, markdown_link, markdown_table, prefix_lines, wrap_with,
+};
 use alcedo_core::{ComposeFormat, ComposeInline, Snippet, SnippetId};
 use alcedo_html::{
     convert_compose_format, looks_like_markdown, markdown_to_html, sanitize_compose_html,
@@ -1295,10 +1298,6 @@ fn wrap_selection(body_view: &gtk::TextView, before: &str, after: &str) {
     });
 }
 
-pub fn wrap_with(selection: &str, before: &str, after: &str) -> String {
-    format!("{before}{selection}{after}")
-}
-
 fn apply_markdown_prefix(body_view: &gtk::TextView, prefix: &str, numbered: bool) {
     let buffer = body_view.buffer();
     let Some((mut start, mut end)) = buffer.selection_bounds() else {
@@ -1313,30 +1312,6 @@ fn apply_markdown_prefix(body_view: &gtk::TextView, prefix: &str, numbered: bool
         buffer.delete(&mut start, &mut end);
         buffer.insert(&mut start, &prefixed);
     });
-}
-
-pub fn prefix_lines(selection: &str, prefix: &str, numbered: bool) -> String {
-    selection
-        .lines()
-        .enumerate()
-        .map(|(index, line)| {
-            if numbered {
-                let num_prefix = format!("{}. ", index + 1);
-                if let Some(rest) = line.strip_prefix(&num_prefix) {
-                    return rest.to_string();
-                }
-                if let Some(rest) = line.strip_prefix("- ") {
-                    return format!("{num_prefix}{rest}");
-                }
-                format!("{num_prefix}{line}")
-            } else if let Some(rest) = line.strip_prefix(prefix) {
-                rest.to_string()
-            } else {
-                format!("{prefix}{line}")
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn prompt_link_url(parent: &gtk::TextView, on_insert: impl Fn(String) + 'static) {
@@ -1386,7 +1361,7 @@ fn link_selection(body_view: &gtk::TextView, url: &str) {
         return;
     }
     let selected = buffer.text(&start, &end, false).to_string();
-    let linked = format!("[{selected}]({url})");
+    let linked = markdown_link(&selected, url);
     as_one_undo_step(&buffer, || {
         buffer.delete(&mut start, &mut end);
         buffer.insert(&mut start, &linked);
@@ -1436,7 +1411,7 @@ fn prompt_insert_table(parent: &gtk::TextView, on_insert: impl Fn(String) + 'sta
             let row_count = rows.value() as u32;
             let col_count = cols.value() as u32;
             let with_header = header.is_active();
-            let table = build_html_table(row_count, col_count, with_header);
+            let table = html_table(row_count, col_count, with_header);
             on_insert(table);
         },
     );
@@ -1490,32 +1465,6 @@ fn prompt_insert_markdown_table(body_view: &gtk::TextView) {
     );
 }
 
-fn build_html_table(rows: u32, cols: u32, header: bool) -> String {
-    let mut out = String::from("<table border=\"1\" cellpadding=\"4\" cellspacing=\"0\">");
-    let body_rows = if header {
-        rows.saturating_sub(1).max(1)
-    } else {
-        rows
-    };
-    if header {
-        out.push_str("<thead><tr>");
-        for _ in 0..cols {
-            out.push_str("<th><br></th>");
-        }
-        out.push_str("</tr></thead>");
-    }
-    out.push_str("<tbody>");
-    for _ in 0..body_rows {
-        out.push_str("<tr>");
-        for _ in 0..cols {
-            out.push_str("<td><br></td>");
-        }
-        out.push_str("</tr>");
-    }
-    out.push_str("</tbody></table>");
-    out
-}
-
 fn insert_markdown_table(body_view: &gtk::TextView, rows: u32, cols: u32, header_row: bool) {
     let buffer = body_view.buffer();
     let (mut start, mut end) = match buffer.selection_bounds() {
@@ -1526,7 +1475,7 @@ fn insert_markdown_table(body_view: &gtk::TextView, rows: u32, cols: u32, header
             (iter, iter)
         }
     };
-    let table = build_markdown_table(rows, cols, header_row);
+    let table = markdown_table(rows, cols, header_row);
     as_one_undo_step(&buffer, || {
         if start.offset() != end.offset() {
             buffer.delete(&mut start, &mut end);
@@ -1535,34 +1484,13 @@ fn insert_markdown_table(body_view: &gtk::TextView, rows: u32, cols: u32, header
     });
 }
 
-fn build_markdown_table(rows: u32, cols: u32, header_row: bool) -> String {
-    let cols = cols.max(1);
-    let rows = rows.max(1);
-    let cell = "|   ";
-    let mut out = String::new();
-    for row in 0..rows {
-        out.push('|');
-        for _ in 0..cols {
-            out.push_str(cell);
-        }
-        out.push_str("|\n");
-        if header_row && row == 0 {
-            out.push('|');
-            for _ in 0..cols {
-                out.push_str(" --- |");
-            }
-            out.push('\n');
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_markdown_prefix, build_markdown_table, insert_markdown_table, install_redo_shortcut,
-        link_selection, prefix_lines, wrap_selection, wrap_with,
+        apply_markdown_prefix, insert_markdown_table, install_redo_shortcut, link_selection,
+        wrap_selection,
     };
+    use alcedo_app::compose_edits::markdown_table;
     use relm4::gtk;
     use relm4::gtk::prelude::*;
 
@@ -1621,7 +1549,7 @@ mod tests {
         crate::test_helpers::gtk_test_run(|| {
             let view = view_with_selection("replace me");
             insert_markdown_table(&view, 2, 2, true);
-            assert_eq!(text_of(&view), build_markdown_table(2, 2, true));
+            assert_eq!(text_of(&view), markdown_table(2, 2, true));
             view.buffer().undo();
             assert_eq!(text_of(&view), "replace me");
         });
@@ -1655,23 +1583,5 @@ mod tests {
             assert!(action.activate(gtk::ShortcutActionFlags::empty(), &view, None));
             assert_eq!(text_of(&view), "**hello**");
         });
-    }
-
-    #[test]
-    fn wrap_with_adds_delimiters() {
-        assert_eq!(wrap_with("text", "**", "**"), "**text**");
-    }
-
-    #[test]
-    fn prefix_lines_quote_unwrap() {
-        let input = "> line\n> other";
-        let out = prefix_lines(input, "> ", false);
-        assert_eq!(out, "line\nother");
-    }
-
-    #[test]
-    fn prefix_lines_numbered_wrap() {
-        let out = prefix_lines("one\ntwo", "", true);
-        assert_eq!(out, "1. one\n2. two");
     }
 }
