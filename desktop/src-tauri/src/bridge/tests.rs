@@ -315,6 +315,29 @@ async fn a_recipient_field_is_offered_the_contacts_the_engine_announced() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_recipient_picker_lists_the_address_book_a_page_at_a_time() {
+    use alcedo_app::contract::RecipientPickerTab;
+    let app = start(MockFixture::standard(base()));
+    let page = tokio::time::timeout(WAIT, async {
+        loop {
+            let page = app
+                .bridge
+                .recipient_picker(RecipientPickerTab::Contacts, String::new(), 1, 2)
+                .await
+                .unwrap();
+            if page.total > 0 {
+                return page;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the address book arrived");
+    assert!(page.total >= 3, "a group and two people at least");
+    assert_eq!(page.items.len(), 2, "the window holds what was asked");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn window_size_is_saved_on_flush_not_on_every_resize() {
     let app = start(MockFixture::standard(base()));
     for width in [900, 1000, 1100] {

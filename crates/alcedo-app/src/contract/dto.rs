@@ -593,6 +593,37 @@ pub struct RecipientSuggestionDto {
     pub kind: RecipientSuggestionKind,
 }
 
+/// A tab of the recipient picker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RecipientPickerTab {
+    All,
+    Contacts,
+    Sent,
+}
+
+/// One row of the recipient picker.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RecipientPickerItemDto {
+    pub title: String,
+    /// The address, or the size of a group.
+    pub subtitle: String,
+    /// What ticking the row adds: the same intents a suggestion uses.
+    pub kind: RecipientSuggestionKind,
+}
+
+/// A window onto the picker's list, so the whole address book never reaches
+/// the page.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RecipientPickerPageDto {
+    pub items: Vec<RecipientPickerItemDto>,
+    /// How many rows the list has in all.
+    pub total: u32,
+}
+
 /// The message being written. The subject and From are what the page starts
 /// them with; what is typed afterwards goes from the page to Rust only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

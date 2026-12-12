@@ -18,8 +18,8 @@ mod resources;
 mod tests;
 
 use alcedo_app::contract::{
-    Intent, ListWindow, Patch, PatchKind, RecipientSuggestionDto, SearchSuggestionDto, SettingsDto,
-    Snapshot, ViewKey,
+    Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
+    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
 };
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
 use alcedo_core::{SyncEvent, UiCommand};
@@ -95,6 +95,13 @@ enum Request {
         text: String,
         reply: oneshot::Sender<Vec<RecipientSuggestionDto>>,
     },
+    RecipientPicker {
+        tab: RecipientPickerTab,
+        query: String,
+        offset: u32,
+        limit: u32,
+        reply: oneshot::Sender<RecipientPickerPageDto>,
+    },
     Resource {
         path_and_query: String,
         reply: oneshot::Sender<Response<Vec<u8>>>,
@@ -156,6 +163,24 @@ impl BridgeHandle {
         self.ask(|reply| Request::SearchSuggestions {
             text,
             cursor,
+            reply,
+        })
+        .await
+    }
+
+    /// A window onto the recipient picker's list.
+    pub async fn recipient_picker(
+        &self,
+        tab: RecipientPickerTab,
+        query: String,
+        offset: u32,
+        limit: u32,
+    ) -> Result<RecipientPickerPageDto, BridgeError> {
+        self.ask(|reply| Request::RecipientPicker {
+            tab,
+            query,
+            offset,
+            limit,
             reply,
         })
         .await
@@ -312,6 +337,15 @@ impl<H: Host> Bridge<H> {
                 reply,
             } => {
                 let _ = reply.send(self.state.search_suggestions(&text, cursor, &now));
+            }
+            Request::RecipientPicker {
+                tab,
+                query,
+                offset,
+                limit,
+                reply,
+            } => {
+                let _ = reply.send(self.state.recipient_picker_page(tab, &query, offset, limit));
             }
             Request::RecipientSuggestions { text, reply } => {
                 let _ = reply.send(self.state.recipient_suggestions(&text));

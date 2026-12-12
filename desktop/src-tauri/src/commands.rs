@@ -3,7 +3,8 @@
 //! origin guard in `lib.rs`).
 
 use alcedo_app::contract::{
-    Intent, ListWindow, RecipientSuggestionDto, SearchSuggestionDto, Snapshot, ViewKey,
+    Intent, ListWindow, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
+    SearchSuggestionDto, Snapshot, ViewKey,
 };
 use tauri::State;
 
@@ -45,6 +46,21 @@ pub async fn search_suggestions(
 ) -> Result<Vec<SearchSuggestionDto>, String> {
     bridge
         .search_suggestions(text, cursor)
+        .await
+        .map_err(|err| err.to_string())
+}
+
+/// A window of the recipient picker's list: rows `offset..offset + limit`.
+#[tauri::command]
+pub async fn recipient_picker(
+    bridge: State<'_, BridgeHandle>,
+    tab: RecipientPickerTab,
+    query: String,
+    offset: u32,
+    limit: u32,
+) -> Result<RecipientPickerPageDto, String> {
+    bridge
+        .recipient_picker(tab, query, offset, limit)
         .await
         .map_err(|err| err.to_string())
 }

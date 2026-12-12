@@ -41,6 +41,7 @@ pub mod open_read;
 pub mod pending_delete;
 pub mod reader_body;
 pub mod recipient_autocomplete;
+pub mod recipient_picker;
 pub mod recipients;
 pub mod search_match;
 pub mod search_suggestions;

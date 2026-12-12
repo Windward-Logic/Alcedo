@@ -747,3 +747,50 @@ fn suggestions_come_from_contacts_groups_and_people_written_to() {
             .is_empty()
     );
 }
+
+#[test]
+fn the_picker_pages_through_groups_and_people_and_marks_where_a_row_came_from() {
+    use crate::contract::RecipientPickerTab;
+    let mut session = Session::inbox();
+    with_the_demo_address_book(&mut session);
+    session.state.apply_event(
+        SyncEvent::SentRecipientsChanged {
+            addresses: vec![alcedo_core::Address {
+                name: Some("Sam Rivera".into()),
+                email: "sam@client.org".into(),
+            }],
+        },
+        &base(),
+    );
+
+    let all = session
+        .state
+        .recipient_picker_page(RecipientPickerTab::All, "", 0, 100);
+    let titles: Vec<_> = all.items.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(titles, ["Family", "Alice", "Carol", "Sam Rivera"]);
+    assert_eq!(all.total, 4);
+    assert_eq!(all.items[0].subtitle, "2 members");
+    assert_eq!(all.items[3].subtitle, "sam@client.org \u{b7} Sent");
+
+    let page = session
+        .state
+        .recipient_picker_page(RecipientPickerTab::All, "", 1, 2);
+    let titles: Vec<_> = page.items.iter().map(|item| item.title.as_str()).collect();
+    assert_eq!(titles, ["Alice", "Carol"], "a window, not the whole list");
+    assert_eq!(page.total, 4, "the total is the whole list");
+
+    let sent = session
+        .state
+        .recipient_picker_page(RecipientPickerTab::Sent, "sam", 0, 100);
+    assert_eq!(sent.items.len(), 1);
+    assert_eq!(
+        sent.items[0].subtitle, "sam@client.org",
+        "no mark on its own tab"
+    );
+    assert_eq!(
+        sent.items[0].kind,
+        RecipientSuggestionKind::Person {
+            text: "Sam Rivera <sam@client.org>".into()
+        }
+    );
+}

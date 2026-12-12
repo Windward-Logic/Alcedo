@@ -1,6 +1,8 @@
 import type { Intent } from '../bindings/Intent';
 import type { ListWindow } from '../bindings/ListWindow';
 import type { Patch } from '../bindings/Patch';
+import type { RecipientPickerPageDto } from '../bindings/RecipientPickerPageDto';
+import type { RecipientPickerTab } from '../bindings/RecipientPickerTab';
 import type { RecipientSuggestionDto } from '../bindings/RecipientSuggestionDto';
 import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
@@ -22,6 +24,8 @@ export interface Ipc {
   searchSuggestions(text: string, cursor: number): Promise<SearchSuggestionDto[]>;
   /** What a recipient field offers for the `text` typed in it. */
   recipientSuggestions(text: string): Promise<RecipientSuggestionDto[]>;
+  /** Rows `offset..offset + limit` of the recipient picker's list. */
+  recipientPicker(tab: RecipientPickerTab, query: string, offset: number, limit: number): Promise<RecipientPickerPageDto>;
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
   windowFrame(): Promise<WindowFrame>;

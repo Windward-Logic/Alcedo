@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use alcedo_core::{AccountId, AccountIdentity, ComposeFormat, GroupId};
-use alcedo_i18n::ntr;
+use alcedo_i18n::{ntr, trf};
 
 use super::asking::{self, Ask};
 use super::{AppState, IntentError, Outcome};
@@ -15,16 +15,20 @@ use crate::compose_rules::{
 };
 use crate::contract::{
     BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, LabelPartDto, PatchKind,
-    RecipientDto, RecipientField, RecipientFieldDto, RecipientSuggestionDto,
-    RecipientSuggestionKind, ViewKey,
+    RecipientDto, RecipientField, RecipientFieldDto, RecipientPickerItemDto,
+    RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto, RecipientSuggestionKind,
+    ViewKey,
 };
 use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
+use crate::recipient_picker::{PickerItem, PickerKind, picker_items};
 use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
 use crate::search_suggestions::split_matches;
 
 /// Longest text taken from a recipient field to look suggestions up for, in
 /// characters.
 const MAX_SUGGEST_CHARS: usize = 200;
+/// The most rows one picker request returns.
+const MAX_PICKER_PAGE: u32 = 100;
 
 #[derive(Debug, Default)]
 pub(super) struct Composing {
@@ -500,16 +504,75 @@ impl AppState {
                         label: parts,
                         subtitle: None,
                         kind: RecipientSuggestionKind::Person {
-                            text: alcedo_core::Address {
-                                name: Some(title).filter(|name| !name.eq_ignore_ascii_case(&email)),
-                                email,
-                            }
-                            .formatted(),
+                            text: person_text(title, email),
                         },
                     },
                 }
             })
             .collect()
+    }
+
+    /// A window of the recipient picker's list for `tab` and `query`: rows
+    /// `offset..offset + limit`. O(contacts + groups + sent) per call.
+    pub fn recipient_picker_page(
+        &self,
+        tab: RecipientPickerTab,
+        query: &str,
+        offset: u32,
+        limit: u32,
+    ) -> RecipientPickerPageDto {
+        let query = query.trim();
+        if query.chars().count() > MAX_SUGGEST_CHARS {
+            return RecipientPickerPageDto {
+                items: Vec::new(),
+                total: 0,
+            };
+        }
+        let kind = match tab {
+            RecipientPickerTab::All => PickerKind::All,
+            RecipientPickerTab::Contacts => PickerKind::Contacts,
+            RecipientPickerTab::Sent => PickerKind::Sent,
+        };
+        let listed = picker_items(
+            &self.contacts,
+            &self.groups,
+            &self.sent_recipients,
+            query,
+            kind,
+        );
+        let items = listed
+            .iter()
+            .skip(offset as usize)
+            .take(limit.min(MAX_PICKER_PAGE) as usize)
+            .map(|item| match item {
+                PickerItem::Group { id, name, members } => RecipientPickerItemDto {
+                    title: name.clone(),
+                    subtitle: ntr!("{n} member", "{n} members", *members),
+                    kind: RecipientSuggestionKind::Group { group: *id },
+                },
+                PickerItem::Person {
+                    email,
+                    title,
+                    subtitle,
+                    from_sent,
+                } => RecipientPickerItemDto {
+                    title: title.clone(),
+                    subtitle: if *from_sent && tab == RecipientPickerTab::All {
+                        // TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
+                        trf!("{details} · Sent", details = subtitle)
+                    } else {
+                        subtitle.clone()
+                    },
+                    kind: RecipientSuggestionKind::Person {
+                        text: person_text(title.clone(), email.clone()),
+                    },
+                },
+            })
+            .collect();
+        RecipientPickerPageDto {
+            items,
+            total: u32::try_from(listed.len()).unwrap_or(u32::MAX),
+        }
     }
 
     pub(super) fn composer_dto(&self) -> Option<ComposerDto> {
@@ -552,4 +615,14 @@ impl AppState {
             format: composer.format.into(),
         })
     }
+}
+
+/// The text a chip is made from: `Name <address>`, or the bare address when
+/// the name only repeats it.
+fn person_text(title: String, email: String) -> String {
+    alcedo_core::Address {
+        name: Some(title).filter(|name| !name.eq_ignore_ascii_case(&email)),
+        email,
+    }
+    .formatted()
 }

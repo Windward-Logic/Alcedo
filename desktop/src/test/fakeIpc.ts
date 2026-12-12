@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 
 import type { Patch } from '../bindings/Patch';
+import type { RecipientPickerPageDto } from '../bindings/RecipientPickerPageDto';
+import type { RecipientPickerTab } from '../bindings/RecipientPickerTab';
 import type { RecipientSuggestionDto } from '../bindings/RecipientSuggestionDto';
 import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
@@ -28,6 +30,10 @@ export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot, rows = sta
     recipientSuggestions: vi.fn(async (text: string): Promise<RecipientSuggestionDto[]> => {
       void text;
       return [];
+    }),
+    recipientPicker: vi.fn(async (tab: RecipientPickerTab, query: string, offset: number, limit: number): Promise<RecipientPickerPageDto> => {
+      void [tab, query, offset, limit];
+      return { items: [], total: 0 };
     }),
     onPatch: vi.fn(async (onPatch: (patch: Patch) => void) => {
       listener = onPatch;

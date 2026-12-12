@@ -2046,3 +2046,55 @@ button.activity-row-head:hover {
   font-family: inherit;
   line-height: 1.5;
 }
+
+.recipient-picker-button {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim-fg);
+}
+
+.recipient-picker-button:hover {
+  background: var(--hover-bg, rgba(127, 127, 127, 0.15));
+}
+
+.picker-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px 6px;
+}
+
+.picker-tabs button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.picker-tabs button[aria-selected='true'] {
+  background: var(--selected-row);
+  font-weight: 600;
+}
+
+.picker-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 0;
+}
+
+.picker-row-subtitle {
+  color: var(--dim-fg);
+  font-size: 0.85em;
+}
+
+.picker-more {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}

@@ -3,12 +3,15 @@
 // and tells Rust what the user did. What is typed in the box is Rust's too
 // until it becomes a chip, so a discard or a reload loses nothing.
 import { type ClipboardEvent, type KeyboardEvent, type RefObject, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { RecipientDto } from '../bindings/RecipientDto';
+import type { RecipientPickerItemDto } from '../bindings/RecipientPickerItemDto';
 import type { RecipientSuggestionDto } from '../bindings/RecipientSuggestionDto';
 import { t } from '../i18n/t';
 import { useRecipientSuggestions } from '../state/useRecipientSuggestions';
 import { Icon } from './Icon';
+import { RecipientPickerDialog } from './RecipientPickerDialog';
 
 /** What the user can do to the chips; each is an intent for this field. */
 export interface RecipientActions {
@@ -42,6 +45,7 @@ const hasOpenQuote = (text: string) => (text.match(/"/g) ?? []).length % 2 === 1
 
 export function RecipientField({ label, id, chips, text, inputRef, onType, onClear, actions }: Props) {
   const [isFocused, setFocused] = useState(false);
+  const [isPicking, setPicking] = useState(false);
   const listId = `recipient-suggestions-${id}`;
 
   const commit = () => {
@@ -90,6 +94,17 @@ export function RecipientField({ label, id, chips, text, inputRef, onType, onCle
     addText(text.slice(0, start) + pasted + text.slice(end));
   };
 
+  const answerPicker = (picked: RecipientPickerItemDto[] | null) => {
+    setPicking(false);
+    for (const item of picked ?? []) {
+      if (item.kind.type === 'group') actions.addGroup(item.kind.group);
+      else actions.add(item.kind.text);
+    }
+    // The dialog gave the keyboard back to the person button; the box is
+    // where the next address is typed.
+    inputRef.current?.focus();
+  };
+
   const focusBox = () => inputRef.current?.focus();
   const isOpen = suggestions.items.length > 0;
 
@@ -134,8 +149,13 @@ export function RecipientField({ label, id, chips, text, inputRef, onType, onCle
             commit();
           }}
         />
+        <button type="button" className="recipient-picker-button" aria-label={t('Choose recipients')} title={t('Choose recipients')} onClick={() => setPicking(true)}>
+          <Icon name="person" />
+        </button>
         {isOpen && <Suggestions id={listId} label={label} items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />}
       </div>
+      {/* Outside the field: the field's own input and label styles must not reach the dialog. */}
+      {isPicking && createPortal(<RecipientPickerDialog field={label} onAnswer={answerPicker} />, document.body)}
     </div>
   );
 }

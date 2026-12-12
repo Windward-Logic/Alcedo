@@ -238,6 +238,42 @@ describe('Composer', () => {
       expect(sent).toEqual([{ type: 'RecipientRemove', id: 1, field: 'to', text: 'a@x.org' }]);
     });
 
+    describe('the picker', () => {
+      it('adds what is ticked as the same intents a suggestion uses', async () => {
+        const fake = fakeIpc();
+        fake.ipc.recipientPicker.mockResolvedValue({
+          items: [
+            { title: 'Sam Rivera', subtitle: 'sam@x.org', kind: { type: 'person', text: 'Sam Rivera <sam@x.org>' } },
+            { title: 'Family', subtitle: '2 members', kind: { type: 'group', group: 3 } },
+          ],
+          total: 2,
+        });
+        const { sent } = renderComposer(draft, fake);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Choose recipients' })[0]!);
+        await settle();
+        const picker = screen.getByRole('dialog', { name: 'Add to To' });
+        fireEvent.click(within(picker).getByRole('option', { name: /Sam Rivera/ }));
+        fireEvent.click(within(picker).getByRole('option', { name: /Family/ }));
+        fireEvent.click(within(picker).getByRole('button', { name: 'Add (2)' }));
+        await settle();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(sent.filter((intent) => intent.type !== 'ComposerEdit')).toEqual([
+          { type: 'RecipientAdd', id: 1, field: 'to', text: 'Sam Rivera <sam@x.org>' },
+          { type: 'RecipientAddGroup', id: 1, field: 'to', group: 3 },
+        ]);
+      });
+
+      it('leaves the draft alone when cancelled, and Escape does not discard it', async () => {
+        const { sent } = renderComposer();
+        fireEvent.click(screen.getAllByRole('button', { name: 'Choose recipients' })[0]!);
+        await settle();
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        await settle();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(sent.filter((intent) => intent.type !== 'ComposerEdit')).toEqual([]);
+      });
+    });
+
     describe('suggestions', () => {
       const person = (text: string, shown: string): RecipientSuggestionDto => ({
         label: [{ text: shown, matched: false }],

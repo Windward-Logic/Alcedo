@@ -55,6 +55,8 @@ export function fixtureIpc(): Ipc {
         }
         case 'recipient_suggestions':
           return [];
+        case 'recipient_picker':
+          return { items: [], total: 0 };
         case 'search_suggestions':
           return standardScreen.search_suggestions;
         case 'intent': {

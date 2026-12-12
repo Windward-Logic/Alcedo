@@ -1,4 +1,4 @@
-// To, Cc and Bcc on mock data: a mail link in a mail opens a composer with its
+// To, Cc and Bcc on mock data (and the picker): a mail link in a mail opens a composer with its
 // address, a suggestion is picked from the list, a pasted list becomes one chip
 // each, a chip is removed or taken back for editing, and a bad address is
 // marked without stopping anything. Run with ALCEDO_MOCK=1 ... run-e2e.sh recipients.mjs.
@@ -42,7 +42,8 @@ try {
   if ((await run(`return document.querySelector('.dialog') !== null`)) === true) failures.push('an honest mail link asked');
   await waitUntil('the keyboard in To', () => run(`return document.activeElement?.getAttribute('aria-label') === 'To'`));
 
-  // "sa" is not in the demo address book; "ca" gives Carol. Arrow down, Enter.
+  // "sa" is not in the desktop's demo address book (see mock_extra_contacts);
+  // "ca" gives Carol. Arrow down, Enter.
   await app.type(await toBox(), 'ca');
   await waitUntil('the suggestions', () => run(`return document.querySelectorAll('.recipient-suggestions li').length > 0`));
   const offered = await run(`return [...document.querySelectorAll('.recipient-suggestions li')].map((li) => li.textContent)`);
@@ -68,10 +69,22 @@ try {
   await app.type(await toBox(), 'nobody,');
   await chipsAre('with a bad address', ['support@newsletter.invalid', 'Carol', 'a@x.org', 'c@z.org', 'nobody!']);
 
+  // The picker: tick Alice on the Contacts tab and add her; she lands last.
+  await app.click(await element('.composer .recipient-field[data-field="to"] button[aria-label="Choose recipients"]'));
+  await waitUntil('the picker', () => run(`return document.querySelectorAll('.dialog.picker [role="option"]').length > 0`));
+  await app.click(await app.find('xpath', "//*[@role='tab'][normalize-space()='Contacts']"));
+  await waitUntil('the contacts tab', () =>
+    run(`return [...document.querySelectorAll('.dialog.picker [role="option"]')].some((row) => row.textContent.startsWith('Alice'))`),
+  );
+  await app.click(await app.find('xpath', "//*[@role='option'][starts-with(normalize-space(), 'Alice')]"));
+  await app.click(await app.find('xpath', "//button[normalize-space()='Add (1)']"));
+  await waitUntil('the picker to close', () => run(`return document.querySelector('.dialog.picker') === null`));
+  await chipsAre('after the picker', ['support@newsletter.invalid', 'Carol', 'a@x.org', 'c@z.org', 'nobody!', 'Alice']);
+
   // A chip is taken back into the box to be changed.
   await app.run(`document.querySelector('.composer button[aria-label="a@x.org, recipient"]')
     .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`);
-  await chipsAre('with a chip taken back', ['support@newsletter.invalid', 'Carol', 'c@z.org', 'nobody!']);
+  await chipsAre('with a chip taken back', ['support@newsletter.invalid', 'Carol', 'c@z.org', 'nobody!', 'Alice']);
   await waitUntil('its text in the box', async () => (await boxValue()) === 'a@x.org');
 
   // Reload: the chips and the box are Rust's.
@@ -80,7 +93,7 @@ try {
   await app.run('location.reload()');
   await pause(500);
   await waitUntil('the composer after a reload', () => run(`return Boolean(document.querySelector('.composer:not([hidden])'))`));
-  await chipsAre('after a reload', ['support@newsletter.invalid', 'Carol', 'c@z.org', 'nobody!']);
+  await chipsAre('after a reload', ['support@newsletter.invalid', 'Carol', 'c@z.org', 'nobody!', 'Alice']);
   await waitUntil('the box after a reload', async () => (await boxValue()) === 'a@x.org.uk');
 } catch (error) {
   failures.push(String(error?.stack ?? error));
