@@ -86,7 +86,7 @@ impl MailModel {
         let Some(draft) = self.pending_send_draft.clone() else {
             return;
         };
-        self.cmd.emit(UiCommand::Send(draft));
+        self.dispatch_send(draft);
     }
 
     pub(super) fn undo_delayed_send(&mut self, sender: &ComponentSender<MailModel>) {

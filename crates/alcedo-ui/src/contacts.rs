@@ -1205,7 +1205,9 @@ fn push_group_editor(
 }
 
 pub fn mock_contact_book() -> ContactBook {
-    let (contacts, groups) = alcedo_app::mock::mock_contacts(chrono::Utc::now());
+    let now = chrono::Utc::now();
+    let (mut contacts, groups) = alcedo_app::mock::mock_contacts(now);
+    contacts.extend(alcedo_app::mock::mock_extra_contacts(now));
     ContactBook { contacts, groups }
 }
 

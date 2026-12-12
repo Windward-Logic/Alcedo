@@ -179,36 +179,15 @@ impl MailModel {
             self.toasts.add_toast(crate::toast::plain(message));
             return;
         }
-        if self.mock {
+        // Demo mode sends at once, unless the user asked for a delay: then it
+        // takes the real path (queue, Undo toast) and `dispatch_send` ends it.
+        if self.mock && crate::settings::send_delay_seconds() == 0 {
             if crate::settings::collect_outgoing_contacts() {
                 let composer = self.composer.clone();
                 let book = self.contact_book.clone();
                 let accounts = self.accounts.clone();
                 flush_compose_draft_then(&composer, move |draft| {
-                    let account_email = accounts
-                        .iter()
-                        .find(|account| account.id == draft.account_id)
-                        .map(|account| account.email.clone())
-                        .unwrap_or_default();
-                    let mut addresses = Vec::new();
-                    for field in [&draft.to, &draft.cc, &draft.bcc] {
-                        for token in field {
-                            if let Some(addr) = parse_address_token(token) {
-                                addresses.push(addr);
-                            }
-                        }
-                    }
-                    let mut book = book.borrow_mut();
-                    let ContactBook {
-                        contacts, groups, ..
-                    } = &mut *book;
-                    collect_outgoing_into(
-                        contacts,
-                        groups,
-                        &account_email,
-                        &addresses,
-                        chrono::Utc::now(),
-                    );
+                    collect_demo_outgoing(&book, &accounts, &draft);
                 });
             }
             tracing::info!("Send compose (mock — not delivered)");
@@ -244,7 +223,7 @@ impl MailModel {
             self.toasts.add_toast(crate::toast::plain(message));
             return;
         }
-        if self.mock {
+        if self.mock && crate::settings::send_delay_seconds() == 0 {
             tracing::info!("Send compose (mock — not delivered)");
             let window = self.composer_windows.get(&id).expect("checked above");
             let draft = compose_draft_from_widgets(&window.widgets);
@@ -373,6 +352,27 @@ impl MailModel {
         }
     }
 
+    /// Hand a queued draft to the engine. Demo mode has none: it adds the
+    /// recipients to the demo address book and answers itself with the `Sent`
+    /// the engine would send, so the delay, Undo and the sent toast can be seen.
+    pub(super) fn dispatch_send(&mut self, draft: ComposeDraft) {
+        if !self.mock {
+            self.cmd.emit(UiCommand::Send(draft));
+            return;
+        }
+        if crate::settings::collect_outgoing_contacts() {
+            collect_demo_outgoing(&self.contact_book, &self.accounts, &draft);
+        }
+        self.mail_sender
+            .send(MailMsg::Sync(SyncEvent::SendProgress {
+                id: MessageId(0),
+                state: SendState::Sent {
+                    message_id_hdr: String::new(),
+                },
+            }))
+            .ok();
+    }
+
     pub(super) fn queue_outgoing_send(
         &mut self,
         draft: ComposeDraft,
@@ -397,7 +397,7 @@ impl MailModel {
             self.hold_send_for_undo(delay_secs);
             return true;
         }
-        self.cmd.emit(UiCommand::Send(draft));
+        self.dispatch_send(draft);
         true
     }
 
@@ -482,6 +482,39 @@ pub(super) fn reader_after_inline_send(reopen: bool, has_selection: bool) -> Rea
     } else {
         ReaderAfterInlineSend::Clear
     }
+}
+
+/// Add the people a demo message went to to the demo address book, as the
+/// engine does for a real send.
+fn collect_demo_outgoing(
+    book: &Rc<RefCell<ContactBook>>,
+    accounts: &[Account],
+    draft: &ComposeDraft,
+) {
+    let account_email = accounts
+        .iter()
+        .find(|account| account.id == draft.account_id)
+        .map(|account| account.email.clone())
+        .unwrap_or_default();
+    let mut addresses = Vec::new();
+    for field in [&draft.to, &draft.cc, &draft.bcc] {
+        for token in field {
+            if let Some(addr) = parse_address_token(token) {
+                addresses.push(addr);
+            }
+        }
+    }
+    let mut book = book.borrow_mut();
+    let ContactBook {
+        contacts, groups, ..
+    } = &mut *book;
+    collect_outgoing_into(
+        contacts,
+        groups,
+        &account_email,
+        &addresses,
+        chrono::Utc::now(),
+    );
 }
 
 pub(super) fn sent_toast_title(from_email: Option<&str>) -> String {
