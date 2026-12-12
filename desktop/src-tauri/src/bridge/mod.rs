@@ -11,6 +11,12 @@
 //! The task talks to the outside world only through [`Host`] (emit a patch,
 //! open a link, save settings) and the engine command channel, so tests drive
 //! it with a fake host and the mock engine.
+//!
+//! **Browser sign-in.** The task runs at most one sign-in of the
+//! [`SignInSetup`] it was given, on a task of its own, and owns it: dropping
+//! it stops the flow (a real flow's local listener closes). The flow asks for
+//! the provider's page through this task, which opens only that provider's
+//! own `https` sign-in page, and only on a run that may open a browser.
 
 mod resources;
 
@@ -27,14 +33,17 @@ use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
     RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
 };
+use alcedo_app::state::SignInFailure;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
-use alcedo_core::{SyncEvent, UiCommand};
+use alcedo_core::{OAuthProvider, OAuthTokens, SyncEvent, UiCommand};
+use alcedo_oauth::OpenAuthUrl;
 use chrono::{DateTime, Local};
 use tauri::http::Response;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::engine::EngineLink;
 use crate::protocol;
+use crate::sign_in::SignInSetup;
 pub use resources::ResourceCache;
 
 /// Event name the webview listens on for patches.
@@ -54,6 +63,9 @@ pub trait Host: Send + 'static {
     /// Open an `http`/`https` link in the system browser. The URL is already
     /// checked by `AppState`.
     fn open_external(&self, url: &str);
+    /// Open a provider's sign-in page in the system browser. The URL is
+    /// already checked: that provider's own `https` page.
+    fn open_sign_in_page(&self, url: &str);
     /// Write the settings file. Called rarely (a toggle, the window closing).
     fn save_settings(&self, settings: &SettingsDto);
     /// Close the app, as the Quit command asks.
@@ -115,6 +127,8 @@ pub struct BridgeConfig {
     /// Origins allowed to embed a mail document (`frame-ancestors`).
     pub frame_ancestors: String,
     pub clock: Clock,
+    /// Who runs a browser sign-in (the fake in a demo).
+    pub sign_in: SignInSetup,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -200,6 +214,16 @@ enum Request {
     /// The delay before send `send` goes ended.
     SendDelayDue {
         send: u32,
+    },
+    /// The flow of the sign-in `sign_in` asks to show the provider's page.
+    OpenSignInPage {
+        sign_in: u32,
+        url: String,
+    },
+    /// The sign-in `sign_in` ended.
+    SignInFinished {
+        sign_in: u32,
+        result: Result<OAuthTokens, SignInFailure>,
     },
     /// A picture from the clipboard, as raw bytes.
     PastedImage {
@@ -362,6 +386,8 @@ pub fn spawn<H: Host>(
         pending_window_size: None,
         autosave: HashMap::new(),
         autosave_pauses: config.autosave_pauses,
+        sign_in: config.sign_in,
+        signing_in: None,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -386,6 +412,10 @@ struct Bridge<H> {
     /// pair goes once its last pause has run.
     autosave: HashMap<u32, [AbortOnDrop; 2]>,
     autosave_pauses: AutosavePauses,
+    sign_in: SignInSetup,
+    /// The browser sign-in running now. Owned by this task alone; dropping
+    /// it stops the flow.
+    signing_in: Option<RunningSignIn>,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -538,6 +568,23 @@ impl<H: Host> Bridge<H> {
                 });
                 let _ = reply.send(result);
             }
+            Request::OpenSignInPage { sign_in, url } => self.open_sign_in_page(sign_in, &url),
+            Request::SignInFinished { sign_in, result } => {
+                if self
+                    .signing_in
+                    .as_ref()
+                    .is_some_and(|running| running.id == sign_in)
+                {
+                    self.signing_in = None;
+                }
+                // The failure's text can name the address: never at info.
+                tracing::info!(sign_in, signed_in = result.is_ok(), "browser sign-in ended");
+                if let Err(SignInFailure::Refused(reason)) = &result {
+                    tracing::debug!(sign_in, %reason, "browser sign-in refused");
+                }
+                let outcome = self.state.sign_in_finished(sign_in, result);
+                self.carry_out(outcome);
+            }
             Request::Flush { reply } => {
                 if let Some((width, height)) = self.pending_window_size.take() {
                     tracing::debug!(width, height, "remembering the window size");
@@ -688,6 +735,21 @@ impl<H: Host> Bridge<H> {
                 tracing::info!(composer, "closing a composer window");
                 self.host.close_composer_window(composer);
             }
+            Effect::StartSignIn {
+                sign_in,
+                provider,
+                email,
+            } => self.start_sign_in(sign_in, provider, &email),
+            Effect::CancelSignIn { sign_in } => {
+                if self
+                    .signing_in
+                    .as_ref()
+                    .is_some_and(|running| running.id == sign_in)
+                {
+                    tracing::info!(sign_in, "browser sign-in stopped");
+                    self.signing_in = None;
+                }
+            }
             Effect::Quit => {
                 tracing::info!("quit asked for");
                 self.host.quit();
@@ -733,6 +795,74 @@ impl<H: Host> Bridge<H> {
         });
     }
 
+    /// Run the sign-in `sign_in` on a task of its own. The flow runs on a
+    /// second task inside it, so a panic in the flow still ends the sign-in
+    /// (as "interrupted"), and stopping the outer task stops the flow.
+    fn start_sign_in(&mut self, sign_in: u32, provider: OAuthProvider, email: &str) {
+        tracing::info!(sign_in, ?provider, "browser sign-in started");
+        let replies = self.replies.clone();
+        let open_page: OpenAuthUrl = Box::new({
+            let replies = replies.clone();
+            move |url| {
+                if let Some(replies) = replies.upgrade() {
+                    let _ = replies.send(Request::OpenSignInPage { sign_in, url });
+                }
+            }
+        });
+        let mut flow = AbortOnDrop(tokio::spawn(
+            self.sign_in.backend.sign_in(provider, email, open_page),
+        ));
+        let task = tokio::spawn(async move {
+            let result = match (&mut flow.0).await {
+                Ok(result) => result,
+                Err(_) => Err(SignInFailure::Interrupted),
+            };
+            if let Some(replies) = replies.upgrade() {
+                let _ = replies.send(Request::SignInFinished { sign_in, result });
+            }
+        });
+        // One at a time: the state refuses a second, so this replaces nothing.
+        self.signing_in = Some(RunningSignIn {
+            id: sign_in,
+            provider,
+            _task: AbortOnDrop(task),
+        });
+    }
+
+    /// Show the running sign-in's page, if it is that provider's own.
+    fn open_sign_in_page(&self, sign_in: u32, url: &str) {
+        let Some(running) = self
+            .signing_in
+            .as_ref()
+            .filter(|running| running.id == sign_in)
+        else {
+            tracing::debug!(sign_in, "page of a sign-in that is over not opened");
+            return;
+        };
+        let provider = running.provider;
+        if !self.sign_in.opens_browser {
+            tracing::info!(
+                sign_in,
+                "this run opens no browser; sign-in page not opened"
+            );
+            return;
+        }
+        let Some(page) = alcedo_oauth::sign_in_page(provider, url) else {
+            tracing::warn!(
+                sign_in,
+                ?provider,
+                "sign-in page refused: not the provider's own"
+            );
+            return;
+        };
+        tracing::info!(
+            sign_in,
+            ?provider,
+            "opening the sign-in page in the browser"
+        );
+        self.host.open_sign_in_page(&page);
+    }
+
     fn emit(&mut self, kind: PatchKind) {
         self.seq += 1;
         self.host.emit_patch(&Patch {
@@ -742,13 +872,21 @@ impl<H: Host> Bridge<H> {
     }
 }
 
-/// A pause that stops when it is dropped.
-struct AbortOnDrop(tokio::task::JoinHandle<()>);
+/// A task that stops when it is dropped.
+struct AbortOnDrop<T = ()>(tokio::task::JoinHandle<T>);
 
-impl Drop for AbortOnDrop {
+impl<T> Drop for AbortOnDrop<T> {
     fn drop(&mut self) {
         self.0.abort();
     }
+}
+
+/// The browser sign-in the bridge runs.
+struct RunningSignIn {
+    id: u32,
+    provider: OAuthProvider,
+    /// Dropping it stops the sign-in.
+    _task: AbortOnDrop,
 }
 
 fn scheme_of(url: &str) -> &str {

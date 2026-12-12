@@ -21,6 +21,7 @@ pub mod protocol;
 pub mod secret_stores;
 pub mod secret_vault;
 mod settings_store;
+mod sign_in;
 mod spell_check;
 mod webkit_ipc;
 pub mod webview_policy;
@@ -79,6 +80,16 @@ pub fn run() {
     // Before the engine reads any secret: a demo keeps them in memory, a
     // real run uses the system's store.
     secret_stores::install_secret_store(&choice);
+    // A demo signs in with the fake (no browser, no listener, no network);
+    // a real run reads the OAuth settings the GNOME app reads.
+    let sign_in = sign_in::sign_in_setup(
+        &choice,
+        local_files::oauth_config_file(
+            choice.is_mock(),
+            settings_store::config_dir().as_deref(),
+            alcedo_oauth::oauth_config_path().as_deref(),
+        ),
+    );
     // Before any window: a store that cannot be opened ends the run here.
     let engine = match engine::start(&choice, &runtime_handle) {
         Ok(engine) => engine,
@@ -103,7 +114,14 @@ pub fn run() {
         })
         .invoke_handler(origin_guarded_commands(trusted.clone()))
         .setup(move |app| {
-            start_app(app, engine, choice.is_mock(), &runtime_handle, trusted)?;
+            start_app(
+                app,
+                engine,
+                choice.is_mock(),
+                sign_in,
+                &runtime_handle,
+                trusted,
+            )?;
             Ok(())
         })
         .build(context)
@@ -226,6 +244,7 @@ fn start_app(
     app: &mut App,
     engine: EngineLink,
     mock: bool,
+    sign_in: sign_in::SignInSetup,
     runtime: &tokio::runtime::Handle,
     trusted: TrustedOrigins,
 ) -> tauri::Result<()> {
@@ -278,6 +297,7 @@ fn start_app(
             autosave_pauses: bridge::AutosavePauses::default(),
             frame_ancestors: trusted.frame_ancestors(),
             clock: Local::now,
+            sign_in,
         },
     );
     app.manage(bridge.clone());

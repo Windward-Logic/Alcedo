@@ -15,6 +15,7 @@ import type { PaletteDto } from '../bindings/PaletteDto';
 import type { Patch } from '../bindings/Patch';
 import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
+import type { SignInDto } from '../bindings/SignInDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
 import type { ToastDto } from '../bindings/ToastDto';
@@ -52,6 +53,8 @@ export interface Screen {
   activity: ActivityDto | null;
   /** The New Folder or Edit Folder dialog, while it is open. */
   folderEditor: FolderEditorDto | null;
+  /** The browser sign-in, while one runs or until how it ended is put away. */
+  signIn: SignInDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -87,6 +90,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     palette: snapshot.palette,
     activity: snapshot.activity,
     folderEditor: snapshot.folder_editor,
+    signIn: snapshot.sign_in,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -156,6 +160,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'FolderEditor':
       next.folderEditor = kind.editor;
+      break;
+    case 'SignInProgress':
+      next.signIn = kind.sign_in;
       break;
   }
   return { kind: 'applied', screen: next };

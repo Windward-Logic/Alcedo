@@ -19,6 +19,9 @@ use super::{
     AutosavePauses, BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn,
 };
 use crate::engine::EngineLink;
+use crate::sign_in::SignInSetup;
+
+mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
@@ -27,6 +30,8 @@ const WAIT: Duration = Duration::from_secs(10);
 #[derive(Default)]
 struct Recorded {
     opened: Vec<String>,
+    /// Sign-in pages opened in the browser.
+    sign_in_pages: Vec<String>,
     saved: Vec<SettingsDto>,
     quits: u32,
     copied: Vec<String>,
@@ -58,6 +63,13 @@ impl Host for FakeHost {
     }
     fn open_external(&self, url: &str) {
         self.recorded.lock().unwrap().opened.push(url.to_string());
+    }
+    fn open_sign_in_page(&self, url: &str) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .sign_in_pages
+            .push(url.to_string());
     }
     fn save_settings(&self, settings: &SettingsDto) {
         self.recorded.lock().unwrap().saved.push(settings.clone());
@@ -144,10 +156,31 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
     start_in(fixture, settings, Vec::new())
 }
 
+/// The demo's sign-in: the fake, and no browser.
+fn demo_sign_in() -> SignInSetup {
+    SignInSetup {
+        backend: Arc::new(crate::sign_in::FakeSignIn),
+        opens_browser: false,
+    }
+}
+
 fn start_in(
     fixture: MockFixture,
     settings: SettingsDto,
     left_behind: Vec<RecoveredDraft>,
+) -> Running {
+    start_full(fixture, settings, left_behind, demo_sign_in())
+}
+
+fn start_with_sign_in(fixture: MockFixture, sign_in: SignInSetup) -> Running {
+    start_full(fixture, SettingsDto::default(), Vec::new(), sign_in)
+}
+
+fn start_full(
+    fixture: MockFixture,
+    settings: SettingsDto,
+    left_behind: Vec<RecoveredDraft>,
+    sign_in: SignInSetup,
 ) -> Running {
     let runtime = tokio::runtime::Handle::current();
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
@@ -186,6 +219,7 @@ fn start_in(
             },
             frame_ancestors: "tauri://localhost".into(),
             clock: fixed_now,
+            sign_in,
         },
     );
     Running {

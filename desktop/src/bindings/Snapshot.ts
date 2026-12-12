@@ -13,6 +13,7 @@ import type { MenuDto } from "./MenuDto";
 import type { PaletteDto } from "./PaletteDto";
 import type { ReaderDto } from "./ReaderDto";
 import type { SettingsDto } from "./SettingsDto";
+import type { SignInDto } from "./SignInDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
@@ -37,4 +38,8 @@ windows: Array<ComposerDto>, picker: FolderPickerDto | null, menu: MenuDto | nul
 /**
  * The action table; the front end has no keys of its own.
  */
-actions: Array<ActionDto>, };
+actions: Array<ActionDto>, 
+/**
+ * The browser sign-in on screen, if any.
+ */
+sign_in: SignInDto | null, };

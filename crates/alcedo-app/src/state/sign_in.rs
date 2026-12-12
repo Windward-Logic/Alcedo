@@ -1,0 +1,267 @@
+//! Browser sign-in as the screen sees it: a new account from the add-account
+//! dialog, or an account the engine knows signed in again. The state's owner
+//! runs the provider's flow ([`Effect::StartSignIn`]), stops it
+//! ([`Effect::CancelSignIn`]) and hands back how it ended through
+//! [`AppState::sign_in_finished`]. The tokens go from that call into the
+//! engine command and nowhere else: no patch, snapshot or effect holds them.
+//!
+//! **One at a time.** GNOME ignores a second sign-in while one runs and lets
+//! the first go on (the add-account dialog's `submitting`, the account page's
+//! `oauth_in_flight`, the offline banner's `oauth_reauth_in_flight`). Here the
+//! second is refused with [`IntentError::SignInRunning`]; the first runs on.
+//!
+//! **Numbers.** Each sign-in gets the next number. A cancelled one may still
+//! report its end (the stop and the end can cross); an end whose number is
+//! not the running sign-in's changes nothing.
+
+use alcedo_core::{AccountDraft, AccountId, AuthMethod, OAuthProvider, OAuthTokens, UiCommand};
+use alcedo_i18n::tr;
+
+use super::{AppState, Effect, IntentError, Outcome};
+use crate::account_drafts::{account_identity, oauth_account_draft, sign_in_again_update};
+use crate::account_validation::validation_text;
+use crate::contract::{PatchKind, SignInDto, SignInProvider, SignInStateDto};
+
+/// Why a browser sign-in gave no tokens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SignInFailure {
+    /// The flow ended with this text to show (the provider refused, no
+    /// client is set up, the five minutes ran out).
+    Refused(String),
+    /// The flow stopped without an answer.
+    Interrupted,
+}
+
+/// The browser sign-in of the screen. Owned by [`AppState`].
+#[derive(Default)]
+pub(super) struct SignIns {
+    /// Number of the last sign-in started.
+    last: u32,
+    running: Option<Running>,
+    /// What the screen shows: the running sign-in, or how the last one
+    /// ended, until another starts or it is put away.
+    shown: Option<SignInDto>,
+}
+
+struct Running {
+    id: u32,
+    purpose: Purpose,
+}
+
+enum Purpose {
+    /// The add-account dialog's: this draft gets the tokens.
+    NewAccount(Box<AccountDraft>),
+    /// An account signed in again: an update with the new tokens.
+    Again(AccountId),
+}
+
+impl AppState {
+    /// The browser sign-in `sign_in` ended with `result`: a new account is
+    /// added, an account gets its new tokens, or the screen says why not.
+    pub fn sign_in_finished(
+        &mut self,
+        sign_in: u32,
+        result: Result<OAuthTokens, SignInFailure>,
+    ) -> Outcome {
+        let mut out = Outcome::default();
+        let Some(running) = self
+            .sign_ins
+            .running
+            .take_if(|running| running.id == sign_in)
+        else {
+            return out;
+        };
+        let (account, ended) = match running.purpose {
+            Purpose::NewAccount(draft) => (None, add_account(*draft, result, &mut out)),
+            Purpose::Again(account) => {
+                let Some(ended) = sign_in_again(self, account, result, &mut out) else {
+                    show(self, None, &mut out);
+                    return out;
+                };
+                (Some(account), ended)
+            }
+        };
+        show(
+            self,
+            Some(SignInDto {
+                account,
+                state: ended,
+            }),
+            &mut out,
+        );
+        out
+    }
+
+    pub(super) fn sign_in_dto(&self) -> Option<SignInDto> {
+        self.sign_ins.shown.clone()
+    }
+}
+
+/// `Intent::SignIn`: GNOME's checks before the browser (the address belongs
+/// to this provider and is an address), then the flow.
+pub(super) fn start(
+    state: &mut AppState,
+    provider: SignInProvider,
+    email: &str,
+    name: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    refuse_a_second(state)?;
+    let provider = OAuthProvider::from(provider);
+    let mut draft = match oauth_account_draft(provider, email) {
+        Ok(draft) => draft,
+        Err(message) => {
+            refuse(state, message, out);
+            return Ok(());
+        }
+    };
+    (draft.display_name, draft.username) = account_identity(name, "", &draft.email);
+    if let Err(message) = draft.validate_oauth_email() {
+        refuse(state, message, out);
+        return Ok(());
+    }
+    let email = draft.email.clone();
+    begin(
+        state,
+        provider,
+        email,
+        Purpose::NewAccount(Box::new(draft)),
+        out,
+    );
+    Ok(())
+}
+
+/// `Intent::SignInAgain`: the account's own provider and address.
+pub(super) fn start_again(
+    state: &mut AppState,
+    account: AccountId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    refuse_a_second(state)?;
+    let account = state
+        .accounts
+        .iter()
+        .find(|known| known.id == account)
+        .ok_or(IntentError::UnknownAccount)?;
+    let AuthMethod::OAuth2 { provider } = account.auth else {
+        return Err(IntentError::NotBrowserSignIn);
+    };
+    let (id, email) = (account.id, account.email.clone());
+    begin(state, provider, email, Purpose::Again(id), out);
+    Ok(())
+}
+
+/// `Intent::CancelSignIn`: stop the running sign-in, or put away how the
+/// last one ended.
+pub(super) fn cancel(state: &mut AppState, out: &mut Outcome) {
+    if let Some(running) = state.sign_ins.running.take() {
+        out.effects.push(Effect::CancelSignIn {
+            sign_in: running.id,
+        });
+    }
+    show(state, None, out);
+}
+
+fn refuse_a_second(state: &AppState) -> Result<(), IntentError> {
+    if state.sign_ins.running.is_some() {
+        return Err(IntentError::SignInRunning);
+    }
+    Ok(())
+}
+
+fn begin(
+    state: &mut AppState,
+    provider: OAuthProvider,
+    email: String,
+    purpose: Purpose,
+    out: &mut Outcome,
+) {
+    let sign_ins = &mut state.sign_ins;
+    sign_ins.last = sign_ins.last.wrapping_add(1);
+    let id = sign_ins.last;
+    let account = match &purpose {
+        Purpose::Again(account) => Some(*account),
+        Purpose::NewAccount(_) => None,
+    };
+    sign_ins.running = Some(Running { id, purpose });
+    out.effects.push(Effect::StartSignIn {
+        sign_in: id,
+        provider,
+        email,
+    });
+    let waiting = SignInDto {
+        account,
+        state: SignInStateDto::WaitingForBrowser,
+    };
+    show(state, Some(waiting), out);
+}
+
+/// A new account's sign-in ended: with tokens that pass core's checks, the
+/// engine adds the account (GNOME's `validate_oauth_auth` before
+/// `SubmitAddAccount`).
+fn add_account(
+    mut draft: AccountDraft,
+    result: Result<OAuthTokens, SignInFailure>,
+    out: &mut Outcome,
+) -> SignInStateDto {
+    let tokens = match result {
+        Ok(tokens) => tokens,
+        Err(failure) => return failed(failure),
+    };
+    draft.oauth_tokens = Some(tokens);
+    if let Err(message) = draft.validate_oauth_auth() {
+        return SignInStateDto::Failed {
+            message: validation_text(message),
+        };
+    }
+    out.commands.push(UiCommand::AddAccount(draft));
+    SignInStateDto::SignedIn
+}
+
+/// An account's new sign-in ended: with tokens, the engine updates the
+/// account with them and nothing else (GNOME's offline banner). `None` when
+/// the account went meanwhile: there is nothing to show then.
+fn sign_in_again(
+    state: &AppState,
+    account: AccountId,
+    result: Result<OAuthTokens, SignInFailure>,
+    out: &mut Outcome,
+) -> Option<SignInStateDto> {
+    let known = state.accounts.iter().find(|known| known.id == account)?;
+    let tokens = match result {
+        Ok(tokens) => tokens,
+        Err(failure) => return Some(failed(failure)),
+    };
+    out.commands.push(UiCommand::UpdateAccount {
+        id: account,
+        update: sign_in_again_update(known, tokens),
+    });
+    Some(SignInStateDto::SignedIn)
+}
+
+fn failed(failure: SignInFailure) -> SignInStateDto {
+    let message = match failure {
+        SignInFailure::Refused(message) => message,
+        SignInFailure::Interrupted => tr!("OAuth sign-in was interrupted"),
+    };
+    SignInStateDto::Failed { message }
+}
+
+/// A check before the browser failed: nothing starts, the screen says why.
+fn refuse(state: &mut AppState, message: &str, out: &mut Outcome) {
+    let refused = SignInDto {
+        account: None,
+        state: SignInStateDto::Failed {
+            message: validation_text(message),
+        },
+    };
+    show(state, Some(refused), out);
+}
+
+fn show(state: &mut AppState, shown: Option<SignInDto>, out: &mut Outcome) {
+    if state.sign_ins.shown == shown {
+        return;
+    }
+    state.sign_ins.shown = shown.clone();
+    out.patch(PatchKind::SignInProgress { sign_in: shown });
+}

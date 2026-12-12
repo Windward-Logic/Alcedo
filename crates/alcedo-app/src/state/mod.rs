@@ -37,6 +37,7 @@ mod search;
 mod selecting;
 mod selection;
 mod sending;
+mod sign_in;
 mod signing;
 mod view_model;
 
@@ -47,6 +48,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 pub use activity::SaveOutcome;
+pub use sign_in::SignInFailure;
 
 use alcedo_core::{
     Account, AccountId, Address, CidInline, Contact, ContactGroup, Envelope, Folder, FolderId,
@@ -75,6 +77,7 @@ use restoring::Restoring;
 use search::ActiveSearch;
 use selection::Selection;
 use sending::Sending;
+use sign_in::SignIns;
 
 /// Most rows one `list_window` call returns.
 pub const MAX_WINDOW_ROWS: usize = 500;
@@ -170,6 +173,16 @@ pub enum Effect {
     CloseComposerWindow { composer: u32 },
     /// Close the app.
     Quit,
+    /// Run the browser sign-in `sign_in` of `email` with `provider`, on a
+    /// task of its own; its end comes back as [`AppState::sign_in_finished`].
+    /// At most one runs.
+    StartSignIn {
+        sign_in: u32,
+        provider: alcedo_core::OAuthProvider,
+        email: String,
+    },
+    /// Stop the browser sign-in `sign_in`: its flow and local listener go.
+    CancelSignIn { sign_in: u32 },
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -227,6 +240,10 @@ pub enum IntentError {
     UnknownGroup,
     #[error("no such snippet")]
     UnknownSnippet,
+    #[error("a browser sign-in is already running")]
+    SignInRunning,
+    #[error("this account does not sign in in the browser")]
+    NotBrowserSignIn,
 }
 
 pub struct AppState {
@@ -289,6 +306,7 @@ pub struct AppState {
     network_error_toasted: HashSet<Option<AccountId>>,
     /// The last-sync caption as last sent, to resend it only when it changes.
     last_sync_shown: String,
+    sign_ins: SignIns,
 }
 
 impl AppState {
@@ -345,6 +363,7 @@ impl AppState {
             zone: Utc.fix(),
             network_error_toasted: HashSet::new(),
             last_sync_shown: String::new(),
+            sign_ins: SignIns::default(),
         }
     }
 
@@ -403,6 +422,7 @@ impl AppState {
             actions: action_dtos(&Overrides::saved(
                 &self.settings.keyboard_shortcut_overrides,
             )),
+            sign_in: self.sign_in_dto(),
         }
     }
 

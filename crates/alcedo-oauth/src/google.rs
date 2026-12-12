@@ -12,7 +12,7 @@ use crate::{
     OAuthConfig, ProviderOAuthConfig, build_oauth_client, http_client, tokens_from_response,
 };
 
-const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
+pub(crate) const GOOGLE_AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 
 pub const GOOGLE_MAIL_SCOPE: &str = "https://mail.google.com/";

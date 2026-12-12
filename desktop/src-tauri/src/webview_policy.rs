@@ -356,4 +356,23 @@ mod tests {
                 .ends_with(" http://localhost:1420")
         );
     }
+
+    /// Sign-in shows in the system browser only: no window and no frame of
+    /// the app may load a provider's page or host, built or in development.
+    #[test]
+    fn provider_sign_in_pages_load_in_no_window_and_no_frame() {
+        use alcedo_core::OAuthProvider;
+        for provider in [OAuthProvider::Google, OAuthProvider::Microsoft] {
+            let endpoint = alcedo_oauth::authorization_endpoint(provider);
+            let page = url(&format!("{endpoint}?client_id=id&state=s&code_challenge=c"));
+            let host = url(&format!("https://{}/", page.host_str().unwrap()));
+            let plain = url(&format!("http://{}/", page.host_str().unwrap()));
+            for trusted in [built(), developing()] {
+                for refused in [&page, &host, &plain] {
+                    assert!(!may_show_in_main_frame(refused, &trusted), "{refused}");
+                    assert!(!may_load(refused, &trusted), "{refused}");
+                }
+            }
+        }
+    }
 }

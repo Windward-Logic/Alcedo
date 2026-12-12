@@ -52,6 +52,23 @@ describe('applyPatch: toasts and the question', () => {
   });
 });
 
+describe('applyPatch: browser sign-in', () => {
+  it('shows the sign-in while it waits, then how it ended, then nothing', () => {
+    expect(screen.signIn).toBeNull();
+    const waiting = { account: null, state: { kind: 'waiting_for_browser' as const } };
+    const shown = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'SignInProgress', sign_in: waiting } });
+    if (shown.kind !== 'applied') throw new Error(shown.kind);
+    expect(shown.screen.signIn).toEqual(waiting);
+    const failed = { account: null, state: { kind: 'failed' as const, message: 'auth: oauth error: access_denied' } };
+    const ended = applyPatch(shown.screen, { seq: screen.seq + 2, kind: { type: 'SignInProgress', sign_in: failed } });
+    if (ended.kind !== 'applied') throw new Error(ended.kind);
+    expect(ended.screen.signIn).toEqual(failed);
+    const away = applyPatch(ended.screen, { seq: screen.seq + 3, kind: { type: 'SignInProgress', sign_in: null } });
+    if (away.kind !== 'applied') throw new Error(away.kind);
+    expect(away.screen.signIn).toBeNull();
+  });
+});
+
 describe('applyPatch: composer windows', () => {
   const window = (at: typeof screen, id: number, composer: typeof draftComposer | null) => {
     const result = applyPatch(at, { seq: at.seq + 1, kind: { type: 'ComposerWindow', id, composer } });

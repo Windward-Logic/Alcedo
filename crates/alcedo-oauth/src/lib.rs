@@ -22,7 +22,7 @@ use serde::Deserialize;
 use alcedo_core::{Error, Result, looks_like_network_failure};
 
 pub use alcedo_core::OAuthTokens;
-pub use flow::{OAuthFlow, OpenAuthUrl, oauth_flow};
+pub use flow::{OAuthFlow, OpenAuthUrl, authorization_endpoint, oauth_flow, sign_in_page};
 pub use google::{GOOGLE_MAIL_SCOPE, google_auth_flow, refresh_google};
 pub use microsoft::{MICROSOFT_SCOPES, microsoft_auth_flow, refresh_microsoft};
 pub use secrets::{
@@ -290,6 +290,18 @@ pub fn load_oauth_config_cached() -> Result<OAuthConfig> {
         Error::Auth("could not resolve XDG config directory for oauth.toml".to_string())
     })?;
     Ok(load_oauth_config_cached_from(&path)?.with_microsoft_fallback(BUILT_IN_MICROSOFT_CLIENT_ID))
+}
+
+/// The OAuth clients of the settings file at `path`, plus this build's
+/// built-in clients. A file that is not there counts as empty; `None` means
+/// no settings file at all (only the built-in clients). An unreadable or
+/// invalid file is an error, as in [`load_oauth_config`].
+pub fn load_oauth_config_at(path: Option<&Path>) -> Result<OAuthConfig> {
+    let config = match path {
+        Some(path) => read_oauth_config_or_default(path)?,
+        None => OAuthConfig::default(),
+    };
+    Ok(config.with_microsoft_fallback(BUILT_IN_MICROSOFT_CLIENT_ID))
 }
 
 /// Read `oauth.toml`, treating only a file that is really absent as empty. An
@@ -605,5 +617,40 @@ redirect_uri = "http://127.0.0.1"
         assert!(oauth_server_error_is_transient("temporarily_unavailable"));
         assert!(oauth_detail_is_credential_reject("invalid_grant"));
         assert!(!oauth_detail_is_credential_reject("502 Bad Gateway"));
+    }
+
+    #[test]
+    fn settings_at_a_path_add_the_built_in_microsoft_client() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("oauth.toml");
+        let missing = load_oauth_config_at(Some(&path)).expect("a missing file is empty");
+        assert!(missing.google.is_none());
+        assert!(missing.microsoft.is_some(), "the built-in client");
+        std::fs::write(
+            &path,
+            "[google]\nclient_id = \"g\"\nclient_secret = \"s\"\n",
+        )
+        .unwrap();
+        let read = load_oauth_config_at(Some(&path)).unwrap();
+        assert_eq!(read.google.unwrap().client_id, "g");
+        assert!(read.microsoft.is_some());
+    }
+
+    #[test]
+    fn no_settings_file_means_only_the_built_in_clients() {
+        let config = load_oauth_config_at(None).unwrap();
+        assert!(config.google.is_none());
+        assert_eq!(
+            config.microsoft.map(|m| m.client_id),
+            BUILT_IN_MICROSOFT_CLIENT_ID.map(str::to_string)
+        );
+    }
+
+    #[test]
+    fn invalid_settings_at_a_path_stay_an_error() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("oauth.toml");
+        std::fs::write(&path, "[google\n").unwrap();
+        assert!(load_oauth_config_at(Some(&path)).is_err());
     }
 }

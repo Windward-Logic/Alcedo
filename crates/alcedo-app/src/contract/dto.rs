@@ -1153,3 +1153,45 @@ pub struct HeaderButtonDto {
     /// name, or none when the button has no menu.
     pub menu_label: Option<String>,
 }
+
+/// A provider whose accounts sign in in the system browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SignInProvider {
+    Google,
+    Microsoft,
+}
+
+impl From<SignInProvider> for alcedo_core::OAuthProvider {
+    fn from(provider: SignInProvider) -> Self {
+        match provider {
+            SignInProvider::Google => Self::Google,
+            SignInProvider::Microsoft => Self::Microsoft,
+        }
+    }
+}
+
+/// The browser sign-in on screen: the running one, or how the last one
+/// ended. Holds no token: those stay in Rust.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SignInDto {
+    /// The account being signed in again; `None` for a new account.
+    #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+    pub account: Option<AccountId>,
+    pub state: SignInStateDto,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SignInStateDto {
+    /// The provider's page is open in the browser (GNOME: "Waiting for
+    /// browser…").
+    WaitingForBrowser,
+    /// Signed in; the engine adds or updates the account.
+    SignedIn,
+    /// No sign-in, and why, in the user's language where Alcedo wrote it.
+    Failed { message: String },
+}

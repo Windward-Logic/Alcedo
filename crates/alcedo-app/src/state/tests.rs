@@ -30,6 +30,7 @@ mod search;
 mod selection;
 mod send;
 mod session;
+mod sign_in;
 mod signing;
 mod windows;
 

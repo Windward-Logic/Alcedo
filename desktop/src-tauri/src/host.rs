@@ -73,6 +73,14 @@ impl Host for TauriHost {
         }
     }
 
+    fn open_sign_in_page(&self, url: &str) {
+        // As for links: the opener's error can quote the address.
+        if let Err(err) = self.app.opener().open_url(url, None::<&str>) {
+            tracing::warn!("the browser could not be started for the sign-in page");
+            tracing::debug!(%err, "opener error");
+        }
+    }
+
     fn quit(&self) {
         // The run loop's exit event saves what is pending.
         self.app.exit(0);

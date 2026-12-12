@@ -12,7 +12,8 @@ use crate::loopback::LoopbackRedirect;
 use crate::pkce::new_pkce_pair;
 use crate::{OAuthConfig, ProviderOAuthConfig, build_oauth_client, http_client};
 
-const MICROSOFT_AUTH_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
+pub(crate) const MICROSOFT_AUTH_URL: &str =
+    "https://login.microsoftonline.com/common/oauth2/v2.0/authorize";
 const MICROSOFT_TOKEN_URL: &str = "https://login.microsoftonline.com/common/oauth2/v2.0/token";
 
 pub const MICROSOFT_SCOPES: [&str; 5] = [

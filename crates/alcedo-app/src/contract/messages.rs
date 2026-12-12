@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
     ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
-    MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, StatusDto, ToastDto,
-    UnreadDto, ViewKey,
+    MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, SignInDto,
+    SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -408,6 +408,24 @@ pub enum Intent {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         account: AccountId,
     },
+    /// Sign a new account in with `provider` in the system browser (the
+    /// add-account dialog's Google or Microsoft step). `name` is the account
+    /// name typed; empty, one is made from the address. One sign-in at a time:
+    /// another while one runs is refused.
+    SignIn {
+        provider: SignInProvider,
+        email: String,
+        name: String,
+    },
+    /// Sign the account `account` in again in the browser; it gets the new
+    /// tokens and keeps everything else.
+    SignInAgain {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// Stop the running sign-in (its local listener closes), or put away how
+    /// the last one ended.
+    CancelSignIn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,6 +523,8 @@ pub struct Snapshot {
     pub activity: Option<ActivityDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
+    /// The browser sign-in on screen, if any.
+    pub sign_in: Option<SignInDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -594,5 +614,9 @@ pub enum PatchKind {
     /// The New Folder or Edit Folder dialog on screen now, if any.
     FolderEditor {
         editor: Option<FolderEditorDto>,
+    },
+    /// The browser sign-in on screen changed; `None`: none.
+    SignInProgress {
+        sign_in: Option<SignInDto>,
     },
 }

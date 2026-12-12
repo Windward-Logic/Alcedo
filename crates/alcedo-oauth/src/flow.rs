@@ -45,6 +45,32 @@ pub fn oauth_flow(provider: OAuthProvider) -> &'static dyn OAuthFlow {
     }
 }
 
+/// The provider's authorization endpoint: the page a browser sign-in opens.
+pub fn authorization_endpoint(provider: OAuthProvider) -> &'static str {
+    match provider {
+        OAuthProvider::Google => crate::google::GOOGLE_AUTH_URL,
+        OAuthProvider::Microsoft => crate::microsoft::MICROSOFT_AUTH_URL,
+    }
+}
+
+/// `url` as the browser should get it, when it is `provider`'s own sign-in
+/// page: `https`, the endpoint's host on the default port, no user name or
+/// password, the endpoint's path and no fragment (the query is the flow's).
+/// It comes back as parsed, so the browser reads the address that was
+/// checked. Anything else is `None`.
+pub fn sign_in_page(provider: OAuthProvider, url: &str) -> Option<String> {
+    let endpoint = url::Url::parse(authorization_endpoint(provider)).ok()?;
+    let page = url::Url::parse(url).ok()?;
+    let is_own_page = page.scheme() == "https"
+        && page.username().is_empty()
+        && page.password().is_none()
+        && page.host_str() == endpoint.host_str()
+        && page.port().is_none()
+        && page.path() == endpoint.path()
+        && page.fragment().is_none();
+    is_own_page.then(|| page.into())
+}
+
 /// Message for a provider with no client configured.
 pub(crate) fn missing_client_message(provider_name: &str) -> String {
     format!(
@@ -99,5 +125,91 @@ mod tests {
             .client_config(&config)
             .expect("public client");
         assert_eq!(found.client_id, "id");
+    }
+
+    const PROVIDERS: [OAuthProvider; 2] = [OAuthProvider::Google, OAuthProvider::Microsoft];
+
+    /// The address the provider's flow builds, without binding a listener.
+    fn page_the_flow_builds(provider: OAuthProvider) -> String {
+        let client = crate::build_oauth_client::<oauth2::basic::BasicTokenResponse>(
+            &client(Some("secret")),
+            authorization_endpoint(provider),
+            "https://token.invalid/token",
+            oauth2::RedirectUrl::new("http://127.0.0.1:49152/".into()).unwrap(),
+        )
+        .unwrap();
+        let (challenge, _verifier) = crate::pkce::new_pkce_pair();
+        let (url, _state) = client
+            .authorize_url(oauth2::CsrfToken::new_random)
+            .add_scope(oauth2::Scope::new("https://mail.google.com/".into()))
+            .set_pkce_challenge(challenge)
+            .url();
+        url.to_string()
+    }
+
+    #[test]
+    fn each_providers_own_sign_in_page_may_open_as_the_flow_builds_it() {
+        for provider in PROVIDERS {
+            let page = page_the_flow_builds(provider);
+            assert_eq!(
+                sign_in_page(provider, &page),
+                Some(page.clone()),
+                "{provider:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_page_comes_back_as_parsed() {
+        let page = "https://LOGIN.microsoftonline.com:443/common/oauth2/v2.0/authorize?state=a";
+        assert_eq!(
+            sign_in_page(OAuthProvider::Microsoft, page).as_deref(),
+            Some("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=a")
+        );
+    }
+
+    #[test]
+    fn look_alike_and_disguised_addresses_never_open() {
+        for provider in PROVIDERS {
+            let endpoint = url::Url::parse(authorization_endpoint(provider)).unwrap();
+            let host = endpoint.host_str().unwrap();
+            let path = endpoint.path();
+            for refused in [
+                format!("http://{host}{path}"),
+                format!("https://{host}.evil.example{path}"),
+                format!("https://evil-{host}{path}"),
+                format!("https://evil.example/{host}{path}"),
+                format!("https://{host}@evil.example{path}"),
+                format!("https://{host}:443@evil.example{path}"),
+                format!("https://user@{host}{path}"),
+                format!("https://user:password@{host}{path}"),
+                format!("https://{host}:8443{path}"),
+                format!("https://{host}.{path}"),
+                format!("https://{host}\\@evil.example{path}"),
+                format!("https://{host}/logout"),
+                format!("https://{host}{path}/../../logout"),
+                format!("https://{host}{path}#token"),
+                format!("javascript://{host}{path}"),
+                format!("file://{host}{path}"),
+                "data:text/html,<p>sign in</p>".to_string(),
+                "about:blank".to_string(),
+                "not an address".to_string(),
+                String::new(),
+            ] {
+                assert_eq!(
+                    sign_in_page(provider, &refused),
+                    None,
+                    "{provider:?}: {refused}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn one_providers_page_never_opens_for_the_other() {
+        let google = page_the_flow_builds(OAuthProvider::Google);
+        let microsoft = page_the_flow_builds(OAuthProvider::Microsoft);
+        assert_eq!(sign_in_page(OAuthProvider::Microsoft, &google), None);
+        assert_eq!(sign_in_page(OAuthProvider::Google, &microsoft), None);
     }
 }

@@ -52,13 +52,6 @@ pub fn mock_queued_sends_file(config_dir: Option<&Path>) -> Option<PathBuf> {
 /// none at all: it never falls back to the user's `~/.config/alcedo/oauth.toml`.
 /// A real run reads `user_file`, the file the GNOME app reads
 /// (`alcedo_oauth::oauth_config_path()`).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the desktop reads no OAuth settings until browser sign-in (task 4.4) loads them from here"
-    )
-)]
 pub fn oauth_config_file(
     mock: bool,
     config_dir: Option<&Path>,

@@ -12,7 +12,7 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
-    folder_menus, folding, moving, overlays, palette, replying, search, sending, signing,
+    folder_menus, folding, moving, overlays, palette, replying, search, sending, sign_in, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -243,6 +243,13 @@ pub(super) fn apply<Tz: TimeZone>(
             url: GET_PRO_URL.to_string(),
         }),
         Intent::Quit => out.effects.push(Effect::Quit),
+        Intent::SignIn {
+            provider,
+            email,
+            name,
+        } => sign_in::start(state, provider, &email, &name, &mut out)?,
+        Intent::SignInAgain { account } => sign_in::start_again(state, account, &mut out)?,
+        Intent::CancelSignIn => sign_in::cancel(state, &mut out),
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

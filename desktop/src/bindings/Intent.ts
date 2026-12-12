@@ -9,6 +9,7 @@ import type { RecipientField } from "./RecipientField";
 import type { ReplyMode } from "./ReplyMode";
 import type { SearchScope } from "./SearchScope";
 import type { SelectMode } from "./SelectMode";
+import type { SignInProvider } from "./SignInProvider";
 import type { Target } from "./Target";
 import type { ThemePaintDto } from "./ThemePaintDto";
 import type { ViewKey } from "./ViewKey";
@@ -25,4 +26,4 @@ date: string | null,
  * The question's third answer was chosen (it has one when its
  * `other_label` is set); `accept` is false then.
  */
-other: boolean, } | { "type": "DismissToast", id: number, } | { "type": "OpenActivityLog" } | { "type": "CloseActivityLog" } | { "type": "ClearActivityLog" } | { "type": "SetActivityFilter", kind: number, on: boolean, } | { "type": "CopyActivityLog" } | { "type": "SaveActivityLog" } | { "type": "RefreshClock" } | { "type": "RunAction", id: string, } | { "type": "LoadRemoteImages", id: number, } | { "type": "AlwaysLoadFrom", emails: Array<string>, } | { "type": "OpenLink", url: string, } | { "type": "SetTheme", paint: ThemePaintDto, } | { "type": "ToggleFolder", account: string, path: string, } | { "type": "ToggleAccount", account: string, };
+other: boolean, } | { "type": "DismissToast", id: number, } | { "type": "OpenActivityLog" } | { "type": "CloseActivityLog" } | { "type": "ClearActivityLog" } | { "type": "SetActivityFilter", kind: number, on: boolean, } | { "type": "CopyActivityLog" } | { "type": "SaveActivityLog" } | { "type": "RefreshClock" } | { "type": "RunAction", id: string, } | { "type": "LoadRemoteImages", id: number, } | { "type": "AlwaysLoadFrom", emails: Array<string>, } | { "type": "OpenLink", url: string, } | { "type": "SetTheme", paint: ThemePaintDto, } | { "type": "ToggleFolder", account: string, path: string, } | { "type": "ToggleAccount", account: string, } | { "type": "SignIn", provider: SignInProvider, email: string, name: string, } | { "type": "SignInAgain", account: string, } | { "type": "CancelSignIn" };
