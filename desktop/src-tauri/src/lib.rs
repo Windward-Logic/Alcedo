@@ -10,6 +10,7 @@ mod commands;
 mod e2e_guard;
 mod engine;
 mod host;
+mod local_files;
 pub mod protocol;
 mod settings_store;
 pub mod webview_policy;
@@ -236,6 +237,12 @@ fn start_app(
         },
     );
     app.manage(bridge.clone());
+    // Task 3.7 reads this to autosave and recover drafts. It is made here, in
+    // one place, so a mock run can only ever get a folder under its config
+    // folder.
+    let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
+    tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
+    app.manage(drafts);
     open_main_window(app, bridge, trusted, size)
 }
 

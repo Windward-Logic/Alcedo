@@ -8,6 +8,8 @@ use alcedo_sync::{SyncExtensions, SyncRuntime};
 use chrono::Utc;
 use tokio::runtime::Handle;
 
+use crate::{local_files, settings_store};
+
 /// Messages in the `ALCEDO_MOCK=large` inbox.
 const LARGE_FIXTURE_MESSAGES: usize = 50_000;
 
@@ -30,10 +32,15 @@ pub enum MockKind {
     Hostile { tracker: Option<String> },
     /// Demo data whose server refuses every sync, for the error toast check.
     SyncError,
+    /// Demo data whose server refuses every send.
+    SendError,
+    /// Demo data whose server refuses every draft save.
+    DraftError,
 }
 
 impl EngineChoice {
-    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile` or `sync-error`) and, for `hostile`,
+    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`, `send-error` or
+    /// `draft-error`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -45,6 +52,8 @@ impl EngineChoice {
                 tracker: tracker.filter(|t| !t.is_empty()).map(str::to_string),
             },
             "sync-error" => MockKind::SyncError,
+            "send-error" => MockKind::SendError,
+            "draft-error" => MockKind::DraftError,
             "1" | "" | "standard" => MockKind::Standard,
             other => {
                 tracing::warn!(
@@ -100,7 +109,11 @@ pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, Star
             has_accounts
         }
         EngineChoice::Mock(kind) => {
-            let fixture = fixture(kind);
+            let mut fixture = fixture(kind);
+            // Queued sends live in the throwaway config folder, so one queued
+            // before a kill is still there at the next start.
+            fixture.compose.queued_sends_file =
+                local_files::mock_queued_sends_file(settings_store::config_dir().as_deref());
             let has_accounts = !fixture.accounts.is_empty();
             MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture);
             has_accounts
@@ -134,6 +147,16 @@ fn fixture(kind: &MockKind) -> MockFixture {
             refuse_sync: true,
             ..MockFixture::standard(now)
         },
+        MockKind::SendError => {
+            let mut fixture = MockFixture::standard(now);
+            fixture.compose.refuse_sends = true;
+            fixture
+        }
+        MockKind::DraftError => {
+            let mut fixture = MockFixture::standard(now);
+            fixture.compose.refuse_draft_saves = true;
+            fixture
+        }
         MockKind::Large => MockFixture::large(LARGE_FIXTURE_MESSAGES, now),
         MockKind::Hostile { tracker: None } => MockFixture::hostile(now),
         MockKind::Hostile {
@@ -191,11 +214,27 @@ mod tests {
             EngineChoice::Mock(MockKind::Large)
         );
         assert_eq!(
+            EngineChoice::from_env(Some("send-error"), None),
+            EngineChoice::Mock(MockKind::SendError)
+        );
+        assert_eq!(
+            EngineChoice::from_env(Some("draft-error"), None),
+            EngineChoice::Mock(MockKind::DraftError)
+        );
+        assert_eq!(
             EngineChoice::from_env(Some("hostile"), Some("http://127.0.0.1:18080")),
             EngineChoice::Mock(MockKind::Hostile {
                 tracker: Some("http://127.0.0.1:18080".into())
             })
         );
+    }
+
+    #[test]
+    fn the_failing_kinds_make_the_server_refuse_what_they_name() {
+        assert!(fixture(&MockKind::SendError).compose.refuse_sends);
+        assert!(!fixture(&MockKind::SendError).compose.refuse_draft_saves);
+        assert!(fixture(&MockKind::DraftError).compose.refuse_draft_saves);
+        assert!(!fixture(&MockKind::Standard).compose.refuse_sends);
     }
 
     #[test]

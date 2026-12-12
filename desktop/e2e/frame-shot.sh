@@ -15,8 +15,9 @@ APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}
 export XDG_RUNTIME_DIR=$(mktemp -d)
 chmod 700 "$XDG_RUNTIME_DIR"
 export XDG_CONFIG_HOME=$(mktemp -d)
+export XDG_DATA_HOME=$(mktemp -d)   # drafts and webview storage never touch the user's own
 CFG=$(mktemp -d)
-trap 'kill $APP_PID $SHELL_PID 2>/dev/null; wait 2>/dev/null; rm -rf "$CFG" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"' EXIT
+trap 'kill $APP_PID $SHELL_PID 2>/dev/null; wait 2>/dev/null; rm -rf "$CFG" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"' EXIT
 gnome-shell --headless --wayland --no-x11 --unsafe-mode --virtual-monitor 1600x900 \
   --wayland-display=frame-test >/dev/null 2>&1 &
 SHELL_PID=$!

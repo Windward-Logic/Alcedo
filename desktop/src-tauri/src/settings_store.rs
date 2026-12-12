@@ -13,14 +13,22 @@ const CONFIG_FOLDER: &str = "alcedo-desktop";
 /// Overrides the config folder (tests, screenshot runs).
 const CONFIG_DIR_ENV: &str = "ALCEDO_DESKTOP_CONFIG_DIR";
 
+/// The app's config folder: `ALCEDO_DESKTOP_CONFIG_DIR` when set, else the
+/// user's. `None` when the system has none.
+pub fn config_dir() -> Option<PathBuf> {
+    match std::env::var_os(CONFIG_DIR_ENV) {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(
+            directories::BaseDirs::new()?
+                .config_dir()
+                .join(CONFIG_FOLDER),
+        ),
+    }
+}
+
 /// Where the settings live, or `None` when the system has no config folder.
 pub fn settings_path(mock: bool) -> Option<PathBuf> {
-    let dir = match std::env::var_os(CONFIG_DIR_ENV) {
-        Some(dir) => PathBuf::from(dir),
-        None => directories::BaseDirs::new()?
-            .config_dir()
-            .join(CONFIG_FOLDER),
-    };
+    let dir = config_dir()?;
     let name = if mock {
         "settings-mock.json"
     } else {

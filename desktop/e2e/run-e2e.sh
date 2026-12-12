@@ -27,6 +27,10 @@ export E2E_OPENED_LOG="$WORK/opened.log"
 # Mock engine and throwaway settings only: the real mail store is never opened.
 export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
 export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"
+# A second guard: whatever asks the system for the user's data folder (local
+# compose drafts, the webview's own storage) gets the throwaway one.
+export XDG_DATA_HOME="$WORK/data"
+mkdir -p "$XDG_DATA_HOME"
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &
 DRIVER_PID=$!
 trap 'kill $DRIVER_PID $COUNTER_PID 2>/dev/null; rm -rf "$WORK"' EXIT

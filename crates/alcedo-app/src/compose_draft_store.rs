@@ -1,8 +1,10 @@
 //! Local compose draft persistence (crash recovery).
 //!
 //! Each open composer autosaves to its own file,
-//! `<data>/alcedo/compose-drafts/<session>-<slot>.json`, so several composers
-//! never overwrite each other. Files are written `0600` on a background
+//! `<folder>/<session>-<slot>.json`, so several composers never overwrite
+//! each other. The folder is the caller's choice ([`DraftStore::in_folder`]);
+//! the GNOME app uses `<data>/alcedo/compose-drafts` through the free
+//! functions at the bottom. Files are written `0600` on a background
 //! thread, and attachment / inline bytes are left out of the JSON (only their
 //! file names are kept so the user can be told what to re-attach). On the next
 //! launch every file from an earlier session is offered for restore.
@@ -67,31 +69,40 @@ impl StoredDraft {
     }
 }
 
-/// Directory-scoped draft store; the free functions below use the user's data dir.
+/// One folder of draft files and the session that writes into it.
 #[derive(Clone, Debug)]
 struct DraftDir {
     root: PathBuf,
     session: String,
+    /// The single file older builds wrote, offered once for recovery. Only the
+    /// user's own folder has one.
+    legacy: Option<PathBuf>,
 }
 
 impl DraftDir {
-    /// Drafts live under the machine-local data folder (not the roaming
-    /// profile on Windows); `started_nanos` and `pid` name this session.
-    fn new(data_local_dir: &Path, started_nanos: u128, pid: u32) -> Self {
+    /// `started_nanos` and `pid` name this session.
+    fn new(root: PathBuf, started_nanos: u128, pid: u32) -> Self {
         Self {
-            root: data_local_dir.join("alcedo").join("compose-drafts"),
+            root,
             session: format!("{started_nanos:x}{pid:x}"),
+            legacy: None,
+        }
+    }
+
+    /// The GNOME app's folder: under the machine-local data folder (not the
+    /// roaming profile on Windows).
+    fn in_user_data(data_local_dir: &Path, started_nanos: u128, pid: u32) -> Self {
+        let root = data_local_dir.join("alcedo").join("compose-drafts");
+        Self {
+            legacy: root
+                .parent()
+                .map(|parent| parent.join("compose-draft.json")),
+            ..Self::new(root, started_nanos, pid)
         }
     }
 
     fn path_for(&self, slot: DraftSlot) -> PathBuf {
         self.root.join(format!("{}-{}.json", self.session, slot.0))
-    }
-
-    fn legacy_path(&self) -> Option<PathBuf> {
-        self.root
-            .parent()
-            .map(|parent| parent.join("compose-draft.json"))
     }
 
     fn encode(draft: &ComposeDraft) -> Option<Vec<u8>> {
@@ -126,7 +137,7 @@ impl DraftDir {
             })
             .collect();
         paths.sort();
-        if let Some(legacy) = self.legacy_path().filter(|p| p.is_file()) {
+        if let Some(legacy) = self.legacy.clone().filter(|p| p.is_file()) {
             paths.insert(0, legacy);
         }
         paths
@@ -177,27 +188,9 @@ enum Job {
     Remove(PathBuf),
 }
 
-fn draft_dir() -> Option<&'static DraftDir> {
-    static DIR: OnceLock<Option<DraftDir>> = OnceLock::new();
-    DIR.get_or_init(|| {
-        // The only place that reads the clock and the environment; everything
-        // else takes them as parameters.
-        let base = directories::BaseDirs::new()?;
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or_default();
-        Some(DraftDir::new(
-            base.data_local_dir(),
-            nanos,
-            std::process::id(),
-        ))
-    })
-    .as_ref()
-}
-
 /// Single background writer so file I/O never blocks the GTK main loop and
-/// saves / removals for a slot apply in order.
+/// saves / removals for a slot apply in order. One thread serves every store:
+/// each job carries its own path.
 fn writer() -> &'static Sender<Job> {
     static WRITER: OnceLock<Sender<Job>> = OnceLock::new();
     WRITER.get_or_init(|| {
@@ -219,34 +212,107 @@ fn writer() -> &'static Sender<Job> {
     })
 }
 
-/// Persist the in-progress draft of one composer (off the UI thread).
+fn clock_nanos() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default()
+}
+
+/// Where one app keeps its local drafts. The folder is chosen by the caller,
+/// so a test or demo run never reads (and, on recovery, deletes) the drafts of
+/// a real profile.
+#[derive(Clone, Debug)]
+pub struct DraftStore {
+    dir: DraftDir,
+}
+
+impl DraftStore {
+    /// Drafts in exactly `root`; `started_nanos` and `pid` name this session.
+    pub fn in_folder(root: PathBuf, started_nanos: u128, pid: u32) -> Self {
+        Self {
+            dir: DraftDir::new(root, started_nanos, pid),
+        }
+    }
+
+    /// [`Self::in_folder`] for this process, started now.
+    pub fn in_folder_now(root: PathBuf) -> Self {
+        Self::in_folder(root, clock_nanos(), std::process::id())
+    }
+
+    /// The folder the GNOME app has always used, `data_local_dir()/alcedo/compose-drafts`,
+    /// with the single-file format of older builds still offered for recovery.
+    pub fn in_user_data() -> Option<Self> {
+        let base = directories::BaseDirs::new()?;
+        Some(Self {
+            dir: DraftDir::in_user_data(base.data_local_dir(), clock_nanos(), std::process::id()),
+        })
+    }
+
+    /// The folder drafts are written to.
+    pub fn folder(&self) -> &Path {
+        &self.dir.root
+    }
+
+    /// Persist the in-progress draft of one composer (off the caller's thread).
+    pub fn save(&self, slot: DraftSlot, draft: &ComposeDraft) {
+        let Some(data) = DraftDir::encode(draft) else {
+            warn!("failed to serialize compose draft");
+            return;
+        };
+        let _ = writer().send(Job::Write(self.dir.path_for(slot), data));
+    }
+
+    /// Remove one composer's saved draft after send or explicit discard.
+    pub fn clear(&self, slot: DraftSlot) {
+        let _ = writer().send(Job::Remove(self.dir.path_for(slot)));
+    }
+
+    /// Drafts left behind by earlier sessions (e.g. after a crash).
+    pub fn load_recovered(&self) -> Vec<RecoveredDraft> {
+        self.dir.load_previous()
+    }
+
+    /// Delete recovered drafts once restored (they re-save under new slots) or discarded.
+    pub fn forget(&self, drafts: &[RecoveredDraft]) {
+        for draft in drafts {
+            let _ = writer().send(Job::Remove(draft.path.clone()));
+        }
+    }
+}
+
+/// The GNOME app's store, chosen once; `None` when the system has no data folder.
+fn user_store() -> Option<&'static DraftStore> {
+    static STORE: OnceLock<Option<DraftStore>> = OnceLock::new();
+    STORE.get_or_init(DraftStore::in_user_data).as_ref()
+}
+
+/// Persist the in-progress draft of one composer (off the UI thread), in the
+/// user's own folder.
 pub fn save_compose_draft(slot: DraftSlot, draft: &ComposeDraft) {
-    let Some(dir) = draft_dir() else {
-        return;
-    };
-    let Some(data) = DraftDir::encode(draft) else {
-        warn!("failed to serialize compose draft");
-        return;
-    };
-    let _ = writer().send(Job::Write(dir.path_for(slot), data));
+    if let Some(store) = user_store() {
+        store.save(slot, draft);
+    }
 }
 
 /// Remove one composer's saved draft after send or explicit discard.
 pub fn clear_compose_draft(slot: DraftSlot) {
-    if let Some(dir) = draft_dir() {
-        let _ = writer().send(Job::Remove(dir.path_for(slot)));
+    if let Some(store) = user_store() {
+        store.clear(slot);
     }
 }
 
 /// Drafts left behind by earlier sessions (e.g. after a crash).
 pub fn load_recovered_drafts() -> Vec<RecoveredDraft> {
-    draft_dir().map(DraftDir::load_previous).unwrap_or_default()
+    user_store()
+        .map(DraftStore::load_recovered)
+        .unwrap_or_default()
 }
 
 /// Delete recovered drafts once restored (they re-save under new slots) or discarded.
 pub fn forget_recovered_drafts(drafts: &[RecoveredDraft]) {
-    for draft in drafts {
-        let _ = writer().send(Job::Remove(draft.path.clone()));
+    if let Some(store) = user_store() {
+        store.forget(drafts);
     }
 }
 
@@ -282,12 +348,16 @@ mod tests {
 
     #[test]
     fn drafts_go_under_the_local_data_folder_with_a_session_named_by_time_and_pid() {
-        let dir = DraftDir::new(Path::new("/data"), 255, 16);
+        let dir = DraftDir::in_user_data(Path::new("/data"), 255, 16);
         assert_eq!(
             dir.root,
             Path::new("/data").join("alcedo").join("compose-drafts")
         );
         assert_eq!(dir.session, "ff10");
+        assert_eq!(
+            dir.legacy,
+            Some(Path::new("/data").join("alcedo").join("compose-draft.json"))
+        );
     }
 
     #[test]
@@ -296,6 +366,7 @@ mod tests {
         let old = DraftDir {
             root: root.clone(),
             session: "old".into(),
+            legacy: None,
         };
         save_sync(&old, DraftSlot::INLINE, &draft("inline"));
         save_sync(&old, DraftSlot::window(1), &draft("window one"));
@@ -303,6 +374,7 @@ mod tests {
         let now = DraftDir {
             root: root.clone(),
             session: "new".into(),
+            legacy: None,
         };
         save_sync(&now, DraftSlot::INLINE, &draft("current"));
         let subjects: Vec<String> = now
@@ -320,6 +392,7 @@ mod tests {
         let dir = DraftDir {
             root: root.clone(),
             session: "s".into(),
+            legacy: None,
         };
         let mut d = draft("with files");
         d.attachments.push(ComposeAttachment {
@@ -350,6 +423,7 @@ mod tests {
         let later = DraftDir {
             root: root.clone(),
             session: "t".into(),
+            legacy: None,
         };
         let recovered = later.load_previous();
         assert_eq!(recovered.len(), 1);
@@ -368,6 +442,7 @@ mod tests {
         let dir = DraftDir {
             root: root.clone(),
             session: "new".into(),
+            legacy: Some(legacy),
         };
         let recovered = dir.load_previous();
         assert_eq!(recovered.len(), 1);
@@ -384,6 +459,39 @@ mod tests {
                 .all(|r| r.draft.subject == "legacy"),
             "the set-aside file is not offered again"
         );
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_store_writes_only_inside_the_folder_it_was_given() {
+        let root = scratch("given");
+        let store = DraftStore::in_folder(root.clone(), 1, 1);
+        assert_eq!(store.folder(), root);
+        assert_eq!(store.dir.path_for(DraftSlot::INLINE).parent(), Some(&*root));
+        assert!(
+            store.dir.legacy.is_none(),
+            "a caller's folder has no legacy file beside it"
+        );
+    }
+
+    #[test]
+    fn a_store_in_a_folder_recovers_what_an_earlier_session_left_there() {
+        let root = scratch("recover");
+        let earlier = DraftDir::new(root.clone(), 1, 1);
+        save_sync(&earlier, DraftSlot::window(3), &draft("left behind"));
+        // A file next to the folder must not be offered: only the folder counts.
+        fs::write(
+            root.parent().unwrap().join("compose-draft.json"),
+            serde_json::to_vec(&draft("beside the folder")).unwrap(),
+        )
+        .unwrap();
+        let store = DraftStore::in_folder(root.clone(), 2, 1);
+        let subjects: Vec<String> = store
+            .load_recovered()
+            .into_iter()
+            .map(|r| r.draft.subject)
+            .collect();
+        assert_eq!(subjects, ["left behind"]);
         fs::remove_dir_all(root.parent().unwrap()).unwrap();
     }
 }
