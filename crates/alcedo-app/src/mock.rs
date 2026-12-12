@@ -3,8 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, AccountId, Address, AuthMethod, Contact, ContactGroup, ContactId, ContactStatus,
-    Envelope, Folder, FolderId, GroupId, MessageId, OAuthProvider, SpecialUse, ThreadId,
+    Account, AccountId, AccountIdentity, AccountSignature, Address, AuthMethod, ComposeFormat,
+    Contact, ContactGroup, ContactId, ContactStatus, Envelope, Folder, FolderId, GroupId,
+    IdentityId, MessageId, OAuthProvider, Snippet, SnippetId, SpecialUse, SyncEvent, ThreadId,
     UNAPPROVED_GROUP_ID,
 };
 use chrono::{DateTime, Duration, Utc};
@@ -156,6 +157,113 @@ pub fn mock_contacts(now: DateTime<Utc>) -> (Vec<Contact>, Vec<ContactGroup>) {
         group(family, "Family", false, &[2, 5]),
     ];
     (contacts, groups)
+}
+
+/// The extra From addresses of the demo accounts, as the store lists them
+/// (the account's own address is not one). Only the first account has any, so
+/// the others show the From row without a choice.
+pub fn mock_identities(accounts: &[Account]) -> Vec<AccountIdentity> {
+    let Some(account) = accounts.first() else {
+        return Vec::new();
+    };
+    let identity = |name: &str, display_name: &str, email: &str| AccountIdentity {
+        id: IdentityId(Uuid::new_v5(&MOCK_NAMESPACE, name.as_bytes())),
+        account_id: account.id,
+        display_name: display_name.to_string(),
+        email: email.to_string(),
+    };
+    vec![
+        identity("identity-work", "Alice at Work", "alice.work@gmail.com"),
+        identity("identity-club", "Alice (Book Club)", "bookclub@gmail.com"),
+    ]
+}
+
+/// The signature the first demo account has (the others have none).
+pub fn mock_signature(accounts: &[Account]) -> Option<AccountSignature> {
+    let account = accounts.first()?;
+    Some(AccountSignature {
+        account_id: account.id,
+        format: ComposeFormat::Plain,
+        body: "Alice\nSent from Alcedo".to_string(),
+        inlines: Vec::new(),
+    })
+}
+
+/// Two more approved contacts, in no group, for the GNOME demo only: typing
+/// "sa" in To then has something to suggest. The desktop's mock does not use
+/// them, because its search suggestions list every contact (and `search.mjs`
+/// types `from:sam`).
+pub fn mock_extra_contacts(now: DateTime<Utc>) -> Vec<Contact> {
+    let contact = |id, email: &str, name: &str| Contact {
+        id: ContactId(id),
+        email: email.to_string(),
+        display_name: name.to_string(),
+        nickname: String::new(),
+        organization: String::new(),
+        notes: String::new(),
+        status: ContactStatus::Approved,
+        group_ids: Vec::new(),
+        created_at: now,
+        updated_at: now,
+        last_used_at: None,
+    };
+    vec![
+        contact(6, "sam.rivera@example.com", "Sam Rivera"),
+        contact(7, "sasha.petrov@example.com", "Sasha Petrov"),
+    ]
+}
+
+/// What the engine tells a window about writing mail, for the GNOME demo
+/// (which has no engine): each account's signature and From addresses, then
+/// the snippets, in the real start-up order.
+pub fn mock_compose_events(accounts: &[Account]) -> Vec<SyncEvent> {
+    let signature = mock_signature(accounts);
+    let identities = mock_identities(accounts);
+    let mut events = Vec::new();
+    for account in accounts {
+        events.push(SyncEvent::SignaturesUpdated {
+            account: account.id,
+            signature: signature
+                .clone()
+                .filter(|signature| signature.account_id == account.id),
+        });
+        events.push(SyncEvent::IdentitiesUpdated {
+            account: account.id,
+            identities: identities
+                .iter()
+                .filter(|identity| identity.account_id == account.id)
+                .cloned()
+                .collect(),
+        });
+    }
+    events.push(SyncEvent::SnippetsUpdated {
+        snippets: mock_snippets(),
+    });
+    events
+}
+
+/// The demo text snippets, in the order the store lists them.
+pub fn mock_snippets() -> Vec<Snippet> {
+    let snippet = |position: i32, name: &str, body: &str| Snippet {
+        id: SnippetId(Uuid::new_v5(&MOCK_NAMESPACE, name.as_bytes())),
+        name: name.to_string(),
+        format: ComposeFormat::Plain,
+        body: body.to_string(),
+        position,
+    };
+    vec![
+        snippet(0, "Thanks", "Thank you, I appreciate it."),
+        snippet(
+            1,
+            "Meeting request",
+            "Do you have time for a short call this week? Any afternoon works for me.",
+        ),
+        snippet(
+            2,
+            "Out of office",
+            "I am away until Monday and will answer when I am back.",
+        ),
+    ]
 }
 
 /// The people the demo accounts wrote to, newest first, as the store derives

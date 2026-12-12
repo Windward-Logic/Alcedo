@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, SpecialUse};
 use chrono::{DateTime, Duration, Utc};
 
+use super::compose::MockCompose;
 use crate::mock::{MockData, mock_accounts, mock_folders, mock_thread_id};
 use crate::mock_rich::{
     MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
@@ -34,6 +35,8 @@ pub struct MockFixture {
     /// The server refuses every sync with an error, so the error toast and
     /// the activity log can be tried end to end.
     pub refuse_sync: bool,
+    /// Identities, signatures, snippets and the failures of writing mail.
+    pub compose: MockCompose,
 }
 
 impl MockFixture {
@@ -67,6 +70,7 @@ impl MockFixture {
                 )
             })
             .collect();
+        let compose = MockCompose::demo(&data.accounts);
         let mut fixture = Self {
             accounts: data.accounts,
             folders,
@@ -76,6 +80,7 @@ impl MockFixture {
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
+            compose,
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
@@ -134,6 +139,7 @@ impl MockFixture {
             envelopes.push(mail.envelope(account, inbox, id, base - mail.age));
             bodies.insert(id, mail.body);
         }
+        let compose = MockCompose::demo(&accounts);
         let mut fixture = Self {
             folders: vec![(account.id, folders)],
             accounts,
@@ -143,6 +149,7 @@ impl MockFixture {
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
+            compose,
         };
         fixture.recount_folders();
         fixture
@@ -169,6 +176,7 @@ impl MockFixture {
                 envelope
             })
             .collect();
+        let compose = MockCompose::demo(&accounts);
         let mut fixture = Self {
             folders: vec![(account.id, folders)],
             accounts,
@@ -178,6 +186,7 @@ impl MockFixture {
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
             refuse_sync: false,
+            compose,
         };
         fixture.recount_folders();
         fixture

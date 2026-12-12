@@ -416,12 +416,12 @@ fn new_path(
     ))
 }
 
-fn status(account: AccountId, text: String) -> SyncEvent {
+pub(super) fn status(account: AccountId, text: String) -> SyncEvent {
     SyncEvent::Status { account, text }
 }
 
 /// The account's worker reports it is waiting again after each command.
-fn then_idle(account: AccountId, mut events: Vec<SyncEvent>) -> Vec<SyncEvent> {
+pub(super) fn then_idle(account: AccountId, mut events: Vec<SyncEvent>) -> Vec<SyncEvent> {
     events.push(status(account, "IDLE".into()));
     events
 }

@@ -3,22 +3,28 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands the desktop screen sends so far are answered (reading,
-//! flags, delete and undo, move and copy, folder operations, search); every other
-//! command is ignored (logged at debug level).
+//! flags, delete and undo, move and copy, folder operations, search, and
+//! writing mail: send, drafts, snippets, queued sends; see `compose.rs`); every
+//! other command is ignored (logged at debug level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
-//! with `SelectUnifiedInbox`) nor the contact, snippet and PGP events; and it
-//! sends `UnreadCounts` right after the folder lists, standing in for the
-//! account workers that send them a little later in the real engine. The rules live in [`EngineState`], which
-//! takes a command and returns the events to send, so they are tested without a
-//! runtime. `MockEngine::start` only moves commands and events between the
-//! channels and that state.
+//! with `SelectUnifiedInbox`) nor the PGP and remote-image-sender events; and
+//! it sends `UnreadCounts` right after the folder lists, standing in for the
+//! account workers that send them a little later in the real engine. In
+//! between it follows the real order: per account its folders, signature,
+//! From addresses and catch-all domains; then the queued sends left by an
+//! earlier run, the address book, the snippets and the people written to. The
+//! rules live in [`EngineState`], which takes a command and returns the events
+//! to send, so they are tested without a runtime. `MockEngine::start` only
+//! moves commands and events between the channels and that state.
 
+mod compose;
 mod delete;
 mod fixture;
 mod folders;
 mod moves;
+mod queued_sends;
 mod search;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -30,10 +36,11 @@ use alcedo_core::{
 use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
 
+use compose::ComposeState;
+pub use compose::{FAILING_RECIPIENT_DOMAIN, MockCompose};
 pub use fixture::MockFixture;
 use moves::Destination;
 
-use crate::mock::{mock_contacts, mock_sent_recipients};
 use crate::mock_rich::MockBody;
 
 /// Handle to a running mock engine. The engine stops when the command channel
@@ -77,11 +84,14 @@ pub(crate) struct EngineState {
     list_mode: MessageListMode,
     /// When a message moved to Trash; tests fix it.
     clock: fn() -> DateTime<Utc>,
+    /// Snippets, queued sends, drafts and the address book.
+    compose: ComposeState,
 }
 
 impl EngineState {
     pub(crate) fn new(fixture: MockFixture) -> Self {
         Self {
+            compose: ComposeState::new(&fixture.compose),
             fixture,
             images_allowed: HashSet::new(),
             image_senders: BTreeSet::new(),
@@ -91,10 +101,12 @@ impl EngineState {
     }
 
     /// Every account first (so the app knows them all before any folder
-    /// arrives), then each account's folders (only when it has some, as the
-    /// real engine does), then the unread counts of every account, then the
-    /// address book and the people written to.
-    fn startup_events(&self) -> Vec<SyncEvent> {
+    /// arrives); then, account by account, its folders (only when it has
+    /// some), its signature, its From addresses and its catch-all domains, as
+    /// the real engine does; then the unread counts of every account; the
+    /// sends queued before the last stop (when there are any); the address
+    /// book; the snippets; and the people written to.
+    fn startup_events(&mut self) -> Vec<SyncEvent> {
         let mut events: Vec<SyncEvent> = self
             .fixture
             .accounts
@@ -102,24 +114,17 @@ impl EngineState {
             .cloned()
             .map(SyncEvent::AccountAdded)
             .collect();
-        for (account, folders) in &self.fixture.folders {
-            if !folders.is_empty() {
-                events.push(SyncEvent::FoldersUpdated {
-                    account: *account,
-                    folders: folders.clone(),
-                });
-            }
+        for account in self.fixture.accounts.iter().map(|account| account.id) {
+            events.extend(self.folder_list(account).filter(|event| {
+                matches!(event, SyncEvent::FoldersUpdated { folders, .. } if !folders.is_empty())
+            }));
+            events.extend(self.compose_startup(account));
         }
         events.extend(self.all_unread_counts());
-        let (contacts, groups) = mock_contacts((self.clock)());
-        events.push(SyncEvent::ContactsChanged { contacts, groups });
-        events.push(SyncEvent::SentRecipientsChanged {
-            addresses: mock_sent_recipients(
-                &self.fixture.envelopes,
-                self.fixture.folders.iter().flat_map(|(_, folders)| folders),
-                &self.fixture.accounts,
-            ),
-        });
+        events.extend(self.queued_sends_recovered());
+        events.push(self.contacts_changed());
+        events.push(self.snippets_changed());
+        events.push(self.sent_recipients_changed());
         events
     }
 
@@ -211,6 +216,20 @@ impl EngineState {
             UiCommand::MarkFolderRead(id) => self.mark_folder_read(id),
             UiCommand::SyncFolder(id) => self.sync_folder(id),
             UiCommand::RefreshAccount(account) => self.refresh_account(account),
+            UiCommand::Send(draft) => self.send(draft),
+            UiCommand::PersistQueuedSend { id, draft } => self.persist_queued_send(id, draft),
+            UiCommand::ForgetQueuedSend { id } => self.forget_queued_send(id),
+            UiCommand::SaveImapDraft(draft) => self.save_imap_draft(draft),
+            UiCommand::DeleteImapDraft {
+                account,
+                folder,
+                uid,
+                message_id,
+            } => self.delete_imap_draft(account, folder, uid, &message_id),
+            UiCommand::UpsertSnippet(snippet) => self.upsert_snippet(snippet),
+            UiCommand::DeleteSnippet(id) => self.delete_snippet(id),
+            // The real engine ignores it too.
+            UiCommand::Compose(_) => Vec::new(),
             other => {
                 log_ignored(&other);
                 Vec::new()

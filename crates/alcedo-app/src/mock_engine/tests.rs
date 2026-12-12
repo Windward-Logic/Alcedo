@@ -51,25 +51,29 @@ fn startup_announces_every_account_before_any_folder() {
         .take_while(|e| matches!(e, SyncEvent::AccountAdded(_)))
         .count();
     assert_eq!(accounts, 3);
-    let (folders, rest) = events[accounts..].split_at(3);
+    // As the real engine does: each account's folders, then its signature,
+    // From addresses and catch-all domains, before the next account's.
+    let (per_account, rest) = events[accounts..].split_at(3 * 4);
+    for chunk in per_account.chunks(4) {
+        assert!(matches!(chunk[0], SyncEvent::FoldersUpdated { .. }));
+        assert!(matches!(chunk[1], SyncEvent::SignaturesUpdated { .. }));
+        assert!(matches!(chunk[2], SyncEvent::IdentitiesUpdated { .. }));
+        assert!(matches!(chunk[3], SyncEvent::CatchAllDomainsUpdated { .. }));
+    }
     let (counts, address_book) = rest.split_at(3);
-    assert!(
-        folders
-            .iter()
-            .all(|e| matches!(e, SyncEvent::FoldersUpdated { .. }))
-    );
     assert!(
         counts
             .iter()
             .all(|e| matches!(e, SyncEvent::UnreadCounts { .. }))
     );
-    // As the real engine does at start-up.
+    // Then the address book, the snippets and the people written to.
     assert!(matches!(
         address_book,
         [
             SyncEvent::ContactsChanged { contacts, .. },
+            SyncEvent::SnippetsUpdated { snippets },
             SyncEvent::SentRecipientsChanged { addresses },
-        ] if !contacts.is_empty() && !addresses.is_empty()
+        ] if !contacts.is_empty() && !snippets.is_empty() && !addresses.is_empty()
     ));
 }
 
@@ -495,6 +499,7 @@ fn a_sync_in_conversation_mode_sends_the_messages_then_the_grouped_list() {
     assert_eq!(lists, ["appended", "grouped"]);
 }
 
+mod compose;
 mod delete;
 mod folders;
 mod moves;
