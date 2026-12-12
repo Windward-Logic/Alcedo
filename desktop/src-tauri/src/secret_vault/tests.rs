@@ -618,6 +618,24 @@ fn only_an_unreadable_vault_means_sign_in_again() {
     }
 }
 
+/// The engine puts up the "sign in again" banner only for errors
+/// `is_auth_failure` accepts (an `Auth` error whose text does not look like a
+/// network blip), so every reason must pass it.
+#[test]
+fn every_unreadable_vault_puts_up_the_sign_in_banner() {
+    for why in [
+        Unreadable::TooShort,
+        Unreadable::TooLarge,
+        Unreadable::NotAVault,
+        Unreadable::UnknownVersion(2),
+        Unreadable::FailedCheck,
+        Unreadable::BadContents,
+    ] {
+        let err: Error = VaultError::Unreadable(why).into();
+        assert!(alcedo_core::is_auth_failure(&err), "{err}");
+    }
+}
+
 #[test]
 fn contents_round_trip_and_keep_unknown_kinds() {
     let mut contents = Contents::default();
