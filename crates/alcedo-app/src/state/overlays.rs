@@ -60,8 +60,9 @@ pub(super) struct Overlays {
     menu: Option<OpenMenu>,
     pub palette: Option<Palette>,
     pub editor: Option<FolderEditor>,
-    /// The question over the main window.
-    pub question: Option<Question>,
+    /// The questions over the main window, in the order they were asked.
+    /// The first that can still be asked is on screen; the rest wait for it.
+    pub questions: VecDeque<Question>,
     /// The question over each composer window, by the composer's id.
     pub window_questions: BTreeMap<u32, Question>,
     last_id: u32,

@@ -920,13 +920,39 @@ fn markdown_becomes_rendered_html_and_plain_text_keeps_the_marks() {
 }
 
 #[test]
-fn a_format_question_overtaken_by_discard_switches_nothing() {
+fn a_format_question_waiting_behind_discard_goes_with_the_message() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+    body(&mut session, "<b>kept</b>", BodyFormat::Html);
+    discard(&mut session);
+    choose_format(&mut session, BodyFormat::Plain, "<b>kept</b>");
+    assert_eq!(session.question().expect("asked").title, "Discard draft?");
+
+    let out = session.reply(true);
+
+    assert!(composer(&session).is_none());
+    assert!(session.question().is_none(), "{:?}", session.question());
+    let last_confirm = out.patches.iter().rev().find_map(|patch| match patch {
+        PatchKind::Confirm { confirm } => Some(confirm.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        last_confirm,
+        Some(None),
+        "the page is told nothing is asked"
+    );
+}
+
+#[test]
+fn a_discard_waits_for_the_format_question_and_a_late_answer_switches_nothing() {
     let mut session = Session::inbox();
     in_format(&mut session, "html");
     choose_format(&mut session, BodyFormat::Plain, "<b>kept</b>");
     let asked = session.question().expect("asked").id;
 
     discard(&mut session);
+    assert_eq!(session.question().expect("asked").id, asked, "it waits");
+    session.reply(false);
     assert_eq!(session.question().expect("asked").title, "Discard draft?");
     session.reply(true);
     session.apply(Intent::AnswerConfirm {

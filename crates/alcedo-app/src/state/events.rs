@@ -13,8 +13,8 @@ use chrono::{DateTime, TimeZone};
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
-    AppState, Effect, Outcome, columns, composing, conversations, drafting, folding, notices,
-    overlays, replying, sending, signing,
+    AppState, Effect, Outcome, asking, columns, composing, conversations, drafting, folding,
+    notices, overlays, replying, sending, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -375,7 +375,7 @@ fn sign_in_lost(state: &mut AppState, account: AccountId, message: &str, out: &m
 }
 
 /// A menu or dialog open on the folders must show what is there now.
-fn redraw_folder_overlays(state: &AppState, out: &mut Outcome) {
+fn redraw_folder_overlays(state: &mut AppState, out: &mut Outcome) {
     if state.overlays.folder_menu_target().is_some() {
         out.patch(overlays::menu_patch(state));
     }
@@ -384,11 +384,7 @@ fn redraw_folder_overlays(state: &AppState, out: &mut Outcome) {
             editor: state.folder_editor_dto(),
         });
     }
-    if state.overlays.question.is_some() {
-        out.patch(PatchKind::Confirm {
-            confirm: state.confirm_dto(),
-        });
-    }
+    asking::redraw(state, out);
 }
 
 /// The folder reopened from settings may be gone. Once every account has

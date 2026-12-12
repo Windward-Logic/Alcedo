@@ -600,7 +600,7 @@ pub(super) fn ask_about_recovered(state: &mut AppState, out: &mut Outcome) {
     if drafting.is_asked
         || drafting.recovered.is_empty()
         || state.accounts.is_empty()
-        || state.overlays.question.is_some()
+        || asking::is_asking(state)
     {
         return;
     }

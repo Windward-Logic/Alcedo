@@ -1,8 +1,10 @@
 //! The question on screen before something that cannot be undone: erasing
 //! mail, or deleting, emptying or date-deleting a folder. Destructive commands
-//! leave only through an accepted question. The main window has one; a
-//! composer in a window of its own has its own, about that message, so a
-//! question in one window never hides another's.
+//! leave only through an accepted question. The main window asks one at a
+//! time, in the order asked; a composer in a window of its own has its own,
+//! about that message, so a question in one window never hides another's.
+
+use std::collections::VecDeque;
 
 use alcedo_core::{ComposeFormat, Folder, FolderId, MessageId};
 use alcedo_i18n::{ntr, tr, trf};
@@ -28,7 +30,7 @@ use alcedo_core::compose_status::queued_send_recovery_text;
 /// The format a date field sends and is filled with.
 const DATE_FIELD: &str = "%Y-%m-%d";
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(super) enum Ask {
     /// A delete with something permanent in it; Delete Permanently has nothing
     /// to send to Trash.
@@ -81,6 +83,19 @@ pub(super) struct Question {
 }
 
 impl Ask {
+    /// The message being written that the question is about, wherever it
+    /// is asked.
+    fn about_composer(&self) -> Option<u32> {
+        match self {
+            Ask::DiscardDraft(composer)
+            | Ask::SendFromOtherAccount(composer)
+            | Ask::SendUnfinished(composer)
+            | Ask::SwitchFormat { composer, .. }
+            | Ask::ReplaceDraft { composer, .. } => Some(*composer),
+            _ => None,
+        }
+    }
+
     /// The message being written that the question is about. A Reply over
     /// it is asked in the main window, where the reply goes.
     fn composer(&self) -> Option<u32> {
@@ -107,10 +122,47 @@ pub(super) fn ask(state: &mut AppState, ask: Ask, out: &mut Outcome) {
             composing::patch(state, window, out);
         }
         None => {
-            state.overlays.question = Some(question);
+            // A second question waits for the first. GNOME's dialogs would
+            // cover it instead; here the question under the pointer never
+            // changes before it is answered. The same question asked again
+            // (a link clicked twice behind it, a key pressed twice before it
+            // showed) is asked once.
+            let questions = &mut state.overlays.questions;
+            if questions.iter().any(|asked| asked.ask == question.ask) {
+                return;
+            }
+            questions.push_back(question);
             out.patch(confirm_patch(state));
         }
     }
+}
+
+/// Whether a question is open over the main window, or waiting there.
+pub(super) fn is_asking(state: &AppState) -> bool {
+    !state.overlays.questions.is_empty()
+}
+
+/// What the questions are about may have changed (a folder went): the main
+/// window shows what can still be asked, and a recovery question that waited
+/// for a free window is asked now.
+pub(super) fn redraw(state: &mut AppState, out: &mut Outcome) {
+    if is_asking(state) {
+        drop_unaskable(state);
+        out.patch(confirm_patch(state));
+    }
+    drafting::ask_about_recovered(state, out);
+    sending::ask_about_queued(state, out);
+}
+
+/// Questions about a folder or a message that is gone can no longer be
+/// asked; they are dropped, so they do not hold up those behind them.
+fn drop_unaskable(state: &mut AppState) {
+    let questions = std::mem::take(&mut state.overlays.questions);
+    let askable: VecDeque<Question> = questions
+        .into_iter()
+        .filter(|question| state.question_dto(question).is_some())
+        .collect();
+    state.overlays.questions = askable;
 }
 
 /// Where the question `id` is asked: the main window, or the window of the
@@ -122,7 +174,7 @@ enum Asked {
 }
 
 fn find_question(state: &AppState, id: u32) -> Option<(Asked, &Question)> {
-    if let Some(question) = state.overlays.question.as_ref().filter(|q| q.id == id) {
+    if let Some(question) = state.overlays.questions.iter().find(|q| q.id == id) {
         return Some((Asked::Main, question));
     }
     state
@@ -133,12 +185,21 @@ fn find_question(state: &AppState, id: u32) -> Option<(Asked, &Question)> {
         .map(|(window, question)| (Asked::Window(*window), question))
 }
 
-fn take_question(state: &mut AppState, asked: Asked, out: &mut Outcome) -> Option<Question> {
+fn take_question(
+    state: &mut AppState,
+    id: u32,
+    asked: Asked,
+    out: &mut Outcome,
+) -> Option<Question> {
     match asked {
+        // The next question is shown once the answer has been carried out:
+        // the answer may take away what it is about.
         Asked::Main => {
-            let question = state.overlays.question.take();
-            out.patch(confirm_patch(state));
-            question
+            let questions = &mut state.overlays.questions;
+            questions
+                .iter()
+                .position(|q| q.id == id)
+                .and_then(|at| questions.remove(at))
         }
         Asked::Window(window) => {
             let question = state.overlays.window_questions.remove(&window);
@@ -174,14 +235,18 @@ pub(super) fn answer<Tz: TimeZone>(
         ),
         _ => None,
     };
-    let Some(question) = take_question(state, asked, out) else {
+    let Some(question) = take_question(state, id, asked, out) else {
         return Ok(());
     };
-    answer_question(state, question.ask, accept, other, through, now, out)?;
+    let answered = answer_question(state, question.ask, accept, other, through, now, out);
+    if matches!(asked, Asked::Main) {
+        drop_unaskable(state);
+        out.patch(confirm_patch(state));
+    }
     // A recovery question that waited for this one is asked now.
     drafting::ask_about_recovered(state, out);
     sending::ask_about_queued(state, out);
-    Ok(())
+    answered
 }
 
 fn answer_question<Tz: TimeZone>(
@@ -311,10 +376,13 @@ fn confirm_patch(state: &AppState) -> PatchKind {
 }
 
 impl AppState {
-    /// The main window's question. `None` when nothing is asked, or the
-    /// folder asked about is gone.
+    /// The main window's question: the first asked that can still be. `None`
+    /// when nothing is asked, or everything asked about is gone.
     pub(super) fn confirm_dto(&self) -> Option<ConfirmDto> {
-        self.question_dto(self.overlays.question.as_ref()?)
+        self.overlays
+            .questions
+            .iter()
+            .find_map(|question| self.question_dto(question))
     }
 
     /// The question over the window of `composer`, if it has one.
@@ -323,6 +391,11 @@ impl AppState {
     }
 
     fn question_dto(&self, question: &Question) -> Option<ConfirmDto> {
+        // Not about a message closed since it was asked: a Reply waiting
+        // behind an accepted Discard is dropped with it, and opens nothing.
+        if let Some(composer) = question.ask.about_composer() {
+            self.composing.get(composer)?;
+        }
         let mut date = None;
         let mut detail = None;
         let text = match &question.ask {

@@ -280,6 +280,7 @@ fn an_answer_to_an_old_question_does_nothing() {
     let mut session = Session::inbox();
     session.apply(Intent::DeletePermanently);
     let old = session.question().unwrap().id;
+    session.reply(false);
     session.apply(Intent::DeletePermanently);
 
     let out = session.apply(Intent::AnswerConfirm {
@@ -291,6 +292,18 @@ fn an_answer_to_an_old_question_does_nothing() {
 
     assert!(out.commands.is_empty());
     assert!(session.question().is_some());
+}
+
+#[test]
+fn deleting_twice_before_the_question_shows_asks_once() {
+    let mut session = Session::inbox();
+    session.apply(Intent::DeletePermanently);
+    session.apply(Intent::DeletePermanently);
+
+    let out = session.reply(false);
+
+    assert!(out.commands.is_empty());
+    assert!(session.question().is_none(), "{:?}", session.question());
 }
 
 #[test]

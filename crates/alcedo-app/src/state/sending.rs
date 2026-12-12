@@ -435,7 +435,7 @@ pub(super) fn ask_about_queued(state: &mut AppState, out: &mut Outcome) {
     if sending.is_asked
         || sending.recovered.is_empty()
         || state.accounts.is_empty()
-        || state.overlays.question.is_some()
+        || asking::is_asking(state)
     {
         return;
     }
