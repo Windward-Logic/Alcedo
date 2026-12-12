@@ -225,6 +225,22 @@ describe('a folder click while writing', () => {
     ]);
   });
 
+  it('sends the body just typed before an action that may move the message', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Composer', composer: draft });
+    ipc.intent.mockClear();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message body' }), { target: { value: 'Last words' } });
+    const rail = within(screen.getByRole('navigation', { name: 'Sections' }));
+    fireEvent.click(rail.getByRole('button', { name: 'Compose' }));
+    await act(async () => {});
+
+    expect(ipc.intent.mock.calls).toEqual([
+      [{ type: 'ComposerBody', id: draft.id, body: 'Last words', format: 'plain' }],
+      [{ type: 'RunAction', id: 'app.compose' }],
+    ]);
+  });
+
   it('changes the folder at once when nothing is being written', async () => {
     const { ipc } = await renderApp();
     fireEvent.click(screen.getByRole('button', { name: 'Everything' }));

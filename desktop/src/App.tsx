@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
-import type { ViewKey } from './bindings/ViewKey';
 import { ActivityDialog } from './components/ActivityDialog';
 import { AppRail } from './components/AppRail';
 import { CommandPalette } from './components/CommandPalette';
@@ -62,7 +61,15 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
   const { settings, composer } = screen;
   const canCompose = screen.list.header.mail.some((button) => button.action === 'app.compose' && button.enabled);
-  const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
+  // A folder of another account, Compose over an open message, or a palette
+  // entry that goes to a folder rewrite the message being written, so the
+  // body as typed goes first, in the composer's own order.
+  const sendAfterBodyRef = useRef<((intent: Intent) => void) | null>(null);
+  const sendAfterBody = useCallback(
+    (intent: Intent) => (sendAfterBodyRef.current ? sendAfterBodyRef.current(intent) : send(intent)),
+    [send],
+  );
+  const runAction = useCallback((id: string) => sendAfterBody({ type: 'RunAction', id }), [sendAfterBody]);
   const { actions, confirm, picker, folderEditor, activity, menu, palette } = screen;
   const keys = useMemo(
     () => keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, palette }),
@@ -71,14 +78,6 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
-  // A folder of another account rewrites the message being written, so the
-  // body as typed goes first, in the composer's own order.
-  const sendAfterBodyRef = useRef<((intent: Intent) => void) | null>(null);
-  const selectView = (view: ViewKey) => {
-    const intent: Intent = { type: 'SelectView', view };
-    if (sendAfterBodyRef.current) sendAfterBodyRef.current(intent);
-    else send(intent);
-  };
   return (
     <div className="window">
       <div className="window-body">
@@ -93,7 +92,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           menuButton={screen.list.header.main_menu.map((button) => (
             <MainMenuButton key={button.action} button={button} onRun={runAction} />
           ))}
-          onSelect={selectView}
+          onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
           onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
@@ -169,7 +168,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             )}
           </div>
         </main>
-        <Overlays screen={screen} send={send} menuAt={menuAt} />
+        <Overlays screen={screen} send={send} runAction={runAction} menuAt={menuAt} />
       </div>
       <StatusBar status={screen.status} onRun={runAction} onRefreshClock={() => send({ type: 'RefreshClock' })} />
     </div>
@@ -178,7 +177,18 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 
 /** What lies over the window: toasts, the activity log, a question, the
  * folder dialogs, the menus and the command palette. */
-function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Intent): void; menuAt: Point }) {
+function Overlays({
+  screen,
+  send,
+  runAction,
+  menuAt,
+}: {
+  screen: Screen;
+  send(intent: Intent): void;
+  /** Runs an action after the body being written, as the main window does. */
+  runAction(id: string): void;
+  menuAt: Point;
+}) {
   const undo = useCallback((id: number) => send({ type: 'UndoToast', id }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
@@ -234,7 +244,7 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
           key={palette.id}
           palette={palette}
           onFilter={(query) => send({ type: 'FilterPalette', id: palette.id, query })}
-          onRun={(id) => send({ type: 'RunAction', id })}
+          onRun={runAction}
           onClose={() => send({ type: 'ClosePalette', id: palette.id })}
         />
       )}
@@ -242,7 +252,7 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
         <ContextMenu
           menu={menu}
           at={menuAt}
-          onRun={(id) => send({ type: 'RunAction', id })}
+          onRun={runAction}
           onClose={() => send({ type: 'CloseMenu' })}
         />
       )}
