@@ -919,7 +919,7 @@ pub(super) async fn save_attachments(
         .to_ascii_lowercase();
         if alcedo_imap::attachment_bytes_are_undecoded_base64(&mime, &attachment.bytes) {
             failures += 1;
-            warn!(filename = %filename, "attachment bytes are undecoded base64; not storing");
+            warn!(message = ?stored.id, %mime, "attachment bytes are undecoded base64; not storing");
             continue;
         }
         let stored_cid = if attachment.disposition_attachment
@@ -1109,6 +1109,46 @@ mod tests {
         let sent = "<html><body><p>Thanks</p><p>On Jan 1, Alice &lt;alice@example.com&gt; wrote:</p><blockquote>Hi</blockquote></body></html>";
         let plain = "Thanks\n\nOn Jan 1, Alice <alice@example.com> wrote:\n\nHi";
         assert_eq!(recover_html_body(sent, plain), sent);
+    }
+
+    #[test]
+    fn undecoded_attachment_bytes_are_refused_without_logging_the_file_name() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+        let full = alcedo_imap::FullMessage {
+            raw: Vec::new(),
+            subject: String::new(),
+            text: String::new(),
+            html: String::new(),
+            list_unsubscribe: None,
+            attachments: vec![alcedo_imap::FetchedAttachment {
+                filename: "Letters to Sam.jpg".to_string(),
+                cid: None,
+                bytes: b"/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD".to_vec(),
+                content_type: ("image".to_string(), "jpeg".to_string()),
+                disposition_attachment: true,
+            }],
+            reaction: None,
+            incomplete_attachments: Vec::new(),
+        };
+        let stored = minimal_stored_message(None, None);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("runtime");
+
+        let log = crate::worker::test_support::info_log_of(|| {
+            let _ = runtime.block_on(save_attachments(&stored, &full, &store));
+        });
+
+        assert!(
+            log.contains("undecoded base64"),
+            "the refusal is logged: {log}"
+        );
+        assert!(
+            !log.contains("Letters to Sam"),
+            "the file name is not: {log}"
+        );
     }
 
     fn minimal_stored_message(
