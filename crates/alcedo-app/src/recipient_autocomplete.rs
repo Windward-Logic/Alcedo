@@ -3,7 +3,7 @@
 //! desktop app both ask here.
 
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{BinaryHeap, HashSet};
 
 use alcedo_core::{Address, Contact, ContactGroup, ContactStatus, GroupId};
 
@@ -42,14 +42,16 @@ impl RecipientSuggestion {
 
 /// Whether `addr` matches the lower-cased query `q`.
 pub fn sent_person_matches(addr: &Address, q: &str) -> bool {
-    if q.is_empty() {
-        return true;
-    }
-    addr.email.to_ascii_lowercase().contains(q)
-        || addr.display_name().to_ascii_lowercase().contains(q)
+    contains_ignoring_case(&addr.email, q) || contains_ignoring_case(&addr.display_name(), q)
 }
 
-/// Up to [`MAX_AUTOCOMPLETE`] suggestions for the typed `query`.
+/// Up to [`MAX_AUTOCOMPLETE`] suggestions for the typed `query`: groups, then
+/// contacts, then people written to before. In each part a name that starts
+/// with the query comes before one that only holds it, then by name.
+///
+/// One pass over each list, keeping only the best few seen so far: time
+/// O(contacts + groups + sent) plus a heap step (log of [`MAX_AUTOCOMPLETE`])
+/// for each match that beats the kept ones; space O(MAX_AUTOCOMPLETE).
 pub fn recipient_suggestions(
     query: &str,
     contacts: &[Contact],
@@ -60,82 +62,125 @@ pub fn recipient_suggestions(
         return Vec::new();
     }
     let q = query.to_ascii_lowercase();
-    let mut items = Vec::new();
-    let mut seen_emails: HashSet<String> = HashSet::new();
-
-    let mut matching_groups: Vec<_> = groups
-        .iter()
-        .filter(|g| !g.is_system && g.name.to_ascii_lowercase().contains(&q))
-        .collect();
-    matching_groups.sort_by(|a, b| {
-        let a_prefix = a.name.to_ascii_lowercase().starts_with(&q);
-        let b_prefix = b.name.to_ascii_lowercase().starts_with(&q);
-        match (a_prefix, b_prefix) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            _ => a.name.cmp(&b.name),
-        }
-    });
-    for group in matching_groups {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
-        }
-        items.push(RecipientSuggestion::Group {
-            id: group.id,
-            name: group.name.clone(),
-            members: group.member_ids.len(),
-        });
-    }
-
-    let mut approved: Vec<_> = contacts
-        .iter()
-        .filter(|c| c.status == ContactStatus::Approved && contact_matches_query(c, &q))
-        .collect();
-    approved.sort_by_key(|a| contact_rank(a, &q));
-    for contact in approved {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
-        }
-        seen_emails.insert(contact.email.to_ascii_lowercase());
-        items.push(person_item(contact));
-    }
-
-    if q.len() >= 2 {
-        let mut suggested: Vec<_> = contacts
+    let mut items: Vec<RecipientSuggestion> = best_few(
+        groups
             .iter()
-            .filter(|c| c.status == ContactStatus::Suggested && contact_matches_query(c, &q))
-            .collect();
-        suggested.sort_by_key(|a| contact_rank(a, &q));
-        for contact in suggested {
-            if items.len() >= MAX_AUTOCOMPLETE {
-                break;
-            }
-            if seen_emails.insert(contact.email.to_ascii_lowercase()) {
+            .filter(|g| !g.is_system && contains_ignoring_case(&g.name, &q)),
+        MAX_AUTOCOMPLETE,
+        |g| (!starts_with_ignoring_case(&g.name, &q), g.name.as_str(), ""),
+    )
+    .into_iter()
+    .map(|group| RecipientSuggestion::Group {
+        id: group.id,
+        name: group.name.clone(),
+        members: group.member_ids.len(),
+    })
+    .collect();
+
+    let mut seen_emails: HashSet<String> = HashSet::new();
+    // Contacts only suggested by mail are offered from two letters on.
+    let contact_tiers = [(ContactStatus::Approved, 1), (ContactStatus::Suggested, 2)];
+    for (status, shortest_query) in contact_tiers {
+        let room = MAX_AUTOCOMPLETE - items.len();
+        if room == 0 || q.len() < shortest_query {
+            continue;
+        }
+        let best = best_few(
+            contacts
+                .iter()
+                .filter(|c| c.status == status && contact_matches_query(c, &q)),
+            room,
+            |c| {
+                (
+                    !contact_starts_with(c, &q),
+                    c.display_name.as_str(),
+                    c.email.as_str(),
+                )
+            },
+        );
+        for contact in best {
+            // A suggested contact is left out when its address was offered above.
+            let is_new = seen_emails.insert(contact.email.to_ascii_lowercase());
+            if status == ContactStatus::Approved || is_new {
                 items.push(person_item(contact));
             }
         }
     }
 
-    let mut sent_matches: Vec<_> = sent
-        .iter()
-        .filter(|addr| {
-            let email = addr.email.to_ascii_lowercase();
-            !seen_emails.contains(&email) && sent_person_matches(addr, &q)
-        })
-        .collect();
-    sent_matches.sort_by_key(|a| sent_rank(a, &q));
-    for addr in sent_matches {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
+    let room = MAX_AUTOCOMPLETE - items.len();
+    if room > 0 {
+        let best = best_few(
+            sent.iter().filter(|addr| {
+                sent_person_matches(addr, &q)
+                    && !seen_emails.contains(&addr.email.to_ascii_lowercase())
+            }),
+            room,
+            |addr| {
+                let starts = starts_with_ignoring_case(&addr.email, &q)
+                    || starts_with_ignoring_case(&addr.display_name(), &q);
+                (!starts, addr.email.as_str(), "")
+            },
+        );
+        let mut offered = HashSet::new();
+        for addr in best {
+            if offered.insert(addr.email.to_ascii_lowercase()) {
+                items.push(RecipientSuggestion::Person {
+                    email: addr.email.clone(),
+                    title: addr.display_name(),
+                });
+            }
         }
-        seen_emails.insert(addr.email.to_ascii_lowercase());
-        items.push(RecipientSuggestion::Person {
-            email: addr.email.clone(),
-            title: addr.display_name(),
-        });
     }
-
     items
+}
+
+/// The `limit` smallest of `candidates` by `key`, smallest first, in one pass:
+/// a heap of the best so far loses its worst whenever it is over `limit`.
+fn best_few<'a, T>(
+    candidates: impl Iterator<Item = &'a T>,
+    limit: usize,
+    key: impl Fn(&'a T) -> (bool, &'a str, &'a str),
+) -> Vec<&'a T> {
+    let mut heap = BinaryHeap::with_capacity(limit + 1);
+    for candidate in candidates {
+        heap.push(Ranked {
+            key: key(candidate),
+            item: candidate,
+        });
+        if heap.len() > limit {
+            heap.pop();
+        }
+    }
+    heap.into_sorted_vec()
+        .into_iter()
+        .map(|ranked| ranked.item)
+        .collect()
+}
+
+/// A candidate with its rank. Only the key is compared.
+struct Ranked<'a, T> {
+    key: (bool, &'a str, &'a str),
+    item: &'a T,
+}
+
+impl<T> PartialEq for Ranked<'_, T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+
+impl<T> Eq for Ranked<'_, T> {}
+
+impl<T> PartialOrd for Ranked<'_, T> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl<T> Ord for Ranked<'_, T> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.key.cmp(&other.key)
+    }
 }
 
 fn person_item(contact: &Contact) -> RecipientSuggestion {
@@ -151,25 +196,30 @@ fn person_item(contact: &Contact) -> RecipientSuggestion {
 }
 
 fn contact_matches_query(contact: &Contact, q: &str) -> bool {
-    contact.email.to_ascii_lowercase().contains(q)
-        || contact.display_name.to_ascii_lowercase().contains(q)
-        || contact.nickname.to_ascii_lowercase().contains(q)
+    contains_ignoring_case(&contact.email, q)
+        || contains_ignoring_case(&contact.display_name, q)
+        || contains_ignoring_case(&contact.nickname, q)
 }
 
-fn contact_rank(contact: &Contact, q: &str) -> (bool, String) {
-    let email = contact.email.to_ascii_lowercase();
-    let name = contact.display_name.to_ascii_lowercase();
-    let nick = contact.nickname.to_ascii_lowercase();
-    (
-        email.starts_with(q) || name.starts_with(q) || nick.starts_with(q),
-        contact.display_name.clone(),
-    )
+fn contact_starts_with(contact: &Contact, q: &str) -> bool {
+    starts_with_ignoring_case(&contact.email, q)
+        || starts_with_ignoring_case(&contact.display_name, q)
+        || starts_with_ignoring_case(&contact.nickname, q)
 }
 
-fn sent_rank(addr: &Address, q: &str) -> (bool, String) {
-    let email = addr.email.to_ascii_lowercase();
-    let name = addr.display_name().to_ascii_lowercase();
-    (email.starts_with(q) || name.starts_with(q), email)
+/// `q` is lower case. Letters are compared as ASCII, as GNOME did.
+fn contains_ignoring_case(text: &str, q: &str) -> bool {
+    q.is_empty()
+        || text
+            .as_bytes()
+            .windows(q.len())
+            .any(|window| window.eq_ignore_ascii_case(q.as_bytes()))
+}
+
+fn starts_with_ignoring_case(text: &str, q: &str) -> bool {
+    text.as_bytes()
+        .get(..q.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(q.as_bytes()))
 }
 
 #[cfg(test)]
@@ -289,5 +339,58 @@ mod tests {
     #[test]
     fn nothing_is_offered_for_an_empty_query() {
         assert!(recipient_suggestions("", &sample_contacts(), &[], &[]).is_empty());
+    }
+
+    fn names(items: &[RecipientSuggestion]) -> Vec<String> {
+        items
+            .iter()
+            .map(|item| match item {
+                RecipientSuggestion::Person { title, .. } => title.clone(),
+                RecipientSuggestion::Group { name, .. } => name.clone(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_name_that_starts_with_the_query_comes_before_one_that_only_holds_it() {
+        let contacts = vec![
+            approved(1, "Isabel", "isabel@example.com"),
+            approved(2, "Sam Rivera", "sam@example.com"),
+            approved(3, "Rosa", "rosa@example.com"),
+        ];
+        let items = recipient_suggestions("sa", &contacts, &[], &[]);
+        assert_eq!(names(&items), ["Sam Rivera", "Isabel", "Rosa"]);
+    }
+
+    #[test]
+    fn a_sent_address_that_starts_with_the_query_comes_before_one_that_only_holds_it() {
+        let sent = vec![
+            Address {
+                name: None,
+                email: "elsa@example.com".to_string(),
+            },
+            Address {
+                name: None,
+                email: "sam@example.com".to_string(),
+            },
+        ];
+        let items = recipient_suggestions("sa", &[], &[], &sent);
+        assert_eq!(emails(&items), ["sam@example.com", "elsa@example.com"]);
+    }
+
+    #[test]
+    fn a_long_address_book_gives_the_best_few_in_order() {
+        let contacts: Vec<Contact> = (0..5_000)
+            .map(|n| approved(n, &format!("Person {n:05}"), &format!("p{n}@example.com")))
+            .chain([approved(9_000, "Zed Sam", "zed@example.com")])
+            .collect();
+        let items = recipient_suggestions("per", &contacts, &[], &[]);
+        assert_eq!(items.len(), MAX_AUTOCOMPLETE);
+        assert_eq!(
+            names(&items),
+            (0..MAX_AUTOCOMPLETE)
+                .map(|n| format!("Person {n:05}"))
+                .collect::<Vec<_>>()
+        );
     }
 }
