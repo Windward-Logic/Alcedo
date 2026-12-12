@@ -5,13 +5,13 @@
 // - the frame runs its own script file and nothing else, and loads nothing
 //   from the network (its CSP);
 // - the frame cannot call an app command: it has no `invoke`, cannot read the
-//   page's, and Tauri's two IPC routes refuse it; the editor page loaded on
-//   its own (where Tauri does give it `invoke`) is refused by the guard;
+//   page's, its fetch to the ipc: route is refused and the postMessage route
+//   is closed; the editor page cannot load as the whole window (where Tauri
+//   would give it `invoke`);
 // - a postMessage from another window, or from another frame on the same
 //   origin (the mail origin, or the app's own), is ignored by the page and by
 //   the editor.
-// - the same refusal holds for the editor page loaded on its own in a composer
-//   window of its own (task 3.10).
+// - the same refusal holds in a composer window of its own (task 3.10).
 // Each refusal has a positive control that shows the same step works for the
 // right sender. Run: dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh editor-guard.mjs
 import { readFileSync } from 'node:fs';
@@ -70,24 +70,19 @@ const RAW_IPC = (key) => `JSON.stringify({
   options: { headers: { Origin: '${APP_ORIGIN}' } }, __TAURI_INVOKE_KEY__: ${key},
 })`;
 
-/** The editor page on its own: its policy blocks the ipc: route, and Tauri's
- * fallback, the postMessage route, is closed, so its call is never answered;
- * a refusal by the origin guard would do as well. */
-const REFUSED = ['no answer', 'rejected: refused'];
-
-/** Load the editor page on its own in the window in front and call a command
- * from it, naming the app origin: what came back. */
+/**
+ * Try to load the editor page on its own, as the whole window in front: the
+ * window refuses any page but the app's own as its main document
+ * (webkit_ipc.rs), so it stays on the page it showed, and the editor page,
+ * where Tauri would give it `invoke`, never runs there. What happened.
+ */
 async function editorPageAlone() {
+  const before = await app.url();
   await app.run(`location.href = '${MAIL_ORIGIN}/compose/1'`);
-  await waitUntil('the editor page on its own', async () => (await app.url()) === `${MAIL_ORIGIN}/compose/1`, 10_000);
-  await waitUntil('its script', () => app.run("return typeof window.alcedoCompose === 'object'"), 10_000);
-  await app.run(`
-    window.__outcome = null;
-    window.__TAURI_INTERNALS__
-      .invoke('window_frame', {}, { headers: { Origin: '${APP_ORIGIN}' } })
-      .then(() => { window.__outcome = 'resolved'; }, (error) => { window.__outcome = 'rejected: ' + error; });
-  `);
-  return waitUntil('the invoke outcome', () => app.run('return window.__outcome'), 10_000).catch(() => 'no answer');
+  await pause(2000);
+  const after = await app.url();
+  const editor = await app.run("return typeof window.alcedoCompose").catch((error) => String(error));
+  return after === before && editor === 'undefined' ? 'refused' : `loaded (${after}, editor ${editor})`;
 }
 
 try {
@@ -103,7 +98,7 @@ try {
   await app.request('POST', '/window', { handle: own });
   await waitUntil('the message in its window', () => app.run(`return !!document.querySelector('.composer:not([hidden])')`), 15_000);
   const inWindow = await editorPageAlone();
-  expect(REFUSED.includes(inWindow), `in a composer window, the editor page on its own cannot call a command (${inWindow})`);
+  expect(inWindow === 'refused', `in a composer window, the editor page cannot become the whole window (${inWindow})`);
   await app.request('POST', '/window', { handle: main });
 
   await app.run(`location.href = '${HARNESS_URL}'`);
@@ -303,9 +298,9 @@ try {
   const body = await inFrame('iframe.editor-frame', "return document.getElementById('editor').innerHTML");
   expect(!body.includes('FORGED'), 'a call from another frame, on the mail or the app origin, does not reach the editor');
 
-  // --- The editor page on its own gets Tauri's invoke, and is refused ---
+  // --- The editor page on its own would get Tauri's invoke: it cannot load ---
   const alone = await editorPageAlone();
-  expect(REFUSED.includes(alone), `the editor page on its own cannot call a command, even naming the app origin (${alone})`);
+  expect(alone === 'refused', `the editor page cannot become the whole window (${alone})`);
 } catch (error) {
   failures.push(String(error));
   console.log(`FAIL ${error}`);

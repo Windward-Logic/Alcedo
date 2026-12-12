@@ -8,6 +8,16 @@
 //! handler which frame sent a message (open item 9). The app's page never
 //! needs the fallback on Linux, so the route is closed and the origin guard
 //! reads an `Origin` that WebKit wrote.
+//!
+//! The guard also reads the window's address. Tauri's `on_navigation` cannot
+//! tell the main frame from a frame, so the window refuses, here, any page
+//! but the app's own as its main document (open item 10).
+
+#[cfg(target_os = "linux")]
+use tauri::Url;
+
+#[cfg(target_os = "linux")]
+use crate::webview_policy::{TrustedOrigins, may_show_in_main_frame};
 
 /// Close the postMessage IPC route of `window`; the `ipc:` route stays.
 #[cfg(target_os = "linux")]
@@ -27,3 +37,67 @@ pub fn close_post_message_route(window: &tauri::WebviewWindow) -> tauri::Result<
 /// The name wry registers its message handler under.
 #[cfg(target_os = "linux")]
 const POST_MESSAGE_HANDLER: &str = "ipc";
+
+/// Refuse any page but the app's own as the whole window of `window`.
+///
+/// Tauri's `on_navigation` gets only a URL, for the main frame and every
+/// frame alike, so the rule that lets a mail document load in a frame let it
+/// load as the whole window too, where Tauri gives it `invoke` and its key.
+/// WebKitGTK says which frame a load is for in one place only: the policy
+/// decision on the response of the main frame's own document. Anything there
+/// but an app page is ignored, so the window's address, which the origin
+/// guard reads, only ever names an app page (open item 10).
+#[cfg(target_os = "linux")]
+pub fn refuse_foreign_main_frame(
+    window: &tauri::WebviewWindow,
+    trusted: TrustedOrigins,
+) -> tauri::Result<()> {
+    use gtk::glib::prelude::Cast;
+    use webkit2gtk::{
+        PolicyDecisionExt, PolicyDecisionType, ResponsePolicyDecision, ResponsePolicyDecisionExt,
+        URIResponseExt, WebViewExt,
+    };
+
+    window.with_webview(move |webview| {
+        // wry answers every navigation decision itself and leaves the
+        // response decisions alone, so this handler sees each of those.
+        webview
+            .inner()
+            .connect_decide_policy(move |_, decision, kind| {
+                if kind != PolicyDecisionType::Response {
+                    return false;
+                }
+                let Some(response) = decision.downcast_ref::<ResponsePolicyDecision>() else {
+                    return false;
+                };
+                if !response.is_main_frame_main_resource() {
+                    return false;
+                }
+                let shown = response
+                    .response()
+                    .and_then(|response| response.uri())
+                    .and_then(|uri| Url::parse(&uri).ok());
+                if shown.as_ref().is_some_and(|url| may_show(url, &trusted)) {
+                    return false;
+                }
+                tracing::warn!(
+                    scheme = shown.as_ref().map(Url::scheme),
+                    "refused as the whole window: not an app page"
+                );
+                decision.ignore();
+                true
+            });
+    })
+}
+
+/// [`may_show_in_main_frame`], plus the guard check's probe page in a debug
+/// build (`e2e_guard.rs`), which must load as the whole window to show the
+/// origin guard refusing it.
+#[cfg(target_os = "linux")]
+fn may_show(url: &Url, trusted: &TrustedOrigins) -> bool {
+    #[cfg(debug_assertions)]
+    if crate::e2e_guard::is_probe_page(url) {
+        return true;
+    }
+    may_show_in_main_frame(url, trusted)
+}

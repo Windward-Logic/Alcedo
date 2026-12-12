@@ -95,15 +95,21 @@ fn mail_window<'a, M: Manager<Wry>>(
 }
 
 /// What every window gets once built: spell checking in the language set,
-/// and on Linux only the IPC route whose `Origin` WebKit writes.
-fn finish(window: &WebviewWindow, spell_language: &str) -> tauri::Result<()> {
+/// and on Linux only the IPC route whose `Origin` WebKit writes, and only the
+/// app's pages as the window's own document.
+fn finish(
+    window: &WebviewWindow,
+    spell_language: &str,
+    trusted: TrustedOrigins,
+) -> tauri::Result<()> {
     #[cfg(target_os = "linux")]
     {
         crate::webkit_ipc::close_post_message_route(window)?;
+        crate::webkit_ipc::refuse_foreign_main_frame(window, trusted)?;
         crate::spell_check::enable(window, spell_language)?;
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = (window, spell_language);
+    let _ = (window, spell_language, trusted);
     Ok(())
 }
 
@@ -115,12 +121,12 @@ pub fn open_main_window<M: Manager<Wry>>(
     (width, height): (u32, u32),
     spell_language: &str,
 ) -> tauri::Result<WebviewWindow> {
-    let window = mail_window(manager, MAIN_WINDOW, trusted, bridge)
+    let window = mail_window(manager, MAIN_WINDOW, trusted.clone(), bridge)
         .title("Alcedo")
         .inner_size(f64::from(width), f64::from(height))
         .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
         .build()?;
-    finish(&window, spell_language)?;
+    finish(&window, spell_language, trusted)?;
     Ok(window)
 }
 
@@ -139,12 +145,12 @@ pub fn show_composer_window(
         return window.set_focus();
     }
     let bridge = app.state::<BridgeHandle>().inner().clone();
-    let window = mail_window(app, label, trusted, bridge.clone())
+    let window = mail_window(app, label, trusted.clone(), bridge.clone())
         .title(title)
         .inner_size(COMPOSER_WINDOW_SIZE.0, COMPOSER_WINDOW_SIZE.1)
         .min_inner_size(MIN_COMPOSER_WINDOW_SIZE.0, MIN_COMPOSER_WINDOW_SIZE.1)
         .build()?;
-    finish(&window, spell_language)?;
+    finish(&window, spell_language, trusted)?;
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();

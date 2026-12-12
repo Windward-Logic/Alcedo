@@ -1,5 +1,6 @@
 //! Test-only page for `e2e/guard.mjs`: a page on the mail origin with scripts
-//! allowed, which tries to call an app command so the check can see the origin
+//! allowed, loaded as the whole window (which refuses every other mail page
+//! there), which tries to call an app command so the check can see the origin
 //! guard refuse it. Real mail never gets either: its policy allows no script.
 //!
 //! The module is compiled into debug builds only (`lib.rs`), and the page is
@@ -54,6 +55,15 @@ pub fn probe_page(path: &str) -> Option<Response<Vec<u8>>> {
         .header(header::CACHE_CONTROL, "no-store")
         .body(PROBE_PAGE.as_bytes().to_vec())
         .ok()
+}
+
+/// True for the probe page's address when this run is the guard check: the
+/// window then lets it load as its main document (`webkit_ipc.rs`), so the
+/// check can show the origin guard refusing it.
+pub fn is_probe_page(url: &tauri::Url) -> bool {
+    let is_set = |name| std::env::var_os(name).is_some();
+    url.as_str() == format!("{}{PROBE_PATH}", crate::webview_policy::mail_origin())
+        && is_probe_request(url.path(), is_set(ENABLE_ENV), is_set("ALCEDO_MOCK"))
 }
 
 fn is_probe_request(path: &str, is_guard_check: bool, is_mock: bool) -> bool {

@@ -114,6 +114,14 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
             || is_editor_page_path(url.path()))
 }
 
+/// True when `url` may be the window's own document, its main frame: the
+/// app's pages only. Mail documents, previews and the compose editor load in
+/// frames; as the whole window, a page gets Tauri's `invoke` and its key, and
+/// the window's address is what [`is_trusted_ipc_request`] reads.
+pub fn may_show_in_main_frame(url: &Url, trusted: &TrustedOrigins) -> bool {
+    trusted.contains(&origin_of(url))
+}
+
 /// True for this platform's form of the mail origin only: on Linux the
 /// Windows form is a loopback web address, which must never load.
 fn is_mail_origin(origin: &str) -> bool {
@@ -304,6 +312,36 @@ mod tests {
         ] {
             assert!(!may_load(&url(refused), &trusted), "{refused}");
         }
+    }
+
+    #[test]
+    fn only_app_pages_may_be_the_whole_window() {
+        let trusted = built();
+        assert!(may_show_in_main_frame(&app_page(), &trusted));
+        assert!(may_show_in_main_frame(
+            &url("tauri://localhost/editor-harness.html"),
+            &trusted
+        ));
+        for refused in [
+            format!("{}/compose/1", mail_origin()),
+            format!("{}/msg/4?k=ab", mail_origin()),
+            format!("{}/preview/3?k=ab", mail_origin()),
+            "about:blank".to_string(),
+            "http://localhost:1420/".to_string(),
+            "https://example.com/".to_string(),
+        ] {
+            assert!(
+                !may_show_in_main_frame(&url(&refused), &trusted),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_dev_server_may_be_the_whole_window_only_when_developing() {
+        let dev_page = url("http://localhost:1420/");
+        assert!(may_show_in_main_frame(&dev_page, &developing()));
+        assert!(!may_show_in_main_frame(&dev_page, &built()));
     }
 
     #[test]
