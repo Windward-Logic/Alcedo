@@ -135,7 +135,11 @@ impl MailModel {
                         self.signatures.get(&account_id),
                         &draft.body_text,
                     );
-                    if !is_open {
+                    if is_open {
+                        // As Compose does over an open composer: From follows
+                        // the account on screen.
+                        self.sync_inline_composer_from_account(account_id);
+                    } else {
                         self.cmd.emit(UiCommand::Compose(draft.clone()));
                     }
                     self.show_composer();

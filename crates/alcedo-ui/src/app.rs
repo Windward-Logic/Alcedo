@@ -590,8 +590,11 @@ impl Component for AppModel {
                 self.mail.emit(MailMsg::Compose);
             }
             AppMsg::ComposeMailto(address) => {
-                self.show_pane(ContentPane::Composer);
+                // The mail pane must see whether a draft is open before the
+                // pane is shown: showing the composer first makes every
+                // composer look open.
                 self.mail.emit(MailMsg::ComposeMailto(address));
+                self.show_pane(ContentPane::Composer);
             }
             AppMsg::ShowSpace(name) => self.show_pane(ContentPane::Space(name)),
             AppMsg::ShowContacts => {
