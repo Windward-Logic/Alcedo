@@ -51,12 +51,41 @@ try {
       selected: row.classList.contains('selected'),
       expanded: row.querySelector('.thread-slot .cell-button')?.getAttribute('aria-expanded') ?? null,
     }))`);
+  /** What the page shows, for a message when a wait runs out. */
+  const shownNow = async () =>
+    JSON.stringify({
+      field: await fieldText(),
+      status: await text('.status-folder'),
+      rowCount: await rowCount(),
+      rows: await rows(),
+    });
+  /** `waitUntil`, saying what the page showed when it gave up. */
+  const waitFor = async (what, check, timeoutMs) => {
+    try {
+      return await waitUntil(what, check, timeoutMs);
+    } catch (error) {
+      throw new Error(`${error.message}; the page showed ${await shownNow()}`, { cause: error });
+    }
+  };
   /** The rows once every one of them passes `check`. */
   const rowsThatAll = (what, check) =>
-    waitUntil(what, async () => {
+    waitFor(what, async () => {
       const shown = await rows();
       return shown.length > 0 && shown.length === (await rowCount()) && shown.every(check) ? shown : null;
     });
+  /** The field reads `query` and the list is the search's: the status bar
+   * names it, so the rows are its results and not the last list's. */
+  const searched = (query, place) =>
+    waitFor(`the search for ${query}`, async () =>
+      (await fieldText()) === query && (await text('.status-folder')) === `Search · ${place}`);
+  /** Out of search: the field is empty, the status bar names the view again
+   * and the list has its rows back. A row count alone can match a search
+   * whose results happen to be as many. */
+  const leftSearch = () =>
+    waitFor('the search to end', async () =>
+      (await fieldText()) === '' &&
+      (await text('.status-folder')) === 'Everything' &&
+      (await rowCount()) === before.count);
 
   await waitUntil('the inbox', async () => (await rows()).length > 0, 30_000);
   const before = { count: await rowCount(), headers: await headers() };
@@ -75,13 +104,14 @@ try {
   await offers('the list closed', (items) => items.length === 0);
   if ((await fieldText()) !== 'from:') throw new Error('Escape emptied the field with the list');
   await clickOn('.search-clear');
-  await waitUntil('the inbox once more', async () => (await rowCount()) === before.count);
+  await leftSearch();
 
   // from: and a name, typed. Each account's inbox holds Sam's invoice and
   // conference mail, and Alice's also has Sam's contract and Sam's answer
   // about lunch: eight messages from three accounts, with the Folder and
   // Account columns added.
   await typeIn('from:sam');
+  await searched('from:sam', 'Everything');
   const sam = await rowsThatAll("only Sam's mail", (row) => row.from === 'Sam Rivera');
   await textIs('.status-folder', 'Search · Everything');
   const accounts = [...new Set(sam.map((row) => row.account))].sort();
@@ -121,7 +151,7 @@ try {
   // All mail: Priya wrote to the inboxes only, but "me" also has sent mail,
   // which the inbox search cannot find.
   await clickOn('.search-clear');
-  await waitUntil('the inbox again', async () => (await rowCount()) === before.count);
+  await leftSearch();
   if ((await headers()).includes('Folder')) throw new Error('Folder stays after searching');
   await typeIn('subject:kickoff' + ENTER);
   const inboxOnly = await rowsThatAll('kickoff mail', (row) => row.subject.includes('kickoff'));
