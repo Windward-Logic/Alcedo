@@ -730,6 +730,53 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
+    fn the_gnome_demo_hears_about_every_account_then_the_snippets_like_the_engine_start_up() {
+        let accounts = mock_accounts();
+        let events = mock_compose_events(&accounts);
+
+        assert_eq!(events.len(), accounts.len() * 2 + 1);
+        for (account, pair) in accounts.iter().zip(events.chunks(2)) {
+            let SyncEvent::SignaturesUpdated {
+                account: signed,
+                signature,
+            } = &pair[0]
+            else {
+                panic!("expected the signature first, got {:?}", pair[0]);
+            };
+            let SyncEvent::IdentitiesUpdated {
+                account: addressed,
+                identities,
+            } = &pair[1]
+            else {
+                panic!("expected the From addresses second, got {:?}", pair[1]);
+            };
+            assert_eq!((*signed, *addressed), (account.id, account.id));
+            // Only the first account has a signature and extra From addresses.
+            let is_first = account.id == accounts[0].id;
+            assert_eq!(signature.is_some(), is_first);
+            assert_eq!(identities.len(), if is_first { 2 } else { 0 });
+        }
+        let Some(SyncEvent::SnippetsUpdated { snippets }) = events.last() else {
+            panic!("the snippets come last");
+        };
+        assert_eq!(snippets.len(), 3);
+    }
+
+    #[test]
+    fn the_extra_demo_contacts_are_approved_and_answer_to_sa() {
+        let extra = mock_extra_contacts(Utc::now());
+        assert!(extra.iter().all(|c| c.status == ContactStatus::Approved));
+        let (base, _) = mock_contacts(Utc::now());
+        let taken: HashSet<_> = base.iter().map(|c| c.id).collect();
+        assert!(extra.iter().all(|c| !taken.contains(&c.id)));
+        assert!(
+            extra
+                .iter()
+                .all(|c| c.display_name.to_lowercase().starts_with("sa"))
+        );
+    }
+
+    #[test]
     fn mock_folder_ids_are_unique_and_match_envelopes() {
         let mock = MockData::new();
         let mut ids = HashSet::new();
