@@ -2810,8 +2810,14 @@ button.activity-row-head:hover {
   opacity: 0.5;
 }
 
+/* The whole row is the button (GNOME's activatable row), so its hover reaches
+   both edges; only the remove button, when shown, keeps the row's margin. */
 .photo-row {
-  padding: 0 12px 0 0;
+  padding: 0;
+}
+
+.photo-row .row-button {
+  margin-right: 12px;
 }
 
 .row-activate {
@@ -2819,7 +2825,7 @@ button.activity-row-head:hover {
   flex: 1;
   align-self: stretch;
   align-items: center;
-  padding: 6px 0 6px 14px;
+  padding: 6px 12px 6px 14px;
   text-align: left;
 }
 
