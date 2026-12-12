@@ -11,8 +11,9 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
-    folder_menus, folding, moving, overlays, palette, replying, search, sending, sign_in, signing,
+    activity, adding_account, asking, attaching, columns, composing, conversations, deleting,
+    folder_editing, folder_menus, folding, moving, overlays, palette, replying, search, sending,
+    sign_in, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -250,6 +251,12 @@ pub(super) fn apply<Tz: TimeZone>(
         } => sign_in::start(state, provider, &email, &name, &mut out)?,
         Intent::SignInAgain { account } => sign_in::start_again(state, account, &mut out)?,
         Intent::CancelSignIn => sign_in::cancel(state, &mut out),
+        Intent::OpenAddAccount => adding_account::open(state, &mut out),
+        Intent::EditAddAccount { id, change } => {
+            adding_account::edit(state, id, change, &mut out)?;
+        }
+        Intent::AddAccount { id, form } => adding_account::submit(state, id, form, &mut out)?,
+        Intent::CloseAddAccount { id } => adding_account::close(state, id, &mut out),
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

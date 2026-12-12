@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
 import { ActivityDialog } from './components/ActivityDialog';
+import { AddAccountDialog } from './components/AddAccountDialog';
 import { AppRail } from './components/AppRail';
 import { CommandPalette } from './components/CommandPalette';
 import { Composer } from './components/Composer';
@@ -45,13 +46,16 @@ const BUTTON_MENUS: Partial<Record<string, Intent>> = {
   'win.mail-forward': { type: 'OpenForwardMenu' },
 };
 
-type Covering = Pick<Screen, 'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'menu' | 'palette'>;
+type Covering = Pick<
+  Screen,
+  'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'addAccount' | 'menu' | 'palette'
+>;
 
 /** The keys in effect. A question or a dialog takes them all; behind a menu or
  * the palette only those that work anywhere stay, and the ones that close the
  * palette again. */
-function keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, palette }: Covering): ActionDto[] {
-  if (confirm ?? picker ?? folderEditor ?? activity) return NO_ACTIONS;
+function keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, menu, palette }: Covering): ActionDto[] {
+  if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount) return NO_ACTIONS;
   if (!menu && !palette) return actions;
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
 }
@@ -70,10 +74,10 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
     [send],
   );
   const runAction = useCallback((id: string) => sendAfterBody({ type: 'RunAction', id }), [sendAfterBody]);
-  const { actions, confirm, picker, folderEditor, activity, menu, palette } = screen;
+  const { actions, confirm, picker, folderEditor, activity, addAccount, menu, palette } = screen;
   const keys = useMemo(
-    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, palette }),
-    [actions, confirm, picker, folderEditor, activity, menu, palette],
+    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, menu, palette }),
+    [actions, confirm, picker, folderEditor, activity, addAccount, menu, palette],
   );
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
@@ -95,6 +99,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
+          onAddAccount={() => runAction('app.add-account')}
           onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
           onOpenMenu={(target, at) => {
             setMenuAt(at);
@@ -176,7 +181,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 }
 
 /** What lies over the window: toasts, the activity log, a question, the
- * folder dialogs, the menus and the command palette. */
+ * folder dialogs, the add-account dialog, the menus and the command palette. */
 function Overlays({
   screen,
   send,
@@ -189,10 +194,12 @@ function Overlays({
   runAction(id: string): void;
   menuAt: Point;
 }) {
+  const ipc = useIpc();
+  const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
   const undo = useCallback((id: number) => send({ type: 'UndoToast', id }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
-  const { confirm, picker, folderEditor, activity, menu, palette } = screen;
+  const { confirm, picker, folderEditor, activity, addAccount, menu, palette } = screen;
   // A composer window shows the toasts about its own message.
   const mainToasts = useMemo(() => screen.toasts.filter((toast) => toast.window === null), [screen.toasts]);
   return (
@@ -230,6 +237,7 @@ function Overlays({
           }
         />
       )}
+      {addAccount && <AddAccountDialog key={addAccount.id} dialog={addAccount} submit={submit} />}
       {picker && (
         <FolderPickerDialog
           key={picker.id}

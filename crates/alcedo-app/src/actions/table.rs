@@ -555,7 +555,7 @@ pub const ACTIONS: &[ActionSpec] = &[
         label: || trs!("Add Account"),
         menu_label: Some(|| trs!("Add Account…")),
         palette: palette(Category::View, ActionIcon::Account, &[]),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenAddAccount),
         ..PLAIN
     },
     // Phase 5.

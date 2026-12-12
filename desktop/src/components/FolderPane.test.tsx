@@ -19,6 +19,7 @@ function renderPane(overrides: Partial<Parameters<typeof FolderPane>[0]> = {}) {
     onToggleAccount: vi.fn(),
     onDropMessage: vi.fn(),
     onOpenMenu: vi.fn(),
+    onAddAccount: vi.fn(),
     ...overrides,
   };
   render(<FolderPane {...props} />);
@@ -128,5 +129,11 @@ describe('FolderPane', () => {
       [{ kind: 'view', view: { kind: 'folder', id: inbox.id } }, point],
       [{ kind: 'pane' }, point],
     ]);
+  });
+
+  it('opens the add-account dialog from the foot of the pane', async () => {
+    const props = renderPane();
+    await userEvent.click(screen.getByRole('button', { name: 'Add Account' }));
+    expect(props.onAddAccount).toHaveBeenCalledOnce();
   });
 });

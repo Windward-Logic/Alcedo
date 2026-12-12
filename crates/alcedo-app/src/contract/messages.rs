@@ -3,6 +3,7 @@
 use alcedo_core::{AccountId, FolderId, GroupId, MessageId, SnippetId};
 use serde::{Deserialize, Serialize};
 
+use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
     ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
@@ -426,6 +427,24 @@ pub enum Intent {
     /// Stop the running sign-in (its local listener closes), or put away how
     /// the last one ended.
     CancelSignIn,
+    /// "Add Account…": open the add-account dialog.
+    OpenAddAccount,
+    /// Something changed in the add-account dialog `id`.
+    EditAddAccount {
+        id: u32,
+        change: AccountFormChange,
+    },
+    /// Add in the add-account dialog `id`: a password account is added at
+    /// once; Google and Microsoft sign in in the browser first.
+    AddAccount {
+        id: u32,
+        form: AccountForm,
+    },
+    /// Cancel, Escape or the close button: the dialog goes, and the browser
+    /// sign-in it started stops.
+    CloseAddAccount {
+        id: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -525,6 +544,8 @@ pub struct Snapshot {
     pub actions: Vec<ActionDto>,
     /// The browser sign-in on screen, if any.
     pub sign_in: Option<SignInDto>,
+    /// The add-account dialog, while it is open.
+    pub add_account: Option<AddAccountDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -618,5 +639,9 @@ pub enum PatchKind {
     /// The browser sign-in on screen changed; `None`: none.
     SignInProgress {
         sign_in: Option<SignInDto>,
+    },
+    /// The add-account dialog on screen now, if any.
+    AddAccount {
+        dialog: Option<Box<AddAccountDto>>,
     },
 }

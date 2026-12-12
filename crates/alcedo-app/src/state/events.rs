@@ -3,7 +3,7 @@
 //! claimed; every other event is logged by name and dropped.
 
 use alcedo_core::{
-    AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent,
+    Account, AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent,
     looks_like_network_failure, normalize_sender_email, redact_url_userinfo,
     should_toast_sync_failure,
 };
@@ -13,8 +13,8 @@ use chrono::{DateTime, TimeZone};
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
-    AppState, Effect, Outcome, asking, columns, composing, conversations, drafting, folding,
-    notices, overlays, replying, sending, signing,
+    AppState, Effect, Outcome, adding_account, asking, columns, composing, conversations, drafting,
+    folding, notices, overlays, replying, sending, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -34,27 +34,12 @@ pub(super) fn apply<Tz: TimeZone>(
             account,
             identities,
         } => composing::identities_updated(state, account, identities, &mut out),
-        SyncEvent::AccountAdded(account) | SyncEvent::AccountUpdated(account) => {
-            let is_first = state.accounts.is_empty();
-            match state.accounts.iter_mut().find(|a| a.id == account.id) {
-                Some(slot) => *slot = account,
-                None => state.accounts.push(account),
-            }
-            out.patch(PatchKind::Accounts {
-                accounts: state.account_dtos(),
-            });
-            columns::names_changed(state, &mut out);
-            composing::accounts_changed(state, &mut out);
-            drafting::ask_about_recovered(state, &mut out);
-            sending::ask_about_queued(state, &mut out);
-            // Compose comes on with the first account; the toolbar only
-            // changes with a list patch.
-            if is_first {
-                out.patch(PatchKind::ListChanged {
-                    list: state.list_meta(),
-                });
-            }
+        SyncEvent::AccountAdded(account) => {
+            let email = account.email.clone();
+            account_known(state, account, &mut out);
+            adding_account::account_added(state, &email, &mut out);
         }
+        SyncEvent::AccountUpdated(account) => account_known(state, account, &mut out),
         SyncEvent::AccountRemoved(account) => {
             remove_account(state, account, now, &mut out);
             composing::accounts_changed(state, &mut out);
@@ -278,6 +263,29 @@ pub(super) fn apply<Tz: TimeZone>(
         }
     }
     out
+}
+
+/// An account the engine announced, new or changed.
+fn account_known(state: &mut AppState, account: Account, out: &mut Outcome) {
+    let is_first = state.accounts.is_empty();
+    match state.accounts.iter_mut().find(|a| a.id == account.id) {
+        Some(slot) => *slot = account,
+        None => state.accounts.push(account),
+    }
+    out.patch(PatchKind::Accounts {
+        accounts: state.account_dtos(),
+    });
+    columns::names_changed(state, out);
+    composing::accounts_changed(state, out);
+    drafting::ask_about_recovered(state, out);
+    sending::ask_about_queued(state, out);
+    // Compose comes on with the first account; the toolbar only changes with
+    // a list patch.
+    if is_first {
+        out.patch(PatchKind::ListChanged {
+            list: state.list_meta(),
+        });
+    }
 }
 
 /// Stop holding the rows Undo restored in `account`, or in every account when

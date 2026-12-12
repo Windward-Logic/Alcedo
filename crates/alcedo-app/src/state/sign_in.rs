@@ -17,7 +17,7 @@
 use alcedo_core::{AccountDraft, AccountId, AuthMethod, OAuthProvider, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
 
-use super::{AppState, Effect, IntentError, Outcome};
+use super::{AppState, Effect, IntentError, Outcome, adding_account};
 use crate::account_drafts::{account_identity, oauth_account_draft, sign_in_again_update};
 use crate::account_validation::validation_text;
 use crate::contract::{PatchKind, SignInDto, SignInProvider, SignInStateDto};
@@ -72,7 +72,20 @@ impl AppState {
             return out;
         };
         let (account, ended) = match running.purpose {
-            Purpose::NewAccount(draft) => (None, add_account(*draft, result, &mut out)),
+            Purpose::NewAccount(draft) => {
+                let email = draft.email.clone();
+                let ended = add_account(*draft, result, &mut out);
+                // The add-account dialog shows how its own sign-in ended.
+                let in_dialog = match &ended {
+                    SignInStateDto::Failed { message } => Err(message.clone()),
+                    _ => Ok(email),
+                };
+                if adding_account::sign_in_ended(self, sign_in, in_dialog, &mut out) {
+                    show(self, None, &mut out);
+                    return out;
+                }
+                (None, ended)
+            }
             Purpose::Again(account) => {
                 let Some(ended) = sign_in_again(self, account, result, &mut out) else {
                     show(self, None, &mut out);
@@ -108,27 +121,45 @@ pub(super) fn start(
 ) -> Result<(), IntentError> {
     refuse_a_second(state)?;
     let provider = OAuthProvider::from(provider);
-    let mut draft = match oauth_account_draft(provider, email) {
-        Ok(draft) => draft,
-        Err(message) => {
-            refuse(state, message, out);
-            return Ok(());
+    match new_account_draft(provider, email, name) {
+        Ok(draft) => {
+            begin_new_account(state, provider, draft, out)?;
         }
-    };
-    (draft.display_name, draft.username) = account_identity(name, "", &draft.email);
-    if let Err(message) = draft.validate_oauth_email() {
-        refuse(state, message, out);
-        return Ok(());
+        Err(message) => refuse(state, message, out),
     }
+    Ok(())
+}
+
+/// The new account a browser sign-in of `email` with `provider` is for,
+/// named `name`, after GNOME's add-dialog checks before the browser. The
+/// refusal is core's fixed English text.
+pub(super) fn new_account_draft(
+    provider: OAuthProvider,
+    email: &str,
+    name: &str,
+) -> Result<AccountDraft, &'static str> {
+    let mut draft = oauth_account_draft(provider, email)?;
+    (draft.display_name, draft.username) = account_identity(name, "", &draft.email);
+    draft.validate_oauth_email()?;
+    Ok(draft)
+}
+
+/// Run the browser sign-in that gives `draft` its tokens. Returns its number.
+pub(super) fn begin_new_account(
+    state: &mut AppState,
+    provider: OAuthProvider,
+    draft: AccountDraft,
+    out: &mut Outcome,
+) -> Result<u32, IntentError> {
+    refuse_a_second(state)?;
     let email = draft.email.clone();
-    begin(
+    Ok(begin(
         state,
         provider,
         email,
         Purpose::NewAccount(Box::new(draft)),
         out,
-    );
-    Ok(())
+    ))
 }
 
 /// `Intent::SignInAgain`: the account's own provider and address.
@@ -162,6 +193,19 @@ pub(super) fn cancel(state: &mut AppState, out: &mut Outcome) {
     show(state, None, out);
 }
 
+/// Stop the sign-in `sign_in` if it is the one running (the add-account
+/// dialog that started it closed).
+pub(super) fn stop(state: &mut AppState, sign_in: u32, out: &mut Outcome) {
+    if state
+        .sign_ins
+        .running
+        .as_ref()
+        .is_some_and(|running| running.id == sign_in)
+    {
+        cancel(state, out);
+    }
+}
+
 fn refuse_a_second(state: &AppState) -> Result<(), IntentError> {
     if state.sign_ins.running.is_some() {
         return Err(IntentError::SignInRunning);
@@ -175,7 +219,7 @@ fn begin(
     email: String,
     purpose: Purpose,
     out: &mut Outcome,
-) {
+) -> u32 {
     let sign_ins = &mut state.sign_ins;
     sign_ins.last = sign_ins.last.wrapping_add(1);
     let id = sign_ins.last;
@@ -194,6 +238,7 @@ fn begin(
         state: SignInStateDto::WaitingForBrowser,
     };
     show(state, Some(waiting), out);
+    id
 }
 
 /// A new account's sign-in ended: with tokens that pass core's checks, the

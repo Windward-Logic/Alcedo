@@ -21,6 +21,7 @@ use super::{
 use crate::engine::EngineLink;
 use crate::sign_in::SignInSetup;
 
+mod add_account;
 mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 

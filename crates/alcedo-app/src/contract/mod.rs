@@ -7,10 +7,16 @@
 //! `desktop/src/bindings/`; without the variable the same test fails when the
 //! files there differ from a fresh export.
 
+mod accounts;
 mod dto;
 mod messages;
 mod settings;
 
+pub use accounts::{
+    AccountForm, AccountFormChange, AccountFormField, AddAccountDto, AddAccountLabels,
+    DialogToastDto, FormSecret, MailProviderChoice, ProviderOptionDto, SecurityOptionDto,
+    SmtpSecurityChoice,
+};
 pub use dto::{
     AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
     ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AttachmentDto, AuthNoticeDto,

@@ -65,7 +65,7 @@ impl Running {
     }
 
     /// Wait until every request sent before this call was handled.
-    async fn settle(&self) -> Snapshot {
+    pub(super) async fn settle(&self) -> Snapshot {
         self.bridge.app_ready().await.unwrap()
     }
 }
@@ -341,7 +341,7 @@ async fn a_demo_opens_no_page_even_when_its_flow_asks() {
 
 /// Log lines of every level, written while the test runs on this thread.
 #[derive(Clone, Default)]
-struct CapturedLog(Arc<Mutex<Vec<u8>>>);
+pub(super) struct CapturedLog(Arc<Mutex<Vec<u8>>>);
 
 impl Write for CapturedLog {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -354,7 +354,7 @@ impl Write for CapturedLog {
 }
 
 impl CapturedLog {
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
     }
 }
@@ -363,7 +363,7 @@ impl CapturedLog {
 /// from the first call on. Installed once for the whole test binary (a
 /// thread's own subscriber misses lines when tests run in parallel), so the
 /// lines of every other test are checked too.
-fn captured_log() -> &'static CapturedLog {
+pub(super) fn captured_log() -> &'static CapturedLog {
     static LOG: OnceLock<CapturedLog> = OnceLock::new();
     LOG.get_or_init(|| {
         let log = CapturedLog::default();

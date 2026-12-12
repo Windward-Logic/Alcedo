@@ -25,6 +25,8 @@ interface Props {
   onOpenMenu(target: MenuTarget, at: Point): void;
   /** The main menu button, at the head of the pane. */
   menuButton?: ReactNode;
+  /** "Add Account" at the foot of the pane. */
+  onAddAccount(): void;
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */
@@ -39,6 +41,7 @@ export function FolderPane({
   onDropMessage,
   onOpenMenu,
   menuButton,
+  onAddAccount,
 }: Props) {
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
   const everything: ViewKey = { kind: 'everything' };
@@ -103,7 +106,7 @@ export function FolderPane({
         })}
       </div>
       <footer className="pane-footer">
-        <button type="button" className="add-account" disabled title={t('Coming soon')}>
+        <button type="button" className="add-account" onClick={onAddAccount}>
           <Icon name="add" />
           <span>{t('Add Account')}</span>
         </button>

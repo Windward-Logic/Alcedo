@@ -6,6 +6,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use alcedo_app::account_drafts::{account_identity, oauth_account_draft};
+use alcedo_app::account_form::field_for_message;
+use alcedo_app::contract::AccountFormField;
 use alcedo_core::{
     Account, AccountDraft, AuthMethod, OAuthProvider, mail_provider_labels, smtp_security_labels,
 };
@@ -720,27 +722,21 @@ fn clear_row_errors(widgets: &DialogWidgets) {
     }
 }
 
+/// Mark the row core's `message` is about (the rule is shared with the
+/// desktop: `alcedo_app::account_form::field_for_message`).
 fn apply_validation_error(widgets: &DialogWidgets, message: &str) {
-    match message {
-        "Email is required" | "Email must contain @" | "Email is invalid" => {
-            widgets.email_row.add_css_class("error");
-        }
-        "Password is required" => widgets.password_row.add_css_class("error"),
-        "SMTP password is required" => widgets.smtp_password_row.add_css_class("error"),
-        "This address uses Google OAuth"
-        | "This address uses Microsoft OAuth"
-        | "Use an app password for this address, not OAuth" => {
-            widgets.provider_row.add_css_class("error");
-        }
-        "IMAP host is required" => show_server_error(widgets, &widgets.imap_host_row),
-        "SMTP host is required" => show_server_error(widgets, &widgets.smtp_host_row),
-        "IMAP port must be between 1 and 65535" => {
-            show_server_error(widgets, &widgets.imap_port_row)
-        }
-        "SMTP port must be between 1 and 65535" => {
-            show_server_error(widgets, &widgets.smtp_port_row)
-        }
-        _ => {}
+    let Some(field) = field_for_message(message) else {
+        return;
+    };
+    match field {
+        AccountFormField::Email => widgets.email_row.add_css_class("error"),
+        AccountFormField::Password => widgets.password_row.add_css_class("error"),
+        AccountFormField::SmtpPassword => widgets.smtp_password_row.add_css_class("error"),
+        AccountFormField::Provider => widgets.provider_row.add_css_class("error"),
+        AccountFormField::ImapHost => show_server_error(widgets, &widgets.imap_host_row),
+        AccountFormField::SmtpHost => show_server_error(widgets, &widgets.smtp_host_row),
+        AccountFormField::ImapPort => show_server_error(widgets, &widgets.imap_port_row),
+        AccountFormField::SmtpPort => show_server_error(widgets, &widgets.smtp_port_row),
     }
 }
 

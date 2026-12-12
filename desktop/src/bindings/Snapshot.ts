@@ -2,6 +2,7 @@
 import type { AccountDto } from "./AccountDto";
 import type { ActionDto } from "./ActionDto";
 import type { ActivityDto } from "./ActivityDto";
+import type { AddAccountDto } from "./AddAccountDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
@@ -42,4 +43,8 @@ actions: Array<ActionDto>,
 /**
  * The browser sign-in on screen, if any.
  */
-sign_in: SignInDto | null, };
+sign_in: SignInDto | null, 
+/**
+ * The add-account dialog, while it is open.
+ */
+add_account: AddAccountDto | null, };

@@ -3,6 +3,7 @@
 import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
+import type { AddAccountDto } from '../bindings/AddAccountDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
@@ -55,6 +56,8 @@ export interface Screen {
   folderEditor: FolderEditorDto | null;
   /** The browser sign-in, while one runs or until how it ended is put away. */
   signIn: SignInDto | null;
+  /** The add-account dialog, while it is open. */
+  addAccount: AddAccountDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -91,6 +94,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     activity: snapshot.activity,
     folderEditor: snapshot.folder_editor,
     signIn: snapshot.sign_in,
+    addAccount: snapshot.add_account,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -163,6 +167,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'SignInProgress':
       next.signIn = kind.sign_in;
+      break;
+    case 'AddAccount':
+      next.addAccount = kind.dialog;
       break;
   }
   return { kind: 'applied', screen: next };

@@ -12,6 +12,7 @@
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
 
 mod activity;
+mod adding_account;
 mod asking;
 mod attaching;
 mod columns;
@@ -65,6 +66,7 @@ use crate::pending_delete::adjacent_after_removed;
 use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
 use activity::Activity;
+use adding_account::AddingAccount;
 use columns::ListSort;
 use composing::Composing;
 use folding::FolderWork;
@@ -244,6 +246,8 @@ pub enum IntentError {
     SignInRunning,
     #[error("this account does not sign in in the browser")]
     NotBrowserSignIn,
+    #[error("that add-account dialog is not open")]
+    NoAddAccountDialog,
 }
 
 pub struct AppState {
@@ -307,6 +311,7 @@ pub struct AppState {
     /// The last-sync caption as last sent, to resend it only when it changes.
     last_sync_shown: String,
     sign_ins: SignIns,
+    adding_account: AddingAccount,
 }
 
 impl AppState {
@@ -364,6 +369,7 @@ impl AppState {
             network_error_toasted: HashSet::new(),
             last_sync_shown: String::new(),
             sign_ins: SignIns::default(),
+            adding_account: AddingAccount::default(),
         }
     }
 
@@ -423,6 +429,7 @@ impl AppState {
                 &self.settings.keyboard_shortcut_overrides,
             )),
             sign_in: self.sign_in_dto(),
+            add_account: self.add_account_dto(),
         }
     }
 
