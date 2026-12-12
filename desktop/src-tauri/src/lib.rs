@@ -5,6 +5,8 @@
 //! uses. `ALCEDO_MOCK` starts the mock engine and never opens the mail store.
 
 mod bridge;
+#[cfg(test)]
+mod command_guard_tests;
 mod commands;
 #[cfg(debug_assertions)]
 mod e2e_files;
@@ -17,6 +19,7 @@ mod local_files;
 pub mod protocol;
 mod settings_store;
 mod spell_check;
+mod webkit_ipc;
 pub mod webview_policy;
 mod window_frame;
 mod windows;
@@ -115,6 +118,11 @@ pub fn run() {
 /// `alcedo-mail` origin call commands if it ever got the invoke key; task 3.1
 /// found that a mail-origin page loaded as the whole window could name the app
 /// origin itself (see [`is_trusted_ipc_request`]).
+///
+/// Every command the page can call is listed here and nowhere else, and this
+/// is the app's only invoke handler: `command_guard_tests.rs` fails otherwise.
+/// Plugin commands (`plugin:*`) never come here; the capability alone stops
+/// them.
 fn origin_guarded_commands(
     trusted: TrustedOrigins,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {

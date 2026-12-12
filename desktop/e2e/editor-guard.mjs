@@ -70,6 +70,11 @@ const RAW_IPC = (key) => `JSON.stringify({
   options: { headers: { Origin: '${APP_ORIGIN}' } }, __TAURI_INVOKE_KEY__: ${key},
 })`;
 
+/** The editor page on its own: its policy blocks the ipc: route, and Tauri's
+ * fallback, the postMessage route, is closed, so its call is never answered;
+ * a refusal by the origin guard would do as well. */
+const REFUSED = ['no answer', 'rejected: refused'];
+
 /** Load the editor page on its own in the window in front and call a command
  * from it, naming the app origin: what came back. */
 async function editorPageAlone() {
@@ -98,7 +103,7 @@ try {
   await app.request('POST', '/window', { handle: own });
   await waitUntil('the message in its window', () => app.run(`return !!document.querySelector('.composer:not([hidden])')`), 15_000);
   const inWindow = await editorPageAlone();
-  expect(inWindow === 'rejected: refused', `in a composer window, the editor page on its own cannot call a command (${inWindow})`);
+  expect(REFUSED.includes(inWindow), `in a composer window, the editor page on its own cannot call a command (${inWindow})`);
   await app.request('POST', '/window', { handle: main });
 
   await app.run(`location.href = '${HARNESS_URL}'`);
@@ -228,9 +233,12 @@ try {
   expect(reach.parentInternals === 'SecurityError', "the frame cannot read the page's invoke (and its key)");
   expect(reach.ipcScheme !== 'answered' && reach.ipcHttp !== 'answered', "the frame's fetch to the ipc: route is refused");
 
-  // The postMessage route: callbacks registered in the page, so an answer
-  // would show there. Positive control first: the same message from the page,
-  // with the page's real key (taken from its own fetch), is answered.
+  // The postMessage route (`window.webkit.messageHandlers.ipc`), where the
+  // sender writes its own headers and WebKitGTK does not say which frame sent
+  // it, is closed in every window (webkit_ipc.rs). Even the page's own raw
+  // message, with its real key (taken from its own fetch), runs nothing;
+  // callbacks registered in the page would show an answer. Positive control:
+  // the page's invoke over the ipc: route still answers.
   await app.run(`
     window.__ipcAnswers = [];
     window.__ids = [
@@ -242,26 +250,24 @@ try {
       window.__key = new Headers(options && options.headers).get('Tauri-Invoke-Key');
       return realFetch(url, options);
     };
-    window.__TAURI_INTERNALS__.invoke('window_frame').finally(() => { window.fetch = realFetch; });
+    window.__TAURI_INTERNALS__.invoke('window_frame').then(() => { window.__invoked = true; }).finally(() => { window.fetch = realFetch; });
   `);
   await waitUntil('the page key', () => app.run('return !!window.__key'), 5_000);
-  await app.run(`window.webkit.messageHandlers.ipc.postMessage(${RAW_IPC('window.__key')})`);
-  await waitUntil('the page call to be answered', () => app.run('return window.__ipcAnswers.length > 0'), 5_000).catch(() => {});
-  const pageAnswers = await app.run('return window.__ipcAnswers.map((answer) => answer[0])');
-  expect(JSON.stringify(pageAnswers) === '["ok"]', `positive control: the page's own raw message is answered (${JSON.stringify(pageAnswers)})`);
-
-  // The frame cannot have the key (above); with any other one, nothing runs.
-  await app.run('window.__ipcAnswers = [];');
+  await waitUntil('the page invoke to answer', () => app.run('return window.__invoked === true'), 5_000).catch(() => {});
+  expect(await app.run('return window.__invoked === true'), "positive control: the page's invoke over the ipc: route answers");
+  const RAW_POST = (key) => `try {
+      window.webkit.messageHandlers.ipc.postMessage(${RAW_IPC(key)});
+      return 'posted';
+    } catch (error) {
+      return error.name;
+    }`;
+  const pagePost = await app.run(RAW_POST('window.__key'));
   const ids = await app.run('return window.__ids');
-  await inFrame(
-    'iframe.editor-frame',
-    `window.__ids = ${JSON.stringify(ids)};
-     window.webkit.messageHandlers.ipc.postMessage(${RAW_IPC("'0123456789abcdef'")});
-     return true;`,
-  );
+  const framePost = await inFrame('iframe.editor-frame', `window.__ids = ${JSON.stringify(ids)}; ${RAW_POST("'0123456789abcdef'")}`);
   await pause(1500);
-  const frameAnswers = await app.run('return window.__ipcAnswers.length');
-  expect(frameAnswers === 0, `the frame's raw IPC message runs nothing (${frameAnswers} answers)`);
+  const rawAnswers = await app.run('return window.__ipcAnswers.length');
+  expect(pagePost !== 'posted' && rawAnswers === 0, `the page's own raw IPC message, with its real key, runs nothing (${pagePost}, ${rawAnswers} answers)`);
+  expect(framePost !== 'posted', `the frame cannot post to the IPC handler (${framePost})`);
 
   // --- Forged messages from other windows are ignored ---
   const before = JSON.stringify(await accepted());
@@ -299,7 +305,7 @@ try {
 
   // --- The editor page on its own gets Tauri's invoke, and is refused ---
   const alone = await editorPageAlone();
-  expect(alone === 'rejected: refused', `the editor page on its own cannot call a command, even naming the app origin (${alone})`);
+  expect(REFUSED.includes(alone), `the editor page on its own cannot call a command, even naming the app origin (${alone})`);
 } catch (error) {
   failures.push(String(error));
   console.log(`FAIL ${error}`);
