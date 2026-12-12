@@ -14,6 +14,7 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, columns, composing, conversations, folding, notices, overlays,
+    replying,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -164,6 +165,8 @@ pub(super) fn apply<Tz: TimeZone>(
             attachments,
             allow_remote_images,
             list_unsubscribe,
+            message_id_hdr,
+            references_hdr,
             attachments_pending,
             ..
         } => {
@@ -179,6 +182,8 @@ pub(super) fn apply<Tz: TimeZone>(
                 attachments,
                 unsubscribe_available: list_unsubscribe.is_some_and(|list| list.has_action()),
                 engine_allows_remote: allow_remote_images,
+                message_id_header: message_id_hdr,
+                references_header: references_hdr,
                 document: None,
             });
             if !cids.is_empty() {
@@ -190,6 +195,10 @@ pub(super) fn apply<Tz: TimeZone>(
                 });
             }
             state.refresh_document(now, &mut out);
+            replying::body_arrived(state, id, now, &mut out);
+        }
+        SyncEvent::CatchAllDomainsUpdated { account, domains } => {
+            composing::catch_all_updated(state, account, domains);
         }
         SyncEvent::RemoteImageSendersChanged { emails } => {
             state.remote_senders = emails

@@ -24,7 +24,8 @@ use crate::search_suggestions::SEARCH_OPERATORS;
 use crate::shortcuts::{decode_overrides, parse_accelerator};
 
 pub use menus::{
-    column_menu_dto, folder_menu_dto, header_dto, main_menu_dto, row_menu_dto, selection_bar_dto,
+    column_menu_dto, folder_menu_dto, header_dto, main_menu_dto, reply_menu_dto, row_menu_dto,
+    selection_bar_dto,
 };
 pub use palette::{PaletteSources, palette_rows};
 pub use table::{ACTIONS, COMMAND_PALETTE};
@@ -77,6 +78,11 @@ pub struct ActionContext {
     pub any_junk: bool,
     pub any_not_junk: bool,
     pub any_not_archive: bool,
+    /// The message, when exactly one is selected: what Reply and Forward are
+    /// about.
+    pub only_selected: Option<MessageId>,
+    /// That message came through a mailing list (it has a List-Post address).
+    pub can_reply_list: bool,
     /// A delete or move can still be taken back.
     pub can_undo: bool,
     /// The row the keyboard is on, when it is selected.

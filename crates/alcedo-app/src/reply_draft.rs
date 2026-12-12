@@ -108,13 +108,11 @@ fn sender_label(envelope: &Envelope) -> String {
         .unwrap_or_else(|| "Unknown".to_string())
 }
 
-fn date_label<Tz: TimeZone>(envelope: &Envelope, zone: &Tz) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
+fn date_label<Tz: TimeZone>(envelope: &Envelope, zone: &Tz) -> String {
     envelope
         .date
         .with_timezone(zone)
+        .fixed_offset()
         .format(QUOTE_DATE_FORMAT)
         .to_string()
 }
@@ -127,10 +125,7 @@ pub fn reply_text<Tz: TimeZone>(
     format: ComposeFormat,
     signature: Option<&AccountSignature>,
     zone: &Tz,
-) -> DraftText
-where
-    Tz::Offset: std::fmt::Display,
-{
+) -> DraftText {
     let subject = reply_subject(&envelope.display_subject());
     let intro = format!(
         "On {}, {} wrote:",
@@ -163,10 +158,7 @@ pub fn forward_text<Tz: TimeZone>(
     format: ComposeFormat,
     signature: Option<&AccountSignature>,
     zone: &Tz,
-) -> DraftText
-where
-    Tz::Offset: std::fmt::Display,
-{
+) -> DraftText {
     let decoded_subject = envelope.display_subject();
     let subject = forward_subject(&decoded_subject);
     let date = date_label(envelope, zone);

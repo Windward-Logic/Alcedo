@@ -79,9 +79,9 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   /** The editor frame may show pictures from this origin only. */
   const mailOrigin = frameOrigin(composer.editor_url);
 
-  const loadEditor = (html: string) => {
+  const loadEditor = (html: string, focusAtStart = false) => {
     loaded.current = html;
-    editor.current?.setHtml(toServed(html, mailOrigin), false);
+    editor.current?.setHtml(toServed(html, mailOrigin), focusAtStart);
   };
   // A body Rust rewrote (another format, the HTML source made safe) goes
   // into the editor.
@@ -94,10 +94,21 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
     if (!isHtml) isEditorReady.current = false;
   }, [isHtml]);
 
+  // A reply puts the keyboard at the start of the body, once, as it opens.
+  const isFirstLoad = useRef(true);
   const onEditorReady = () => {
     isEditorReady.current = true;
-    loadEditor(body);
+    loadEditor(body, isFirstLoad.current && composer.focus === 'body');
+    isFirstLoad.current = false;
   };
+  useEffect(() => {
+    const area = text.current;
+    if (composer.focus !== 'body' || isHtml || !area) return;
+    area.focus();
+    area.setSelectionRange(0, 0);
+    // Only a new request for the keyboard asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composer.focus_request]);
   const onEditorHtml = (shown: string) => {
     // Rust is given the pictures as it names them, not by the page's address.
     const html = toHeld(shown, mailOrigin);

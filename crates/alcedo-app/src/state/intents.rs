@@ -12,13 +12,14 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
-    folder_menus, folding, moving, overlays, palette, search,
+    folder_menus, folding, moving, overlays, palette, replying, search,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
 use crate::reader_body::{CanvasPaint, mailto_address};
+use replying::Reply;
 
 pub(super) fn apply<Tz: TimeZone>(
     state: &mut AppState,
@@ -28,6 +29,10 @@ pub(super) fn apply<Tz: TimeZone>(
     let mut out = Outcome::default();
     match intent {
         Intent::ComposeNew { to } => composing::compose(state, to.as_deref(), &mut out),
+        Intent::Reply { id, mode } => {
+            replying::start(state, id, Reply::To(mode.into()), now, &mut out)?;
+        }
+        Intent::Forward { id } => replying::start(state, id, Reply::Forward, now, &mut out)?,
         Intent::ComposerEdit { id, change } => composing::edit(state, id, change, &mut out)?,
         Intent::ComposerBody { id, body, format } => {
             composing::set_body(state, id, body, format, &mut out)?;
@@ -186,6 +191,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
         Intent::OpenMainMenu => overlays::open_main_menu(state, &mut out),
+        Intent::OpenReplyMenu => overlays::open_reply_menu(state, &mut out),
         Intent::OpenPalette => palette::open(state, &mut out),
         Intent::FilterPalette { id, query } => palette::filter(state, id, query, &mut out)?,
         Intent::ClosePalette { id } => palette::close(state, id, &mut out),

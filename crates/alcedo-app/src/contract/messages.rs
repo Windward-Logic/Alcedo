@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
     ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
-    MenuTarget, PaletteDto, ReaderDto, RecipientField, SearchScope, StatusDto, ToastDto, UnreadDto,
-    ViewKey,
+    MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, StatusDto, ToastDto,
+    UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -20,6 +20,18 @@ pub enum Intent {
     /// its recipients.
     ComposeNew {
         to: Option<String>,
+    },
+    /// Reply to the message `id`, as `mode` says. It must be listed.
+    Reply {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+        mode: ReplyMode,
+    },
+    /// Forward the message `id`, in the message (as GNOME does), without its
+    /// attachments.
+    Forward {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
     },
     ComposerEdit {
         id: u32,
@@ -221,6 +233,8 @@ pub enum Intent {
     /// Close whichever menu is open.
     CloseMenu,
     OpenMainMenu,
+    /// The arrow beside the Reply button.
+    OpenReplyMenu,
     OpenPalette,
     /// The text typed in the palette `id`.
     FilterPalette {

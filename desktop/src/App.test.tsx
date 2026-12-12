@@ -180,6 +180,7 @@ const draft: ComposerDto = {
   id: 1,
   is_shown: true,
   focus_request: 1,
+  focus: 'to',
   revision: 0,
   pending_revision: 0,
   accounts: [{ id: 'a', label: 'Alice (alice@example.com)' }],
@@ -227,12 +228,12 @@ describe('the composer', () => {
 });
 
 describe('the header, the main menu and the palette', () => {
-  it('runs the main menu button through the action table and shows Reply and Forward disabled', async () => {
+  it('runs the main menu button through the action table and shows Reply and Forward for the open mail', async () => {
     const { ipc } = await renderApp();
     const toolbar = within(screen.getByRole('toolbar', { name: 'Message actions' }));
     expect(toolbar.getByRole('button', { name: 'Compose' })).toBeEnabled();
     for (const name of ['Reply', 'Forward']) {
-      expect(toolbar.getByRole('button', { name })).toBeDisabled();
+      expect(toolbar.getByRole('button', { name })).toBeEnabled();
     }
     await userEvent.click(screen.getByRole('button', { name: 'Main Menu' }));
     expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);

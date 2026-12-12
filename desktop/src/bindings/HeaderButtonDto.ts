@@ -9,4 +9,8 @@ action: string, label: string,
 /**
  * The label and its keys.
  */
-tooltip: string, icon: ActionIcon, enabled: boolean, };
+tooltip: string, icon: ActionIcon, enabled: boolean, 
+/**
+ * More ways to do it, in a menu the button's arrow opens.
+ */
+has_menu: boolean, };

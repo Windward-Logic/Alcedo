@@ -129,6 +129,10 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                     label={screen.list.header.mail_label}
                     buttons={screen.list.header.mail}
                     onRun={runAction}
+                    onOpenMenu={(_action, at) => {
+                      setMenuAt(at);
+                      send({ type: 'OpenReplyMenu' });
+                    }}
                   />}
                 onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
                 onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}

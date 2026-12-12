@@ -214,6 +214,8 @@ pub(super) fn selection_facts(state: &AppState) -> ActionContext {
         .filter_map(|id| state.list.find(*id))
     {
         facts.selected += 1;
+        facts.only_selected = Some(envelope.id);
+        facts.can_reply_list = envelope.routing_headers().list_post.is_some();
         // A conversation's first row stands for all of it.
         let (any_unseen, any_seen) = match conversation_of(state, envelope) {
             Some(thread) => (
@@ -245,6 +247,10 @@ pub(super) fn selection_facts(state: &AppState) -> ActionContext {
             facts.any_not_junk |= *role != SpecialUse::Junk;
             facts.any_not_archive |= *role != SpecialUse::Archive;
         }
+    }
+    if facts.selected != 1 {
+        facts.only_selected = None;
+        facts.can_reply_list = false;
     }
     facts
 }

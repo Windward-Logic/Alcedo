@@ -2,10 +2,11 @@
 //! mail, or deleting, emptying or date-deleting a folder. Destructive commands
 //! leave only through an accepted question.
 
-use alcedo_core::{ComposeFormat, Folder, FolderId};
+use alcedo_core::{ComposeFormat, Folder, FolderId, MessageId};
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
+use super::replying::{self, Reply};
 use super::{AppState, IntentError, Outcome, activity, composing, deleting, folding, intents};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
@@ -34,6 +35,13 @@ pub(super) enum Ask {
     ClearActivity,
     /// Close the composer `0`, which holds something.
     DiscardDraft(u32),
+    /// Close the composer `composer`, which holds something, to reply to or
+    /// forward `message` instead.
+    ReplaceDraft {
+        composer: u32,
+        message: MessageId,
+        reply: Reply,
+    },
     /// Switch `composer` to `format`, which drops its formatting.
     SwitchFormat {
         composer: u32,
@@ -94,6 +102,14 @@ pub(super) fn answer<Tz: TimeZone>(
         }
         Ask::ClearActivity => activity::clear(state),
         Ask::DiscardDraft(composer) => composing::close(state, composer, out),
+        Ask::ReplaceDraft {
+            composer,
+            message,
+            reply,
+        } => {
+            composing::close(state, composer, out);
+            replying::open(state, message, reply, now, out)?;
+        }
         Ask::SwitchFormat { composer, format } => {
             composing::switch_format(state, composer, format, out);
         }
@@ -177,7 +193,7 @@ impl AppState {
                     accept_label,
                 }
             }
-            Ask::DiscardDraft(_) => QuestionText {
+            Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => QuestionText {
                 title: tr!("Discard draft?"),
                 body: tr!("Your message has not been sent."),
                 accept_label: tr!("Discard"),
@@ -199,7 +215,7 @@ impl AppState {
             body: text.body,
             accept_label: text.accept_label,
             cancel_label: match question.ask {
-                Ask::DiscardDraft(_) => tr!("Keep editing"),
+                Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => tr!("Keep editing"),
                 _ => tr!("Cancel"),
             },
             date,

@@ -30,6 +30,7 @@ mod overlays;
 mod palette;
 mod reader;
 mod removals;
+mod replying;
 mod restoring;
 mod search;
 mod selecting;

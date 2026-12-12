@@ -361,7 +361,8 @@
             "label": "Main Menu",
             "tooltip": "Main Menu (F10)",
             "icon": "menu",
-            "enabled": true
+            "enabled": true,
+            "has_menu": false
           }
         ],
         "mail": [
@@ -370,21 +371,24 @@
             "label": "Compose",
             "tooltip": "Compose (Ctrl+N)",
             "icon": "newMessage",
-            "enabled": true
+            "enabled": true,
+            "has_menu": false
           },
           {
             "action": "win.mail-reply",
             "label": "Reply",
             "tooltip": "Reply (Ctrl+R)",
             "icon": "reply",
-            "enabled": false
+            "enabled": true,
+            "has_menu": true
           },
           {
             "action": "win.mail-forward",
             "label": "Forward",
             "tooltip": "Forward (Ctrl+L)",
             "icon": "forward",
-            "enabled": false
+            "enabled": true,
+            "has_menu": false
           }
         ],
         "mail_label": "Message actions"
@@ -1064,7 +1068,7 @@
         "preview": "Please find the PDF attached. Payment is due in 14 days.",
         "date": {
           "utc_ms": 1773111600000,
-          "kind": "time_today"
+          "kind": "weekday"
         },
         "size_label": "—",
         "seen": false,
@@ -1090,7 +1094,7 @@
         "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
         "date": {
           "utc_ms": 1773100800000,
-          "kind": "time_today"
+          "kind": "weekday"
         },
         "size_label": "—",
         "seen": true,
@@ -2059,7 +2063,8 @@
                 "label": "Mark as Read",
                 "tooltip": "Mixed read state — click to mark all read or unread",
                 "icon": "mail",
-                "enabled": true
+                "enabled": true,
+                "has_menu": false
               },
               "state": "mixed"
             },
@@ -2069,7 +2074,8 @@
                 "label": "Star",
                 "tooltip": "Star (S)",
                 "icon": "star",
-                "enabled": true
+                "enabled": true,
+                "has_menu": false
               },
               "state": "off"
             },
@@ -2078,21 +2084,24 @@
               "label": "Archive",
               "tooltip": "Archive (E)",
               "icon": "archive",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             "delete": {
               "action": "win.mail-delete",
               "label": "Delete",
               "tooltip": "Delete (#)",
               "icon": "trash",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             "select_all": {
               "action": "win.mail-select-all",
               "label": "Select All",
               "tooltip": "Select All (Ctrl+A)",
               "icon": "selectAll",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           }
         },
@@ -2173,7 +2182,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -2182,21 +2192,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": false,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": false,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -2849,7 +2862,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -2875,7 +2888,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -3910,7 +3923,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -3919,21 +3933,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -4595,7 +4612,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -4621,7 +4638,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -5656,7 +5673,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -5665,21 +5683,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -6450,7 +6471,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -6476,7 +6497,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -7511,7 +7532,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -7520,21 +7542,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -7674,7 +7699,7 @@
               {
                 "action": "win.mail-reply",
                 "label": "Reply",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -7682,7 +7707,7 @@
               {
                 "action": "win.mail-reply-all",
                 "label": "Reply All",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -7690,7 +7715,7 @@
               {
                 "action": "win.mail-forward",
                 "label": "Forward",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -8369,7 +8394,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -8395,7 +8420,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -9430,7 +9455,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -9439,21 +9465,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -10210,7 +10239,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -10236,7 +10265,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -11271,7 +11300,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -11280,21 +11310,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -12068,7 +12101,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -12094,7 +12127,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -13129,7 +13162,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -13138,21 +13172,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -13923,7 +13960,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -13949,7 +13986,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -14984,7 +15021,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -14993,21 +15031,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -15713,7 +15754,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -15739,7 +15780,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -16784,7 +16825,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -16793,21 +16835,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -16831,7 +16876,7 @@
         "cc": [],
         "date": {
           "utc_ms": 1773111600000,
-          "kind": "time_today"
+          "kind": "weekday"
         },
         "seen": true,
         "flagged": false,
@@ -17331,7 +17376,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -17768,7 +17813,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -17777,21 +17823,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -18002,7 +18051,7 @@
                       {
                         "action": "win.mail-reply",
                         "label": "Reply",
-                        "enabled": false,
+                        "enabled": true,
                         "checked": null,
                         "shortcut": null,
                         "submenu": null
@@ -18010,7 +18059,7 @@
                       {
                         "action": "win.mail-reply-all",
                         "label": "Reply All",
-                        "enabled": false,
+                        "enabled": true,
                         "checked": null,
                         "shortcut": null,
                         "submenu": null
@@ -18018,7 +18067,7 @@
                       {
                         "action": "win.mail-forward",
                         "label": "Forward",
-                        "enabled": false,
+                        "enabled": true,
                         "checked": null,
                         "shortcut": null,
                         "submenu": null
@@ -18862,7 +18911,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -18888,7 +18937,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -19923,7 +19972,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -19932,21 +19982,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -20142,7 +20195,7 @@
               "Ctrl",
               "L"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-mark-not-spam",
@@ -20200,7 +20253,7 @@
               "Ctrl",
               "R"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-reply-all",
@@ -20212,7 +20265,7 @@
               "Ctrl",
               "R"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-select-all",
@@ -21078,7 +21131,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -21104,7 +21157,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,
@@ -22139,7 +22192,8 @@
               "label": "Main Menu",
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail": [
@@ -22148,21 +22202,24 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": true
+              "enabled": true,
+              "has_menu": false
             },
             {
               "action": "win.mail-reply",
               "label": "Reply",
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
-              "enabled": false
+              "enabled": true,
+              "has_menu": true
             },
             {
               "action": "win.mail-forward",
               "label": "Forward",
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
-              "enabled": false
+              "enabled": true,
+              "has_menu": false
             }
           ],
           "mail_label": "Message actions"
@@ -22339,7 +22396,7 @@
             "title": "Moved to Trash.",
             "detail": "",
             "debug": "",
-            "time": "12:00:00",
+            "time": "08:00:00",
             "outcome": "success",
             "category": "mail"
           }
@@ -22867,7 +22924,7 @@
           "preview": "Please find the PDF attached. Payment is due in 14 days.",
           "date": {
             "utc_ms": 1773111600000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": false,
@@ -22893,7 +22950,7 @@
           "preview": "Can we push the sync to 3pm? I have a conflict at 2.",
           "date": {
             "utc_ms": 1773100800000,
-            "kind": "time_today"
+            "kind": "weekday"
           },
           "size_label": "—",
           "seen": true,

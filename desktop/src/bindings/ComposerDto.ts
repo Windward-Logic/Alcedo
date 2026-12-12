@@ -2,6 +2,7 @@
 import type { AttachmentChipDto } from "./AttachmentChipDto";
 import type { BodyFormat } from "./BodyFormat";
 import type { ComposerAccountDto } from "./ComposerAccountDto";
+import type { ComposerFocus } from "./ComposerFocus";
 import type { InlineImageDto } from "./InlineImageDto";
 import type { RecipientFieldDto } from "./RecipientFieldDto";
 
@@ -15,9 +16,9 @@ export type ComposerDto = { id: number,
  */
 is_shown: boolean, 
 /**
- * Grows each time Compose asks for the keyboard in To.
+ * Grows each time the composer asks for the keyboard; `focus` says where.
  */
-focus_request: number, 
+focus_request: number, focus: ComposerFocus, 
 /**
  * Grows each time Rust itself rewrites `from`: the page takes the new
  * value then.

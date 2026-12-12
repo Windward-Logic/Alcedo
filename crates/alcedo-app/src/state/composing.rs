@@ -13,6 +13,7 @@ use alcedo_i18n::{ntr, trf};
 use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
+use super::replying::{Prepared, Threading};
 use super::{AppState, Effect, IntentError, Outcome, intents};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
@@ -25,8 +26,8 @@ use crate::compose_rules::{
     from_choices, from_label, should_retarget_from,
 };
 use crate::contract::{
-    AttachmentChipDto, BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, InlineImageDto,
-    LabelPartDto, PatchKind, RecipientDto, RecipientField, RecipientFieldDto,
+    AttachmentChipDto, BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, ComposerFocus,
+    InlineImageDto, LabelPartDto, PatchKind, RecipientDto, RecipientField, RecipientFieldDto,
     RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     RecipientSuggestionKind, ViewKey,
 };
@@ -46,6 +47,8 @@ const MAX_PICKER_PAGE: u32 = 100;
 pub(super) struct Composing {
     composer: Option<Composer>,
     identities: HashMap<AccountId, Vec<AccountIdentity>>,
+    /// Each account's catch-all domains: addresses on them are the user's.
+    catch_all: HashMap<AccountId, Vec<String>>,
     /// The account of the last folder shown, which a new message from
     /// Everything starts in (GNOME's `last-account`, for this run).
     last_account: Option<AccountId>,
@@ -124,6 +127,10 @@ pub(super) struct Composer {
     shown: bool,
     /// See [`ComposerDto::focus_request`].
     focus_request: u32,
+    focus: ComposerFocus,
+    /// Set for a reply or a forward: they stay with the account of the mail
+    /// they answer, and carry its thread.
+    threading: Option<Threading>,
     /// See [`ComposerDto::revision`].
     revision: u32,
     /// See [`ComposerDto::pending_revision`].
@@ -242,12 +249,13 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
     match state.composing.composer.as_ref() {
         // As in GNOME, Compose over an open composer moves its From to the
         // account on screen.
-        Some(composer) if composer.shown => move_to_account(state, account),
+        Some(composer) if composer.shown => follow_account(state, account),
         Some(composer) if composer.has_something_to_lose() => {}
         _ => open(state, account),
     }
     if let Some(composer) = state.composing.composer.as_mut() {
         composer.shown = true;
+        composer.focus = ComposerFocus::To;
         composer.focus_request += 1;
         if let Some(address) = to {
             composer.add_recipient(address);
@@ -271,6 +279,8 @@ fn open(state: &mut AppState, account: AccountId) {
         format,
         shown: true,
         focus_request: 0,
+        focus: ComposerFocus::To,
+        threading: None,
         revision: 0,
         pending_revision: 0,
         body_revision: 0,
@@ -294,7 +304,7 @@ pub(super) fn edit(
         if !state.accounts.iter().any(|known| known.id == account) {
             return Err(IntentError::UnknownAccount);
         }
-        move_to_account(state, account);
+        retarget(state, account);
         patch(state, out);
         return Ok(());
     }
@@ -590,7 +600,7 @@ pub(super) fn view_chosen(state: &mut AppState, left: ViewKey, out: &mut Outcome
     if let Some(account) = chosen
         && state.composing.is_shown()
     {
-        move_to_account(state, account);
+        follow_account(state, account);
         patch(state, out);
     }
 }
@@ -607,6 +617,72 @@ pub(super) fn identities_updated(
     }
 }
 
+/// The domains of `account` on which every address is the user's.
+pub(super) fn catch_all_updated(state: &mut AppState, account: AccountId, domains: Vec<String>) {
+    state.composing.catch_all.insert(account, domains);
+}
+
+/// The addresses that are the user's on `account`, besides its own: its
+/// identities and its catch-all domains.
+pub(super) fn own_addresses(
+    state: &AppState,
+    account: AccountId,
+) -> (&[AccountIdentity], &[String]) {
+    let identities = state.composing.identities.get(&account);
+    let catch_all = state.composing.catch_all.get(&account);
+    (
+        identities.map(Vec::as_slice).unwrap_or(&[]),
+        catch_all.map(Vec::as_slice).unwrap_or(&[]),
+    )
+}
+
+/// The message being written, when it holds something that Discard would ask
+/// about.
+pub(super) fn unfinished(state: &AppState) -> Option<u32> {
+    state
+        .composing
+        .composer
+        .as_ref()
+        .filter(|composer| composer.has_something_to_lose())
+        .map(|composer| composer.id)
+}
+
+/// How the message being written is tied to the mail it answers; `None` for a
+/// new message.
+#[cfg(test)]
+pub(super) fn threading_of_open(state: &AppState) -> Option<&Threading> {
+    state.composing.composer.as_ref()?.threading.as_ref()
+}
+
+/// Start a reply or a forward in place of the message being written. The one
+/// being written was asked about before, if it held something.
+pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut Outcome) {
+    open(state, prepared.account);
+    let Some(composer) = state.composing.composer.as_mut() else {
+        return;
+    };
+    composer.from = prepared.from;
+    for (field, emails) in [
+        (&mut composer.to, prepared.to),
+        (&mut composer.cc, prepared.cc),
+    ] {
+        add_recipients(
+            &mut field.chips,
+            emails
+                .into_iter()
+                .map(|email| Recipient::from_address(alcedo_core::Address { name: None, email })),
+        );
+    }
+    composer.subject = prepared.text.subject;
+    composer.body = prepared.text.body_text;
+    composer.format = prepared.format;
+    composer.threading = Some(prepared.threading);
+    composer.focus = prepared.focus;
+    composer.focus_request += 1;
+    composer.note_markdown_look();
+    patch(state, out);
+}
+
 /// Accounts were added, changed or removed. A message whose account went away
 /// moves to another; with none left it cannot be kept.
 pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
@@ -615,28 +691,42 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
         .composing
         .identities
         .retain(|id, _| accounts.iter().any(|account| account.id == *id));
+    state
+        .composing
+        .catch_all
+        .retain(|id, _| accounts.iter().any(|account| account.id == *id));
     let Some(account) = state.composing.composer.as_ref().map(|c| c.account) else {
         return;
     };
     if !state.accounts.iter().any(|known| known.id == account) {
         match compose_account(state) {
-            Some(next) => move_to_account(state, next),
+            Some(next) => retarget(state, next),
             None => state.composing.composer = None,
         }
     }
     patch(state, out);
 }
 
+/// The folder on screen changed account: a new message follows it, a reply or
+/// a forward stays with the account of the mail it answers.
+fn follow_account(state: &mut AppState, account: AccountId) {
+    let Some(composer) = state.composing.composer.as_ref() else {
+        return;
+    };
+    if should_retarget_from(composer.account, account, composer.threading.is_some()) {
+        retarget(state, account);
+    }
+}
+
 /// Unless the message is from `account` already, send it from there, with that
 /// account's own address and format. The body is converted as GNOME does,
 /// except that formatting HTML cannot carry elsewhere is kept, in HTML: a
 /// question because a folder was opened would surprise.
-fn move_to_account(state: &mut AppState, account: AccountId) {
+fn retarget(state: &mut AppState, account: AccountId) {
     let Some(current) = state.composing.composer.as_ref().map(|c| c.account) else {
         return;
     };
-    // Replies and forwards (which stay put) arrive with task 3.6.
-    if !should_retarget_from(current, account, false) {
+    if current == account {
         return;
     }
     let from = account_email(state, account);
@@ -815,6 +905,7 @@ impl AppState {
             id: composer.id,
             is_shown: composer.shown,
             focus_request: composer.focus_request,
+            focus: composer.focus,
             revision: composer.revision,
             pending_revision: composer.pending_revision,
             accounts: self

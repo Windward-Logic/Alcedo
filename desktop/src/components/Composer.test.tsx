@@ -15,6 +15,7 @@ const draft: ComposerDto = {
   id: 1,
   is_shown: true,
   focus_request: 1,
+  focus: 'to',
   revision: 0,
   pending_revision: 0,
   accounts: [{ id: 'a', label: 'Alice (alice@example.com)' }],
@@ -74,6 +75,13 @@ describe('Composer', () => {
   it('starts with the keyboard in To', () => {
     renderComposer();
     expect(toBox()).toHaveFocus();
+  });
+
+  it('puts the keyboard at the start of the body for a reply', () => {
+    renderComposer({ ...draft, focus: 'body', body: '\n---\n\nOn a day, someone wrote:' });
+    expect(bodyField()).toHaveFocus();
+    expect((bodyField() as HTMLTextAreaElement).selectionStart).toBe(0);
+    expect(toBox()).not.toHaveFocus();
   });
 
   it('sends each header change at once', async () => {

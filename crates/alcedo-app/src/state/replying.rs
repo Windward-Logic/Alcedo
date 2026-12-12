@@ -1,0 +1,218 @@
+//! Reply, Reply All, Reply to List and Forward: a new message made from the
+//! open mail. Who it goes to and which address it is sent from come from
+//! `alcedo_core::ReplyPlanner`, the words from [`crate::reply_draft`], so both
+//! apps agree; this only gathers what they need from the screen's state.
+//!
+//! The mail's body is held for the open message only, so a reply asked for
+//! before the body arrived waits for it (GNOME would quote nothing).
+
+use alcedo_core::{
+    ComposeFormat, ComposeFromChoice, MessageId, ReplyFrom, ReplyMode, ReplyPlanner, SelfAddresses,
+    SpecialUse, reply_in_reply_to, reply_references,
+};
+use chrono::{DateTime, TimeZone};
+
+use super::asking::Ask;
+use super::{AppState, IntentError, Outcome, asking, composing};
+use crate::compose_attachments::strip_cid_images;
+use crate::compose_rules::from_label;
+use crate::contract::ComposerFocus;
+use crate::reply_draft::{DraftText, forward_text, quote_source, reply_text};
+
+/// What the user asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Reply {
+    To(ReplyMode),
+    Forward,
+}
+
+/// The headers that tie a reply to the mail it answers, and the thread it
+/// belongs to. Sending (3.8) writes them into the message.
+#[derive(Debug)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "read when the message is sent, in task 3.8")
+)]
+pub(super) struct Threading {
+    pub in_reply_to: Option<String>,
+    pub references: Option<String>,
+    pub thread: alcedo_core::ThreadId,
+}
+
+/// What a new reply or forward starts with.
+pub(super) struct Prepared {
+    pub account: alcedo_core::AccountId,
+    pub from: String,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub text: DraftText,
+    pub format: ComposeFormat,
+    pub threading: Threading,
+    pub focus: ComposerFocus,
+}
+
+/// The user asked to reply to, or forward, the open message `id`. A message
+/// being written that holds something is asked about first, as Discard is.
+pub(super) fn start<Tz: TimeZone>(
+    state: &mut AppState,
+    id: MessageId,
+    reply: Reply,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if state.list.find(id).is_none() || state.open_id() != Some(id) {
+        return Err(IntentError::UnknownMessage);
+    }
+    if let Some(composer) = composing::unfinished(state) {
+        asking::ask(
+            state,
+            Ask::ReplaceDraft {
+                composer,
+                message: id,
+                reply,
+            },
+            out,
+        );
+        return Ok(());
+    }
+    open(state, id, reply, now, out)
+}
+
+/// Open the composer for `reply`, or note that it waits for the body. Does
+/// nothing when the user has moved to another message meanwhile.
+pub(super) fn open<Tz: TimeZone>(
+    state: &mut AppState,
+    id: MessageId,
+    reply: Reply,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let Some(reader) = state.reader.as_mut().filter(|reader| reader.id == id) else {
+        return Ok(());
+    };
+    if reader.body.is_none() {
+        reader.pending_reply = Some(reply);
+        return Ok(());
+    }
+    let prepared = prepare(state, id, reply, now)?;
+    composing::open_prepared(state, prepared, out);
+    Ok(())
+}
+
+/// The body of `id` came: carry out the reply that waited for it.
+pub(super) fn body_arrived<Tz: TimeZone>(
+    state: &mut AppState,
+    id: MessageId,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    let waiting = state
+        .reader
+        .as_mut()
+        .filter(|reader| reader.id == id)
+        .and_then(|reader| reader.pending_reply.take());
+    if let Some(reply) = waiting
+        && let Err(error) = start(state, id, reply, now, out)
+    {
+        tracing::debug!(%error, "a reply that waited for its body was dropped");
+    }
+}
+
+/// What the planner and the text writer decided, before the From is made a
+/// label.
+struct Planned {
+    text: DraftText,
+    to: Vec<String>,
+    cc: Vec<String>,
+    from: ReplyFrom,
+    in_reply_to: Option<String>,
+    references: Option<String>,
+    focus: ComposerFocus,
+}
+
+fn prepare<Tz: TimeZone>(
+    state: &AppState,
+    id: MessageId,
+    reply: Reply,
+    now: &DateTime<Tz>,
+) -> Result<Prepared, IntentError> {
+    let envelope = state.list.find(id).ok_or(IntentError::UnknownMessage)?;
+    let body = state
+        .reader
+        .as_ref()
+        .filter(|reader| reader.id == id)
+        .and_then(|reader| reader.body.as_ref())
+        .ok_or(IntentError::UnknownMessage)?;
+    let account = state
+        .accounts
+        .iter()
+        .find(|account| account.id == envelope.account_id)
+        .ok_or(IntentError::UnknownAccount)?;
+    let (identities, catch_all) = composing::own_addresses(state, account.id);
+    let is_sent = state
+        .folder(envelope.folder_id)
+        .is_some_and(|folder| folder.special == SpecialUse::Sent);
+    let planner = ReplyPlanner::new(
+        envelope,
+        SelfAddresses::new(&account.email, identities, catch_all),
+        is_sent,
+    );
+
+    let (format, quoted) = quote_source(Some(&body.mail.html), &body.mail.text);
+    // The quoted mail's pictures are not parts of the new message, so a
+    // `cid:` picture would only show as a broken one.
+    let quoted = if format == ComposeFormat::Html {
+        strip_cid_images(&quoted)
+    } else {
+        quoted
+    };
+    // The signature joins every new message in 3.9.
+    let signature = None;
+    let zone = now.timezone();
+    let parent = body.message_id_header.as_deref();
+    let planned = match reply {
+        Reply::To(mode) => {
+            let plan = planner.plan(mode);
+            Planned {
+                text: reply_text(envelope, &quoted, format, signature, &zone),
+                to: plan.to,
+                cc: plan.cc,
+                from: plan.from,
+                in_reply_to: reply_in_reply_to(parent),
+                references: reply_references(body.references_header.as_deref(), parent),
+                focus: ComposerFocus::Body,
+            }
+        }
+        Reply::Forward => Planned {
+            text: forward_text(envelope, &quoted, format, signature, &zone),
+            to: Vec::new(),
+            cc: Vec::new(),
+            from: planner.from_choice(),
+            in_reply_to: None,
+            references: None,
+            focus: ComposerFocus::To,
+        },
+    };
+    let choice = match planned.from {
+        ReplyFrom::AccountDefault => ComposeFromChoice::Account,
+        ReplyFrom::Identity(identity) => ComposeFromChoice::Identity(identity),
+        ReplyFrom::Alias(email) => ComposeFromChoice::Custom {
+            display_name: account.display_name.clone(),
+            email,
+        },
+    };
+    Ok(Prepared {
+        account: account.id,
+        from: from_label(&choice, account, identities),
+        to: planned.to,
+        cc: planned.cc,
+        text: planned.text,
+        format,
+        threading: Threading {
+            in_reply_to: planned.in_reply_to,
+            references: planned.references,
+            thread: envelope.thread_id,
+        },
+        focus: planned.focus,
+    })
+}

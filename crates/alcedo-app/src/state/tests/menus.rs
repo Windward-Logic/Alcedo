@@ -188,22 +188,44 @@ fn edit_folder_is_offered_only_for_a_folder_that_can_be_renamed() {
 }
 
 #[test]
-fn only_compose_of_the_writing_buttons_can_be_pressed_yet() {
-    let session = Session::inbox();
+fn reply_and_forward_can_be_pressed_with_exactly_one_message_selected() {
+    let mut session = Session::inbox();
+    let buttons = |session: &Session| -> Vec<(String, bool)> {
+        let header = session.state.list_meta().header;
+        header
+            .mail
+            .iter()
+            .map(|button| (button.label.clone(), button.enabled))
+            .collect()
+    };
+    let pressed = |reply, forward| {
+        vec![
+            ("Compose".to_string(), true),
+            ("Reply".to_string(), reply),
+            ("Forward".to_string(), forward),
+        ]
+    };
+
+    assert_eq!(
+        buttons(&session),
+        pressed(true, true),
+        "one message is open"
+    );
+    select_rows(&mut session, &[0, 2]);
+    assert_eq!(buttons(&session), pressed(false, false), "two are selected");
+    select_rows(&mut session, &[0]);
+    let first = session.row(0);
+    session.apply(Intent::Select {
+        ids: vec![first],
+        mode: SelectMode::Toggle,
+    });
+    assert_eq!(buttons(&session), pressed(false, false), "none is selected");
 
     let header = session.state.list_meta().header;
-
-    let buttons: Vec<(&str, bool)> = header
-        .mail
-        .iter()
-        .map(|button| (button.label.as_str(), button.enabled))
-        .collect();
-    assert_eq!(
-        buttons,
-        [("Compose", true), ("Reply", false), ("Forward", false)]
-    );
     assert_eq!(header.main_menu[0].tooltip, "Main Menu (F10)");
     assert_eq!(header.mail[0].tooltip, "Compose (Ctrl+N)");
+    let has_menu: Vec<bool> = header.mail.iter().map(|button| button.has_menu).collect();
+    assert_eq!(has_menu, [false, true, false], "only Reply has a menu");
 }
 
 /// The item for `action` anywhere in `menu`, submenus included.

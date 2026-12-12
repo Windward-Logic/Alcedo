@@ -5,7 +5,8 @@ use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
-    ActionIcon, ActionScope, ColumnChange, Intent, PickerMode, SelectMode, Target, ViewKey,
+    ActionIcon, ActionScope, ColumnChange, Intent, PickerMode, ReplyMode, SelectMode, Target,
+    ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -105,6 +106,16 @@ fn has_selection(context: &ActionContext) -> bool {
     context.selected > 0
 }
 
+/// Reply and Forward take exactly one message. Like every rule of a toolbar
+/// button it reads only the selection (see `MAIL_BUTTONS`).
+fn has_one_selected(context: &ActionContext) -> bool {
+    context.selected == 1
+}
+
+fn reply_to_selected(context: &ActionContext, mode: ReplyMode) -> Option<Intent> {
+    context.only_selected.map(|id| Intent::Reply { id, mode })
+}
+
 /// For actions whose feature has not arrived yet: listed, never enabled.
 fn not_yet(_: &ActionContext) -> bool {
     false
@@ -187,8 +198,7 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |_| Some(Intent::SelectAll),
         ..PLAIN
     },
-    // Writing mail arrives in Phase 3. The keys are listed already and do
-    // nothing until then.
+    // Reply and Forward are about one message, as in GNOME.
     ActionSpec {
         id: "win.mail-reply",
         label: || trs!("Reply"),
@@ -197,7 +207,8 @@ pub const ACTIONS: &[ActionSpec] = &[
             bound("list.win.mail-reply", List, &["r"]),
         ],
         palette: palette(Category::Mail, ActionIcon::Reply, &["respond"]),
-        enabled_when: not_yet,
+        enabled_when: has_one_selected,
+        intent: |context| reply_to_selected(context, ReplyMode::Sender),
         ..PLAIN
     },
     ActionSpec {
@@ -208,7 +219,18 @@ pub const ACTIONS: &[ActionSpec] = &[
             bound("list.win.mail-reply-all", List, &["a"]),
         ],
         palette: palette(Category::Mail, ActionIcon::ReplyAll, &[]),
-        enabled_when: not_yet,
+        enabled_when: has_one_selected,
+        intent: |context| reply_to_selected(context, ReplyMode::All),
+        ..PLAIN
+    },
+    // GNOME has this only in the reader's Reply menu, and only for a message
+    // that came through a list; it has no keys and no palette row.
+    ActionSpec {
+        id: "win.mail-reply-list",
+        label: || trs!("Reply to List"),
+        enabled_when: |context| has_one_selected(context) && context.can_reply_list,
+        hidden_when: |context| !context.can_reply_list,
+        intent: |context| reply_to_selected(context, ReplyMode::List),
         ..PLAIN
     },
     ActionSpec {
@@ -219,7 +241,8 @@ pub const ACTIONS: &[ActionSpec] = &[
             bound("list.win.mail-forward", List, &["f"]),
         ],
         palette: palette(Category::Mail, ActionIcon::Forward, &[]),
-        enabled_when: not_yet,
+        enabled_when: has_one_selected,
+        intent: |context| context.only_selected.map(|id| Intent::Forward { id }),
         ..PLAIN
     },
     ActionSpec {

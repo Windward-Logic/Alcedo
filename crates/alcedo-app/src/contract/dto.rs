@@ -504,6 +504,40 @@ pub struct ConfirmDto {
     pub is_destructive: bool,
 }
 
+/// Where the keyboard goes when a composer asks for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ComposerFocus {
+    /// The To field: a new message, a forward.
+    To,
+    /// The start of the body: a reply, which already has its recipient.
+    Body,
+}
+
+/// Whom a reply goes to (`alcedo_core::ReplyMode`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ReplyMode {
+    /// The sender only.
+    Sender,
+    /// The sender and everyone else on the mail.
+    All,
+    /// The mailing list it came through.
+    List,
+}
+
+impl From<ReplyMode> for alcedo_core::ReplyMode {
+    fn from(mode: ReplyMode) -> Self {
+        match mode {
+            ReplyMode::Sender => Self::Sender,
+            ReplyMode::All => Self::All,
+            ReplyMode::List => Self::List,
+        }
+    }
+}
+
 /// The body's format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -642,8 +676,9 @@ pub struct ComposerDto {
     pub id: u32,
     /// Whether it stands in the reader's place.
     pub is_shown: bool,
-    /// Grows each time Compose asks for the keyboard in To.
+    /// Grows each time the composer asks for the keyboard; `focus` says where.
     pub focus_request: u32,
+    pub focus: ComposerFocus,
     /// Grows each time Rust itself rewrites `from`: the page takes the new
     /// value then.
     pub revision: u32,
@@ -1075,4 +1110,6 @@ pub struct HeaderButtonDto {
     pub tooltip: String,
     pub icon: ActionIcon,
     pub enabled: bool,
+    /// More ways to do it, in a menu the button's arrow opens.
+    pub has_menu: bool,
 }

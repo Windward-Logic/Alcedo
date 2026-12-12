@@ -23,6 +23,7 @@ mod delete;
 mod folders;
 mod menus;
 mod moves;
+mod reply;
 mod search;
 mod selection;
 mod session;

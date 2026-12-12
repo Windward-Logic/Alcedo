@@ -573,7 +573,8 @@ fn the_row_menu_offers_what_applies_and_closes_when_used() {
     };
     assert!(enabled("Archive") && enabled("Delete") && enabled("Move to Folder…"));
     assert!(enabled("Mark as Spam") && !enabled("Mark as Not Spam"));
-    assert!(!enabled("Reply") && !enabled("Forward") && !enabled("Create Rule…"));
+    assert!(enabled("Reply") && enabled("Reply All") && enabled("Forward"));
+    assert!(!enabled("Create Rule…"));
 
     session.apply(Intent::RunAction {
         id: "win.mail-archive".into(),

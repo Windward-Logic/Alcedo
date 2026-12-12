@@ -196,6 +196,40 @@ button:disabled {
   color: var(--dim-fg);
 }
 
+/* Reply and its arrow read as one button. */
+.bar-split,
+.bar-single {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.bar-split {
+  gap: 1px;
+}
+
+/* The arrow keeps its size; the label shortens when the pane is narrow. */
+.mail-toolbar .bar-split .bar-button:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.mail-toolbar .bar-split .bar-arrow {
+  max-width: none;
+}
+
+.bar-split .bar-button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bar-split .bar-arrow {
+  padding: 4px 8px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 .mail-toolbar {
   display: flex;
   flex: none;

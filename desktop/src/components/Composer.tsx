@@ -144,9 +144,12 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
     send({ type: 'Discard', id });
   };
 
-  // Compose puts the keyboard in To, each time it is asked for.
+  // Compose and Forward put the keyboard in To, each time it is asked for; a
+  // reply puts it in the body, which the body area takes care of.
   useEffect(() => {
-    to.current?.focus();
+    if (composer.focus === 'to') to.current?.focus();
+    // Only a new request for the keyboard asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composer.focus_request]);
   // Hidden behind a mail, the text must be with Rust.
   useEffect(() => {

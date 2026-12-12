@@ -71,6 +71,14 @@ const REMOVAL: Section = section(&[
 /// GNOME's `mail_selection_menu`.
 const ROW_MENU: &[Section] = &[REPLIES, FLAGS, SPAM, FILING, REMOVAL];
 
+/// The arrow beside Reply, as GNOME's reader has it (its "in New Window"
+/// entries arrive with the pop-out composer). Reply to List is left out for a
+/// message that did not come through a list.
+const REPLY_MENU: &[Section] = &[section(&[
+    Action("win.mail-reply-all"),
+    Action("win.mail-reply-list"),
+])];
+
 const MESSAGE_MENU: &[Section] = &[
     section(&[Action("win.mail-select-all")]),
     REPLIES,
@@ -149,6 +157,8 @@ const MAIL_BUTTONS: &[(&str, ActionIcon)] = &[
     ("win.mail-reply", ActionIcon::Reply),
     ("win.mail-forward", ActionIcon::Forward),
 ];
+/// The buttons that have a menu of their own beside them.
+const BUTTONS_WITH_MENU: &[&str] = &["win.mail-reply"];
 
 fn label_of(action: &ActionSpec) -> String {
     without_mnemonic(action.menu_label.unwrap_or(action.label)())
@@ -239,6 +249,10 @@ pub fn main_menu_dto(context: &ActionContext) -> MenuDto {
     menu(MenuAnchor::MainButton, build(MAIN_MENU, context))
 }
 
+pub fn reply_menu_dto(context: &ActionContext) -> MenuDto {
+    at_pointer(build(REPLY_MENU, context))
+}
+
 pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
     at_pointer(build(ROW_MENU, context))
 }
@@ -292,6 +306,7 @@ fn header_button(
         tooltip,
         icon,
         enabled: (action.enabled_when)(context),
+        has_menu: BUTTONS_WITH_MENU.contains(&action.id),
     })
 }
 
