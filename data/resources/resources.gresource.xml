@@ -3,6 +3,7 @@
   <gresource prefix="/dev/alcedo/Mail">
     <file>style.css</file>
     <file>compose/editor.html</file>
+    <file>compose/editor.js</file>
     <file>help/index.html</file>
   </gresource>
 </gresources>

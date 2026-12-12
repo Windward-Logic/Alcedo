@@ -73,6 +73,10 @@ fn main() {
     );
     println!(
         "cargo:rerun-if-changed={}",
+        resources_dir.join("compose/editor.js").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
         resources_dir.join("style.css").display()
     );
     println!(

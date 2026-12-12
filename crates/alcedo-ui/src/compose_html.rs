@@ -470,18 +470,9 @@ fn build_compose_web_view(
     web_view.set_vexpand(true);
     web_view.set_size_request(1, 1);
 
-    match gio::resources_lookup_data(
-        "/dev/alcedo/Mail/compose/editor.html",
-        gio::ResourceLookupFlags::NONE,
-    ) {
-        Ok(bytes) => {
-            let html = String::from_utf8_lossy(bytes.as_ref());
-            web_view.load_html(&html, Some("about:blank"));
-        }
-        Err(error) => {
-            tracing::warn!(?error, "compose editor.html missing from gresource");
-            web_view.load_html("<div contenteditable></div>", Some("about:blank"));
-        }
+    match compose_editor_page() {
+        Some(html) => web_view.load_html(&html, Some("about:blank")),
+        None => web_view.load_html("<div contenteditable></div>", Some("about:blank")),
     }
 
     web_view.connect_load_changed({
@@ -513,6 +504,41 @@ fn build_compose_web_view(
     });
 
     web_view
+}
+
+/// The editor page with its script written into it. The page loads at
+/// `about:blank`, where `<script src="editor.js">` has nothing to resolve
+/// against; the desktop app serves the two files separately instead.
+fn compose_editor_page() -> Option<String> {
+    let read = |name: &str| {
+        gio::resources_lookup_data(
+            &format!("/dev/alcedo/Mail/compose/{name}"),
+            gio::ResourceLookupFlags::NONE,
+        )
+        .map(|bytes| String::from_utf8_lossy(bytes.as_ref()).into_owned())
+        .inspect_err(|error| {
+            tracing::warn!(?error, name, "compose editor file missing from gresource")
+        })
+        .ok()
+    };
+    let page = inline_editor_script(&read("editor.html")?, &read("editor.js")?);
+    if page.is_none() {
+        tracing::warn!("compose editor.html has no single editor.js tag to fill");
+    }
+    page
+}
+
+const EDITOR_SCRIPT_TAG: &str = r#"<script src="editor.js"></script>"#;
+
+/// `html` with its one `editor.js` tag replaced by `js` written inline. `None`
+/// when the tag is not there exactly once, or when `js` would end the inline
+/// script early.
+fn inline_editor_script(html: &str, js: &str) -> Option<String> {
+    if html.matches(EDITOR_SCRIPT_TAG).count() != 1 || js.to_ascii_lowercase().contains("</script")
+    {
+        return None;
+    }
+    Some(html.replacen(EDITOR_SCRIPT_TAG, &format!("<script>\n{js}\n</script>"), 1))
 }
 
 fn compose_content_manager(
@@ -751,7 +777,8 @@ fn js_string_literal(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        ComposeHtmlEditor, js_string_literal, paste_as_plain_text_insert_at, preview_wrapper_css,
+        ComposeHtmlEditor, EDITOR_SCRIPT_TAG, compose_editor_page, inline_editor_script,
+        js_string_literal, paste_as_plain_text_insert_at, preview_wrapper_css,
     };
     use relm4::gtk;
     use relm4::gtk::gio;
@@ -812,6 +839,43 @@ mod tests {
     fn preview_wrapper_css_uses_editor_font() {
         let css = preview_wrapper_css(18);
         assert!(css.contains("font: 18px/1.45"));
+    }
+
+    #[test]
+    fn the_editor_script_is_written_into_the_page() {
+        let page = inline_editor_script(
+            "<body><div id=\"editor\"></div><script src=\"editor.js\"></script></body>",
+            "var editor = 1;",
+        )
+        .expect("one tag");
+        assert_eq!(
+            page,
+            "<body><div id=\"editor\"></div><script>\nvar editor = 1;\n</script></body>"
+        );
+    }
+
+    #[test]
+    fn a_page_without_exactly_one_editor_script_tag_is_refused() {
+        assert_eq!(inline_editor_script("<body></body>", "var a;"), None);
+        let twice = format!("{EDITOR_SCRIPT_TAG}{EDITOR_SCRIPT_TAG}");
+        assert_eq!(inline_editor_script(&twice, "var a;"), None);
+    }
+
+    #[test]
+    fn a_script_that_would_close_the_tag_early_is_refused() {
+        assert_eq!(
+            inline_editor_script(EDITOR_SCRIPT_TAG, "var s = '</SCRIPT><img>';"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_shipped_page_carries_the_shipped_script() {
+        register_resources();
+        let page = compose_editor_page().expect("editor.html and editor.js in the gresource");
+        assert!(!page.contains(EDITOR_SCRIPT_TAG), "tag left in place");
+        assert!(page.contains("window.alcedoCompose = {"), "script missing");
+        assert!(page.contains("id=\"editor\""), "editor element missing");
     }
 
     const PAGE_DEADLINE: Duration = Duration::from_secs(5);
@@ -925,6 +989,21 @@ mod tests {
                 js_string_literal(html)
             ),
         );
+    }
+
+    #[test]
+    fn the_gnome_page_uses_the_compose_handler_and_no_frame_host() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            assert_eq!(eval(editor, "String(FRAME_HOST_ORIGIN)"), "null");
+            assert_eq!(eval(editor, "String(!!gnomeHost())"), "true");
+            load_body(editor, "<div>from gnome</div>");
+            let snapshot = editor.snapshot();
+            pump_until("the body to reach the snapshot", || {
+                *snapshot.borrow() == "<div>from gnome</div>"
+            });
+        });
     }
 
     #[test]
