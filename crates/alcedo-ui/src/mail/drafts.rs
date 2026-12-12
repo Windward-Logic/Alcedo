@@ -5,6 +5,7 @@ use alcedo_core::compose_status::{DraftStatus, queued_send_recovery_text};
 use alcedo_i18n::{ntr, tr, trf};
 
 use super::*;
+use alcedo_app::draft_rules::{imap_draft_message_id_eq, is_untouched_new_compose};
 
 /// Response id for closing a recovery dialog without choosing (Escape).
 const RECOVERY_DECIDE_LATER: &str = "later";
@@ -475,19 +476,6 @@ pub(super) fn flushed_draft_still_current(
     !autosave_suspended && draft_account == composer_account
 }
 
-pub(super) fn normalize_message_id(id: &str) -> String {
-    let id = id.trim();
-    let id = id.strip_prefix('<').unwrap_or(id);
-    let id = id.strip_suffix('>').unwrap_or(id);
-    id.trim().to_ascii_lowercase()
-}
-
-pub(super) fn imap_draft_message_id_eq(left: &str, right: &str) -> bool {
-    let left = normalize_message_id(left);
-    let right = normalize_message_id(right);
-    !left.is_empty() && left == right
-}
-
 pub(super) fn imap_draft_ref_matches_envelope(imap: &ImapDraftRef, envelope: &Envelope) -> bool {
     imap.uid != 0
         && imap.uid == envelope.uid
@@ -565,49 +553,12 @@ mod tests {
     }
 
     #[test]
-    fn signature_only_compose_stays_off_drafts_until_it_has_a_server_copy() {
-        let draft: ComposeDraft = serde_json::from_value(serde_json::json!({
-            "account_id": "00000000-0000-0000-0000-000000000001", "to": [], "cc": [], "bcc": [],
-            "subject": "", "body_text": "-- \nCarol", "format": "plain",
-            "request_mdn": false, "tracking_pixel_url": null
-        }))
-        .unwrap();
-        assert!(is_untouched_new_compose(&draft, None));
-        // A copy already on the server keeps receiving saves, or it would go stale.
-        assert!(!is_untouched_new_compose(
-            &draft,
-            Some(AccountId(Uuid::from_u128(1)))
-        ));
-        let typed = ComposeDraft {
-            body_text: "Hi\n-- \nCarol".to_string(),
-            ..draft
-        };
-        assert!(!is_untouched_new_compose(&typed, None));
-    }
-
-    #[test]
     fn a_flush_finishing_after_discard_or_account_switch_is_not_saved() {
         let first = AccountId(Uuid::from_u128(1));
         let second = AccountId(Uuid::from_u128(2));
         assert!(flushed_draft_still_current(false, first, first));
         assert!(!flushed_draft_still_current(true, first, first));
         assert!(!flushed_draft_still_current(false, first, second));
-    }
-
-    #[test]
-    fn imap_draft_message_id_eq_normalizes_brackets() {
-        assert!(imap_draft_message_id_eq(
-            "<draft@example.com>",
-            "draft@example.com"
-        ));
-        assert!(imap_draft_message_id_eq(
-            " <Draft@Example.com> ",
-            "<draft@example.com>"
-        ));
-        assert!(!imap_draft_message_id_eq(
-            "<draft@example.com>",
-            "<other@example.com>"
-        ));
     }
 
     #[test]
@@ -701,18 +652,5 @@ mod tests {
             Some(&open),
             Some(&draft_ref(9, 43, "<other@example.com>")),
         ));
-    }
-
-    #[test]
-    fn placeholder_imap_draft_is_not_server_saved() {
-        use crate::composer::{imap_draft_has_server_uid, placeholder_imap_draft};
-
-        let placeholder = placeholder_imap_draft("<session@example.com>".to_string());
-        assert!(!imap_draft_has_server_uid(&placeholder));
-        assert!(imap_draft_has_server_uid(&draft_ref(
-            9,
-            42,
-            "<draft@example.com>"
-        )));
     }
 }

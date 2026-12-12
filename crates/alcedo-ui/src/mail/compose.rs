@@ -5,6 +5,9 @@ use super::list_actions::adjacent_after_removed;
 use super::send::send_from_mismatches_selected_account;
 use super::*;
 use alcedo_app::compose_rules::should_retarget_from;
+use alcedo_app::draft_rules::{
+    account_left_by_draft, composer_draft_is_in_folder, delete_imap_draft_command,
+};
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
@@ -713,94 +716,5 @@ impl MailModel {
                 draft.inlines.push(inline.clone());
             }
         }
-    }
-}
-
-/// The account a draft's server copy was left in, when From now names another.
-pub(super) fn account_left_by_draft(
-    saved_to: Option<AccountId>,
-    current: AccountId,
-) -> Option<AccountId> {
-    saved_to.filter(|account| *account != current)
-}
-
-/// Delete this composer's server copy in `account`, if it may have one.
-pub(super) fn delete_imap_draft_command(
-    account: AccountId,
-    imap: &ImapDraftRef,
-) -> Option<UiCommand> {
-    imap_draft_may_be_on_server(imap).then(|| UiCommand::DeleteImapDraft {
-        account,
-        folder: imap.folder_id,
-        uid: imap.uid,
-        message_id: imap.message_id.clone(),
-    })
-}
-
-/// True when this composer's saved copy is in `folder_id`. A ref that has not
-/// heard back from its first save names no folder (`0`) and matches none.
-pub(super) fn composer_draft_is_in_folder(imap: &ImapDraftRef, folder_id: FolderId) -> bool {
-    imap.folder_id == folder_id
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn draft_ref(folder: i64, uid: u32, message_id: &str) -> ImapDraftRef {
-        ImapDraftRef {
-            folder_id: FolderId(folder),
-            uid,
-            uidvalidity: 1,
-            message_id: message_id.to_string(),
-            last_internaldate: None,
-        }
-    }
-
-    #[test]
-    fn discarding_before_the_first_save_answers_still_deletes_by_message_id() {
-        let account = AccountId(Uuid::from_u128(1));
-        let in_flight = draft_ref(0, 0, "<session@example.com>");
-        let Some(UiCommand::DeleteImapDraft {
-            account: target,
-            folder,
-            uid,
-            message_id,
-        }) = delete_imap_draft_command(account, &in_flight)
-        else {
-            panic!("a draft with a Message-ID may already be on the server");
-        };
-        assert_eq!(target, account);
-        assert_eq!((folder, uid), (FolderId(0), 0));
-        assert_eq!(message_id, "<session@example.com>");
-
-        assert!(delete_imap_draft_command(account, &draft_ref(9, 42, "")).is_some());
-        assert!(delete_imap_draft_command(account, &draft_ref(0, 0, "  ")).is_none());
-    }
-
-    #[test]
-    fn composer_draft_is_in_the_folder_it_was_saved_to() {
-        let drafts = FolderId(72);
-        assert!(composer_draft_is_in_folder(
-            &draft_ref(72, 869, "<a@b>"),
-            drafts
-        ));
-        assert!(!composer_draft_is_in_folder(
-            &draft_ref(73, 869, "<a@b>"),
-            drafts
-        ));
-        assert!(!composer_draft_is_in_folder(
-            &draft_ref(0, 0, "<a@b>"),
-            drafts
-        ));
-    }
-
-    #[test]
-    fn switching_from_account_retires_the_copy_in_the_old_account() {
-        let first = AccountId(Uuid::from_u128(1));
-        let second = AccountId(Uuid::from_u128(2));
-        assert_eq!(account_left_by_draft(Some(first), second), Some(first));
-        assert_eq!(account_left_by_draft(Some(second), second), None);
-        assert_eq!(account_left_by_draft(None, second), None);
     }
 }

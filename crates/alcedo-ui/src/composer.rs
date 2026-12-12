@@ -16,8 +16,8 @@ use alcedo_app::compose_rules::{DraftContents, from_account_label, from_choices,
 use alcedo_core::compose_status::{DraftStatus, draft_status_subtitle};
 use alcedo_core::{
     Account, AccountId, AccountIdentity, Address, ComposeDraft, ComposeFormat, ComposeFromChoice,
-    ComposeInline, EncryptReadiness, FolderId, IdentityId, ImapDraftRef, PgpAccountState, Snippet,
-    SnippetId, ThreadId, recipient_encrypt_ready, resolve_compose_from_text,
+    ComposeInline, EncryptReadiness, IdentityId, ImapDraftRef, PgpAccountState, Snippet, SnippetId,
+    ThreadId, recipient_encrypt_ready, resolve_compose_from_text,
 };
 use tokio::runtime::Handle;
 
@@ -2218,47 +2218,11 @@ fn without_unsendable_inline_refs(
     }
 }
 
-/// Stable Message-ID for one compose session (IMAP APPEND identity).
-pub fn compose_message_id_for_email(account_email: &str) -> String {
-    let domain = account_email
-        .split('@')
-        .nth(1)
-        .filter(|d| !d.is_empty())
-        .unwrap_or("localhost");
-    format!("<{}@{}>", uuid::Uuid::new_v4(), domain)
-}
-
-pub(crate) fn imap_draft_needs_identity(imap: Option<&ImapDraftRef>) -> bool {
-    imap.is_none_or(|draft| draft.message_id.trim().is_empty())
-}
-
-pub(crate) fn imap_draft_has_server_uid(imap: &ImapDraftRef) -> bool {
-    imap.uid != 0
-}
-
-/// A compose that holds only the signature and has never been saved. It is
-/// kept off Drafts; once a server copy exists, saves continue as normal so
-/// that copy does not go stale.
-pub(crate) fn is_untouched_new_compose(draft: &ComposeDraft, saved_to: Option<AccountId>) -> bool {
-    saved_to.is_none() && alcedo_html::draft_is_only_signature(draft)
-}
-
-/// Whether a server copy may exist for this ref. A composer whose first save
-/// is still in flight, or whose APPEND never reported a UID, has only its
-/// Message-ID; the worker finds the copy by that.
-pub(crate) fn imap_draft_may_be_on_server(imap: &ImapDraftRef) -> bool {
-    imap_draft_has_server_uid(imap) || !imap.message_id.trim().is_empty()
-}
-
-pub(crate) fn placeholder_imap_draft(message_id: String) -> ImapDraftRef {
-    ImapDraftRef {
-        folder_id: FolderId(0),
-        uid: 0,
-        uidvalidity: 0,
-        message_id,
-        last_internaldate: None,
-    }
-}
+pub use alcedo_app::draft_rules::compose_message_id_for_email;
+pub(crate) use alcedo_app::draft_rules::{
+    imap_draft_has_server_uid, imap_draft_needs_identity, is_untouched_new_compose,
+    placeholder_imap_draft,
+};
 
 /// Stamp `imap_draft` with a session Message-ID before the first IMAP save.
 pub fn ensure_compose_draft_identity(widgets: &ComposerWidgets) {
