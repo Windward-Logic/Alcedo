@@ -97,6 +97,8 @@ impl MailModel {
                 self.show_composer();
             }
             MailMsg::ComposeMailto(address) => {
+                // A message being written is kept: the address joins its To.
+                let is_open = self.mail_content_pane == MailContentPane::Composer;
                 if let Some(account) = self.compose_account() {
                     let account_id = account.id;
                     let mut draft = ComposeDraft {
@@ -134,10 +136,14 @@ impl MailModel {
                         self.signatures.get(&account_id),
                         &draft.body_text,
                     );
-                    self.cmd.emit(UiCommand::Compose(draft.clone()));
+                    if !is_open {
+                        self.cmd.emit(UiCommand::Compose(draft.clone()));
+                    }
                     self.show_composer();
-                    self.bind_composer_from(&self.composer, account_id);
-                    apply_compose_draft(&self.composer, &draft, false);
+                    if !is_open {
+                        self.bind_composer_from(&self.composer, account_id);
+                    }
+                    start_message_to(&self.composer, &draft, is_open);
                 } else {
                     self.show_composer();
                 }
