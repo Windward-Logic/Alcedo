@@ -1,14 +1,14 @@
 //! Compose To/Cc/Bcc recipient chips with autocomplete.
 
+use alcedo_app::recipient_autocomplete::{
+    RecipientSuggestion as AutocompleteItem, recipient_suggestions,
+};
 use alcedo_i18n::{n_, ntr, tr, trf, trm, trs};
 use std::cell::{Cell, RefCell};
-use std::cmp::Ordering;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use alcedo_core::{
-    Address, Contact, ContactGroup, ContactStatus, GroupId, collect_outgoing_into,
-    parse_address_token,
+    Address, Contact, ContactGroup, GroupId, collect_outgoing_into, parse_address_token,
 };
 use relm4::adw;
 use relm4::adw::prelude::*;
@@ -17,10 +17,9 @@ use relm4::gtk::glib;
 
 use crate::address_popover::{attach_address_copy_context_menu, show_recipient_chip_popover};
 use crate::compose_attachments::show_composer_toast;
-use crate::recipient_picker::{present_recipient_picker, sent_person_matches};
+use crate::recipient_picker::present_recipient_picker;
 use crate::search_autocomplete::highlight_query;
 
-const MAX_AUTOCOMPLETE: usize = 8;
 const RECIPIENT_HINT: &str = n_!("Name or email");
 /// Long enough to read a name or local-part; wrap instead of shrinking further.
 const CHIP_MAX_CHARS: i32 = 20;
@@ -35,19 +34,6 @@ pub struct ContactBook {
 pub enum RecipientToken {
     Person { email: String, name: Option<String> },
     Group { id: GroupId, name: String },
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum AutocompleteItem {
-    Group {
-        id: GroupId,
-        name: String,
-        members: usize,
-    },
-    Person {
-        email: String,
-        title: String,
-    },
 }
 
 impl ContactBook {
@@ -695,7 +681,7 @@ impl RecipientField {
 
             let label = gtk::Label::builder()
                 .use_markup(true)
-                .label(highlight_query(&autocomplete_plain_label(item), query))
+                .label(highlight_query(&item.plain_label(), query))
                 .xalign(0.0)
                 .hexpand(true)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -1222,142 +1208,13 @@ fn commit_text(
 }
 
 fn autocomplete_items(query: &str, book: &ContactBook, sent: &[Address]) -> Vec<AutocompleteItem> {
-    if query.is_empty() {
-        return Vec::new();
-    }
-    let q = query.to_ascii_lowercase();
-    let mut items = Vec::new();
-    let mut seen_emails: HashSet<String> = HashSet::new();
-
-    let mut groups: Vec<_> = book
-        .groups
-        .iter()
-        .filter(|g| !g.is_system && g.name.to_ascii_lowercase().contains(&q))
-        .collect();
-    groups.sort_by(|a, b| {
-        let a_prefix = a.name.to_ascii_lowercase().starts_with(&q);
-        let b_prefix = b.name.to_ascii_lowercase().starts_with(&q);
-        match (a_prefix, b_prefix) {
-            (true, false) => Ordering::Less,
-            (false, true) => Ordering::Greater,
-            _ => a.name.cmp(&b.name),
-        }
-    });
-    for group in groups {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
-        }
-        items.push(AutocompleteItem::Group {
-            id: group.id,
-            name: group.name.clone(),
-            members: group.member_ids.len(),
-        });
-    }
-
-    let mut approved: Vec<_> = book
-        .contacts
-        .iter()
-        .filter(|c| c.status == ContactStatus::Approved && contact_matches_query(c, &q))
-        .collect();
-    approved.sort_by_key(|a| contact_rank(a, &q));
-    for contact in approved {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
-        }
-        seen_emails.insert(contact.email.to_ascii_lowercase());
-        items.push(person_item(contact));
-    }
-
-    if q.len() >= 2 {
-        let mut suggested: Vec<_> = book
-            .contacts
-            .iter()
-            .filter(|c| c.status == ContactStatus::Suggested && contact_matches_query(c, &q))
-            .collect();
-        suggested.sort_by_key(|a| contact_rank(a, &q));
-        for contact in suggested {
-            if items.len() >= MAX_AUTOCOMPLETE {
-                break;
-            }
-            if seen_emails.insert(contact.email.to_ascii_lowercase()) {
-                items.push(person_item(contact));
-            }
-        }
-    }
-
-    let mut sent_matches: Vec<_> = sent
-        .iter()
-        .filter(|addr| {
-            let email = addr.email.to_ascii_lowercase();
-            !seen_emails.contains(&email) && sent_person_matches(addr, &q)
-        })
-        .collect();
-    sent_matches.sort_by_key(|a| sent_rank(a, &q));
-    for addr in sent_matches {
-        if items.len() >= MAX_AUTOCOMPLETE {
-            break;
-        }
-        seen_emails.insert(addr.email.to_ascii_lowercase());
-        items.push(AutocompleteItem::Person {
-            email: addr.email.clone(),
-            title: addr.display_name(),
-        });
-    }
-
-    items
-}
-
-fn person_item(contact: &Contact) -> AutocompleteItem {
-    let title = if contact.display_name.is_empty() {
-        contact.email.clone()
-    } else {
-        contact.display_name.clone()
-    };
-    AutocompleteItem::Person {
-        email: contact.email.clone(),
-        title,
-    }
-}
-
-fn autocomplete_plain_label(item: &AutocompleteItem) -> String {
-    match item {
-        AutocompleteItem::Group { name, .. } => name.clone(),
-        AutocompleteItem::Person { email, title } => {
-            if title.eq_ignore_ascii_case(email) {
-                email.clone()
-            } else {
-                format!("{title} <{email}>")
-            }
-        }
-    }
-}
-
-fn contact_matches_query(contact: &Contact, q: &str) -> bool {
-    contact.email.to_ascii_lowercase().contains(q)
-        || contact.display_name.to_ascii_lowercase().contains(q)
-        || contact.nickname.to_ascii_lowercase().contains(q)
-}
-
-fn contact_rank(contact: &Contact, q: &str) -> (bool, String) {
-    let email = contact.email.to_ascii_lowercase();
-    let name = contact.display_name.to_ascii_lowercase();
-    let nick = contact.nickname.to_ascii_lowercase();
-    (
-        email.starts_with(q) || name.starts_with(q) || nick.starts_with(q),
-        contact.display_name.clone(),
-    )
-}
-
-fn sent_rank(addr: &Address, q: &str) -> (bool, String) {
-    let email = addr.email.to_ascii_lowercase();
-    let name = addr.display_name().to_ascii_lowercase();
-    (email.starts_with(q) || name.starts_with(q), email)
+    recipient_suggestions(query, &book.contacts, &book.groups, sent)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alcedo_core::{ContactId, UNAPPROVED_GROUP_ID};
+    use alcedo_core::{ContactId, ContactStatus, UNAPPROVED_GROUP_ID};
     use chrono::Utc;
 
     #[test]
@@ -1535,45 +1392,6 @@ mod tests {
     }
 
     #[test]
-    fn autocomplete_plain_label_uses_name_and_email() {
-        let named = AutocompleteItem::Person {
-            email: "alice@example.com".to_string(),
-            title: "Alice".to_string(),
-        };
-        assert_eq!(
-            autocomplete_plain_label(&named),
-            "Alice <alice@example.com>"
-        );
-    }
-
-    #[test]
-    fn autocomplete_plain_label_skips_redundant_email() {
-        let email_only = AutocompleteItem::Person {
-            email: "carter@codeinfusion.com".to_string(),
-            title: "carter@codeinfusion.com".to_string(),
-        };
-        assert_eq!(
-            autocomplete_plain_label(&email_only),
-            "carter@codeinfusion.com"
-        );
-        let cased = AutocompleteItem::Person {
-            email: "Carter@codeinfusion.com".to_string(),
-            title: "carter@codeinfusion.com".to_string(),
-        };
-        assert_eq!(autocomplete_plain_label(&cased), "Carter@codeinfusion.com");
-    }
-
-    #[test]
-    fn autocomplete_plain_label_group_is_name_only() {
-        let group = AutocompleteItem::Group {
-            id: GroupId(2),
-            name: "Family".to_string(),
-            members: 2,
-        };
-        assert_eq!(autocomplete_plain_label(&group), "Family");
-    }
-
-    #[test]
     fn highlight_query_bolds_case_insensitive_match() {
         assert_eq!(
             highlight_query("Carter St.Clair <carter@codeinfusion.com>", "car"),
@@ -1588,53 +1406,6 @@ mod tests {
             "A &amp; B &lt;c@d.com&gt;"
         );
         assert_eq!(highlight_query("foo", ""), "foo");
-    }
-
-    #[test]
-    fn autocomplete_includes_sent_addresses_matching_query() {
-        let book = sample_book();
-        let sent = vec![
-            Address {
-                name: Some("Jordan".to_string()),
-                email: "jordan@example.com".to_string(),
-            },
-            Address {
-                name: None,
-                email: "bob@example.com".to_string(),
-            },
-        ];
-        let items = autocomplete_items("example.com", &book, &sent);
-        let emails: Vec<_> = items
-            .iter()
-            .filter_map(|item| match item {
-                AutocompleteItem::Person { email, .. } => Some(email.as_str()),
-                _ => None,
-            })
-            .collect();
-        assert!(emails.contains(&"alice@example.com"));
-        assert!(emails.contains(&"carol@example.com"));
-        assert!(emails.contains(&"jordan@example.com"));
-        assert!(emails.contains(&"bob@example.com"));
-    }
-
-    #[test]
-    fn autocomplete_dedupes_sent_against_contacts() {
-        let book = sample_book();
-        let sent = vec![Address {
-            name: Some("Alice Again".to_string()),
-            email: "alice@example.com".to_string(),
-        }];
-        let items = autocomplete_items("alice", &book, &sent);
-        let alice_count = items
-            .iter()
-            .filter(|item| {
-                matches!(
-                    item,
-                    AutocompleteItem::Person { email, .. } if email == "alice@example.com"
-                )
-            })
-            .count();
-        assert_eq!(alice_count, 1);
     }
 
     #[test]

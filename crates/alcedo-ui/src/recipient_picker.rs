@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use alcedo_app::recipient_autocomplete::sent_person_matches;
 use alcedo_core::{Address, Contact, ContactGroup, ContactStatus, GroupId};
 use relm4::adw;
 use relm4::adw::prelude::*;
@@ -147,14 +148,6 @@ fn group_matches(group: &ContactGroup, book: &ContactBook, q: &str) -> bool {
         }
     }
     false
-}
-
-pub(crate) fn sent_person_matches(addr: &Address, q: &str) -> bool {
-    if q.is_empty() {
-        return true;
-    }
-    addr.email.to_ascii_lowercase().contains(q)
-        || addr.display_name().to_ascii_lowercase().contains(q)
 }
 
 fn person_item_from_contact(contact: &Contact) -> PickerItem {

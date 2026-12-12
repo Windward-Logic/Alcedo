@@ -40,6 +40,7 @@ pub mod notifications;
 pub mod open_read;
 pub mod pending_delete;
 pub mod reader_body;
+pub mod recipient_autocomplete;
 pub mod search_match;
 pub mod search_suggestions;
 pub mod shortcuts;
