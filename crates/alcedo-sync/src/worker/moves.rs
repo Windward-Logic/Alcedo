@@ -143,12 +143,8 @@ pub(super) async fn uid_move_from_selected(
             .uid_store_junk_keywords(&uid.to_string(), junk)
             .await
         {
-            warn!(
-                error = %err,
-                folder = %source_imap_name,
-                uid,
-                "failed to store junk keywords before move"
-            );
+            warn!(error = %err, uid, "failed to store junk keywords before move");
+            debug!(folder = %source_imap_name, uid, "junk keywords not stored");
         }
     }
     state
@@ -181,7 +177,7 @@ pub(super) async fn rehome_moved_uids(
         Err(err) => {
             warn!(
                 error = %err,
-                folder = %dest_folder.imap_name,
+                folder = dest_folder.id.0,
                 "dest UID resolve failed after MOVE; tombstone source rows"
             );
             store
@@ -359,6 +355,19 @@ pub(super) async fn move_message_to_folder(
     }
 }
 
+/// The UID COPY about to go out. Folder names are private, like addresses:
+/// ids at info, names at debug only.
+fn log_uid_copy(id: MessageId, source: &Folder, dest: FolderId, dest_imap_name: &str, uid: u32) {
+    info!(
+        id = id.0,
+        source = source.id.0,
+        dest = dest.0,
+        uid,
+        "copy_message_to_folder: UID COPY"
+    );
+    debug!(source = %source.imap_name, dest = %dest_imap_name, "copy_message_to_folder: names");
+}
+
 pub(super) async fn copy_message_to_folder(
     state: &mut WorkerImapState,
     account: &Account,
@@ -384,14 +393,7 @@ pub(super) async fn copy_message_to_folder(
         }
         MovePlan::Move { dest_imap_name } => {
             ensure_selected(state, &source_name).await?;
-            info!(
-                id = id.0,
-                source = %source_name,
-                dest = dest.0,
-                dest_imap_name = %dest_imap_name,
-                uid = stored.uid,
-                "copy_message_to_folder: UID COPY"
-            );
+            log_uid_copy(id, folder, dest, &dest_imap_name, stored.uid);
             state
                 .client_mut()
                 .uid_copy(&stored.uid.to_string(), &dest_imap_name)
@@ -472,7 +474,7 @@ pub(super) async fn apply_folder_uid_moves(
             {
                 warn!(
                     error = %err,
-                    folder = %folder.imap_name,
+                    folder = folder.id.0,
                     uid_set = %chunk_set,
                     "failed to store junk keywords before move"
                 );
@@ -783,7 +785,7 @@ pub(super) async fn sync_destination_folder(
     {
         warn!(
             error = %err,
-            folder = %dest_folder.imap_name,
+            folder = dest_folder.id.0,
             "failed to sync destination folder"
         );
         return;
@@ -814,7 +816,8 @@ pub(super) async fn snapshot_mailbox_uidnext(
         Ok(Some(uidnext)) => Ok(Some(uidnext)),
         Ok(None) => Ok(stored),
         Err(err) => {
-            warn!(error = %err, mailbox, "STATUS UIDNEXT failed");
+            warn!(error = %err, "STATUS UIDNEXT failed");
+            debug!(mailbox, "STATUS UIDNEXT failed for");
             Ok(stored)
         }
     }
@@ -888,6 +891,23 @@ mod tests {
     use crate::worker::test_support::{account_with_imap_host, folder_named};
     use alcedo_core::{AccountId, FolderId, SpecialUse};
     use uuid::Uuid;
+
+    #[test]
+    fn a_uid_copy_logs_folder_ids_not_folder_names() {
+        let source = folder_named(5, SpecialUse::Other, "Letters to Sam", true);
+        let dest = FolderId(42);
+
+        let log = crate::worker::test_support::info_log_of(|| {
+            log_uid_copy(MessageId(7), &source, dest, "Private/Taxes 2026", 31);
+        });
+
+        assert!(log.contains("UID COPY"), "the copy is logged: {log}");
+        assert!(log.contains(&format!("source={}", source.id.0)), "{log}");
+        assert!(log.contains("dest=42"), "{log}");
+        for private in ["Letters to Sam", "Private/Taxes 2026"] {
+            assert!(!log.contains(private), "{private} is not logged: {log}");
+        }
+    }
 
     #[test]
     fn pick_resolved_uid_prefers_max_at_or_above_uidnext() {

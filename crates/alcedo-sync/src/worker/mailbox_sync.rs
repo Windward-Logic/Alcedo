@@ -735,7 +735,7 @@ async fn refresh_window_flags(
         Ok(flags) => flags,
         Err(err) if is_recoverable_disconnect(&err) => return Err(err),
         Err(err) => {
-            warn!(mailbox = %folder.imap_name, error = %err, "flag refresh failed; skipping");
+            warn!(folder = folder.id.0, error = %err, "flag refresh failed; skipping");
             return Ok(false);
         }
     };

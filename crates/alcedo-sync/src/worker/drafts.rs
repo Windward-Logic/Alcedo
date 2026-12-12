@@ -808,7 +808,7 @@ pub(super) async fn save_imap_draft(
             None => {
                 // The message is on the server, we just cannot name it yet. The unresolved record above lets a later delete (post-send or discard) still find it.
                 warn!(
-                    folder = %drafts.imap_name,
+                    folder = drafts.id.0,
                     "APPEND succeeded but draft UID not found"
                 );
                 return Err(Error::Imap(

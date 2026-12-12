@@ -202,7 +202,7 @@ async fn provider_sent_copy(
         Ok(uid) => Ok(uid),
         Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => Err(err),
         Err(err) => {
-            warn!(error = %err, folder = %sent.imap_name, "failed to look for the provider's Sent copy");
+            warn!(error = %err, folder = sent.id.0, "failed to look for the provider's Sent copy");
             Ok(None)
         }
     }
@@ -262,7 +262,7 @@ pub(super) async fn maybe_dedupe_message_ids(
         Err(err) => {
             warn!(
                 error = %err,
-                folder = %folder.imap_name,
+                folder = folder.id.0,
                 "failed to dedupe Message-IDs"
             );
             false
@@ -830,7 +830,7 @@ pub(super) async fn file_sent_copy(
             Err(err) => {
                 warn!(
                     error = %err,
-                    folder = %sent.imap_name,
+                    folder = sent.id.0,
                     "failed to ensure sent copy"
                 );
                 None
