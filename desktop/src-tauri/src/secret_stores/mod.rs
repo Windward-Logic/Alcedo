@@ -1,0 +1,192 @@
+//! Which secret store a run uses, and installing it at start-up.
+//!
+//! - Every demo run (`ALCEDO_MOCK`), on every system: the memory store, so a
+//!   demo never reaches the system's keyring.
+//! - A real run on Linux: nothing is installed, so the Secret Service keyring
+//!   (oo7) stays the default, as in the GNOME app.
+//! - A real run on macOS: the Keychain, one item per secret ([`keychain`]).
+//! - A real run on Windows: the secrets vault in `%LOCALAPPDATA%`, its key in
+//!   Credential Manager ([`windows_vault`]).
+//!
+//! The choice is a pure function of the run and the system ([`store_plan`]),
+//! tested on any system. Only the two lines that build the real macOS and
+//! Windows stores are compiled for those systems alone.
+
+#[cfg(test)]
+mod fake_items;
+pub mod keychain;
+pub mod unavailable;
+pub mod windows_vault;
+
+use alcedo_oauth::secrets::{self, MemoryStore, SecretStore};
+
+use crate::engine::EngineChoice;
+
+/// The system the app runs on, as far as secrets are concerned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Os {
+    Linux,
+    MacOs,
+    Windows,
+    /// Any other system: keeps the oauth crate's default (memory).
+    Other,
+}
+
+impl Os {
+    /// The system this build is for.
+    pub fn current() -> Self {
+        if cfg!(target_os = "linux") {
+            Self::Linux
+        } else if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Other
+        }
+    }
+}
+
+/// The store a run uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StorePlan {
+    /// Secrets for this run only (every demo run).
+    Memory,
+    /// Install nothing: the oauth crate's default stays (oo7 on Linux).
+    SystemDefault,
+    /// The macOS Keychain.
+    Keychain,
+    /// The Windows secrets vault, its key in Credential Manager.
+    WindowsVault,
+}
+
+/// The store for `choice` on `os`. A demo run gets the memory store on every
+/// system, checked before the system.
+pub fn store_plan(choice: &EngineChoice, os: Os) -> StorePlan {
+    if choice.is_mock() {
+        return StorePlan::Memory;
+    }
+    match os {
+        Os::Linux | Os::Other => StorePlan::SystemDefault,
+        Os::MacOs => StorePlan::Keychain,
+        Os::Windows => StorePlan::WindowsVault,
+    }
+}
+
+/// Install the run's secret store. Call it before `engine::start`: the
+/// engine reads secrets as soon as it runs.
+///
+/// # Panics
+/// If a store is already in use. That cannot happen at start-up (this is the
+/// first secret call), and a run must stop rather than keep secrets in a
+/// store it did not choose (a demo in the keyring, or a real run in memory).
+pub fn install_secret_store(choice: &EngineChoice) {
+    let plan = store_plan(choice, Os::current());
+    tracing::info!(?plan, "choosing the secret store");
+    let Some(store) = build(plan) else {
+        return;
+    };
+    secrets::install(store).expect("the run's secret store is installed before any secret call");
+}
+
+fn build(plan: StorePlan) -> Option<Box<dyn SecretStore>> {
+    match plan {
+        StorePlan::SystemDefault => None,
+        StorePlan::Memory => Some(Box::new(MemoryStore::new())),
+        StorePlan::Keychain => Some(keychain::system_store()),
+        StorePlan::WindowsVault => Some(windows_vault::system_store()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::MockKind;
+
+    const EVERY_OS: [Os; 4] = [Os::Linux, Os::MacOs, Os::Windows, Os::Other];
+
+    fn every_demo() -> [MockKind; 7] {
+        [
+            MockKind::Standard,
+            MockKind::Large,
+            MockKind::Hostile { tracker: None },
+            MockKind::SyncError,
+            MockKind::SendError,
+            MockKind::DraftError,
+            MockKind::AuthRequired,
+        ]
+    }
+
+    #[test]
+    fn every_demo_run_keeps_its_secrets_in_memory_on_every_system() {
+        for os in EVERY_OS {
+            for kind in every_demo() {
+                let choice = EngineChoice::Mock(kind.clone());
+                assert_eq!(
+                    store_plan(&choice, os),
+                    StorePlan::Memory,
+                    "{kind:?} on {os:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_demo_store_is_the_memory_store() {
+        let store = build(StorePlan::Memory);
+        assert_eq!(store.map(|s| s.name()), Some("memory"));
+    }
+
+    #[test]
+    fn a_real_run_on_linux_keeps_the_systems_secret_store() {
+        assert_eq!(
+            store_plan(&EngineChoice::Real, Os::Linux),
+            StorePlan::SystemDefault
+        );
+        assert!(build(StorePlan::SystemDefault).is_none());
+    }
+
+    #[test]
+    fn a_real_run_on_macos_uses_the_keychain() {
+        assert_eq!(
+            store_plan(&EngineChoice::Real, Os::MacOs),
+            StorePlan::Keychain
+        );
+    }
+
+    #[test]
+    fn a_real_run_on_windows_uses_the_vault() {
+        assert_eq!(
+            store_plan(&EngineChoice::Real, Os::Windows),
+            StorePlan::WindowsVault
+        );
+    }
+
+    #[test]
+    fn a_real_run_elsewhere_keeps_the_default() {
+        assert_eq!(
+            store_plan(&EngineChoice::Real, Os::Other),
+            StorePlan::SystemDefault
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn this_build_is_for_linux() {
+        assert_eq!(Os::current(), Os::Linux);
+    }
+
+    /// The only test in this binary that touches the run's store. It proves a
+    /// demo start-up puts the memory store in use, so the keyring store
+    /// (the default) can never be built in that run.
+    #[test]
+    fn a_demo_start_up_puts_the_memory_store_in_use() {
+        assert_eq!(
+            secrets::store_in_use(),
+            None,
+            "a store was picked before start-up"
+        );
+        install_secret_store(&EngineChoice::from_env(Some("1"), None));
+        assert_eq!(secrets::store_in_use(), Some("memory"));
+    }
+}

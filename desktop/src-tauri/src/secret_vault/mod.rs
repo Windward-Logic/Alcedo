@@ -43,7 +43,8 @@ pub const FILE_NAME: &str = "secrets.vault";
 /// The vault key: 32 random bytes. Wiped when dropped; `Debug` prints no byte.
 pub struct VaultKey(Zeroizing<[u8; KEY_LEN]>);
 
-const KEY_LEN: usize = 32;
+/// The length of a vault key in bytes.
+pub const KEY_LEN: usize = 32;
 
 impl VaultKey {
     /// The key from its bytes, as Credential Manager returns them. Any length
