@@ -6,8 +6,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use alcedo_core::{
-    Account, AccountDraft, AuthMethod, Error, OAuthProvider, display_name_from_email,
-    login_name_from, mail_provider_labels, smtp_security_labels,
+    Account, AccountDraft, AuthMethod, OAuthProvider, display_name_from_email, login_name_from,
+    mail_provider_labels, smtp_security_labels,
 };
 use alcedo_oauth::{ProviderOAuthConfig, load_oauth_config, oauth_flow};
 use relm4::Sender;
@@ -15,9 +15,8 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::glib;
-use tokio::runtime::Handle;
-use tokio::sync::oneshot;
 
+use crate::browser_sign_in::{BrowserSignIn, SignInStart};
 use crate::mail::MailMsg;
 
 const PROVIDER_GOOGLE: u32 = 0;
@@ -66,8 +65,16 @@ struct DialogWidgets {
     oauth_spinner: adw::Spinner,
 }
 
-/// Build the Add Account dialog wired to [`MailMsg`].
-pub fn build_add_account_dialog(sender: Sender<MailMsg>, runtime: Handle) -> adw::Dialog {
+/// Build the Add Account dialog wired to [`MailMsg`]. Google and Microsoft
+/// sign in through `sign_in`, which starts nothing in the demo.
+pub fn build_add_account_dialog(sender: Sender<MailMsg>, sign_in: BrowserSignIn) -> adw::Dialog {
+    build_dialog(sender, sign_in).0
+}
+
+fn build_dialog(
+    sender: Sender<MailMsg>,
+    sign_in: BrowserSignIn,
+) -> (adw::Dialog, Rc<DialogWidgets>) {
     let provider_labels = mail_provider_labels();
     let provider_model = gtk::StringList::new(&provider_labels);
     let security_labels = smtp_security_labels();
@@ -422,7 +429,6 @@ pub fn build_add_account_dialog(sender: Sender<MailMsg>, runtime: Handle) -> adw
         let widgets = widgets.clone();
         let state = state.clone();
         let update_add_sensitive = update_add_sensitive.clone();
-        let runtime = runtime.clone();
         move |_| {
             if state.borrow().submitting {
                 return;
@@ -459,10 +465,15 @@ pub fn build_add_account_dialog(sender: Sender<MailMsg>, runtime: Handle) -> adw
                     _ => unreachable!(),
                 };
 
-                let provider_cfg = match oauth_provider_config(&oauth_provider) {
-                    Ok(cfg) => cfg,
-                    Err(message) => {
+                let signing_in = match sign_in.begin(oauth_provider) {
+                    SignInStart::Started(signing_in) => signing_in,
+                    SignInStart::NoClient(message) => {
                         show_validation_toast(&widgets.toast_overlay, &message);
+                        state.borrow_mut().submitting = false;
+                        update_add_sensitive();
+                        return;
+                    }
+                    SignInStart::Demo => {
                         state.borrow_mut().submitting = false;
                         update_add_sensitive();
                         return;
@@ -480,17 +491,8 @@ pub fn build_add_account_dialog(sender: Sender<MailMsg>, runtime: Handle) -> adw
                     st.oauth_generation = st.oauth_generation.wrapping_add(1);
                     st.oauth_generation
                 };
-                let (tx, rx) = oneshot::channel();
-                runtime.spawn(async move {
-                    let auth_result = oauth_flow(oauth_provider)
-                        .sign_in(&provider_cfg, Box::new(launch_auth_url))
-                        .await;
-                    let _ = tx.send(auth_result);
-                });
                 glib::spawn_future_local(async move {
-                    let auth_result = rx
-                        .await
-                        .unwrap_or_else(|_| Err(Error::Auth(tr!("OAuth sign-in was interrupted"))));
+                    let auth_result = signing_in.finish().await;
 
                     let cancelled = {
                         let mut st = state.borrow_mut();
@@ -570,7 +572,7 @@ pub fn build_add_account_dialog(sender: Sender<MailMsg>, runtime: Handle) -> adw
         apply_provider_visibility_reset();
     });
 
-    dialog
+    (dialog, widgets)
 }
 
 /// Open an OAuth authorization URL in the browser; safe to call from any thread.
@@ -876,5 +878,42 @@ mod tests {
         assert_eq!(draft.imap_host, "imap.gmail.com");
         let draft = build_oauth_draft(PROVIDER_MICROSOFT, "user@company.example").expect("m365");
         assert_eq!(draft.imap_host, "outlook.office365.com");
+    }
+
+    /// In the demo, Add with Google or Microsoft chosen must not reach the
+    /// OAuth settings or the browser. The backend only records, so the test
+    /// is safe even when the guard is missing.
+    #[test]
+    fn the_demo_adds_no_account_through_a_browser_sign_in() {
+        use crate::browser_sign_in::testing::RecordingBackend;
+        use std::sync::Arc;
+
+        crate::test_helpers::gtk_test_run(|| {
+            adw::init().expect("adw init");
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("tokio runtime");
+            let backend = Arc::new(RecordingBackend::default());
+            let sign_in =
+                BrowserSignIn::with_backend(true, runtime.handle().clone(), backend.clone());
+            let (sender, _receiver) = relm4::channel::<MailMsg>();
+            let (_dialog, widgets) = build_dialog(sender, sign_in);
+
+            for (provider, email) in [
+                (PROVIDER_MICROSOFT, "demo.user@outlook.com"),
+                (PROVIDER_GOOGLE, "demo.user@gmail.com"),
+            ] {
+                widgets.email_row.set_text(email);
+                widgets.provider_row.set_selected(provider);
+                widgets.add_btn.emit_clicked();
+
+                assert!(
+                    backend.calls().is_empty(),
+                    "the demo started a browser sign-in: {:?}",
+                    backend.calls()
+                );
+                assert!(widgets.add_btn.is_sensitive(), "Add stays usable");
+            }
+        });
     }
 }

@@ -24,5 +24,10 @@ fn the_demo_banners_sign_in_starts_no_browser_sign_in() {
             !harness.mail.model().oauth_reauth_in_flight,
             "the demo started a browser sign-in"
         );
+        assert!(
+            harness.sign_in_backend.calls().is_empty(),
+            "the demo reached the sign-in backend: {:?}",
+            harness.sign_in_backend.calls()
+        );
     });
 }

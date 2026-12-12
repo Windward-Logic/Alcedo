@@ -405,6 +405,10 @@ impl Component for AppModel {
                 mock_variant: init.mock_variant,
                 cmd: init.cmd.clone(),
                 runtime: init.runtime.clone(),
+                sign_in: crate::browser_sign_in::BrowserSignIn::new(
+                    init.mock,
+                    init.runtime.clone(),
+                ),
                 toasts: widgets.toasts.clone(),
                 status_bar: status_bar.clone(),
                 window: root.clone(),

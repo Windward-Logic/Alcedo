@@ -34,15 +34,14 @@ use relm4::gtk::gio;
 use relm4::gtk::glib;
 use relm4::prelude::*;
 use tokio::runtime::Handle;
-use tokio::sync::oneshot;
 #[cfg(test)]
 use uuid::Uuid;
 
 use crate::account_settings::{
-    apply_settings_update_to_account, focus_open_account_password, mail_oauth_pkce,
-    mark_account_saved, open_account_id, present_account_editor, refresh_account_rows,
-    refresh_catch_all_subpage, refresh_envelope_policy_subpage, refresh_identities_subpage,
-    refresh_pgp_subpage, refresh_signature_subpage,
+    apply_settings_update_to_account, focus_open_account_password, mark_account_saved,
+    open_account_id, present_account_editor, refresh_account_rows, refresh_catch_all_subpage,
+    refresh_envelope_policy_subpage, refresh_identities_subpage, refresh_pgp_subpage,
+    refresh_signature_subpage,
 };
 use crate::activity_log::{self, ActivityLog, ActivityOutcome};
 use crate::add_account::build_add_account_dialog;
@@ -51,6 +50,7 @@ use crate::app::present_main_window;
 use crate::auth_banner::{
     SignInStep, offline_banner_title, sign_in_button_label, unnamed_offline_banner_title,
 };
+use crate::browser_sign_in::{BrowserSignIn, SignInStart};
 use crate::command_palette::{CommandPaletteSpec, PaletteActivation, open_command_palette};
 use crate::compose_draft_store::{
     DraftSlot, RecoveredDraft, clear_compose_draft as clear_compose_draft_slot,
@@ -563,6 +563,8 @@ pub struct MailInit {
     pub mock_variant: alcedo_app::mock::MockVariant,
     pub cmd: Sender<UiCommand>,
     pub runtime: Handle,
+    /// Starts the providers' browser sign-ins; none in the demo.
+    pub sign_in: BrowserSignIn,
     pub toasts: adw::ToastOverlay,
     pub status_bar: StatusBar,
     pub window: adw::ApplicationWindow,
@@ -696,6 +698,7 @@ pub struct MailModel {
     mock_variant: alcedo_app::mock::MockVariant,
     cmd: Sender<UiCommand>,
     runtime: tokio::runtime::Handle,
+    sign_in: BrowserSignIn,
     accounts: Vec<Account>,
     folders: HashMap<AccountId, Vec<Folder>>,
     selected_account: Option<AccountId>,
@@ -1470,7 +1473,7 @@ impl Component for MailModel {
         );
 
         let add_account_dialog =
-            build_add_account_dialog(sender.input_sender().clone(), init.runtime.clone());
+            build_add_account_dialog(sender.input_sender().clone(), init.sign_in.clone());
 
         let reader_header = reader_page.widgets.header_bar.clone();
         let reader_back = reader_page.widgets.back_btn.clone();
@@ -1486,6 +1489,7 @@ impl Component for MailModel {
             mock_variant: init.mock_variant,
             cmd: init.cmd,
             runtime: init.runtime.clone(),
+            sign_in: init.sign_in,
             accounts,
             folders,
             selected_account,

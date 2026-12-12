@@ -3,15 +3,20 @@
 
 use super::*;
 
+use std::sync::Arc;
+
 use alcedo_app::mock::MockData;
 
 use crate::activity_log::ActivityLog;
 use crate::app::AppMsg;
+use crate::browser_sign_in::testing::RecordingBackend;
 use crate::status_bar::build_status_bar;
 use crate::test_helpers::gtk_test_run;
 
 pub(super) struct Harness {
     pub(super) mail: Controller<MailModel>,
+    /// Stands in for the system browser: it records, and never signs in.
+    pub(super) sign_in_backend: Arc<RecordingBackend>,
     window: adw::ApplicationWindow,
     // The model holds a handle to this runtime.
     _runtime: tokio::runtime::Runtime,
@@ -33,12 +38,18 @@ impl Harness {
         let window = adw::ApplicationWindow::builder().build();
         let (cmd, _) = relm4::channel::<UiCommand>();
         let (app_sender, _) = relm4::channel::<AppMsg>();
+        let sign_in_backend = Arc::new(RecordingBackend::default());
         let mail = MailModel::builder()
             .launch(MailInit {
                 mock: true,
                 mock_variant: Default::default(),
                 cmd,
                 runtime: runtime.handle().clone(),
+                sign_in: BrowserSignIn::with_backend(
+                    true,
+                    runtime.handle().clone(),
+                    sign_in_backend.clone(),
+                ),
                 toasts: adw::ToastOverlay::new(),
                 status_bar: build_status_bar(),
                 window: window.clone(),
@@ -61,6 +72,7 @@ impl Harness {
             .detach();
         let harness = Self {
             mail,
+            sign_in_backend,
             window,
             _runtime: runtime,
         };

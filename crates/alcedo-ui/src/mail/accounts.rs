@@ -55,7 +55,7 @@ impl MailModel {
                         &self.accounts,
                         &self.preferences_ui().dialog,
                         sender.input_sender(),
-                        &self.runtime,
+                        &self.sign_in,
                         &self.auth_required,
                         &self.signatures,
                     );
@@ -96,34 +96,29 @@ impl MailModel {
                             focus_open_account_password(&self.preferences_ui().accounts);
                         }
                     }
-                    AuthMethod::OAuth2 { .. } => {
-                        // The demo has no real account to sign in to: never
-                        // open the provider's page from it.
-                        if self.mock {
-                            tracing::info!("Sign in again (mock — no browser)");
-                            return;
-                        }
+                    AuthMethod::OAuth2 { provider } => {
                         if self.oauth_reauth_in_flight {
                             return;
                         }
+                        // The demo starts nothing: it has no real account to
+                        // sign in to.
+                        let signing_in = match self.sign_in.begin(*provider) {
+                            SignInStart::Started(signing_in) => signing_in,
+                            SignInStart::NoClient(message) => {
+                                let message = alcedo_core::Error::Auth(message).to_string();
+                                self.toasts.add_toast(crate::toast::plain(&message));
+                                return;
+                            }
+                            SignInStart::Demo => return,
+                        };
                         self.oauth_reauth_in_flight = true;
                         self.refresh_auth_chrome(&sender);
                         self.toasts
                             .add_toast(crate::toast::plain(&tr!("Opening browser for sign-in…")));
                         let input = sender.input_sender().clone();
                         let account = account.clone();
-                        let runtime = self.runtime.clone();
-                        let account_for_oauth = account.clone();
-                        let (tx, rx) = oneshot::channel();
-                        runtime.spawn(async move {
-                            let _ = tx.send(mail_oauth_pkce(&account_for_oauth).await);
-                        });
                         glib::spawn_future_local(async move {
-                            match rx.await.unwrap_or_else(|_| {
-                                Err(alcedo_core::Error::Auth(tr!(
-                                    "OAuth sign-in was interrupted"
-                                )))
-                            }) {
+                            match signing_in.finish().await {
                                 Ok(tokens) => {
                                     let update = AccountSettingsUpdate {
                                         email: account.email.clone(),
@@ -412,7 +407,7 @@ impl MailModel {
             &self.accounts,
             &self.preferences_ui().dialog,
             sender.input_sender(),
-            &self.runtime,
+            &self.sign_in,
             &self.auth_required,
             &self.signatures,
         );
@@ -514,7 +509,7 @@ impl MailModel {
             page,
             account,
             sender.input_sender(),
-            &self.runtime,
+            &self.sign_in,
             self.signatures.get(&account.id),
         );
     }
@@ -624,7 +619,7 @@ impl MailModel {
                 &self.accounts,
                 &self.preferences_ui().dialog,
                 sender.input_sender(),
-                &self.runtime,
+                &self.sign_in,
                 &self.auth_required,
                 &self.signatures,
             );

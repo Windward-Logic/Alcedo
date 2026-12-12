@@ -12,7 +12,7 @@ impl MailModel {
                         &self.accounts,
                         &self.preferences_ui().dialog,
                         sender.input_sender(),
-                        &self.runtime,
+                        &self.sign_in,
                         &self.auth_required,
                         &self.signatures,
                     );
@@ -25,7 +25,7 @@ impl MailModel {
                     &self.accounts,
                     &self.preferences_ui().dialog,
                     sender.input_sender(),
-                    &self.runtime,
+                    &self.sign_in,
                     &self.auth_required,
                     &self.signatures,
                 );

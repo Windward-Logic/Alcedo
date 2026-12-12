@@ -8,26 +8,22 @@ use std::rc::Rc;
 
 use alcedo_core::{
     Account, AccountId, AccountIdentity, AccountSettingsUpdate, AccountSignature, AuthMethod,
-    ComposeFormat, Error, OAuthProvider, OAuthTokens, PgpAccountState, SmtpEnvelopePolicy,
-    avatar_from_label, format_fingerprint_display, sanitize_accent_color, sanitize_avatar_text,
-    sanitize_sender_name,
+    ComposeFormat, OAuthProvider, PgpAccountState, SmtpEnvelopePolicy, avatar_from_label,
+    format_fingerprint_display, sanitize_accent_color, sanitize_avatar_text, sanitize_sender_name,
 };
 use alcedo_html::html_to_plain_email;
-use alcedo_oauth::oauth_flow;
 use relm4::Sender;
 use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::glib;
-use tokio::runtime::Handle;
-use tokio::sync::oneshot;
 use uuid::Uuid;
 
 use crate::account_chip::{
     apply_account_chip, apply_account_chip_appearance, crop_avatar_image, hex_from_rgba,
     rgba_from_hex,
 };
-use crate::add_account::{launch_auth_url, oauth_provider_config};
+use crate::browser_sign_in::{BrowserSignIn, SignInStart};
 use crate::help::{self, TOPIC_ACCOUNTS, TOPIC_IDENTITIES, TOPIC_OPENPGP};
 use crate::mail::MailMsg;
 use crate::signature_dialog::open_signature_dialog;
@@ -162,7 +158,7 @@ pub fn refresh_account_rows(
     accounts: &[Account],
     dialog: &adw::PreferencesDialog,
     sender: &Sender<MailMsg>,
-    runtime: &Handle,
+    sign_in: &BrowserSignIn,
     auth_required: &HashMap<AccountId, String>,
     signatures: &HashMap<AccountId, AccountSignature>,
 ) {
@@ -205,7 +201,7 @@ pub fn refresh_account_rows(
         let account = account.clone();
         let dialog = dialog.clone();
         let sender = sender.clone();
-        let runtime = runtime.clone();
+        let sign_in = sign_in.clone();
         let open = page.open.clone();
         let stored_signature = signatures.get(&account_id).cloned();
         row.connect_activated(move |_| {
@@ -214,7 +210,7 @@ pub fn refresh_account_rows(
                 &account,
                 account_id,
                 &sender,
-                &runtime,
+                &sign_in,
                 &open,
                 stored_signature.as_ref(),
             );
@@ -333,11 +329,11 @@ pub(crate) fn present_account_editor(
     page: &AccountsPage,
     account: &Account,
     sender: &Sender<MailMsg>,
-    runtime: &Handle,
+    sign_in: &BrowserSignIn,
     signature: Option<&AccountSignature>,
 ) {
     push_account_subpage(
-        dialog, account, account.id, sender, runtime, &page.open, signature,
+        dialog, account, account.id, sender, sign_in, &page.open, signature,
     );
 }
 
@@ -363,25 +359,12 @@ pub(crate) fn focus_open_account_password(page: &AccountsPage) {
     });
 }
 
-pub(crate) async fn mail_oauth_pkce(account: &Account) -> Result<OAuthTokens, Error> {
-    let oauth_provider = match &account.auth {
-        AuthMethod::OAuth2 { provider } => *provider,
-        AuthMethod::Password => {
-            return Err(Error::Auth("account is not OAuth".into()));
-        }
-    };
-    let provider_cfg = oauth_provider_config(&oauth_provider).map_err(Error::Auth)?;
-    oauth_flow(oauth_provider)
-        .sign_in(&provider_cfg, Box::new(launch_auth_url))
-        .await
-}
-
 fn push_account_subpage(
     dialog: &adw::PreferencesDialog,
     account: &Account,
     account_id: AccountId,
     sender: &Sender<MailMsg>,
-    runtime: &Handle,
+    sign_in: &BrowserSignIn,
     open: &Rc<RefCell<Option<OpenSubpage>>>,
     signature: Option<&AccountSignature>,
 ) {
@@ -1297,35 +1280,30 @@ fn push_account_subpage(
             let account = account.clone();
             let dialog = dialog.clone();
             let sender = sender.clone();
-            let runtime = runtime.clone();
+            let sign_in = sign_in.clone();
             let update_dirty = update_dirty.clone();
             let oauth_spinner = oauth_spinner.clone();
             move |_| {
                 if state.borrow().oauth_in_flight {
                     return;
                 }
-                state.borrow_mut().oauth_in_flight = true;
-                update_dirty();
-                widgets.oauth_row.set_sensitive(false);
-                oauth_spinner.set_visible(true);
-
                 let oauth_provider = match &account.auth {
                     AuthMethod::OAuth2 { provider } => *provider,
                     AuthMethod::Password => unreachable!(),
                 };
-
-                let _oauth_provider = match oauth_provider_config(&oauth_provider) {
-                    Ok(cfg) => cfg,
-                    Err(message) => {
+                let signing_in = match sign_in.begin(oauth_provider) {
+                    SignInStart::Started(signing_in) => signing_in,
+                    SignInStart::NoClient(message) => {
                         dialog.add_toast(crate::toast::plain(&message));
-                        state.borrow_mut().oauth_in_flight = false;
-                        oauth_spinner.set_visible(false);
-                        widgets.oauth_row.set_sensitive(true);
-                        update_dirty();
                         return;
                     }
+                    SignInStart::Demo => return,
                 };
 
+                state.borrow_mut().oauth_in_flight = true;
+                update_dirty();
+                widgets.oauth_row.set_sensitive(false);
+                oauth_spinner.set_visible(true);
                 dialog.add_toast(crate::toast::plain(&tr!("Opening browser for sign-in…")));
 
                 let oauth_generation = {
@@ -1333,13 +1311,6 @@ fn push_account_subpage(
                     st.oauth_generation = st.oauth_generation.wrapping_add(1);
                     st.oauth_generation
                 };
-
-                let account_for_oauth = account.clone();
-                let (tx, rx) = oneshot::channel();
-                runtime.spawn(async move {
-                    let auth_result = mail_oauth_pkce(&account_for_oauth).await;
-                    let _ = tx.send(auth_result);
-                });
 
                 let widgets = widgets.clone();
                 let state = state.clone();
@@ -1349,9 +1320,7 @@ fn push_account_subpage(
                 let update_dirty = update_dirty.clone();
                 let oauth_spinner = oauth_spinner.clone();
                 glib::spawn_future_local(async move {
-                    let auth_result = rx
-                        .await
-                        .unwrap_or_else(|_| Err(Error::Auth(tr!("OAuth sign-in was interrupted"))));
+                    let auth_result = signing_in.finish().await;
 
                     let cancelled = {
                         let mut st = state.borrow_mut();
@@ -2430,6 +2399,50 @@ pub fn open_add_identity_dialog(
 #[cfg(test)]
 mod tests {
     use super::unsaved_alert_leaves_now;
+    use super::*;
+
+    /// In the demo, the account page's "Sign in again" row must not reach the
+    /// OAuth settings or the browser. The backend only records, so the test
+    /// is safe even when the guard is missing.
+    #[test]
+    fn the_demos_sign_in_again_row_starts_no_browser_sign_in() {
+        use crate::browser_sign_in::testing::RecordingBackend;
+        use std::sync::Arc;
+
+        crate::test_helpers::gtk_test_run(|| {
+            adw::init().expect("adw init");
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("tokio runtime");
+            let backend = Arc::new(RecordingBackend::default());
+            let sign_in =
+                BrowserSignIn::with_backend(true, runtime.handle().clone(), backend.clone());
+            let (sender, _receiver) = relm4::channel::<MailMsg>();
+            let (_page, accounts) = build_accounts_page(sender.clone());
+            let dialog = adw::PreferencesDialog::new();
+            let account = alcedo_app::mock::MockData::new()
+                .accounts
+                .into_iter()
+                .find(|account| matches!(account.auth, AuthMethod::OAuth2 { .. }))
+                .expect("a demo OAuth account");
+            present_account_editor(&dialog, &accounts, &account, &sender, &sign_in, None);
+            let sign_in_again = accounts
+                .open
+                .borrow()
+                .as_ref()
+                .map(|open| open.widgets.oauth_row.clone())
+                .expect("the account page is open");
+
+            ActionRowExt::activate(&sign_in_again);
+
+            assert!(
+                backend.calls().is_empty(),
+                "the demo started a browser sign-in: {:?}",
+                backend.calls()
+            );
+            assert!(sign_in_again.is_sensitive(), "the row stays usable");
+        });
+    }
 
     #[test]
     fn save_on_unsaved_alert_does_not_leave_immediately() {
