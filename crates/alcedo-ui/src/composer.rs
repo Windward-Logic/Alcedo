@@ -2370,6 +2370,17 @@ fn split_addresses(input: &str) -> Vec<String> {
         .collect()
 }
 
+/// Begin a message from `draft`, the way "Compose to …" does. A composer that
+/// is open already holds a message being written: its fields, body and
+/// attachments are kept, and only the addresses of `draft.to` join To.
+pub fn start_message_to(widgets: &ComposerWidgets, draft: &ComposeDraft, is_open: bool) {
+    if is_open {
+        widgets.to_field.add_strings(&draft.to);
+    } else {
+        apply_compose_draft(widgets, draft, false);
+    }
+}
+
 pub fn apply_compose_draft(
     widgets: &ComposerWidgets,
     draft: &ComposeDraft,
@@ -3163,5 +3174,55 @@ mod undo_image_tests {
             &[inline("kept")],
         );
         assert_eq!(out, text);
+    }
+}
+
+#[cfg(test)]
+mod compose_to_tests {
+    use super::header_tests::{build_test_page, test_runtime};
+    use super::*;
+
+    #[test]
+    fn compose_to_over_an_open_draft_keeps_the_draft_and_adds_the_address() {
+        crate::test_helpers::gtk_test_run(|| {
+            let runtime = test_runtime();
+            let page = build_test_page(&runtime);
+            let widgets = &page.widgets;
+            widgets
+                .to_field
+                .set_from_strings(&["bob@example.com".to_string()]);
+            widgets.subject_entry.set_text("Lunch");
+            widgets.body_view.buffer().set_text("See you at noon.");
+
+            let mut draft = compose_draft_from_widgets(widgets);
+            draft.to = vec!["carol@example.com".to_string()];
+            draft.subject.clear();
+            draft.body_text.clear();
+            start_message_to(widgets, &draft, true);
+
+            assert_eq!(widgets.subject_entry.text(), "Lunch");
+            assert_eq!(
+                widgets.to_field.strings(),
+                ["bob@example.com", "carol@example.com"]
+            );
+            let body = widgets.toolbar.body_text_for_send(&widgets.body_view);
+            assert_eq!(body, "See you at noon.");
+        });
+    }
+
+    #[test]
+    fn compose_to_with_no_draft_open_fills_the_fields_from_the_draft() {
+        crate::test_helpers::gtk_test_run(|| {
+            let runtime = test_runtime();
+            let page = build_test_page(&runtime);
+            let widgets = &page.widgets;
+            let mut draft = compose_draft_from_widgets(widgets);
+            draft.to = vec!["carol@example.com".to_string()];
+            draft.subject = "Hello".to_string();
+            start_message_to(widgets, &draft, false);
+
+            assert_eq!(widgets.to_field.strings(), ["carol@example.com"]);
+            assert_eq!(widgets.subject_entry.text(), "Hello");
+        });
     }
 }

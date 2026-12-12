@@ -506,6 +506,12 @@ impl RecipientField {
         self.rebuild_chips();
     }
 
+    /// Add the addresses in `strings` after the chips already there.
+    pub fn add_strings(&self, strings: &[String]) {
+        let tokens = strings_to_tokens(strings, &self.book.borrow());
+        self.add_tokens(&tokens);
+    }
+
     pub fn add_tokens(&self, extra: &[RecipientToken]) {
         let book = self.book.borrow();
         let mut tokens = self.tokens.borrow_mut();
