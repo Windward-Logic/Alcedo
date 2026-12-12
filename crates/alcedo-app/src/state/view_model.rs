@@ -9,13 +9,13 @@ use alcedo_core::{
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
-use super::selecting::selection_facts;
+use super::selecting::action_context;
 use super::{AppState, Outcome};
-use crate::actions::{ActionContext, Overrides, header_dto, selection_bar_dto};
+use crate::actions::{header_dto, selection_bar_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
-    FolderNodeDto, FolderTreeDto, HeaderDto, ListMeta, PatchKind, ReaderDto, RowDto, SelectionDto,
-    StatusDto, UnreadDto, ViewKey,
+    FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, ReaderDto, RowDto, SelectionDto, StatusDto,
+    UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::build_folder_tree;
@@ -146,6 +146,11 @@ impl AppState {
     }
 
     pub(super) fn list_meta(&self) -> ListMeta {
+        // One context for the toolbar, the selection bar and (through the same
+        // function) the menus and the palette, so a button and its menu item
+        // can never disagree. It costs one pass over the selected rows, which
+        // the selection bar already needed.
+        let context = action_context(self);
         let count = self.selection.len() as u32;
         let focus = self.selection.focus().and_then(|id| {
             Some(FocusDto {
@@ -163,24 +168,14 @@ impl AppState {
                 focus,
                 placeholder: (count > 1).then(|| multi_placeholder_title(count)),
                 bar: (count > 1)
-                    .then(|| selection_bar_dto(&selection_facts(self)).map(Box::new))
+                    .then(|| selection_bar_dto(&context).map(Box::new))
                     .flatten(),
             },
             sort: self.sort_dto(),
             columns: self.column_dtos(),
             search: self.search_dto(),
-            header: self.header(),
+            header: header_dto(&context),
         }
-    }
-
-    /// The buttons need only the selection's size, so the whole action context
-    /// (which reads every selected row) is not built for each list change.
-    fn header(&self) -> HeaderDto {
-        header_dto(&ActionContext {
-            selected: self.selection.len() as u32,
-            overrides: Overrides::saved(&self.settings.keyboard_shortcut_overrides),
-            ..ActionContext::default()
-        })
     }
 
     fn status_folder(&self) -> StatusFolder {

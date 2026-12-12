@@ -3,6 +3,7 @@
 //! `message_list_multi_selection`, `apply_flags_to_selection`).
 
 use super::*;
+use std::time::Instant;
 
 fn ctrl_click(id: MessageId) -> Intent {
     Intent::Select {
@@ -247,6 +248,42 @@ fn row_dot_click_changes_that_row_and_keeps_the_selection() {
     ));
     assert_eq!(state.list.find(other.id).unwrap().seen, !other.seen);
     assert_eq!(selected(&state), ids_of_rows(&state, &[0]));
+}
+
+/// The toolbar is built from the same context as the menus, so every list
+/// change pays for it. Measured on 50,000 rows: with one row selected it is a
+/// few columns and a lookup; with every row selected it is the one pass over
+/// the selection that the selection bar already needed.
+#[test]
+fn list_meta_with_the_full_action_context_is_cheap_on_a_50000_message_folder() {
+    let mut state = large_inbox_state();
+    let first = id_at(&state, 0);
+    state.apply_intent(click(first), &base()).unwrap();
+
+    let started = Instant::now();
+    for _ in 0..20 {
+        std::hint::black_box(state.list_meta());
+    }
+    let one_selected = started.elapsed() / 20;
+
+    run(&mut state, "win.mail-select-all");
+    let started = Instant::now();
+    for _ in 0..20 {
+        std::hint::black_box(state.list_meta());
+    }
+    let all_selected = started.elapsed() / 20;
+
+    println!(
+        "list_meta on 50,000 rows: one selected {one_selected:?}, all selected {all_selected:?}"
+    );
+    // Release builds have to stay well inside a frame; debug builds get slack.
+    let (one_budget_us, all_budget_ms) = if cfg!(debug_assertions) {
+        (5_000, 400)
+    } else {
+        (200, 15)
+    };
+    assert!(one_selected.as_micros() < one_budget_us, "{one_selected:?}");
+    assert!(all_selected.as_millis() < all_budget_ms, "{all_selected:?}");
 }
 
 #[test]

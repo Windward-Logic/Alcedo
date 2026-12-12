@@ -138,6 +138,12 @@ const MAIN_MENU: &[Section] = &[
 ];
 
 const MAIN_MENU_BUTTON: (&str, ActionIcon) = ("app.main-menu", ActionIcon::Menu);
+/// The toolbar buttons. Their enabled state is built from the same
+/// [`ActionContext`] as the menus', but it reaches the screen only inside a
+/// list patch. A rule of these actions may therefore read what changes together
+/// with the list (the selection, the rows, the accounts), not what changes
+/// alone (a menu being open, Undo running out, a setting toggled): the menus
+/// are built when opened and never go stale, the toolbar would.
 const MAIL_BUTTONS: &[(&str, ActionIcon)] = &[
     ("app.compose", ActionIcon::NewMessage),
     ("win.mail-reply", ActionIcon::Reply),

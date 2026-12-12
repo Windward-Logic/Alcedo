@@ -1,8 +1,10 @@
 //! The main menu, the command palette and the header buttons.
 
-use super::session::{Session, special_folder};
+use super::session::{Session, select_rows, special_folder};
 use super::*;
-use crate::contract::{MenuAnchor, MenuDto, PaletteDto, SearchScope};
+use crate::actions::{find, main_menu_dto};
+use crate::contract::{MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, PaletteDto, SearchScope};
+use crate::state::selecting::action_context;
 
 fn snapshot_menu(session: &Session) -> Option<MenuDto> {
     session.state.snapshot(0, &base()).menu
@@ -202,6 +204,89 @@ fn writing_buttons_are_shown_but_cannot_be_pressed_yet() {
     );
     assert_eq!(header.main_menu[0].tooltip, "Main Menu (F10)");
     assert_eq!(header.mail[0].tooltip, "Compose (Ctrl+N)");
+}
+
+/// The item for `action` anywhere in `menu`, submenus included.
+fn menu_item<'a>(sections: &'a [MenuSectionDto], action: &str) -> Option<&'a MenuItemDto> {
+    sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .find_map(|item| {
+            if item.action == action {
+                return Some(item);
+            }
+            item.submenu
+                .as_ref()
+                .and_then(|submenu| menu_item(submenu, action))
+        })
+}
+
+/// For every toolbar button: what the toolbar says, what the action's own
+/// rule says on the context the menus and the palette use, and what the menu
+/// item says when the main menu has one.
+fn assert_toolbar_agrees_with_menus(state: &AppState, when: &str) {
+    let context = action_context(state);
+    let header = state.list_meta().header;
+    let menu = MenuDto {
+        anchor: MenuAnchor::MainButton,
+        ..main_menu_dto(&context)
+    };
+    let buttons: Vec<_> = header.main_menu.iter().chain(&header.mail).collect();
+    assert!(buttons.len() >= 3, "the toolbar has its buttons: {when}");
+    for button in buttons {
+        let rule = find(&button.action).expect("a button of the table");
+        let by_rule = (rule.enabled_when)(&context);
+        assert_eq!(
+            button.enabled, by_rule,
+            "{when}: the toolbar's {} is not what the action's rule gives on the menus' context",
+            button.action
+        );
+        if let Some(item) = menu_item(&menu.sections, &button.action) {
+            assert_eq!(
+                button.enabled, item.enabled,
+                "{when}: the toolbar's {} and its menu item differ",
+                button.action
+            );
+        }
+    }
+}
+
+#[test]
+fn the_toolbar_and_the_menus_agree_for_every_action_in_every_state() {
+    let mut session = Session::inbox();
+    assert_toolbar_agrees_with_menus(&session.state, "one message open at start");
+
+    // A read message and an unread one, each alone: a rule that looks at
+    // what the selection has (not just how many) gives different answers.
+    for row in 0..session.ids().len().min(6) {
+        select_rows(&mut session, &[row]);
+        assert_toolbar_agrees_with_menus(&session.state, &format!("row {row} alone"));
+    }
+
+    select_rows(&mut session, &[0, 2]);
+    assert_toolbar_agrees_with_menus(&session.state, "two rows");
+
+    run_action(&mut session, "win.mail-select-all");
+    session.answer();
+    assert_toolbar_agrees_with_menus(&session.state, "every row");
+
+    // Something that can be undone, a menu open, a search on screen.
+    select_rows(&mut session, &[1]);
+    run_action(&mut session, "win.mail-delete");
+    session.answer();
+    assert_toolbar_agrees_with_menus(&session.state, "after a delete, with Undo on offer");
+
+    run_action(&mut session, "app.main-menu");
+    assert_toolbar_agrees_with_menus(&session.state, "main menu open");
+    run_action(&mut session, "app.main-menu");
+
+    session.apply(Intent::Search {
+        query: "lunch".into(),
+        scope: SearchScope::All,
+        filter: None,
+    });
+    session.answer();
+    assert_toolbar_agrees_with_menus(&session.state, "a search on screen");
 }
 
 #[test]
