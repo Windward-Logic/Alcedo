@@ -584,14 +584,13 @@ fn an_account_gone_during_the_delay_fails_the_send_and_keeps_the_message() {
     let out = session.reply(true);
     let (token, _) = hold(&out).unwrap();
     let bea = session.state.accounts[BEA].id;
-    session
+    // It fails at once: the store dropped its queued copy with the account.
+    let removed = session
         .state
         .apply_event(SyncEvent::AccountRemoved(bea), &base());
 
-    let out = delay_over(&mut session, token);
-
-    assert!(sends(&out).is_empty());
-    assert_eq!(forgets(&out).len(), 1);
+    assert_eq!(forgets(&removed).len(), 1);
+    assert!(writes_file_now(&removed, id));
     assert!(
         session
             .toast_texts()
@@ -601,6 +600,9 @@ fn an_account_gone_during_the_delay_fails_the_send_and_keeps_the_message() {
     let back = open(&session);
     assert_eq!(back.subject, "Lunch");
     assert_ne!(back.account, bea, "moved to an account that exists");
+    let out = delay_over(&mut session, token);
+    assert!(sends(&out).is_empty());
+    assert!(forgets(&out).is_empty());
 }
 
 // --- failures ---

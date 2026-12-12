@@ -23,7 +23,9 @@
 //! that ends after its send was taken back does nothing.
 
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
-use alcedo_core::{QueuedSend, QueuedSendId, SendState, UiCommand, resolve_compose_from_text};
+use alcedo_core::{
+    AccountId, QueuedSend, QueuedSendId, SendState, UiCommand, resolve_compose_from_text,
+};
 use alcedo_i18n::{ntr, tr, trf, trs};
 use chrono::{DateTime, TimeZone};
 
@@ -318,10 +320,30 @@ fn put_back(state: &mut AppState, outgoing: Outgoing, out: &mut Outcome) {
     };
     let id = outgoing.composer.id;
     composing::reopen(state, outgoing.composer, place, out);
+    // Its account may be gone: it moves to another first, as a message does,
+    // since a file is written only for a message of a known account.
+    composing::accounts_changed(state, out);
     // Its queued copy is being forgotten and its file went when it was
     // queued: the file is written now, not after the next pause, so a crash
     // in between does not lose the message.
     out.append(state.autosave_local(id));
+}
+
+/// `account` was removed. A message of that account waiting in its delay
+/// cannot go: it fails now and comes back, written down at once. Waiting for
+/// the delay's end (GNOME's moment, when the engine finds no worker) would
+/// leave it nowhere meanwhile: the store took its queued copy with the
+/// account. A message already with the engine gets its answer as usual.
+pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mut Outcome) {
+    let is_held_for_it = state
+        .sending
+        .current
+        .as_ref()
+        .is_some_and(|outgoing| !outgoing.is_released && outgoing.composer.account == account);
+    if is_held_for_it {
+        tracing::info!(account = ?account, "account removed during a send delay: the send fails");
+        failed(state, &tr!("Could not queue message for sending"), out);
+    }
 }
 
 /// What the engine says about the send it was given.
@@ -392,8 +414,6 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
     out.patch(toasts_patch(state));
     notices::say(state, trf!("Send failed: {reason}", reason = reason), out);
     put_back(state, outgoing, out);
-    // Its account may be gone: it moves to another, as a message does.
-    composing::accounts_changed(state, out);
 }
 
 fn account_email(state: &AppState, composer: &Composer) -> String {

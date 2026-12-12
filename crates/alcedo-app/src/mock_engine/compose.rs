@@ -223,6 +223,12 @@ impl EngineState {
         ]
     }
 
+    /// How many sends the queue holds.
+    #[cfg(test)]
+    pub(crate) fn queued_send_count(&self) -> usize {
+        self.compose.queued.list().map_or(0, |list| list.len())
+    }
+
     /// The sends that were queued before the last stop, when there are any.
     pub(super) fn queued_sends_recovered(&self) -> Vec<SyncEvent> {
         match self.compose.queued.list() {
@@ -262,6 +268,14 @@ impl EngineState {
             queued_at: (self.clock)(),
         };
         match self.compose.queued.insert(queued) {
+            Ok(()) => Vec::new(),
+            Err(message) => vec![error(None, &message)],
+        }
+    }
+
+    /// The store drops an account's queued sends with the account.
+    pub(super) fn drop_queued_sends_of(&mut self, account: AccountId) -> Vec<SyncEvent> {
+        match self.compose.queued.delete_account(account) {
             Ok(()) => Vec::new(),
             Err(message) => vec![error(None, &message)],
         }
@@ -529,6 +543,12 @@ impl EngineState {
         uid: u32,
         message_id: &str,
     ) -> Vec<SyncEvent> {
+        // `runtime.rs:618-631` hands it to the account's worker; with the
+        // account removed there is none, and the engine only logs that.
+        if !self.has_account(account) {
+            tracing::debug!(account = ?account, "mock engine: no worker for a draft delete");
+            return Vec::new();
+        }
         self.compose.closed.insert(bare_id(message_id));
         self.remove_draft_copies(account, folder, uid, message_id)
     }

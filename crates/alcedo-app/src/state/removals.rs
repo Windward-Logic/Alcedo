@@ -215,6 +215,30 @@ impl Removals {
         true
     }
 
+    /// `account` was removed: its messages went with it, so Undo has nothing
+    /// of them to bring back. When nothing is left to undo, the toast that
+    /// offered it goes. Returns true when the toasts changed.
+    pub fn account_removed(&mut self, account: AccountId) -> bool {
+        let gone: HashSet<MessageId> = self
+            .undo
+            .envelopes
+            .iter()
+            .filter(|envelope| envelope.account_id == account)
+            .map(|envelope| envelope.id)
+            .collect();
+        if gone.is_empty() {
+            return false;
+        }
+        self.undo.items.retain(|(id, _)| !gone.contains(id));
+        self.undo.envelopes.retain(|env| !gone.contains(&env.id));
+        self.listed_again.retain(|id| !gone.contains(id));
+        if !self.undo.items.is_empty() {
+            return false;
+        }
+        self.toast = None;
+        true
+    }
+
     fn offer(&mut self, undoable: Undoable) {
         self.undo = undoable;
         self.listed_again.clear();

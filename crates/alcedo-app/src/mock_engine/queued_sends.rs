@@ -1,6 +1,7 @@
 //! Where the mock keeps the sends queued for their delay, as the engine's store
 //! does (`alcedo-store` `queued_sends.rs`): insert, delete by id, and list
-//! oldest first, at most 100.
+//! oldest first, at most 100. An account's sends go with the account
+//! (`migrations/035_queued_sends.sql`: `ON DELETE CASCADE`).
 //!
 //! A kill check needs a queued send to still be there at the next start. The
 //! desktop gives the mock a file in its throwaway config folder; tests use
@@ -10,7 +11,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use alcedo_core::private_fs::write_private_file_atomic;
-use alcedo_core::{QueuedSend, QueuedSendId};
+use alcedo_core::{AccountId, QueuedSend, QueuedSendId};
 
 /// The store lists at most this many.
 const LIST_LIMIT: usize = 100;
@@ -18,6 +19,8 @@ const LIST_LIMIT: usize = 100;
 pub(super) trait QueuedSendLog: Send {
     fn insert(&mut self, queued: QueuedSend) -> Result<(), String>;
     fn delete(&mut self, id: QueuedSendId) -> Result<(), String>;
+    /// Every send of `account`, when the account is removed.
+    fn delete_account(&mut self, account: AccountId) -> Result<(), String>;
     /// Oldest first.
     fn list(&self) -> Result<Vec<QueuedSend>, String>;
 }
@@ -47,6 +50,11 @@ impl QueuedSendLog for MemoryQueuedSends {
 
     fn delete(&mut self, id: QueuedSendId) -> Result<(), String> {
         self.0.retain(|queued| queued.id != id);
+        Ok(())
+    }
+
+    fn delete_account(&mut self, account: AccountId) -> Result<(), String> {
+        self.0.retain(|queued| queued.draft.account_id != account);
         Ok(())
     }
 
@@ -104,6 +112,16 @@ impl QueuedSendLog for FileQueuedSends {
         let mut sends = self.read()?;
         let before = sends.len();
         sends.retain(|queued| queued.id != id);
+        if sends.len() == before {
+            return Ok(());
+        }
+        self.write(&sends)
+    }
+
+    fn delete_account(&mut self, account: AccountId) -> Result<(), String> {
+        let mut sends = self.read()?;
+        let before = sends.len();
+        sends.retain(|queued| queued.draft.account_id != account);
         if sends.len() == before {
             return Ok(());
         }

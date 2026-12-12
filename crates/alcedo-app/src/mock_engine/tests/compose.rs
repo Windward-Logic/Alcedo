@@ -219,6 +219,39 @@ fn a_forgotten_queued_send_is_not_recovered_and_one_that_stays_is() {
 }
 
 #[test]
+fn removing_an_account_takes_its_queued_sends_and_leaves_the_others() {
+    // The store's `ON DELETE CASCADE`, in memory and in the kill check's file.
+    let dir = tempfile::tempdir().unwrap();
+    let mut on_file = MockFixture::standard(base());
+    on_file.compose.queued_sends_file = Some(dir.path().join("queued.json"));
+    for fixture in [MockFixture::standard(base()), on_file] {
+        let mut state = EngineState::new(fixture);
+        let (gone, kept) = (QueuedSendId(Uuid::new_v4()), QueuedSendId(Uuid::new_v4()));
+        let second = account_id(&state, 1);
+        state.handle(UiCommand::PersistQueuedSend {
+            id: gone,
+            draft: draft(&state),
+        });
+        state.handle(UiCommand::PersistQueuedSend {
+            id: kept,
+            draft: draft_for(second, "sam@elsewhere.test", "Stays"),
+        });
+
+        let events = state.handle(UiCommand::RemoveAccount(account_id(&state, 0)));
+
+        assert_eq!(events.len(), 1, "only the removal is said");
+        let SyncEvent::QueuedSendsRecovered(sends) = state.queued_sends_recovered().remove(0)
+        else {
+            panic!("expected the queued sends");
+        };
+        assert_eq!(
+            sends.iter().map(|queued| queued.id).collect::<Vec<_>>(),
+            [kept]
+        );
+    }
+}
+
+#[test]
 fn queued_sends_come_back_oldest_first() {
     let mut state = engine();
     let (early, late) = (QueuedSendId(Uuid::new_v4()), QueuedSendId(Uuid::new_v4()));
@@ -640,6 +673,24 @@ fn deleting_a_draft_that_is_not_there_sends_nothing() {
         message_id: "<nobody@alcedo.mock>".into(),
     });
     assert!(events.is_empty());
+}
+
+#[test]
+fn deleting_a_draft_of_a_removed_account_says_nothing() {
+    // The engine hands it to the account's worker, and has none any more.
+    let mut state = engine();
+    let account = account_id(&state, 0);
+    let reference = saved_ref(&state.handle(UiCommand::SaveImapDraft(draft(&state))));
+    state.handle(UiCommand::RemoveAccount(account));
+
+    let events = state.handle(UiCommand::DeleteImapDraft {
+        account,
+        folder: reference.folder_id,
+        uid: reference.uid,
+        message_id: reference.message_id,
+    });
+
+    assert!(events.is_empty(), "{events:?}");
 }
 
 #[test]

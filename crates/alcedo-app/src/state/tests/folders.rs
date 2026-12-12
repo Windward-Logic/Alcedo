@@ -579,7 +579,8 @@ fn removing_the_account_ends_its_date_delete() {
         .state
         .apply_event(SyncEvent::AccountRemoved(removed), &base());
 
-    assert!(session.toast_texts().is_empty());
+    // The date delete's toast is gone; only the removal is said.
+    assert_eq!(session.toast_texts(), ["Account removed"]);
     let next = special_folder(&MockFixture::standard(base()), 1, SpecialUse::Inbox);
     session.apply(Intent::OpenFolderMenu {
         target: target(next),

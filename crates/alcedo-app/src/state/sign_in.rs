@@ -213,6 +213,28 @@ pub(super) fn stop(state: &mut AppState, sign_in: u32, out: &mut Outcome) {
     }
 }
 
+/// `account` was removed: its sign-in again stops (in a real run its local
+/// listener closes at once, rather than waiting out its five minutes), and
+/// how one ended for it goes from the screen. GNOME lets the flow run on.
+pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mut Outcome) {
+    let running_for_it = state
+        .sign_ins
+        .running
+        .as_ref()
+        .is_some_and(|running| matches!(running.purpose, Purpose::Again(id) if id == account));
+    let shown_for_it = state
+        .sign_ins
+        .shown
+        .as_ref()
+        .is_some_and(|shown| shown.account == Some(account));
+    if running_for_it {
+        tracing::info!(account = ?account, "account removed: its sign-in stops");
+        cancel(state, out);
+    } else if shown_for_it {
+        show(state, None, out);
+    }
+}
+
 fn refuse_a_second(state: &AppState) -> Result<(), IntentError> {
     if state.sign_ins.running.is_some() {
         return Err(IntentError::SignInRunning);

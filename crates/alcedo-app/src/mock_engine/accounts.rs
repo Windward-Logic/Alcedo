@@ -306,9 +306,10 @@ impl EngineState {
     }
 
     /// `runtime.rs:1253-1264` (`remove_account`): the store drops the account
-    /// with its folders, mail, signature and From addresses (`ON DELETE
-    /// CASCADE`), the worker stops, the secrets go, and the one event is
-    /// `AccountRemoved`, also for an id the store did not have.
+    /// with its folders, mail, signature, From addresses and queued sends
+    /// (`ON DELETE CASCADE`), the worker stops, the secrets go (the mock keeps
+    /// none), and the one event is `AccountRemoved`, also for an id the store
+    /// did not have.
     pub(super) fn remove_account(&mut self, id: AccountId) -> Vec<SyncEvent> {
         let fixture = &mut self.fixture;
         fixture.accounts.retain(|account| account.id != id);
@@ -327,7 +328,9 @@ impl EngineState {
         state.needs_sign_in.remove(&id);
         state.envelope_policies.remove(&id);
         state.catch_all_domains.remove(&id);
-        vec![SyncEvent::AccountRemoved(id)]
+        let mut events = self.drop_queued_sends_of(id);
+        events.push(SyncEvent::AccountRemoved(id));
+        events
     }
 
     /// `runtime.rs:534-548`: the store's `UPDATE` changes no row for an
@@ -491,7 +494,7 @@ impl EngineState {
         }
     }
 
-    fn has_account(&self, id: AccountId) -> bool {
+    pub(super) fn has_account(&self, id: AccountId) -> bool {
         self.account(id).is_some()
     }
 

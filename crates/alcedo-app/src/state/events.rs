@@ -14,7 +14,8 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing,
-    conversations, drafting, folding, identities, notices, overlays, replying, sending, signing,
+    conversations, drafting, folding, identities, notices, overlays, replying, sending, sign_in,
+    signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -51,12 +52,24 @@ pub(super) fn apply<Tz: TimeZone>(
             account_page::account_updated(state, &saved, &mut out);
         }
         SyncEvent::AccountRemoved(account) => {
+            let email = state
+                .accounts
+                .iter()
+                .find(|known| known.id == account)
+                .map(|known| known.email.clone());
             remove_account(state, account, now, &mut out);
+            sign_in::account_removed(state, account, &mut out);
+            sending::account_removed(state, account, &mut out);
             composing::accounts_changed(state, &mut out);
             if state.accounts.is_empty() {
                 out.patch(PatchKind::ListChanged {
                     list: state.list_meta(),
                 });
+            }
+            // The engine also answers a remove of an account it no longer
+            // has (a second Remove): that one is not said again.
+            if let Some(email) = email {
+                account_page::account_removed(state, &email, &mut out);
             }
         }
         // Nothing on screen changes: the search field asks when it needs them.
@@ -482,16 +495,26 @@ fn remove_account<Tz: TimeZone>(
             notices: state.auth_dtos(),
         });
     }
-    match state.view {
-        ViewKey::Folder { id } if folder_ids.contains(&id) => {
-            super::intents::switch_view(state, ViewKey::Everything, out);
-            folding::remember_view(state, out);
-        }
-        _ => {
-            state.list.retain(|envelope| envelope.account_id != account);
-            state.settle_list(now, out);
-        }
+    // The view goes where GNOME goes, to Everything, when it was one of the
+    // account's folders, or a search begun in one.
+    let showed_the_account = match state.view {
+        ViewKey::Folder { id } => folder_ids.contains(&id),
+        ViewKey::Search => matches!(
+            state.search_origin(),
+            Some(ViewKey::Folder { id }) if folder_ids.contains(&id)
+        ),
+        ViewKey::Everything => false,
+    };
+    if showed_the_account {
+        super::intents::switch_view(state, ViewKey::Everything, out);
+        folding::remember_view(state, out);
+    } else {
+        state.list.retain(|envelope| envelope.account_id != account);
+        state.settle_list(now, out);
     }
     folding::account_removed(state, account, now, out);
+    if state.removals.account_removed(account) {
+        out.patch(toasts_patch(state));
+    }
     redraw_folder_overlays(state, out);
 }

@@ -349,6 +349,66 @@ fn an_account_removed_before_its_sign_in_ends_gets_no_update() {
 
     let out = state.sign_in_finished(id, Ok(tokens()));
     assert!(out.commands.is_empty());
+    assert!(state.sign_in_dto().is_none());
+}
+
+/// The sign-in `out` stopped, if it stopped one.
+fn stopped(out: &Outcome) -> Option<u32> {
+    out.effects.iter().find_map(|effect| match effect {
+        Effect::CancelSignIn { sign_in } => Some(*sign_in),
+        _ => None,
+    })
+}
+
+#[test]
+fn removing_an_account_stops_its_sign_in_and_its_listener() {
+    // Started from the sign-in banner: no account page owns it.
+    let (fixture, mut state) = state();
+    let account = oauth_account(&fixture, OAuthProvider::Google);
+    let id = started(&intent(&mut state, Intent::SignInAgain { account }).unwrap());
+
+    let out = state.apply_event(SyncEvent::AccountRemoved(account), &base());
+
+    assert_eq!(stopped(&out), Some(id), "the flow and its listener stop");
+    assert_eq!(shown(&out), Some(None), "nothing waits on screen");
+    // Another sign-in may start at once.
+    let other = oauth_account(&fixture, OAuthProvider::Microsoft);
+    assert!(intent(&mut state, Intent::SignInAgain { account: other }).is_ok());
+}
+
+#[test]
+fn removing_another_account_leaves_the_sign_in_running() {
+    let (fixture, mut state) = state();
+    let account = oauth_account(&fixture, OAuthProvider::Google);
+    let id = started(&intent(&mut state, Intent::SignInAgain { account }).unwrap());
+    let other = oauth_account(&fixture, OAuthProvider::Microsoft);
+
+    let out = state.apply_event(SyncEvent::AccountRemoved(other), &base());
+
+    assert_eq!(stopped(&out), None);
+    let end = state.sign_in_finished(id, Ok(tokens()));
+    assert!(matches!(
+        end.commands.as_slice(),
+        [UiCommand::UpdateAccount { id, .. }] if *id == account
+    ));
+}
+
+#[test]
+fn removing_an_account_takes_away_how_its_sign_in_ended() {
+    let (fixture, mut state) = state();
+    let account = oauth_account(&fixture, OAuthProvider::Google);
+    let id = started(&intent(&mut state, Intent::SignInAgain { account }).unwrap());
+    state.sign_in_finished(
+        id,
+        Err(SignInFailure::Refused(
+            "auth: oauth error: access_denied".into(),
+        )),
+    );
+    assert!(state.sign_in_dto().is_some());
+
+    let out = state.apply_event(SyncEvent::AccountRemoved(account), &base());
+
+    assert_eq!(stopped(&out), None, "nothing runs");
     assert_eq!(shown(&out), Some(None));
 }
 

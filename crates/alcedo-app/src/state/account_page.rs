@@ -334,6 +334,25 @@ pub(super) fn account_updated(state: &mut AppState, account: &Account, out: &mut
     }
 }
 
+/// The engine removed the account `email` (GNOME's `AccountRemoved`
+/// handling): the log says so, and so does the Preferences window's toast
+/// when it is open, else the main window's. Its page has gone with it
+/// ([`settle`]).
+pub(super) fn account_removed(state: &mut AppState, email: &str, out: &mut Outcome) {
+    state.record_activity(
+        KIND_ACCOUNT,
+        ActivityOutcome::Success,
+        tr!("Account removed"),
+        email,
+        String::new(),
+    );
+    if preferences::is_open(state) {
+        preferences::toast(state, tr!("Account removed"));
+    } else {
+        super::notices::say(state, tr!("Account removed"), out);
+    }
+}
+
 /// The engine refused something for `account`. While its page waits for a
 /// save, the wait ends there and the window says why: the main window's
 /// toast is under the Preferences window.
