@@ -12,7 +12,7 @@
 // Run with ALCEDO_MOCK=1 ... run-e2e.sh attachments.mjs.
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openApp, waitUntil } from './webdriver.mjs';
+import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 const pickDir = process.env.ALCEDO_E2E_PICK_DIR;
@@ -37,7 +37,27 @@ try {
     value(`Array.from(document.querySelectorAll('.composer-attachment')).map((chip) => ({
       text: chip.textContent, risky: chip.classList.contains('is-risky') }))`);
   const chipCount = async () => (await chips()).length;
-  const chipsAre = (what, count) => waitUntil(what, async () => (await chipCount()) === count);
+  const chipsAre = (what, count) =>
+    waitUntil(what, async () => (await chipCount()) === count).catch(async (error) => {
+      // A timeout alone says nothing about which link broke: add what the page shows.
+      const shown = await value(`JSON.stringify({
+        composers: document.querySelectorAll('.composer').length,
+        hidden: document.querySelector('.composer')?.hidden,
+        chips: Array.from(document.querySelectorAll('.composer-attachment')).map((chip) => chip.textContent),
+        toasts: Array.from(document.querySelectorAll('.toast-text')).map((toast) => toast.textContent) })`);
+      throw new Error(`${error.message}; the page: ${shown}`);
+    });
+  // The composer settles for a moment after it opens (start-up answers still
+  // arrive: From, identities, the folder on screen); a click that lands while
+  // the tools row moves can miss its button, and a miss leaves no trace.
+  const stillAt = async (selector) => {
+    const place = () => value(`JSON.stringify(document.querySelector('${selector}')?.getBoundingClientRect())`);
+    return waitUntil(`${selector} to stand still`, async () => {
+      const before = await place();
+      await pause(150);
+      return before !== 'null' && before === (await place());
+    });
+  };
   const sawText = (text) => waitUntil(`"${text}" on screen`, () => value(`document.body.innerText.includes(${JSON.stringify(text)})`));
   const chooseFormat = (wanted) =>
     app.run(`const box = document.querySelector('.composer-format select');
@@ -57,8 +77,12 @@ try {
 
   const compose = '.rail-button[aria-label="Compose"]';
   await waitUntil('Compose to come on', () => value(`document.querySelector('${compose}')?.disabled === false`), 30_000);
+  // The first list is what ends start-up: the accounts, their folders and the
+  // folder shown have all arrived, so none of them can change the composer.
+  await waitUntil('the first list', () => value(`Boolean(document.querySelector('.row:not(.placeholder)'))`), 30_000);
   await clickOn(compose);
   await waitUntil('the composer', () => value(`Boolean(document.querySelector('.composer:not([hidden])'))`));
+  await stillAt('.composer-tools button[aria-label="Attach files"]');
 
   // Two files; one removed.
   offer({ 'notes.txt': 'hello', 'report.pdf': Buffer.alloc(2048, 0x25) });

@@ -30,7 +30,20 @@ try {
     waitUntil(`${selector} to read ${wanted}`, async () => (await text(selector)) === wanted);
   const attributeIs = (selector, name, wanted) =>
     waitUntil(`${selector} ${name} to be ${wanted}`, async () => (await attribute(selector, name)) === wanted);
-  const clickOn = async (selector) => app.click(await app.find('css selector', selector));
+  // A refused click did nothing (the element moved or was drawn again as the
+  // layout settled), so it is tried again until it is taken.
+  const untilTaken = (what, act) =>
+    waitUntil(what, async () => {
+      try {
+        await act();
+        return true;
+      } catch (error) {
+        if (/not interactable|out of bounds|no such element|stale element/.test(String(error))) return false;
+        throw error;
+      }
+    });
+  const clickOn = (selector) =>
+    untilTaken(`${selector} to take the click`, async () => app.click(await app.find('css selector', selector)));
   const row = (number) => `.row[aria-rowindex="${number}"]:not(.placeholder)`;
   const shown = (selector) =>
     waitUntil(selector, () => app.run(`return Boolean(document.querySelector('${selector}'))`), 30_000);
@@ -43,8 +56,12 @@ try {
   const selectThree = async () => {
     await clickOn(row(1));
     await gone('.selection-bar');
-    await app.run(`document.querySelector('${row(3)}').scrollIntoView({ block: 'center' })`);
-    await app.shiftClick(await app.find('css selector', row(3)));
+    // Row 3 may be out of the view while the first click opens the reader and
+    // the pane is resized, so each try scrolls to it first.
+    await untilTaken(`${row(3)} to take the shift-click`, async () => {
+      await app.run(`document.querySelector('${row(3)}')?.scrollIntoView({ block: 'center' })`);
+      await app.shiftClick(await app.find('css selector', row(3)));
+    });
     await textIs('.selection-count', '3 selected');
   };
 
