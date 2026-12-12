@@ -41,13 +41,6 @@ impl FlagChange {
         }
     }
 
-    /// Whether the menus and keys, acting on a selected row that is a
-    /// conversation's first, change the whole conversation, as a click on the
-    /// row's own button does.
-    fn follows_conversations(self) -> bool {
-        matches!(self, Self::Seen(_))
-    }
-
     fn apply(self, envelope: &mut Envelope) {
         match self {
             Self::Seen(seen) => envelope.seen = seen,
@@ -99,8 +92,7 @@ pub(super) fn select(
 /// row stands for its whole conversation: the messages that do not have the new
 /// value yet change ([`conversation_change_targets`]). A selection sends only
 /// the messages that differ, and a selected conversation row counts for its
-/// whole conversation too when marking read or unread (GNOME's
-/// `apply_flags_to_selection`).
+/// whole conversation too (GNOME's `apply_flags_to_selection`).
 pub(super) fn change_flags<Tz: TimeZone>(
     state: &mut AppState,
     target: Target,
@@ -183,16 +175,13 @@ fn row_targets(state: &AppState, id: MessageId, change: FlagChange) -> Vec<Messa
 
 /// The messages a change on the selection changes, each once, in list order:
 /// those that do not have the new value yet. A selected conversation row
-/// stands for its whole conversation when the change follows conversations.
+/// stands for its whole conversation, as a click on its own button does; a
+/// reply of an expanded conversation stands for itself.
 fn selection_targets(state: &AppState, change: FlagChange) -> Vec<MessageId> {
     let mut listed = HashSet::new();
     let mut ids = Vec::new();
     for envelope in state.selected_rows() {
-        let members = change
-            .follows_conversations()
-            .then(|| conversation_of(state, envelope))
-            .flatten();
-        let reached: Vec<&Envelope> = match members {
+        let reached: Vec<&Envelope> = match conversation_of(state, envelope) {
             Some(thread) => thread
                 .members
                 .iter()
@@ -235,8 +224,19 @@ pub(super) fn selection_facts(state: &AppState) -> ActionContext {
         };
         facts.any_unseen |= any_unseen;
         facts.any_seen |= any_seen;
-        facts.any_unstarred |= !envelope.flagged;
-        facts.any_starred |= envelope.flagged;
+        let (any_unstarred, any_starred) = match conversation_of(state, envelope) {
+            Some(thread) => (
+                !thread.any_flagged
+                    || thread
+                        .members
+                        .iter()
+                        .any(|id| state.list.find(*id).is_some_and(|member| !member.flagged)),
+                thread.any_flagged,
+            ),
+            None => (!envelope.flagged, envelope.flagged),
+        };
+        facts.any_unstarred |= any_unstarred;
+        facts.any_starred |= any_starred;
         let role = state
             .folder(envelope.folder_id)
             .map(|folder| &folder.special);

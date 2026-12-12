@@ -553,3 +553,68 @@ fn mark_as_read_on_a_collapsed_conversation_reads_the_whole_conversation() {
     ));
     assert!(!super::super::selecting::action_context(&session.state).any_unseen);
 }
+/// Menu Star and the `S` key, owner's decision: on a collapsed conversation
+/// row they act on the whole conversation, as a click on its star does. The
+/// demo's first message is starred already, so the row reads "starred" and
+/// the old rule would unstar that one message.
+#[test]
+fn the_star_key_on_a_collapsed_conversation_stars_every_message_of_it() {
+    let (mut session, [first, second, third]) = grouped();
+    session.apply(click(first));
+    assert!(session.state.list.find(first).unwrap().flagged);
+
+    let out = run(&mut session.state, "win.mail-star");
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![second, third],
+            seen: None,
+            flagged: Some(true),
+        }]
+    ));
+    for id in [first, second, third] {
+        assert!(session.state.list.find(id).unwrap().flagged);
+    }
+
+    // Everything starred: the same key takes every star away.
+    let out = run(&mut session.state, "win.mail-star");
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![first, second, third],
+            seen: None,
+            flagged: Some(false),
+        }]
+    ));
+}
+
+#[test]
+fn the_star_key_on_one_reply_of_an_expanded_conversation_stars_that_reply_only() {
+    let (mut session, [first, second, _]) = grouped();
+    expand(&mut session, first);
+    session.apply(click(second));
+
+    let out = run(&mut session.state, "win.mail-star");
+
+    assert!(sent_exactly(
+        &out,
+        vec![UiCommand::SetFlags {
+            ids: vec![second],
+            seen: None,
+            flagged: Some(true),
+        }]
+    ));
+}
+
+#[test]
+fn the_star_menu_item_on_a_collapsed_conversation_follows_the_whole_conversation() {
+    let (mut session, [first, ..]) = grouped();
+    session.apply(click(first));
+
+    let context = super::super::selecting::action_context(&session.state);
+
+    // The first message is starred, the replies are not: Star is on.
+    assert!(context.any_unstarred && context.any_starred);
+}

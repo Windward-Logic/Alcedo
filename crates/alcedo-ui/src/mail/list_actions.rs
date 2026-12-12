@@ -641,13 +641,9 @@ impl MailModel {
         if ids.is_empty() {
             return;
         }
-        // A selected conversation row stands for all of its messages (the
-        // unread dot and Mark as Read follow the star's rule).
-        let ids = if seen.is_some() {
-            self.with_whole_conversations(ids)
-        } else {
-            ids
-        };
+        // A selected conversation row stands for all of its messages, as a
+        // click on its star does.
+        let ids = self.with_whole_conversations(ids);
 
         let mut changed_ids = Vec::new();
         for id in &ids {

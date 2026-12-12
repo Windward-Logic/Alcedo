@@ -276,8 +276,19 @@ impl MailModel {
                 }
             }
         }
-        let any_unstarred = selected.iter().any(|env| !env.flagged);
-        let any_starred = selected.iter().any(|env| env.flagged);
+        let (mut any_unstarred, mut any_starred) = (false, false);
+        for env in &selected {
+            match heads.get(&env.id) {
+                Some(conversation) => {
+                    any_starred |= conversation.any_flagged;
+                    any_unstarred |= conversation.members.iter().any(|member| !member.flagged);
+                }
+                None => {
+                    any_unstarred |= !env.flagged;
+                    any_starred |= env.flagged;
+                }
+            }
+        }
         let any_not_junk = selected
             .iter()
             .any(|env| !in_special(env, &SpecialUse::Junk));

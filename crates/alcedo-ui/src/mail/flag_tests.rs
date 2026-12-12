@@ -28,8 +28,10 @@ fn grouped_with_unread_replies() -> (Harness, [MessageId; 3]) {
             .filter(|env| env.thread_id == thread)
             .collect();
         members.sort_by_key(|env| env.date);
+        // The first message read and starred, the replies unread and not.
         for (position, env) in members.into_iter().enumerate() {
             env.seen = position == 0;
+            env.flagged = position == 0;
         }
     });
     harness.send(MailMsg::ListModeChanged(MessageListMode::Conversation));
@@ -72,6 +74,16 @@ impl Harness {
         pump();
     }
 
+    fn is_flagged(&self, id: MessageId) -> bool {
+        self.mail
+            .model()
+            .source_envelopes
+            .iter()
+            .find(|env| env.id == id)
+            .expect("a message")
+            .flagged
+    }
+
     fn is_seen(&self, id: MessageId) -> bool {
         self.mail
             .model()
@@ -99,6 +111,32 @@ fn mark_as_read_on_a_collapsed_conversation_reads_the_whole_conversation() {
 
         for id in members {
             assert!(harness.is_seen(id));
+        }
+    });
+}
+
+/// Menu Star and the `S` key: the selected first message is starred, the
+/// replies are not. The row speaks for the conversation, so Star is on and
+/// stars the replies; before, only Unstar was on.
+#[test]
+fn star_on_a_collapsed_conversation_stars_the_whole_conversation() {
+    gtk_test_run(|| {
+        let (harness, members) = grouped_with_unread_replies();
+        assert!(harness.is_flagged(members[0]) && !harness.is_flagged(members[1]));
+        {
+            let model = harness.mail.model();
+            assert!(model.mail_actions.star.is_enabled(), "Star is on");
+            assert!(model.mail_actions.unstar.is_enabled(), "Unstar is on");
+        }
+
+        harness.send(MailMsg::StarSelection);
+
+        for id in members {
+            assert!(harness.is_flagged(id));
+        }
+        harness.send(MailMsg::UnstarSelection);
+        for id in members {
+            assert!(!harness.is_flagged(id));
         }
     });
 }
