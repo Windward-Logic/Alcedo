@@ -163,21 +163,15 @@ pub(super) async fn fetch_watched_status(
                 Ok(status) => Ok(Some(status)),
                 Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => Err(err),
                 Err(err) => {
-                    warn!(
-                        mailbox = %imap_name,
-                        error = %err,
-                        "STATUS failed; skipping mailbox"
-                    );
+                    warn!(error = %err, "STATUS failed; skipping mailbox");
+                    debug!(mailbox = %imap_name, "STATUS failed for");
                     Ok(None)
                 }
             }
         }
         Err(err) => {
-            warn!(
-                mailbox = %imap_name,
-                error = %err,
-                "STATUS failed; skipping mailbox"
-            );
+            warn!(error = %err, "STATUS failed; skipping mailbox");
+            debug!(mailbox = %imap_name, "STATUS failed for");
             Ok(None)
         }
     }

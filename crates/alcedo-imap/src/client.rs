@@ -514,7 +514,6 @@ impl ImapClient {
             Err(err) if imap_move_can_fall_back(&err) => warn!(
                 error = %err,
                 uid_set,
-                dest_mailbox,
                 "UID MOVE refused; falling back to COPY + expunge"
             ),
             Err(err) => return Err(Error::Imap(format!("UID MOVE {uid_set}: {err}"))),
@@ -525,7 +524,6 @@ impl ImapClient {
         }
         warn!(
             uid_set,
-            dest_mailbox,
             leftover = leftover.len(),
             "UID MOVE left source UIDs; falling back to COPY + expunge"
         );
@@ -547,7 +545,6 @@ impl ImapClient {
                 Err(_) => {
                     warn!(
                         uid_set = %set,
-                        dest_mailbox,
                         "UID COPY set failed; retrying one UID at a time"
                     );
                     for uid in chunk {
