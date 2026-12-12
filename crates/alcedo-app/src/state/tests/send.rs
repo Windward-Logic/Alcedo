@@ -261,6 +261,42 @@ fn undo_within_the_delay_brings_the_message_back_intact_and_sends_nothing() {
     assert!(composer(&session).is_some_and(|c| c.is_shown));
 }
 
+/// Whether `out` hands the file of message `id` to the store now.
+fn writes_file_now(out: &Outcome, id: u32) -> bool {
+    out.effects
+        .iter()
+        .any(|e| matches!(e, Effect::SaveLocalDraft { composer, .. } if *composer == id))
+}
+
+#[test]
+fn a_message_taken_back_or_refused_is_on_this_computer_again_at_once() {
+    // Its queued copy is forgotten at that moment, and its file went when it
+    // was queued: a crash before the next pause must not lose it.
+    let mut session = with_delay(10);
+    let id = write(&mut session, "pat@example.com", "Lunch", "See you.");
+    press_send(&mut session, id);
+    let toast = send_toast(&session).unwrap();
+
+    let out = undo_toast(&mut session, &toast);
+
+    assert!(!forgets(&out).is_empty());
+    assert!(
+        writes_file_now(&out, id),
+        "the file comes back with the Undo"
+    );
+
+    let mut session = with_delay(0);
+    let id = write(&mut session, "pat@fail.example", "Lunch", "See you.");
+    press_send(&mut session, id);
+
+    let answers = session.answer();
+
+    assert!(
+        answers.iter().any(|out| writes_file_now(out, id)),
+        "the file comes back with the refusal"
+    );
+}
+
 #[test]
 fn undo_after_the_delay_has_run_out_does_nothing() {
     let mut session = with_delay(5);

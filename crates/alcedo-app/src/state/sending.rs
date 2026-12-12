@@ -316,7 +316,12 @@ fn put_back(state: &mut AppState, outgoing: Outgoing, out: &mut Outcome) {
             Place::Window(WindowTitle::Compose)
         }
     };
+    let id = outgoing.composer.id;
     composing::reopen(state, outgoing.composer, place, out);
+    // Its queued copy is being forgotten and its file went when it was
+    // queued: the file is written now, not after the next pause, so a crash
+    // in between does not lose the message.
+    out.append(state.autosave_local(id));
 }
 
 /// What the engine says about the send it was given.
