@@ -18,6 +18,8 @@ export type ToolAction =
   | { kind: 'markdown'; edit: ComposeEdit }
   | { kind: 'link' }
   | { kind: 'table' }
+  | { kind: 'attach' }
+  | { kind: 'image' }
   | { kind: 'source' }
   | { kind: 'preview' };
 
@@ -31,6 +33,8 @@ interface Props {
   canPreview: boolean;
   onAction(action: ToolAction): void;
   onFormat(format: BodyFormat): void;
+  /** Shown at the end of the row, as GNOME shows the attached files. */
+  children?: ReactNode;
 }
 
 const FORMATS: { format: BodyFormat; label: () => string }[] = [
@@ -160,7 +164,7 @@ function MenuItem({ label, onChoose }: { label: string; onChoose(): void }) {
 
 const Separator = () => <span className="composer-tool-separator" role="separator" />;
 
-export function ComposeToolbar({ format, isSource, isPreview, canPreview, onAction, onFormat }: Props) {
+export function ComposeToolbar({ format, isSource, isPreview, canPreview, onAction, onFormat, children }: Props) {
   const soon = t('Coming soon');
   const isHtml = format === 'html';
   const isMarkdown = format === 'markdown';
@@ -232,7 +236,7 @@ export function ComposeToolbar({ format, isSource, isPreview, canPreview, onActi
       {isStyled && (
         <>
           <Tool glyph="link" label={t('Insert link (Ctrl+K)')} disabled={isLocked} onPress={act({ kind: 'link' })} />
-          <Tool glyph="image" label={t('Insert image')} title={soon} />
+          <Tool glyph="image" label={t('Insert image')} disabled={isLocked} onPress={act({ kind: 'image' })} />
         </>
       )}
       {isHtml && (
@@ -243,7 +247,7 @@ export function ComposeToolbar({ format, isSource, isPreview, canPreview, onActi
           <Tool glyph="clear" label={t('Clear formatting')} disabled={isLocked} onPress={exec('removeFormat')} />
         </>
       )}
-      <Tool glyph="attach" label={t('Attach files')} title={soon} />
+      <Tool glyph="attach" label={t('Attach files')} onPress={act({ kind: 'attach' })} />
       <Separator />
       <Tool glyph="signature" label={t('Include signature')} title={soon} />
       <Tool glyph="snippets" label={t('Insert snippet')} title={soon} />
@@ -281,6 +285,7 @@ export function ComposeToolbar({ format, isSource, isPreview, canPreview, onActi
         </select>
         <Icon name="chevronDown" />
       </label>
+      {children}
     </div>
   );
 }

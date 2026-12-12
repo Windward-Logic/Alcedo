@@ -61,6 +61,15 @@ describe('EditorChannel', () => {
     expect(events).toEqual([]);
   });
 
+  it('takes a pasted picture as the file itself, and nothing else in its place', () => {
+    const { events, from } = setup();
+    const image = new Blob(['x'], { type: 'image/png' });
+    from({ type: 'image', image });
+    from({ type: 'image', image: 'bytes' });
+    from({ type: 'image', image: [1, 2, 3] });
+    expect(events).toEqual([{ type: 'image', image }]);
+  });
+
   it('ignores messages of any other shape', () => {
     const { events, from } = setup();
     for (const data of ['ready', null, { type: 'html' }, { type: 'html', html: 3 }, { type: 'call', name: 'x' }]) {

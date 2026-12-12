@@ -2094,6 +2094,74 @@ button.activity-row-head:hover {
   pointer-events: none;
 }
 
+/* The files attached, at the end of the toolbar's row as GNOME shows them. */
+.composer-attachments {
+  display: flex;
+  /* Takes a row of its own when the tools leave too little room beside them. */
+  flex: 1 1 200px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.composer-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 280px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  background: var(--border);
+  font-size: 12px;
+}
+
+.composer-attachment.is-risky {
+  outline: 1px solid #c64600;
+  outline-offset: -1px;
+}
+
+.composer-attachment-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.composer-attachment-size {
+  flex: none;
+  color: var(--dim-fg);
+}
+
+.composer-attachment-remove {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.composer-attachment-remove:hover {
+  opacity: 1;
+}
+
+.composer-attachment-remove:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Files are being dragged over the message. */
+.composer.is-dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+
 .composer-body-area {
   display: flex;
   flex: 1;

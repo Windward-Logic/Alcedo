@@ -3,11 +3,13 @@
 //! origin guard in `lib.rs`).
 
 use alcedo_app::compose_edits::{ComposeEdit, apply_checked_edit};
+use alcedo_app::compose_parts::MAX_PASTED_IMAGE_BYTES;
 use alcedo_app::contract::{
     Intent, ListWindow, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     SearchSuggestionDto, Snapshot, ViewKey,
 };
 use tauri::State;
+use tauri::ipc::InvokeBody;
 
 use crate::bridge::BridgeHandle;
 use crate::window_frame::{FrameState, WindowFrame};
@@ -84,6 +86,40 @@ pub async fn recipient_suggestions(
 #[tauri::command]
 pub fn compose_edit(edit: ComposeEdit, selection: String) -> Result<String, String> {
     apply_checked_edit(&edit, &selection).ok_or_else(|| "edit out of range".to_string())
+}
+
+/// The header that names the composer a pasted picture is for.
+const COMPOSER_HEADER: &str = "x-alcedo-composer";
+
+/// A picture pasted into the composer. The bytes come as the raw request body
+/// (`Uint8Array`), never as JSON, which would turn each byte into a number in
+/// text; a JSON body is refused. The picture is checked in Rust (size, and
+/// what the bytes are), whatever the page says it is.
+#[tauri::command]
+pub async fn attach_pasted(
+    bridge: State<'_, BridgeHandle>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
+    let composer = request
+        .headers()
+        .get(COMPOSER_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u32>().ok())
+        .ok_or_else(|| "no composer named".to_string())?;
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("a pasted picture comes as raw bytes".to_string());
+    };
+    // Over the limit: not copied on, only reported.
+    if bytes.len() > MAX_PASTED_IMAGE_BYTES {
+        return bridge
+            .intent(Intent::PastedImageTooLarge { id: composer })
+            .await
+            .map_err(|err| err.to_string());
+    }
+    bridge
+        .attach_pasted(composer, bytes.clone())
+        .await
+        .map_err(|err| err.to_string())
 }
 
 /// Whether the page rounds its bottom corners now; later changes arrive as

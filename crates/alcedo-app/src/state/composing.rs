@@ -6,23 +6,29 @@ use std::collections::HashMap;
 
 use alcedo_core::{AccountId, AccountIdentity, ComposeFormat, GroupId};
 use alcedo_html::{
-    convert_compose_format, html_to_plain_email, looks_like_markdown, sanitize_compose_html,
+    cid_imgs_for_display, cid_imgs_for_send, convert_compose_format, html_to_plain_email,
+    looks_like_markdown, sanitize_compose_html,
 };
 use alcedo_i18n::{ntr, trf};
 use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
 use super::{AppState, Effect, IntentError, Outcome, intents};
+use crate::compose_attachments::{
+    format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
+    strip_cid_images,
+};
+use crate::compose_parts::{ComposeParts, MAX_PASTED_IMAGE_BYTES, is_risky};
 use crate::compose_rules::{
     DraftContents, FormatSwitch, decode_format_overrides, encode_format_overrides,
     format_for_account, format_overrides_after_choice, format_switch, from_account_label,
     from_choices, from_label, should_retarget_from,
 };
 use crate::contract::{
-    BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, LabelPartDto, PatchKind,
-    RecipientDto, RecipientField, RecipientFieldDto, RecipientPickerItemDto,
-    RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto, RecipientSuggestionKind,
-    ViewKey,
+    AttachmentChipDto, BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, InlineImageDto,
+    LabelPartDto, PatchKind, RecipientDto, RecipientField, RecipientFieldDto,
+    RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
+    RecipientSuggestionKind, ViewKey,
 };
 use crate::mail_document::{PREVIEW_PATH_PREFIX, prepare_preview_document};
 use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
@@ -104,8 +110,8 @@ fn recipient_dto(recipient: &Recipient) -> RecipientDto {
 }
 
 #[derive(Debug)]
-struct Composer {
-    id: u32,
+pub(super) struct Composer {
+    pub(super) id: u32,
     account: AccountId,
     /// What the From field holds; read as an address when it is sent.
     from: String,
@@ -113,8 +119,8 @@ struct Composer {
     cc: Recipients,
     bcc: Recipients,
     subject: String,
-    body: String,
-    format: ComposeFormat,
+    pub(super) body: String,
+    pub(super) format: ComposeFormat,
     shown: bool,
     /// See [`ComposerDto::focus_request`].
     focus_request: u32,
@@ -128,6 +134,14 @@ struct Composer {
     preview_url: Option<String>,
     /// A plain body that looks like Markdown may be previewed.
     looks_like_markdown: bool,
+    /// The files and pictures the message carries. Their bytes never leave Rust.
+    pub(super) parts: ComposeParts,
+    /// Reads of picked or dropped files that have not ended.
+    pub(super) reads_pending: u32,
+    /// See [`ComposerDto::inline_request`].
+    pub(super) inline_request: u32,
+    /// See [`ComposerDto::inline_images`].
+    pub(super) inline_batch: Vec<InlineImageDto>,
 }
 
 impl Composer {
@@ -146,7 +160,7 @@ impl Composer {
             has_recipients: recipients.iter().any(|field| !field.is_empty()),
             subject: &self.subject,
             body,
-            has_files: false,
+            has_files: self.parts.has_parts() || self.reads_pending > 0,
         }
         .has_something_to_lose()
     }
@@ -154,7 +168,15 @@ impl Composer {
     /// Rewrite the body in `format`, as GNOME converts it, and have the page
     /// load it. A body bound for the HTML editor is made safe first.
     fn convert_to(&mut self, format: ComposeFormat) {
+        // Pictures shown in the body have no place in another format: they
+        // become attachments, as in GNOME, and their links leave the body.
+        let shown = referenced_inline_cids_in_text(self.format, &self.body);
+        let moved = self.parts.drain_to_attachments(&shown);
         let converted = convert_compose_format(self.format, format, &self.body);
+        let converted = match format {
+            ComposeFormat::Html => strip_cid_images(&converted),
+            _ => remove_markdown_inline_tokens(&converted, &moved),
+        };
         self.body = if format == ComposeFormat::Html {
             sanitize_compose_html(&converted)
         } else {
@@ -172,6 +194,15 @@ impl Composer {
         std::mem::replace(&mut self.looks_like_markdown, looks) != looks
     }
 
+    /// The body as the editor is given it: pictures shown by address.
+    fn body_for_page(&self) -> String {
+        if self.format == ComposeFormat::Html {
+            cid_imgs_for_display(&self.body, self.parts.shas())
+        } else {
+            self.body.clone()
+        }
+    }
+
     fn can_preview(&self) -> bool {
         self.format == ComposeFormat::Markdown || self.looks_like_markdown
     }
@@ -187,6 +218,17 @@ impl Composer {
     /// "Compose to …": the address joins the chips in To.
     fn add_recipient(&mut self, address: &str) {
         add_recipients(&mut self.to.chips, read_recipients(address));
+    }
+}
+
+/// An HTML body as the editor holds it shows its pictures by address
+/// (`alcedo-cid://<sha256>` with a `data-cid`); what Rust keeps, and sends,
+/// names them `cid:`, as GNOME does. Other formats are kept as they are.
+fn body_as_kept(format: ComposeFormat, body: String) -> String {
+    if format == ComposeFormat::Html {
+        cid_imgs_for_send(&body)
+    } else {
+        body
     }
 }
 
@@ -234,6 +276,10 @@ fn open(state: &mut AppState, account: AccountId) {
         body_revision: 0,
         preview_url: None,
         looks_like_markdown: false,
+        parts: ComposeParts::default(),
+        reads_pending: 0,
+        inline_request: 0,
+        inline_batch: Vec::new(),
     });
 }
 
@@ -373,7 +419,10 @@ pub(super) fn set_body(
     if (format == BodyFormat::Html) != (composer.format == ComposeFormat::Html) {
         return Ok(());
     }
-    composer.body = body;
+    composer.body = body_as_kept(composer.format, body);
+    // Pictures the body stopped mentioning are kept for an undo, not sent.
+    let shown = referenced_inline_cids_in_text(composer.format, &composer.body);
+    composer.parts.park(&shown);
     if composer.note_markdown_look() {
         patch(state, out);
     }
@@ -395,7 +444,7 @@ pub(super) fn choose_format(
     // here as when the source view is left; a switch that is then cancelled
     // keeps the safe one.
     composer.body = if composer.format == ComposeFormat::Html {
-        sanitize_compose_html(&body)
+        sanitize_compose_html(&cid_imgs_for_send(&body))
     } else {
         body
     };
@@ -453,7 +502,7 @@ pub(super) fn set_html_source(
     if composer.format != ComposeFormat::Html {
         return Ok(());
     }
-    composer.body = sanitize_compose_html(html);
+    composer.body = sanitize_compose_html(&cid_imgs_for_send(html));
     composer.body_revision += 1;
     patch(state, out);
     Ok(())
@@ -602,7 +651,7 @@ fn move_to_account(state: &mut AppState, account: AccountId) {
     }
 }
 
-fn known(state: &mut AppState, id: u32) -> Result<&mut Composer, IntentError> {
+pub(super) fn known(state: &mut AppState, id: u32) -> Result<&mut Composer, IntentError> {
     state
         .composing
         .composer
@@ -644,7 +693,7 @@ fn starting_format(state: &AppState, account: AccountId) -> ComposeFormat {
     )
 }
 
-fn patch(state: &AppState, out: &mut Outcome) {
+pub(super) fn patch(state: &AppState, out: &mut Outcome) {
     out.patch(PatchKind::Composer {
         composer: state.composer_dto().map(Box::new),
     });
@@ -755,6 +804,7 @@ impl AppState {
             .accounts
             .iter()
             .find(|account| account.id == composer.account)?;
+        let lists = self.attachment_lists();
         let identities = self
             .composing
             .identities
@@ -785,12 +835,27 @@ impl AppState {
             cc: composer.cc.dto(),
             bcc: composer.bcc.dto(),
             subject: composer.subject.clone(),
-            body: composer.body.clone(),
+            body: composer.body_for_page(),
             format: composer.format.into(),
             body_revision: composer.body_revision,
             editor_url: format!("{}/compose/{}", self.config.mail_origin, composer.id),
             preview_url: composer.preview_url.clone(),
             can_preview: composer.can_preview(),
+            attachments: composer
+                .parts
+                .attachments()
+                .iter()
+                .map(|attached| AttachmentChipDto {
+                    id: attached.id,
+                    name: attached.part.filename.clone(),
+                    size_label: format_part_size(attached.part.bytes.len() as u64),
+                    is_risky: is_risky(&lists, &attached.part.filename, &attached.part.bytes),
+                })
+                .collect(),
+            is_reading_files: composer.reads_pending > 0,
+            inline_request: composer.inline_request,
+            inline_images: composer.inline_batch.clone(),
+            max_pasted_image_bytes: MAX_PASTED_IMAGE_BYTES as u64,
         })
     }
 }

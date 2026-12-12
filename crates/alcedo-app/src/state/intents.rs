@@ -11,8 +11,8 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    activity, asking, columns, composing, conversations, deleting, folder_editing, folder_menus,
-    folding, moving, overlays, palette, search,
+    activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
+    folder_menus, folding, moving, overlays, palette, search,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -41,6 +41,22 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::ComposerPreview { id, shown } => {
             composing::show_preview(state, id, shown, &mut out)?;
         }
+        Intent::AttachFiles { id } => {
+            out.effects
+                .push(attaching::ask_for_files(state, id, false)?);
+        }
+        Intent::InsertImages { id } => {
+            out.effects.push(attaching::ask_for_files(state, id, true)?);
+        }
+        Intent::AttachPaths {
+            id,
+            paths,
+            over_body,
+        } => attaching::attach_dropped(state, id, paths, over_body, &mut out)?,
+        Intent::RemoveAttachment { id, attachment } => {
+            attaching::remove(state, id, attachment, &mut out)?;
+        }
+        Intent::PastedImageTooLarge { id } => attaching::paste_too_large(state, id, &mut out)?,
         Intent::RecipientCommit { id, field } => {
             composing::commit_recipients(state, id, field, &mut out)?;
         }

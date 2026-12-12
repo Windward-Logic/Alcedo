@@ -196,6 +196,11 @@ const draft: ComposerDto = {
   editor_url: 'alcedo-mail://localhost/compose/1',
   preview_url: null,
   can_preview: false,
+  attachments: [],
+  is_reading_files: false,
+  inline_request: 0,
+  inline_images: [],
+  max_pasted_image_bytes: 10485760,
 };
 
 describe('the composer', () => {

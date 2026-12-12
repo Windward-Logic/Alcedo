@@ -15,6 +15,7 @@ use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
 mod activity;
+mod attach;
 mod columns;
 mod compose;
 mod conversations;

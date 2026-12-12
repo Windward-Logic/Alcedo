@@ -13,6 +13,7 @@
 
 mod activity;
 mod asking;
+mod attaching;
 mod columns;
 mod composing;
 mod conversations;
@@ -39,6 +40,7 @@ mod view_model;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 pub use activity::SaveOutcome;
 
@@ -119,6 +121,22 @@ pub enum Effect {
     /// Ask where to save this text and write it there; the answer comes back
     /// as [`AppState::text_file_saved`].
     SaveTextFile { file_name: String, text: String },
+    /// Show the system's file dialog (pictures only when `images_only`, with
+    /// `extensions` as the pictures' types); the answer comes back as
+    /// [`AppState::files_picked`].
+    PickFiles {
+        composer: u32,
+        images_only: bool,
+        extensions: Vec<String>,
+    },
+    /// Read these files without blocking the window or the state's owner; the
+    /// answer comes back as [`AppState::files_read`]. `inline` says they are
+    /// pictures to show in the body.
+    ReadFiles {
+        composer: u32,
+        inline: bool,
+        paths: Vec<PathBuf>,
+    },
     /// Close the app.
     Quit,
 }

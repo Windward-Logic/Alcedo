@@ -49,6 +49,31 @@ pub enum Intent {
         id: u32,
         shown: bool,
     },
+    /// "Attach files": show the system's file dialog.
+    AttachFiles {
+        id: u32,
+    },
+    /// "Insert image": show the file dialog for pictures, which go into the
+    /// body when it is HTML or Markdown.
+    InsertImages {
+        id: u32,
+    },
+    /// Files dropped on the composer, by path. `over_body` says the drop
+    /// landed on the body, where pictures go inline.
+    AttachPaths {
+        id: u32,
+        paths: Vec<String>,
+        over_body: bool,
+    },
+    /// Take an attached file away.
+    RemoveAttachment {
+        id: u32,
+        attachment: u32,
+    },
+    /// The clipboard held a picture over the limit, which the page did not send.
+    PastedImageTooLarge {
+        id: u32,
+    },
     /// Make what is typed in a recipient field into chips (Enter, comma, Tab,
     /// leaving the field).
     RecipientCommit {

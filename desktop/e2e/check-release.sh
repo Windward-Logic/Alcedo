@@ -7,7 +7,7 @@
 # the release build's dist/ (what the release binary holds) must not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-MARKERS=(/msg/e2e-guard ALCEDO_E2E_GUARD)
+MARKERS=(/msg/e2e-guard ALCEDO_E2E_GUARD ALCEDO_E2E_PICK_DIR)
 for marker in "${MARKERS[@]}"; do
   grep -aqF "$marker" src-tauri/target/debug/alcedo-desktop ||
     { echo "FAILED: '$marker' is not in the debug binary, so the search proves nothing"; exit 1; }
@@ -26,4 +26,4 @@ for marker in "${MARKERS[@]}"; do
     exit 1
   fi
 done
-echo "PASSED: the release binary has no test-only probe page and no test-only editor page"
+echo "PASSED: the release binary has no test-only probe page, editor page or file-dialog answer"

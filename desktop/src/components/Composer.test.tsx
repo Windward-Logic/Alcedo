@@ -31,6 +31,11 @@ const draft: ComposerDto = {
   editor_url: 'alcedo-mail://localhost/compose/1',
   preview_url: null,
   can_preview: false,
+  attachments: [],
+  is_reading_files: false,
+  inline_request: 0,
+  inline_images: [],
+  max_pasted_image_bytes: 10485760,
 };
 
 const chip = (text: string, over: Partial<RecipientDto> = {}): RecipientDto => ({
@@ -376,6 +381,87 @@ describe('Composer', () => {
         expect(fake.ipc.recipientSuggestions).not.toHaveBeenCalled();
         expect(screen.queryByRole('listbox')).toBeNull();
       });
+    });
+  });
+
+  describe('attachments and pictures', () => {
+    const chips = [
+      { id: 1, name: 'notes.txt', size_label: '5 B', is_risky: false },
+      { id: 2, name: 'run.bat', size_label: '1 KB', is_risky: true },
+    ];
+    const png = (bytes = 8) => new File([new Uint8Array(bytes)], 'x.png', { type: 'image/png' });
+    const paste = (field: HTMLElement, files: File[]) => fireEvent.paste(field, { clipboardData: { files } });
+
+    it('asks Rust for the dialog; the tools carry no file contents', async () => {
+      const { sent } = renderComposer();
+      fireEvent.click(screen.getByRole('button', { name: 'Attach files' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'AttachFiles', id: 1 }]);
+    });
+
+    it('shows each file by name and size, flags a risky one, and removes by id', async () => {
+      const { sent } = renderComposer({ ...draft, attachments: chips });
+      expect(screen.getByText('notes.txt')).toBeInTheDocument();
+      expect(screen.getByText('5 B')).toBeInTheDocument();
+      expect(screen.getByText('run.bat').closest('li')).toHaveClass('is-risky');
+      expect(screen.getByText('notes.txt').closest('li')).not.toHaveClass('is-risky');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove run.bat' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'RemoveAttachment', id: 1, attachment: 2 }]);
+    });
+
+    it('sends a pasted picture to Rust as raw bytes with the composer it is for', async () => {
+      const { fake } = renderComposer();
+      paste(bodyField(), [png(8)]);
+      await settle();
+      expect(fake.ipc.attachPasted).toHaveBeenCalledTimes(1);
+      const [composer, bytes] = fake.ipc.attachPasted.mock.calls[0] ?? [];
+      expect(composer).toBe(1);
+      expect(bytes).toBeInstanceOf(Uint8Array);
+      expect(bytes?.length).toBe(8);
+    });
+
+    it('tells Rust, and sends no bytes, when the picture is over the limit', async () => {
+      const { sent, fake } = renderComposer({ ...draft, max_pasted_image_bytes: 4 });
+      paste(bodyField(), [png(8)]);
+      await settle();
+      expect(fake.ipc.attachPasted).not.toHaveBeenCalled();
+      expect(sent).toEqual([{ type: 'PastedImageTooLarge', id: 1 }]);
+    });
+
+    it('lets pasted text through', () => {
+      const { fake } = renderComposer();
+      const notPrevented = paste(bodyField(), []);
+      expect(notPrevented).toBe(true);
+      expect(fake.ipc.attachPasted).not.toHaveBeenCalled();
+    });
+
+    it('puts a Markdown link to each new picture at the caret, once per request', async () => {
+      const sha = 'b'.repeat(64);
+      const image = { content_id: `${sha}@alcedo.mail`, name: 'a.png', sha256: sha };
+      const { update } = renderComposer({ ...draft, format: 'markdown', body: 'Hi' });
+      update({ ...draft, format: 'markdown', body: 'Hi', inline_request: 1, inline_images: [image] });
+      expect(bodyField()).toHaveValue(`![a.png](cid:${sha}@alcedo.mail)Hi`);
+      update({ ...draft, format: 'markdown', body: 'Hi', inline_request: 1, inline_images: [image], revision: 1 });
+      expect(bodyField()).toHaveValue(`![a.png](cid:${sha}@alcedo.mail)Hi`);
+    });
+
+    it('follows the files dragged over it and sends the paths of a drop, saying whether it was on the body', async () => {
+      const { sent, fake } = renderComposer();
+      const rect = (el: Element | null, box: [number, number, number, number]) =>
+        vi.spyOn(el as Element, 'getBoundingClientRect').mockReturnValue({
+          left: box[0], top: box[1], right: box[2], bottom: box[3], x: box[0], y: box[1], width: box[2] - box[0], height: box[3] - box[1], toJSON: () => ({}),
+        });
+      rect(document.querySelector('section.composer'), [0, 0, 500, 500]);
+      rect(document.querySelector('.composer-body-area'), [0, 200, 500, 500]);
+      await settle();
+      act(() => fake.drag({ type: 'over', x: 10, y: 10 }));
+      expect(document.querySelector('section.composer')).toHaveClass('is-dropping');
+      act(() => fake.drag({ type: 'drop', x: 10, y: 300, paths: ['/home/a/p.png'] }));
+      act(() => fake.drag({ type: 'drop', x: 900, y: 300, paths: ['/home/a/q.png'] }));
+      await settle();
+      expect(document.querySelector('section.composer')).not.toHaveClass('is-dropping');
+      expect(sent).toEqual([{ type: 'AttachPaths', id: 1, paths: ['/home/a/p.png'], over_body: true }]);
     });
   });
 

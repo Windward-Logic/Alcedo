@@ -30,8 +30,13 @@ export const EDITOR_KEYS = ['escape', 'link', 'source'] as const;
 export type EditorKey = (typeof EDITOR_KEYS)[number];
 
 /** What the editor tells the page: it is ready for calls; the body changed; a
- * key the page acts on was pressed. */
-export type EditorEvent = { type: 'ready' } | { type: 'html'; html: string } | { type: 'key'; key: EditorKey };
+ * key the page acts on was pressed; a picture was pasted (the file itself, not
+ * its bytes: the page reads it only if it is small enough). */
+export type EditorEvent =
+  | { type: 'ready' }
+  | { type: 'html'; html: string }
+  | { type: 'key'; key: EditorKey }
+  | { type: 'image'; image: Blob };
 
 const isEditorKey = (value: unknown): value is EditorKey => EDITOR_KEYS.some((key) => key === value);
 
@@ -66,6 +71,8 @@ function readMessage(data: unknown): FromEditor | null {
       return typeof data.html === 'string' ? { type: 'html', html: data.html } : null;
     case 'key':
       return isEditorKey(data.key) ? { type: 'key', key: data.key } : null;
+    case 'image':
+      return data.image instanceof Blob ? { type: 'image', image: data.image } : null;
     case 'result':
       return typeof data.id === 'number' ? { type: 'result', id: data.id, value: data.value } : null;
     default:

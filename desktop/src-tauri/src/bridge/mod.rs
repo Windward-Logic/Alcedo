@@ -17,6 +17,9 @@ mod resources;
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
+
+use alcedo_app::attachment_reader::{FileRead, read_files};
 use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
     RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
@@ -37,6 +40,10 @@ pub const PATCH_EVENT: &str = "alcedo://patch";
 /// Told how the save dialog ended; may be called from any thread, once.
 pub type SaveDone = Box<dyn FnOnce(SaveOutcome) + Send>;
 
+/// Told which files the person picked (none when the dialog was closed); may
+/// be called from any thread, once.
+pub type PickDone = Box<dyn FnOnce(Vec<PathBuf>) + Send>;
+
 /// What the bridge needs from the app around it.
 pub trait Host: Send + 'static {
     /// Send one numbered patch to the webview.
@@ -53,6 +60,10 @@ pub trait Host: Send + 'static {
     /// Ask where to save `text`, suggesting `file_name`, write it there and
     /// tell `done` how that went. Returns at once: the dialog is the person's.
     fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone);
+    /// Ask which files to add to a message: the system's file dialog, with
+    /// pictures first when `images_only` (`extensions` are the picture types
+    /// to offer besides `image/*`). Returns at once: the dialog is the person's.
+    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone);
 }
 
 /// Reads the wall clock; a parameter so tests can fix the time.
@@ -119,6 +130,24 @@ enum Request {
     /// The save dialog ended.
     TextFileSaved {
         outcome: SaveOutcome,
+    },
+    /// The file dialog ended with these files.
+    FilesPicked {
+        composer: u32,
+        images_only: bool,
+        paths: Vec<PathBuf>,
+    },
+    /// Files were read off the bridge task.
+    FilesRead {
+        composer: u32,
+        inline: bool,
+        files: Vec<FileRead>,
+    },
+    /// A picture from the clipboard, as raw bytes.
+    PastedImage {
+        composer: u32,
+        bytes: Vec<u8>,
+        reply: oneshot::Sender<Result<(), IntentError>>,
     },
 }
 
@@ -193,6 +222,17 @@ impl BridgeHandle {
     ) -> Result<Vec<RecipientSuggestionDto>, BridgeError> {
         self.ask(|reply| Request::RecipientSuggestions { text, reply })
             .await
+    }
+
+    /// A picture pasted into the composer, as raw bytes (never JSON).
+    pub async fn attach_pasted(&self, composer: u32, bytes: Vec<u8>) -> Result<(), BridgeError> {
+        Ok(self
+            .ask(|reply| Request::PastedImage {
+                composer,
+                bytes,
+                reply,
+            })
+            .await??)
     }
 
     /// Answer an `alcedo-mail` request.
@@ -373,6 +413,33 @@ impl<H: Host> Bridge<H> {
                 let outcome = self.state.text_file_saved(outcome);
                 self.carry_out(outcome);
             }
+            Request::FilesPicked {
+                composer,
+                images_only,
+                paths,
+            } => {
+                let outcome = self.state.files_picked(composer, paths, images_only);
+                self.carry_out(outcome);
+            }
+            Request::FilesRead {
+                composer,
+                inline,
+                files,
+            } => {
+                let outcome = self.state.files_read(composer, inline, files);
+                self.carry_out(outcome);
+            }
+            Request::PastedImage {
+                composer,
+                bytes,
+                reply,
+            } => {
+                tracing::info!(bytes = bytes.len(), "a picture pasted into the composer");
+                let result = self.state.paste_image(composer, bytes).map(|outcome| {
+                    self.carry_out(outcome);
+                });
+                let _ = reply.send(result);
+            }
             Request::Flush { reply } => {
                 if let Some((width, height)) = self.pending_window_size.take() {
                     tracing::debug!(width, height, "remembering the window size");
@@ -455,6 +522,49 @@ impl<H: Host> Bridge<H> {
                         }
                     }),
                 );
+            }
+            Effect::PickFiles {
+                composer,
+                images_only,
+                extensions,
+            } => {
+                tracing::info!(images_only, "asking which files to add");
+                let replies = self.replies.clone();
+                self.host.pick_files(
+                    images_only,
+                    &extensions,
+                    Box::new(move |paths| {
+                        if paths.is_empty() {
+                            return;
+                        }
+                        if let Some(replies) = replies.upgrade() {
+                            let _ = replies.send(Request::FilesPicked {
+                                composer,
+                                images_only,
+                                paths,
+                            });
+                        }
+                    }),
+                );
+            }
+            Effect::ReadFiles {
+                composer,
+                inline,
+                paths,
+            } => {
+                tracing::info!(count = paths.len(), inline, "reading files for a message");
+                let replies = self.replies.clone();
+                // Disk reads of up to 100 MB each: never on the bridge task.
+                tokio::task::spawn_blocking(move || {
+                    let files = read_files(&paths);
+                    if let Some(replies) = replies.upgrade() {
+                        let _ = replies.send(Request::FilesRead {
+                            composer,
+                            inline,
+                            files,
+                        });
+                    }
+                });
             }
             Effect::Quit => {
                 tracing::info!("quit asked for");

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs one end-to-end check (columns.mjs, conversations.mjs, delete.mjs, editor-guard.mjs, errors.mjs, folders.mjs, guard.mjs, hostile.mjs, large.mjs, links.mjs,
-# compose.mjs, formats.mjs, recipients.mjs, move.mjs, reload.mjs, search.mjs, select.mjs or shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
+# attachments.mjs, compose.mjs, formats.mjs, recipients.mjs, move.mjs, reload.mjs, search.mjs, select.mjs or shot.mjs) against the real app on mock data. Needs tauri-driver (cargo install tauri-driver) and
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
 # Run inside the private headless shell:
@@ -31,6 +31,10 @@ export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"
 # compose drafts, the webview's own storage) gets the throwaway one.
 export XDG_DATA_HOME="$WORK/data"
 mkdir -p "$XDG_DATA_HOME"
+# attachments.mjs: the folder a debug build's file dialog answers from (it
+# cannot be driven). Read only by debug builds on mock data.
+export ALCEDO_E2E_PICK_DIR="$WORK/pick"
+mkdir -p "$ALCEDO_E2E_PICK_DIR"
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &
 DRIVER_PID=$!
 trap 'kill $DRIVER_PID $COUNTER_PID 2>/dev/null; rm -rf "$WORK"' EXIT

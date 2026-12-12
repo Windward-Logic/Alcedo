@@ -13,17 +13,17 @@ mod settings;
 
 pub use dto::{
     AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
-    ActivityPlaceholderDto, AddressDto, AttachmentDto, AuthNoticeDto, BodyFormat, ColumnDto,
-    ComposerAccountDto, ComposerChange, ComposerDto, ConfirmDto, DateDto, DateFieldDto, DateKind,
-    DetailDto, EditorRowDto, FilterChange, FocusDto, FolderEditorDto, FolderKind, FolderNodeDto,
-    FolderPickerDto, FolderTreeDto, HeaderButtonDto, HeaderDto, KeyDto, LabelPartDto, ListMeta,
-    ListWindow, LogCategory, LogEntryDto, LogOutcome, MenuAnchor, MenuDto, MenuItemDto,
-    MenuSectionDto, MenuSectionStyle, MenuTarget, PaletteDto, PaletteRowDto, PickerRowDto,
-    ReaderDto, RecipientDto, RecipientField, RecipientFieldDto, RecipientPickerItemDto,
-    RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto, RecipientSuggestionKind,
-    RowDto, SearchDto, SearchFilter, SearchScope, SearchSuggestionDto, SelectionBarDto,
-    SelectionDto, SelectionToggleDto, SortDto, StatusDto, SuggestionKind, ToastDto, ToggleState,
-    UnreadDto, ViewKey,
+    ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AttachmentDto, AuthNoticeDto,
+    BodyFormat, ColumnDto, ComposerAccountDto, ComposerChange, ComposerDto, ConfirmDto, DateDto,
+    DateFieldDto, DateKind, DetailDto, EditorRowDto, FilterChange, FocusDto, FolderEditorDto,
+    FolderKind, FolderNodeDto, FolderPickerDto, FolderTreeDto, HeaderButtonDto, HeaderDto,
+    InlineImageDto, KeyDto, LabelPartDto, ListMeta, ListWindow, LogCategory, LogEntryDto,
+    LogOutcome, MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget,
+    PaletteDto, PaletteRowDto, PickerRowDto, ReaderDto, RecipientDto, RecipientField,
+    RecipientFieldDto, RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab,
+    RecipientSuggestionDto, RecipientSuggestionKind, RowDto, SearchDto, SearchFilter, SearchScope,
+    SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto, SortDto, StatusDto,
+    SuggestionKind, ToastDto, ToggleState, UnreadDto, ViewKey,
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,

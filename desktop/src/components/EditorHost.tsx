@@ -39,6 +39,8 @@ interface Props {
   onHtml?(html: string): void;
   /** A key the page acts on, pressed while the keyboard is in the frame. */
   onKey?(key: EditorKey): void;
+  /** A picture was pasted into the frame. */
+  onImage?(image: Blob): void;
 }
 
 /** A call whose answer nobody waits for; a closed editor just drops it. */
@@ -47,7 +49,7 @@ function fire(promise: Promise<unknown>): void {
 }
 
 /** The compose editor frame and the calls the page makes on it. */
-export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtml, onKey }: Props) {
+export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtml, onKey, onImage }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<EditorChannel | null>(null);
   const dark = useDarkScheme();
@@ -64,6 +66,7 @@ export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtm
   const onEvent = useEffectEvent((event: EditorEvent) => {
     if (event.type === 'html') return onHtml?.(event.html);
     if (event.type === 'key') return onKey?.(event.key);
+    if (event.type === 'image') return onImage?.(event.image);
     sendLook();
     onReady?.();
   });

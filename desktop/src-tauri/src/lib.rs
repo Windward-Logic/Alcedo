@@ -7,6 +7,8 @@
 mod bridge;
 mod commands;
 #[cfg(debug_assertions)]
+mod e2e_files;
+#[cfg(debug_assertions)]
 mod e2e_guard;
 mod editor_page;
 mod engine;
@@ -133,6 +135,7 @@ fn origin_guarded_commands(
         commands::recipient_picker,
         commands::recipient_suggestions,
         commands::compose_edit,
+        commands::attach_pasted,
         commands::window_frame,
     ];
     move |invoke| {
@@ -285,10 +288,6 @@ fn open_main_window(
         .title("Alcedo")
         .inner_size(f64::from(width), f64::from(height))
         .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
-        // Rows are dragged onto folders with the page's own drag and drop, which
-        // Windows only delivers with Tauri's file-drop handler off. A dropped
-        // file is refused by the page and by `may_load`.
-        .disable_drag_drop_handler()
         .on_navigation(move |url| {
             let allowed = may_load(url, &trusted);
             if !allowed {
@@ -299,8 +298,16 @@ fn open_main_window(
         .on_new_window(move |url, _features| {
             links.link_clicked(url.to_string());
             NewWindowResponse::Deny
-        })
-        .build()?;
+        });
+    // Rows are dragged onto folders with the page's own drag and drop, which
+    // Windows only delivers with Tauri's file-drop handler off, so there the
+    // handler stays off and a file dropped on the window is refused by the page
+    // (and by `may_load`). Elsewhere the handler gives the composer the paths
+    // of files dropped on it; it leaves the drags of rows alone (it only takes
+    // drops of file addresses).
+    #[cfg(windows)]
+    let window = window.disable_drag_drop_handler();
+    let window = window.build()?;
     let frame = FrameState::default();
     app.manage(frame.clone());
     #[cfg(target_os = "linux")]

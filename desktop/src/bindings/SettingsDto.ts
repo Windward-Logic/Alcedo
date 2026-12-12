@@ -81,4 +81,18 @@ spell_check_inline: boolean,
  * GNOME's `spell-check-language`: a dictionary name such as `en_US`;
  * empty follows the system language. Only WebKitGTK can be told one.
  */
-spell_check_language: string, };
+spell_check_language: string, 
+/**
+ * GNOME's `risky-attachment-extensions`: files of these types get a
+ * warning when they are attached.
+ */
+risky_attachment_extensions: Array<string>, 
+/**
+ * GNOME's `risky-attachment-mime-types`: the same, by what a file is.
+ */
+risky_attachment_mime_types: Array<string>, 
+/**
+ * GNOME's `typical-inline-image-extensions`: the picture types most mail
+ * programs show inline. Others can still be inserted, with a warning.
+ */
+typical_inline_image_extensions: Array<string>, };

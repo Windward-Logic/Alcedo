@@ -447,7 +447,9 @@ function isResizableImg(img) {
     return false;
   }
   var src = img.getAttribute("src") || "";
-  if (src.indexOf("alcedo-cid://") !== 0) {
+  // The GNOME host shows a held picture as alcedo-cid://<sha256>; the desktop
+  // app's page gives it as <mail origin>/cid/<sha256>.
+  if (!/^alcedo-cid:\/\/|^[a-z-]+:\/\/[^/]+\/cid\/[0-9a-f]{64}$/.test(src)) {
     return false;
   }
   if (!img.hasAttribute("data-cid")) {
@@ -837,9 +839,25 @@ editor.addEventListener("beforeinput", function (event) {
     refreshCurrentCaret();
   }
 });
+// A pasted file is never inserted by the browser. The desktop app's page gets
+// the pictures among them (the files themselves, which the page checks and
+// sends to Rust); the GNOME host ignores pasted files, as it always has.
 editor.addEventListener("paste", function (event) {
-  if (event.clipboardData && event.clipboardData.files.length > 0) {
-    event.preventDefault();
+  var files = event.clipboardData ? event.clipboardData.files : null;
+  if (!files || files.length === 0) {
+    return;
+  }
+  event.preventDefault();
+  if (FRAME_HOST_ORIGIN === null) {
+    return;
+  }
+  for (var i = 0; i < files.length; i += 1) {
+    if (files[i].type.indexOf("image/") === 0) {
+      window.parent.postMessage(
+        { type: "image", image: files[i] },
+        FRAME_HOST_ORIGIN,
+      );
+    }
   }
 });
 

@@ -3,7 +3,10 @@
 //! Unknown keys are ignored and missing keys take their default, so older and
 //! newer files both load.
 
-use alcedo_core::{AccountId, FolderId, MessageListMode};
+use alcedo_core::{
+    AccountId, DEFAULT_RISKY_ATTACHMENT_EXTENSIONS, DEFAULT_RISKY_ATTACHMENT_MIME_TYPES,
+    DEFAULT_TYPICAL_INLINE_IMAGE_EXTENSIONS, FolderId, MessageListMode, tokens_from_strv,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::activity_log::{FILTER_MASK_ALL, LIMIT_DEFAULT, clamp_filter, clamp_limit};
@@ -78,6 +81,14 @@ pub struct SettingsDto {
     /// GNOME's `spell-check-language`: a dictionary name such as `en_US`;
     /// empty follows the system language. Only WebKitGTK can be told one.
     pub spell_check_language: String,
+    /// GNOME's `risky-attachment-extensions`: files of these types get a
+    /// warning when they are attached.
+    pub risky_attachment_extensions: Vec<String>,
+    /// GNOME's `risky-attachment-mime-types`: the same, by what a file is.
+    pub risky_attachment_mime_types: Vec<String>,
+    /// GNOME's `typical-inline-image-extensions`: the picture types most mail
+    /// programs show inline. Others can still be inserted, with a warning.
+    pub typical_inline_image_extensions: Vec<String>,
 }
 
 impl Default for SettingsDto {
@@ -111,8 +122,15 @@ impl Default for SettingsDto {
             editor_font_size: 14,
             spell_check_inline: true,
             spell_check_language: String::new(),
+            risky_attachment_extensions: owned(DEFAULT_RISKY_ATTACHMENT_EXTENSIONS),
+            risky_attachment_mime_types: owned(DEFAULT_RISKY_ATTACHMENT_MIME_TYPES),
+            typical_inline_image_extensions: owned(DEFAULT_TYPICAL_INLINE_IMAGE_EXTENSIONS),
         }
     }
+}
+
+fn owned(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_string()).collect()
 }
 
 fn default_columns() -> Vec<String> {
@@ -147,6 +165,11 @@ impl SettingsDto {
         self.editor_font_size = self
             .editor_font_size
             .clamp(MIN_EDITOR_FONT_PX, MAX_EDITOR_FONT_PX);
+        // As GNOME reads them: lower case, no dots or quotes, no repeats.
+        self.risky_attachment_extensions = tokens_from_strv(&self.risky_attachment_extensions);
+        self.risky_attachment_mime_types = tokens_from_strv(&self.risky_attachment_mime_types);
+        self.typical_inline_image_extensions =
+            tokens_from_strv(&self.typical_inline_image_extensions);
         self
     }
 }
@@ -204,6 +227,41 @@ mod tests {
     fn first_run_with_accounts_lists_flat_and_without_groups() {
         assert_eq!(first_run_list_mode(true), MessageListMode::Flat);
         assert_eq!(first_run_list_mode(false), MessageListMode::Conversation);
+    }
+
+    #[test]
+    fn the_attachment_lists_start_as_gnomes_defaults() {
+        let settings = SettingsDto::default();
+        assert!(
+            settings
+                .risky_attachment_extensions
+                .contains(&"exe".to_string())
+        );
+        assert!(
+            settings
+                .risky_attachment_mime_types
+                .contains(&"text/html".to_string())
+        );
+        assert_eq!(
+            settings.typical_inline_image_extensions,
+            ["jpg", "jpeg", "png", "gif", "webp"]
+        );
+    }
+
+    #[test]
+    fn a_hand_edited_attachment_list_is_tidied_as_gnome_reads_it() {
+        let settings: SettingsDto = serde_json::from_str(
+            r#"{"typical_inline_image_extensions": [".PNG", " jpg ", "png", "", "\"gif\""],
+                "risky_attachment_extensions": []}"#,
+        )
+        .unwrap();
+        let settings = settings.clamped();
+        assert_eq!(
+            settings.typical_inline_image_extensions,
+            ["png", "jpg", "gif"]
+        );
+        // Emptied on purpose: nothing warns.
+        assert!(settings.risky_attachment_extensions.is_empty());
     }
 
     #[test]

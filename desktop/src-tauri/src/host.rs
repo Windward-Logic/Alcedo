@@ -7,7 +7,7 @@ use alcedo_app::contract::{Patch, SettingsDto};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::bridge::{Host, PATCH_EVENT, SaveDone};
+use crate::bridge::{Host, PATCH_EVENT, PickDone, SaveDone};
 use crate::settings_store;
 
 pub struct TauriHost {
@@ -49,6 +49,16 @@ impl Host for TauriHost {
 
     fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone) {
         save_with_dialog(&self.app, file_name.to_owned(), text.to_owned(), done);
+    }
+
+    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone) {
+        // A test run answers for the dialog, which cannot be driven.
+        #[cfg(debug_assertions)]
+        if let Some(paths) = crate::e2e_files::offered_files() {
+            done(paths);
+            return;
+        }
+        pick_with_dialog(&self.app, images_only, extensions.to_vec(), done);
     }
 
     fn save_settings(&self, settings: &SettingsDto) {
@@ -136,4 +146,86 @@ fn dialog_path(dialog: &gtk::FileChooserNative) -> Option<PathBuf> {
 fn save_with_dialog(_app: &AppHandle, _file_name: String, _text: String, done: SaveDone) {
     tracing::warn!("saving a file is not built for this system yet");
     done(alcedo_app::state::SaveOutcome::Failed);
+}
+
+/// The system's "open" dialog over the main window, for several files. Pictures
+/// first when `images_only`; "All files" is always another choice. `done`
+/// hears the files, or none when the dialog is closed.
+#[cfg(target_os = "linux")]
+fn pick_with_dialog(app: &AppHandle, images_only: bool, extensions: Vec<String>, done: PickDone) {
+    use gtk::prelude::*;
+    use tauri::Manager;
+
+    let handle = app.clone();
+    let queued = app.run_on_main_thread(move || {
+        let parent = handle
+            .get_webview_window(crate::MAIN_WINDOW)
+            .and_then(|window| window.gtk_window().ok());
+        let title = if images_only {
+            alcedo_i18n::tr!("Insert image")
+        } else {
+            alcedo_i18n::tr!("Attach files")
+        };
+        let dialog = gtk::FileChooserNative::new(
+            Some(&title),
+            parent.as_ref(),
+            gtk::FileChooserAction::Open,
+            Some(&alcedo_i18n::tr!("Open")),
+            Some(&alcedo_i18n::tr!("Cancel")),
+        );
+        dialog.set_select_multiple(true);
+        let all_files = gtk::FileFilter::new();
+        all_files.set_name(Some(&alcedo_i18n::tr!("All files")));
+        all_files.add_pattern("*");
+        if images_only {
+            let images = gtk::FileFilter::new();
+            images.set_name(Some(&alcedo_i18n::tr!("Images")));
+            images.add_mime_type("image/*");
+            for extension in &extensions {
+                images.add_pattern(&format!("*.{extension}"));
+            }
+            dialog.add_filter(images.clone());
+            dialog.set_filter(&images);
+        }
+        dialog.add_filter(all_files);
+        let done = std::cell::Cell::new(Some(done));
+        // The dialog stays alive in its own signal handler until it answers.
+        let keep = dialog.clone();
+        dialog.connect_response(move |_, response| {
+            let _keep_alive = &keep;
+            let Some(done) = done.take() else { return };
+            if response == gtk::ResponseType::Accept {
+                done(keep.filenames());
+            } else {
+                done(Vec::new());
+            }
+        });
+        dialog.show();
+    });
+    if let Err(err) = queued {
+        tracing::warn!(%err, "no file dialog: the window is gone");
+    }
+}
+
+/// Other systems use the `rfd` crate's native dialog.
+#[cfg(not(target_os = "linux"))]
+fn pick_with_dialog(_app: &AppHandle, images_only: bool, extensions: Vec<String>, done: PickDone) {
+    tauri::async_runtime::spawn(async move {
+        let title = if images_only {
+            alcedo_i18n::tr!("Insert image")
+        } else {
+            alcedo_i18n::tr!("Attach files")
+        };
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
+        if images_only {
+            dialog = dialog.add_filter(alcedo_i18n::tr!("Images"), &extensions);
+        }
+        let picked = dialog.pick_files().await.unwrap_or_default();
+        done(
+            picked
+                .iter()
+                .map(|file| file.path().to_path_buf())
+                .collect(),
+        );
+    });
 }

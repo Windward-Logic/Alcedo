@@ -672,6 +672,42 @@ pub struct ComposerDto {
     /// Whether the body can be previewed as Markdown: it is Markdown, or plain
     /// text that looks like it (GNOME's "preview only").
     pub can_preview: bool,
+    /// The files attached, by name and size; their bytes stay in Rust.
+    pub attachments: Vec<AttachmentChipDto>,
+    /// Files are being read: a send must wait for them.
+    pub is_reading_files: bool,
+    /// Grows each time Rust has pictures for the body to show at its caret.
+    pub inline_request: u32,
+    /// The pictures of the latest request. Their bytes are served at
+    /// `/cid/<sha256>`; the page writes the `<img>` (or the Markdown link).
+    pub inline_images: Vec<InlineImageDto>,
+    /// The most bytes of a picture pasted from the clipboard; a bigger one is
+    /// reported, not sent.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub max_pasted_image_bytes: u64,
+}
+
+/// A file attached to the message being written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AttachmentChipDto {
+    /// Names the file in `RemoveAttachment`.
+    pub id: u32,
+    pub name: String,
+    pub size_label: String,
+    /// Some mail programs block or warn about this kind of file.
+    pub is_risky: bool,
+}
+
+/// A picture for the body to show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct InlineImageDto {
+    /// The `data-cid` the body names it by (without `cid:`).
+    pub content_id: String,
+    pub name: String,
+    /// Where `/cid/<sha256>` serves it from.
+    pub sha256: String,
 }
 
 /// One change to the composer's header.

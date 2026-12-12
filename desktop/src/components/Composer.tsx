@@ -12,6 +12,7 @@ import { t } from '../i18n/t';
 import { ComposerBody } from './ComposerBody';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
+import { useFileDrop } from '../state/useFileDrop';
 
 /** The pause after which the body goes to Rust, as GNOME saves its drafts. */
 export const BODY_PAUSE_MS = 200;
@@ -110,6 +111,12 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
   const cc = useRef<HTMLInputElement>(null);
   const bcc = useRef<HTMLInputElement>(null);
   const { id, is_shown: isShown } = composer;
+  const section = useRef<HTMLElement>(null);
+  // Files dropped on the message: Rust reads them, pictures dropped on the
+  // body go inline.
+  const isDropping = useFileDrop(section, isShown, (paths, overBody) =>
+    send({ type: 'AttachPaths', id, paths, over_body: overBody }),
+  );
 
   const change = (edit: ComposerChange) => send({ type: 'ComposerEdit', id, change: edit });
   const typeIn = (field: TextField, value: string) => {
@@ -163,7 +170,11 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
 
   // Focusable, so a click between the fields keeps Escape working.
   return (
-    <section tabIndex={-1} className="composer" aria-label={t('Compose')} hidden={!isShown} onKeyDown={onKeyDown}>
+    <section
+      ref={section}
+      tabIndex={-1}
+      className={isDropping ? 'composer is-dropping' : 'composer'}
+      aria-label={t('Compose')} hidden={!isShown} onKeyDown={onKeyDown}>
       <header className="composer-header">
         <button
           type="button"

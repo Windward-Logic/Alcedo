@@ -2,16 +2,18 @@
 // for plain text and Markdown; GNOME's HTML source view and Markdown preview;
 // and the toolbar's actions. Rust converts between formats, makes the HTML
 // source safe and renders the preview; this screen holds what is typed.
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposeEdit } from '../bindings/ComposeEdit';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { Intent } from '../bindings/Intent';
-import type { EditorKey } from '../editor/editorChannel';
+import { type EditorKey, frameOrigin } from '../editor/editorChannel';
+import { imagesAsHtml, imagesAsMarkdown, toHeld, toServed } from '../editor/inlineImages';
 import { t } from '../i18n/t';
 import { useIpc } from '../ipc/context';
+import { AttachmentChips } from './AttachmentChips';
 import { ComposeToolbar, type ToolAction } from './ComposeToolbar';
 import { EditorHost, type EditorHandle } from './EditorHost';
 import { LinkDialog, TableDialog, type TableShape } from './InsertDialogs';
@@ -55,6 +57,11 @@ function replaceRange(area: HTMLTextAreaElement, [start, end]: [number, number],
   if (!isInserted) type(area.value.slice(0, start) + text + area.value.slice(end));
 }
 
+/** The first picture on the clipboard, or `null`. */
+function pastedPicture(clipboard: DataTransfer | null): File | null {
+  return Array.from(clipboard?.files ?? []).find((file) => file.type.startsWith('image/')) ?? null;
+}
+
 export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   const ipc = useIpc();
   const { id, format, body_revision: bodyRevision } = composer;
@@ -69,10 +76,12 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   const isHtml = format === 'html';
   const isSource = isHtml && source !== null;
   const isPreview = composer.preview_url !== null;
+  /** The editor frame may show pictures from this origin only. */
+  const mailOrigin = frameOrigin(composer.editor_url);
 
   const loadEditor = (html: string) => {
     loaded.current = html;
-    editor.current?.setHtml(html, false);
+    editor.current?.setHtml(toServed(html, mailOrigin), false);
   };
   // A body Rust rewrote (another format, the HTML source made safe) goes
   // into the editor.
@@ -89,10 +98,44 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
     isEditorReady.current = true;
     loadEditor(body);
   };
-  const onEditorHtml = (html: string) => {
+  const onEditorHtml = (shown: string) => {
+    // Rust is given the pictures as it names them, not by the page's address.
+    const html = toHeld(shown, mailOrigin);
     if (html === loaded.current) return;
     loaded.current = null;
     type(html);
+  };
+
+  // Pictures Rust has for the body go in at the caret, once for each request.
+  const insertedRequest = useRef(`${id}:${composer.inline_request}`);
+  useEffect(() => {
+    const request = `${id}:${composer.inline_request}`;
+    if (request === insertedRequest.current) return;
+    insertedRequest.current = request;
+    if (composer.inline_images.length === 0) return;
+    if (isHtml) {
+      editor.current?.insertHTML(imagesAsHtml(composer.inline_images, mailOrigin));
+      editor.current?.focus();
+    } else if (text.current) {
+      const area = text.current;
+      replaceRange(area, [area.selectionStart, area.selectionEnd], imagesAsMarkdown(composer.inline_images), type);
+    }
+    // Only a new request inserts; the other values are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, composer.inline_request]);
+
+  /** A picture pasted from the clipboard goes to Rust, as raw bytes, unless it
+   * is over the limit, which Rust only has to hear about. */
+  const pasteImage = async (image: Blob) => {
+    if (image.size > composer.max_pasted_image_bytes) return send({ type: 'PastedImageTooLarge', id });
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    await ipc.attachPasted(id, bytes).catch((error: unknown) => console.debug('paste refused', error));
+  };
+  const onTextPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const image = pastedPicture(event.clipboardData);
+    if (!image) return;
+    event.preventDefault();
+    void pasteImage(image);
   };
 
   const showSource = (shown: boolean) => {
@@ -151,6 +194,10 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         return setDialog({ kind: 'link', range: selectionOf(text.current) });
       case 'table':
         return setDialog({ kind: 'table' });
+      case 'attach':
+        return send({ type: 'AttachFiles', id });
+      case 'image':
+        return send({ type: 'InsertImages', id });
       case 'source':
         return showSource(!isSource);
       case 'preview':
@@ -234,6 +281,7 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         onReady={onEditorReady}
         onHtml={onEditorHtml}
         onKey={onEditorKey}
+        onImage={(image) => void pasteImage(image)}
       />
     );
   } else {
@@ -246,6 +294,7 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         style={{ fontSize: fontPx }}
         value={body}
         onChange={(event) => type(event.target.value)}
+        onPaste={onTextPaste}
         onBlur={flush}
       />
     );
@@ -260,7 +309,12 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         canPreview={composer.can_preview}
         onAction={act}
         onFormat={chooseFormat}
-      />
+      >
+        <AttachmentChips
+          attachments={composer.attachments}
+          onRemove={(attachment) => send({ type: 'RemoveAttachment', id, attachment })}
+        />
+      </ComposeToolbar>
       <div className="composer-body-area" onKeyDown={onKeyDown}>
         {area}
       </div>

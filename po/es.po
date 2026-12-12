@@ -630,6 +630,23 @@ msgstr "«{filename}» todavía se está descargando"
 msgid "“{filename}” didn’t download completely, so it wasn’t saved. Reopen the message to download it again."
 msgstr "«{filename}» no se descargó por completo, así que no se guardó. Vuelva a abrir el mensaje para descargarlo de nuevo."
 
+#: crates/alcedo-app/src/compose_attachments.rs:261
+#: crates/alcedo-app/src/search_suggestions.rs:380
+#: crates/alcedo-core/src/attachment.rs:219
+#: crates/alcedo-core/src/attachment.rs:221
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: crates/alcedo-app/src/compose_attachments.rs:266
+#: crates/alcedo-app/src/search_suggestions.rs:379
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#. TRANSLATORS: a file size in bytes.
+#: crates/alcedo-app/src/compose_attachments.rs:272
+msgid "{size} B"
+msgstr "{size} B"
+
 #: crates/alcedo-app/src/delete_text.rs:101
 #: crates/alcedo-ui/src/mail/delete.rs:846
 msgid "Moved to Trash."
@@ -1035,7 +1052,7 @@ msgstr "Insignia de la cuenta"
 #: crates/alcedo-app/src/mock_engine/compose.rs:167
 #: crates/alcedo-core/src/snippet.rs:59
 #: crates/alcedo-sync/src/worker/send.rs:18
-#: crates/alcedo-ui/src/compose_attachments.rs:839
+#: crates/alcedo-ui/src/compose_attachments.rs:573
 msgid "Too many inline images (max 10)"
 msgstr "Demasiadas imágenes insertadas (máximo 10)"
 
@@ -1120,18 +1137,6 @@ msgstr "50 MB"
 #: crates/alcedo-app/src/search_suggestions.rs:367
 msgid "100 MB"
 msgstr "100 MB"
-
-#: crates/alcedo-app/src/search_suggestions.rs:379
-#: crates/alcedo-ui/src/compose_attachments.rs:35
-msgid "{size} KB"
-msgstr "{size} KB"
-
-#: crates/alcedo-app/src/search_suggestions.rs:380
-#: crates/alcedo-core/src/attachment.rs:219
-#: crates/alcedo-core/src/attachment.rs:221
-#: crates/alcedo-ui/src/compose_attachments.rs:30
-msgid "{size} MB"
-msgstr "{size} MB"
 
 #: crates/alcedo-app/src/search_suggestions.rs:381
 msgid "{size} GB"
@@ -1423,8 +1428,48 @@ msgstr "Seguir editando"
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: crates/alcedo-app/src/state/composing.rs:660
-#: crates/alcedo-app/src/state/composing.rs:710
+#: crates/alcedo-app/src/state/attaching.rs:177
+msgid "Too many files at once (max {n})"
+msgstr "Demasiados archivos a la vez (máximo {n})"
+
+#: crates/alcedo-app/src/state/attaching.rs:238
+#: crates/alcedo-ui/src/compose_attachments.rs:661
+msgid "Too many inline images (max 10); the rest were attached"
+msgstr "Demasiadas imágenes insertadas (máximo 10); el resto se adjuntó"
+
+#: crates/alcedo-app/src/state/attaching.rs:270
+msgid "{filename} is a type of file that some mail programs block or warn about"
+msgstr "{filename} es un tipo de archivo que algunos programas de correo bloquean o advierten"
+
+#: crates/alcedo-app/src/state/attaching.rs:277
+msgid "{n} file is a type that some mail programs block or warn about"
+msgid_plural "{n} files are a type that some mail programs block or warn about"
+msgstr[0] "{n} archivo es de un tipo que algunos programas de correo bloquean o advierten"
+msgstr[1] "{n} archivos son de un tipo que algunos programas de correo bloquean o advierten"
+
+#: crates/alcedo-app/src/state/attaching.rs:318
+msgid "{filename} is too large to attach (the limit is {limit})"
+msgstr "{filename} es demasiado grande para adjuntarlo (el límite es {limit})"
+
+#: crates/alcedo-app/src/state/attaching.rs:323
+#: crates/alcedo-ui/src/compose_attachments.rs:40
+#: crates/alcedo-ui/src/compose_attachments.rs:55
+#: crates/alcedo-ui/src/compose_attachments.rs:68
+#: crates/alcedo-ui/src/compose_attachments.rs:114
+#: crates/alcedo-ui/src/signature_dialog.rs:237
+msgid "Could not read file"
+msgstr "No se pudo leer el archivo"
+
+#: crates/alcedo-app/src/state/attaching.rs:329
+msgid "That image is too large to paste (the limit is {limit})"
+msgstr "Esa imagen es demasiado grande para pegarla (el límite es {limit})"
+
+#: crates/alcedo-app/src/state/attaching.rs:333
+msgid "Could not paste that image"
+msgstr "No se pudo pegar esa imagen"
+
+#: crates/alcedo-app/src/state/composing.rs:723
+#: crates/alcedo-app/src/state/composing.rs:773
 #: crates/alcedo-ui/src/contacts.rs:805
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -1434,7 +1479,7 @@ msgstr[0] "{n} miembro"
 msgstr[1] "{n} miembros"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:722
+#: crates/alcedo-app/src/state/composing.rs:785
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Enviados"
@@ -2388,7 +2433,7 @@ msgid "Choose chip photo"
 msgstr "Elegir foto de la insignia"
 
 #: crates/alcedo-ui/src/account_settings.rs:2103
-#: crates/alcedo-ui/src/compose_attachments.rs:250
+#: crates/alcedo-ui/src/compose_attachments.rs:195
 msgid "Images"
 msgstr "Imágenes"
 
@@ -2920,40 +2965,23 @@ msgstr "Cuando la lista de mensajes tiene el foco"
 msgid "Everywhere except compose and other text fields"
 msgstr "En todas partes salvo al redactar y en otros campos de texto"
 
-#: crates/alcedo-ui/src/compose_attachments.rs:235
+#: crates/alcedo-ui/src/compose_attachments.rs:180
 msgid "Remove {filename}"
 msgstr "Quitar {filename}"
 
-#: crates/alcedo-ui/src/compose_attachments.rs:260
+#: crates/alcedo-ui/src/compose_attachments.rs:205
 msgid "All files"
 msgstr "Todos los archivos"
 
-#: crates/alcedo-ui/src/compose_attachments.rs:279
+#: crates/alcedo-ui/src/compose_attachments.rs:224
 #: crates/alcedo-ui/src/compose_toolbar.rs:334
 msgid "Insert image"
 msgstr "Insertar imagen"
 
-#: crates/alcedo-ui/src/compose_attachments.rs:281
+#: crates/alcedo-ui/src/compose_attachments.rs:226
 #: crates/alcedo-ui/src/compose_toolbar.rs:727
 msgid "Attach files"
 msgstr "Adjuntar archivos"
-
-#. TRANSLATORS: a file size in bytes.
-#: crates/alcedo-ui/src/compose_attachments.rs:41
-msgid "{size} B"
-msgstr "{size} B"
-
-#: crates/alcedo-ui/src/compose_attachments.rs:52
-#: crates/alcedo-ui/src/compose_attachments.rs:67
-#: crates/alcedo-ui/src/compose_attachments.rs:80
-#: crates/alcedo-ui/src/compose_attachments.rs:169
-#: crates/alcedo-ui/src/signature_dialog.rs:237
-msgid "Could not read file"
-msgstr "No se pudo leer el archivo"
-
-#: crates/alcedo-ui/src/compose_attachments.rs:927
-msgid "Too many inline images (max 10); the rest were attached"
-msgstr "Demasiadas imágenes insertadas (máximo 10); el resto se adjuntó"
 
 #: crates/alcedo-ui/src/compose_html.rs:106
 msgid "Markdown preview"

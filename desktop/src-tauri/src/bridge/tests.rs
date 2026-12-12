@@ -15,7 +15,7 @@ use chrono::{DateTime, Local, TimeZone, Utc};
 use tauri::http::{StatusCode, header};
 use tokio::sync::mpsc;
 
-use super::{BridgeConfig, BridgeError, BridgeHandle, Host, SaveDone, spawn};
+use super::{BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn};
 use crate::engine::EngineLink;
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
@@ -28,6 +28,9 @@ struct Recorded {
     quits: u32,
     copied: Vec<String>,
     saved_files: Vec<(String, String)>,
+    /// What the fake file dialog answers with, and what it was asked.
+    offered_files: Vec<std::path::PathBuf>,
+    picks: Vec<(bool, Vec<String>)>,
 }
 
 struct FakeHost {
@@ -58,6 +61,18 @@ impl Host for FakeHost {
             .push((file_name.to_string(), text.to_string()));
         // The person picks a file at once.
         done(SaveOutcome::Saved);
+    }
+    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone) {
+        self.pick(images_only, extensions, done);
+    }
+}
+
+impl FakeHost {
+    fn pick(&self, images_only: bool, extensions: &[String], done: PickDone) {
+        let mut recorded = self.recorded.lock().unwrap();
+        recorded.picks.push((images_only, extensions.to_vec()));
+        // The person picks at once.
+        done(recorded.offered_files.clone());
     }
 }
 
@@ -862,4 +877,148 @@ async fn copy_and_save_reach_the_host_and_a_saved_file_is_answered_with_a_toast(
     assert_eq!(recorded.saved_files.len(), 1);
     assert!(recorded.saved_files[0].0.starts_with("alcedo-activity-"));
     assert!(recorded.saved_files[0].1.contains("imap: SELECT failed"));
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n a picture";
+
+impl Running {
+    /// A new message, once the accounts are known.
+    async fn compose(&mut self) -> u32 {
+        self.wait_for(|kind| match kind {
+            PatchKind::FolderTree { .. } => Some(()),
+            _ => None,
+        })
+        .await;
+        self.bridge
+            .intent(Intent::ComposeNew { to: None })
+            .await
+            .unwrap();
+        self.wait_for(|kind| match kind {
+            PatchKind::Composer {
+                composer: Some(composer),
+            } => Some(composer.id),
+            _ => None,
+        })
+        .await
+    }
+}
+
+#[tokio::test]
+async fn files_picked_in_the_dialog_are_read_off_the_bridge_and_shown_by_name_and_size() {
+    let mut app = start(MockFixture::standard(base()));
+    let folder = tempfile::tempdir().unwrap();
+    let (notes, pdf) = (
+        folder.path().join("notes.txt"),
+        folder.path().join("report.pdf"),
+    );
+    std::fs::write(&notes, b"hello").unwrap();
+    std::fs::write(&pdf, [0u8; 2048]).unwrap();
+    app.recorded.lock().unwrap().offered_files = vec![notes, pdf];
+    let id = app.compose().await;
+
+    app.bridge.intent(Intent::AttachFiles { id }).await.unwrap();
+
+    let chips = app
+        .wait_for(|kind| match kind {
+            PatchKind::Composer {
+                composer: Some(composer),
+            } if composer.attachments.len() == 2 && !composer.is_reading_files => {
+                Some(composer.attachments.clone())
+            }
+            _ => None,
+        })
+        .await;
+    let shown: Vec<_> = chips
+        .iter()
+        .map(|chip| (chip.name.as_str(), chip.size_label.as_str()))
+        .collect();
+    assert_eq!(shown, [("notes.txt", "5 B"), ("report.pdf", "2 KB")]);
+    let recorded = app.recorded.lock().unwrap();
+    assert_eq!(recorded.picks.len(), 1);
+    assert!(!recorded.picks[0].0, "not the pictures-only dialog");
+    assert!(recorded.picks[0].1.contains(&"png".to_string()));
+}
+
+#[tokio::test]
+async fn a_closed_file_dialog_adds_nothing() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+    app.bridge.intent(Intent::AttachFiles { id }).await.unwrap();
+    // Nothing comes back from the dialog: the next intent is answered, and the
+    // message has no file and is not waiting for one.
+    app.bridge
+        .intent(Intent::ComposerPreview { id, shown: false })
+        .await
+        .unwrap();
+    let composer = app
+        .wait_for(|kind| match kind {
+            PatchKind::Composer {
+                composer: Some(composer),
+            } => Some(composer.clone()),
+            _ => None,
+        })
+        .await;
+    assert!(composer.attachments.is_empty() && !composer.is_reading_files);
+}
+
+#[tokio::test]
+async fn a_pasted_picture_is_held_in_rust_and_served_to_the_editor() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+    app.bridge
+        .intent(Intent::ComposerFormat {
+            id,
+            format: alcedo_app::contract::BodyFormat::Html,
+            body: String::new(),
+        })
+        .await
+        .unwrap();
+
+    app.bridge.attach_pasted(id, PNG.to_vec()).await.unwrap();
+
+    let shown = app
+        .wait_for(|kind| match kind {
+            PatchKind::Composer {
+                composer: Some(composer),
+            } if !composer.inline_images.is_empty() => Some(composer.inline_images.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(shown.len(), 1);
+    let response = app
+        .bridge
+        .resource(format!("/cid/{}", shown[0].sha256))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.body().as_slice(), PNG);
+    assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
+}
+
+#[tokio::test]
+async fn pasted_bytes_that_are_not_a_picture_are_refused_with_a_notice() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+    app.bridge
+        .attach_pasted(id, b"<svg onload=alert(1)>".to_vec())
+        .await
+        .unwrap();
+    app.wait_for(|kind| match kind {
+        PatchKind::Toasts { toasts }
+            if toasts
+                .iter()
+                .any(|t| t.text == "Could not paste that image") =>
+        {
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_paste_for_a_message_that_is_not_open_is_an_error_not_a_crash() {
+    let app = start(MockFixture::standard(base()));
+    let result = app.bridge.attach_pasted(99, PNG.to_vec()).await;
+    assert!(matches!(result, Err(BridgeError::Intent(_))));
 }

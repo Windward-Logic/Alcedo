@@ -472,7 +472,43 @@
       "compose_format_by_account": [],
       "editor_font_size": 14,
       "spell_check_inline": true,
-      "spell_check_language": ""
+      "spell_check_language": "",
+      "risky_attachment_extensions": [
+        "exe",
+        "com",
+        "bat",
+        "cmd",
+        "scr",
+        "msi",
+        "html",
+        "htm",
+        "js",
+        "svg",
+        "wasm",
+        "dll",
+        "so"
+      ],
+      "risky_attachment_mime_types": [
+        "text/html",
+        "application/javascript",
+        "text/javascript",
+        "image/svg+xml",
+        "application/wasm",
+        "application/x-msdownload",
+        "application/vnd.microsoft.portable-executable",
+        "application/vnd.ms-msi",
+        "application/x-msi",
+        "application/x-sharedlib",
+        "application/x-executable",
+        "application/x-dosexec"
+      ],
+      "typical_inline_image_extensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "gif",
+        "webp"
+      ]
     },
     "toasts": [],
     "confirm": null,
@@ -2221,7 +2257,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -3949,7 +4021,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [
         {
@@ -5659,7 +5767,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -7478,7 +7622,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -9361,7 +9541,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -11166,7 +11382,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -12988,7 +13240,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -14807,7 +15095,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -16571,7 +16895,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -17519,7 +17879,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -19638,7 +20034,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,
@@ -21818,7 +22250,43 @@
         "compose_format_by_account": [],
         "editor_font_size": 14,
         "spell_check_inline": true,
-        "spell_check_language": ""
+        "spell_check_language": "",
+        "risky_attachment_extensions": [
+          "exe",
+          "com",
+          "bat",
+          "cmd",
+          "scr",
+          "msi",
+          "html",
+          "htm",
+          "js",
+          "svg",
+          "wasm",
+          "dll",
+          "so"
+        ],
+        "risky_attachment_mime_types": [
+          "text/html",
+          "application/javascript",
+          "text/javascript",
+          "image/svg+xml",
+          "application/wasm",
+          "application/x-msdownload",
+          "application/vnd.microsoft.portable-executable",
+          "application/vnd.ms-msi",
+          "application/x-msi",
+          "application/x-sharedlib",
+          "application/x-executable",
+          "application/x-dosexec"
+        ],
+        "typical_inline_image_extensions": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif",
+          "webp"
+        ]
       },
       "toasts": [],
       "confirm": null,

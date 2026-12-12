@@ -15,6 +15,13 @@ export interface WindowFrame {
   radius_px: number;
 }
 
+/** A file drag over the window, from the system. Positions are in the
+ * window's pixels as Tauri reports them. */
+export type FileDragEvent =
+  | { type: 'over'; x: number; y: number }
+  | { type: 'drop'; x: number; y: number; paths: string[] }
+  | { type: 'leave' };
+
 /** Everything the front end asks of the Rust side. Components receive it
  * through context, so tests and the screenshot run swap in a fake. */
 export interface Ipc {
@@ -30,6 +37,12 @@ export interface Ipc {
   /** The text that takes the place of `selection` after a toolbar edit
    * (GNOME's rules, in Rust). Refused when the selection or table is too big. */
   composeEdit(edit: ComposeEdit, selection: string): Promise<string>;
+  /** Send a picture from the clipboard for composer `composer`, as raw bytes
+   * (never JSON). Rust checks what they are and how big. */
+  attachPasted(composer: number, bytes: Uint8Array): Promise<void>;
+  /** Calls `onDrag` as files are dragged over the window and dropped on it;
+   * resolves to a function that stops it. Not on Windows, where it never calls. */
+  onFileDrag(onDrag: (event: FileDragEvent) => void): Promise<() => void>;
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
   windowFrame(): Promise<WindowFrame>;
