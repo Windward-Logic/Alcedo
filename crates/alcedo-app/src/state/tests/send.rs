@@ -509,6 +509,22 @@ fn a_drafts_save_answered_during_the_delay_is_the_copy_the_send_removes() {
     assert_eq!(drafts_rows(&mut session, drafts), 0, "the copy left Drafts");
 }
 
+#[test]
+fn a_drafts_save_still_unanswered_when_the_message_goes_is_removed_too() {
+    let mut session = with_delay(0);
+    let id = write(&mut session, "pat@example.com", "Lunch", "See you.");
+    let save = session.state.autosave_imap(id);
+    session.unsent.extend(save.commands.iter().cloned());
+    // No delay: the message goes before the engine answers the save.
+    let out = press_send(&mut session, id);
+    let copy = sends(&out)[0].imap_draft.clone().expect("names its copy");
+    assert!(!copy.message_id.is_empty(), "found by its Message-ID");
+    session.answer();
+
+    let drafts = special_folder_id(&session, ADA, SpecialUse::Drafts);
+    assert_eq!(drafts_rows(&mut session, drafts), 0, "the copy left Drafts");
+}
+
 fn special_folder_id(session: &Session, index: usize, special: SpecialUse) -> FolderId {
     let account = session.state.accounts[index].id;
     session.state.folders[&account]
