@@ -159,7 +159,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 /** What lies over the window: toasts, the activity log, a question, the
  * folder dialogs, the menus and the command palette. */
 function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Intent): void; menuAt: Point }) {
-  const undo = useCallback(() => send({ type: 'Undo' }), [send]);
+  const undo = useCallback((id: number) => send({ type: 'UndoToast', id }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
   const { confirm, picker, folderEditor, activity, menu, palette } = screen;

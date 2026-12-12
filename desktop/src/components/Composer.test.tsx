@@ -118,6 +118,25 @@ describe('Composer', () => {
     expect(sent.map((intent) => intent.type)).toEqual(['ComposerBody', 'Discard']);
   });
 
+  it('sends the unsent body, then Send', async () => {
+    const { sent } = renderComposer();
+    type(bodyField(), 'Hello');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await settle();
+    expect(sent).toEqual([
+      { type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' },
+      { type: 'Send', id: 1 },
+    ]);
+  });
+
+  it('sends on Ctrl+Enter, as GNOME does, and not on Enter alone', async () => {
+    const { sent } = renderComposer();
+    fireEvent.keyDown(bodyField(), { key: 'Enter' });
+    fireEvent.keyDown(bodyField(), { key: 'Enter', ctrlKey: true });
+    await settle();
+    expect(sent).toEqual([{ type: 'Send', id: 1 }]);
+  });
+
   it('sends the unsent body when a mail covers it', async () => {
     const { sent, update } = renderComposer();
     type(bodyField(), 'Hello');

@@ -1,5 +1,5 @@
 //! How engine events change the screen. The account, folder, list, body,
-//! remote-image, status, draft-save, error, sign-in, identity and address-book events are
+//! remote-image, status, draft-save, send, error, sign-in, identity and address-book events are
 //! claimed; every other event is logged by name and dropped.
 
 use alcedo_core::{
@@ -14,7 +14,7 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, columns, composing, conversations, drafting, folding, notices,
-    overlays, replying,
+    overlays, replying, sending,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -46,6 +46,7 @@ pub(super) fn apply<Tz: TimeZone>(
             columns::names_changed(state, &mut out);
             composing::accounts_changed(state, &mut out);
             drafting::ask_about_recovered(state, &mut out);
+            sending::ask_about_queued(state, &mut out);
             // Compose comes on with the first account; the toolbar only
             // changes with a list patch.
             if is_first {
@@ -219,6 +220,13 @@ pub(super) fn apply<Tz: TimeZone>(
         SyncEvent::ImapDraftReady { message_id, draft } => {
             drafting::draft_ready(state, message_id, draft, &mut out);
         }
+        SyncEvent::SendProgress {
+            id: _,
+            state: progress,
+        } => {
+            sending::progress(state, progress, &mut out);
+        }
+        SyncEvent::QueuedSendsRecovered(sends) => sending::recovered(state, sends, &mut out),
         SyncEvent::CatchAllDomainsUpdated { account, domains } => {
             composing::catch_all_updated(state, account, domains);
         }

@@ -50,7 +50,20 @@ impl AppState {
         account: &str,
         debug: String,
     ) {
-        let mut entry = ActivityEntry::new(self.utc_now(), category, outcome, title, "");
+        self.record_activity_detail(category, outcome, title, String::new(), account, debug);
+    }
+
+    /// [`Self::record_activity`] with a detail line under the title.
+    pub(super) fn record_activity_detail(
+        &mut self,
+        category: u32,
+        outcome: ActivityOutcome,
+        title: impl Into<String>,
+        detail: String,
+        account: &str,
+        debug: String,
+    ) {
+        let mut entry = ActivityEntry::new(self.utc_now(), category, outcome, title, detail);
         entry.account = account.to_string();
         entry.debug = debug;
         let limit = clamp_limit(self.settings.activity_log_limit) as usize;

@@ -7,6 +7,7 @@ use alcedo_i18n::{ntr, tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::replying::{self, Reply};
+use super::sending::{self, Confirmed};
 use super::{
     AppState, IntentError, Outcome, activity, composing, deleting, drafting, folding, intents,
 };
@@ -17,6 +18,8 @@ use crate::folder_text::{
     empty_folder_question,
 };
 use crate::pending_delete::DeleteSplit;
+use crate::send_rules::pre_send_question;
+use alcedo_core::compose_status::queued_send_recovery_text;
 
 /// The format a date field sends and is filled with.
 const DATE_FIELD: &str = "%Y-%m-%d";
@@ -52,6 +55,14 @@ pub(super) enum Ask {
     /// The drafts an earlier session left on this computer: restore them,
     /// discard them, or (Escape) decide at the next start.
     RestoreDrafts,
+    /// Send `composer` from its account, which is not the one on screen?
+    SendFromOtherAccount(u32),
+    /// Send `composer`, which has no subject or mentions a missing
+    /// attachment?
+    SendUnfinished(u32),
+    /// The sends an earlier session did not finish: restore them, discard
+    /// them, or (Escape) decide at the next start.
+    FinishSending,
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -96,14 +107,26 @@ pub(super) fn answer<Tz: TimeZone>(
         return Ok(());
     };
     out.patch(confirm_patch(state));
-    if matches!(question.ask, Ask::RestoreDrafts) {
-        drafting::answer_recovery(state, accept, other, out);
-        return Ok(());
-    }
-    if !accept {
-        return Ok(());
-    }
-    match question.ask {
+    answer_question(state, question.ask, accept, other, through, now, out)?;
+    // A recovery question that waited for this one is asked now.
+    drafting::ask_about_recovered(state, out);
+    sending::ask_about_queued(state, out);
+    Ok(())
+}
+
+fn answer_question<Tz: TimeZone>(
+    state: &mut AppState,
+    ask: Ask,
+    accept: bool,
+    other: bool,
+    through: Option<NaiveDate>,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    match ask {
+        Ask::RestoreDrafts => drafting::answer_recovery(state, accept, other, out),
+        Ask::FinishSending => sending::answer_queued(state, accept, other, out),
+        _ if !accept => {}
         Ask::Delete(split) => deleting::delete_asked_about(state, split, now, out),
         // Checked when it was asked about, so it parses again.
         Ask::OpenLink { url, .. } => {
@@ -123,7 +146,12 @@ pub(super) fn answer<Tz: TimeZone>(
         Ask::SwitchFormat { composer, format } => {
             composing::switch_format(state, composer, format, out);
         }
-        Ask::RestoreDrafts => {}
+        Ask::SendFromOtherAccount(composer) => {
+            sending::go_on(state, composer, Confirmed::OtherAccount, out);
+        }
+        Ask::SendUnfinished(composer) => {
+            sending::go_on(state, composer, Confirmed::Unfinished, out);
+        }
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -235,6 +263,16 @@ impl AppState {
             },
             Ask::SwitchFormat { format, .. } => switch_format_question(*format),
             Ask::RestoreDrafts => restore_drafts_question(self.recovered_count()),
+            Ask::FinishSending => {
+                let (title, body) = queued_send_recovery_text(self.queued_recovered_count());
+                QuestionText {
+                    title,
+                    body,
+                    accept_label: tr!("Restore"),
+                }
+            }
+            Ask::SendFromOtherAccount(composer) => self.other_account_question(*composer)?,
+            Ask::SendUnfinished(composer) => self.unfinished_question(*composer)?,
             Ask::DeleteFolder(id) => self.folder_question(*id, delete_folder_question)?,
             Ask::EmptyFolder(id) => self.folder_question(*id, empty_folder_question)?,
             Ask::DeleteBefore { folder, today } => {
@@ -252,16 +290,66 @@ impl AppState {
             accept_label: text.accept_label,
             cancel_label: match question.ask {
                 Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => tr!("Keep editing"),
+                // GNOME's words for the question before an unfinished message.
+                Ask::SendUnfinished(_) => tr!("Keep Editing"),
                 // Escape is its "not now"; it has no button.
-                Ask::RestoreDrafts => String::new(),
+                Ask::RestoreDrafts | Ask::FinishSending => String::new(),
                 _ => tr!("Cancel"),
             },
-            other_label: matches!(question.ask, Ask::RestoreDrafts).then(|| tr!("Discard")),
+            other_label: matches!(question.ask, Ask::RestoreDrafts | Ask::FinishSending)
+                .then(|| tr!("Discard")),
             date,
             detail,
             // Every other question is about removing mail or a draft; the
-            // restore question's suggested answer keeps a draft.
-            is_destructive: !matches!(question.ask, Ask::OpenLink { .. } | Ask::RestoreDrafts),
+            // restore questions' suggested answer keeps a message, and the
+            // send questions' sends one.
+            is_destructive: !matches!(
+                question.ask,
+                Ask::OpenLink { .. }
+                    | Ask::RestoreDrafts
+                    | Ask::FinishSending
+                    | Ask::SendFromOtherAccount(_)
+                    | Ask::SendUnfinished(_)
+            ),
+        })
+    }
+
+    /// GNOME's question before a send from an account other than the one on
+    /// screen. `None` once the message is gone.
+    fn other_account_question(&self, id: u32) -> Option<QuestionText> {
+        let composer = self.composing.composer.as_ref().filter(|c| c.id == id)?;
+        let viewing = composing::account_of(self, self.view)
+            .and_then(|viewing| self.accounts.iter().find(|a| a.id == viewing))
+            .map(|account| account.email.clone())
+            .unwrap_or_else(|| tr!("another account"));
+        let from = crate::recipients::Recipient::read(&composer.from)
+            .address
+            .map(|address| address.email)
+            .unwrap_or_else(|| composer.from.trim().to_string());
+        Some(QuestionText {
+            title: tr!("Send from a different account?"),
+            body: trf!(
+                "This will send from {from_email}. You're viewing {viewing}.",
+                from_email = from,
+                viewing = viewing
+            ),
+            accept_label: tr!("Send anyway"),
+        })
+    }
+
+    /// GNOME's question before a message with no subject or a missing
+    /// attachment.
+    fn unfinished_question(&self, id: u32) -> Option<QuestionText> {
+        let composer = self.composing.composer.as_ref().filter(|c| c.id == id)?;
+        let (title, body) = pre_send_question(
+            composer.subject(),
+            &composer.body,
+            composer.parts.attachments().len(),
+        )?;
+        Some(QuestionText {
+            title: title.to_string(),
+            body,
+            accept_label: tr!("Send Anyway"),
         })
     }
 

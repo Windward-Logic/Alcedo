@@ -122,6 +122,11 @@ pub enum Intent {
     Discard {
         id: u32,
     },
+    /// Send the message: after the checks and any question, it leaves the
+    /// screen and goes once the send delay is over.
+    Send {
+        id: u32,
+    },
     SelectView {
         view: ViewKey,
     },
@@ -305,8 +310,14 @@ pub enum Intent {
         #[cfg_attr(feature = "ts", ts(type = "number | null"))]
         parent: Option<FolderId>,
     },
-    /// Take back the delete or move the toast offers to undo.
+    /// Take back the latest delete or move (the Undo command and its keys).
     Undo,
+    /// The Undo button of the toast `id`: it takes back what that toast is
+    /// about (a delete, a move, a message held before sending) and nothing
+    /// else. A toast that is gone does nothing.
+    UndoToast {
+        id: u32,
+    },
     /// The answer to the question `id`.
     AnswerConfirm {
         id: u32,

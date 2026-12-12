@@ -185,6 +185,10 @@ enum Request {
     ImapAutosaveDue {
         composer: u32,
     },
+    /// The delay before send `send` goes ended.
+    SendDelayDue {
+        send: u32,
+    },
     /// A picture from the clipboard, as raw bytes.
     PastedImage {
         composer: u32,
@@ -494,6 +498,11 @@ impl<H: Host> Bridge<H> {
                 let outcome = self.state.autosave_imap(composer);
                 self.carry_out(outcome);
             }
+            Request::SendDelayDue { send } => {
+                tracing::debug!(send, "send delay over");
+                let outcome = self.state.send_delay_elapsed(send);
+                self.carry_out(outcome);
+            }
             Request::PastedImage {
                 composer,
                 bytes,
@@ -632,6 +641,10 @@ impl<H: Host> Bridge<H> {
                 });
             }
             Effect::AutosaveSoon { composer } => self.restart_autosave(composer),
+            Effect::HoldSend { send, seconds } => {
+                tracing::info!(seconds, "holding a message before it is sent");
+                self.hold_send(send, seconds);
+            }
             Effect::SaveLocalDraft { composer, local } => {
                 self.host.save_local_draft(composer, *local);
             }
@@ -671,6 +684,18 @@ impl<H: Host> Bridge<H> {
                 composer,
             })),
         ]);
+    }
+
+    /// The send delay. Not cancelled on Undo: the state knows the send is
+    /// gone and ignores its end, and a later send has its own number.
+    fn hold_send(&self, send: u32, seconds: u32) {
+        let replies = self.replies.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_secs(u64::from(seconds))).await;
+            if let Some(replies) = replies.upgrade() {
+                let _ = replies.send(Request::SendDelayDue { send });
+            }
+        });
     }
 
     fn emit(&mut self, kind: PatchKind) {

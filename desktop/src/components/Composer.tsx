@@ -143,6 +143,11 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
     flush();
     send({ type: 'Discard', id });
   };
+  // The body as typed goes first, so Rust checks and sends what is on screen.
+  const sendMessage = () => {
+    flush();
+    send({ type: 'Send', id });
+  };
 
   // Compose and Forward put the keyboard in To, each time it is asked for; a
   // reply puts it in the body, which the body area takes care of.
@@ -156,10 +161,16 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
     if (!isShown) flush();
   }, [isShown, flush]);
 
-  // Escape discards while the keyboard is in the composer; the From list and
-  // a dialog keep their own.
+  // Escape discards while the keyboard is in the composer, and Ctrl+Enter
+  // sends (GNOME's keys); the From list and a dialog keep their own.
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.nativeEvent.defaultPrevented) return;
+    if (event.nativeEvent.defaultPrevented) return;
+    if (event.key === 'Enter' && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+      event.preventDefault();
+      sendMessage();
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     discard();
   };
@@ -201,7 +212,7 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
         <button type="button" className="composer-button" disabled title={t('Coming soon')} aria-label={t('Open in New Window')}>
           <Icon name="newWindow" />
         </button>
-        <button type="button" className="composer-send" disabled title={t('Coming soon')}>
+        <button type="button" className="composer-send" title={t('Send (Ctrl+Enter)')} onClick={sendMessage}>
           <Icon name="send" />
           {t('Send')}
         </button>
@@ -236,7 +247,7 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
         composer={composer}
         fontPx={fontPx}
         spellCheck={spellCheck}
-        channel={{ body, type, flush, takeBody, send, onEscape: discard }}
+        channel={{ body, type, flush, takeBody, send, onEscape: discard, onSend: sendMessage }}
       />
     </section>
   );

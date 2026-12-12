@@ -27,6 +27,7 @@ mod moves;
 mod reply;
 mod search;
 mod selection;
+mod send;
 mod session;
 
 /// A plain click on a row.

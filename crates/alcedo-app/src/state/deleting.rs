@@ -161,7 +161,8 @@ pub(super) fn restore_rows<Tz: TimeZone>(
 }
 
 pub(super) fn dismiss_toast(state: &mut AppState, id: u32, out: &mut Outcome) {
-    if state.removals.dismiss(id) || state.notices.dismiss(id) {
+    if state.removals.dismiss(id) || super::sending::dismiss(state, id) || state.notices.dismiss(id)
+    {
         out.patch(toasts_patch(state));
     }
 }

@@ -106,7 +106,7 @@ impl EngineState {
     /// the real engine does; then the unread counts of every account; the
     /// sends queued before the last stop (when there are any); the address
     /// book; the snippets; and the people written to.
-    fn startup_events(&mut self) -> Vec<SyncEvent> {
+    pub(crate) fn startup_events(&mut self) -> Vec<SyncEvent> {
         let mut events: Vec<SyncEvent> = self
             .fixture
             .accounts

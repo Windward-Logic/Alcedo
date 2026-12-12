@@ -5,7 +5,8 @@ import { t } from '../i18n/t';
 
 interface Props {
   toasts: ToastDto[];
-  onUndo(): void;
+  /** The Undo button of toast `id`: Rust takes back what that toast is about. */
+  onUndo(id: number): void;
   /** Must keep its identity, or every redraw restarts the toast's time. */
   onDismiss(id: number): void;
 }
@@ -33,7 +34,7 @@ function Toast({ toast, onUndo, onDismiss }: { toast: ToastDto } & Omit<Props, '
     <div className="toast">
       <span className="toast-text">{toast.text}</span>
       {toast.undo && (
-        <button type="button" className="toast-button" onClick={onUndo}>
+        <button type="button" className="toast-button" onClick={() => onUndo(id)}>
           {toast.undo_label}
         </button>
       )}

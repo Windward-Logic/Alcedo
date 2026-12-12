@@ -86,7 +86,7 @@ describe('App', () => {
     emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 }] });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(ipc.intent.mock.calls).toEqual([[{ type: 'Undo' }], [{ type: 'DismissToast', id: 9 }]]);
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'UndoToast', id: 9 }], [{ type: 'DismissToast', id: 9 }]]);
   });
 
   it('asks with Cancel focused and lets no key delete meanwhile', async () => {

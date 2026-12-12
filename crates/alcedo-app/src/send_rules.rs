@@ -4,7 +4,7 @@
 //! Pure: no I/O, no clock.
 
 use alcedo_core::compose_checks::pre_send_warnings;
-use alcedo_core::{AccountId, ComposeDraft};
+use alcedo_core::{AccountId, ComposeDraft, QueuedSendId};
 use alcedo_i18n::{tr, trf};
 
 /// Whether the message has at least one recipient in To, Cc or Bcc.
@@ -37,6 +37,12 @@ pub fn pre_send_question(
         .collect::<Vec<_>>()
         .join("\n\n");
     Some((first.heading(), text))
+}
+
+/// A new name for a message in the engine's send queue. Random, as it must
+/// not clash with one an earlier run left there.
+pub fn new_queued_send_id() -> QueuedSendId {
+    QueuedSendId(uuid::Uuid::new_v4())
 }
 
 /// The toast once the server has the message.

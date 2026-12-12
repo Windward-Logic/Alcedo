@@ -23,6 +23,8 @@ const MAX_FOLDER_PANE_WIDTH: u32 = 600;
 /// GNOME's `editor-font-size` range.
 const MIN_EDITOR_FONT_PX: i32 = 10;
 const MAX_EDITOR_FONT_PX: i32 = 24;
+/// GNOME's `send-delay-seconds` range is 0 to 60.
+const MAX_SEND_DELAY_SECONDS: u32 = 60;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -89,6 +91,9 @@ pub struct SettingsDto {
     /// GNOME's `typical-inline-image-extensions`: the picture types most mail
     /// programs show inline. Others can still be inserted, with a warning.
     pub typical_inline_image_extensions: Vec<String>,
+    /// GNOME's `send-delay-seconds`: how long a sent message is held, with
+    /// Undo, before it goes (0 to 60; 0 sends at once).
+    pub send_delay_seconds: u32,
 }
 
 impl Default for SettingsDto {
@@ -125,6 +130,7 @@ impl Default for SettingsDto {
             risky_attachment_extensions: owned(DEFAULT_RISKY_ATTACHMENT_EXTENSIONS),
             risky_attachment_mime_types: owned(DEFAULT_RISKY_ATTACHMENT_MIME_TYPES),
             typical_inline_image_extensions: owned(DEFAULT_TYPICAL_INLINE_IMAGE_EXTENSIONS),
+            send_delay_seconds: 0,
         }
     }
 }
@@ -170,6 +176,7 @@ impl SettingsDto {
         self.risky_attachment_mime_types = tokens_from_strv(&self.risky_attachment_mime_types);
         self.typical_inline_image_extensions =
             tokens_from_strv(&self.typical_inline_image_extensions);
+        self.send_delay_seconds = self.send_delay_seconds.min(MAX_SEND_DELAY_SECONDS);
         self
     }
 }
@@ -310,6 +317,7 @@ mod tests {
             window_height: 1_000_000,
             folder_pane_width: 5_000,
             editor_font_size: 90,
+            send_delay_seconds: 3_600,
             ..SettingsDto::default()
         }
         .clamped();
@@ -317,5 +325,6 @@ mod tests {
         assert_eq!(settings.window_height, MAX_WINDOW_SIDE);
         assert_eq!(settings.folder_pane_width, MAX_FOLDER_PANE_WIDTH);
         assert_eq!(settings.editor_font_size, MAX_EDITOR_FONT_PX);
+        assert_eq!(settings.send_delay_seconds, MAX_SEND_DELAY_SECONDS);
     }
 }

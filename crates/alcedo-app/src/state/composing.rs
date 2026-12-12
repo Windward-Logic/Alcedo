@@ -305,6 +305,28 @@ fn blank(state: &mut AppState, account: AccountId) -> Composer {
     }
 }
 
+/// `composer`, which left the screen to be sent, is the message being written
+/// again, on screen, as it was. The place must be free. Its pictures are given
+/// to the page again, in case they were dropped since.
+pub(super) fn reopen(state: &mut AppState, mut composer: Composer, out: &mut Outcome) {
+    composer.show_again();
+    let pictures: Vec<CidInline> = composer
+        .parts
+        .live_inlines()
+        .into_iter()
+        .map(cid_inline)
+        .collect();
+    if !pictures.is_empty() {
+        out.effects
+            .push(Effect::StoreInlineImages { images: pictures });
+    }
+    let id = composer.id;
+    state.composing.composer = Some(composer);
+    patch(state, out);
+    // The file on this computer was removed when it was queued.
+    changed(state, id, out);
+}
+
 /// Start a new message, in place of one that holds nothing. A copy of the old
 /// one in the Drafts folder, left from when it held something, goes with it.
 fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) {
@@ -411,6 +433,16 @@ fn cid_inline(picture: &ComposeInline) -> CidInline {
 /// leaves the bytes of files and pictures out: the local file keeps them apart.
 pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<ComposeDraft> {
     let composer = state.composing.composer.as_ref().filter(|c| c.id == id)?;
+    draft_from(state, composer, with_bytes)
+}
+
+/// [`draft_of`] for a message that is not the one on screen (one held before
+/// sending). `None` when its account is no longer known.
+pub(super) fn draft_from(
+    state: &AppState,
+    composer: &Composer,
+    with_bytes: bool,
+) -> Option<ComposeDraft> {
     let account = state
         .accounts
         .iter()
@@ -491,6 +523,49 @@ pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<Co
 }
 
 impl Composer {
+    /// What is typed after the chips of To, Cc and Bcc becomes chips, as
+    /// before a send. Returns whether anything was typed.
+    pub(super) fn commit_typed_recipients(&mut self) -> bool {
+        let mut typed = false;
+        for field in [&mut self.to, &mut self.cc, &mut self.bcc] {
+            if !field.pending.trim().is_empty() {
+                typed = true;
+            }
+            field.commit();
+        }
+        if typed {
+            self.pending_revision += 1;
+        }
+        typed
+    }
+
+    pub(super) fn has_recipients(&self) -> bool {
+        [&self.to, &self.cc, &self.bcc]
+            .iter()
+            .any(|field| !field.chips.is_empty())
+    }
+
+    /// The first chip that is not an email address, as it was typed.
+    pub(super) fn first_invalid_recipient(&self) -> Option<&str> {
+        [&self.to, &self.cc, &self.bcc]
+            .into_iter()
+            .flat_map(|field| &field.chips)
+            .find(|chip| !chip.is_valid())
+            .map(|chip| chip.text.as_str())
+    }
+
+    pub(super) fn subject(&self) -> &str {
+        &self.subject
+    }
+
+    /// Back on screen after a send was taken back or refused: shown, with
+    /// the keyboard in the body.
+    pub(super) fn show_again(&mut self) {
+        self.shown = true;
+        self.focus = ComposerFocus::Body;
+        self.focus_request += 1;
+    }
+
     /// What the From field holds, as the engine names it: one of the account's
     /// identities, or an address typed in.
     fn identity_for_from(
@@ -1003,7 +1078,8 @@ fn compose_account(state: &AppState) -> Option<AccountId> {
         .or_else(|| state.ordered_accounts().first().map(|account| account.id))
 }
 
-fn account_of(state: &AppState, view: ViewKey) -> Option<AccountId> {
+/// The account of the folder `view` shows; `None` for Everything and search.
+pub(super) fn account_of(state: &AppState, view: ViewKey) -> Option<AccountId> {
     match view {
         ViewKey::Folder { id } => state.folder(id).map(|folder| folder.account_id),
         ViewKey::Everything | ViewKey::Search => None,

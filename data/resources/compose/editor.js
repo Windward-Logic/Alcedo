@@ -1034,9 +1034,9 @@ function runHostCall(data) {
 }
 
 // Keys the desktop page acts on while the keyboard is in this frame, where
-// the page's own key handlers never see them: Escape (discard), Ctrl+K (the
-// link dialog) and Ctrl+Shift+H (the HTML source). Only these names are ever
-// sent. The GNOME app catches the same keys in GTK, so this is the desktop's
+// the page's own key handlers never see them: Escape (discard), Ctrl+Enter
+// (send), Ctrl+K (the link dialog) and Ctrl+Shift+H (the HTML source). Only
+// these names are ever sent. The GNOME app catches the same keys in GTK, so this is the desktop's
 // alone.
 function hostKeyFor(event) {
   if (event.isComposing || event.altKey || event.metaKey) {
@@ -1047,6 +1047,9 @@ function hostKeyFor(event) {
   }
   if (!event.ctrlKey) {
     return null;
+  }
+  if (event.key === "Enter") {
+    return event.shiftKey ? null : "send";
   }
   var key = historyLetter(event);
   if (key === "k" && !event.shiftKey) {

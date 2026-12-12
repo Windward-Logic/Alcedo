@@ -19,6 +19,15 @@ describe('Toasts', () => {
     expect(onUndo).toHaveBeenCalledOnce();
   });
 
+  it('names the toast whose Undo was clicked', () => {
+    const onUndo = vi.fn();
+    const held: ToastDto = { id: 7, text: 'Sending in 5 seconds', undo: true, undo_label: 'Undo', timeout_ms: null };
+    render(<Toasts toasts={[moved, held]} onUndo={onUndo} onDismiss={vi.fn()} />);
+    const [, second] = screen.getAllByRole('button', { name: 'Undo' });
+    fireEvent.click(second!);
+    expect(onUndo).toHaveBeenCalledWith(7);
+  });
+
   it('dismisses a timed toast after its time, even when redrawn meanwhile', () => {
     const onDismiss = vi.fn();
     const props = { onUndo: vi.fn(), onDismiss };

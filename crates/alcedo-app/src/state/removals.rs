@@ -85,6 +85,13 @@ impl Removals {
         self.toast.as_ref().is_some_and(|toast| toast.undo)
     }
 
+    /// Whether toast `id` is the one with Undo for the latest delete or move.
+    pub fn offers_undo(&self, id: u32) -> bool {
+        self.toast
+            .as_ref()
+            .is_some_and(|toast| toast.id == id && toast.undo)
+    }
+
     /// What finished since the last call, for the activity log.
     pub fn take_journal(&mut self) -> Vec<String> {
         std::mem::take(&mut self.journal)

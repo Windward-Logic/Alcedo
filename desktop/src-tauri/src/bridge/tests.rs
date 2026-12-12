@@ -1169,3 +1169,59 @@ async fn drafts_left_by_a_crash_are_asked_about_and_discarding_removes_them() {
 
     assert_eq!(app.recorded.lock().unwrap().forgotten, 1);
 }
+
+// --- sending ---
+
+impl Running {
+    /// The toasts of every patch sent so far that was not read yet.
+    fn toast_texts_now(&mut self) -> Vec<String> {
+        let mut texts = Vec::new();
+        while let Ok(patch) = self.patches.try_recv() {
+            if let PatchKind::Toasts { toasts } = patch.kind {
+                texts = toasts.into_iter().map(|toast| toast.text).collect();
+            }
+        }
+        texts
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sent_message_is_held_for_the_delay_then_goes() {
+    let settings = SettingsDto {
+        send_delay_seconds: 5,
+        ..SettingsDto::default()
+    };
+    let mut app = start_with(MockFixture::standard(base()), settings);
+    let id = app.compose().await;
+    app.bridge
+        .intent(Intent::RecipientAdd {
+            id,
+            field: alcedo_app::contract::RecipientField::To,
+            text: "pat@example.com".into(),
+        })
+        .await
+        .unwrap();
+    app.subject(id, "Lunch").await;
+    settle().await;
+    app.toast_texts_now();
+
+    app.bridge.intent(Intent::Send { id }).await.unwrap();
+    settle().await;
+    assert_eq!(app.toast_texts_now(), ["Sending in 5 seconds"]);
+
+    tokio::time::sleep(Duration::from_millis(4_900)).await;
+    settle().await;
+    assert!(
+        app.toast_texts_now().is_empty(),
+        "nothing changes before the delay ends"
+    );
+
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    settle().await;
+    let email = app.fixture.accounts[0].email.clone();
+    assert!(
+        app.toast_texts_now()
+            .contains(&format!("Message sent from {email}")),
+        "sent once the delay is over"
+    );
+}

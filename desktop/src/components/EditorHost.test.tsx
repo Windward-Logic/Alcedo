@@ -93,10 +93,11 @@ describe('EditorHost', () => {
     const frame = frameWindowOf(container);
     post({ type: 'ready' }, frame);
     post({ type: 'key', key: 'link' }, frame);
+    post({ type: 'key', key: 'send' }, frame);
     post({ type: 'key', key: 'escape' }, window);
     post({ type: 'key', key: 'quit' }, frame);
     post({ type: 'key', key: { toString: () => 'link' } }, frame);
-    expect(onKey.mock.calls).toEqual([['link']]);
+    expect(onKey.mock.calls).toEqual([['link'], ['send']]);
   });
 
   it('stops listening when it goes away', () => {

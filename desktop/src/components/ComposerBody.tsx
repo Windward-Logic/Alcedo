@@ -31,6 +31,8 @@ export interface BodyChannel {
   send(intent: Intent): void;
   /** Escape pressed in the editor frame. */
   onEscape(): void;
+  /** Ctrl+Enter pressed in the editor frame. */
+  onSend(): void;
 }
 
 interface Props {
@@ -234,6 +236,7 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
 
   const onEditorKey = (key: EditorKey) => {
     if (key === 'escape') channel.onEscape();
+    else if (key === 'send') channel.onSend();
     else if (key === 'link') act({ kind: 'link' });
     else showSource(true);
   };

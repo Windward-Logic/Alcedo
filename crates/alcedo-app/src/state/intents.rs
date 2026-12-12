@@ -12,7 +12,7 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     activity, asking, attaching, columns, composing, conversations, deleting, folder_editing,
-    folder_menus, folding, moving, overlays, palette, replying, search,
+    folder_menus, folding, moving, overlays, palette, replying, search, sending,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -78,6 +78,7 @@ pub(super) fn apply<Tz: TimeZone>(
             composing::edit_recipient(state, id, field, &text, &mut out)?;
         }
         Intent::Discard { id } => composing::discard(state, id, &mut out)?,
+        Intent::Send { id } => sending::send(state, id, &mut out)?,
         Intent::SelectView { view } => {
             known_view(state, view)?;
             let left = state.view;
@@ -125,6 +126,7 @@ pub(super) fn apply<Tz: TimeZone>(
         },
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
+        Intent::UndoToast { id } => sending::undo_toast(state, id, now, &mut out),
         Intent::AnswerConfirm {
             id,
             accept,

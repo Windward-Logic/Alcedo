@@ -191,6 +191,15 @@ impl AppState {
             .map(|c| c.id);
         if let Some(id) = target {
             self.stamp_saved_copy(id, account, saved, out);
+        } else if let Some(held) = self
+            .sending
+            .held_composer_mut()
+            .filter(|held| copy_is(&held.copy, saved) && held.account == account)
+        {
+            // Saved while it waits to be sent: the send, or the message Undo
+            // brings back, names this copy, so the engine removes it.
+            held.copy.imap = Some(saved.clone());
+            held.copy.saved_to = Some(account);
         } else if let Some(at) = self
             .composing
             .drafting
@@ -312,7 +321,9 @@ fn set_status(state: &mut AppState, id: u32, status: DraftStatus, out: &mut Outc
     }
 }
 
-fn clear_local(composer: &mut Composer, out: &mut Outcome) {
+/// Remove the message's file on this computer; the next save writes every
+/// file of it again.
+pub(super) fn clear_local(composer: &mut Composer, out: &mut Outcome) {
     composer.copy.stored.clear();
     out.effects.push(Effect::ClearLocalDraft {
         composer: composer.id,
@@ -529,16 +540,7 @@ pub(super) fn draft_ready(
         composing::patch(state, out);
         return;
     }
-    if state
-        .composing
-        .composer
-        .as_ref()
-        .is_some_and(Composer::has_something_to_lose)
-    {
-        retire(state, out);
-    } else if let Some(old) = state.composing.composer.take() {
-        drafting_forget_empty(&old, out);
-    }
+    make_room(state, out);
     if composing::open_from_draft(state, draft, out) {
         if let Some(opened) = state.composing.composer.as_mut() {
             opened.copy.status = DraftStatus::SavedToServer;
@@ -550,9 +552,23 @@ pub(super) fn draft_ready(
     });
 }
 
-/// An empty message that is replaced has nothing to save; its copies go.
-fn drafting_forget_empty(old: &Composer, out: &mut Outcome) {
-    delete_copies(old, out);
+/// Another message is about to be the one being written: the one there now
+/// goes to the Drafts folder if it holds something (see [`retire`]), else its
+/// copies go. Returns whether it held something.
+pub(super) fn make_room(state: &mut AppState, out: &mut Outcome) -> bool {
+    if state
+        .composing
+        .composer
+        .as_ref()
+        .is_some_and(Composer::has_something_to_lose)
+    {
+        retire(state, out);
+        return true;
+    }
+    if let Some(old) = state.composing.composer.take() {
+        delete_copies(&old, out);
+    }
+    false
 }
 
 // --- the drafts of the last session ---

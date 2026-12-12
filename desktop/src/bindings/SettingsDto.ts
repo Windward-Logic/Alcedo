@@ -95,4 +95,9 @@ risky_attachment_mime_types: Array<string>,
  * GNOME's `typical-inline-image-extensions`: the picture types most mail
  * programs show inline. Others can still be inserted, with a warning.
  */
-typical_inline_image_extensions: Array<string>, };
+typical_inline_image_extensions: Array<string>, 
+/**
+ * GNOME's `send-delay-seconds`: how long a sent message is held, with
+ * Undo, before it goes (0 to 60; 0 sends at once).
+ */
+send_delay_seconds: number, };

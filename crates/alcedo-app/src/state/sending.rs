@@ -1,0 +1,485 @@
+//! Sending the message being written, as GNOME does (`mail/send.rs`,
+//! `mail/send_guard.rs`, `mail/sync_events/send.rs`): the checks before it
+//! goes, the delay with its Undo, the engine's answer, and the sends a crash
+//! left behind.
+//!
+//! **One send at a time.** The engine's `SendProgress` names no message (its
+//! id is always the placeholder `0`), so, as in GNOME, a second Send while one
+//! is held or with the engine is refused and its message stays open. Progress
+//! is applied only while a send has been handed to the engine; at any other
+//! time it is about nothing of ours.
+//!
+//! **The message leaves the screen** as soon as it is queued, as in GNOME, and
+//! is kept here, whole, until the engine answers. Undo within the delay, or a
+//! send the server refuses, puts that same message back.
+//!
+//! **A crash** during the delay or before the answer: the queued copy
+//! (`PersistQueuedSend`) is what the next start offers ("Finish sending this
+//! message?"). The file on this computer is removed when the message is
+//! queued, as GNOME does, so one message is not offered twice.
+//!
+//! The delay itself is the owner's: [`Effect::HoldSend`] asks for it and
+//! [`AppState::send_delay_elapsed`] ends it. Each send is numbered, so a delay
+//! that ends after its send was taken back does nothing.
+
+use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
+use alcedo_core::{QueuedSend, QueuedSendId, SendState, UiCommand, resolve_compose_from_text};
+use alcedo_i18n::{ntr, tr, trf, trs};
+use chrono::{DateTime, TimeZone};
+
+use super::asking::{self, Ask};
+use super::composing::{self, Composer};
+use super::deleting::{self, toasts_patch};
+use super::drafting;
+use super::{AppState, Effect, IntentError, Outcome, notices};
+use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
+use crate::contract::ToastDto;
+use crate::send_rules::{
+    new_queued_send_id, pre_send_question, send_from_mismatches_selected_account, sent_toast_title,
+};
+
+#[derive(Debug, Default)]
+pub(super) struct Sending {
+    /// The one send under way: held for the delay, or with the engine.
+    current: Option<Outgoing>,
+    /// The toast about it: the countdown with Undo, then "Sending…".
+    toast: Option<ToastDto>,
+    /// Numbers each send.
+    last_token: u32,
+    /// Sends a crash left, until the person answers.
+    recovered: Vec<QueuedSend>,
+    is_asked: bool,
+}
+
+#[derive(Debug)]
+struct Outgoing {
+    token: u32,
+    /// The message as it was on screen; Undo or a refusal puts it back.
+    composer: Composer,
+    /// Its copy in the engine's queue, which a crash brings back.
+    queued: QueuedSendId,
+    /// Handed to the engine: the delay is over and Undo is not offered.
+    is_released: bool,
+}
+
+/// The questions before a send that were answered "send" already.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Confirmed {
+    Nothing,
+    OtherAccount,
+    Unfinished,
+}
+
+impl Sending {
+    /// The toast about the send under way, if it shows.
+    pub(super) fn toast(&self) -> Option<&ToastDto> {
+        self.toast.as_ref()
+    }
+
+    /// The message held for the delay or with the engine. A save to Drafts
+    /// that was on its way when Send was pressed is answered for it.
+    pub(super) fn held_composer_mut(&mut self) -> Option<&mut Composer> {
+        self.current.as_mut().map(|outgoing| &mut outgoing.composer)
+    }
+}
+
+/// Send was pressed. What is typed in a recipient field becomes chips first,
+/// so it is checked and sent with the rest.
+pub(super) fn send(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(), IntentError> {
+    if composing::known(state, id)?.commit_typed_recipients() {
+        composing::patch(state, out);
+    }
+    go_on(state, id, Confirmed::Nothing, out);
+    Ok(())
+}
+
+/// The checks not yet passed, then the send. A message closed while a
+/// question was open is not sent.
+pub(super) fn go_on(state: &mut AppState, id: u32, confirmed: Confirmed, out: &mut Outcome) {
+    let Some(composer) = state.composing.composer.as_ref().filter(|c| c.id == id) else {
+        return;
+    };
+    if let Some(reason) = refusal(state, composer) {
+        notices::say(state, reason, out);
+        return;
+    }
+    let other_account = send_from_mismatches_selected_account(
+        composer.account,
+        composing::account_of(state, state.view),
+    );
+    let unfinished = pre_send_question(
+        composer.subject(),
+        &composer.body,
+        composer.parts.attachments().len(),
+    )
+    .is_some();
+    if confirmed < Confirmed::OtherAccount && other_account {
+        asking::ask(state, Ask::SendFromOtherAccount(id), out);
+    } else if confirmed < Confirmed::Unfinished && unfinished {
+        asking::ask(state, Ask::SendUnfinished(id), out);
+    } else {
+        queue(state, id, out);
+    }
+}
+
+/// Why the message cannot go now, in the toast's words; GNOME's checks, plus
+/// addresses that are not addresses (which Gmail, Thunderbird and Apple Mail
+/// refuse before sending; GNOME leaves them to the server).
+fn refusal(state: &AppState, composer: &Composer) -> Option<String> {
+    if composer.reads_pending > 0 {
+        return Some(tr!("Still attaching files. Try again in a moment."));
+    }
+    let account_email = state
+        .accounts
+        .iter()
+        .find(|account| account.id == composer.account)
+        .map(|account| account.email.as_str())?;
+    let (identities, _) = composing::own_addresses(state, composer.account);
+    if resolve_compose_from_text(&composer.from, account_email, identities).is_err() {
+        return Some(tr!("Email is invalid"));
+    }
+    if !composer.has_recipients() {
+        return Some(tr!("Add at least one recipient"));
+    }
+    if let Some(address) = composer.first_invalid_recipient() {
+        return Some(trf!(
+            // TRANSLATORS: {address} is what was typed in To, Cc or Bcc.
+            "Not an email address: {address}",
+            address = address
+        ));
+    }
+    if state.sending.current.is_some() {
+        return Some(tr!("A message is already sending"));
+    }
+    None
+}
+
+/// The message leaves the screen and goes to the engine's queue; it is sent
+/// when the delay is over, or now when there is none.
+fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
+    let Some(draft) = composing::draft_of(state, id, true) else {
+        return;
+    };
+    let Some(mut composer) = state.composing.composer.take() else {
+        return;
+    };
+    let queued = new_queued_send_id();
+    out.commands
+        .push(UiCommand::PersistQueuedSend { id: queued, draft });
+    // The queued copy is what a crash brings back now.
+    drafting::clear_local(&mut composer, out);
+    composer.shown = false;
+    composing::patch(state, out);
+    state.sending.last_token = state.sending.last_token.wrapping_add(1);
+    let token = state.sending.last_token;
+    state.sending.current = Some(Outgoing {
+        token,
+        composer,
+        queued,
+        is_released: false,
+    });
+    let seconds = state.settings.send_delay_seconds;
+    if seconds == 0 {
+        release(state, out);
+        return;
+    }
+    show_toast(state, delayed_send_toast_title(seconds), true, out);
+    out.effects.push(Effect::HoldSend {
+        send: token,
+        seconds,
+    });
+}
+
+impl AppState {
+    /// The delay of send `send` is over: it goes to the engine. A send that
+    /// was taken back, or a later one, is not this one, and nothing happens.
+    pub fn send_delay_elapsed(&mut self, send: u32) -> Outcome {
+        let mut out = Outcome::default();
+        if self
+            .sending
+            .current
+            .as_ref()
+            .is_some_and(|outgoing| outgoing.token == send && !outgoing.is_released)
+        {
+            release(self, &mut out);
+        }
+        out
+    }
+}
+
+/// Hand the held message to the engine.
+fn release(state: &mut AppState, out: &mut Outcome) {
+    let draft = state
+        .sending
+        .current
+        .as_ref()
+        .and_then(|outgoing| composing::draft_from(state, &outgoing.composer, true));
+    let Some(draft) = draft else {
+        // Its account went away during the delay.
+        return failed(state, &tr!("Could not queue message for sending"), out);
+    };
+    if let Some(outgoing) = state.sending.current.as_mut() {
+        outgoing.is_released = true;
+    }
+    out.commands.push(UiCommand::Send(draft));
+    show_toast(state, tr!("Sending…"), false, out);
+}
+
+fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome) {
+    // Stays until the send moves on: the countdown must not go before Undo
+    // stops being possible.
+    state.sending.toast = Some(ToastDto {
+        id: state.removals.next_id(),
+        text,
+        undo,
+        undo_label: if undo { tr!("Undo") } else { String::new() },
+        timeout_ms: None,
+    });
+    out.patch(toasts_patch(state));
+}
+
+/// The Undo button of toast `id`: each toast takes back only what it is
+/// about. A toast that is gone, or whose moment has passed, does nothing.
+pub(super) fn undo_toast<Tz: TimeZone>(
+    state: &mut AppState,
+    id: u32,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    if state
+        .sending
+        .toast
+        .as_ref()
+        .is_some_and(|toast| toast.id == id && toast.undo)
+    {
+        return take_back(state, out);
+    }
+    if state.removals.offers_undo(id) {
+        deleting::undo(state, now, out);
+    }
+}
+
+/// Undo within the delay: the message comes back as it was, and is not sent.
+fn take_back(state: &mut AppState, out: &mut Outcome) {
+    let Some(outgoing) = state
+        .sending
+        .current
+        .take_if(|outgoing| !outgoing.is_released)
+    else {
+        return;
+    };
+    out.commands.push(UiCommand::ForgetQueuedSend {
+        id: outgoing.queued,
+    });
+    state.sending.toast = None;
+    out.patch(toasts_patch(state));
+    notices::say(state, undo_delayed_send_toast().to_string(), out);
+    put_back(state, outgoing.composer, out);
+}
+
+/// A toast was closed or timed out. The send toast only hides: the send goes
+/// on, as in GNOME.
+pub(super) fn dismiss(state: &mut AppState, id: u32) -> bool {
+    state
+        .sending
+        .toast
+        .take_if(|toast| toast.id == id)
+        .is_some()
+}
+
+/// The message comes back on screen. One being written meanwhile goes to the
+/// Drafts folder first (there is one composer until 3.10's windows).
+fn put_back(state: &mut AppState, composer: Composer, out: &mut Outcome) {
+    let saved_other = drafting::make_room(state, out);
+    composing::reopen(state, composer, out);
+    if saved_other {
+        notices::say(
+            state,
+            tr!("The message you were writing was saved to Drafts"),
+            out,
+        );
+    }
+}
+
+/// What the engine says about the send it was given.
+pub(super) fn progress(state: &mut AppState, progress: SendState, out: &mut Outcome) {
+    let with_engine = state
+        .sending
+        .current
+        .as_ref()
+        .is_some_and(|outgoing| outgoing.is_released);
+    if !with_engine {
+        return;
+    }
+    match progress {
+        SendState::Queued | SendState::Sending => {}
+        SendState::Sent { .. } => sent(state, out),
+        SendState::Failed(reason) => failed(state, &reason, out),
+    }
+}
+
+fn sent(state: &mut AppState, out: &mut Outcome) {
+    let Some(outgoing) = state.sending.current.take() else {
+        return;
+    };
+    out.commands.push(UiCommand::ForgetQueuedSend {
+        id: outgoing.queued,
+    });
+    state.sending.toast = None;
+    let email = account_email(state, &outgoing.composer);
+    let detail = send_detail(state, &outgoing.composer, None);
+    state.record_activity_detail(
+        KIND_MAIL,
+        ActivityOutcome::Success,
+        trs!("Message sent"),
+        detail,
+        &email,
+        String::new(),
+    );
+    out.patch(toasts_patch(state));
+    notices::say(state, sent_toast_title(Some(&email)), out);
+}
+
+/// The engine could not send it: say why, and put the message back so
+/// nothing is lost.
+fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
+    let Some(outgoing) = state.sending.current.take() else {
+        return;
+    };
+    out.commands.push(UiCommand::ForgetQueuedSend {
+        id: outgoing.queued,
+    });
+    state.sending.toast = None;
+    let email = account_email(state, &outgoing.composer);
+    let detail = send_detail(state, &outgoing.composer, Some(reason));
+    let debug = state
+        .accounts
+        .iter()
+        .find(|account| account.id == outgoing.composer.account)
+        .map(|account| account_debug(account, reason))
+        .unwrap_or_else(|| format!("status: {reason}"));
+    state.record_activity_detail(
+        KIND_MAIL,
+        ActivityOutcome::Failure,
+        trs!("Send failed"),
+        detail,
+        &email,
+        debug,
+    );
+    out.patch(toasts_patch(state));
+    notices::say(state, trf!("Send failed: {reason}", reason = reason), out);
+    put_back(state, outgoing.composer, out);
+    // Its account may be gone: it moves to another, as a message does.
+    composing::accounts_changed(state, out);
+}
+
+fn account_email(state: &AppState, composer: &Composer) -> String {
+    state
+        .accounts
+        .iter()
+        .find(|account| account.id == composer.account)
+        .map(|account| account.email.clone())
+        .unwrap_or_default()
+}
+
+/// The activity log's line about a send, as GNOME writes it.
+fn send_detail(state: &AppState, composer: &Composer, error: Option<&str>) -> String {
+    let email = account_email(state, composer);
+    let Some(draft) = composing::draft_from(state, composer, false) else {
+        return format_send_detail(Some(&email), &[], &[], &[], composer.subject(), error);
+    };
+    format_send_detail(
+        Some(&email),
+        &draft.to,
+        &draft.cc,
+        &draft.bcc,
+        &draft.subject,
+        error,
+    )
+}
+
+// --- the sends a crash left ---
+
+/// The engine found sends that never finished. They are asked about once an
+/// account is known and no other question is open.
+pub(super) fn recovered(state: &mut AppState, sends: Vec<QueuedSend>, out: &mut Outcome) {
+    state.sending.recovered = sends;
+    ask_about_queued(state, out);
+}
+
+pub(super) fn ask_about_queued(state: &mut AppState, out: &mut Outcome) {
+    let sending = &state.sending;
+    if sending.is_asked
+        || sending.recovered.is_empty()
+        || state.accounts.is_empty()
+        || state.overlays.question.is_some()
+    {
+        return;
+    }
+    state.sending.is_asked = true;
+    asking::ask(state, Ask::FinishSending, out);
+}
+
+impl AppState {
+    pub(super) fn queued_recovered_count(&self) -> usize {
+        self.sending.recovered.len()
+    }
+}
+
+/// The answer about the sends a crash left. Restore opens the first, as a
+/// message to check and send again (it may have gone out already); Discard
+/// forgets them all; Escape keeps them for the next start. Those not opened
+/// stay in the queue and are offered at the next start.
+pub(super) fn answer_queued(state: &mut AppState, accept: bool, other: bool, out: &mut Outcome) {
+    let recovered = std::mem::take(&mut state.sending.recovered);
+    if other {
+        out.commands.extend(
+            recovered
+                .iter()
+                .map(|send| UiCommand::ForgetQueuedSend { id: send.id }),
+        );
+        return;
+    }
+    if !accept {
+        state.sending.recovered = recovered;
+        return;
+    }
+    let mut kept = recovered;
+    let first = kept.iter().position(|send| {
+        state
+            .accounts
+            .iter()
+            .any(|account| account.id == send.draft.account_id)
+    });
+    if let Some(index) = first
+        && restore(state, &kept[index], out)
+    {
+        kept.remove(index);
+    }
+    if !kept.is_empty() {
+        let text = ntr!(
+            "{n} more saved draft is still on this computer; it comes back at the next start",
+            "{n} more saved drafts are still on this computer; they come back at the next start",
+            kept.len()
+        );
+        notices::say(state, text, out);
+    }
+    state.sending.recovered = kept;
+}
+
+/// Open `send` in the composer, to be checked and sent again; the queued
+/// copy goes once the composer holds it. False when it could not be opened,
+/// so it is kept for the next start.
+fn restore(state: &mut AppState, send: &QueuedSend, out: &mut Outcome) -> bool {
+    drafting::make_room(state, out);
+    if !composing::open_from_draft(state, send.draft.clone(), out) {
+        return false;
+    }
+    out.commands
+        .push(UiCommand::ForgetQueuedSend { id: send.id });
+    if let Some(id) = state.composing.composer.as_ref().map(|c| c.id) {
+        out.append(state.autosave_local(id));
+        out.effects.push(Effect::AutosaveSoon { composer: id });
+    }
+    true
+}

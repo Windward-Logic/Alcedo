@@ -25,7 +25,7 @@ export type EditorCall = (typeof EDITOR_CALLS)[number];
 type Argument = string | number | boolean | null;
 
 /** Keys pressed in the frame that the page acts on (`editor.js` sends only these). */
-export const EDITOR_KEYS = ['escape', 'link', 'source'] as const;
+export const EDITOR_KEYS = ['escape', 'link', 'source', 'send'] as const;
 
 export type EditorKey = (typeof EDITOR_KEYS)[number];
 

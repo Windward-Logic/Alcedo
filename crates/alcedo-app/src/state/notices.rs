@@ -60,9 +60,10 @@ pub(super) fn say(state: &mut AppState, text: String, out: &mut Outcome) {
 
 impl AppState {
     /// Every toast on screen: the delete or move result with its Undo first,
-    /// then the messages.
+    /// then the send under way, then the messages.
     pub(super) fn toasts(&self) -> Vec<ToastDto> {
         let mut toasts = self.removals.toasts();
+        toasts.extend(self.sending.toast().cloned());
         toasts.extend(self.notices.toasts().cloned());
         toasts
     }

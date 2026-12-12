@@ -21,6 +21,7 @@ msgid "Email must contain @"
 msgstr "L’adresse e-mail doit contenir @"
 
 #: crates/alcedo-app/src/account_validation.rs:15
+#: crates/alcedo-app/src/state/sending.rs:140
 #: crates/alcedo-ui/src/composer.rs:1212
 msgid "Email is invalid"
 msgstr "L’adresse e-mail n’est pas valide"
@@ -126,7 +127,7 @@ msgstr "Suivi mixte — cliquez pour tout suivre ou ne plus rien suivre"
 
 #: crates/alcedo-app/src/actions/mod.rs:165
 #: crates/alcedo-app/src/actions/table.rs:406
-#: crates/alcedo-app/src/state/activity.rs:180
+#: crates/alcedo-app/src/state/activity.rs:193
 #: crates/alcedo-ui/src/activity_log.rs:198
 #: crates/alcedo-ui/src/app.rs:216
 #: crates/alcedo-ui/src/app.rs:230
@@ -154,7 +155,7 @@ msgstr "Aller à"
 #: crates/alcedo-ui/src/mail/compose.rs:196
 #: crates/alcedo-ui/src/mail/drafts.rs:125
 #: crates/alcedo-ui/src/mail/drafts.rs:150
-#: crates/alcedo-ui/src/mail/send.rs:314
+#: crates/alcedo-ui/src/mail/send.rs:315
 #: crates/alcedo-ui/src/reader.rs:381
 msgid "Compose"
 msgstr "Rédiger"
@@ -183,7 +184,7 @@ msgstr "Tout sélectionner"
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:105
-#: crates/alcedo-ui/src/mail/send.rs:312
+#: crates/alcedo-ui/src/mail/send.rs:313
 #: crates/alcedo-ui/src/reader.rs:426
 #: crates/alcedo-ui/src/reader.rs:436
 #: crates/alcedo-ui/src/reader.rs:437
@@ -339,7 +340,7 @@ msgid "Unified Inbox"
 msgstr "Boîte de réception unifiée"
 
 #: crates/alcedo-app/src/actions/table.rs:412
-#: crates/alcedo-app/src/state/activity.rs:183
+#: crates/alcedo-app/src/state/activity.rs:196
 #: crates/alcedo-ui/src/activity_log.rs:201
 #: crates/alcedo-ui/src/app.rs:243
 #: crates/alcedo-ui/src/app.rs:257
@@ -527,10 +528,11 @@ msgid "Clear Selection"
 msgstr "Effacer la sélection"
 
 #: crates/alcedo-app/src/actions/table.rs:668
-#: crates/alcedo-app/src/state/removals.rs:395
+#: crates/alcedo-app/src/state/removals.rs:402
+#: crates/alcedo-app/src/state/sending.rs:236
 #: crates/alcedo-ui/src/mail/delete.rs:134
 #: crates/alcedo-ui/src/mail/delete.rs:163
-#: crates/alcedo-ui/src/mail/send_guard.rs:72
+#: crates/alcedo-ui/src/mail/send_guard.rs:68
 #: crates/alcedo-ui/src/mail/undo_move.rs:62
 msgid "Undo"
 msgstr "Annuler"
@@ -1035,8 +1037,8 @@ msgid "Folder"
 msgstr "Dossier"
 
 #: crates/alcedo-app/src/message_list/columns.rs:79
-#: crates/alcedo-app/src/state/activity.rs:81
-#: crates/alcedo-app/src/state/events.rs:357
+#: crates/alcedo-app/src/state/activity.rs:94
+#: crates/alcedo-app/src/state/events.rs:362
 #: crates/alcedo-ui/src/account_settings.rs:1577
 #: crates/alcedo-ui/src/composer.rs:900
 #: crates/alcedo-ui/src/composer.rs:903
@@ -1054,24 +1056,25 @@ msgstr "Compte"
 msgid "Account chip"
 msgstr "Pastille du compte"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:171
+#: crates/alcedo-app/src/mock_engine/compose.rs:174
 #: crates/alcedo-core/src/snippet.rs:59
 #: crates/alcedo-sync/src/worker/send.rs:18
 #: crates/alcedo-ui/src/compose_attachments.rs:573
 msgid "Too many inline images (max 10)"
 msgstr "Trop d’images intégrées (10 au maximum)"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:324
+#: crates/alcedo-app/src/mock_engine/compose.rs:327
+#: crates/alcedo-app/src/state/sending.rs:220
 #: crates/alcedo-sync/src/runtime.rs:343
 msgid "Could not queue message for sending"
 msgstr "Impossible de mettre le message en file d’envoi"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:360
+#: crates/alcedo-app/src/mock_engine/compose.rs:363
 #: crates/alcedo-sync/src/worker/sent_copy.rs:821
 msgid "Saving to Sent…"
 msgstr "Enregistrement dans Envoyés…"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:457
+#: crates/alcedo-app/src/mock_engine/compose.rs:460
 #: crates/alcedo-sync/src/worker/drafts.rs:678
 msgid "This account has no Drafts folder"
 msgstr "Ce compte n’a pas de dossier Brouillons"
@@ -1081,7 +1084,7 @@ msgid "Verification code\n{code}"
 msgstr "Code de vérification\n{code}"
 
 #: crates/alcedo-app/src/notifications.rs:110
-#: crates/alcedo-app/src/state/activity.rs:146
+#: crates/alcedo-app/src/state/activity.rs:159
 #: crates/alcedo-app/src/state/overlays.rs:256
 #: crates/alcedo-ui/src/activity_log.rs:166
 #: crates/alcedo-ui/src/folder_picker.rs:178
@@ -1189,6 +1192,16 @@ msgstr "Plus grand qu’une taille"
 msgid "Smaller than a size"
 msgstr "Plus petit qu’une taille"
 
+#: crates/alcedo-app/src/send_rules.rs:51
+msgid "Message sent from {email}"
+msgstr "Message envoyé depuis {email}"
+
+#: crates/alcedo-app/src/send_rules.rs:52
+#: crates/alcedo-app/src/state/sending.rs:335
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:38
+msgid "Message sent"
+msgstr "Message envoyé"
+
 #: crates/alcedo-app/src/shortcuts.rs:124
 msgctxt "keyboard key"
 msgid "Shift"
@@ -1226,33 +1239,33 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} octet"
 msgstr[1] "{n} octets"
 
-#: crates/alcedo-app/src/state/activity.rs:133
+#: crates/alcedo-app/src/state/activity.rs:146
 #: crates/alcedo-ui/src/activity_log.rs:227
 msgid "No activity yet"
 msgstr "Aucune activité pour l’instant"
 
-#: crates/alcedo-app/src/state/activity.rs:134
+#: crates/alcedo-app/src/state/activity.rs:147
 #: crates/alcedo-ui/src/activity_log.rs:228
 msgid "Actions you take in Alcedo show up here."
 msgstr "Les actions que vous effectuez dans Alcedo apparaissent ici."
 
-#: crates/alcedo-app/src/state/activity.rs:137
+#: crates/alcedo-app/src/state/activity.rs:150
 #: crates/alcedo-ui/src/activity_log.rs:231
 msgid "No matching activity"
 msgstr "Aucune activité correspondante"
 
-#: crates/alcedo-app/src/state/activity.rs:138
+#: crates/alcedo-app/src/state/activity.rs:151
 #: crates/alcedo-ui/src/activity_log.rs:232
 msgid "Turn on a filter to see those entries."
 msgstr "Activez un filtre pour voir ces entrées."
 
-#: crates/alcedo-app/src/state/activity.rs:142
+#: crates/alcedo-app/src/state/activity.rs:155
 #: crates/alcedo-ui/src/activity_log.rs:178
 #: crates/alcedo-ui/src/activity_log.rs:252
 msgid "Activity"
 msgstr "Activité"
 
-#: crates/alcedo-app/src/state/activity.rs:143
+#: crates/alcedo-app/src/state/activity.rs:156
 #: crates/alcedo-ui/src/activity_log.rs:158
 #: crates/alcedo-ui/src/pgp_banner.rs:183
 #: crates/alcedo-ui/src/rules.rs:60
@@ -1260,49 +1273,49 @@ msgstr "Activité"
 msgid "Close"
 msgstr "Fermer"
 
-#: crates/alcedo-app/src/state/activity.rs:144
-#: crates/alcedo-app/src/state/asking.rs:217
+#: crates/alcedo-app/src/state/activity.rs:157
+#: crates/alcedo-app/src/state/asking.rs:245
 #: crates/alcedo-ui/src/activity_log.rs:162
 #: crates/alcedo-ui/src/activity_log.rs:344
 msgid "Clear"
 msgstr "Effacer"
 
-#: crates/alcedo-app/src/state/activity.rs:145
+#: crates/alcedo-app/src/state/activity.rs:158
 #: crates/alcedo-ui/src/activity_log.rs:163
 msgid "Clear activity log"
 msgstr "Effacer le journal d’activité"
 
-#: crates/alcedo-app/src/state/activity.rs:147
+#: crates/alcedo-app/src/state/activity.rs:160
 #: crates/alcedo-ui/src/activity_log.rs:167
 msgid "Copy activity log"
 msgstr "Copier le journal d’activité"
 
-#: crates/alcedo-app/src/state/activity.rs:148
+#: crates/alcedo-app/src/state/activity.rs:161
 #: crates/alcedo-ui/src/activity_log.rs:170
 msgid "Save…"
 msgstr "Enregistrer…"
 
-#: crates/alcedo-app/src/state/activity.rs:149
+#: crates/alcedo-app/src/state/activity.rs:162
 #: crates/alcedo-ui/src/activity_log.rs:171
 msgid "Save activity log to a file"
 msgstr "Enregistrer le journal d’activité dans un fichier"
 
-#: crates/alcedo-app/src/state/activity.rs:150
+#: crates/alcedo-app/src/state/activity.rs:163
 #: crates/alcedo-ui/src/activity_log.rs:195
 msgid "Activity filters"
 msgstr "Filtres d’activité"
 
-#: crates/alcedo-app/src/state/activity.rs:151
+#: crates/alcedo-app/src/state/activity.rs:164
 #: crates/alcedo-ui/src/activity_log.rs:216
 msgid "Activity entries"
 msgstr "Entrées d’activité"
 
-#: crates/alcedo-app/src/state/activity.rs:181
+#: crates/alcedo-app/src/state/activity.rs:194
 #: crates/alcedo-ui/src/activity_log.rs:199
 msgid "Sync"
 msgstr "Synchronisation"
 
-#: crates/alcedo-app/src/state/activity.rs:182
+#: crates/alcedo-app/src/state/activity.rs:195
 #: crates/alcedo-ui/src/account_settings.rs:122
 #: crates/alcedo-ui/src/account_settings.rs:144
 #: crates/alcedo-ui/src/activity_log.rs:200
@@ -1310,108 +1323,109 @@ msgstr "Synchronisation"
 msgid "Accounts"
 msgstr "Comptes"
 
-#: crates/alcedo-app/src/state/activity.rs:184
+#: crates/alcedo-app/src/state/activity.rs:197
 #: crates/alcedo-ui/src/activity_log.rs:202
 msgid "Failures"
 msgstr "Échecs"
 
-#: crates/alcedo-app/src/state/activity.rs:291
+#: crates/alcedo-app/src/state/activity.rs:304
 #: crates/alcedo-ui/src/activity_log.rs:284
 msgid "Activity log copied"
 msgstr "Journal d’activité copié"
 
-#: crates/alcedo-app/src/state/activity.rs:318
+#: crates/alcedo-app/src/state/activity.rs:331
 #: crates/alcedo-ui/src/activity_log.rs:319
 msgid "Activity log saved"
 msgstr "Journal d’activité enregistré"
 
-#: crates/alcedo-app/src/state/activity.rs:319
+#: crates/alcedo-app/src/state/activity.rs:332
 #: crates/alcedo-ui/src/activity_log.rs:312
 #: crates/alcedo-ui/src/activity_log.rs:320
 #: crates/alcedo-ui/src/activity_log.rs:327
 msgid "Could not save activity log"
 msgstr "Impossible d’enregistrer le journal d’activité"
 
-#: crates/alcedo-app/src/state/asking.rs:149
+#: crates/alcedo-app/src/state/asking.rs:177
 msgid "Open This Link?"
 msgstr "Ouvrir ce lien ?"
 
 #. TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
-#: crates/alcedo-app/src/state/asking.rs:150
+#: crates/alcedo-app/src/state/asking.rs:178
 msgid "The link’s text says {named}, but it goes to {target}."
 msgstr "Le texte du lien indique {named}, mais il mène à {target}."
 
-#: crates/alcedo-app/src/state/asking.rs:156
+#: crates/alcedo-app/src/state/asking.rs:184
 msgid "Open Link"
 msgstr "Ouvrir le lien"
 
-#: crates/alcedo-app/src/state/asking.rs:165
+#: crates/alcedo-app/src/state/asking.rs:193
 msgid "Switch to Markdown?"
 msgstr "Passer en Markdown ?"
 
-#: crates/alcedo-app/src/state/asking.rs:166
+#: crates/alcedo-app/src/state/asking.rs:194
 msgid "Switch to Plain Text?"
 msgstr "Passer en texte brut ?"
 
-#: crates/alcedo-app/src/state/asking.rs:168
+#: crates/alcedo-app/src/state/asking.rs:196
 msgid "The text is kept, but bold, links, lists and other formatting are removed."
 msgstr "Le texte est conservé, mais le gras, les liens, les listes et toute autre mise en forme sont supprimés."
 
-#: crates/alcedo-app/src/state/asking.rs:169
+#: crates/alcedo-app/src/state/asking.rs:197
 msgid "Switch"
 msgstr "Changer"
 
-#: crates/alcedo-app/src/state/asking.rs:177
+#: crates/alcedo-app/src/state/asking.rs:205
 #: crates/alcedo-ui/src/mail/drafts.rs:39
 msgid "Restore unsent message?"
 msgstr "Restaurer le message non envoyé ?"
 
-#: crates/alcedo-app/src/state/asking.rs:178
+#: crates/alcedo-app/src/state/asking.rs:206
 #: crates/alcedo-ui/src/mail/drafts.rs:40
 msgid "Alcedo saved a draft from your last session."
 msgstr "Alcedo a enregistré un brouillon de votre dernière session."
 
-#: crates/alcedo-app/src/state/asking.rs:182
+#: crates/alcedo-app/src/state/asking.rs:210
 #: crates/alcedo-ui/src/mail/drafts.rs:44
 msgid "Restore {n} unsent message?"
 msgid_plural "Restore {n} unsent messages?"
 msgstr[0] "Restaurer {n} message non envoyé ?"
 msgstr[1] "Restaurer {n} messages non envoyés ?"
 
-#: crates/alcedo-app/src/state/asking.rs:187
+#: crates/alcedo-app/src/state/asking.rs:215
 #: crates/alcedo-ui/src/mail/drafts.rs:49
 msgid "Alcedo saved drafts from your last session."
 msgstr "Alcedo a enregistré des brouillons de votre dernière session."
 
-#: crates/alcedo-app/src/state/asking.rs:193
+#: crates/alcedo-app/src/state/asking.rs:221
+#: crates/alcedo-app/src/state/asking.rs:271
 #: crates/alcedo-ui/src/keyboard_prefs.rs:121
 #: crates/alcedo-ui/src/mail/drafts.rs:57
 #: crates/alcedo-ui/src/mail/drafts.rs:84
 msgid "Restore"
 msgstr "Rétablir"
 
-#: crates/alcedo-app/src/state/asking.rs:215
+#: crates/alcedo-app/src/state/asking.rs:243
 #: crates/alcedo-ui/src/activity_log.rs:338
 msgid "Clear activity log?"
 msgstr "Effacer le journal d’activité ?"
 
-#: crates/alcedo-app/src/state/asking.rs:216
+#: crates/alcedo-app/src/state/asking.rs:244
 #: crates/alcedo-ui/src/activity_log.rs:339
 msgid "This removes all entries for this session. This cannot be undone."
 msgstr "Toutes les entrées de cette session seront supprimées. Cette action est irréversible."
 
-#: crates/alcedo-app/src/state/asking.rs:232
+#: crates/alcedo-app/src/state/asking.rs:260
 #: crates/alcedo-ui/src/composer.rs:2511
 msgid "Discard draft?"
 msgstr "Abandonner le brouillon ?"
 
-#: crates/alcedo-app/src/state/asking.rs:233
+#: crates/alcedo-app/src/state/asking.rs:261
 #: crates/alcedo-ui/src/composer.rs:2515
 msgid "Your message has not been sent."
 msgstr "Votre message n’a pas été envoyé."
 
-#: crates/alcedo-app/src/state/asking.rs:234
-#: crates/alcedo-app/src/state/asking.rs:259
+#: crates/alcedo-app/src/state/asking.rs:262
+#: crates/alcedo-app/src/state/asking.rs:300
 #: crates/alcedo-ui/src/account_settings.rs:1844
 #: crates/alcedo-ui/src/composer.rs:2519
 #: crates/alcedo-ui/src/mail/drafts.rs:56
@@ -1419,12 +1433,17 @@ msgstr "Votre message n’a pas été envoyé."
 msgid "Discard"
 msgstr "Abandonner"
 
-#: crates/alcedo-app/src/state/asking.rs:254
+#: crates/alcedo-app/src/state/asking.rs:292
 #: crates/alcedo-ui/src/composer.rs:2518
 msgid "Keep editing"
 msgstr "Continuer la rédaction"
 
-#: crates/alcedo-app/src/state/asking.rs:257
+#: crates/alcedo-app/src/state/asking.rs:294
+#: crates/alcedo-ui/src/mail/send_guard.rs:34
+msgid "Keep Editing"
+msgstr "Continuer la rédaction"
+
+#: crates/alcedo-app/src/state/asking.rs:297
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/overlays.rs:263
 #: crates/alcedo-ui/src/account_settings.rs:1484
@@ -1462,6 +1481,31 @@ msgstr "Continuer la rédaction"
 #: crates/alcedo-ui/src/signature_dialog.rs:70
 msgid "Cancel"
 msgstr "Annuler"
+
+#: crates/alcedo-app/src/state/asking.rs:324
+#: crates/alcedo-ui/src/mail/compose.rs:364
+msgid "another account"
+msgstr "un autre compte"
+
+#: crates/alcedo-app/src/state/asking.rs:330
+#: crates/alcedo-ui/src/mail/compose.rs:366
+msgid "Send from a different account?"
+msgstr "Envoyer depuis un autre compte ?"
+
+#: crates/alcedo-app/src/state/asking.rs:331
+#: crates/alcedo-ui/src/mail/compose.rs:367
+msgid "This will send from {from_email}. You're viewing {viewing}."
+msgstr "Le message partira de {from_email}. Vous consultez {viewing}."
+
+#: crates/alcedo-app/src/state/asking.rs:336
+#: crates/alcedo-ui/src/mail/compose.rs:374
+msgid "Send anyway"
+msgstr "Envoyer quand même"
+
+#: crates/alcedo-app/src/state/asking.rs:352
+#: crates/alcedo-ui/src/mail/send_guard.rs:35
+msgid "Send Anyway"
+msgstr "Envoyer quand même"
 
 #: crates/alcedo-app/src/state/attaching.rs:180
 msgid "Too many files at once (max {n})"
@@ -1503,8 +1547,8 @@ msgstr "Cette image est trop volumineuse pour être collée (la limite est {limi
 msgid "Could not paste that image"
 msgstr "Impossible de coller cette image"
 
-#: crates/alcedo-app/src/state/composing.rs:1038
-#: crates/alcedo-app/src/state/composing.rs:1088
+#: crates/alcedo-app/src/state/composing.rs:1132
+#: crates/alcedo-app/src/state/composing.rs:1182
 #: crates/alcedo-ui/src/contacts.rs:805
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -1514,42 +1558,43 @@ msgstr[0] "{n} membre"
 msgstr[1] "{n} membres"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1100
+#: crates/alcedo-app/src/state/composing.rs:1194
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Envoyés"
 
-#: crates/alcedo-app/src/state/drafting.rs:244
+#: crates/alcedo-app/src/state/drafting.rs:258
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:239
 msgid "Couldn't save to Drafts: {reason}"
 msgstr "Impossible d’enregistrer dans Brouillons : {reason}"
 
-#: crates/alcedo-app/src/state/drafting.rs:281
+#: crates/alcedo-app/src/state/drafting.rs:295
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:218
 msgid "Kept the newer copy of this draft from the other mail program."
 msgstr "La copie plus récente de ce brouillon, venant de l’autre logiciel de messagerie, a été conservée."
 
-#: crates/alcedo-app/src/state/drafting.rs:285
+#: crates/alcedo-app/src/state/drafting.rs:299
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:223
 msgid "Replaced a newer copy of this draft on the server."
 msgstr "Une copie plus récente de ce brouillon a été remplacée sur le serveur."
 
-#: crates/alcedo-app/src/state/drafting.rs:288
+#: crates/alcedo-app/src/state/drafting.rs:302
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:228
 msgid "Original draft was removed; saved a new copy."
 msgstr "Le brouillon d’origine a été supprimé ; une nouvelle copie a été enregistrée."
 
-#: crates/alcedo-app/src/state/drafting.rs:495
+#: crates/alcedo-app/src/state/drafting.rs:511
 #: crates/alcedo-ui/src/reader.rs:225
 msgid "Opening draft…"
 msgstr "Ouverture du brouillon…"
 
-#: crates/alcedo-app/src/state/drafting.rs:629
+#: crates/alcedo-app/src/state/drafting.rs:655
 #: crates/alcedo-ui/src/mail/drafts.rs:167
 msgid "Re-attach files: {files}"
 msgstr "Joignez à nouveau les fichiers : {files}"
 
-#: crates/alcedo-app/src/state/drafting.rs:636
+#: crates/alcedo-app/src/state/drafting.rs:662
+#: crates/alcedo-app/src/state/sending.rs:479
 msgid "{n} more saved draft is still on this computer; it comes back at the next start"
 msgid_plural "{n} more saved drafts are still on this computer; they come back at the next start"
 msgstr[0] "{n} autre brouillon enregistré reste sur cet ordinateur ; il reviendra au prochain démarrage"
@@ -1680,6 +1725,46 @@ msgstr "Aucune commande correspondante"
 #: crates/alcedo-ui/src/search_bar.rs:42
 msgid "All mail"
 msgstr "Tous les messages"
+
+#: crates/alcedo-app/src/state/sending.rs:131
+#: crates/alcedo-ui/src/composer.rs:1198
+msgid "Still attaching files. Try again in a moment."
+msgstr "Pièces jointes en cours d’ajout. Réessayez dans un instant."
+
+#: crates/alcedo-app/src/state/sending.rs:143
+#: crates/alcedo-ui/src/mail/send.rs:131
+#: crates/alcedo-ui/src/mail/send.rs:389
+msgid "Add at least one recipient"
+msgstr "Ajoutez au moins un destinataire"
+
+#. TRANSLATORS: {address} is what was typed in To, Cc or Bcc.
+#: crates/alcedo-app/src/state/sending.rs:146
+msgid "Not an email address: {address}"
+msgstr "Ce n’est pas une adresse e-mail : {address}"
+
+#: crates/alcedo-app/src/state/sending.rs:153
+#: crates/alcedo-ui/src/mail/send.rs:384
+msgid "A message is already sending"
+msgstr "Un message est déjà en cours d’envoi"
+
+#: crates/alcedo-app/src/state/sending.rs:226
+#: crates/alcedo-ui/src/composer.rs:585
+msgid "Sending…"
+msgstr "Envoi…"
+
+#: crates/alcedo-app/src/state/sending.rs:299
+msgid "The message you were writing was saved to Drafts"
+msgstr "Le message que vous rédigiez a été enregistré dans Brouillons"
+
+#: crates/alcedo-app/src/state/sending.rs:365
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:176
+msgid "Send failed"
+msgstr "Échec de l’envoi"
+
+#: crates/alcedo-app/src/state/sending.rs:373
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:189
+msgid "Send failed: {reason}"
+msgstr "Échec de l’envoi : {reason}"
 
 #: crates/alcedo-app/src/state/view_model.rs:277
 #: crates/alcedo-ui/src/status_bar.rs:185
@@ -3259,10 +3344,6 @@ msgstr "Liste numérotée"
 msgid "Message format"
 msgstr "Format du message"
 
-#: crates/alcedo-ui/src/composer.rs:1198
-msgid "Still attaching files. Try again in a moment."
-msgstr "Pièces jointes en cours d’ajout. Réessayez dans un instant."
-
 #: crates/alcedo-ui/src/composer.rs:1271
 msgid "Sending message…"
 msgstr "Envoi du message…"
@@ -3357,10 +3438,6 @@ msgstr "Envoi en cours"
 #: crates/alcedo-ui/src/composer.rs:589
 msgid "Send"
 msgstr "Envoyer"
-
-#: crates/alcedo-ui/src/composer.rs:585
-msgid "Sending…"
-msgstr "Envoi…"
 
 #: crates/alcedo-ui/src/composer.rs:688
 msgid "Discard Draft"
@@ -3737,22 +3814,6 @@ msgstr "En attente du navigateur…"
 msgid "Account saved"
 msgstr "Compte enregistré"
 
-#: crates/alcedo-ui/src/mail/compose.rs:364
-msgid "another account"
-msgstr "un autre compte"
-
-#: crates/alcedo-ui/src/mail/compose.rs:366
-msgid "Send from a different account?"
-msgstr "Envoyer depuis un autre compte ?"
-
-#: crates/alcedo-ui/src/mail/compose.rs:367
-msgid "This will send from {from_email}. You're viewing {viewing}."
-msgstr "Le message partira de {from_email}. Vous consultez {viewing}."
-
-#: crates/alcedo-ui/src/mail/compose.rs:374
-msgid "Send anyway"
-msgstr "Envoyer quand même"
-
 #: crates/alcedo-ui/src/mail/compose.rs:556
 msgid "Signature images were left out because this message already has 10 images."
 msgstr "Les images de la signature ont été omises, car ce message contient déjà 10 images."
@@ -3850,38 +3911,12 @@ msgstr "Se désabonner"
 msgid "Mail from {sender}"
 msgstr "Messages de {sender}"
 
-#: crates/alcedo-ui/src/mail/send.rs:130
-#: crates/alcedo-ui/src/mail/send.rs:388
-msgid "Add at least one recipient"
-msgstr "Ajoutez au moins un destinataire"
-
-#: crates/alcedo-ui/src/mail/send.rs:198
-#: crates/alcedo-ui/src/mail/send.rs:202
-#: crates/alcedo-ui/src/mail/send.rs:233
-#: crates/alcedo-ui/src/mail/send.rs:237
+#: crates/alcedo-ui/src/mail/send.rs:199
+#: crates/alcedo-ui/src/mail/send.rs:203
+#: crates/alcedo-ui/src/mail/send.rs:234
+#: crates/alcedo-ui/src/mail/send.rs:238
 msgid "Message sent (mock)"
 msgstr "Message envoyé (simulation)"
-
-#: crates/alcedo-ui/src/mail/send.rs:383
-msgid "A message is already sending"
-msgstr "Un message est déjà en cours d’envoi"
-
-#: crates/alcedo-ui/src/mail/send.rs:522
-msgid "Message sent from {email}"
-msgstr "Message envoyé depuis {email}"
-
-#: crates/alcedo-ui/src/mail/send.rs:523
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:38
-msgid "Message sent"
-msgstr "Message envoyé"
-
-#: crates/alcedo-ui/src/mail/send_guard.rs:38
-msgid "Keep Editing"
-msgstr "Continuer la rédaction"
-
-#: crates/alcedo-ui/src/mail/send_guard.rs:39
-msgid "Send Anyway"
-msgstr "Envoyer quand même"
 
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:333
 msgid "Public key copied ({fingerprint})"
@@ -3894,14 +3929,6 @@ msgstr "{name} a réagi {emoji}"
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:112
 msgid "Response sent to {organizer}"
 msgstr "Réponse envoyée à {organizer}"
-
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:176
-msgid "Send failed"
-msgstr "Échec de l’envoi"
-
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:189
-msgid "Send failed: {reason}"
-msgstr "Échec de l’envoi : {reason}"
 
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:34
 msgid "Reaction sent"

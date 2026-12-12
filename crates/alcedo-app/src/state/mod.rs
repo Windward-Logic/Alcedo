@@ -36,6 +36,7 @@ mod restoring;
 mod search;
 mod selecting;
 mod selection;
+mod sending;
 mod view_model;
 
 #[cfg(test)]
@@ -72,6 +73,7 @@ use removals::Removals;
 use restoring::Restoring;
 use search::ActiveSearch;
 use selection::Selection;
+use sending::Sending;
 
 /// Most rows one `list_window` call returns.
 pub const MAX_WINDOW_ROWS: usize = 500;
@@ -152,6 +154,9 @@ pub enum Effect {
     },
     /// Remove the file that brings the message `composer` back.
     ClearLocalDraft { composer: u32 },
+    /// Hold the message being sent for `seconds`, then call
+    /// [`AppState::send_delay_elapsed`] with `send`.
+    HoldSend { send: u32, seconds: u32 },
     /// Remove these drafts of an earlier session, restored or discarded.
     ForgetRecoveredDrafts {
         drafts: Vec<crate::compose_draft_store::RecoveredDraft>,
@@ -264,6 +269,7 @@ pub struct AppState {
     notices: Notices,
     activity: Activity,
     composing: Composing,
+    sending: Sending,
     /// The first and the latest time the state was handed, and the user's
     /// offset then. The state reads no clock: these are what it was told.
     started_at: Option<DateTime<Utc>>,
@@ -324,6 +330,7 @@ impl AppState {
             notices: Notices::default(),
             activity: Activity::default(),
             composing: Composing::default(),
+            sending: Sending::default(),
             started_at: None,
             latest_at: None,
             zone: Utc.fix(),
