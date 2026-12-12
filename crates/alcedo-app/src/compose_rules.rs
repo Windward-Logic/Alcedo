@@ -130,6 +130,32 @@ pub fn format_overrides_after_choice(
     overrides
 }
 
+/// What changing a message's format does to what is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormatSwitch {
+    /// It is the format the message has already.
+    Keep,
+    /// Convert the body; nothing is lost.
+    Convert,
+    /// The body holds formatting the new format cannot keep: ask before
+    /// converting.
+    AskFirst,
+}
+
+/// What switching a body written in `from` to `to` does. GNOME converts
+/// without asking; like Gmail, Outlook and Apple Mail, Alcedo asks first when
+/// HTML formatting would be lost. Plain text and Markdown keep the text as it
+/// is, and HTML keeps what either says.
+pub fn format_switch(from: ComposeFormat, to: ComposeFormat, body: &str) -> FormatSwitch {
+    if from == to {
+        FormatSwitch::Keep
+    } else if from == ComposeFormat::Html && alcedo_html::html_has_formatting(body) {
+        FormatSwitch::AskFirst
+    } else {
+        FormatSwitch::Convert
+    }
+}
+
 /// What a composer holds, as far as closing it without asking is concerned.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DraftContents<'a> {
@@ -296,6 +322,48 @@ mod tests {
         let back =
             format_overrides_after_choice(ComposeFormat::Plain, chosen, own, ComposeFormat::Plain);
         assert_eq!(back, HashMap::from([(other, ComposeFormat::Markdown)]));
+    }
+
+    #[test]
+    fn leaving_formatted_html_is_asked_about_first() {
+        let bold = "<div><b>Hello</b></div>";
+        for to in [ComposeFormat::Plain, ComposeFormat::Markdown] {
+            assert_eq!(
+                format_switch(ComposeFormat::Html, to, bold),
+                FormatSwitch::AskFirst
+            );
+        }
+        assert_eq!(
+            format_switch(ComposeFormat::Html, ComposeFormat::Html, bold),
+            FormatSwitch::Keep
+        );
+    }
+
+    #[test]
+    fn a_switch_that_loses_nothing_converts_at_once() {
+        let cases = [
+            (
+                ComposeFormat::Html,
+                ComposeFormat::Plain,
+                "<div>Hello</div>",
+            ),
+            (ComposeFormat::Html, ComposeFormat::Markdown, ""),
+            (
+                ComposeFormat::Plain,
+                ComposeFormat::Html,
+                "**not yet bold**",
+            ),
+            (ComposeFormat::Markdown, ComposeFormat::Html, "**bold**"),
+            (ComposeFormat::Markdown, ComposeFormat::Plain, "**bold**"),
+            (ComposeFormat::Plain, ComposeFormat::Markdown, "text"),
+        ];
+        for (from, to, body) in cases {
+            assert_eq!(
+                format_switch(from, to, body),
+                FormatSwitch::Convert,
+                "{from:?} to {to:?}"
+            );
+        }
     }
 
     #[test]

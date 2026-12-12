@@ -420,6 +420,11 @@ impl<H: Host> Bridge<H> {
                 key,
                 document,
             } => self.resources.store_document(message, key, document),
+            Effect::StorePreview {
+                composer,
+                key,
+                document,
+            } => self.resources.store_preview(composer, key, document),
             Effect::StoreInlineImages { images } => {
                 let dropped = self.resources.store_inline_images(images);
                 if dropped > 0 {

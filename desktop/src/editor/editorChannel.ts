@@ -17,14 +17,23 @@ export const EDITOR_CALLS = [
   'scrollToStart',
   'setTheme',
   'setFontSize',
+  'setSpellCheck',
 ] as const;
 
 export type EditorCall = (typeof EDITOR_CALLS)[number];
 
 type Argument = string | number | boolean | null;
 
-/** What the editor tells the page: it is ready for calls; the body changed. */
-export type EditorEvent = { type: 'ready' } | { type: 'html'; html: string };
+/** Keys pressed in the frame that the page acts on (`editor.js` sends only these). */
+export const EDITOR_KEYS = ['escape', 'link', 'source'] as const;
+
+export type EditorKey = (typeof EDITOR_KEYS)[number];
+
+/** What the editor tells the page: it is ready for calls; the body changed; a
+ * key the page acts on was pressed. */
+export type EditorEvent = { type: 'ready' } | { type: 'html'; html: string } | { type: 'key'; key: EditorKey };
+
+const isEditorKey = (value: unknown): value is EditorKey => EDITOR_KEYS.some((key) => key === value);
 
 type FromEditor = EditorEvent | { type: 'result'; id: number; value: unknown };
 
@@ -55,6 +64,8 @@ function readMessage(data: unknown): FromEditor | null {
       return { type: 'ready' };
     case 'html':
       return typeof data.html === 'string' ? { type: 'html', html: data.html } : null;
+    case 'key':
+      return isEditorKey(data.key) ? { type: 'key', key: data.key } : null;
     case 'result':
       return typeof data.id === 'number' ? { type: 'result', id: data.id, value: data.value } : null;
     default:

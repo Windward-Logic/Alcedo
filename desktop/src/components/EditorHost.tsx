@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from 'react';
 
-import { type EditorEvent, EditorChannel } from '../editor/editorChannel';
+import { type EditorEvent, type EditorKey, EditorChannel } from '../editor/editorChannel';
 import { t } from '../i18n/t';
 import { useDarkScheme } from '../theme';
 
@@ -31,10 +31,14 @@ interface Props {
   src: string;
   /** The editor's text size in pixels (GNOME's `editor-font-size`). */
   fontPx: number;
+  /** Whether misspelled words are underlined (GNOME's `spell-check-inline`). */
+  spellCheck?: boolean;
   ref?: Ref<EditorHandle>;
   onReady?(): void;
   /** The body as HTML, after each change in the editor. */
   onHtml?(html: string): void;
+  /** A key the page acts on, pressed while the keyboard is in the frame. */
+  onKey?(key: EditorKey): void;
 }
 
 /** A call whose answer nobody waits for; a closed editor just drops it. */
@@ -43,20 +47,23 @@ function fire(promise: Promise<unknown>): void {
 }
 
 /** The compose editor frame and the calls the page makes on it. */
-export function EditorHost({ src, fontPx, ref, onReady, onHtml }: Props) {
+export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtml, onKey }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<EditorChannel | null>(null);
   const dark = useDarkScheme();
-  /** The frame's policy blocks scripts from outside it, so its colours and
-   * text size go as calls, on every load of the page and on every change. */
+  /** The frame's policy blocks scripts from outside it, so its colours, text
+   * size and spell checking go as calls, on every load of the page and on
+   * every change. */
   const sendLook = () => {
     const current = channel.current;
     if (!current) return;
     fire(current.call('setTheme', dark));
     fire(current.call('setFontSize', fontPx));
+    fire(current.call('setSpellCheck', spellCheck));
   };
   const onEvent = useEffectEvent((event: EditorEvent) => {
-    if (event.type !== 'ready') return onHtml?.(event.html);
+    if (event.type === 'html') return onHtml?.(event.html);
+    if (event.type === 'key') return onKey?.(event.key);
     sendLook();
     onReady?.();
   });
@@ -75,7 +82,7 @@ export function EditorHost({ src, fontPx, ref, onReady, onHtml }: Props) {
   }, [src]);
 
   // After the channel above; a call made before the page is ready waits.
-  useEffect(() => onLookChange(), [dark, fontPx]);
+  useEffect(() => onLookChange(), [dark, fontPx, spellCheck]);
 
   useImperativeHandle(ref, (): EditorHandle => {
     const call: EditorChannel['call'] = (name, ...args) =>

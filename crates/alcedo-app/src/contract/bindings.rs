@@ -28,6 +28,7 @@ fn export_into(dir: &Path) {
     RecipientSuggestionDto::export_all(&cfg).expect("export RecipientSuggestionDto");
     RecipientPickerPageDto::export_all(&cfg).expect("export RecipientPickerPageDto");
     RecipientPickerTab::export_all(&cfg).expect("export RecipientPickerTab");
+    crate::compose_edits::ComposeEdit::export_all(&cfg).expect("export ComposeEdit");
 }
 
 fn read_ts_files(dir: &Path) -> BTreeMap<String, String> {

@@ -5,13 +5,18 @@
 use std::collections::HashMap;
 
 use alcedo_core::{AccountId, AccountIdentity, ComposeFormat, GroupId};
+use alcedo_html::{
+    convert_compose_format, html_to_plain_email, looks_like_markdown, sanitize_compose_html,
+};
 use alcedo_i18n::{ntr, trf};
+use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
-use super::{AppState, IntentError, Outcome};
+use super::{AppState, Effect, IntentError, Outcome, intents};
 use crate::compose_rules::{
-    DraftContents, decode_format_overrides, format_for_account, from_account_label, from_choices,
-    from_label, should_retarget_from,
+    DraftContents, FormatSwitch, decode_format_overrides, encode_format_overrides,
+    format_for_account, format_overrides_after_choice, format_switch, from_account_label,
+    from_choices, from_label, should_retarget_from,
 };
 use crate::contract::{
     BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, LabelPartDto, PatchKind,
@@ -19,6 +24,7 @@ use crate::contract::{
     RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto, RecipientSuggestionKind,
     ViewKey,
 };
+use crate::mail_document::{PREVIEW_PATH_PREFIX, prepare_preview_document};
 use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
 use crate::recipient_picker::{PickerItem, PickerKind, picker_items};
 use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
@@ -116,18 +122,58 @@ struct Composer {
     revision: u32,
     /// See [`ComposerDto::pending_revision`].
     pending_revision: u32,
+    /// See [`ComposerDto::body_revision`].
+    body_revision: u32,
+    /// The Markdown preview's address, while it is shown.
+    preview_url: Option<String>,
+    /// A plain body that looks like Markdown may be previewed.
+    looks_like_markdown: bool,
 }
 
 impl Composer {
     fn has_something_to_lose(&self) -> bool {
         let recipients = [&self.to, &self.cc, &self.bcc];
+        // An HTML body the editor has touched keeps empty blocks with its own
+        // spacing in them; only its words count.
+        let text;
+        let body = if self.format == ComposeFormat::Html {
+            text = html_to_plain_email(&self.body);
+            &text
+        } else {
+            &self.body
+        };
         DraftContents {
             has_recipients: recipients.iter().any(|field| !field.is_empty()),
             subject: &self.subject,
-            body: &self.body,
+            body,
             has_files: false,
         }
         .has_something_to_lose()
+    }
+
+    /// Rewrite the body in `format`, as GNOME converts it, and have the page
+    /// load it. A body bound for the HTML editor is made safe first.
+    fn convert_to(&mut self, format: ComposeFormat) {
+        let converted = convert_compose_format(self.format, format, &self.body);
+        self.body = if format == ComposeFormat::Html {
+            sanitize_compose_html(&converted)
+        } else {
+            converted
+        };
+        self.format = format;
+        self.preview_url = None;
+        self.body_revision += 1;
+        self.note_markdown_look();
+    }
+
+    /// Returns whether the preview button should now show or hide.
+    fn note_markdown_look(&mut self) -> bool {
+        let looks = self.format == ComposeFormat::Plain && looks_like_markdown(&self.body);
+        std::mem::replace(&mut self.looks_like_markdown, looks) != looks
+    }
+
+    fn can_preview(&self) -> bool {
+        self.format == ComposeFormat::Markdown || self.looks_like_markdown
     }
 
     fn recipients_mut(&mut self, field: RecipientField) -> &mut Recipients {
@@ -185,6 +231,9 @@ fn open(state: &mut AppState, account: AccountId) {
         focus_request: 0,
         revision: 0,
         pending_revision: 0,
+        body_revision: 0,
+        preview_url: None,
+        looks_like_markdown: false,
     });
 }
 
@@ -310,18 +359,144 @@ pub(super) fn edit_recipient(
 }
 
 /// A body written as HTML is not taken for text, or the other way round: it
-/// left the editor before the format changed.
+/// left the editor before the format changed. Nothing goes back to the page,
+/// unless plain text starts or stops looking like Markdown (the preview
+/// button follows that).
 pub(super) fn set_body(
     state: &mut AppState,
     id: u32,
     body: String,
     format: BodyFormat,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let composer = known(state, id)?;
-    if (format == BodyFormat::Html) == (composer.format == ComposeFormat::Html) {
-        composer.body = body;
+    if (format == BodyFormat::Html) != (composer.format == ComposeFormat::Html) {
+        return Ok(());
+    }
+    composer.body = body;
+    if composer.note_markdown_look() {
+        patch(state, out);
     }
     Ok(())
+}
+
+/// The user picked `format` with `body` in the editor, written in the format
+/// the message has now. A switch that would drop formatting is asked about
+/// first; any other converts the body at once.
+pub(super) fn choose_format(
+    state: &mut AppState,
+    id: u32,
+    format: ComposeFormat,
+    body: String,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let composer = known(state, id)?;
+    // An HTML body may come straight from the source view, so it is made safe
+    // here as when the source view is left; a switch that is then cancelled
+    // keeps the safe one.
+    composer.body = if composer.format == ComposeFormat::Html {
+        sanitize_compose_html(&body)
+    } else {
+        body
+    };
+    match format_switch(composer.format, format, &composer.body) {
+        FormatSwitch::Keep => {}
+        FormatSwitch::AskFirst => {
+            asking::ask(
+                state,
+                Ask::SwitchFormat {
+                    composer: id,
+                    format,
+                },
+                out,
+            );
+        }
+        FormatSwitch::Convert => switch_format(state, id, format, out),
+    }
+    Ok(())
+}
+
+/// Convert the message to `format` and remember that format for its account,
+/// as GNOME does. A message closed since the question was asked stays closed.
+pub(super) fn switch_format(
+    state: &mut AppState,
+    id: u32,
+    format: ComposeFormat,
+    out: &mut Outcome,
+) {
+    let Ok(composer) = known(state, id) else {
+        return;
+    };
+    composer.convert_to(format);
+    let account = composer.account;
+    let overrides = format_overrides_after_choice(
+        ComposeFormat::from_gsettings(&state.settings.compose_format),
+        decode_format_overrides(&state.settings.compose_format_by_account),
+        account,
+        format,
+    );
+    state.settings.compose_format_by_account = encode_format_overrides(&overrides);
+    intents::save_settings(state, out);
+    patch(state, out);
+}
+
+/// The HTML source view was left: what it holds is made safe and goes back
+/// into the editor, as GNOME does. Source for a message no longer in HTML
+/// (it left the page before a switch) is dropped.
+pub(super) fn set_html_source(
+    state: &mut AppState,
+    id: u32,
+    html: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let composer = known(state, id)?;
+    if composer.format != ComposeFormat::Html {
+        return Ok(());
+    }
+    composer.body = sanitize_compose_html(html);
+    composer.body_revision += 1;
+    patch(state, out);
+    Ok(())
+}
+
+/// Show the body rendered from Markdown, or go back to writing. The body to
+/// render arrived just before, as on every pause in typing.
+pub(super) fn show_preview(
+    state: &mut AppState,
+    id: u32,
+    shown: bool,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let look = state.preview_look();
+    let origin = state.config.mail_origin.clone();
+    let composer = known(state, id)?;
+    if !shown || !composer.can_preview() {
+        composer.preview_url = None;
+        patch(state, out);
+        return Ok(());
+    }
+    let document = prepare_preview_document(&composer.body, &look);
+    let key = preview_key(id, &document.html);
+    composer.preview_url = Some(format!("{origin}{PREVIEW_PATH_PREFIX}{id}?k={key}"));
+    out.effects.push(Effect::StorePreview {
+        composer: id,
+        key,
+        document,
+    });
+    patch(state, out);
+    Ok(())
+}
+
+/// The preview's address changes with what it shows, so the frame loads it
+/// afresh.
+fn preview_key(id: u32, html: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update(id.to_le_bytes());
+    hash.update(html.as_bytes());
+    hash.finalize()[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// Close the composer, after a question when it holds something.
@@ -404,7 +579,9 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// Unless the message is from `account` already, send it from there, with that
-/// account's own address and format.
+/// account's own address and format. The body is converted as GNOME does,
+/// except that formatting HTML cannot carry elsewhere is kept, in HTML: a
+/// question because a folder was opened would surprise.
 fn move_to_account(state: &mut AppState, account: AccountId) {
     let Some(current) = state.composing.composer.as_ref().map(|c| c.account) else {
         return;
@@ -418,8 +595,10 @@ fn move_to_account(state: &mut AppState, account: AccountId) {
     if let Some(composer) = state.composing.composer.as_mut() {
         composer.account = account;
         composer.from = from;
-        composer.format = format;
         composer.revision += 1;
+        if format_switch(composer.format, format, &composer.body) == FormatSwitch::Convert {
+            composer.convert_to(format);
+        }
     }
 }
 
@@ -458,16 +637,11 @@ fn account_email(state: &AppState, id: AccountId) -> String {
 }
 
 fn starting_format(state: &AppState, account: AccountId) -> ComposeFormat {
-    let chosen = format_for_account(
+    format_for_account(
         ComposeFormat::from_gsettings(&state.settings.compose_format),
         &decode_format_overrides(&state.settings.compose_format_by_account),
         account,
-    );
-    match chosen {
-        // Until task 3.4 brings the HTML editor, such a message starts as text.
-        ComposeFormat::Html => ComposeFormat::Plain,
-        format => format,
-    }
+    )
 }
 
 fn patch(state: &AppState, out: &mut Outcome) {
@@ -613,6 +787,10 @@ impl AppState {
             subject: composer.subject.clone(),
             body: composer.body.clone(),
             format: composer.format.into(),
+            body_revision: composer.body_revision,
+            editor_url: format!("{}/compose/{}", self.config.mail_origin, composer.id),
+            preview_url: composer.preview_url.clone(),
+            can_preview: composer.can_preview(),
         })
     }
 }

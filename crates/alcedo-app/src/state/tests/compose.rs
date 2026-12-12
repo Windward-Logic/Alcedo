@@ -500,8 +500,7 @@ fn a_new_message_starts_in_the_chosen_format_of_its_account() {
         start("plain", Some(ComposeFormat::Markdown)),
         BodyFormat::Markdown
     );
-    // Until the HTML editor arrives (task 3.4) such a message is plain text.
-    assert_eq!(start("html", None), BodyFormat::Plain);
+    assert_eq!(start("html", None), BodyFormat::Html);
 }
 
 #[test]
@@ -793,4 +792,318 @@ fn the_picker_pages_through_groups_and_people_and_marks_where_a_row_came_from() 
             text: "Sam Rivera <sam@client.org>".into()
         }
     );
+}
+
+fn in_format(session: &mut Session, general: &str) -> ComposerDto {
+    session.state.settings.compose_format = general.into();
+    compose(session)
+}
+
+fn choose_format(session: &mut Session, format: BodyFormat, body: &str) -> Outcome {
+    let id = open(session).id;
+    session.apply(Intent::ComposerFormat {
+        id,
+        format,
+        body: body.into(),
+    })
+}
+
+fn saves_settings(out: &Outcome) -> bool {
+    out.effects
+        .iter()
+        .any(|effect| matches!(effect, Effect::SaveSettings { .. }))
+}
+
+#[test]
+fn plain_text_becomes_html_at_once_and_the_account_keeps_that_format() {
+    let mut session = Session::inbox();
+    let before = in_format(&mut session, "plain");
+
+    let out = choose_format(&mut session, BodyFormat::Html, "one\ntwo <b>");
+
+    let after = open(&session);
+    assert!(session.question().is_none());
+    assert_eq!(after.format, BodyFormat::Html);
+    assert!(after.body.contains("one"), "{}", after.body);
+    assert!(after.body.contains("&lt;b&gt;"), "typed marks stay text");
+    assert!(
+        after.body_revision > before.body_revision,
+        "the page loads it"
+    );
+    assert!(saves_settings(&out));
+    discard(&mut session);
+    session.reply(true);
+    assert_eq!(compose(&mut session).format, BodyFormat::Html, "remembered");
+}
+
+#[test]
+fn choosing_the_general_format_again_forgets_the_accounts_own() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "plain");
+    choose_format(&mut session, BodyFormat::Markdown, "");
+    assert!(!session.state.settings.compose_format_by_account.is_empty());
+
+    choose_format(&mut session, BodyFormat::Plain, "");
+
+    assert!(session.state.settings.compose_format_by_account.is_empty());
+}
+
+#[test]
+fn leaving_formatted_html_asks_first_and_no_keeps_every_mark() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+    let bold = "<div><b>Hello</b> there</div>";
+
+    choose_format(&mut session, BodyFormat::Plain, bold);
+
+    let question = session.question().expect("asked");
+    assert_eq!(question.title, "Switch to Plain Text?");
+    assert_eq!(question.accept_label, "Switch");
+    assert_eq!(open(&session).format, BodyFormat::Html, "not yet");
+    session.reply(false);
+    assert_eq!(open(&session).format, BodyFormat::Html);
+    assert_eq!(open(&session).body, bold);
+
+    choose_format(&mut session, BodyFormat::Plain, bold);
+    let out = session.reply(true);
+
+    assert!(saves_settings(&out));
+    let after = open(&session);
+    assert_eq!(after.format, BodyFormat::Plain);
+    assert_eq!(after.body.trim(), "Hello there");
+}
+
+#[test]
+fn html_from_the_source_view_is_kept_safe_when_the_switch_is_cancelled() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+
+    choose_format(
+        &mut session,
+        BodyFormat::Plain,
+        "<div><b>Hello</b><script>steal()</script><img src=\"https://tracker.example/p.gif\"></div>",
+    );
+    session.reply(false);
+
+    let body = open(&session).body;
+    assert!(body.contains("<b>Hello</b>"), "{body}");
+    assert!(
+        !body.contains("script") && !body.contains("tracker"),
+        "{body}"
+    );
+}
+
+#[test]
+fn leaving_html_without_formatting_or_for_markdown_words_asks_nothing() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+
+    choose_format(&mut session, BodyFormat::Markdown, "<div>Just words</div>");
+
+    assert!(session.question().is_none());
+    let after = open(&session);
+    assert_eq!(after.format, BodyFormat::Markdown);
+    assert_eq!(after.body.trim(), "Just words");
+}
+
+#[test]
+fn markdown_becomes_rendered_html_and_plain_text_keeps_the_marks() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "markdown");
+
+    choose_format(&mut session, BodyFormat::Plain, "**bold**");
+    assert_eq!(open(&session).body, "**bold**");
+    choose_format(&mut session, BodyFormat::Markdown, "**bold**");
+    choose_format(&mut session, BodyFormat::Html, "**bold**");
+
+    assert!(open(&session).body.contains("<strong>bold</strong>"));
+}
+
+#[test]
+fn a_format_question_overtaken_by_discard_switches_nothing() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+    choose_format(&mut session, BodyFormat::Plain, "<b>kept</b>");
+    let asked = session.question().expect("asked").id;
+
+    discard(&mut session);
+    assert_eq!(session.question().expect("asked").title, "Discard draft?");
+    session.reply(true);
+    session.apply(Intent::AnswerConfirm {
+        id: asked,
+        accept: true,
+        date: None,
+    });
+
+    assert!(composer(&session).is_none());
+    assert!(session.state.settings.compose_format_by_account.is_empty());
+}
+
+#[test]
+fn a_late_html_body_after_leaving_html_is_not_taken() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+    choose_format(&mut session, BodyFormat::Plain, "<div>words</div>");
+
+    body(&mut session, "<div>words and more</div>", BodyFormat::Html);
+
+    assert_eq!(open(&session).body.trim(), "words");
+}
+
+#[test]
+fn an_html_body_of_empty_blocks_has_nothing_to_lose() {
+    let mut session = Session::inbox();
+    in_format(&mut session, "html");
+    body(
+        &mut session,
+        r#"<div style="margin: 0px; line-height: 1.5;"><br></div>"#,
+        BodyFormat::Html,
+    );
+
+    discard(&mut session);
+
+    assert!(session.question().is_none());
+    assert!(composer(&session).is_none());
+}
+
+#[test]
+fn moving_to_an_account_with_another_format_converts_what_loses_nothing() {
+    let mut session = Session::inbox();
+    let bea = account(&session, BEA);
+    session.state.settings.compose_format_by_account =
+        encode_format_overrides(&[(bea, ComposeFormat::Plain)].into());
+    in_format(&mut session, "html");
+    body(&mut session, "<div>plain words</div>", BodyFormat::Html);
+    let saved = session.state.settings.compose_format_by_account.clone();
+
+    let view = inbox_view(&session, BEA);
+    go(&mut session, view);
+
+    let moved = open(&session);
+    assert_eq!(moved.format, BodyFormat::Plain);
+    assert_eq!(moved.body.trim(), "plain words");
+    assert!(session.question().is_none());
+    assert_eq!(
+        session.state.settings.compose_format_by_account, saved,
+        "a move remembers nothing"
+    );
+}
+
+#[test]
+fn moving_to_another_account_keeps_formatted_html_and_asks_nothing() {
+    let mut session = Session::inbox();
+    let bea = account(&session, BEA);
+    session.state.settings.compose_format_by_account =
+        encode_format_overrides(&[(bea, ComposeFormat::Plain)].into());
+    in_format(&mut session, "html");
+    body(&mut session, "<div><b>bold</b></div>", BodyFormat::Html);
+
+    let view = inbox_view(&session, BEA);
+    go(&mut session, view);
+
+    let moved = open(&session);
+    assert_eq!(moved.account, bea);
+    assert_eq!(moved.format, BodyFormat::Html);
+    assert_eq!(moved.body, "<div><b>bold</b></div>");
+    assert!(session.question().is_none());
+}
+
+#[test]
+fn html_source_is_made_safe_and_loaded_again() {
+    let mut session = Session::inbox();
+    let before = in_format(&mut session, "html");
+
+    session.apply(Intent::ComposerHtmlSource {
+        id: before.id,
+        html: r#"<p onclick="x()">hi</p><script>x()</script>"#.into(),
+    });
+
+    let after = open(&session);
+    assert_eq!(after.body, "<p>hi</p>");
+    assert!(after.body_revision > before.body_revision);
+}
+
+#[test]
+fn html_source_for_a_message_no_longer_in_html_is_dropped() {
+    let mut session = Session::inbox();
+    let id = in_format(&mut session, "plain").id;
+    body(&mut session, "typed", BodyFormat::Plain);
+
+    session.apply(Intent::ComposerHtmlSource {
+        id,
+        html: "<p>old</p>".into(),
+    });
+
+    assert_eq!(open(&session).body, "typed");
+}
+
+#[test]
+fn the_editor_page_is_on_the_mail_origin() {
+    let mut session = Session::inbox();
+    let composer = compose(&mut session);
+    assert_eq!(
+        composer.editor_url,
+        format!("alcedo-mail://localhost/compose/{}", composer.id)
+    );
+}
+
+#[test]
+fn a_markdown_preview_is_rendered_in_rust_and_hidden_again() {
+    let mut session = Session::inbox();
+    let id = in_format(&mut session, "markdown").id;
+    body(&mut session, "**hi**", BodyFormat::Markdown);
+    assert!(open(&session).can_preview);
+
+    let out = session.apply(Intent::ComposerPreview { id, shown: true });
+
+    let url = open(&session).preview_url.expect("a preview");
+    assert!(
+        url.starts_with(&format!("alcedo-mail://localhost/preview/{id}?k=")),
+        "{url}"
+    );
+    let stored = out.effects.iter().find_map(|effect| match effect {
+        Effect::StorePreview {
+            composer, document, ..
+        } if *composer == id => Some(document),
+        _ => None,
+    });
+    assert!(stored.expect("stored").html.contains("<strong>hi</strong>"));
+
+    session.apply(Intent::ComposerPreview { id, shown: false });
+    assert!(open(&session).preview_url.is_none());
+}
+
+#[test]
+fn plain_text_offers_a_preview_only_while_it_looks_like_markdown() {
+    let mut session = Session::inbox();
+    let id = in_format(&mut session, "plain").id;
+    assert!(!open(&session).can_preview);
+
+    let id_body = |text: &str| Intent::ComposerBody {
+        id,
+        body: text.into(),
+        format: BodyFormat::Plain,
+    };
+    let out = session.apply(id_body("- one\n- two"));
+    assert!(has_composer_patch(&out), "the button shows");
+    assert!(open(&session).can_preview);
+    let quiet = session.apply(id_body("- one\n- two\n- three"));
+    assert!(!has_composer_patch(&quiet), "nothing changed for the page");
+
+    session.apply(id_body("just words"));
+    session.apply(Intent::ComposerPreview { id, shown: true });
+    assert!(!open(&session).can_preview);
+    assert!(open(&session).preview_url.is_none(), "nothing to preview");
+}
+
+#[test]
+fn switching_format_ends_the_preview() {
+    let mut session = Session::inbox();
+    let id = in_format(&mut session, "markdown").id;
+    body(&mut session, "*hi*", BodyFormat::Markdown);
+    session.apply(Intent::ComposerPreview { id, shown: true });
+
+    choose_format(&mut session, BodyFormat::Html, "*hi*");
+
+    assert!(open(&session).preview_url.is_none());
 }

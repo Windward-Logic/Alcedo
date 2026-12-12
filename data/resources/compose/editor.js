@@ -676,6 +676,11 @@ window.alcedoCompose = {
   setTheme: function (dark) {
     document.body.classList.toggle("dark", dark === true);
   },
+  // Whether the browser underlines misspelled words (GNOME's
+  // spell-check-inline); WebKitGTK also needs its context told to check.
+  setSpellCheck: function (on) {
+    editor.setAttribute("spellcheck", on === false ? "false" : "true");
+  },
   setFontSize: function (px) {
     if (typeof px !== "number" || !isFinite(px)) {
       return;
@@ -983,6 +988,7 @@ var HOST_CALLS = {
   scrollToStart: 1,
   setTheme: 1,
   setFontSize: 1,
+  setSpellCheck: 1,
 };
 
 function isHostArgument(value) {
@@ -1009,7 +1015,72 @@ function runHostCall(data) {
   });
 }
 
+// Keys the desktop page acts on while the keyboard is in this frame, where
+// the page's own key handlers never see them: Escape (discard), Ctrl+K (the
+// link dialog) and Ctrl+Shift+H (the HTML source). Only these names are ever
+// sent. The GNOME app catches the same keys in GTK, so this is the desktop's
+// alone.
+function hostKeyFor(event) {
+  if (event.isComposing || event.altKey || event.metaKey) {
+    return null;
+  }
+  if (event.key === "Escape") {
+    return event.ctrlKey || event.shiftKey ? null : "escape";
+  }
+  if (!event.ctrlKey) {
+    return null;
+  }
+  var key = historyLetter(event);
+  if (key === "k" && !event.shiftKey) {
+    return "link";
+  }
+  return key === "h" && event.shiftKey ? "source" : null;
+}
+
+// GNOME's list and quote keys, Ctrl+Shift+7, 8 and 9, by the physical key so
+// a layout with symbols on the digits works too.
+var BLOCK_KEYS = {
+  Digit7: ["insertOrderedList", null],
+  Digit8: ["insertUnorderedList", null],
+  Digit9: ["formatBlock", "blockquote"],
+};
+
+// GNOME's Ctrl+B, I and U, run as commands so they join this page's undo
+// history like the toolbar's.
+var STYLE_KEYS = { b: "bold", i: "italic", u: "underline" };
+
+function formatCommandFor(event) {
+  if (!event.ctrlKey || event.altKey || event.metaKey || event.isComposing) {
+    return null;
+  }
+  if (event.shiftKey) {
+    return BLOCK_KEYS[event.code] || null;
+  }
+  var style = STYLE_KEYS[historyLetter(event)];
+  return style ? [style, null] : null;
+}
+
+function onDesktopKey(event) {
+  // Already handled in the capture phase above (Escape ending an image
+  // resize, undo and redo).
+  if (event.defaultPrevented) {
+    return;
+  }
+  var command = formatCommandFor(event);
+  if (command) {
+    event.preventDefault();
+    window.alcedoCompose.exec(command[0], command[1]);
+    return;
+  }
+  var name = hostKeyFor(event);
+  if (name !== null) {
+    event.preventDefault();
+    sendToHost({ type: "key", key: name });
+  }
+}
+
 if (FRAME_HOST_ORIGIN !== null) {
+  editor.addEventListener("keydown", onDesktopKey);
   window.addEventListener("message", function (event) {
     if (event.source !== window.parent || event.origin !== FRAME_HOST_ORIGIN) {
       return;

@@ -30,7 +30,16 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::ComposeNew { to } => composing::compose(state, to.as_deref(), &mut out),
         Intent::ComposerEdit { id, change } => composing::edit(state, id, change, &mut out)?,
         Intent::ComposerBody { id, body, format } => {
-            composing::set_body(state, id, body, format)?;
+            composing::set_body(state, id, body, format, &mut out)?;
+        }
+        Intent::ComposerFormat { id, format, body } => {
+            composing::choose_format(state, id, format.into(), body, &mut out)?;
+        }
+        Intent::ComposerHtmlSource { id, html } => {
+            composing::set_html_source(state, id, &html, &mut out)?;
+        }
+        Intent::ComposerPreview { id, shown } => {
+            composing::show_preview(state, id, shown, &mut out)?;
         }
         Intent::RecipientCommit { id, field } => {
             composing::commit_recipients(state, id, field, &mut out)?;

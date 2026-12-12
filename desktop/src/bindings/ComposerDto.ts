@@ -29,4 +29,22 @@ pending_revision: number, accounts: Array<ComposerAccountDto>, account: string, 
 /**
  * The account's own address, then its identities.
  */
-from_choices: Array<string>, to: RecipientFieldDto, cc: RecipientFieldDto, bcc: RecipientFieldDto, subject: string, body: string, format: BodyFormat, };
+from_choices: Array<string>, to: RecipientFieldDto, cc: RecipientFieldDto, bcc: RecipientFieldDto, subject: string, body: string, format: BodyFormat, 
+/**
+ * Grows each time Rust itself rewrites `body` (another format, the HTML
+ * source made safe): the page loads the new body into its editor then.
+ */
+body_revision: number, 
+/**
+ * The HTML editor's page on the mail origin.
+ */
+editor_url: string, 
+/**
+ * The Markdown preview's document, while it is shown.
+ */
+preview_url: string | null, 
+/**
+ * Whether the body can be previewed as Markdown: it is Markdown, or plain
+ * text that looks like it (GNOME's "preview only").
+ */
+can_preview: boolean, };

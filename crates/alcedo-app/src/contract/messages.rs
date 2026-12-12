@@ -31,6 +31,24 @@ pub enum Intent {
         body: String,
         format: BodyFormat,
     },
+    /// Switch the body to `format`. `body` is what the editor holds now, in
+    /// the format the message has; a switch that would lose formatting is
+    /// asked about first.
+    ComposerFormat {
+        id: u32,
+        format: BodyFormat,
+        body: String,
+    },
+    /// The HTML source view was left holding `html`.
+    ComposerHtmlSource {
+        id: u32,
+        html: String,
+    },
+    /// Show the body's Markdown preview, or hide it.
+    ComposerPreview {
+        id: u32,
+        shown: bool,
+    },
     /// Make what is typed in a recipient field into chips (Enter, comma, Tab,
     /// leaving the field).
     RecipientCommit {

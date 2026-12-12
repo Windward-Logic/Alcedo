@@ -72,4 +72,13 @@ compose_format_by_account: Array<string>,
 /**
  * GNOME's `editor-font-size`: the body's text size in pixels (10 to 24).
  */
-editor_font_size: number, };
+editor_font_size: number, 
+/**
+ * GNOME's `spell-check-inline`: underline misspelled words in the body.
+ */
+spell_check_inline: boolean, 
+/**
+ * GNOME's `spell-check-language`: a dictionary name such as `en_US`;
+ * empty follows the system language. Only WebKitGTK can be told one.
+ */
+spell_check_language: string, };

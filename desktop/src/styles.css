@@ -2024,27 +2024,145 @@ button.activity-row-head:hover {
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   padding: 8px 12px;
 }
 
+/* GNOME's compose toolbar (`compose_toolbar.rs`): small flat tools, each
+   glyph tinted by purpose (`alcedo-tool-<tint>` in GNOME's style.css). */
+.composer-tool {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.composer-tool[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.tool-blue { color: color-mix(in srgb, #3584e4 85%, currentColor); }
+.tool-teal { color: color-mix(in srgb, #2190a4 85%, currentColor); }
+.tool-green { color: color-mix(in srgb, #3a944a 85%, currentColor); }
+.tool-yellow { color: color-mix(in srgb, #c88800 75%, currentColor); }
+.tool-orange { color: color-mix(in srgb, #ed5b00 85%, currentColor); }
+.tool-red { color: color-mix(in srgb, #e62d42 85%, currentColor); }
+.tool-pink { color: color-mix(in srgb, #d56199 85%, currentColor); }
+.tool-purple { color: color-mix(in srgb, #9141ac 85%, currentColor); }
+.tool-slate { color: color-mix(in srgb, #6f8396 85%, currentColor); }
+
+.composer-tool-separator {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}
+
+.composer-tool-menu {
+  position: relative;
+}
+
+.composer-tool-choices {
+  right: auto;
+  left: 0;
+  min-width: 140px;
+}
+
 .composer-format {
+  position: relative;
+  margin-left: 6px;
+  padding: 0;
   background: var(--border);
   font-weight: 700;
 }
 
-.composer-body {
+.composer-format select {
+  min-height: 32px;
+  padding: 0 30px 0 10px;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.composer-format > .icon {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+
+.composer-body-area {
+  display: flex;
   flex: 1;
   min-height: 120px;
   margin: 0 12px 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--view-bg);
+}
+
+.composer-body {
+  flex: 1;
   padding: 12px;
   resize: none;
   border: 0;
-  border-radius: 12px;
-  background: var(--view-bg);
+  background: transparent;
   color: inherit;
   font-family: inherit;
   line-height: 1.5;
+}
+
+.composer-body:focus {
+  outline: none;
+}
+
+.composer-source {
+  font-family: monospace;
+}
+
+.composer-preview {
+  flex: 1;
+  border: none;
+  display: block;
+}
+
+.insert-dialog input[type='url'],
+.insert-number input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  font: inherit;
+}
+
+.insert-dialog input[type='url'] {
+  display: block;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.insert-number,
+.insert-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.insert-number span {
+  min-width: 70px;
+}
+
+.insert-number input {
+  width: 80px;
+}
+
+.insert-check {
+  margin-bottom: 20px;
 }
 
 .recipient-picker-button {

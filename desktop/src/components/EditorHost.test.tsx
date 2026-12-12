@@ -53,16 +53,16 @@ describe('EditorHost', () => {
     ref.current!.placeCaretAt(3, 4);
     const html = ref.current!.getHtml();
     expect(posted.mock.calls).toEqual([
-      [{ type: 'call', id: 5, name: 'exec', args: ['bold', null] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 6, name: 'setHtml', args: ['<p>x</p>', true] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 7, name: 'placeCaretAt', args: [3, 4] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 8, name: 'getHtml', args: [] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 7, name: 'exec', args: ['bold', null] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 8, name: 'setHtml', args: ['<p>x</p>', true] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 9, name: 'placeCaretAt', args: [3, 4] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 10, name: 'getHtml', args: [] }, 'alcedo-mail://localhost'],
     ]);
-    post({ type: 'result', id: 8, value: '<p>x</p>' }, frame);
+    post({ type: 'result', id: 10, value: '<p>x</p>' }, frame);
     await expect(html).resolves.toBe('<p>x</p>');
   });
 
-  it('gives the frame the theme and text size once it is ready, and again when they change', () => {
+  it('gives the frame the theme, text size and spell checking once it is ready, and again when they change', () => {
     const { container, rerender } = render(<EditorHost src={SRC} fontPx={16} />);
     const frame = frameWindowOf(container);
     const posted = vi.spyOn(frame, 'postMessage').mockImplementation(() => undefined);
@@ -73,16 +73,30 @@ describe('EditorHost', () => {
       });
     expect(looks()).toEqual([]);
     post({ type: 'ready' }, frame);
-    expect(looks().slice(-2)).toEqual([
+    expect(looks().slice(-3)).toEqual([
       ['setTheme', false],
       ['setFontSize', 16],
+      ['setSpellCheck', true],
     ]);
     posted.mockClear();
-    rerender(<EditorHost src={SRC} fontPx={20} />);
+    rerender(<EditorHost src={SRC} fontPx={20} spellCheck={false} />);
     expect(looks()).toEqual([
       ['setTheme', false],
       ['setFontSize', 20],
+      ['setSpellCheck', false],
     ]);
+  });
+
+  it('passes on the keys the page acts on, and no other', () => {
+    const onKey = vi.fn();
+    const { container } = render(<EditorHost src={SRC} fontPx={14} onKey={onKey} />);
+    const frame = frameWindowOf(container);
+    post({ type: 'ready' }, frame);
+    post({ type: 'key', key: 'link' }, frame);
+    post({ type: 'key', key: 'escape' }, window);
+    post({ type: 'key', key: 'quit' }, frame);
+    post({ type: 'key', key: { toString: () => 'link' } }, frame);
+    expect(onKey.mock.calls).toEqual([['link']]);
   });
 
   it('stops listening when it goes away', () => {

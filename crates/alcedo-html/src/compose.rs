@@ -260,6 +260,90 @@ pub fn html_to_plain_email(html: &str) -> String {
     decode_basic_entities(&collapse_whitespace_lines(&out))
 }
 
+/// Elements that plain text cannot keep: their look, their address, or their
+/// layout is lost when the body becomes text.
+const FORMATTING_TAGS: &[&str] = &[
+    "a",
+    "b",
+    "strong",
+    "i",
+    "em",
+    "u",
+    "s",
+    "del",
+    "strike",
+    "code",
+    "pre",
+    "ul",
+    "ol",
+    "blockquote",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "table",
+    "img",
+    "font",
+];
+
+/// The line height the editor writes on every block; it is not the user's.
+const EDITOR_LINE_HEIGHT: &str = "1.5";
+
+/// True when `html` (a compose body) holds something its plain-text form
+/// loses: bold, a link, a list, a heading, a table, an image, a colour or a
+/// line spacing of its own. Paragraphs and line breaks alone are not.
+pub fn html_has_formatting(html: &str) -> bool {
+    let clean = sanitize_compose_html(html);
+    let mut rest = clean.as_str();
+    while let Some(start) = rest.find('<') {
+        rest = &rest[start + 1..];
+        let end = rest.find('>').unwrap_or(rest.len());
+        let tag = &rest[..end];
+        rest = &rest[end..];
+        if tag.starts_with('/') || tag.starts_with('!') {
+            continue;
+        }
+        let name: String = tag
+            .chars()
+            .take_while(|ch| ch.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        if FORMATTING_TAGS.contains(&name.as_str()) {
+            return true;
+        }
+        if let Some(style) = attribute_value(tag, "style")
+            && style_has_formatting(style)
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// The value of `name="…"` in a tag the sanitiser wrote (it always quotes).
+fn attribute_value<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    let at = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+    let value = &tag[at..];
+    Some(&value[..value.find('"')?])
+}
+
+fn style_has_formatting(style: &str) -> bool {
+    style.split(';').any(|declaration| {
+        let Some((property, value)) = declaration.split_once(':') else {
+            return false;
+        };
+        let property = property.trim().to_ascii_lowercase();
+        match property.as_str() {
+            property if property.starts_with("margin") => false,
+            "line-height" => value.trim() != EDITOR_LINE_HEIGHT,
+            _ => true,
+        }
+    })
+}
+
 /// Heuristic: true when the plain-text body likely contains Markdown.
 pub fn looks_like_markdown(text: &str) -> bool {
     if text.trim().is_empty() {
@@ -860,6 +944,44 @@ fn decode_basic_entities(input: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn paragraphs_breaks_and_the_editors_own_spacing_are_not_formatting() {
+        for html in [
+            "",
+            "plain words",
+            "<div>one</div><div><br></div><p>two</p>",
+            r#"<div style="margin: 0px; line-height: 1.5;">typed</div>"#,
+            r#"<div class="alcedo-signature">-- <br>Ada</div>"#,
+        ] {
+            assert!(!html_has_formatting(html), "{html}");
+        }
+    }
+
+    #[test]
+    fn marks_links_lists_tables_images_and_own_styles_are_formatting() {
+        for html in [
+            "<b>bold</b>",
+            "<div>a <i>word</i></div>",
+            r#"<a href="https://example.com">site</a>"#,
+            "<ul><li>one</li></ul>",
+            "<h2>Title</h2>",
+            "<blockquote>quoted</blockquote>",
+            "<table><tr><td>x</td></tr></table>",
+            r#"<img src="cid:logo">"#,
+            r#"<span style="color: red">red</span>"#,
+            r#"<div style="line-height: 2">double</div>"#,
+        ] {
+            assert!(html_has_formatting(html), "{html}");
+        }
+    }
+
+    #[test]
+    fn what_the_sanitiser_drops_is_not_counted() {
+        assert!(!html_has_formatting(
+            r#"<script>x()</script><div onclick="x()">hi</div>"#
+        ));
+    }
     use super::*;
 
     #[test]

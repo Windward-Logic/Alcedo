@@ -1,14 +1,15 @@
 // The message being written, in the reader's place. Rust owns what it is (its
-// account, whether it may be discarded); this screen holds what is being typed
-// and tells Rust: a header field on each change, the body when typing pauses.
+// account, its format, whether it may be discarded); this screen holds what is
+// being typed and tells Rust: a header field on each change, the body when
+// typing pauses.
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
-import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposerChange } from '../bindings/ComposerChange';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { Intent } from '../bindings/Intent';
 import type { RecipientField as RecipientFieldName } from '../bindings/RecipientField';
 import { t } from '../i18n/t';
+import { ComposerBody } from './ComposerBody';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
 
@@ -19,6 +20,8 @@ interface Props {
   composer: ComposerDto;
   /** The body's text size in pixels. */
   fontPx: number;
+  /** Whether misspelled words are underlined (GNOME's `spell-check-inline`). */
+  spellCheck?: boolean;
   submit(intent: Intent): Promise<void>;
 }
 
@@ -64,10 +67,17 @@ function useFields(composer: ComposerDto) {
   return [fields, setField] as const;
 }
 
-/** The body as typed, sent after a pause and whenever `flush` is called. */
+/** The body as typed, sent after a pause and whenever `flush` is called.
+ * Rust rewrites it now and then (another format, the HTML source made safe)
+ * and says so with a new `body_revision`; the typed body gives way then. */
 function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
   const [body, setBody] = useState(composer.body);
-  const unsent = useRef<{ body: string; format: BodyFormat } | null>(null);
+  const [revision, setRevision] = useState(composer.body_revision);
+  if (composer.body_revision !== revision) {
+    setRevision(composer.body_revision);
+    setBody(composer.body);
+  }
+  const unsent = useRef<{ body: string; format: ComposerDto['format'] } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -75,6 +85,11 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
     send({ type: 'ComposerBody', id: composer.id, ...unsent.current });
     unsent.current = null;
   }, [composer.id, send]);
+  const takeBody = () => {
+    window.clearTimeout(timer.current);
+    unsent.current = null;
+    return body;
+  };
   const type = (text: string) => {
     setBody(text);
     unsent.current = { body: text, format: composer.format };
@@ -82,13 +97,13 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
     timer.current = window.setTimeout(flush, BODY_PAUSE_MS);
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  return { body, type, flush };
+  return { body, type, flush, takeBody };
 }
 
-export function Composer({ composer, fontPx, submit }: Props) {
+export function Composer({ composer, fontPx, spellCheck = true, submit }: Props) {
   const send = useInOrder(submit);
   const [fields, setField] = useFields(composer);
-  const { body, type, flush } = useBody(composer, send);
+  const { body, type, flush, takeBody } = useBody(composer, send);
   const [showCc, setShowCc] = useState(composer.cc.chips.length > 0 || composer.cc.pending !== '');
   const [showBcc, setShowBcc] = useState(composer.bcc.chips.length > 0 || composer.bcc.pending !== '');
   const to = useRef<HTMLInputElement>(null);
@@ -176,7 +191,11 @@ export function Composer({ composer, fontPx, submit }: Props) {
           <select
             value={composer.account}
             disabled={composer.accounts.length < 2}
-            onChange={(event) => change({ field: 'account', account: event.target.value })}
+            onChange={(event) => {
+              // Another account may convert the body; Rust needs it first.
+              flush();
+              change({ field: 'account', account: event.target.value });
+            }}
           >
             {composer.accounts.map((account) => (
               <option key={account.id} value={account.id}>
@@ -192,14 +211,11 @@ export function Composer({ composer, fontPx, submit }: Props) {
         {showBcc && <RecipientField {...recipientProps('bcc', t('Bcc'))} inputRef={bcc} />}
         {subject}
       </div>
-      <Tools format={composer.format} />
-      <textarea
-        className="composer-body"
-        aria-label={t('Message body')}
-        style={{ fontSize: fontPx }}
-        value={body}
-        onChange={(event) => type(event.target.value)}
-        onBlur={flush}
+      <ComposerBody
+        composer={composer}
+        fontPx={fontPx}
+        spellCheck={spellCheck}
+        channel={{ body, type, flush, takeBody, send, onEscape: discard }}
       />
     </section>
   );
@@ -270,28 +286,6 @@ function FromField({ value, choices, onChange }: { value: string; choices: strin
           ))}
         </ul>
       )}
-    </div>
-  );
-}
-
-/** Attachments, signature, snippets and the format arrive in later tasks. */
-function Tools({ format }: { format: BodyFormat }) {
-  const soon = t('Coming soon');
-  return (
-    <div className="composer-tools" role="toolbar" aria-label={t('Formatting toolbar')}>
-      <button type="button" className="composer-button" disabled title={soon} aria-label={t('Attach files')}>
-        <Icon name="attachment" />
-      </button>
-      <button type="button" className="composer-button" disabled title={soon} aria-label={t('Include signature')}>
-        <Icon name="signature" />
-      </button>
-      <button type="button" className="composer-button" disabled title={soon} aria-label={t('Insert snippet')}>
-        <Icon name="snippet" />
-      </button>
-      <button type="button" className="composer-format" disabled title={soon} aria-label={t('Message format')}>
-        {format === 'markdown' ? t('Markdown') : t('Plain text')}
-        <Icon name="chevronDown" />
-      </button>
     </div>
   );
 }

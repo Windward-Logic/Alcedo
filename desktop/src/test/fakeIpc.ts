@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import type { ComposeEdit } from '../bindings/ComposeEdit';
 import type { Patch } from '../bindings/Patch';
 import type { RecipientPickerPageDto } from '../bindings/RecipientPickerPageDto';
 import type { RecipientPickerTab } from '../bindings/RecipientPickerTab';
@@ -35,6 +36,7 @@ export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot, rows = sta
       void [tab, query, offset, limit];
       return { items: [], total: 0 };
     }),
+    composeEdit: vi.fn(async (edit: ComposeEdit, selection: string): Promise<string> => `${edit.kind}(${selection})`),
     onPatch: vi.fn(async (onPatch: (patch: Patch) => void) => {
       listener = onPatch;
       return () => {

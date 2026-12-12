@@ -73,6 +73,11 @@ pub struct SettingsDto {
     pub compose_format_by_account: Vec<String>,
     /// GNOME's `editor-font-size`: the body's text size in pixels (10 to 24).
     pub editor_font_size: i32,
+    /// GNOME's `spell-check-inline`: underline misspelled words in the body.
+    pub spell_check_inline: bool,
+    /// GNOME's `spell-check-language`: a dictionary name such as `en_US`;
+    /// empty follows the system language. Only WebKitGTK can be told one.
+    pub spell_check_language: String,
 }
 
 impl Default for SettingsDto {
@@ -104,6 +109,8 @@ impl Default for SettingsDto {
             compose_format: "plain".into(),
             compose_format_by_account: Vec::new(),
             editor_font_size: 14,
+            spell_check_inline: true,
+            spell_check_language: String::new(),
         }
     }
 }
@@ -226,6 +233,8 @@ mod tests {
         assert_eq!(settings.compose_format, "plain");
         assert!(settings.compose_format_by_account.is_empty());
         assert_eq!(settings.editor_font_size, 14);
+        assert!(settings.spell_check_inline);
+        assert!(settings.spell_check_language.is_empty());
     }
 
     #[test]

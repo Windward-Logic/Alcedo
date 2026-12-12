@@ -9,6 +9,7 @@ import { IpcContext } from '../ipc/context';
 import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { fakeIpc } from '../test/fakeIpc';
 import { BODY_PAUSE_MS, Composer } from './Composer';
+import { MAIL_FRAME_SANDBOX } from './Reader';
 
 const draft: ComposerDto = {
   id: 1,
@@ -26,6 +27,10 @@ const draft: ComposerDto = {
   subject: '',
   body: '',
   format: 'plain',
+  body_revision: 0,
+  editor_url: 'alcedo-mail://localhost/compose/1',
+  preview_url: null,
+  can_preview: false,
 };
 
 const chip = (text: string, over: Partial<RecipientDto> = {}): RecipientDto => ({
@@ -371,6 +376,148 @@ describe('Composer', () => {
         expect(fake.ipc.recipientSuggestions).not.toHaveBeenCalled();
         expect(screen.queryByRole('listbox')).toBeNull();
       });
+    });
+  });
+
+  describe('formats', () => {
+    const as = (format: ComposerDto['format'], over: Partial<ComposerDto> = {}): ComposerDto => ({ ...draft, format, ...over });
+    const tool = (name: string) => screen.queryByRole('button', { name });
+    const formatBox = () => screen.getByRole('combobox', { name: 'Message format' });
+    const select = (field: HTMLElement, start: number, end: number) => (field as HTMLTextAreaElement).setSelectionRange(start, end);
+
+    it('shows GNOME’s tools for each format', () => {
+      const { update } = renderComposer();
+      expect(tool('Bold (Ctrl+B)')).toBeNull();
+      expect(tool('Attach files')).not.toBeNull();
+      expect(tool('Preview (Ctrl+Shift+P)')).toBeNull();
+      update(as('markdown', { can_preview: true }));
+      expect(tool('Bold (Ctrl+B)')).toBeEnabled();
+      expect(tool('Underline (Ctrl+U)')).toBeDisabled();
+      expect(tool('Preview (Ctrl+Shift+P)')).toBeEnabled();
+      expect(tool('Insert table')).toBeNull();
+      update(as('html'));
+      expect(tool('Insert table')).toBeEnabled();
+      expect(tool('HTML source (Ctrl+Shift+H)')).toBeEnabled();
+      expect(screen.queryByRole('textbox', { name: 'Message body' })).toBeNull();
+      expect(document.querySelector('iframe.editor-frame')?.getAttribute('src')).toBe(draft.editor_url);
+    });
+
+    it('offers plain text that looks like Markdown a preview only', () => {
+      renderComposer(as('plain', { can_preview: true }));
+      expect(tool('Preview (Ctrl+Shift+P)')).toHaveAttribute('title', 'Preview only. Switch the format dropdown to Markdown to send a formatted message.');
+    });
+
+    it('sends a format choice with the body as typed, and nothing after it', async () => {
+      const { sent } = renderComposer();
+      type(bodyField(), 'Hi there');
+      fireEvent.change(formatBox(), { target: { value: 'markdown' } });
+      await settle(BODY_PAUSE_MS);
+      expect(sent).toEqual([{ type: 'ComposerFormat', id: 1, format: 'markdown', body: 'Hi there' }]);
+    });
+
+    it('takes the body when Rust rewrites it, and only then', () => {
+      const { update } = renderComposer();
+      type(bodyField(), 'typed');
+      update(as('plain', { body: 'an echo' }));
+      expect(bodyField()).toHaveValue('typed');
+      update(as('markdown', { body: '**converted**', body_revision: 1 }));
+      expect(bodyField()).toHaveValue('**converted**');
+    });
+
+    it('sends the body before another account, which may convert it', async () => {
+      const { sent } = renderComposer({ ...draft, accounts: [...draft.accounts, { id: 'b', label: 'Bob' }] });
+      type(bodyField(), 'Hello');
+      fireEvent.change(screen.getByRole('combobox', { name: 'Account' }), { target: { value: 'b' } });
+      await settle();
+      expect(sent.map((intent) => intent.type)).toEqual(['ComposerBody', 'ComposerEdit']);
+    });
+
+    it('marks up the selected Markdown text with GNOME’s rule, in Rust', async () => {
+      const { sent, fake } = renderComposer(as('markdown', { body: 'make this bold' }));
+      select(bodyField(), 10, 14);
+      fireEvent.click(tool('Bold (Ctrl+B)')!);
+      await settle(BODY_PAUSE_MS);
+      expect(fake.ipc.composeEdit).toHaveBeenCalledWith({ kind: 'bold' }, 'bold');
+      expect(bodyField()).toHaveValue('make this bold(bold)');
+      expect(sent).toEqual([{ type: 'ComposerBody', id: 1, body: 'make this bold(bold)', format: 'markdown' }]);
+    });
+
+    it('leaves Markdown alone when nothing is selected, as GNOME does', async () => {
+      const { fake } = renderComposer(as('markdown', { body: 'words' }));
+      select(bodyField(), 2, 2);
+      fireEvent.keyDown(bodyField(), { key: 'b', ctrlKey: true });
+      await settle();
+      expect(fake.ipc.composeEdit).not.toHaveBeenCalled();
+      expect(bodyField()).toHaveValue('words');
+    });
+
+    it('links the selected Markdown text to the address asked for', async () => {
+      const { fake } = renderComposer(as('markdown', { body: 'see site' }));
+      select(bodyField(), 4, 8);
+      fireEvent.keyDown(bodyField(), { key: 'k', ctrlKey: true });
+      const dialog = within(screen.getByRole('dialog', { name: 'Insert link' }));
+      expect(dialog.getByRole('button', { name: 'Insert' })).toBeDisabled();
+      type(dialog.getByRole('textbox', { name: 'Insert link' }), ' https://example.com ');
+      fireEvent.click(dialog.getByRole('button', { name: 'Insert' }));
+      await settle();
+      expect(fake.ipc.composeEdit).toHaveBeenCalledWith({ kind: 'link', url: 'https://example.com' }, 'site');
+      expect(bodyField()).toHaveValue('see link(site)');
+    });
+
+    it('sends the body, then asks for the preview, and shows it in a frame that runs nothing', async () => {
+      const { sent, update } = renderComposer(as('markdown', { can_preview: true }));
+      type(bodyField(), '**x**');
+      fireEvent.keyDown(bodyField(), { key: 'P', ctrlKey: true, shiftKey: true });
+      await settle();
+      expect(sent).toEqual([
+        { type: 'ComposerBody', id: 1, body: '**x**', format: 'markdown' },
+        { type: 'ComposerPreview', id: 1, shown: true },
+      ]);
+      update(as('markdown', { can_preview: true, preview_url: 'alcedo-mail://localhost/preview/1?k=ab' }));
+      const frame = document.querySelector('iframe.composer-preview')!;
+      expect(frame.getAttribute('src')).toBe('alcedo-mail://localhost/preview/1?k=ab');
+      expect(frame.getAttribute('sandbox')).toBe(MAIL_FRAME_SANDBOX);
+      expect(tool('Bold (Ctrl+B)')).toBeDisabled();
+      expect(screen.queryByRole('textbox', { name: 'Message body' })).toBeNull();
+    });
+
+    it('shows the HTML source as typed and sends what was written there when it is left', async () => {
+      const { sent } = renderComposer(as('html', { body: '<p>a</p>' }));
+      fireEvent.click(tool('HTML source (Ctrl+Shift+H)')!);
+      const source = screen.getByRole('textbox', { name: 'HTML source' });
+      expect(source).toHaveValue('<p>a</p>');
+      expect(tool('Bold (Ctrl+B)')).toBeDisabled();
+      type(source, '<p>b</p>');
+      fireEvent.keyDown(source, { key: 'H', ctrlKey: true, shiftKey: true });
+      await settle();
+      expect(sent).toEqual([{ type: 'ComposerHtmlSource', id: 1, html: '<p>b</p>' }]);
+      expect(screen.queryByRole('textbox', { name: 'HTML source' })).toBeNull();
+    });
+
+    it('switches format from the HTML source with what was written there', async () => {
+      const { sent } = renderComposer(as('html', { body: '<p>a</p>' }));
+      fireEvent.click(tool('HTML source (Ctrl+Shift+H)')!);
+      type(screen.getByRole('textbox', { name: 'HTML source' }), '<p>b</p>');
+      fireEvent.change(formatBox(), { target: { value: 'plain' } });
+      await settle();
+      expect(sent).toEqual([
+        { type: 'ComposerHtmlSource', id: 1, html: '<p>b</p>' },
+        { type: 'ComposerFormat', id: 1, format: 'plain', body: '<p>b</p>' },
+      ]);
+    });
+
+    it('asks for a table GNOME’s size limits allow', async () => {
+      renderComposer(as('html'));
+      fireEvent.click(tool('Insert table')!);
+      const dialog = within(screen.getByRole('dialog', { name: 'Insert table' }));
+      const rows = dialog.getByRole('spinbutton', { name: 'Rows' });
+      expect(rows).toHaveValue(3);
+      fireEvent.change(rows, { target: { value: '40' } });
+      expect(rows).toHaveValue(10);
+      fireEvent.change(dialog.getByRole('spinbutton', { name: 'Columns' }), { target: { value: '0' } });
+      expect(dialog.getByRole('spinbutton', { name: 'Columns' })).toHaveValue(1);
+      fireEvent.keyDown(rows, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
 });

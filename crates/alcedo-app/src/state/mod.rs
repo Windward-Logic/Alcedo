@@ -101,6 +101,13 @@ pub enum Effect {
         key: String,
         document: PreparedDocument,
     },
+    /// Keep this Markdown preview so the protocol handler can serve it under
+    /// `key` (at `/preview/<composer>?k=<key>`), in place of the last one.
+    StorePreview {
+        composer: u32,
+        key: String,
+        document: PreparedDocument,
+    },
     /// Keep these inline images so `/cid/<sha256>` can serve them.
     StoreInlineImages { images: Vec<CidInline> },
     /// Open an `http` or `https` link in the system browser.
@@ -485,6 +492,15 @@ impl AppState {
     fn is_inbox(&self, id: FolderId) -> bool {
         self.folder(id)
             .is_some_and(|folder| folder.special == SpecialUse::Inbox)
+    }
+
+    /// The look of a Markdown preview: the reader's colours at the editor's
+    /// text size, as GNOME's preview.
+    fn preview_look(&self) -> DocumentLook {
+        DocumentLook {
+            font_px: self.settings.editor_font_size,
+            ..self.look()
+        }
     }
 
     fn look(&self) -> DocumentLook {

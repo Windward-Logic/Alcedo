@@ -2,7 +2,7 @@
 //! mail, or deleting, emptying or date-deleting a folder. Destructive commands
 //! leave only through an accepted question.
 
-use alcedo_core::{Folder, FolderId};
+use alcedo_core::{ComposeFormat, Folder, FolderId};
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
@@ -34,6 +34,11 @@ pub(super) enum Ask {
     ClearActivity,
     /// Close the composer `0`, which holds something.
     DiscardDraft(u32),
+    /// Switch `composer` to `format`, which drops its formatting.
+    SwitchFormat {
+        composer: u32,
+        format: ComposeFormat,
+    },
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -89,6 +94,9 @@ pub(super) fn answer<Tz: TimeZone>(
         }
         Ask::ClearActivity => activity::clear(state),
         Ask::DiscardDraft(composer) => composing::close(state, composer, out),
+        Ask::SwitchFormat { composer, format } => {
+            composing::switch_format(state, composer, format, out);
+        }
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -119,6 +127,19 @@ fn open_link_question(url: &str, named: &str) -> QuestionText {
             target = target
         ),
         accept_label: tr!("Open Link"),
+    }
+}
+
+/// The question before HTML formatting is dropped, as Gmail, Outlook and
+/// Apple Mail ask it.
+fn switch_format_question(format: ComposeFormat) -> QuestionText {
+    QuestionText {
+        title: match format {
+            ComposeFormat::Markdown => tr!("Switch to Markdown?"),
+            ComposeFormat::Plain | ComposeFormat::Html => tr!("Switch to Plain Text?"),
+        },
+        body: tr!("The text is kept, but bold, links, lists and other formatting are removed."),
+        accept_label: tr!("Switch"),
     }
 }
 
@@ -161,6 +182,7 @@ impl AppState {
                 body: tr!("Your message has not been sent."),
                 accept_label: tr!("Discard"),
             },
+            Ask::SwitchFormat { format, .. } => switch_format_question(*format),
             Ask::DeleteFolder(id) => self.folder_question(*id, delete_folder_question)?,
             Ask::EmptyFolder(id) => self.folder_question(*id, empty_folder_question)?,
             Ask::DeleteBefore { folder, today } => {

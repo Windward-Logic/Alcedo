@@ -135,7 +135,13 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               />
             )}
             {composer && (
-              <Composer key={composer.id} composer={composer} fontPx={settings.editor_font_size} submit={submit} />
+              <Composer
+                key={composer.id}
+                composer={composer}
+                fontPx={settings.editor_font_size}
+                spellCheck={settings.spell_check_inline}
+                submit={submit}
+              />
             )}
           </div>
         </main>

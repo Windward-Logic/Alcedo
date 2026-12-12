@@ -7,13 +7,14 @@
 //! no script runs even if one slips through, and no remote loads unless the
 //! document was prepared with remote images allowed.
 
-use alcedo_app::mail_document::PreparedDocument;
+use alcedo_app::mail_document::{PREVIEW_PATH_PREFIX, PreparedDocument};
 use alcedo_core::MessageId;
 use tauri::http::{Response, StatusCode, header};
 
 use crate::webview_policy::mail_origin;
 
-/// Length of the document key `AppState` puts in `?k=`.
+/// Length of the document key `AppState` puts in `?k=` (a mail's or a
+/// preview's).
 const DOCUMENT_KEY_LEN: usize = 32;
 
 /// Length of a hex SHA-256, the name of an inline image.
@@ -23,6 +24,8 @@ const SHA256_HEX_LEN: usize = 64;
 pub trait ResourceStore {
     fn document(&self, message: MessageId, key: &str) -> Option<&PreparedDocument>;
     fn inline_image(&self, sha256: &str) -> Option<&[u8]>;
+    /// A composer's Markdown preview, rendered by `AppState`.
+    fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument>;
 }
 
 /// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
@@ -40,6 +43,9 @@ pub fn build_response(
     }
     if let Some(sha) = path.strip_prefix("/cid/") {
         return inline_image_response(sha, store);
+    }
+    if let Some(id) = path.strip_prefix(PREVIEW_PATH_PREFIX) {
+        return preview_response(id, query, store, frame_ancestors);
     }
     not_found()
 }
@@ -59,6 +65,30 @@ fn message_response(
     let Some(document) = store.document(MessageId(id), key) else {
         return not_found();
     };
+    document_response(document, frame_ancestors)
+}
+
+/// A Markdown preview is served like a mail: the same policy, so no script
+/// runs in it and nothing loads from the network.
+fn preview_response(
+    id: &str,
+    query: &str,
+    store: &impl ResourceStore,
+    frame_ancestors: &str,
+) -> Response<Vec<u8>> {
+    let Ok(id) = id.parse::<u32>() else {
+        return not_found();
+    };
+    let Some(key) = query_value(query, "k").filter(|key| is_hex(key, DOCUMENT_KEY_LEN)) else {
+        return not_found();
+    };
+    let Some(document) = store.preview(id, key) else {
+        return not_found();
+    };
+    document_response(document, frame_ancestors)
+}
+
+fn document_response(document: &PreparedDocument, frame_ancestors: &str) -> Response<Vec<u8>> {
     with_common_headers(Response::builder())
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         .header(
@@ -150,6 +180,7 @@ mod tests {
     struct Store {
         documents: HashMap<(MessageId, String), PreparedDocument>,
         images: HashMap<String, Vec<u8>>,
+        previews: HashMap<(u32, String), PreparedDocument>,
     }
 
     impl ResourceStore for Store {
@@ -158,6 +189,37 @@ mod tests {
         }
         fn inline_image(&self, sha256: &str) -> Option<&[u8]> {
             self.images.get(sha256).map(Vec::as_slice)
+        }
+        fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument> {
+            self.previews.get(&(composer, key.to_string()))
+        }
+    }
+
+    #[test]
+    fn a_preview_is_served_under_its_key_with_the_mail_policy() {
+        let mut store = Store::default();
+        store.previews.insert(
+            (3, KEY.to_string()),
+            PreparedDocument {
+                html: "<p><strong>hi</strong></p>".into(),
+                allows_remote_images: false,
+            },
+        );
+        let response = build_response(&format!("/preview/3?k={KEY}"), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_of(&response, header::CONTENT_SECURITY_POLICY),
+            mail_csp(false, ANCESTORS)
+        );
+        for path in [
+            "/preview/3".to_string(),
+            "/preview/4?k=0123456789abcdef0123456789abcdef".to_string(),
+            "/preview/3?k=wrong".to_string(),
+            format!("/preview/x?k={KEY}"),
+            format!("/preview/-3?k={KEY}"),
+        ] {
+            let response = build_response(&path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
         }
     }
 

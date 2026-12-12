@@ -14,6 +14,7 @@ mod host;
 mod local_files;
 pub mod protocol;
 mod settings_store;
+mod spell_check;
 pub mod webview_policy;
 mod window_frame;
 
@@ -131,6 +132,7 @@ fn origin_guarded_commands(
         commands::search_suggestions,
         commands::recipient_picker,
         commands::recipient_suggestions,
+        commands::compose_edit,
         commands::window_frame,
     ];
     move |invoke| {
@@ -238,6 +240,7 @@ fn start_app(
         );
     }
     let size = (settings.window_width, settings.window_height);
+    let spell_language = settings.spell_check_language.clone();
     let state = AppState::new(
         AppConfig {
             mail_origin: mail_origin().to_string(),
@@ -265,7 +268,7 @@ fn start_app(
     let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
     tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
     app.manage(drafts);
-    open_main_window(app, bridge, trusted, size)
+    open_main_window(app, bridge, trusted, size, &spell_language)
 }
 
 /// The main window, with the load and new-window rules from
@@ -275,6 +278,7 @@ fn open_main_window(
     bridge: BridgeHandle,
     trusted: TrustedOrigins,
     (width, height): (u32, u32),
+    spell_language: &str,
 ) -> tauri::Result<()> {
     let links = bridge.clone();
     let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()))
@@ -301,6 +305,10 @@ fn open_main_window(
     app.manage(frame.clone());
     #[cfg(target_os = "linux")]
     window_frame::install(&window, frame)?;
+    #[cfg(target_os = "linux")]
+    spell_check::enable(&window, spell_language)?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = spell_language;
     let sized = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Resized(size) = event

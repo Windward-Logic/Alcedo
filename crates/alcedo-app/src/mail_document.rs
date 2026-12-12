@@ -12,6 +12,9 @@ use crate::reader_body::{CanvasPaint, build_reader_wrapped_document, prepare_bod
 /// Path prefix the protocol handler serves inline images from.
 pub const CID_PATH_PREFIX: &str = "/cid/";
 
+/// Path prefix the protocol handler serves a composer's Markdown preview from.
+pub const PREVIEW_PATH_PREFIX: &str = "/preview/";
+
 /// Makes every link ask for a new window, which the app catches and opens in
 /// the system browser. The sanitiser drops `target` from links, so none can
 /// override it.
@@ -87,6 +90,18 @@ pub fn prepare_mail_document(
         html: wrapped.replacen("<head>", &format!("<head>\n{BASE_TARGET}"), 1),
         allows_remote_images: allow_remote,
     }
+}
+
+/// The Markdown `source` of a message being written, rendered by
+/// `alcedo-html` and made into a document like a received mail's: sanitised
+/// twice, no remote images, and links that ask for a new window.
+pub fn prepare_preview_document(source: &str, look: &DocumentLook) -> PreparedDocument {
+    let body = MailBody {
+        html: alcedo_html::markdown_to_html(source),
+        text: source.to_string(),
+        cid_to_sha: HashMap::new(),
+    };
+    prepare_mail_document(&body, false, look)
 }
 
 #[cfg(test)]
@@ -195,5 +210,18 @@ mod tests {
     fn plain_text_mail_has_no_remote_images() {
         let body = MailBody::new(String::new(), "see https://example.com/a.png".into(), &[]);
         assert!(!body.has_remote_images());
+    }
+
+    #[test]
+    fn a_markdown_preview_is_rendered_and_runs_nothing() {
+        let doc = prepare_preview_document(
+            "**bold** [site](https://example.com)\n\n![](https://tracker.example/p.gif)\n\n<script>x()</script>",
+            &look(),
+        );
+        assert!(doc.html.contains("<strong>bold</strong>"), "{}", doc.html);
+        assert!(doc.html.contains(BASE_TARGET), "links ask for a new window");
+        assert!(!doc.html.contains("<script"), "{}", doc.html);
+        assert!(!doc.html.contains("<img"), "no remote image: {}", doc.html);
+        assert!(!doc.allows_remote_images);
     }
 }

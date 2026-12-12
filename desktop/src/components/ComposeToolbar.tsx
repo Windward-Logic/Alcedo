@@ -1,0 +1,269 @@
+// The composer's formatting toolbar, as GNOME's (`compose_toolbar.rs`): which
+// buttons show for plain text, HTML and Markdown, and which are greyed out
+// while the HTML source or the Markdown preview is shown. It only draws and
+// reports what was pressed; the composer carries each action out.
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from 'react';
+
+import type { BodyFormat } from '../bindings/BodyFormat';
+import type { ComposeEdit } from '../bindings/ComposeEdit';
+import { t } from '../i18n/t';
+import { Icon } from './Icon';
+import { TOOL_GLYPHS, type ToolGlyphName } from './toolGlyphs';
+
+/** What a toolbar button asks the composer to do. */
+export type ToolAction =
+  | { kind: 'exec'; command: string; value?: string }
+  | { kind: 'wrapTag'; tag: string }
+  | { kind: 'lineSpacing'; multiplier: string }
+  | { kind: 'markdown'; edit: ComposeEdit }
+  | { kind: 'link' }
+  | { kind: 'table' }
+  | { kind: 'source' }
+  | { kind: 'preview' };
+
+interface Props {
+  format: BodyFormat;
+  /** The HTML source is shown in place of the editor. */
+  isSource: boolean;
+  /** The Markdown preview is shown in place of the text. */
+  isPreview: boolean;
+  /** Plain text that looks like Markdown may be previewed too. */
+  canPreview: boolean;
+  onAction(action: ToolAction): void;
+  onFormat(format: BodyFormat): void;
+}
+
+const FORMATS: { format: BodyFormat; label: () => string }[] = [
+  { format: 'plain', label: () => t('Plain text') },
+  { format: 'html', label: () => 'HTML' },
+  { format: 'markdown', label: () => t('Markdown') },
+];
+
+const HEADINGS: { tag: string; label: () => string }[] = [
+  { tag: 'p', label: () => t('Paragraph') },
+  { tag: 'h1', label: () => t('Heading 1') },
+  { tag: 'h2', label: () => t('Heading 2') },
+  { tag: 'h3', label: () => t('Heading 3') },
+];
+
+const SPACINGS: { multiplier: string; label: () => string }[] = [
+  { multiplier: '1', label: () => t('Single') },
+  { multiplier: '1.15', label: () => '1.15' },
+  { multiplier: '1.5', label: () => '1.5' },
+  { multiplier: '2', label: () => t('Double') },
+];
+
+/** A press on a tool must not take the keyboard (and the selection) out of
+ * the body. */
+const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+export function ToolGlyph({ name }: { name: ToolGlyphName }) {
+  const glyph = TOOL_GLYPHS[name];
+  return (
+    <svg className={`icon tool-glyph tool-${glyph.tint}`} viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+      {glyph.parts.map((part) => (
+        <path
+          key={part.d}
+          d={part.d}
+          opacity={'opacity' in part ? part.opacity : undefined}
+          fillRule={'evenOdd' in part ? 'evenodd' : undefined}
+        />
+      ))}
+    </svg>
+  );
+}
+
+interface ToolProps {
+  glyph: ToolGlyphName;
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  onPress?(): void;
+}
+
+function Tool({ glyph, label, title = label, disabled = false, pressed, onPress }: ToolProps) {
+  return (
+    <button
+      type="button"
+      className="composer-button composer-tool"
+      aria-label={label}
+      title={title}
+      aria-pressed={pressed}
+      disabled={disabled || !onPress}
+      onMouseDown={keepFocus}
+      onClick={onPress}
+    >
+      <ToolGlyph name={glyph} />
+    </button>
+  );
+}
+
+/** A tool that opens a short list to choose from. */
+function ToolMenu({ label, button, disabled, children }: { label: string; button: ReactNode; disabled: boolean; children(close: () => void): ReactNode }) {
+  const [isOpen, setOpen] = useState(false);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !isOpen) return;
+    event.preventDefault();
+    setOpen(false);
+  };
+  return (
+    <div className="composer-tool-menu" onKeyDown={onKeyDown} onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}>
+      <button
+        type="button"
+        className="composer-button composer-tool"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        disabled={disabled}
+        onMouseDown={keepFocus}
+        onClick={() => setOpen(!isOpen)}
+      >
+        {button}
+      </button>
+      {isOpen && (
+        <ul className="composer-choices composer-tool-choices" role="menu" aria-label={label}>
+          {children(() => setOpen(false))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function MenuItem({ label, onChoose }: { label: string; onChoose(): void }) {
+  return (
+    <li role="none">
+      <button type="button" role="menuitem" onMouseDown={keepFocus} onClick={onChoose}>
+        {label}
+      </button>
+    </li>
+  );
+}
+
+const Separator = () => <span className="composer-tool-separator" role="separator" />;
+
+export function ComposeToolbar({ format, isSource, isPreview, canPreview, onAction, onFormat }: Props) {
+  const soon = t('Coming soon');
+  const isHtml = format === 'html';
+  const isMarkdown = format === 'markdown';
+  const isStyled = isHtml || isMarkdown;
+  // GNOME greys the formatting out while the source or the preview is shown.
+  const isLocked = isSource || isPreview;
+  const act = (action: ToolAction) => () => onAction(action);
+  const exec = (command: string, value?: string) => act({ kind: 'exec', command, value });
+  const markdown = (edit: ComposeEdit) => act({ kind: 'markdown', edit });
+  const mark = (html: () => void, md: (() => void) | undefined) => (isLocked ? undefined : isHtml ? html : md);
+
+  return (
+    <div className="composer-tools" role="toolbar" aria-label={t('Formatting toolbar')}>
+      {isStyled && (
+        <>
+          <Tool glyph="bold" label={t('Bold (Ctrl+B)')} onPress={mark(exec('bold'), markdown({ kind: 'bold' }))} />
+          <Tool glyph="italic" label={t('Italic (Ctrl+I)')} onPress={mark(exec('italic'), markdown({ kind: 'italic' }))} />
+          {/* Markdown has no underline; GNOME shows the button there and it does nothing. */}
+          <Tool glyph="underline" label={t('Underline (Ctrl+U)')} onPress={mark(exec('underline'), undefined)} />
+          <Tool glyph="strikethrough" label={t('Strikethrough')} onPress={mark(exec('strikethrough'), markdown({ kind: 'strikethrough' }))} />
+          <Separator />
+        </>
+      )}
+      {isHtml && (
+        <>
+          <Tool glyph="listBullet" label={t('Bulleted list (Ctrl+Shift+8)')} disabled={isLocked} onPress={exec('insertUnorderedList')} />
+          <Tool glyph="listNumber" label={t('Numbered list (Ctrl+Shift+7)')} disabled={isLocked} onPress={exec('insertOrderedList')} />
+          <Tool glyph="quote" label={t('Quote (Ctrl+Shift+9)')} disabled={isLocked} onPress={exec('formatBlock', 'blockquote')} />
+          <ToolMenu label={t('Heading')} button={<ToolGlyph name="heading" />} disabled={isLocked}>
+            {(close) =>
+              HEADINGS.map(({ tag, label }) => (
+                <MenuItem
+                  key={tag}
+                  label={label()}
+                  onChoose={() => {
+                    close();
+                    onAction({ kind: 'exec', command: 'formatBlock', value: tag });
+                  }}
+                />
+              ))
+            }
+          </ToolMenu>
+          <ToolMenu
+            label={t('Line spacing')}
+            button={
+              <>
+                1.5
+                <Icon name="chevronDown" />
+              </>
+            }
+            disabled={isLocked}
+          >
+            {(close) =>
+              SPACINGS.map(({ multiplier, label }) => (
+                <MenuItem
+                  key={multiplier}
+                  label={label()}
+                  onChoose={() => {
+                    close();
+                    onAction({ kind: 'lineSpacing', multiplier });
+                  }}
+                />
+              ))
+            }
+          </ToolMenu>
+          <Separator />
+        </>
+      )}
+      {isStyled && (
+        <>
+          <Tool glyph="link" label={t('Insert link (Ctrl+K)')} disabled={isLocked} onPress={act({ kind: 'link' })} />
+          <Tool glyph="image" label={t('Insert image')} title={soon} />
+        </>
+      )}
+      {isHtml && (
+        <>
+          <Tool glyph="table" label={t('Insert table')} disabled={isLocked} onPress={act({ kind: 'table' })} />
+          <Tool glyph="rule" label={t('Horizontal rule')} disabled={isLocked} onPress={exec('insertHorizontalRule')} />
+          <Tool glyph="code" label={t('Inline code')} disabled={isLocked} onPress={act({ kind: 'wrapTag', tag: 'code' })} />
+          <Tool glyph="clear" label={t('Clear formatting')} disabled={isLocked} onPress={exec('removeFormat')} />
+        </>
+      )}
+      <Tool glyph="attach" label={t('Attach files')} title={soon} />
+      <Separator />
+      <Tool glyph="signature" label={t('Include signature')} title={soon} />
+      <Tool glyph="snippets" label={t('Insert snippet')} title={soon} />
+      {isMarkdown && (
+        <>
+          <Tool glyph="quote" label={t('Quote')} disabled={isLocked} onPress={markdown({ kind: 'quote' })} />
+          <Tool glyph="listBullet" label={t('Bulleted list')} disabled={isLocked} onPress={markdown({ kind: 'bullet_list' })} />
+          <Tool glyph="listNumber" label={t('Numbered list')} disabled={isLocked} onPress={markdown({ kind: 'numbered_list' })} />
+          <Tool glyph="code" label={t('Inline code')} disabled={isLocked} onPress={markdown({ kind: 'code' })} />
+        </>
+      )}
+      {isHtml && (
+        <Tool glyph="source" label={t('HTML source (Ctrl+Shift+H)')} pressed={isSource} onPress={act({ kind: 'source' })} />
+      )}
+      {(isMarkdown || canPreview) && (
+        <Tool
+          glyph="preview"
+          label={t('Preview (Ctrl+Shift+P)')}
+          title={
+            isMarkdown
+              ? t('Preview (Ctrl+Shift+P)')
+              : t('Preview only. Switch the format dropdown to Markdown to send a formatted message.')
+          }
+          pressed={isPreview}
+          onPress={act({ kind: 'preview' })}
+        />
+      )}
+      <label className="composer-format">
+        <select aria-label={t('Message format')} title={t('Message format')} value={format} onChange={(event) => onFormat(event.target.value as BodyFormat)}>
+          {FORMATS.map(({ format: value, label }) => (
+            <option key={value} value={value}>
+              {label()}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevronDown" />
+      </label>
+    </div>
+  );
+}

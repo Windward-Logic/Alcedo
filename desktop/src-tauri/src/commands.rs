@@ -2,6 +2,7 @@
 //! bridge and returns the answer. Only the app's own pages get here (see the
 //! origin guard in `lib.rs`).
 
+use alcedo_app::compose_edits::{ComposeEdit, apply_checked_edit};
 use alcedo_app::contract::{
     Intent, ListWindow, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     SearchSuggestionDto, Snapshot, ViewKey,
@@ -75,6 +76,14 @@ pub async fn recipient_suggestions(
         .recipient_suggestions(text)
         .await
         .map_err(|err| err.to_string())
+}
+
+/// The text a formatting-toolbar edit puts in place of `selection` (GNOME's
+/// rules, from `alcedo-app`). Needs no state, so it does not go through the
+/// bridge.
+#[tauri::command]
+pub fn compose_edit(edit: ComposeEdit, selection: String) -> Result<String, String> {
+    apply_checked_edit(&edit, &selection).ok_or_else(|| "edit out of range".to_string())
 }
 
 /// Whether the page rounds its bottom corners now; later changes arrive as

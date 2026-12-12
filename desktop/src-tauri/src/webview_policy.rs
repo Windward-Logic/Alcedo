@@ -6,6 +6,7 @@
 //! frame served from the app's own `alcedo-mail` scheme, so commands are also
 //! checked here by the `Origin` header of each IPC request.
 
+use alcedo_app::mail_document::PREVIEW_PATH_PREFIX;
 use tauri::Url;
 
 use crate::editor_page::is_editor_page_path;
@@ -95,10 +96,10 @@ pub fn is_trusted_ipc_request(
 }
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
-/// own pages, a mail document or a compose editor on the mail origin, and the
-/// empty page a frame starts with. Links never navigate: they ask for a new
-/// window, which the window's new-window handler turns into an `OpenLink`
-/// intent.
+/// own pages, a mail document, a Markdown preview or a compose editor on the
+/// mail origin, and the empty page a frame starts with. Links never navigate:
+/// they ask for a new window, which the window's new-window handler turns
+/// into an `OpenLink` intent.
 pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
     if url.as_str() == "about:blank" {
         return true;
@@ -108,7 +109,9 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
         return true;
     }
     is_mail_origin(&origin)
-        && (url.path().starts_with(MESSAGE_PATH_PREFIX) || is_editor_page_path(url.path()))
+        && (url.path().starts_with(MESSAGE_PATH_PREFIX)
+            || url.path().starts_with(PREVIEW_PATH_PREFIX)
+            || is_editor_page_path(url.path()))
 }
 
 /// True for this platform's form of the mail origin only: on Linux the
@@ -255,6 +258,19 @@ mod tests {
         ] {
             assert!(!may_load(&url(&refused), &trusted), "{refused}");
         }
+    }
+
+    #[test]
+    fn markdown_previews_on_the_mail_origin_may_load() {
+        let trusted = built();
+        assert!(may_load(
+            &url(&format!("{}/preview/3?k=ab", mail_origin())),
+            &trusted
+        ));
+        assert!(!may_load(
+            &url("alcedo-mail://evil/preview/3?k=ab"),
+            &trusted
+        ));
     }
 
     #[test]

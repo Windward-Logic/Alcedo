@@ -16,6 +16,7 @@ export const tauriIpc: Ipc = {
   searchSuggestions: (text, cursor) => invoke('search_suggestions', { text, cursor }),
   recipientSuggestions: (text) => invoke('recipient_suggestions', { text }),
   recipientPicker: (tab, query, offset, limit) => invoke('recipient_picker', { tab, query, offset, limit }),
+  composeEdit: (edit, selection) => invoke('compose_edit', { edit, selection }),
   onPatch: (onPatch) => listen<Patch>(PATCH_EVENT, (event) => onPatch(event.payload)),
   windowFrame: () => invoke('window_frame'),
   onWindowFrame: (onFrame) => listen<WindowFrame>(FRAME_EVENT, (event) => onFrame(event.payload)),

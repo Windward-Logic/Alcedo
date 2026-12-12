@@ -14,8 +14,9 @@ pub mod trackers;
 pub use cid::{cid_map_key, rewrite_cid_urls_with_prefix, rewrite_cids};
 pub use compose::{
     OutboundBodies, StyledRun, cid_imgs_for_display, cid_imgs_for_send, convert_compose_format,
-    html_to_plain_email, html_to_styled_runs, looks_like_markdown, markdown_to_html,
-    render_outbound, sanitize_compose_html, styled_runs_to_html, wrap_html_document,
+    html_has_formatting, html_to_plain_email, html_to_styled_runs, looks_like_markdown,
+    markdown_to_html, render_outbound, sanitize_compose_html, styled_runs_to_html,
+    wrap_html_document,
 };
 pub use dark_mode::adapt_html_for_dark_mode;
 pub use links::{DocumentLink, document_links};

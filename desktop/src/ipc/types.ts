@@ -1,3 +1,4 @@
+import type { ComposeEdit } from '../bindings/ComposeEdit';
 import type { Intent } from '../bindings/Intent';
 import type { ListWindow } from '../bindings/ListWindow';
 import type { Patch } from '../bindings/Patch';
@@ -26,6 +27,9 @@ export interface Ipc {
   recipientSuggestions(text: string): Promise<RecipientSuggestionDto[]>;
   /** Rows `offset..offset + limit` of the recipient picker's list. */
   recipientPicker(tab: RecipientPickerTab, query: string, offset: number, limit: number): Promise<RecipientPickerPageDto>;
+  /** The text that takes the place of `selection` after a toolbar edit
+   * (GNOME's rules, in Rust). Refused when the selection or table is too big. */
+  composeEdit(edit: ComposeEdit, selection: string): Promise<string>;
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
   windowFrame(): Promise<WindowFrame>;

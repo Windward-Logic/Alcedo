@@ -11,7 +11,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     clearScreen: false,
-    server: { port: 1420, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
+    server: {
+      port: 1420,
+      strictPort: true,
+      watch: { ignored: ['**/src-tauri/**'] },
+      // The shared editor page's script, read as text by editorChannel.test.ts.
+      // Without this, Vite refused that `?raw` import ("Denied ID") on some
+      // contents of the test's files and allowed it on others, with no change
+      // to the import itself.
+      fs: { allow: ['.', '../data/resources/compose'] },
+    },
     build: { target: 'es2022', sourcemap: false, rollupOptions: { input: pages } },
     test: {
       environment: 'jsdom',

@@ -192,6 +192,10 @@ const draft: ComposerDto = {
   subject: '',
   body: '',
   format: 'plain',
+  body_revision: 0,
+  editor_url: 'alcedo-mail://localhost/compose/1',
+  preview_url: null,
+  can_preview: false,
 };
 
 describe('the composer', () => {

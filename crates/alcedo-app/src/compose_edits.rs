@@ -32,6 +32,28 @@ pub enum ComposeEdit {
     },
 }
 
+/// The Insert table dialog's limits (GNOME's spin buttons).
+pub const MAX_TABLE_ROWS: u32 = 10;
+pub const MAX_TABLE_COLUMNS: u32 = 8;
+/// The longest selection or link address a web front end may send, in bytes.
+pub const MAX_EDIT_TEXT_BYTES: usize = 1024 * 1024;
+
+/// [`apply_edit`] for an edit that came over IPC: `None` when it asks for
+/// more than the toolbar offers (a bigger table, an outsize selection).
+pub fn apply_checked_edit(edit: &ComposeEdit, selection: &str) -> Option<String> {
+    let table_fits = |rows: u32, columns: u32| {
+        (1..=MAX_TABLE_ROWS).contains(&rows) && (1..=MAX_TABLE_COLUMNS).contains(&columns)
+    };
+    let fits = selection.len() <= MAX_EDIT_TEXT_BYTES
+        && match edit {
+            ComposeEdit::Link { url } => url.len() <= MAX_EDIT_TEXT_BYTES,
+            ComposeEdit::MarkdownTable { rows, columns, .. }
+            | ComposeEdit::HtmlTable { rows, columns, .. } => table_fits(*rows, *columns),
+            _ => true,
+        };
+    fits.then(|| apply_edit(edit, selection))
+}
+
 /// The text that takes the place of `selection` (or that goes in at the
 /// caret, for a table).
 pub fn apply_edit(edit: &ComposeEdit, selection: &str) -> String {
@@ -209,5 +231,24 @@ mod tests {
         let html = alcedo_html::markdown_to_html(&table);
         assert!(html.contains("<table>"), "{html}");
         assert_eq!(markdown_table(1, 1, false), "|   |\n");
+    }
+
+    #[test]
+    fn an_edit_from_outside_may_not_ask_for_more_than_the_dialog_offers() {
+        let table = |rows, columns| ComposeEdit::HtmlTable {
+            rows,
+            columns,
+            header: false,
+        };
+        assert!(apply_checked_edit(&table(10, 8), "").is_some());
+        for (rows, columns) in [(0, 1), (11, 1), (1, 9), (u32::MAX, u32::MAX)] {
+            assert!(apply_checked_edit(&table(rows, columns), "").is_none());
+        }
+        let huge = "x".repeat(MAX_EDIT_TEXT_BYTES + 1);
+        assert!(apply_checked_edit(&ComposeEdit::Bold, &huge).is_none());
+        assert_eq!(
+            apply_checked_edit(&ComposeEdit::Bold, "hi").as_deref(),
+            Some("**hi**")
+        );
     }
 }

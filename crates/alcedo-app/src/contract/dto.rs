@@ -514,6 +514,16 @@ pub enum BodyFormat {
     Markdown,
 }
 
+impl From<BodyFormat> for ComposeFormat {
+    fn from(format: BodyFormat) -> Self {
+        match format {
+            BodyFormat::Plain => Self::Plain,
+            BodyFormat::Html => Self::Html,
+            BodyFormat::Markdown => Self::Markdown,
+        }
+    }
+}
+
 impl From<ComposeFormat> for BodyFormat {
     fn from(format: ComposeFormat) -> Self {
         match format {
@@ -652,6 +662,16 @@ pub struct ComposerDto {
     pub subject: String,
     pub body: String,
     pub format: BodyFormat,
+    /// Grows each time Rust itself rewrites `body` (another format, the HTML
+    /// source made safe): the page loads the new body into its editor then.
+    pub body_revision: u32,
+    /// The HTML editor's page on the mail origin.
+    pub editor_url: String,
+    /// The Markdown preview's document, while it is shown.
+    pub preview_url: Option<String>,
+    /// Whether the body can be previewed as Markdown: it is Markdown, or plain
+    /// text that looks like it (GNOME's "preview only").
+    pub can_preview: bool,
 }
 
 /// One change to the composer's header.
