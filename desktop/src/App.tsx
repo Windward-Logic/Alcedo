@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
+import type { ViewKey } from './bindings/ViewKey';
 import { ActivityDialog } from './components/ActivityDialog';
 import { AppRail } from './components/AppRail';
 import { CommandPalette } from './components/CommandPalette';
@@ -70,6 +71,14 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
+  // A folder of another account rewrites the message being written, so the
+  // body as typed goes first, in the composer's own order.
+  const sendAfterBodyRef = useRef<((intent: Intent) => void) | null>(null);
+  const selectView = (view: ViewKey) => {
+    const intent: Intent = { type: 'SelectView', view };
+    if (sendAfterBodyRef.current) sendAfterBodyRef.current(intent);
+    else send(intent);
+  };
   return (
     <div className="window">
       <div className="window-body">
@@ -84,7 +93,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           menuButton={screen.list.header.main_menu.map((button) => (
             <MainMenuButton key={button.action} button={button} onRun={runAction} />
           ))}
-          onSelect={(view) => send({ type: 'SelectView', view })}
+          onSelect={selectView}
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
           onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
@@ -155,6 +164,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                 fontPx={settings.editor_font_size}
                 spellCheck={settings.spell_check_inline}
                 submit={submit}
+                sendAfterBodyRef={sendAfterBodyRef}
               />
             )}
           </div>

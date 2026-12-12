@@ -208,6 +208,30 @@ describe('the composer', () => {
   });
 });
 
+describe('a folder click while writing', () => {
+  it('sends the body just typed before the folder change, in that order', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Composer', composer: draft });
+    ipc.intent.mockClear();
+
+    // Typed within the pause, so nothing has gone to Rust yet.
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message body' }), { target: { value: 'Last words' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Everything' }));
+    await act(async () => {});
+
+    expect(ipc.intent.mock.calls).toEqual([
+      [{ type: 'ComposerBody', id: draft.id, body: 'Last words', format: 'plain' }],
+      [{ type: 'SelectView', view: { kind: 'everything' } }],
+    ]);
+  });
+
+  it('changes the folder at once when nothing is being written', async () => {
+    const { ipc } = await renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Everything' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'SelectView', view: { kind: 'everything' } }]]);
+  });
+});
+
 describe('the header, the main menu and the palette', () => {
   it('runs the main menu button through the action table and shows Reply and Forward for the open mail', async () => {
     const { ipc } = await renderApp();

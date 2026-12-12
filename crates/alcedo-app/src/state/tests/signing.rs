@@ -220,6 +220,38 @@ fn an_html_swap_keeps_the_text_and_changes_the_block() {
     assert!(body.contains("Bea") && !body.contains("Alice"), "{body}");
 }
 
+/// Phase 3 review finding 4: the page sends the HTML body typed just before
+/// a folder click, then the click. Rust keeps those words and swaps the
+/// signature for that folder's account.
+#[test]
+fn an_html_body_sent_just_before_a_folder_click_is_kept_with_the_new_signature() {
+    let mut session = Session::inbox();
+    sign(&mut session, ADA, ComposeFormat::Html, "<p>Alice</p>");
+    sign(&mut session, BEA, ComposeFormat::Html, "<p>Bea</p>");
+    session.state.settings.compose_format = "html".into();
+    compose(&mut session);
+    let written = format!("<p>Dear Sam, the last words</p>{}", open(&session).body);
+    type_body(&mut session, &written, BodyFormat::Html);
+
+    let inbox = inbox_of(&MockFixture::standard(base()), BEA).id;
+    session.apply(Intent::SelectView {
+        view: ViewKey::Folder { id: inbox },
+    });
+
+    let after = open(&session);
+    assert_eq!(after.account, account(&session, BEA));
+    assert!(
+        after.body.starts_with("<p>Dear Sam, the last words</p>"),
+        "{}",
+        after.body
+    );
+    assert!(
+        after.body.contains("Bea") && !after.body.contains("Alice"),
+        "{}",
+        after.body
+    );
+}
+
 #[test]
 fn moving_a_message_to_a_format_that_converts_leaves_no_old_signature_behind() {
     // Plain text becomes HTML when the other account writes HTML: the old

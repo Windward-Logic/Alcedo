@@ -2,7 +2,7 @@
 // Rust owns what it is (its account, its format, whether it may be discarded);
 // this screen holds what is being typed and tells Rust: a header field on each
 // change, the body when typing pauses.
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ComposerChange } from '../bindings/ComposerChange';
 import type { ComposerDto } from '../bindings/ComposerDto';
@@ -27,6 +27,11 @@ interface Props {
   /** Whether misspelled words are underlined (GNOME's `spell-check-inline`). */
   spellCheck?: boolean;
   submit(intent: Intent): Promise<void>;
+  /** Filled in with a way to send an intent after the body as typed, in
+   * order. The main window sends a folder click through it: another
+   * account's folder rewrites the body, so what was just typed must reach
+   * Rust first. */
+  sendAfterBodyRef?: MutableRefObject<((intent: Intent) => void) | null>;
 }
 
 type TextField = 'to' | 'cc' | 'bcc' | 'subject' | 'from';
@@ -110,10 +115,20 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
   return { body, type, flush, takeBody };
 }
 
-export function Composer({ composer, place, fontPx, spellCheck = true, submit }: Props) {
+export function Composer({ composer, place, fontPx, spellCheck = true, submit, sendAfterBodyRef }: Props) {
   const send = useInOrder(submit);
   const [fields, setField] = useFields(composer);
   const { body, type, flush, takeBody } = useBody(composer, send);
+  useEffect(() => {
+    if (!sendAfterBodyRef) return;
+    sendAfterBodyRef.current = (intent) => {
+      flush();
+      send(intent);
+    };
+    return () => {
+      sendAfterBodyRef.current = null;
+    };
+  }, [sendAfterBodyRef, flush, send]);
   const [showCc, setShowCc] = useState(composer.cc.chips.length > 0 || composer.cc.pending !== '');
   const [showBcc, setShowBcc] = useState(composer.bcc.chips.length > 0 || composer.bcc.pending !== '');
   const to = useRef<HTMLInputElement>(null);
