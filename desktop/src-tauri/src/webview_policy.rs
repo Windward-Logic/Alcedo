@@ -66,11 +66,24 @@ impl TrustedOrigins {
     }
 }
 
-/// True when an IPC request with this `Origin` header comes from the app's
-/// own pages. A mail frame has either an opaque origin (`null`) or the mail
-/// origin; both are refused, as is a request with no `Origin` at all.
-pub fn is_trusted_ipc_origin(origin: Option<&str>, trusted: &TrustedOrigins) -> bool {
+/// True when an IPC request comes from the app's own page: its `Origin`
+/// header names the app, **and** the window shows an app page (`page_url`,
+/// from the webview itself). A mail frame has either an opaque origin
+/// (`null`) or the mail origin; both are refused, as is a request with no
+/// `Origin` at all.
+///
+/// The header alone is not enough: on Tauri's postMessage route the headers
+/// come from the message itself. A page on the mail origin loaded as the whole
+/// window (the compose editor, whose policy blocks the `ipc:` route) gets
+/// Tauri's `invoke` and can write `Origin: tauri://localhost`; the window's
+/// address still says `alcedo-mail://`.
+pub fn is_trusted_ipc_request(
+    origin: Option<&str>,
+    page_url: Option<&Url>,
+    trusted: &TrustedOrigins,
+) -> bool {
     origin.is_some_and(|origin| trusted.contains(origin))
+        && page_url.is_some_and(|url| trusted.contains(&origin_of(url)))
 }
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
@@ -128,9 +141,21 @@ mod tests {
         )
     }
 
+    fn app_page() -> Url {
+        url("tauri://localhost/index.html")
+    }
+
+    fn trusted_request(origin: Option<&str>, page: &Url, trusted: &TrustedOrigins) -> bool {
+        is_trusted_ipc_request(origin, Some(page), trusted)
+    }
+
     #[test]
     fn app_origin_may_call_commands() {
-        assert!(is_trusted_ipc_origin(Some("tauri://localhost"), &built()));
+        assert!(trusted_request(
+            Some("tauri://localhost"),
+            &app_page(),
+            &built()
+        ));
     }
 
     #[test]
@@ -140,27 +165,56 @@ mod tests {
             "http://alcedo-mail.localhost",
             "null",
         ] {
-            assert!(!is_trusted_ipc_origin(Some(origin), &built()), "{origin}");
+            assert!(
+                !trusted_request(Some(origin), &app_page(), &built()),
+                "{origin}"
+            );
         }
     }
 
     #[test]
     fn request_without_origin_is_refused() {
-        assert!(!is_trusted_ipc_origin(None, &built()));
+        assert!(!trusted_request(None, &app_page(), &built()));
+    }
+
+    #[test]
+    fn a_mail_page_as_the_whole_window_is_refused_whatever_origin_it_claims() {
+        for page in [
+            format!("{}/compose/1", mail_origin()),
+            format!("{}/msg/4?k=ab", mail_origin()),
+        ] {
+            assert!(
+                !trusted_request(Some("tauri://localhost"), &url(&page), &built()),
+                "{page}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_whose_address_is_unknown_is_refused() {
+        assert!(!is_trusted_ipc_request(
+            Some("tauri://localhost"),
+            None,
+            &built()
+        ));
     }
 
     #[test]
     fn dev_server_is_trusted_only_in_dev_mode() {
-        assert!(!is_trusted_ipc_origin(
+        let dev_page = url("http://localhost:1420/");
+        assert!(!trusted_request(
             Some("http://localhost:1420"),
+            &dev_page,
             &built()
         ));
-        assert!(is_trusted_ipc_origin(
+        assert!(trusted_request(
             Some("http://localhost:1420"),
+            &dev_page,
             &developing()
         ));
-        assert!(!is_trusted_ipc_origin(
+        assert!(!trusted_request(
             Some("http://localhost:1421"),
+            &dev_page,
             &developing()
         ));
     }

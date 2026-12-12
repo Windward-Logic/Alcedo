@@ -32,7 +32,7 @@ use bridge::{BridgeConfig, BridgeHandle};
 use engine::{EngineChoice, EngineLink, StartError};
 use host::TauriHost;
 use webview_policy::{
-    MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_origin, mail_origin, may_load,
+    MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_request, mail_origin, may_load,
 };
 use window_frame::FrameState;
 
@@ -114,7 +114,9 @@ pub fn run() {
 
 /// The app's commands, refused unless the request comes from the app's own
 /// page. The spike showed the capability file alone lets a frame on the
-/// `alcedo-mail` origin call commands if it ever got the invoke key.
+/// `alcedo-mail` origin call commands if it ever got the invoke key; task 3.1
+/// found that a mail-origin page loaded as the whole window could name the app
+/// origin itself (see [`is_trusted_ipc_request`]).
 fn origin_guarded_commands(
     trusted: TrustedOrigins,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
@@ -131,7 +133,9 @@ fn origin_guarded_commands(
             .headers()
             .get(header::ORIGIN)
             .and_then(|value| value.to_str().ok());
-        if is_trusted_ipc_origin(origin, &trusted) {
+        // The window's own address, which no page can write.
+        let page_url = invoke.message.webview_ref().url().ok();
+        if is_trusted_ipc_request(origin, page_url.as_ref(), &trusted) {
             return commands(invoke);
         }
         tracing::warn!(
