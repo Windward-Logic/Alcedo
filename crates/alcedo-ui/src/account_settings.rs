@@ -8,10 +8,9 @@ use std::rc::Rc;
 
 use alcedo_core::{
     Account, AccountId, AccountIdentity, AccountSettingsUpdate, AccountSignature, AuthMethod,
-    ComposeFormat, OAuthProvider, PgpAccountState, SmtpEnvelopePolicy, avatar_from_label,
+    OAuthProvider, PgpAccountState, SmtpEnvelopePolicy, avatar_from_label,
     format_fingerprint_display, sanitize_accent_color, sanitize_avatar_text, sanitize_sender_name,
 };
-use alcedo_html::html_to_plain_email;
 use relm4::Sender;
 use relm4::adw;
 use relm4::adw::prelude::*;
@@ -511,7 +510,7 @@ fn push_account_subpage(
     let signature_row = adw::ActionRow::builder()
         .use_markup(false)
         .title(tr!("Signature"))
-        .subtitle(tr!("None"))
+        .subtitle(signature_row_subtitle(signature))
         .activatable(true)
         .build();
     let signature_edit_btn = gtk::Button::builder()
@@ -2157,17 +2156,11 @@ fn from_addresses_helper(auth: &AuthMethod) -> &'static str {
     }
 }
 
-fn signature_row_subtitle(sig: &AccountSignature) -> Option<String> {
-    let plain = match sig.format {
-        ComposeFormat::Html => html_to_plain_email(&sig.body),
-        _ => sig.body.clone(),
-    };
-    let first = plain.lines().map(str::trim).find(|line| !line.is_empty())?;
-    if first.chars().count() > 40 {
-        Some(format!("{}…", first.chars().take(40).collect::<String>()))
-    } else {
-        Some(first.to_string())
-    }
+/// The Signature row's subtitle: the signature's first line, or "None".
+fn signature_row_subtitle(signature: Option<&AccountSignature>) -> String {
+    signature
+        .and_then(alcedo_app::signature_rules::row_summary)
+        .unwrap_or_else(|| tr!("None"))
 }
 
 /// Refresh the signature row on the open account subpage.
@@ -2177,10 +2170,8 @@ pub fn refresh_signature_subpage(page: &AccountsPage, signature: Option<&Account
         return;
     };
     *open.signature.borrow_mut() = signature.cloned();
-    let subtitle = signature
-        .and_then(signature_row_subtitle)
-        .unwrap_or_else(|| "None".to_string());
-    open.signature_row.set_subtitle(&subtitle);
+    open.signature_row
+        .set_subtitle(&signature_row_subtitle(signature));
 }
 
 /// Rebuild extra From identity rows on the open account subpage.
@@ -2400,6 +2391,7 @@ pub fn open_add_identity_dialog(
 mod tests {
     use super::unsaved_alert_leaves_now;
     use super::*;
+    use alcedo_core::ComposeFormat;
 
     /// In the demo, the account page's "Sign in again" row must not reach the
     /// OAuth settings or the browser. The backend only records, so the test
@@ -2441,6 +2433,56 @@ mod tests {
                 backend.calls()
             );
             assert!(sign_in_again.is_sensitive(), "the row stays usable");
+        });
+    }
+
+    /// The Signature row names the signature the account already has as soon
+    /// as the page opens, not only after the next `SignaturesUpdated`.
+    #[test]
+    fn the_signature_row_shows_the_saved_signature_when_the_page_opens() {
+        use crate::browser_sign_in::testing::RecordingBackend;
+        use std::sync::Arc;
+
+        crate::test_helpers::gtk_test_run(|| {
+            adw::init().expect("adw init");
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("tokio runtime");
+            let sign_in = BrowserSignIn::with_backend(
+                true,
+                runtime.handle().clone(),
+                Arc::new(RecordingBackend::default()),
+            );
+            let (sender, _receiver) = relm4::channel::<MailMsg>();
+            let (_page, accounts) = build_accounts_page(sender.clone());
+            let dialog = adw::PreferencesDialog::new();
+            let account = alcedo_app::mock::MockData::new()
+                .accounts
+                .into_iter()
+                .next()
+                .expect("a demo account");
+            let signature = AccountSignature {
+                account_id: account.id,
+                format: ComposeFormat::Plain,
+                body: "\nAlice\nSent from Alcedo".into(),
+                inlines: Vec::new(),
+            };
+            present_account_editor(
+                &dialog,
+                &accounts,
+                &account,
+                &sender,
+                &sign_in,
+                Some(&signature),
+            );
+            let subtitle = accounts
+                .open
+                .borrow()
+                .as_ref()
+                .and_then(|open| open.signature_row.subtitle())
+                .map(|subtitle| subtitle.to_string());
+
+            assert_eq!(subtitle.as_deref(), Some("Alice"));
         });
     }
 

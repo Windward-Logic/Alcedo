@@ -135,6 +135,28 @@ pub fn fit_pictures(body: String, signature: Option<&AccountSignature>, room: us
     }
 }
 
+/// Most characters of the signature the account page's Signature row shows.
+const ROW_SUMMARY_CHARS: usize = 40;
+
+/// What the account page's Signature row says about `signature`: its first
+/// line with words, as plain text, cut to 40 characters with "…". `None`
+/// when it has no words.
+pub fn row_summary(signature: &AccountSignature) -> Option<String> {
+    let plain = match signature.format {
+        ComposeFormat::Html => html_to_plain_email(&signature.body),
+        ComposeFormat::Plain | ComposeFormat::Markdown => signature.body.clone(),
+    };
+    let first = plain.lines().map(str::trim).find(|line| !line.is_empty())?;
+    if first.chars().count() > ROW_SUMMARY_CHARS {
+        Some(format!(
+            "{}…",
+            first.chars().take(ROW_SUMMARY_CHARS).collect::<String>()
+        ))
+    } else {
+        Some(first.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use alcedo_core::{AccountId, MAX_COMPOSE_INLINES};
@@ -346,6 +368,35 @@ mod tests {
         assert_eq!(
             signed_body("Hi", ComposeFormat::Plain, Some(&sig), true),
             "Hi"
+        );
+    }
+
+    #[test]
+    fn the_row_names_the_first_line_with_words() {
+        let sig = signature(ComposeFormat::Plain, "\n  \nAlice\nSent from Alcedo");
+        assert_eq!(row_summary(&sig).as_deref(), Some("Alice"));
+        let html = signature(
+            ComposeFormat::Html,
+            "<p><br></p><p><b>Alice</b> Smith</p><p>Ltd</p>",
+        );
+        assert_eq!(row_summary(&html).as_deref(), Some("Alice Smith"));
+    }
+
+    #[test]
+    fn a_long_first_line_is_cut_to_forty_characters() {
+        let line = "é".repeat(41);
+        let sig = signature(ComposeFormat::Markdown, &line);
+        assert_eq!(row_summary(&sig), Some(format!("{}…", "é".repeat(40))));
+        let exact = signature(ComposeFormat::Plain, &"x".repeat(40));
+        assert_eq!(row_summary(&exact), Some("x".repeat(40)));
+    }
+
+    #[test]
+    fn a_signature_without_words_has_no_summary() {
+        assert_eq!(row_summary(&signature(ComposeFormat::Plain, " \n ")), None);
+        assert_eq!(
+            row_summary(&signature(ComposeFormat::Html, "<p><br></p>")),
+            None
         );
     }
 }
