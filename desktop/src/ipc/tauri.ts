@@ -10,6 +10,11 @@ import type { Ipc, WindowFrame } from './types';
 const PATCH_EVENT = 'alcedo://patch';
 const FRAME_EVENT = 'alcedo://window-frame';
 
+/** The label Rust gave this window: "main" or "composer-<id>". */
+export function currentWindowLabel(): string {
+  return getCurrentWebview().label;
+}
+
 export const tauriIpc: Ipc = {
   appReady: () => invoke('app_ready'),
   intent: (intent) => invoke('intent', { intent }),

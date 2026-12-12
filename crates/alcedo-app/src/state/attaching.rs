@@ -48,7 +48,12 @@ pub(super) fn attach_dropped(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let format = composing::known(state, id)?.format;
-    let paths = limited(state, paths.into_iter().map(PathBuf::from).collect(), out);
+    let paths = limited(
+        state,
+        id,
+        paths.into_iter().map(PathBuf::from).collect(),
+        out,
+    );
     let lists = state.attachment_lists();
     let (pictures, files) =
         split_dropped_paths(paths, over_body && can_show_images(format), |path| {
@@ -56,7 +61,7 @@ pub(super) fn attach_dropped(
         });
     queue_reads(state, id, pictures, true, out);
     queue_reads(state, id, files, false, out);
-    composing::patch(state, out);
+    composing::patch(state, id, out);
     Ok(())
 }
 
@@ -67,7 +72,7 @@ pub(super) fn paste_too_large(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     composing::known(state, id)?;
-    notices::say(state, paste_error_text(PasteError::TooLarge), out);
+    notices::say_about(state, id, paste_error_text(PasteError::TooLarge), out);
     Ok(())
 }
 
@@ -79,7 +84,7 @@ pub(super) fn remove(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     if composing::known(state, id)?.parts.remove(attachment) {
-        composing::patch(state, out);
+        composing::patch(state, id, out);
         composing::changed(state, id, out);
     }
     Ok(())
@@ -98,9 +103,9 @@ impl AppState {
         if composing::known(self, composer).is_err() {
             return out;
         }
-        let paths = limited(self, paths, &mut out);
+        let paths = limited(self, composer, paths, &mut out);
         queue_reads(self, composer, paths, images_only, &mut out);
-        composing::patch(self, &mut out);
+        composing::patch(self, composer, &mut out);
         out
     }
 
@@ -121,12 +126,12 @@ impl AppState {
                     Err((name, bytes)) => to_attach.push((name, bytes)),
                 },
                 Ok(file) => to_attach.push((file.name, file.bytes)),
-                Err(failed) => notices::say(self, unread_text(&failed), &mut out),
+                Err(failed) => notices::say_about(self, composer, unread_text(&failed), &mut out),
             }
         }
         place_pictures(self, composer, pictures, &mut to_attach, &mut out);
         attach_files(self, composer, to_attach, &mut out);
-        composing::patch(self, &mut out);
+        composing::patch(self, composer, &mut out);
         composing::changed(self, composer, &mut out);
         out
     }
@@ -146,9 +151,9 @@ impl AppState {
                 vec![(picture.filename, picture.bytes)],
                 &mut out,
             ),
-            Err(why) => notices::say(self, paste_error_text(why), &mut out),
+            Err(why) => notices::say_about(self, composer, paste_error_text(why), &mut out),
         }
-        composing::patch(self, &mut out);
+        composing::patch(self, composer, &mut out);
         composing::changed(self, composer, &mut out);
         Ok(out)
     }
@@ -174,11 +179,16 @@ fn file_name_of(path: &Path) -> Option<&str> {
 }
 
 /// At most [`MAX_FILES_AT_ONCE`] paths; the person is told when some are left out.
-fn limited(state: &mut AppState, mut paths: Vec<PathBuf>, out: &mut Outcome) -> Vec<PathBuf> {
+fn limited(
+    state: &mut AppState,
+    id: u32,
+    mut paths: Vec<PathBuf>,
+    out: &mut Outcome,
+) -> Vec<PathBuf> {
     if paths.len() > MAX_FILES_AT_ONCE {
         paths.truncate(MAX_FILES_AT_ONCE);
         let text = trf!("Too many files at once (max {n})", n = MAX_FILES_AT_ONCE);
-        notices::say(state, text, out);
+        notices::say_about(state, id, text, out);
     }
     paths
 }
@@ -236,8 +246,9 @@ fn place_pictures(
         });
     }
     if any_left_over {
-        notices::say(
+        notices::say_about(
             state,
+            id,
             tr!("Too many inline images (max 10); the rest were attached"),
             out,
         );
@@ -246,7 +257,7 @@ fn place_pictures(
         .iter()
         .find_map(|picture| inline_image_client_warning(&picture.filename, &lists))
     {
-        notices::say(state, warning, out);
+        notices::say_about(state, id, warning, out);
     }
     warn_if_over_size(state, id, out);
 }
@@ -274,7 +285,7 @@ fn attach_files(state: &mut AppState, id: u32, files: Vec<(String, Vec<u8>)>, ou
                 "{filename} is a type of file that some mail programs block or warn about",
                 filename = name
             );
-            notices::say(state, text, out);
+            notices::say_about(state, id, text, out);
         }
         many => {
             let text = ntr!(
@@ -282,7 +293,7 @@ fn attach_files(state: &mut AppState, id: u32, files: Vec<(String, Vec<u8>)>, ou
                 "{n} files are a type that some mail programs block or warn about",
                 many.len()
             );
-            notices::say(state, text, out);
+            notices::say_about(state, id, text, out);
         }
     }
     warn_if_over_size(state, id, out);
@@ -294,7 +305,7 @@ fn warn_if_over_size(state: &mut AppState, id: u32, out: &mut Outcome) {
         return;
     };
     if let Some(text) = attachment_size_warning(composer.parts.total_bytes(), None) {
-        notices::say(state, text, out);
+        notices::say_about(state, id, text, out);
     }
 }
 

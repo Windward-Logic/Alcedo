@@ -30,6 +30,7 @@ mod selection;
 mod send;
 mod session;
 mod signing;
+mod windows;
 
 /// A plain click on a row.
 fn click(id: MessageId) -> Intent {

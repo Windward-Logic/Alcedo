@@ -1,7 +1,6 @@
 // The buttons at the top of the window: the main menu, and the ones for
 // writing mail. Rust says what they are and whether they can be pressed.
 import type { HeaderButtonDto } from '../bindings/HeaderButtonDto';
-import { t } from '../i18n/t';
 import type { Point } from './ContextMenu';
 import { Icon } from './Icon';
 
@@ -42,7 +41,7 @@ export function MailToolbar({ label, buttons, onRun, onOpenMenu }: ToolbarProps)
   return (
     <div className="mail-toolbar" role="toolbar" aria-label={label}>
       {buttons.map((button) => (
-        <span key={button.action} className={button.has_menu ? 'bar-split' : 'bar-single'}>
+        <span key={button.action} className={button.menu_label ? 'bar-split' : 'bar-single'}>
           <button
             type="button"
             className="bar-button"
@@ -53,13 +52,13 @@ export function MailToolbar({ label, buttons, onRun, onOpenMenu }: ToolbarProps)
             <Icon name={button.icon} />
             <span>{button.label}</span>
           </button>
-          {button.has_menu && (
+          {button.menu_label && (
             <button
               type="button"
               className="bar-button bar-arrow"
-              aria-label={t('More reply options')}
+              aria-label={button.menu_label}
               aria-haspopup="menu"
-              title={t('More reply options')}
+              title={button.menu_label}
               disabled={!button.enabled}
               onClick={(event) => {
                 const box = event.currentTarget.getBoundingClientRect();

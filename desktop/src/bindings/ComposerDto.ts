@@ -3,6 +3,7 @@ import type { AttachmentChipDto } from "./AttachmentChipDto";
 import type { BodyFormat } from "./BodyFormat";
 import type { ComposerAccountDto } from "./ComposerAccountDto";
 import type { ComposerFocus } from "./ComposerFocus";
+import type { ConfirmDto } from "./ConfirmDto";
 import type { InlineImageDto } from "./InlineImageDto";
 import type { RecipientFieldDto } from "./RecipientFieldDto";
 import type { SnippetDto } from "./SnippetDto";
@@ -100,4 +101,14 @@ snippet_request: number,
  * The text of the latest request, in the message's format (HTML is made
  * safe).
  */
-snippet_text: string, };
+snippet_text: string, 
+/**
+ * Grows each time the person closes the composer's own window: the page
+ * then does what its Discard button does.
+ */
+close_request: number, 
+/**
+ * The question over the composer's own window; the main window's
+ * questions are in [`Snapshot::confirm`](super::Snapshot).
+ */
+confirm: ConfirmDto | null, };

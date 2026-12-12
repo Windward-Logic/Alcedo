@@ -1,8 +1,9 @@
-//! The message being written: opening it, what is typed into it, when the
-//! reader takes its place and when it is discarded. The body arrives when the
+//! The messages being written: opening them, what is typed into them, when the
+//! reader takes the place of the one in the main window, the ones in windows
+//! of their own, and when they are discarded. The body arrives when the
 //! editor saves it, not on every key.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use alcedo_core::compose_status::draft_status_subtitle;
 use alcedo_core::{
@@ -13,14 +14,14 @@ use alcedo_html::{
     cid_imgs_for_display, cid_imgs_for_send, convert_compose_format, html_to_plain_email,
     looks_like_markdown, sanitize_compose_html,
 };
-use alcedo_i18n::{ntr, trf};
+use alcedo_i18n::{ntr, tr, trf};
 use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
 use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
 use super::signing::{self, Signing};
-use super::{AppState, Effect, IntentError, Outcome, intents};
+use super::{AppState, Effect, IntentError, Outcome, intents, notices};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
     strip_cid_images,
@@ -53,7 +54,11 @@ const MAX_PICKER_PAGE: u32 = 100;
 
 #[derive(Debug, Default)]
 pub(super) struct Composing {
+    /// The message being written in the main window, over the reader.
     pub(super) composer: Option<Composer>,
+    /// The messages being written in windows of their own, by id (GNOME's
+    /// detached composers). One id is in one place only.
+    windows: BTreeMap<u32, Composer>,
     /// The copies of the message being written, and what a crash left.
     pub(super) drafting: Drafting,
     identities: HashMap<AccountId, Vec<AccountIdentity>>,
@@ -81,6 +86,93 @@ impl Composing {
             .as_ref()
             .filter(|composer| composer.shown)
             .map(|composer| composer.id)
+    }
+
+    /// The message `id`, in the main window or in a window of its own.
+    pub(super) fn get(&self, id: u32) -> Option<&Composer> {
+        self.composer
+            .as_ref()
+            .filter(|composer| composer.id == id)
+            .or_else(|| self.windows.get(&id))
+    }
+
+    pub(super) fn get_mut(&mut self, id: u32) -> Option<&mut Composer> {
+        if self
+            .composer
+            .as_ref()
+            .is_some_and(|composer| composer.id == id)
+        {
+            return self.composer.as_mut();
+        }
+        self.windows.get_mut(&id)
+    }
+
+    /// The message `id` to change, with the signatures it is signed from.
+    pub(super) fn signing_mut(&mut self, id: u32) -> Option<(&mut Composer, &Signing)> {
+        let composer = if self
+            .composer
+            .as_ref()
+            .is_some_and(|composer| composer.id == id)
+        {
+            self.composer.as_mut()
+        } else {
+            self.windows.get_mut(&id)
+        }?;
+        Some((composer, &self.signing))
+    }
+
+    /// `id` is written in a window of its own.
+    pub(super) fn is_window(&self, id: u32) -> bool {
+        self.windows.contains_key(&id)
+    }
+
+    /// Every message being written, the main window's first.
+    pub(super) fn all(&self) -> impl Iterator<Item = &Composer> {
+        self.composer.iter().chain(self.windows.values())
+    }
+
+    /// The message `id` leaves the place it was written in.
+    pub(super) fn take(&mut self, id: u32) -> Option<(Composer, Was)> {
+        if let Some(composer) = self.composer.take_if(|composer| composer.id == id) {
+            return Some((composer, Was::Inline));
+        }
+        self.windows
+            .remove(&id)
+            .map(|composer| (composer, Was::Window))
+    }
+}
+
+/// Where a message being written was before it left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Was {
+    Inline,
+    Window,
+}
+
+/// Where a message being written is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Place {
+    /// In the main window, over the reader.
+    Inline,
+    /// In a window of its own, named this while it has no subject.
+    Window(WindowTitle),
+}
+
+/// GNOME's names for a composer window whose message has no subject.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WindowTitle {
+    Compose,
+    Reply,
+    Forward,
+}
+
+impl WindowTitle {
+    fn text(self) -> String {
+        match self {
+            WindowTitle::Compose => tr!("Compose"),
+            WindowTitle::Reply => tr!("Reply"),
+            WindowTitle::Forward => tr!("Forward"),
+        }
     }
 }
 
@@ -176,6 +268,8 @@ pub(super) struct Composer {
     pub(super) snippet_request: u32,
     /// See [`ComposerDto::snippet_text`].
     pub(super) snippet_text: String,
+    /// See [`ComposerDto::close_request`].
+    close_request: u32,
 }
 
 impl Composer {
@@ -333,7 +427,9 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
         Some(composer) if composer.has_something_to_lose() => {}
         _ => {
             open(state, account, out);
-            signing::resign(state, out);
+            if let Some(id) = state.composing.composer.as_ref().map(|c| c.id) {
+                signing::resign(state, id, out);
+            }
         }
     }
     if let Some(composer) = state.composing.composer.as_mut() {
@@ -344,7 +440,7 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
             composer.add_recipient(address);
         }
     }
-    patch(state, out);
+    patch_inline(state, out);
 }
 
 /// A message with nothing in it, from `account`, numbered for the page.
@@ -380,13 +476,19 @@ fn blank(state: &mut AppState, account: AccountId) -> Composer {
         bare_signature: String::new(),
         snippet_request: 0,
         snippet_text: String::new(),
+        close_request: 0,
     }
 }
 
-/// `composer`, which left the screen to be sent, is the message being written
-/// again, on screen, as it was. The place must be free. Its pictures are given
-/// to the page again, in case they were dropped since.
-pub(super) fn reopen(state: &mut AppState, mut composer: Composer, out: &mut Outcome) {
+/// `composer`, which left the screen to be sent, is being written again at
+/// `place`, as it was. The main window's place must be free. Its pictures are
+/// given to the page again, in case they were dropped since.
+pub(super) fn reopen(
+    state: &mut AppState,
+    mut composer: Composer,
+    place: Place,
+    out: &mut Outcome,
+) {
     composer.show_again();
     let pictures: Vec<CidInline> = composer
         .parts
@@ -398,11 +500,101 @@ pub(super) fn reopen(state: &mut AppState, mut composer: Composer, out: &mut Out
         out.effects
             .push(Effect::StoreInlineImages { images: pictures });
     }
-    let id = composer.id;
-    state.composing.composer = Some(composer);
-    patch(state, out);
+    let id = show(state, composer, place, out);
     // The file on this computer was removed when it was queued.
     changed(state, id, out);
+}
+
+/// `composer` is shown at `place`: in the main window, in place of what was
+/// there (which the caller has dealt with), or in a new window.
+fn show(state: &mut AppState, composer: Composer, place: Place, out: &mut Outcome) -> u32 {
+    let id = composer.id;
+    match place {
+        Place::Inline => {
+            state.composing.composer = Some(composer);
+            patch_inline(state, out);
+        }
+        Place::Window(title) => open_window(state, composer, title, out),
+    }
+    id
+}
+
+/// A window of its own for `composer`, named after its subject, else
+/// `title` (as GNOME names it once, when it opens).
+fn open_window(
+    state: &mut AppState,
+    mut composer: Composer,
+    title: WindowTitle,
+    out: &mut Outcome,
+) {
+    composer.shown = true;
+    let id = composer.id;
+    let title = if composer.subject.is_empty() {
+        title.text()
+    } else {
+        composer.subject.clone()
+    };
+    state.composing.windows.insert(id, composer);
+    patch(state, id, out);
+    out.effects.push(Effect::ShowComposerWindow {
+        composer: id,
+        title,
+    });
+}
+
+/// Open in New Window: the message being written in the main window moves to
+/// a window of its own, as it is; the reader takes its place. One already in
+/// a window is brought forward.
+pub(super) fn pop_out(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(), IntentError> {
+    if let Some(composer) = state.composing.windows.get(&id) {
+        let title = composer.subject.clone();
+        out.effects.push(Effect::ShowComposerWindow {
+            composer: id,
+            title,
+        });
+        return Ok(());
+    }
+    let composer = state
+        .composing
+        .composer
+        .take_if(|composer| composer.id == id)
+        .ok_or(IntentError::UnknownComposer)?;
+    patch_inline(state, out);
+    open_window(state, composer, WindowTitle::Compose, out);
+    Ok(())
+}
+
+impl AppState {
+    /// The person closed the window of the composer `id` (its close button,
+    /// or the window manager).
+    pub fn composer_window_closing(&mut self, id: u32) -> Outcome {
+        let mut out = Outcome::default();
+        window_closing(self, id, &mut out);
+        out
+    }
+}
+
+/// The window of `id` is being closed. Its page is asked to go through
+/// Discard, as its button does, so what was just typed is kept or asked
+/// about first. A window with no message behind it closes at once.
+pub(super) fn window_closing(state: &mut AppState, id: u32, out: &mut Outcome) {
+    let Some(composer) = state.composing.windows.get_mut(&id) else {
+        out.effects
+            .push(Effect::CloseComposerWindow { composer: id });
+        return;
+    };
+    composer.close_request += 1;
+    patch(state, id, out);
+}
+
+/// The window of `id`, whose message has left it, closes; its question goes
+/// with it.
+pub(super) fn close_window(state: &mut AppState, id: u32, out: &mut Outcome) {
+    asking::forget_window(state, id);
+    notices::forget_window(state, id, out);
+    out.patch(PatchKind::ComposerWindow { id, composer: None });
+    out.effects
+        .push(Effect::CloseComposerWindow { composer: id });
 }
 
 /// Start a new message, in place of one that holds nothing. A copy of the old
@@ -414,20 +606,22 @@ fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) {
     }
 }
 
-/// The message in `draft` as the one being written, in place of what was
-/// there (which the caller has dealt with). Its pictures are stored for the
-/// editor to show. `false` when the account is not one of ours.
+/// The message in `draft` being written at `place`; in the main window, in
+/// place of what was there (which the caller has dealt with). Its pictures
+/// are stored for the editor to show. `None` when the account is not one of
+/// ours.
 pub(super) fn open_from_draft(
     state: &mut AppState,
     draft: ComposeDraft,
+    place: Place,
     out: &mut Outcome,
-) -> bool {
+) -> Option<u32> {
     if !state
         .accounts
         .iter()
         .any(|account| account.id == draft.account_id)
     {
-        return false;
+        return None;
     }
     let mut composer = blank(state, draft.account_id);
     let identities = state
@@ -488,9 +682,7 @@ pub(super) fn open_from_draft(
     composer.focus = ComposerFocus::Body;
     composer.focus_request += 1;
     composer.note_markdown_look();
-    state.composing.composer = Some(composer);
-    patch(state, out);
-    true
+    Some(show(state, composer, place, out))
 }
 
 fn inline_dto(picture: &ComposeInline) -> InlineImageDto {
@@ -513,7 +705,7 @@ pub(super) fn cid_inline(picture: &ComposeInline) -> CidInline {
 /// The message as the engine and the local file take it. `with_bytes` false
 /// leaves the bytes of files and pictures out: the local file keeps them apart.
 pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<ComposeDraft> {
-    let composer = state.composing.composer.as_ref().filter(|c| c.id == id)?;
+    let composer = state.composing.get(id)?;
     draft_from(state, composer, with_bytes)
 }
 
@@ -681,8 +873,8 @@ pub(super) fn edit(
         if !state.accounts.iter().any(|known| known.id == account) {
             return Err(IntentError::UnknownAccount);
         }
-        retarget(state, account, out);
-        patch(state, out);
+        retarget(state, id, account, out);
+        patch(state, id, out);
         changed(state, id, out);
         return Ok(());
     }
@@ -714,7 +906,7 @@ pub(super) fn commit_recipients(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     known(state, id)?.recipients_mut(field).commit();
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -731,7 +923,7 @@ pub(super) fn add_recipients_from_text(
     let recipients = known(state, id)?.recipients_mut(field);
     recipients.pending.clear();
     add_recipients(&mut recipients.chips, read_recipients(text));
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -757,7 +949,7 @@ pub(super) fn add_group(
         &mut recipients.chips,
         members.into_iter().map(Recipient::from_address),
     );
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -776,7 +968,7 @@ pub(super) fn remove_recipient(
         return Ok(());
     };
     chips.remove(at);
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -794,12 +986,12 @@ pub(super) fn edit_recipient(
     let recipients = composer.recipients_mut(field);
     recipients.commit();
     let Some(at) = recipients.chips.iter().position(|chip| chip.text == text) else {
-        patch(state, out);
+        patch(state, id, out);
         return Ok(());
     };
     recipients.pending = recipients.chips.remove(at).text;
     composer.pending_revision += 1;
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -824,7 +1016,7 @@ pub(super) fn set_body(
     let shown = referenced_inline_cids_in_text(composer.format, &composer.body);
     composer.parts.park(&shown);
     if composer.note_markdown_look() {
-        patch(state, out);
+        patch(state, id, out);
     }
     changed(state, id, out);
     Ok(())
@@ -886,7 +1078,7 @@ pub(super) fn switch_format(
     if composer.signature_is_last() {
         composer.take_out_signature();
         composer.convert_to(format);
-        signing::resign(state, out);
+        signing::resign(state, id, out);
     } else {
         composer.convert_to(format);
         composer.has_signature = false;
@@ -900,7 +1092,7 @@ pub(super) fn switch_format(
     );
     state.settings.compose_format_by_account = encode_format_overrides(&overrides);
     intents::save_settings(state, out);
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
 }
 
@@ -919,7 +1111,7 @@ pub(super) fn set_html_source(
     }
     composer.body = sanitize_compose_html(&cid_imgs_for_send(html));
     composer.body_revision += 1;
-    patch(state, out);
+    patch(state, id, out);
     changed(state, id, out);
     Ok(())
 }
@@ -937,7 +1129,7 @@ pub(super) fn show_preview(
     let composer = known(state, id)?;
     if !shown || !composer.can_preview() {
         composer.preview_url = None;
-        patch(state, out);
+        patch(state, id, out);
         return Ok(());
     }
     let document = prepare_preview_document(&composer.body, &look);
@@ -948,7 +1140,7 @@ pub(super) fn show_preview(
         key,
         document,
     });
-    patch(state, out);
+    patch(state, id, out);
     Ok(())
 }
 
@@ -974,15 +1166,15 @@ pub(super) fn discard(state: &mut AppState, id: u32, out: &mut Outcome) -> Resul
     Ok(())
 }
 
-/// The question was answered with yes.
+/// The question was answered with yes. A window of its own closes with it.
 pub(super) fn close(state: &mut AppState, id: u32, out: &mut Outcome) {
-    if let Some(composer) = state
-        .composing
-        .composer
-        .take_if(|composer| composer.id == id)
-    {
-        drafting::delete_copies(&composer, out);
-        patch(state, out);
+    let Some((composer, was)) = state.composing.take(id) else {
+        return;
+    };
+    drafting::delete_copies(&composer, out);
+    match was {
+        Was::Inline => patch_inline(state, out),
+        Was::Window => close_window(state, id, out),
     }
 }
 
@@ -993,7 +1185,7 @@ pub(super) fn leave(state: &mut AppState, out: &mut Outcome) {
         return;
     };
     composer.shown = false;
-    patch(state, out);
+    patch_inline(state, out);
 }
 
 /// The user went from the view `left` to another. A composer on screen
@@ -1007,7 +1199,7 @@ pub(super) fn view_chosen(state: &mut AppState, left: ViewKey, out: &mut Outcome
         && state.composing.is_shown()
     {
         follow_account(state, account, out);
-        patch(state, out);
+        patch_inline(state, out);
     }
 }
 
@@ -1018,9 +1210,7 @@ pub(super) fn identities_updated(
     out: &mut Outcome,
 ) {
     state.composing.identities.insert(account, identities);
-    if state.composing.composer.is_some() {
-        patch(state, out);
-    }
+    patch_every(state, out);
 }
 
 /// The domains of `account` on which every address is the user's.
@@ -1060,13 +1250,16 @@ pub(super) fn threading_of_open(state: &AppState) -> Option<&Threading> {
     state.composing.composer.as_ref()?.threading.as_ref()
 }
 
-/// Start a reply or a forward in place of the message being written. The one
-/// being written was asked about before, if it held something.
-pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut Outcome) {
-    open(state, prepared.account, out);
-    let Some(composer) = state.composing.composer.as_mut() else {
-        return;
-    };
+/// Start a reply or a forward at `place`; in the main window, in place of the
+/// message being written there, which was asked about before if it held
+/// something.
+pub(super) fn open_prepared(
+    state: &mut AppState,
+    prepared: Prepared,
+    place: Place,
+    out: &mut Outcome,
+) {
+    let mut composer = blank(state, prepared.account);
     composer.from = prepared.from;
     for (field, emails) in [
         (&mut composer.to, prepared.to),
@@ -1086,10 +1279,14 @@ pub(super) fn open_prepared(state: &mut AppState, prepared: Prepared, out: &mut 
     composer.focus = prepared.focus;
     composer.focus_request += 1;
     composer.has_signature = prepared.has_signature;
-    signing::hold_pictures(composer, prepared.text.inlines, out);
+    signing::hold_pictures(&mut composer, prepared.text.inlines, out);
     composer.note_markdown_look();
-    let id = composer.id;
-    patch(state, out);
+    if place == Place::Inline
+        && let Some(old) = state.composing.composer.take()
+    {
+        drafting::delete_copies(&old, out);
+    }
+    let id = show(state, composer, place, out);
     changed(state, id, out);
 }
 
@@ -1106,16 +1303,29 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
         .catch_all
         .retain(|id, _| accounts.iter().any(|account| account.id == *id));
     signing::accounts_changed(state);
-    let Some(account) = state.composing.composer.as_ref().map(|c| c.account) else {
-        return;
-    };
-    if !state.accounts.iter().any(|known| known.id == account) {
+    let orphans: Vec<u32> = state
+        .composing
+        .all()
+        .filter(|composer| {
+            !state
+                .accounts
+                .iter()
+                .any(|known| known.id == composer.account)
+        })
+        .map(|composer| composer.id)
+        .collect();
+    for id in orphans {
         match compose_account(state) {
-            Some(next) => retarget(state, next, out),
-            None => state.composing.composer = None,
+            Some(next) => retarget(state, id, next, out),
+            None => {
+                // With no account left the message cannot be kept or sent.
+                if let Some((_, Was::Window)) = state.composing.take(id) {
+                    close_window(state, id, out);
+                }
+            }
         }
     }
-    patch(state, out);
+    patch_every(state, out);
 }
 
 /// The folder on screen changed account: a new message follows it, a reply or
@@ -1125,7 +1335,7 @@ fn follow_account(state: &mut AppState, account: AccountId, out: &mut Outcome) {
         return;
     };
     if should_retarget_from(composer.account, account, composer.threading.is_some()) {
-        retarget(state, account, out);
+        retarget(state, composer.id, account, out);
     }
 }
 
@@ -1133,8 +1343,8 @@ fn follow_account(state: &mut AppState, account: AccountId, out: &mut Outcome) {
 /// account's own address and format. The body is converted as GNOME does,
 /// except that formatting HTML cannot carry elsewhere is kept, in HTML: a
 /// question because a folder was opened would surprise.
-fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
-    let Some(current) = state.composing.composer.as_ref().map(|c| c.account) else {
+fn retarget(state: &mut AppState, id: u32, account: AccountId, out: &mut Outcome) {
+    let Some(current) = state.composing.get(id).map(|c| c.account) else {
         return;
     };
     if current == account {
@@ -1142,7 +1352,7 @@ fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
     }
     let from = account_email(state, account);
     let format = starting_format(state, account);
-    if let Some(composer) = state.composing.composer.as_mut() {
+    if let Some(composer) = state.composing.get_mut(id) {
         // The copy in the old account's Drafts folder is retired; the next
         // save starts one in the new account.
         drafting::retire_copy(composer, account, out);
@@ -1155,8 +1365,7 @@ fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
         if format_switch(composer.format, format, &composer.body) == FormatSwitch::Convert {
             composer.convert_to(format);
         }
-        let id = composer.id;
-        signing::resign(state, out);
+        signing::resign(state, id, out);
         changed(state, id, out);
     }
 }
@@ -1164,9 +1373,7 @@ fn retarget(state: &mut AppState, account: AccountId, out: &mut Outcome) {
 pub(super) fn known(state: &mut AppState, id: u32) -> Result<&mut Composer, IntentError> {
     state
         .composing
-        .composer
-        .as_mut()
-        .filter(|composer| composer.id == id)
+        .get_mut(id)
         .ok_or(IntentError::UnknownComposer)
 }
 
@@ -1204,10 +1411,33 @@ fn starting_format(state: &AppState, account: AccountId) -> ComposeFormat {
     )
 }
 
-pub(super) fn patch(state: &AppState, out: &mut Outcome) {
+/// The message `id` changed: its window is told, or the main window when it
+/// is written there.
+pub(super) fn patch(state: &AppState, id: u32, out: &mut Outcome) {
+    match state.composing.windows.get(&id) {
+        Some(composer) => out.patch(PatchKind::ComposerWindow {
+            id,
+            composer: state.composer_dto_of(composer).map(Box::new),
+        }),
+        None => patch_inline(state, out),
+    }
+}
+
+/// The main window's message changed, or left.
+pub(super) fn patch_inline(state: &AppState, out: &mut Outcome) {
     out.patch(PatchKind::Composer {
         composer: state.composer_dto().map(Box::new),
     });
+}
+
+/// Something every message shows changed (an account, the snippets).
+pub(super) fn patch_every(state: &AppState, out: &mut Outcome) {
+    if state.composing.composer.is_some() {
+        patch_inline(state, out);
+    }
+    for id in state.composing.windows.keys() {
+        patch(state, *id, out);
+    }
 }
 
 impl AppState {
@@ -1309,8 +1539,21 @@ impl AppState {
         }
     }
 
+    /// The message being written in the main window.
     pub(super) fn composer_dto(&self) -> Option<ComposerDto> {
-        let composer = self.composing.composer.as_ref()?;
+        self.composer_dto_of(self.composing.composer.as_ref()?)
+    }
+
+    /// The messages being written in windows of their own.
+    pub(super) fn window_dtos(&self) -> Vec<ComposerDto> {
+        self.composing
+            .windows
+            .values()
+            .filter_map(|composer| self.composer_dto_of(composer))
+            .collect()
+    }
+
+    fn composer_dto_of(&self, composer: &Composer) -> Option<ComposerDto> {
         let account = self
             .accounts
             .iter()
@@ -1374,6 +1617,8 @@ impl AppState {
             offers_snippet_search: self.composing.signing.offers_search(),
             snippet_request: composer.snippet_request,
             snippet_text: composer.snippet_text.clone(),
+            close_request: composer.close_request,
+            confirm: self.window_confirm_dto(composer.id),
         })
     }
 }

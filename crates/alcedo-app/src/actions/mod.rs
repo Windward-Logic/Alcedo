@@ -24,8 +24,8 @@ use crate::search_suggestions::SEARCH_OPERATORS;
 use crate::shortcuts::{decode_overrides, parse_accelerator};
 
 pub use menus::{
-    column_menu_dto, folder_menu_dto, header_dto, main_menu_dto, reply_menu_dto, row_menu_dto,
-    selection_bar_dto,
+    column_menu_dto, folder_menu_dto, forward_menu_dto, header_dto, main_menu_dto, reply_menu_dto,
+    row_menu_dto, selection_bar_dto,
 };
 pub use palette::{PaletteSources, palette_rows};
 pub use table::{ACTIONS, COMMAND_PALETTE};

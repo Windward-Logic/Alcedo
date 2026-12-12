@@ -19,6 +19,7 @@ use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
 use crate::reader_body::{CanvasPaint, mailto_address};
+use composing::{Place, WindowTitle};
 use replying::Reply;
 
 pub(super) fn apply<Tz: TimeZone>(
@@ -30,9 +31,26 @@ pub(super) fn apply<Tz: TimeZone>(
     match intent {
         Intent::ComposeNew { to } => composing::compose(state, to.as_deref(), &mut out),
         Intent::Reply { id, mode } => {
-            replying::start(state, id, Reply::To(mode.into()), now, &mut out)?;
+            replying::start(
+                state,
+                id,
+                Reply::To(mode.into()),
+                Place::Inline,
+                now,
+                &mut out,
+            )?;
         }
-        Intent::Forward { id } => replying::start(state, id, Reply::Forward, now, &mut out)?,
+        Intent::Forward { id } => {
+            replying::start(state, id, Reply::Forward, Place::Inline, now, &mut out)?;
+        }
+        Intent::ReplyInWindow { id, mode } => {
+            let place = Place::Window(WindowTitle::Reply);
+            replying::start(state, id, Reply::To(mode.into()), place, now, &mut out)?;
+        }
+        Intent::ForwardInWindow { id } => {
+            let place = Place::Window(WindowTitle::Forward);
+            replying::start(state, id, Reply::Forward, place, now, &mut out)?;
+        }
         Intent::ComposerEdit { id, change } => composing::edit(state, id, change, &mut out)?,
         Intent::ComposerBody { id, body, format } => {
             composing::set_body(state, id, body, format, &mut out)?;
@@ -84,6 +102,7 @@ pub(super) fn apply<Tz: TimeZone>(
             signing::insert_snippet(state, id, snippet, &mut out)?;
         }
         Intent::Discard { id } => composing::discard(state, id, &mut out)?,
+        Intent::PopOut { id } => composing::pop_out(state, id, &mut out)?,
         Intent::Send { id } => sending::send(state, id, &mut out)?,
         Intent::SelectView { view } => {
             known_view(state, view)?;
@@ -205,6 +224,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
         Intent::OpenMainMenu => overlays::open_main_menu(state, &mut out),
         Intent::OpenReplyMenu => overlays::open_reply_menu(state, &mut out),
+        Intent::OpenForwardMenu => overlays::open_forward_menu(state, &mut out),
         Intent::OpenPalette => palette::open(state, &mut out),
         Intent::FilterPalette { id, query } => palette::filter(state, id, query, &mut out)?,
         Intent::ClosePalette { id } => palette::close(state, id, &mut out),

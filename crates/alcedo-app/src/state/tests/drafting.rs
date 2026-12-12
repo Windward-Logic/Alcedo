@@ -4,7 +4,7 @@
 
 use alcedo_core::{ComposeDraft, SpecialUse};
 
-use super::session::Session;
+use super::session::{Session, shown_windows};
 use super::*;
 use crate::attachment_reader::{FileRead, ReadFile};
 use crate::compose_draft_store::RecoveredDraft;
@@ -628,25 +628,58 @@ fn forgotten(out: &Outcome) -> usize {
 }
 
 #[test]
-fn restoring_opens_the_message_with_its_fields_and_forgets_only_its_file() {
+fn restoring_opens_the_first_here_and_each_other_in_a_window() {
     let mut session = Session::inbox();
     let one = a_saved_draft(&session, ADA, "Plan");
     let two = a_saved_draft(&session, ADA, "Second");
-    session.state.recovered_drafts(vec![one, two]);
+    let three = a_saved_draft(&session, BEA, "Third");
+    session.state.recovered_drafts(vec![one, two, three]);
 
     let out = answer(&mut session, true, false);
 
+    // As in GNOME: the first in the main window, the rest each in its own.
     let opened = open(&session);
     assert_eq!(opened.subject, "Plan");
     assert_eq!(opened.body, "Hello Sam");
     assert_eq!(opened.to.chips[0].text, "sam@client.org");
-    assert_eq!(forgotten(&out), 1, "the other stays for the next start");
+    let windows = session.windows();
+    let subjects: Vec<&str> = windows.iter().map(|w| w.subject.as_str()).collect();
+    assert_eq!(subjects, ["Second", "Third"]);
+    assert_eq!(shown_windows(&out).len(), 2);
+    assert_eq!(
+        forgotten(&out),
+        3,
+        "each is written again under its own file"
+    );
     assert!(
-        session
+        !session
             .toast_texts()
             .iter()
-            .any(|text| text.contains("1 more saved draft"))
+            .any(|text| text.contains("more saved draft")),
+        "nothing waits for the next start"
     );
+}
+
+#[test]
+fn a_message_being_written_stays_and_the_restored_ones_get_windows() {
+    let mut session = Session::inbox();
+    session.apply(Intent::ComposeNew { to: None });
+    let writing = open(&session).id;
+    session.apply(Intent::ComposerEdit {
+        id: writing,
+        change: ComposerChange::Subject {
+            value: "Mine".into(),
+        },
+    });
+    let one = a_saved_draft(&session, ADA, "Plan");
+    session.state.recovered_drafts(vec![one]);
+
+    answer(&mut session, true, false);
+
+    assert_eq!(open(&session).id, writing);
+    assert_eq!(open(&session).subject, "Mine");
+    let [restored] = session.windows().try_into().expect("one window");
+    assert_eq!(restored.subject, "Plan");
 }
 
 #[test]

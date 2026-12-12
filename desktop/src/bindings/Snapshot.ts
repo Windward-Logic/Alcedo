@@ -27,9 +27,13 @@ export type Snapshot = {
  */
 seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
 /**
- * The message being written, if there is one.
+ * The message being written in the main window, if there is one.
  */
-composer: ComposerDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, palette: PaletteDto | null, activity: ActivityDto | null, 
+composer: ComposerDto | null, 
+/**
+ * The messages being written in windows of their own.
+ */
+windows: Array<ComposerDto>, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, palette: PaletteDto | null, activity: ActivityDto | null, 
 /**
  * The action table; the front end has no keys of its own.
  */

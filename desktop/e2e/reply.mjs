@@ -67,7 +67,11 @@ try {
   await clickOn('[aria-label="More reply options"]');
   await waitUntil('the Reply menu', async () => (await menuItems()).length > 0);
   const offered = await menuItems();
-  check('the Reply menu has Reply All and not Reply to List (the mail is not from a list)', offered.join('|') === 'Reply All', offered);
+  check(
+    'the Reply menu has Reply All, then the replies in a new window, and not Reply to List (the mail is not from a list)',
+    offered.join('|') === 'Reply All|Reply in New Window|Reply All in New Window',
+    offered,
+  );
   await app.click(await app.find('xpath', "//*[@role='menuitem'][normalize-space()='Reply All']"));
   await composerShown('the reply all');
   check('To', (await chips('to')).join('|') === 'alice@example.com', await chips('to'));

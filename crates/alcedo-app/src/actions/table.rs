@@ -116,6 +116,12 @@ fn reply_to_selected(context: &ActionContext, mode: ReplyMode) -> Option<Intent>
     context.only_selected.map(|id| Intent::Reply { id, mode })
 }
 
+fn reply_in_window(context: &ActionContext, mode: ReplyMode) -> Option<Intent> {
+    context
+        .only_selected
+        .map(|id| Intent::ReplyInWindow { id, mode })
+}
+
 /// For actions whose feature has not arrived yet: listed, never enabled.
 fn not_yet(_: &ActionContext) -> bool {
     false
@@ -243,6 +249,34 @@ pub const ACTIONS: &[ActionSpec] = &[
         palette: palette(Category::Mail, ActionIcon::Forward, &[]),
         enabled_when: has_one_selected,
         intent: |context| context.only_selected.map(|id| Intent::Forward { id }),
+        ..PLAIN
+    },
+    // GNOME's "in New Window" replies: in the reader's Reply and Forward
+    // menus, and (named Reply, Reply All, Forward) in a row's menu. No keys
+    // and no palette row, as in GNOME.
+    ActionSpec {
+        id: "win.mail-reply-window",
+        label: || trs!("Reply in New Window"),
+        enabled_when: has_one_selected,
+        intent: |context| reply_in_window(context, ReplyMode::Sender),
+        ..PLAIN
+    },
+    ActionSpec {
+        id: "win.mail-reply-all-window",
+        label: || trs!("Reply All in New Window"),
+        enabled_when: has_one_selected,
+        intent: |context| reply_in_window(context, ReplyMode::All),
+        ..PLAIN
+    },
+    ActionSpec {
+        id: "win.mail-forward-window",
+        label: || trs!("Forward in New Window"),
+        enabled_when: has_one_selected,
+        intent: |context| {
+            context
+                .only_selected
+                .map(|id| Intent::ForwardInWindow { id })
+        },
         ..PLAIN
     },
     ActionSpec {

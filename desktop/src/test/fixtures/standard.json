@@ -102,6 +102,18 @@
             "selectable": false
           },
           {
+            "id": 700,
+            "path": "[Gmail]/Drafts",
+            "name": "Drafts",
+            "kind": "drafts",
+            "depth": 1,
+            "unread": 0,
+            "hidden_unread": 0,
+            "has_children": false,
+            "expanded": true,
+            "selectable": true
+          },
+          {
             "id": 100,
             "path": "[Gmail]/Sent Mail",
             "name": "Sent",
@@ -138,6 +150,18 @@
             "kind": "inbox",
             "depth": 0,
             "unread": 3,
+            "hidden_unread": 0,
+            "has_children": false,
+            "expanded": true,
+            "selectable": true
+          },
+          {
+            "id": 701,
+            "path": "Drafts",
+            "name": "Drafts",
+            "kind": "drafts",
+            "depth": 0,
+            "unread": 0,
             "hidden_unread": 0,
             "has_children": false,
             "expanded": true,
@@ -192,6 +216,18 @@
             "kind": "inbox",
             "depth": 0,
             "unread": 3,
+            "hidden_unread": 0,
+            "has_children": false,
+            "expanded": true,
+            "selectable": true
+          },
+          {
+            "id": 702,
+            "path": "Drafts",
+            "name": "Drafts",
+            "kind": "drafts",
+            "depth": 0,
+            "unread": 0,
             "hidden_unread": 0,
             "has_children": false,
             "expanded": true,
@@ -362,7 +398,7 @@
             "tooltip": "Main Menu (F10)",
             "icon": "menu",
             "enabled": true,
-            "has_menu": false
+            "menu_label": null
           }
         ],
         "mail": [
@@ -372,7 +408,7 @@
             "tooltip": "Compose (Ctrl+N)",
             "icon": "newMessage",
             "enabled": true,
-            "has_menu": false
+            "menu_label": null
           },
           {
             "action": "win.mail-reply",
@@ -380,7 +416,7 @@
             "tooltip": "Reply (Ctrl+R)",
             "icon": "reply",
             "enabled": true,
-            "has_menu": true
+            "menu_label": "More reply options"
           },
           {
             "action": "win.mail-forward",
@@ -388,7 +424,7 @@
             "tooltip": "Forward (Ctrl+L)",
             "icon": "forward",
             "enabled": true,
-            "has_menu": false
+            "menu_label": "More forward options"
           }
         ],
         "mail_label": "Message actions"
@@ -512,11 +548,13 @@
         "png",
         "gif",
         "webp"
-      ]
+      ],
+      "send_delay_seconds": 0
     },
     "toasts": [],
     "confirm": null,
     "composer": null,
+    "windows": [],
     "picker": null,
     "menu": null,
     "folder_editor": null,
@@ -1875,6 +1913,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -1911,6 +1961,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -1965,6 +2027,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -2064,7 +2138,7 @@
                 "tooltip": "Mixed read state — click to mark all read or unread",
                 "icon": "mail",
                 "enabled": true,
-                "has_menu": false
+                "menu_label": null
               },
               "state": "mixed"
             },
@@ -2075,7 +2149,7 @@
                 "tooltip": "Star (S)",
                 "icon": "star",
                 "enabled": true,
-                "has_menu": false
+                "menu_label": null
               },
               "state": "off"
             },
@@ -2085,7 +2159,7 @@
               "tooltip": "Archive (E)",
               "icon": "archive",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             "delete": {
               "action": "win.mail-delete",
@@ -2093,7 +2167,7 @@
               "tooltip": "Delete (#)",
               "icon": "trash",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             "select_all": {
               "action": "win.mail-select-all",
@@ -2101,7 +2175,7 @@
               "tooltip": "Select All (Ctrl+A)",
               "icon": "selectAll",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           }
         },
@@ -2183,7 +2257,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -2193,7 +2267,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -2201,7 +2275,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": false,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -2209,7 +2283,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": false,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -2306,11 +2380,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -3664,6 +3740,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -3700,6 +3788,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -3754,6 +3854,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -3924,7 +4036,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -3934,7 +4046,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -3942,7 +4054,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -3950,7 +4062,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -4074,7 +4186,8 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [
         {
@@ -4082,11 +4195,13 @@
           "text": "Moved to Trash.",
           "undo": true,
           "undo_label": "Undo",
-          "timeout_ms": 8000
+          "timeout_ms": 8000,
+          "window": null
         }
       ],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -5414,6 +5529,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -5450,6 +5577,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -5504,6 +5643,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -5674,7 +5825,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -5684,7 +5835,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -5692,7 +5843,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -5700,7 +5851,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -5824,11 +5975,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": {
         "id": 1,
         "title": "Move to Folder",
@@ -5896,6 +6049,16 @@
             "has_children": true,
             "expanded": true,
             "path": "[Gmail]"
+          },
+          {
+            "id": 700,
+            "label": "Drafts",
+            "depth": 1,
+            "kind": "drafts",
+            "enabled": true,
+            "has_children": false,
+            "expanded": true,
+            "path": "[Gmail]/Drafts"
           },
           {
             "id": 100,
@@ -7273,6 +7436,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -7309,6 +7484,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -7363,6 +7550,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -7533,7 +7732,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -7543,7 +7742,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -7551,7 +7750,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -7559,7 +7758,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -7683,11 +7882,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -7697,7 +7898,7 @@
             "style": "list",
             "items": [
               {
-                "action": "win.mail-reply",
+                "action": "win.mail-reply-window",
                 "label": "Reply",
                 "enabled": true,
                 "checked": null,
@@ -7705,7 +7906,7 @@
                 "submenu": null
               },
               {
-                "action": "win.mail-reply-all",
+                "action": "win.mail-reply-all-window",
                 "label": "Reply All",
                 "enabled": true,
                 "checked": null,
@@ -7713,7 +7914,7 @@
                 "submenu": null
               },
               {
-                "action": "win.mail-forward",
+                "action": "win.mail-forward-window",
                 "label": "Forward",
                 "enabled": true,
                 "checked": null,
@@ -9196,6 +9397,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -9232,6 +9445,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -9286,6 +9511,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -9456,7 +9693,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -9466,7 +9703,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -9474,7 +9711,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -9482,7 +9719,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -9606,11 +9843,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -11041,6 +11280,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -11077,6 +11328,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -11131,6 +11394,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -11301,7 +11576,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -11311,7 +11586,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -11319,7 +11594,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -11327,7 +11602,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -11451,11 +11726,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": {
@@ -11529,6 +11806,15 @@
             "has_children": true,
             "expanded": true,
             "path": "[Gmail]"
+          },
+          {
+            "id": 700,
+            "label": "Drafts",
+            "depth": 1,
+            "kind": "drafts",
+            "has_children": false,
+            "expanded": true,
+            "path": "[Gmail]/Drafts"
           },
           {
             "id": 100,
@@ -12903,6 +13189,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -12939,6 +13237,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -12993,6 +13303,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -13163,7 +13485,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -13173,7 +13495,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -13181,7 +13503,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -13189,7 +13511,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -13313,11 +13635,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -14762,6 +15086,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -14798,6 +15134,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -14852,6 +15200,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -15022,7 +15382,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -15032,7 +15392,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -15040,7 +15400,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -15048,7 +15408,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -15172,11 +15532,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -16530,6 +16892,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -16566,6 +16940,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -16620,6 +17006,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -16826,7 +17224,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -16836,7 +17234,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -16844,7 +17242,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -16852,7 +17250,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -16976,11 +17374,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -17554,6 +17954,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -17590,6 +18002,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -17644,6 +18068,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -17814,7 +18250,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -17824,7 +18260,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -17832,7 +18268,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -17840,7 +18276,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -17964,11 +18400,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": {
         "anchor": "main_button",
@@ -19713,6 +20151,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -19749,6 +20199,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -19803,6 +20265,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -19973,7 +20447,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -19983,7 +20457,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -19991,7 +20465,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -19999,7 +20473,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -20123,11 +20597,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -21933,6 +22409,18 @@
               "selectable": false
             },
             {
+              "id": 700,
+              "path": "[Gmail]/Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
               "id": 100,
               "path": "[Gmail]/Sent Mail",
               "name": "Sent",
@@ -21969,6 +22457,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 701,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -22023,6 +22523,18 @@
               "kind": "inbox",
               "depth": 0,
               "unread": 3,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 702,
+              "path": "Drafts",
+              "name": "Drafts",
+              "kind": "drafts",
+              "depth": 0,
+              "unread": 0,
               "hidden_unread": 0,
               "has_children": false,
               "expanded": true,
@@ -22193,7 +22705,7 @@
               "tooltip": "Main Menu (F10)",
               "icon": "menu",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             }
           ],
           "mail": [
@@ -22203,7 +22715,7 @@
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
               "enabled": true,
-              "has_menu": false
+              "menu_label": null
             },
             {
               "action": "win.mail-reply",
@@ -22211,7 +22723,7 @@
               "tooltip": "Reply (Ctrl+R)",
               "icon": "reply",
               "enabled": true,
-              "has_menu": true
+              "menu_label": "More reply options"
             },
             {
               "action": "win.mail-forward",
@@ -22219,7 +22731,7 @@
               "tooltip": "Forward (Ctrl+L)",
               "icon": "forward",
               "enabled": true,
-              "has_menu": false
+              "menu_label": "More forward options"
             }
           ],
           "mail_label": "Message actions"
@@ -22343,11 +22855,13 @@
           "png",
           "gif",
           "webp"
-        ]
+        ],
+        "send_delay_seconds": 0
       },
       "toasts": [],
       "confirm": null,
       "composer": null,
+      "windows": [],
       "picker": null,
       "menu": null,
       "folder_editor": null,

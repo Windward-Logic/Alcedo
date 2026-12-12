@@ -112,7 +112,13 @@ try {
   await discard();
 
   // Positive control: the counter does see the picture once the reader loads it.
-  await app.click(await app.find('xpath', "//button[normalize-space()='Load remote images']"));
+  // A narrow window wraps the toolbar, which can push the banner under the
+  // status bar: bring the button into view first.
+  const loadImages = await app.find('xpath', "//button[normalize-space()='Load remote images']");
+  await app.run(`[...document.querySelectorAll('button')]
+    .find((button) => button.textContent.trim() === 'Load remote images')
+    .scrollIntoView({ block: 'center' })`);
+  await app.click(loadImages);
   const controlHits = await waitUntil('the control image request', () => (hits().length > 0 ? hits() : null)).catch(() => []);
   if (controlHits.length === 0) failures.push('positive control: the counter saw no request after loading images');
   console.log(JSON.stringify({ opened, blockedHits: blockedHits.length, controlHits, windows }, null, 2));

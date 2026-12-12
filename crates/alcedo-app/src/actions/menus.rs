@@ -22,6 +22,9 @@ struct Section {
 
 enum Entry {
     Action(&'static str),
+    /// The action under another name, as GNOME's row menu names its
+    /// "in New Window" replies.
+    Named(&'static str, fn() -> &'static str),
     /// Offered only when this narrower rule holds, whatever the action allows.
     Narrowed(&'static str, fn(&ActionContext) -> bool),
     Submenu {
@@ -31,7 +34,7 @@ enum Entry {
     },
 }
 
-use Entry::{Action, Narrowed, Submenu};
+use Entry::{Action, Named, Narrowed, Submenu};
 
 const fn section(entries: &'static [Entry]) -> Section {
     Section {
@@ -45,6 +48,12 @@ const REPLIES: Section = section(&[
     Action("win.mail-reply"),
     Action("win.mail-reply-all"),
     Action("win.mail-forward"),
+]);
+/// A row's menu answers in a window of its own, as GNOME's does.
+const ROW_REPLIES: Section = section(&[
+    Named("win.mail-reply-window", || trs!("_Reply")),
+    Named("win.mail-reply-all-window", || trs!("Reply _All")),
+    Named("win.mail-forward-window", || trs!("_Forward")),
 ]);
 const FLAGS: Section = section(&[
     Action("win.mail-mark-read"),
@@ -69,15 +78,20 @@ const REMOVAL: Section = section(&[
 ]);
 
 /// GNOME's `mail_selection_menu`.
-const ROW_MENU: &[Section] = &[REPLIES, FLAGS, SPAM, FILING, REMOVAL];
+const ROW_MENU: &[Section] = &[ROW_REPLIES, FLAGS, SPAM, FILING, REMOVAL];
 
 /// The arrow beside Reply, as GNOME's reader has it (its "in New Window"
 /// entries arrive with the pop-out composer). Reply to List is left out for a
 /// message that did not come through a list.
-const REPLY_MENU: &[Section] = &[section(&[
-    Action("win.mail-reply-all"),
-    Action("win.mail-reply-list"),
-])];
+const REPLY_MENU: &[Section] = &[
+    section(&[Action("win.mail-reply-all"), Action("win.mail-reply-list")]),
+    section(&[
+        Action("win.mail-reply-window"),
+        Action("win.mail-reply-all-window"),
+    ]),
+];
+
+const FORWARD_MENU: &[Section] = &[section(&[Action("win.mail-forward-window")])];
 
 const MESSAGE_MENU: &[Section] = &[
     section(&[Action("win.mail-select-all")]),
@@ -157,8 +171,22 @@ const MAIL_BUTTONS: &[(&str, ActionIcon)] = &[
     ("win.mail-reply", ActionIcon::Reply),
     ("win.mail-forward", ActionIcon::Forward),
 ];
-/// The buttons that have a menu of their own beside them.
-const BUTTONS_WITH_MENU: &[&str] = &["win.mail-reply"];
+/// Text in the user's language, built when it is shown.
+type Label = fn() -> String;
+
+/// The buttons that have a menu of their own beside them (GNOME's split
+/// buttons), with the name of the arrow that opens it.
+const BUTTON_MENUS: &[(&str, Label)] = &[
+    ("win.mail-reply", || tr!("More reply options")),
+    ("win.mail-forward", || tr!("More forward options")),
+];
+
+fn button_menu_label(action: &str) -> Option<String> {
+    BUTTON_MENUS
+        .iter()
+        .find(|(id, _)| *id == action)
+        .map(|(_, label)| label())
+}
 
 fn label_of(action: &ActionSpec) -> String {
     without_mnemonic(action.menu_label.unwrap_or(action.label)())
@@ -195,6 +223,13 @@ fn entry_item(entry: &Entry, context: &ActionContext) -> Option<MenuItemDto> {
             item(action, (action.enabled_when)(context), context)
         }
         Narrowed(id, rule) => item(find(id)?, rule(context), context),
+        Named(id, label) => {
+            let action = find(id)?;
+            MenuItemDto {
+                label: without_mnemonic(label()),
+                ..item(action, (action.enabled_when)(context), context)
+            }
+        }
         Submenu {
             id,
             label,
@@ -253,6 +288,10 @@ pub fn reply_menu_dto(context: &ActionContext) -> MenuDto {
     at_pointer(build(REPLY_MENU, context))
 }
 
+pub fn forward_menu_dto(context: &ActionContext) -> MenuDto {
+    at_pointer(build(FORWARD_MENU, context))
+}
+
 pub fn row_menu_dto(context: &ActionContext) -> MenuDto {
     at_pointer(build(ROW_MENU, context))
 }
@@ -306,7 +345,7 @@ fn header_button(
         tooltip,
         icon,
         enabled: (action.enabled_when)(context),
-        has_menu: BUTTONS_WITH_MENU.contains(&action.id),
+        menu_label: button_menu_label(action.id),
     })
 }
 
@@ -394,7 +433,7 @@ pub(super) fn laid_out_ids() -> Vec<&'static str> {
     fn ids(sections: &'static [Section], into: &mut Vec<&'static str>) {
         for entry in sections.iter().flat_map(|section| section.entries) {
             match entry {
-                Action(id) | Narrowed(id, _) => into.push(id),
+                Action(id) | Narrowed(id, _) | Named(id, _) => into.push(id),
                 Submenu { sections, .. } => ids(sections, into),
             }
         }
@@ -402,6 +441,8 @@ pub(super) fn laid_out_ids() -> Vec<&'static str> {
     let mut found = Vec::new();
     ids(ROW_MENU, &mut found);
     ids(MAIN_MENU, &mut found);
+    ids(REPLY_MENU, &mut found);
+    ids(FORWARD_MENU, &mut found);
     found.push(MAIN_MENU_BUTTON.0);
     found.extend(MAIL_BUTTONS.iter().map(|(id, _)| *id));
     for toggle in [&READ_TOGGLE, &STAR_TOGGLE] {

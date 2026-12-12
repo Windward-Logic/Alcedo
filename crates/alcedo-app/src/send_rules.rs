@@ -53,10 +53,72 @@ pub fn sent_toast_title(from_email: Option<&str>) -> String {
     }
 }
 
+/// Where a message goes back when Send is undone or the server refuses it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnsentDraftRestore {
+    /// The window it was sent from is still on screen.
+    ExistingWindow,
+    /// A window of its own: it was sent from one, or the composer in the
+    /// main window holds another message.
+    NewWindow,
+    /// The composer in the main window is free.
+    Inline,
+}
+
+pub fn unsent_draft_restore(
+    window_still_open: bool,
+    sent_from_window: bool,
+    inline_busy: bool,
+) -> UnsentDraftRestore {
+    if window_still_open {
+        UnsentDraftRestore::ExistingWindow
+    } else if sent_from_window || inline_busy {
+        UnsentDraftRestore::NewWindow
+    } else {
+        UnsentDraftRestore::Inline
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn unsent_draft_stays_in_open_window() {
+        assert_eq!(
+            unsent_draft_restore(true, true, true),
+            UnsentDraftRestore::ExistingWindow
+        );
+        assert_eq!(
+            unsent_draft_restore(true, true, false),
+            UnsentDraftRestore::ExistingWindow
+        );
+    }
+
+    #[test]
+    fn unsent_draft_opens_beside_a_new_compose() {
+        assert_eq!(
+            unsent_draft_restore(false, false, true),
+            UnsentDraftRestore::NewWindow
+        );
+    }
+
+    #[test]
+    fn unsent_window_draft_reopens_a_window() {
+        assert_eq!(
+            unsent_draft_restore(false, true, false),
+            UnsentDraftRestore::NewWindow
+        );
+    }
+
+    #[test]
+    fn unsent_draft_returns_to_inline_composer_when_it_is_free() {
+        assert_eq!(
+            unsent_draft_restore(false, false, false),
+            UnsentDraftRestore::Inline
+        );
+    }
 
     #[test]
     fn send_from_mismatch_when_viewing_other_account() {

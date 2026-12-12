@@ -1,0 +1,78 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { ComposerDto } from './bindings/ComposerDto';
+import type { PatchKind } from './bindings/PatchKind';
+import { IpcContext } from './ipc/context';
+import { PopOutApp } from './PopOut';
+import { draftComposer } from './test/composerFixture';
+import { fakeIpc } from './test/fakeIpc';
+import { standardScreen } from './test/screenFixture';
+
+const mine: ComposerDto = { ...draftComposer, id: 5, subject: 'Lunch' };
+const other: ComposerDto = { ...draftComposer, id: 6, subject: 'Budget' };
+
+const question = {
+  id: 8,
+  title: 'Discard draft?',
+  body: 'b',
+  accept_label: 'Discard',
+  cancel_label: 'Keep Editing',
+  other_label: null,
+  date: null,
+  detail: null,
+  is_destructive: true,
+};
+
+async function renderPopOut() {
+  const fake = fakeIpc({ ...standardScreen.snapshot, windows: [other, mine] });
+  render(
+    <IpcContext value={fake.ipc}>
+      <PopOutApp composer={mine.id} />
+    </IpcContext>,
+  );
+  await screen.findByRole('textbox', { name: 'Subject' });
+  let seq = standardScreen.snapshot.seq;
+  const emit = (kind: PatchKind) => act(() => fake.emit({ seq: ++seq, kind }));
+  fake.ipc.intent.mockClear();
+  return { ipc: fake.ipc, emit };
+}
+
+describe('a message in a window of its own', () => {
+  it('shows its own message and none of the main window', async () => {
+    await renderPopOut();
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue('Lunch');
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open in New Window' })).toBeNull();
+  });
+
+  it('shows only the toasts about its message', async () => {
+    const { emit } = await renderPopOut();
+    const toast = { undo: false, undo_label: '', timeout_ms: null };
+    emit({
+      type: 'Toasts',
+      toasts: [
+        { ...toast, id: 1, text: 'Add at least one recipient', window: mine.id },
+        { ...toast, id: 2, text: 'Moved to Trash.', window: null },
+        { ...toast, id: 3, text: 'Something else', window: other.id },
+      ],
+    });
+    expect(screen.getByText('Add at least one recipient')).toBeInTheDocument();
+    expect(screen.queryByText('Moved to Trash.')).toBeNull();
+    expect(screen.queryByText('Something else')).toBeNull();
+  });
+
+  it('asks its own question and answers it', async () => {
+    const { ipc, emit } = await renderPopOut();
+    emit({ type: 'ComposerWindow', id: mine.id, composer: { ...mine, confirm: question } });
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'AnswerConfirm', id: 8, accept: true, date: null, other: false }]]);
+  });
+
+  it('is empty once its message is gone, while Rust closes it', async () => {
+    const { emit } = await renderPopOut();
+    emit({ type: 'ComposerWindow', id: mine.id, composer: null });
+    expect(screen.queryByRole('textbox', { name: 'Subject' })).toBeNull();
+  });
+});

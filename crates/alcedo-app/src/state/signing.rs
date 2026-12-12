@@ -78,23 +78,19 @@ pub(super) fn accounts_changed(state: &mut AppState) {
 
 pub(super) fn snippets_updated(state: &mut AppState, snippets: Vec<Snippet>, out: &mut Outcome) {
     state.composing.signing.snippets = snippets;
-    if state.composing.composer.is_some() {
-        composing::patch(state, out);
-    }
+    composing::patch_every(state, out);
 }
 
-/// Put the signature of the open message's account into it, in place of the
-/// one it has. The user's text is left as it is.
-pub(super) fn resign(state: &mut AppState, out: &mut Outcome) {
-    let composing = &mut state.composing;
-    let Some(composer) = composing.composer.as_mut() else {
+/// Put the signature of the account of the message `id` into it, in place of
+/// the one it has. The user's text is left as it is.
+pub(super) fn resign(state: &mut AppState, id: u32, out: &mut Outcome) {
+    let Some((composer, signing)) = state.composing.signing_mut(id) else {
         return;
     };
-    let signature = composing.signing.signatures.get(&composer.account);
+    let signature = signing.signatures.get(&composer.account);
     // Every signature picture is let go first and the right ones taken again,
     // so a picture of the old account is not kept and none counts twice.
-    let all_pictures: HashSet<String> = composing
-        .signing
+    let all_pictures: HashSet<String> = signing
         .signatures
         .values()
         .flat_map(|signature| signature.inlines.iter().map(|i| i.content_id.clone()))
@@ -125,22 +121,22 @@ pub(super) fn resign(state: &mut AppState, out: &mut Outcome) {
     } else {
         String::new()
     };
-    let id = composer.id;
     let is_new_body = fitted.body != composer.body;
     if is_new_body {
         composer.set_signed_body(fitted.body);
     }
     hold_pictures(composer, fitted.inlines, out);
     if fitted.dropped {
-        notices::say(
+        notices::say_about(
             state,
+            id,
             tr!("Signature images were left out because this message already has 10 images.")
                 .to_string(),
             out,
         );
     }
     if is_new_body {
-        composing::patch(state, out);
+        composing::patch(state, id, out);
         composing::changed(state, id, out);
     }
 }
@@ -172,8 +168,8 @@ pub(super) fn set_included(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     composing::known(state, id)?.include_signature = include;
-    resign(state, out);
-    composing::patch(state, out);
+    resign(state, id, out);
+    composing::patch(state, id, out);
     Ok(())
 }
 
@@ -205,6 +201,6 @@ pub(super) fn insert_snippet(
     composer.snippet_text =
         text_to_insert(&chosen, composer.format, first.as_deref(), contact.as_ref());
     composer.snippet_request += 1;
-    composing::patch(state, out);
+    composing::patch(state, id, out);
     Ok(())
 }

@@ -162,6 +162,12 @@ pub enum Effect {
     ForgetRecoveredDrafts {
         drafts: Vec<crate::compose_draft_store::RecoveredDraft>,
     },
+    /// Open the window of the message `composer`, named `title`, or bring
+    /// it forward when it is open. Its page shows the composer from the
+    /// snapshot and the patches, as the main window's does.
+    ShowComposerWindow { composer: u32, title: String },
+    /// Close the window of the message `composer`, which has left it.
+    CloseComposerWindow { composer: u32 },
     /// Close the app.
     Quit,
 }
@@ -393,6 +399,7 @@ impl AppState {
             palette: self.palette_dto(),
             activity: self.activity_dto(),
             composer: self.composer_dto(),
+            windows: self.window_dtos(),
             actions: action_dtos(&Overrides::saved(
                 &self.settings.keyboard_shortcut_overrides,
             )),

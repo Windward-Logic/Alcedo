@@ -5,27 +5,10 @@ use alcedo_core::compose_status::{DraftStatus, queued_send_recovery_text};
 use alcedo_i18n::{ntr, tr, trf};
 
 use super::*;
-use alcedo_app::draft_rules::{imap_draft_message_id_eq, is_untouched_new_compose};
-
-/// Response id for closing a recovery dialog without choosing (Escape).
-const RECOVERY_DECIDE_LATER: &str = "later";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RecoveryChoice {
-    Restore,
-    Discard,
-    /// The dialog was dismissed. Unsent mail is only deleted on an explicit
-    /// Discard, so it is kept and offered again on the next launch.
-    DecideLater,
-}
-
-pub(super) fn recovery_choice(response: &str) -> RecoveryChoice {
-    match response {
-        "restore" => RecoveryChoice::Restore,
-        "discard" => RecoveryChoice::Discard,
-        _ => RecoveryChoice::DecideLater,
-    }
-}
+use alcedo_app::draft_rules::{
+    RECOVERY_DECIDE_LATER, RecoveryChoice, imap_draft_message_id_eq, is_untouched_new_compose,
+    recovery_choice,
+};
 
 impl MailModel {
     pub(super) fn update_drafts(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
@@ -528,19 +511,6 @@ pub(super) fn should_skip_imap_draft_reapply(
 mod tests {
     use super::*;
     use crate::mail::test_support::envelope;
-
-    #[test]
-    fn dismissing_a_recovery_dialog_never_discards_unsent_mail() {
-        assert_eq!(recovery_choice("restore"), RecoveryChoice::Restore);
-        assert_eq!(recovery_choice("discard"), RecoveryChoice::Discard);
-        // Escape, the window close button, or any id the toolkit reports.
-        assert_eq!(
-            recovery_choice(RECOVERY_DECIDE_LATER),
-            RecoveryChoice::DecideLater
-        );
-        assert_eq!(recovery_choice("close"), RecoveryChoice::DecideLater);
-        assert_eq!(recovery_choice(""), RecoveryChoice::DecideLater);
-    }
 
     fn draft_ref(folder: i64, uid: u32, message_id: &str) -> ImapDraftRef {
         ImapDraftRef {

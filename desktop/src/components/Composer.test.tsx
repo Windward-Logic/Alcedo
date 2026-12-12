@@ -6,44 +6,13 @@ import type { Intent } from '../bindings/Intent';
 import type { RecipientDto } from '../bindings/RecipientDto';
 import type { RecipientSuggestionDto } from '../bindings/RecipientSuggestionDto';
 import { IpcContext } from '../ipc/context';
+import { draftComposer } from '../test/composerFixture';
 import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { fakeIpc } from '../test/fakeIpc';
 import { BODY_PAUSE_MS, Composer } from './Composer';
 import { MAIL_FRAME_SANDBOX } from './Reader';
 
-const draft: ComposerDto = {
-  id: 1,
-  is_shown: true,
-  focus_request: 1,
-  focus: 'to',
-  revision: 0,
-  pending_revision: 0,
-  accounts: [{ id: 'a', label: 'Alice (alice@example.com)' }],
-  account: 'a',
-  from: 'alice@example.com',
-  from_choices: ['alice@example.com', 'team@example.com'],
-  to: { chips: [], pending: '' },
-  cc: { chips: [], pending: '' },
-  bcc: { chips: [], pending: '' },
-  subject: '',
-  body: '',
-  format: 'plain',
-  body_revision: 0,
-  editor_url: 'alcedo-mail://localhost/compose/1',
-  preview_url: null,
-  can_preview: false,
-  attachments: [],
-  is_reading_files: false,
-  status: '',
-  inline_request: 0,
-  inline_images: [],
-  max_pasted_image_bytes: 10485760,
-  include_signature: true,
-  snippets: [],
-  offers_snippet_search: false,
-  snippet_request: 0,
-  snippet_text: '',
-};
+const draft: ComposerDto = { ...draftComposer, from_choices: ['alice@example.com', 'team@example.com'] };
 
 const chip = (text: string, over: Partial<RecipientDto> = {}): RecipientDto => ({
   text,
@@ -53,14 +22,14 @@ const chip = (text: string, over: Partial<RecipientDto> = {}): RecipientDto => (
   ...over,
 });
 
-function renderComposer(composer: ComposerDto = draft, fake = fakeIpc()) {
+function renderComposer(composer: ComposerDto = draft, fake = fakeIpc(), place: 'inline' | 'window' = 'inline') {
   const sent: Intent[] = [];
   const submit = vi.fn(async (intent: Intent) => {
     sent.push(intent);
   });
   const show = (next: ComposerDto) => (
     <IpcContext.Provider value={fake.ipc}>
-      <Composer composer={next} fontPx={14} submit={submit} />
+      <Composer composer={next} place={place} fontPx={14} submit={submit} />
     </IpcContext.Provider>
   );
   const view = render(show(composer));
@@ -121,6 +90,33 @@ describe('Composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
     await settle();
     expect(sent.map((intent) => intent.type)).toEqual(['ComposerBody', 'Discard']);
+  });
+
+  it('sends the unsent body, then moves to a window of its own', async () => {
+    const { sent } = renderComposer();
+    type(bodyField(), 'Hello');
+    fireEvent.click(screen.getByRole('button', { name: 'Open in New Window' }));
+    await settle();
+    expect(sent).toEqual([
+      { type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' },
+      { type: 'PopOut', id: 1 },
+    ]);
+  });
+
+  it('offers no new window in its own window', () => {
+    renderComposer(draft, fakeIpc(), 'window');
+    expect(screen.queryByRole('button', { name: 'Open in New Window' })).toBeNull();
+  });
+
+  it("does what Discard does when its window's close button asks", async () => {
+    const { sent, update } = renderComposer(draft, fakeIpc(), 'window');
+    type(bodyField(), 'Hello');
+    update({ ...draft, close_request: 1 });
+    await settle();
+    expect(sent.map((intent) => intent.type)).toEqual(['ComposerBody', 'Discard']);
+    update({ ...draft, close_request: 1, revision: 1 });
+    await settle();
+    expect(sent.filter((intent) => intent.type === 'Discard')).toHaveLength(1);
   });
 
   it('sends the unsent body, then Send', async () => {

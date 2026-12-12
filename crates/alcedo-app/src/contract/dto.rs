@@ -485,6 +485,9 @@ pub struct ToastDto {
     pub undo_label: String,
     /// Send `DismissToast` after this long; `None` stays until replaced.
     pub timeout_ms: Option<u32>,
+    /// The composer window it shows in, being about that message; `None`
+    /// for the main window.
+    pub window: Option<u32>,
 }
 
 /// A question to answer before something that cannot be undone.
@@ -740,6 +743,12 @@ pub struct ComposerDto {
     /// The text of the latest request, in the message's format (HTML is made
     /// safe).
     pub snippet_text: String,
+    /// Grows each time the person closes the composer's own window: the page
+    /// then does what its Discard button does.
+    pub close_request: u32,
+    /// The question over the composer's own window; the main window's
+    /// questions are in [`Snapshot::confirm`](super::Snapshot).
+    pub confirm: Option<ConfirmDto>,
 }
 
 /// A snippet in the compose toolbar's menu.
@@ -1140,6 +1149,7 @@ pub struct HeaderButtonDto {
     pub tooltip: String,
     pub icon: ActionIcon,
     pub enabled: bool,
-    /// More ways to do it, in a menu the button's arrow opens.
-    pub has_menu: bool,
+    /// More ways to do it, in a menu the button's arrow opens: the arrow's
+    /// name, or none when the button has no menu.
+    pub menu_label: Option<String>,
 }

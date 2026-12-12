@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { draftComposer } from '../test/composerFixture';
 import { standardScreen } from '../test/screenFixture';
 import { applyPatch, fromSnapshot } from './screen';
 
@@ -38,7 +39,7 @@ describe('applyPatch', () => {
 
 describe('applyPatch: toasts and the question', () => {
   it('replaces the toasts and shows then drops the question', () => {
-    const toast = { id: 1, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 };
+    const toast = { id: 1, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000, window: null };
     const confirm = { id: 2, title: 't', body: 'b', accept_label: 'a', cancel_label: 'c', other_label: null, date: null, detail: null, is_destructive: true };
     const toasted = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Toasts', toasts: [toast] } });
     if (toasted.kind !== 'applied') throw new Error(toasted.kind);
@@ -48,5 +49,27 @@ describe('applyPatch: toasts and the question', () => {
     const answered = applyPatch(asked.screen, { seq: screen.seq + 3, kind: { type: 'Confirm', confirm: null } });
     if (answered.kind !== 'applied') throw new Error(answered.kind);
     expect(answered.screen.confirm).toBeNull();
+  });
+});
+
+describe('applyPatch: composer windows', () => {
+  const window = (at: typeof screen, id: number, composer: typeof draftComposer | null) => {
+    const result = applyPatch(at, { seq: at.seq + 1, kind: { type: 'ComposerWindow', id, composer } });
+    if (result.kind !== 'applied') throw new Error(result.kind);
+    return result.screen;
+  };
+
+  it('adds, replaces and takes out a window, in id order, leaving the main composer', () => {
+    const second = window(screen, 9, { ...draftComposer, id: 9 });
+    const both = window(second, 4, { ...draftComposer, id: 4 });
+    expect(both.windows.map((open) => open.id)).toEqual([4, 9]);
+    const renamed = window(both, 9, { ...draftComposer, id: 9, subject: 'Lunch' });
+    expect(renamed.windows.map((open) => [open.id, open.subject])).toEqual([
+      [4, draftComposer.subject],
+      [9, 'Lunch'],
+    ]);
+    const closed = window(renamed, 4, null);
+    expect(closed.windows.map((open) => open.id)).toEqual([9]);
+    expect(closed.composer).toBe(screen.composer);
   });
 });

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToastDto } from '../bindings/ToastDto';
 import { Toasts } from './Toasts';
 
-const moved: ToastDto = { id: 3, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 };
-const running: ToastDto = { id: 2, text: 'Deleting…', undo: false, undo_label: '', timeout_ms: null };
+const moved: ToastDto = { id: 3, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000, window: null };
+const running: ToastDto = { id: 2, text: 'Deleting…', undo: false, undo_label: '', timeout_ms: null, window: null };
 
 describe('Toasts', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -21,7 +21,7 @@ describe('Toasts', () => {
 
   it('names the toast whose Undo was clicked', () => {
     const onUndo = vi.fn();
-    const held: ToastDto = { id: 7, text: 'Sending in 5 seconds', undo: true, undo_label: 'Undo', timeout_ms: null };
+    const held: ToastDto = { id: 7, text: 'Sending in 5 seconds', undo: true, undo_label: 'Undo', timeout_ms: null, window: null };
     render(<Toasts toasts={[moved, held]} onUndo={onUndo} onDismiss={vi.fn()} />);
     const [, second] = screen.getAllByRole('button', { name: 'Undo' });
     fireEvent.click(second!);

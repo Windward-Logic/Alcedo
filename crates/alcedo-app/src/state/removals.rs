@@ -402,6 +402,7 @@ impl Removals {
             undo_label: if undo { tr!("Undo") } else { String::new() },
             undo,
             timeout_ms,
+            window: None,
         }
     }
 

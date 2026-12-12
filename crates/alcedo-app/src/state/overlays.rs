@@ -5,7 +5,7 @@
 //! A selection spanning accounts gets one picker per account in turn, as in
 //! GNOME.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use alcedo_core::{AccountId, MessageId, SpecialUse};
 use alcedo_i18n::tr;
@@ -16,7 +16,9 @@ use super::folder_editing::FolderEditor;
 use super::palette::Palette;
 use super::selecting::action_context;
 use super::{AppState, IntentError, Outcome, folder_menus, moving};
-use crate::actions::{column_menu_dto, main_menu_dto, reply_menu_dto, row_menu_dto};
+use crate::actions::{
+    column_menu_dto, forward_menu_dto, main_menu_dto, reply_menu_dto, row_menu_dto,
+};
 use crate::contract::{
     FolderKind, FolderPickerDto, MenuDto, MenuTarget, PatchKind, PickerMode, PickerRowDto,
 };
@@ -46,6 +48,8 @@ enum OpenMenu {
     Main,
     /// Of the Reply button.
     Reply,
+    /// Of the Forward button.
+    Forward,
 }
 
 #[derive(Debug, Default)]
@@ -56,7 +60,10 @@ pub(super) struct Overlays {
     menu: Option<OpenMenu>,
     pub palette: Option<Palette>,
     pub editor: Option<FolderEditor>,
+    /// The question over the main window.
     pub question: Option<Question>,
+    /// The question over each composer window, by the composer's id.
+    pub window_questions: BTreeMap<u32, Question>,
     last_id: u32,
 }
 
@@ -70,9 +77,14 @@ impl Overlays {
     pub fn folder_menu_target(&self) -> Option<MenuTarget> {
         match self.menu {
             Some(OpenMenu::Folder(target)) => Some(target),
-            Some(OpenMenu::Row | OpenMenu::Columns | OpenMenu::Main | OpenMenu::Reply) | None => {
-                None
-            }
+            Some(
+                OpenMenu::Row
+                | OpenMenu::Columns
+                | OpenMenu::Main
+                | OpenMenu::Reply
+                | OpenMenu::Forward,
+            )
+            | None => None,
         }
     }
 
@@ -204,6 +216,11 @@ pub(super) fn open_reply_menu(state: &mut AppState, out: &mut Outcome) {
     out.patch(menu_patch(state));
 }
 
+pub(super) fn open_forward_menu(state: &mut AppState, out: &mut Outcome) {
+    state.overlays.menu = Some(OpenMenu::Forward);
+    out.patch(menu_patch(state));
+}
+
 pub(super) fn open_column_menu(state: &mut AppState, out: &mut Outcome) {
     state.overlays.menu = Some(OpenMenu::Columns);
     out.patch(menu_patch(state));
@@ -299,6 +316,7 @@ impl AppState {
             OpenMenu::Columns => Some(column_menu_dto(&action_context(self))),
             OpenMenu::Main => Some(main_menu_dto(&action_context(self))),
             OpenMenu::Reply => Some(reply_menu_dto(&action_context(self))),
+            OpenMenu::Forward => Some(forward_menu_dto(&action_context(self))),
         }
     }
 }

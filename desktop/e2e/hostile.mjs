@@ -61,7 +61,13 @@ try {
 
   // Positive control: the counter must see the control mail's image once
   // remote images are loaded for it.
-  await app.click(await app.find('xpath', "//button[normalize-space()='Load remote images']"));
+  // A narrow window wraps the toolbar, which can push the banner under the
+  // status bar: bring the button into view first.
+  const loadImages = await app.find('xpath', "//button[normalize-space()='Load remote images']");
+  await app.run(`[...document.querySelectorAll('button')]
+    .find((button) => button.textContent.trim() === 'Load remote images')
+    .scrollIntoView({ block: 'center' })`);
+  await app.click(loadImages);
   const controlHits = await waitUntil('the control image request', () => (hits().length > 0 ? hits() : null)).catch(
     () => [],
   );

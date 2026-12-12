@@ -33,6 +33,18 @@ pub enum Intent {
         #[cfg_attr(feature = "ts", ts(type = "number"))]
         id: MessageId,
     },
+    /// Reply to the message `id` in a composer window of its own; the message
+    /// being written in the main window stays.
+    ReplyInWindow {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+        mode: ReplyMode,
+    },
+    /// Forward the message `id` in a composer window of its own.
+    ForwardInWindow {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+    },
     ComposerEdit {
         id: u32,
         change: ComposerChange,
@@ -131,6 +143,12 @@ pub enum Intent {
     },
     /// Close the composer, after a question when it holds something.
     Discard {
+        id: u32,
+    },
+    /// Open in New Window: the message being written in the main window moves
+    /// to a window of its own. Its body is sent first, so nothing typed is
+    /// left behind.
+    PopOut {
         id: u32,
     },
     /// Send the message: after the checks and any question, it leaves the
@@ -251,6 +269,8 @@ pub enum Intent {
     OpenMainMenu,
     /// The arrow beside the Reply button.
     OpenReplyMenu,
+    /// The arrow beside the Forward button.
+    OpenForwardMenu,
     OpenPalette,
     /// The text typed in the palette `id`.
     FilterPalette {
@@ -474,8 +494,10 @@ pub struct Snapshot {
     pub settings: SettingsDto,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
-    /// The message being written, if there is one.
+    /// The message being written in the main window, if there is one.
     pub composer: Option<ComposerDto>,
+    /// The messages being written in windows of their own.
+    pub windows: Vec<ComposerDto>,
     pub picker: Option<FolderPickerDto>,
     pub menu: Option<MenuDto>,
     pub folder_editor: Option<FolderEditorDto>,
@@ -546,8 +568,15 @@ pub enum PatchKind {
     Confirm {
         confirm: Option<ConfirmDto>,
     },
-    /// The composer opened, closed, was covered or changed by Rust.
+    /// The main window's composer opened, closed, was covered or changed by
+    /// Rust.
     Composer {
+        composer: Option<Box<ComposerDto>>,
+    },
+    /// The message `id` in a window of its own changed; `None` when it left
+    /// and the window closes.
+    ComposerWindow {
+        id: u32,
         composer: Option<Box<ComposerDto>>,
     },
     /// The activity dialog on screen now, if any.

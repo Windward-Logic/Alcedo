@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
-import type { ComposerDto } from './bindings/ComposerDto';
 import type { MenuDto } from './bindings/MenuDto';
 import type { MenuItemDto } from './bindings/MenuItemDto';
 import type { MenuSectionDto } from './bindings/MenuSectionDto';
 import type { PaletteDto } from './bindings/PaletteDto';
 import type { PatchKind } from './bindings/PatchKind';
 import { IpcContext } from './ipc/context';
+import { draftComposer } from './test/composerFixture';
 import { fakeIpc } from './test/fakeIpc';
 import { standardScreen } from './test/screenFixture';
 
@@ -83,10 +83,16 @@ describe('App', () => {
 
   it('undoes from the toast and reports it closed', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000 }] });
+    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000, window: null }] });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(ipc.intent.mock.calls).toEqual([[{ type: 'UndoToast', id: 9 }], [{ type: 'DismissToast', id: 9 }]]);
+  });
+
+  it('leaves the toasts about a message in its own window to that window', async () => {
+    const { emit } = await renderApp();
+    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Add at least one recipient', undo: false, undo_label: '', timeout_ms: null, window: 3 }] });
+    expect(screen.queryByText('Add at least one recipient')).toBeNull();
   });
 
   it('asks with Cancel focused and lets no key delete meanwhile', async () => {
@@ -177,39 +183,7 @@ describe('the activity log', () => {
   });
 });
 
-const draft: ComposerDto = {
-  id: 1,
-  is_shown: true,
-  focus_request: 1,
-  focus: 'to',
-  revision: 0,
-  pending_revision: 0,
-  accounts: [{ id: 'a', label: 'Alice (alice@example.com)' }],
-  account: 'a',
-  from: 'alice@example.com',
-  from_choices: ['alice@example.com'],
-  to: { chips: [], pending: '' },
-  cc: { chips: [], pending: '' },
-  bcc: { chips: [], pending: '' },
-  subject: '',
-  body: '',
-  format: 'plain',
-  body_revision: 0,
-  editor_url: 'alcedo-mail://localhost/compose/1',
-  preview_url: null,
-  can_preview: false,
-  attachments: [],
-  is_reading_files: false,
-  status: '',
-  inline_request: 0,
-  inline_images: [],
-  max_pasted_image_bytes: 10485760,
-  include_signature: true,
-  snippets: [],
-  offers_snippet_search: false,
-  snippet_request: 0,
-  snippet_text: '',
-};
+const draft = draftComposer;
 
 describe('the composer', () => {
   it('opens from the rail', async () => {
@@ -244,6 +218,14 @@ describe('the header, the main menu and the palette', () => {
     }
     await userEvent.click(screen.getByRole('button', { name: 'Main Menu' }));
     expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);
+  });
+
+  it('opens the menu beside Reply and beside Forward', async () => {
+    const { ipc } = await renderApp();
+    const toolbar = within(screen.getByRole('toolbar', { name: 'Message actions' }));
+    await userEvent.click(toolbar.getByRole('button', { name: 'More reply options' }));
+    await userEvent.click(toolbar.getByRole('button', { name: 'More forward options' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'OpenReplyMenu' }], [{ type: 'OpenForwardMenu' }]]);
   });
 
   it('opens a submenu in place and goes back from it', async () => {

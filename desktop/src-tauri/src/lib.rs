@@ -19,6 +19,7 @@ mod settings_store;
 mod spell_check;
 pub mod webview_policy;
 mod window_frame;
+mod windows;
 
 use alcedo_app::contract::SettingsDto;
 use alcedo_app::state::{AppConfig, AppState};
@@ -26,29 +27,19 @@ use alcedo_i18n::{tr, trf};
 use chrono::Local;
 use tauri::http::{Method, Request, Response, StatusCode, header};
 use tauri::ipc::Invoke;
-use tauri::webview::NewWindowResponse;
-use tauri::{
-    App, Manager, RunEvent, UriSchemeContext, UriSchemeResponder, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent, Wry,
-};
+use tauri::{App, Manager, RunEvent, UriSchemeContext, UriSchemeResponder, WindowEvent, Wry};
 
 use bridge::{BridgeConfig, BridgeHandle};
 use engine::{EngineChoice, EngineLink, StartError};
 use host::TauriHost;
 use webview_policy::{
-    MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_request, mail_origin, may_load,
+    MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_request, mail_origin,
 };
 use window_frame::FrameState;
 
 /// gettext domain shared with the GNOME app, so the same strings stay
 /// translated.
 const I18N_DOMAIN: &str = "alcedo";
-
-/// Label of the one window; the capability file grants IPC to it alone.
-const MAIN_WINDOW: &str = "main";
-
-/// Smallest window, the same as the settings clamp.
-const MIN_WINDOW_SIZE: (f64, f64) = (640.0, 480.0);
 
 /// Start the app and block until it quits.
 pub fn run() {
@@ -261,7 +252,13 @@ fn start_app(
     let bridge = bridge::spawn(
         runtime,
         state,
-        TauriHost::new(app.handle().clone(), settings_path, drafts),
+        TauriHost::new(
+            app.handle().clone(),
+            settings_path,
+            drafts,
+            trusted.clone(),
+            spell_language.clone(),
+        ),
         engine,
         BridgeConfig {
             autosave_pauses: bridge::AutosavePauses::default(),
@@ -273,48 +270,20 @@ fn start_app(
     open_main_window(app, bridge, trusted, size, &spell_language)
 }
 
-/// The main window, with the load and new-window rules from
-/// [`webview_policy`]: links in mail never navigate; they become `OpenLink`.
+/// The main window ([`windows::open_main_window`]), with what only it has:
+/// rounded corners and its size remembered.
 fn open_main_window(
     app: &App,
     bridge: BridgeHandle,
     trusted: TrustedOrigins,
-    (width, height): (u32, u32),
+    size: (u32, u32),
     spell_language: &str,
 ) -> tauri::Result<()> {
-    let links = bridge.clone();
-    let window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App("index.html".into()))
-        .title("Alcedo")
-        .inner_size(f64::from(width), f64::from(height))
-        .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
-        .on_navigation(move |url| {
-            let allowed = may_load(url, &trusted);
-            if !allowed {
-                tracing::debug!(scheme = url.scheme(), "load refused");
-            }
-            allowed
-        })
-        .on_new_window(move |url, _features| {
-            links.link_clicked(url.to_string());
-            NewWindowResponse::Deny
-        });
-    // Rows are dragged onto folders with the page's own drag and drop, which
-    // Windows only delivers with Tauri's file-drop handler off, so there the
-    // handler stays off and a file dropped on the window is refused by the page
-    // (and by `may_load`). Elsewhere the handler gives the composer the paths
-    // of files dropped on it; it leaves the drags of rows alone (it only takes
-    // drops of file addresses).
-    #[cfg(windows)]
-    let window = window.disable_drag_drop_handler();
-    let window = window.build()?;
+    let window = windows::open_main_window(app, bridge.clone(), trusted, size, spell_language)?;
     let frame = FrameState::default();
     app.manage(frame.clone());
     #[cfg(target_os = "linux")]
     window_frame::install(&window, frame)?;
-    #[cfg(target_os = "linux")]
-    spell_check::enable(&window, spell_language)?;
-    #[cfg(not(target_os = "linux"))]
-    let _ = spell_language;
     let sized = window.clone();
     window.on_window_event(move |event| {
         if let WindowEvent::Resized(size) = event

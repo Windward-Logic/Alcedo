@@ -17,14 +17,14 @@ use alcedo_core::{AccountId, ComposeDraft, ImapDraftRef, MessageId, UiCommand};
 use alcedo_i18n::{ntr, tr, trf, trs};
 
 use super::asking::{self, Ask};
-use super::composing::{self, Composer};
+use super::composing::{self, Composer, Place, WindowTitle};
 use super::{AppState, Effect, Outcome};
 use crate::activity_log::KIND_MAIL;
 use crate::compose_draft_store::{FreshFile, LocalDraft, RecoveredDraft, SavedFile};
 use crate::draft_rules::{
-    compose_message_id_for_email, delete_imap_draft_command, imap_draft_may_be_on_server,
-    imap_draft_message_id_eq, imap_draft_needs_identity, normalize_message_id,
-    placeholder_imap_draft,
+    RecoveryChoice, compose_message_id_for_email, delete_imap_draft_command,
+    imap_draft_may_be_on_server, imap_draft_message_id_eq, imap_draft_needs_identity,
+    normalize_message_id, placeholder_imap_draft,
 };
 
 /// How many composers that were replaced while their save was on its way are
@@ -97,18 +97,13 @@ pub(super) struct Drafting {
 
 /// Something in the message changed.
 pub(super) fn changed(state: &AppState, id: u32, out: &mut Outcome) {
-    if state
-        .composing
-        .composer
-        .as_ref()
-        .is_some_and(|c| c.id == id)
-    {
+    if state.composing.get(id).is_some() {
         out.effects.push(Effect::AutosaveSoon { composer: id });
     }
 }
 
 fn composer_of(state: &mut AppState, id: u32) -> Option<&mut Composer> {
-    state.composing.composer.as_mut().filter(|c| c.id == id)
+    state.composing.get_mut(id)
 }
 
 impl AppState {
@@ -179,9 +174,8 @@ impl AppState {
         };
         let target = self
             .composing
-            .composer
-            .as_ref()
-            .filter(|c| copy_is(&c.copy, saved))
+            .all()
+            .find(|c| copy_is(&c.copy, saved))
             .map(|c| c.id);
         if let Some(id) = target {
             self.stamp_saved_copy(id, account, saved, out);
@@ -258,13 +252,13 @@ impl AppState {
             String::new(),
         );
         super::notices::say(self, title, out);
-        let holding = self
+        let holding: Vec<u32> = self
             .composing
-            .composer
-            .as_ref()
+            .all()
             .filter(|c| c.has_something_to_lose())
-            .map(|c| c.id);
-        if let Some(id) = holding {
+            .map(|c| c.id)
+            .collect();
+        for id in holding {
             set_status(self, id, DraftStatus::ServerSaveFailed, out);
             // The file was written after the last change; write it once more
             // so it is what is on screen now.
@@ -311,7 +305,7 @@ fn set_status(state: &mut AppState, id: u32, status: DraftStatus, out: &mut Outc
         return;
     };
     if std::mem::replace(&mut open.copy.status, status) != status {
-        composing::patch(state, out);
+        composing::patch(state, id, out);
     }
 }
 
@@ -473,29 +467,45 @@ pub(super) fn open_chosen(state: &mut AppState, id: MessageId, out: &mut Outcome
     if state.composing.drafting.pending_open == Some(id) {
         return;
     }
-    if is_open_here(state, id) {
+    if let Some(open) = open_copy_of(state, id) {
         // The message is open already, as it was saved: show it again.
-        if let Some(open) = state.composing.composer.as_mut() {
-            open.shown = true;
-        }
-        composing::patch(state, out);
+        show_again(state, open, out);
         return;
     }
     state.composing.drafting.pending_open = Some(id);
     out.commands.push(UiCommand::OpenMessage(id));
 }
 
-/// Whether the open message is the copy that row `id` is.
-fn is_open_here(state: &AppState, id: MessageId) -> bool {
-    let (Some(envelope), Some(open)) = (state.list.find(id), state.composing.composer.as_ref())
-    else {
-        return false;
-    };
-    open.copy.imap.as_ref().is_some_and(|imap| {
-        crate::draft_rules::composer_draft_is_in_folder(imap, envelope.folder_id)
-            && imap.uid != 0
-            && imap.uid == envelope.uid
-    })
+/// The message being written, in the main window or in one of its own, whose
+/// saved copy row `id` is.
+fn open_copy_of(state: &AppState, id: MessageId) -> Option<u32> {
+    let envelope = state.list.find(id)?;
+    state
+        .composing
+        .all()
+        .find(|open| {
+            open.copy.imap.as_ref().is_some_and(|imap| {
+                crate::draft_rules::composer_draft_is_in_folder(imap, envelope.folder_id)
+                    && imap.uid != 0
+                    && imap.uid == envelope.uid
+            })
+        })
+        .map(|open| open.id)
+}
+
+/// The message `id`, open already, is shown again: in the main window over
+/// the reader, or its own window is brought forward.
+fn show_again(state: &mut AppState, id: u32, out: &mut Outcome) {
+    if state.composing.is_window(id) {
+        if let Err(error) = composing::pop_out(state, id, out) {
+            tracing::debug!(%error, "a composer window to bring forward was gone");
+        }
+        return;
+    }
+    if let Some(open) = state.composing.composer.as_mut() {
+        open.shown = true;
+    }
+    composing::patch_inline(state, out);
 }
 
 impl AppState {
@@ -521,25 +531,22 @@ pub(super) fn draft_ready(
     if state.selection.single() != Some(message) {
         return;
     }
-    let same_as_open = state.composing.composer.as_ref().is_some_and(|open| {
-        draft
-            .imap_draft
-            .as_ref()
-            .is_some_and(|d| copy_is(&open.copy, d))
+    let same_as_open = draft.imap_draft.as_ref().and_then(|saved| {
+        state
+            .composing
+            .all()
+            .find(|open| copy_is(&open.copy, saved))
+            .map(|open| open.id)
     });
-    if same_as_open {
-        if let Some(open) = state.composing.composer.as_mut() {
-            open.shown = true;
-        }
-        composing::patch(state, out);
+    if let Some(open) = same_as_open {
+        show_again(state, open, out);
         return;
     }
+    // As in GNOME, the message being written in the main window is saved to
+    // Drafts and the chosen one takes its place.
     make_room(state, out);
-    if composing::open_from_draft(state, draft, out) {
-        if let Some(opened) = state.composing.composer.as_mut() {
-            opened.copy.status = DraftStatus::SavedToServer;
-        }
-        composing::patch(state, out);
+    if let Some(opened) = composing::open_from_draft(state, draft, Place::Inline, out) {
+        set_status(state, opened, DraftStatus::SavedToServer, out);
     }
     out.patch(crate::contract::PatchKind::ListChanged {
         list: state.list_meta(),
@@ -600,16 +607,19 @@ pub(super) fn ask_about_recovered(state: &mut AppState, out: &mut Outcome) {
 
 /// The answer to the question about the last session's drafts. Escape keeps
 /// them for the next start; Discard is the only answer that deletes.
-pub(super) fn answer_recovery(state: &mut AppState, accept: bool, other: bool, out: &mut Outcome) {
+pub(super) fn answer_recovery(state: &mut AppState, choice: RecoveryChoice, out: &mut Outcome) {
     let recovered = std::mem::take(&mut state.composing.drafting.recovered);
-    if other {
-        out.effects
-            .push(Effect::ForgetRecoveredDrafts { drafts: recovered });
-        return;
-    }
-    if !accept {
-        state.composing.drafting.recovered = recovered;
-        return;
+    match choice {
+        RecoveryChoice::Discard => {
+            out.effects
+                .push(Effect::ForgetRecoveredDrafts { drafts: recovered });
+            return;
+        }
+        RecoveryChoice::DecideLater => {
+            state.composing.drafting.recovered = recovered;
+            return;
+        }
+        RecoveryChoice::Restore => {}
     }
     let (restorable, mut kept): (Vec<_>, Vec<_>) = recovered.into_iter().partition(|found| {
         state
@@ -617,41 +627,44 @@ pub(super) fn answer_recovery(state: &mut AppState, accept: bool, other: bool, o
             .iter()
             .any(|a| a.id == found.draft.account_id)
     });
-    let mut restorable = restorable.into_iter();
-    let Some(first) = restorable.next() else {
-        state.composing.drafting.recovered = kept;
-        return;
-    };
-    // One message is written at a time until the pop-out window (3.10): the
-    // first is restored; the rest stay where they are and come back at the
-    // next start. A message being written already is saved, not replaced.
-    kept.extend(restorable);
-    let missing = first.missing_files.clone();
-    if state
+    // As in GNOME: the first in the main window, every other in a window of
+    // its own. A message being written in the main window stays there, so
+    // then the first gets a window too.
+    let mut is_inline_free = !state
         .composing
         .composer
         .as_ref()
-        .is_some_and(Composer::has_something_to_lose)
-    {
-        retire(state, out);
+        .is_some_and(Composer::has_something_to_lose);
+    let mut restored = Vec::new();
+    let mut missing: Vec<String> = Vec::new();
+    for found in restorable {
+        let place = if is_inline_free {
+            make_room(state, out);
+            Place::Inline
+        } else {
+            Place::Window(WindowTitle::Compose)
+        };
+        let Some(id) = composing::open_from_draft(state, found.draft.clone(), place, out) else {
+            kept.push(found);
+            continue;
+        };
+        is_inline_free = false;
+        // Written again under the new message's own file before the old file
+        // goes, so a crash in between loses nothing.
+        out.append(state.autosave_local(id));
+        out.effects.push(Effect::AutosaveSoon { composer: id });
+        missing.extend(found.missing_files.iter().cloned());
+        restored.push(found);
     }
-    if composing::open_from_draft(state, first.draft.clone(), out) {
-        if let Some(id) = state.composing.composer.as_ref().map(|c| c.id) {
-            // Written again under the new message's own file before the old
-            // file goes, so a crash in between loses nothing.
-            out.append(state.autosave_local(id));
-            out.effects.push(Effect::AutosaveSoon { composer: id });
-        }
-        out.effects.push(Effect::ForgetRecoveredDrafts {
-            drafts: vec![first],
-        });
-        if !missing.is_empty() {
-            let text = trf!("Re-attach files: {files}", files = missing.join(", "));
-            super::notices::say(state, text, out);
-        }
-    } else {
-        kept.push(first);
+    if !restored.is_empty() {
+        out.effects
+            .push(Effect::ForgetRecoveredDrafts { drafts: restored });
     }
+    if !missing.is_empty() {
+        let text = trf!("Re-attach files: {files}", files = missing.join(", "));
+        super::notices::say(state, text, out);
+    }
+    // Those of an account that is gone wait for it, at the next start.
     if !kept.is_empty() {
         let text = ntr!(
             "{n} more saved draft is still on this computer; it comes back at the next start",

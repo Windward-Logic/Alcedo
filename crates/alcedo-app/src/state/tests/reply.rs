@@ -385,16 +385,25 @@ fn the_reply_menu_offers_reply_to_list_only_for_mail_from_a_list() {
     let (mut from_list, _) = session_with(&listed);
     let (mut plain, _) = session_with(&Mail::new("alice2@example.com", &[ME], &[]));
 
+    let in_windows = [
+        ("Reply in New Window".to_string(), true),
+        ("Reply All in New Window".to_string(), true),
+    ];
     assert_eq!(
         reply_menu_actions(&mut from_list),
         [
-            ("Reply All".to_string(), true),
-            ("Reply to List".to_string(), true)
+            [
+                ("Reply All".to_string(), true),
+                ("Reply to List".to_string(), true)
+            ]
+            .as_slice(),
+            &in_windows
         ]
+        .concat()
     );
     assert_eq!(
         reply_menu_actions(&mut plain),
-        [("Reply All".to_string(), true)]
+        [[("Reply All".to_string(), true)].as_slice(), &in_windows].concat()
     );
 }
 

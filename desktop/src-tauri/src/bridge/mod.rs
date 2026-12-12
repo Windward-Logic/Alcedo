@@ -17,6 +17,7 @@ mod resources;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -65,7 +66,14 @@ pub trait Host: Send + 'static {
     /// Ask which files to add to a message: the system's file dialog, with
     /// pictures first when `images_only` (`extensions` are the picture types
     /// to offer besides `image/*`). Returns at once: the dialog is the person's.
-    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone);
+    /// The dialog stands over the window of the message `composer`, or the
+    /// main window when it has none.
+    fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone);
+    /// Open the window of the message `composer`, named `title`, or bring it
+    /// forward. Returns at once.
+    fn show_composer_window(&self, composer: u32, title: &str);
+    /// Close the window of the message `composer`, without asking again.
+    fn close_composer_window(&self, composer: u32);
     /// Keep a message in the file that brings it back after a crash. Returns
     /// at once; the store writes on its own thread.
     fn save_local_draft(&self, composer: u32, local: LocalDraft);
@@ -157,6 +165,10 @@ enum Request {
     WindowResized {
         width: u32,
         height: u32,
+    },
+    /// The person closed the window of the message `composer`.
+    ComposerWindowClosing {
+        composer: u32,
     },
     Flush {
         reply: oneshot::Sender<()>,
@@ -301,6 +313,11 @@ impl BridgeHandle {
         self.tell(Request::WindowResized { width, height });
     }
 
+    /// The close button of the window of the message `composer` was pressed.
+    pub fn composer_window_closing(&self, composer: u32) {
+        self.tell(Request::ComposerWindowClosing { composer });
+    }
+
     /// Save anything pending (the window size); returns once written.
     pub async fn flush(&self) {
         let _ = self.ask(|reply| Request::Flush { reply }).await;
@@ -343,7 +360,7 @@ pub fn spawn<H: Host>(
         frame_ancestors: config.frame_ancestors,
         clock: config.clock,
         pending_window_size: None,
-        autosave: None,
+        autosave: HashMap::new(),
         autosave_pauses: config.autosave_pauses,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
@@ -364,9 +381,10 @@ struct Bridge<H> {
     frame_ancestors: String,
     clock: Clock,
     pending_window_size: Option<(u32, u32)>,
-    /// The pauses running for the message being written; each change replaces
-    /// them. Owned by this task alone.
-    autosave: Option<[AbortOnDrop; 2]>,
+    /// The pauses running for each message being written, by its id; a
+    /// change replaces that message's pair only. Owned by this task alone; a
+    /// pair goes once its last pause has run.
+    autosave: HashMap<u32, [AbortOnDrop; 2]>,
     autosave_pauses: AutosavePauses,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
@@ -470,6 +488,11 @@ impl<H: Host> Bridge<H> {
             Request::WindowResized { width, height } => {
                 self.pending_window_size = Some((width, height));
             }
+            Request::ComposerWindowClosing { composer } => {
+                tracing::debug!(composer, "a composer window's close button");
+                let outcome = self.state.composer_window_closing(composer);
+                self.carry_out(outcome);
+            }
             Request::TextFileSaved { outcome } => {
                 let outcome = self.state.text_file_saved(outcome);
                 self.carry_out(outcome);
@@ -495,6 +518,7 @@ impl<H: Host> Bridge<H> {
                 self.carry_out(outcome);
             }
             Request::ImapAutosaveDue { composer } => {
+                self.autosave.remove(&composer);
                 let outcome = self.state.autosave_imap(composer);
                 self.carry_out(outcome);
             }
@@ -605,6 +629,7 @@ impl<H: Host> Bridge<H> {
                 tracing::info!(images_only, "asking which files to add");
                 let replies = self.replies.clone();
                 self.host.pick_files(
+                    composer,
                     images_only,
                     &extensions,
                     Box::new(move |paths| {
@@ -655,6 +680,14 @@ impl<H: Host> Bridge<H> {
                 tracing::info!(count = drafts.len(), "drafts of an earlier session removed");
                 self.host.forget_recovered_drafts(&drafts);
             }
+            Effect::ShowComposerWindow { composer, title } => {
+                tracing::info!(composer, "opening a composer window");
+                self.host.show_composer_window(composer, &title);
+            }
+            Effect::CloseComposerWindow { composer } => {
+                tracing::info!(composer, "closing a composer window");
+                self.host.close_composer_window(composer);
+            }
             Effect::Quit => {
                 tracing::info!("quit asked for");
                 self.host.quit();
@@ -662,8 +695,9 @@ impl<H: Host> Bridge<H> {
         }
     }
 
-    /// A change: both pauses start over. An earlier pair is cancelled, so a
-    /// message that is typed in without a stop is saved once, after the stop.
+    /// A change to `composer`: both its pauses start over. Its earlier pair is
+    /// cancelled, so a message that is typed in without a stop is saved once,
+    /// after the stop; another message's pauses run on.
     fn restart_autosave(&mut self, composer: u32) {
         let replies = self.replies.clone();
         let pauses = self.autosave_pauses;
@@ -676,14 +710,15 @@ impl<H: Host> Bridge<H> {
                 }
             })
         };
-        self.autosave = Some([
+        let pair = [
             AbortOnDrop(wait(pauses.local, |composer| Request::LocalAutosaveDue {
                 composer,
             })),
             AbortOnDrop(wait(pauses.imap, |composer| Request::ImapAutosaveDue {
                 composer,
             })),
-        ]);
+        ];
+        self.autosave.insert(composer, pair);
     }
 
     /// The send delay. Not cancelled on Undo: the state knows the send is

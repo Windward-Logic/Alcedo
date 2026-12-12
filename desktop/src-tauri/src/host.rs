@@ -1,7 +1,9 @@
-//! The bridge's [`Host`] on a real Tauri app: emits patches to the window,
-//! opens links with the opener plugin and writes the settings file.
+//! The bridge's [`Host`] on a real Tauri app: emits patches to the windows,
+//! opens and closes composer windows, opens links with the opener plugin and
+//! writes the settings file.
 
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{Patch, SettingsDto};
@@ -10,6 +12,8 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::bridge::{Host, PATCH_EVENT, PickDone, SaveDone};
 use crate::settings_store;
+use crate::webview_policy::TrustedOrigins;
+use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW};
 
 pub struct TauriHost {
     app: AppHandle,
@@ -19,15 +23,38 @@ pub struct TauriHost {
     /// Where messages being written are kept. `None` when no folder is safe
     /// to use: nothing is kept then, and nothing is recovered.
     drafts: Option<DraftStore>,
+    /// What a composer window may load, as the main window.
+    trusted: TrustedOrigins,
+    /// The spell checking language set when the app started.
+    spell_language: String,
+    /// The label of each message's window. Only the bridge task calls the
+    /// host, so the lock is never waited on; no window call is made under it.
+    composer_windows: Mutex<ComposerWindowLabels>,
 }
 
 impl TauriHost {
-    pub fn new(app: AppHandle, settings_path: Option<PathBuf>, drafts: Option<DraftStore>) -> Self {
+    pub fn new(
+        app: AppHandle,
+        settings_path: Option<PathBuf>,
+        drafts: Option<DraftStore>,
+        trusted: TrustedOrigins,
+        spell_language: String,
+    ) -> Self {
         Self {
             app,
             settings_path,
             drafts,
+            trusted,
+            spell_language,
+            composer_windows: Mutex::default(),
         }
+    }
+
+    fn composer_windows(&self) -> MutexGuard<'_, ComposerWindowLabels> {
+        // A panic under the lock leaves only labels behind, which stay right.
+        self.composer_windows
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -59,14 +86,58 @@ impl Host for TauriHost {
         save_with_dialog(&self.app, file_name.to_owned(), text.to_owned(), done);
     }
 
-    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone) {
+    fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone) {
         // A test run answers for the dialog, which cannot be driven.
         #[cfg(debug_assertions)]
         if let Some(paths) = crate::e2e_files::offered_files() {
             done(paths);
             return;
         }
-        pick_with_dialog(&self.app, images_only, extensions.to_vec(), done);
+        let parent = self
+            .composer_windows()
+            .of(composer)
+            .unwrap_or(MAIN_WINDOW)
+            .to_owned();
+        pick_with_dialog(&self.app, parent, images_only, extensions.to_vec(), done);
+    }
+
+    fn show_composer_window(&self, composer: u32, title: &str) {
+        let label = self.composer_windows().for_showing(composer);
+        let app = self.app.clone();
+        let title = title.to_owned();
+        let trusted = self.trusted.clone();
+        let spell_language = self.spell_language.clone();
+        // Built on the main thread, so the bridge does not wait for it.
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::show_composer_window(
+                &app,
+                &label,
+                composer,
+                &title,
+                trusted,
+                &spell_language,
+            ) {
+                tracing::warn!(%err, composer, "the composer window could not open");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::warn!(%err, "no composer window: the app is closing");
+        }
+    }
+
+    fn close_composer_window(&self, composer: u32) {
+        let Some(label) = self.composer_windows().take(composer) else {
+            return;
+        };
+        let app = self.app.clone();
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::close_composer_window(&app, &label) {
+                tracing::warn!(%err, composer, "the composer window could not close");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::debug!(%err, "the composer window went with the app");
+        }
     }
 
     fn save_settings(&self, settings: &SettingsDto) {
@@ -134,7 +205,7 @@ fn save_with_dialog(app: &AppHandle, file_name: String, text: String, done: Save
     let handle = app.clone();
     let queued = app.run_on_main_thread(move || {
         let parent = handle
-            .get_webview_window(crate::MAIN_WINDOW)
+            .get_webview_window(MAIN_WINDOW)
             .and_then(|window| window.gtk_window().ok());
         let dialog = gtk::FileChooserNative::new(
             Some(&alcedo_i18n::tr!("Save activity log")),
@@ -181,18 +252,26 @@ fn save_with_dialog(_app: &AppHandle, _file_name: String, _text: String, done: S
     done(alcedo_app::state::SaveOutcome::Failed);
 }
 
-/// The system's "open" dialog over the main window, for several files. Pictures
-/// first when `images_only`; "All files" is always another choice. `done`
-/// hears the files, or none when the dialog is closed.
+/// The system's "open" dialog over the window `parent` (the main window when
+/// it is not open), for several files. Pictures first when `images_only`;
+/// "All files" is always another choice. `done` hears the files, or none when
+/// the dialog is closed.
 #[cfg(target_os = "linux")]
-fn pick_with_dialog(app: &AppHandle, images_only: bool, extensions: Vec<String>, done: PickDone) {
+fn pick_with_dialog(
+    app: &AppHandle,
+    parent: String,
+    images_only: bool,
+    extensions: Vec<String>,
+    done: PickDone,
+) {
     use gtk::prelude::*;
     use tauri::Manager;
 
     let handle = app.clone();
     let queued = app.run_on_main_thread(move || {
         let parent = handle
-            .get_webview_window(crate::MAIN_WINDOW)
+            .get_webview_window(&parent)
+            .or_else(|| handle.get_webview_window(MAIN_WINDOW))
             .and_then(|window| window.gtk_window().ok());
         let title = if images_only {
             alcedo_i18n::tr!("Insert image")
@@ -242,7 +321,13 @@ fn pick_with_dialog(app: &AppHandle, images_only: bool, extensions: Vec<String>,
 
 /// Other systems use the `rfd` crate's native dialog.
 #[cfg(not(target_os = "linux"))]
-fn pick_with_dialog(_app: &AppHandle, images_only: bool, extensions: Vec<String>, done: PickDone) {
+fn pick_with_dialog(
+    _app: &AppHandle,
+    _parent: String,
+    images_only: bool,
+    extensions: Vec<String>,
+    done: PickDone,
+) {
     tauri::async_runtime::spawn(async move {
         let title = if images_only {
             alcedo_i18n::tr!("Insert image")

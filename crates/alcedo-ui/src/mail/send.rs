@@ -1,6 +1,8 @@
 //! Send pipeline: validation, queueing and the sent toast.
 
-use alcedo_app::send_rules::{compose_draft_has_recipients, sent_toast_title};
+use alcedo_app::send_rules::{
+    UnsentDraftRestore, compose_draft_has_recipients, sent_toast_title, unsent_draft_restore,
+};
 use alcedo_core::QueuedSendId;
 use alcedo_i18n::{tr, trs};
 
@@ -423,31 +425,6 @@ impl MailModel {
     }
 }
 
-/// Where a draft goes when Send is undone or the server rejects it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum UnsentDraftRestore {
-    /// Detached composer is still on screen.
-    ExistingWindow,
-    /// Inline composer is already a different draft.
-    NewWindow,
-    /// Main composer is free.
-    Inline,
-}
-
-pub(super) fn unsent_draft_restore(
-    window_still_open: bool,
-    sent_from_window: bool,
-    inline_busy: bool,
-) -> UnsentDraftRestore {
-    if window_still_open {
-        UnsentDraftRestore::ExistingWindow
-    } else if sent_from_window || inline_busy {
-        UnsentDraftRestore::NewWindow
-    } else {
-        UnsentDraftRestore::Inline
-    }
-}
-
 /// Success UI already ran when the composer was closed at queue time.
 pub(super) fn sent_should_close_composer(already_released: bool) -> bool {
     !already_released
@@ -555,42 +532,6 @@ mod tests {
         assert_eq!(
             reader_after_inline_send(true, false),
             ReaderAfterInlineSend::Clear
-        );
-    }
-
-    #[test]
-    fn unsent_draft_stays_in_open_window() {
-        assert_eq!(
-            unsent_draft_restore(true, true, true),
-            UnsentDraftRestore::ExistingWindow
-        );
-        assert_eq!(
-            unsent_draft_restore(true, true, false),
-            UnsentDraftRestore::ExistingWindow
-        );
-    }
-
-    #[test]
-    fn unsent_draft_opens_beside_a_new_compose() {
-        assert_eq!(
-            unsent_draft_restore(false, false, true),
-            UnsentDraftRestore::NewWindow
-        );
-    }
-
-    #[test]
-    fn unsent_window_draft_reopens_a_window() {
-        assert_eq!(
-            unsent_draft_restore(false, true, false),
-            UnsentDraftRestore::NewWindow
-        );
-    }
-
-    #[test]
-    fn unsent_draft_returns_to_inline_composer_when_it_is_free() {
-        assert_eq!(
-            unsent_draft_restore(false, false, false),
-            UnsentDraftRestore::Inline
         );
     }
 

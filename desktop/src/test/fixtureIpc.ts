@@ -62,7 +62,7 @@ export function fixtureIpc(): Ipc {
         case 'intent': {
           const { intent } = args as { intent: Intent };
           const opensMenu =
-            ['OpenRowMenu', 'OpenFolderMenu', 'OpenColumnMenu', 'OpenReplyMenu'].includes(intent.type) ||
+            ['OpenRowMenu', 'OpenFolderMenu', 'OpenColumnMenu', 'OpenReplyMenu', 'OpenForwardMenu'].includes(intent.type) ||
             (intent.type === 'RunAction' && intent.id === 'app.main-menu');
           if (opensMenu) {
             const kind = { type: 'Menu', menu: snapshot.menu };

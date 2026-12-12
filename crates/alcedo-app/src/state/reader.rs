@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use alcedo_core::{BodyAttachment, MessageId};
 use sha2::{Digest, Sha256};
 
+use super::composing::Place;
 use super::replying::Reply;
 use crate::link_check::misleading_links;
 use crate::mail_document::{DocumentLook, MailBody, PreparedDocument, prepare_mail_document};
@@ -20,10 +21,10 @@ pub(super) struct OpenReader {
     pub body: Option<LoadedBody>,
     /// Search showed it by itself: it stays unread until the user picks it.
     pub unpicked: bool,
-    /// Reply or Forward was asked for before the body came; it is carried out
+    /// Reply or Forward, and where, was asked for before the body came; it is carried out
     /// when the body arrives, and is dropped with the reader if the user moves
     /// on first.
-    pub pending_reply: Option<Reply>,
+    pub pending_reply: Option<(Reply, Place)>,
 }
 
 #[derive(Debug)]

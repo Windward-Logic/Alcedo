@@ -13,6 +13,7 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone};
 
 use super::asking::Ask;
+use super::composing::Place;
 use super::{AppState, IntentError, Outcome, asking, composing};
 use crate::compose_attachments::strip_cid_images;
 use crate::compose_rules::from_label;
@@ -51,19 +52,23 @@ pub(super) struct Prepared {
     pub has_signature: bool,
 }
 
-/// The user asked to reply to, or forward, the open message `id`. A message
-/// being written that holds something is asked about first, as Discard is.
+/// The user asked to reply to, or forward, the open message `id`, at `place`.
+/// In the main window, a message being written there that holds something is
+/// asked about first, as Discard is; a window of its own leaves it alone.
 pub(super) fn start<Tz: TimeZone>(
     state: &mut AppState,
     id: MessageId,
     reply: Reply,
+    place: Place,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     if state.list.find(id).is_none() || state.open_id() != Some(id) {
         return Err(IntentError::UnknownMessage);
     }
-    if let Some(composer) = composing::unfinished(state) {
+    if place == Place::Inline
+        && let Some(composer) = composing::unfinished(state)
+    {
         asking::ask(
             state,
             Ask::ReplaceDraft {
@@ -75,15 +80,16 @@ pub(super) fn start<Tz: TimeZone>(
         );
         return Ok(());
     }
-    open(state, id, reply, now, out)
+    open(state, id, reply, place, now, out)
 }
 
-/// Open the composer for `reply`, or note that it waits for the body. Does
-/// nothing when the user has moved to another message meanwhile.
+/// Open the composer for `reply` at `place`, or note that it waits for the
+/// body. Does nothing when the user has moved to another message meanwhile.
 pub(super) fn open<Tz: TimeZone>(
     state: &mut AppState,
     id: MessageId,
     reply: Reply,
+    place: Place,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
@@ -91,11 +97,11 @@ pub(super) fn open<Tz: TimeZone>(
         return Ok(());
     };
     if reader.body.is_none() {
-        reader.pending_reply = Some(reply);
+        reader.pending_reply = Some((reply, place));
         return Ok(());
     }
     let prepared = prepare(state, id, reply, now)?;
-    composing::open_prepared(state, prepared, out);
+    composing::open_prepared(state, prepared, place, out);
     Ok(())
 }
 
@@ -111,8 +117,8 @@ pub(super) fn body_arrived<Tz: TimeZone>(
         .as_mut()
         .filter(|reader| reader.id == id)
         .and_then(|reader| reader.pending_reply.take());
-    if let Some(reply) = waiting
-        && let Err(error) = start(state, id, reply, now, out)
+    if let Some((reply, place)) = waiting
+        && let Err(error) = start(state, id, reply, place, now, out)
     {
         tracing::debug!(%error, "a reply that waited for its body was dropped");
     }

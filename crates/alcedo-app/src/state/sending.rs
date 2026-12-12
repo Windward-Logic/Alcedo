@@ -28,14 +28,16 @@ use alcedo_i18n::{ntr, tr, trf, trs};
 use chrono::{DateTime, TimeZone};
 
 use super::asking::{self, Ask};
-use super::composing::{self, Composer};
+use super::composing::{self, Composer, Place, Was, WindowTitle};
 use super::deleting::{self, toasts_patch};
 use super::drafting;
 use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
+use crate::draft_rules::RecoveryChoice;
 use crate::send_rules::{
-    new_queued_send_id, pre_send_question, send_from_mismatches_selected_account, sent_toast_title,
+    UnsentDraftRestore, new_queued_send_id, pre_send_question,
+    send_from_mismatches_selected_account, sent_toast_title, unsent_draft_restore,
 };
 
 #[derive(Debug, Default)]
@@ -56,6 +58,8 @@ struct Outgoing {
     token: u32,
     /// The message as it was on screen; Undo or a refusal puts it back.
     composer: Composer,
+    /// Where it was written, which decides where it comes back.
+    was: Was,
     /// Its copy in the engine's queue, which a crash brings back.
     queued: QueuedSendId,
     /// Handed to the engine: the delay is over and Undo is not offered.
@@ -87,7 +91,7 @@ impl Sending {
 /// so it is checked and sent with the rest.
 pub(super) fn send(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(), IntentError> {
     if composing::known(state, id)?.commit_typed_recipients() {
-        composing::patch(state, out);
+        composing::patch(state, id, out);
     }
     go_on(state, id, Confirmed::Nothing, out);
     Ok(())
@@ -96,11 +100,11 @@ pub(super) fn send(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(
 /// The checks not yet passed, then the send. A message closed while a
 /// question was open is not sent.
 pub(super) fn go_on(state: &mut AppState, id: u32, confirmed: Confirmed, out: &mut Outcome) {
-    let Some(composer) = state.composing.composer.as_ref().filter(|c| c.id == id) else {
+    let Some(composer) = state.composing.get(id) else {
         return;
     };
     if let Some(reason) = refusal(state, composer) {
-        notices::say(state, reason, out);
+        notices::say_about(state, id, reason, out);
         return;
     }
     let other_account = send_from_mismatches_selected_account(
@@ -160,7 +164,7 @@ fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
     let Some(draft) = composing::draft_of(state, id, true) else {
         return;
     };
-    let Some(mut composer) = state.composing.composer.take() else {
+    let Some((mut composer, was)) = state.composing.take(id) else {
         return;
     };
     let queued = new_queued_send_id();
@@ -169,12 +173,17 @@ fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
     // The queued copy is what a crash brings back now.
     drafting::clear_local(&mut composer, out);
     composer.shown = false;
-    composing::patch(state, out);
+    // Its window closes, as GNOME's does once the message is queued.
+    match was {
+        Was::Inline => composing::patch_inline(state, out),
+        Was::Window => composing::close_window(state, id, out),
+    }
     state.sending.last_token = state.sending.last_token.wrapping_add(1);
     let token = state.sending.last_token;
     state.sending.current = Some(Outgoing {
         token,
         composer,
+        was,
         queued,
         is_released: false,
     });
@@ -234,6 +243,7 @@ fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome)
         undo,
         undo_label: if undo { tr!("Undo") } else { String::new() },
         timeout_ms: None,
+        window: None,
     });
     out.patch(toasts_patch(state));
 }
@@ -274,7 +284,7 @@ fn take_back(state: &mut AppState, out: &mut Outcome) {
     state.sending.toast = None;
     out.patch(toasts_patch(state));
     notices::say(state, undo_delayed_send_toast().to_string(), out);
-    put_back(state, outgoing.composer, out);
+    put_back(state, outgoing, out);
 }
 
 /// A toast was closed or timed out. The send toast only hides: the send goes
@@ -287,18 +297,26 @@ pub(super) fn dismiss(state: &mut AppState, id: u32) -> bool {
         .is_some()
 }
 
-/// The message comes back on screen. One being written meanwhile goes to the
-/// Drafts folder first (there is one composer until 3.10's windows).
-fn put_back(state: &mut AppState, composer: Composer, out: &mut Outcome) {
-    let saved_other = drafting::make_room(state, out);
-    composing::reopen(state, composer, out);
-    if saved_other {
-        notices::say(
-            state,
-            tr!("The message you were writing was saved to Drafts"),
-            out,
-        );
-    }
+/// The message comes back on screen, where GNOME puts it: in the main window
+/// when it was written there and that place is free, else in a window of its
+/// own, beside the one being written meanwhile.
+fn put_back(state: &mut AppState, outgoing: Outgoing, out: &mut Outcome) {
+    let inline_busy = state
+        .composing
+        .composer
+        .as_ref()
+        .is_some_and(Composer::has_something_to_lose);
+    // Its window closed when it was queued.
+    let place = match unsent_draft_restore(false, outgoing.was == Was::Window, inline_busy) {
+        UnsentDraftRestore::Inline => {
+            drafting::make_room(state, out);
+            Place::Inline
+        }
+        UnsentDraftRestore::ExistingWindow | UnsentDraftRestore::NewWindow => {
+            Place::Window(WindowTitle::Compose)
+        }
+    };
+    composing::reopen(state, outgoing.composer, place, out);
 }
 
 /// What the engine says about the send it was given.
@@ -368,7 +386,7 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
     );
     out.patch(toasts_patch(state));
     notices::say(state, trf!("Send failed: {reason}", reason = reason), out);
-    put_back(state, outgoing.composer, out);
+    put_back(state, outgoing, out);
     // Its account may be gone: it moves to another, as a message does.
     composing::accounts_changed(state, out);
 }
@@ -430,31 +448,31 @@ impl AppState {
 /// message to check and send again (it may have gone out already); Discard
 /// forgets them all; Escape keeps them for the next start. Those not opened
 /// stay in the queue and are offered at the next start.
-pub(super) fn answer_queued(state: &mut AppState, accept: bool, other: bool, out: &mut Outcome) {
+pub(super) fn answer_queued(state: &mut AppState, choice: RecoveryChoice, out: &mut Outcome) {
     let recovered = std::mem::take(&mut state.sending.recovered);
-    if other {
-        out.commands.extend(
-            recovered
-                .iter()
-                .map(|send| UiCommand::ForgetQueuedSend { id: send.id }),
-        );
-        return;
+    match choice {
+        RecoveryChoice::Discard => {
+            out.commands.extend(
+                recovered
+                    .iter()
+                    .map(|send| UiCommand::ForgetQueuedSend { id: send.id }),
+            );
+            return;
+        }
+        RecoveryChoice::DecideLater => {
+            state.sending.recovered = recovered;
+            return;
+        }
+        RecoveryChoice::Restore => {}
     }
-    if !accept {
-        state.sending.recovered = recovered;
-        return;
-    }
-    let mut kept = recovered;
-    let first = kept.iter().position(|send| {
-        state
-            .accounts
-            .iter()
-            .any(|account| account.id == send.draft.account_id)
-    });
-    if let Some(index) = first
-        && restore(state, &kept[index], out)
-    {
-        kept.remove(index);
+    // As in GNOME, each comes back in a window of its own, to be checked
+    // and sent again; those of an account that is gone wait for the next
+    // start.
+    let mut kept = Vec::new();
+    for send in recovered {
+        if !restore(state, &send, out) {
+            kept.push(send);
+        }
     }
     if !kept.is_empty() {
         let text = ntr!(
@@ -467,19 +485,18 @@ pub(super) fn answer_queued(state: &mut AppState, accept: bool, other: bool, out
     state.sending.recovered = kept;
 }
 
-/// Open `send` in the composer, to be checked and sent again; the queued
-/// copy goes once the composer holds it. False when it could not be opened,
-/// so it is kept for the next start.
+/// Open `send` in a window of its own, to be checked and sent again; the
+/// queued copy goes once the composer holds it (the bridge writes the file
+/// that covers it before the engine forgets the queue's). False when it
+/// could not be opened, so it is kept for the next start.
 fn restore(state: &mut AppState, send: &QueuedSend, out: &mut Outcome) -> bool {
-    drafting::make_room(state, out);
-    if !composing::open_from_draft(state, send.draft.clone(), out) {
+    let place = Place::Window(WindowTitle::Compose);
+    let Some(id) = composing::open_from_draft(state, send.draft.clone(), place, out) else {
         return false;
-    }
+    };
     out.commands
         .push(UiCommand::ForgetQueuedSend { id: send.id });
-    if let Some(id) = state.composing.composer.as_ref().map(|c| c.id) {
-        out.append(state.autosave_local(id));
-        out.effects.push(Effect::AutosaveSoon { composer: id });
-    }
+    out.append(state.autosave_local(id));
+    out.effects.push(Effect::AutosaveSoon { composer: id });
     true
 }

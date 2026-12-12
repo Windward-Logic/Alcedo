@@ -25,14 +25,16 @@ pub(super) struct Notices {
 impl Notices {
     /// Show `text` under `id`. The same words already showing are replaced, so
     /// an error that repeats keeps one toast, with its time started again.
-    fn say(&mut self, id: u32, text: String) {
-        self.shown.retain(|toast| toast.text != text);
+    fn say(&mut self, id: u32, text: String, window: Option<u32>) {
+        self.shown
+            .retain(|toast| toast.text != text || toast.window != window);
         self.shown.push_back(ToastDto {
             id,
             text,
             undo: false,
             undo_label: String::new(),
             timeout_ms: Some(NOTICE_MS),
+            window,
         });
         while self.shown.len() > SHOWN_AT_ONCE {
             self.shown.pop_front();
@@ -46,16 +48,40 @@ impl Notices {
         self.shown.len() != before
     }
 
+    /// The window `composer` closed: its toasts go with it.
+    fn forget_window(&mut self, composer: u32) -> bool {
+        let before = self.shown.len();
+        self.shown.retain(|toast| toast.window != Some(composer));
+        self.shown.len() != before
+    }
+
     fn toasts(&self) -> impl Iterator<Item = &ToastDto> {
         self.shown.iter()
     }
 }
 
-/// Show `text` as a toast.
+/// Show `text` as a toast in the main window.
 pub(super) fn say(state: &mut AppState, text: String, out: &mut Outcome) {
     let id = state.removals.next_id();
-    state.notices.say(id, text);
+    state.notices.say(id, text, None);
     out.patch(toasts_patch(state));
+}
+
+/// Show `text`, which is about the message `composer`, where that message is
+/// written: in its own window when it has one, so the person sees why their
+/// Send or their file did nothing.
+pub(super) fn say_about(state: &mut AppState, composer: u32, text: String, out: &mut Outcome) {
+    let id = state.removals.next_id();
+    let window = state.composing.is_window(composer).then_some(composer);
+    state.notices.say(id, text, window);
+    out.patch(toasts_patch(state));
+}
+
+/// The window of `composer` closed: no page would time its toasts out.
+pub(super) fn forget_window(state: &mut AppState, composer: u32, out: &mut Outcome) {
+    if state.notices.forget_window(composer) {
+        out.patch(toasts_patch(state));
+    }
 }
 
 impl AppState {

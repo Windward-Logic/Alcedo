@@ -38,6 +38,13 @@ export function App() {
 
 const NO_ACTIONS: ActionDto[] = [];
 
+/** What opens the menu beside each mail button that has one (GNOME's split
+ * buttons). */
+const BUTTON_MENUS: Partial<Record<string, Intent>> = {
+  'win.mail-reply': { type: 'OpenReplyMenu' },
+  'win.mail-forward': { type: 'OpenForwardMenu' },
+};
+
 type Covering = Pick<Screen, 'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'menu' | 'palette'>;
 
 /** The keys in effect. A question or a dialog takes them all; behind a menu or
@@ -129,9 +136,11 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                     label={screen.list.header.mail_label}
                     buttons={screen.list.header.mail}
                     onRun={runAction}
-                    onOpenMenu={(_action, at) => {
+                    onOpenMenu={(action, at) => {
+                      const opens = BUTTON_MENUS[action];
+                      if (!opens) return;
                       setMenuAt(at);
-                      send({ type: 'OpenReplyMenu' });
+                      send(opens);
                     }}
                   />}
                 onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
@@ -142,6 +151,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               <Composer
                 key={composer.id}
                 composer={composer}
+                place="inline"
                 fontPx={settings.editor_font_size}
                 spellCheck={settings.spell_check_inline}
                 submit={submit}
@@ -163,9 +173,11 @@ function Overlays({ screen, send, menuAt }: { screen: Screen; send(intent: Inten
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
   const { confirm, picker, folderEditor, activity, menu, palette } = screen;
+  // A composer window shows the toasts about its own message.
+  const mainToasts = useMemo(() => screen.toasts.filter((toast) => toast.window === null), [screen.toasts]);
   return (
     <>
-      <Toasts toasts={screen.toasts} onUndo={undo} onDismiss={dismiss} />
+      <Toasts toasts={mainToasts} onUndo={undo} onDismiss={dismiss} />
       {activity && (
         <ActivityDialog
           activity={activity}

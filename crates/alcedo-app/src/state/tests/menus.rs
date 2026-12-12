@@ -224,8 +224,20 @@ fn reply_and_forward_can_be_pressed_with_exactly_one_message_selected() {
     let header = session.state.list_meta().header;
     assert_eq!(header.main_menu[0].tooltip, "Main Menu (F10)");
     assert_eq!(header.mail[0].tooltip, "Compose (Ctrl+N)");
-    let has_menu: Vec<bool> = header.mail.iter().map(|button| button.has_menu).collect();
-    assert_eq!(has_menu, [false, true, false], "only Reply has a menu");
+    let arrows: Vec<Option<&str>> = header
+        .mail
+        .iter()
+        .map(|button| button.menu_label.as_deref())
+        .collect();
+    assert_eq!(
+        arrows,
+        [
+            None,
+            Some("More reply options"),
+            Some("More forward options")
+        ],
+        "Reply and Forward have a menu, as GNOME's split buttons"
+    );
 }
 
 /// The item for `action` anywhere in `menu`, submenus included.

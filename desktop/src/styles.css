@@ -1779,6 +1779,11 @@ button.activity-row-head:hover {
   display: none;
 }
 
+/* A message in a window of its own fills it. */
+.window.popout > .composer {
+  flex: 1;
+}
+
 .composer:focus {
   outline: none;
 }

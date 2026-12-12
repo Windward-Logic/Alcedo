@@ -11,4 +11,9 @@ undo: boolean, undo_label: string,
 /**
  * Send `DismissToast` after this long; `None` stays until replaced.
  */
-timeout_ms: number | null, };
+timeout_ms: number | null, 
+/**
+ * The composer window it shows in, being about that message; `None`
+ * for the main window.
+ */
+window: number | null, };

@@ -11,6 +11,7 @@ action: string, label: string,
  */
 tooltip: string, icon: ActionIcon, enabled: boolean, 
 /**
- * More ways to do it, in a menu the button's arrow opens.
+ * More ways to do it, in a menu the button's arrow opens: the arrow's
+ * name, or none when the button has no menu.
  */
-has_menu: boolean, };
+menu_label: string | null, };

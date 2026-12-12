@@ -38,8 +38,10 @@ export interface Screen {
   toasts: ToastDto[];
   /** The question that waits for an answer, if any. */
   confirm: ConfirmDto | null;
-  /** The message being written, if there is one. */
+  /** The message being written in the main window, if there is one. */
   composer: ComposerDto | null;
+  /** The messages written in windows of their own. */
+  windows: ComposerDto[];
   /** The folder picker, while it is open. */
   picker: FolderPickerDto | null;
   /** The main menu or a right-click menu, while one is open. */
@@ -79,6 +81,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     toasts: snapshot.toasts,
     confirm: snapshot.confirm,
     composer: snapshot.composer,
+    windows: snapshot.windows,
     picker: snapshot.picker,
     menu: snapshot.menu,
     palette: snapshot.palette,
@@ -139,6 +142,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'Composer':
       next.composer = kind.composer;
       break;
+    case 'ComposerWindow':
+      next.windows = upsertWindow(screen.windows, kind.id, kind.composer);
+      break;
     case 'Picker':
       next.picker = kind.picker;
       break;
@@ -153,6 +159,12 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
   }
   return { kind: 'applied', screen: next };
+}
+
+/** Replace the message `id` in its window, add it, or (`null`) take it out. */
+function upsertWindow(windows: ComposerDto[], id: number, composer: ComposerDto | null): ComposerDto[] {
+  const others = windows.filter((open) => open.id !== id);
+  return composer ? [...others, composer].sort((a, b) => a.id - b.id) : others;
 }
 
 /** Replace the account's tree, or add it in account order. */

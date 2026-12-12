@@ -10,6 +10,8 @@
 // - a postMessage from another window, or from another frame on the same
 //   origin (the mail origin, or the app's own), is ignored by the page and by
 //   the editor.
+// - the same refusal holds for the editor page loaded on its own in a composer
+//   window of its own (task 3.10).
 // Each refusal has a positive control that shows the same step works for the
 // right sender. Run: dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh editor-guard.mjs
 import { readFileSync } from 'node:fs';
@@ -68,8 +70,37 @@ const RAW_IPC = (key) => `JSON.stringify({
   options: { headers: { Origin: '${APP_ORIGIN}' } }, __TAURI_INVOKE_KEY__: ${key},
 })`;
 
+/** Load the editor page on its own in the window in front and call a command
+ * from it, naming the app origin: what came back. */
+async function editorPageAlone() {
+  await app.run(`location.href = '${MAIL_ORIGIN}/compose/1'`);
+  await waitUntil('the editor page on its own', async () => (await app.url()) === `${MAIL_ORIGIN}/compose/1`, 10_000);
+  await waitUntil('its script', () => app.run("return typeof window.alcedoCompose === 'object'"), 10_000);
+  await app.run(`
+    window.__outcome = null;
+    window.__TAURI_INTERNALS__
+      .invoke('window_frame', {}, { headers: { Origin: '${APP_ORIGIN}' } })
+      .then(() => { window.__outcome = 'resolved'; }, (error) => { window.__outcome = 'rejected: ' + error; });
+  `);
+  return waitUntil('the invoke outcome', () => app.run('return window.__outcome'), 10_000).catch(() => 'no answer');
+}
+
 try {
   await waitUntil('the first rows', () => app.run("return !!document.querySelector('.row:not(.placeholder)')"), 30_000);
+  await waitUntil('Compose to come on', () => app.run(`return document.querySelector('.rail-button[aria-label="Compose"]')?.disabled === false`), 30_000);
+
+  // --- In a composer window of its own, first ---
+  const main = await app.request('GET', '/window');
+  await app.run(`document.querySelector('.rail-button[aria-label="Compose"]').click()`);
+  await waitUntil('the composer', () => app.run(`return !!document.querySelector('.composer:not([hidden])')`));
+  await app.run(`document.querySelector('.composer button[aria-label="Open in New Window"]').click()`);
+  const own = await waitUntil('a window for the message', async () => (await app.windows()).find((handle) => handle !== main), 15_000);
+  await app.request('POST', '/window', { handle: own });
+  await waitUntil('the message in its window', () => app.run(`return !!document.querySelector('.composer:not([hidden])')`), 15_000);
+  const inWindow = await editorPageAlone();
+  expect(inWindow === 'rejected: refused', `in a composer window, the editor page on its own cannot call a command (${inWindow})`);
+  await app.request('POST', '/window', { handle: main });
+
   await app.run(`location.href = '${HARNESS_URL}'`);
   await waitUntil('the editor to say it is ready', async () => (await app.run("return document.getElementById('accepted')?.textContent ?? '[]'")).includes('ready'), 15_000);
   const readies = (await accepted()).filter((event) => event.type === 'ready').length;
@@ -267,16 +298,7 @@ try {
   expect(!body.includes('FORGED'), 'a call from another frame, on the mail or the app origin, does not reach the editor');
 
   // --- The editor page on its own gets Tauri's invoke, and is refused ---
-  await app.run(`location.href = '${MAIL_ORIGIN}/compose/1'`);
-  await waitUntil('the editor page on its own', async () => (await app.url()) === `${MAIL_ORIGIN}/compose/1`, 10_000);
-  await waitUntil('its script', () => app.run("return typeof window.alcedoCompose === 'object'"), 10_000);
-  await app.run(`
-    window.__outcome = null;
-    window.__TAURI_INTERNALS__
-      .invoke('window_frame', {}, { headers: { Origin: '${APP_ORIGIN}' } })
-      .then(() => { window.__outcome = 'resolved'; }, (error) => { window.__outcome = 'rejected: ' + error; });
-  `);
-  const alone = await waitUntil('the invoke outcome', () => app.run('return window.__outcome'), 10_000).catch(() => 'no answer');
+  const alone = await editorPageAlone();
   expect(alone === 'rejected: refused', `the editor page on its own cannot call a command, even naming the app origin (${alone})`);
 } catch (error) {
   failures.push(String(error));

@@ -1,11 +1,14 @@
-//! The one question on screen before something that cannot be undone: erasing
+//! The question on screen before something that cannot be undone: erasing
 //! mail, or deleting, emptying or date-deleting a folder. Destructive commands
-//! leave only through an accepted question.
+//! leave only through an accepted question. The main window has one; a
+//! composer in a window of its own has its own, about that message, so a
+//! question in one window never hides another's.
 
 use alcedo_core::{ComposeFormat, Folder, FolderId, MessageId};
 use alcedo_i18n::{ntr, tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
+use super::composing::Place;
 use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
 use super::{
@@ -13,6 +16,7 @@ use super::{
 };
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
+use crate::draft_rules::RecoveryChoice;
 use crate::folder_text::{
     QuestionText, delete_before_date_label, delete_before_question, delete_folder_question,
     empty_folder_question,
@@ -76,10 +80,77 @@ pub(super) struct Question {
     ask: Ask,
 }
 
+impl Ask {
+    /// The message being written that the question is about. A Reply over
+    /// it is asked in the main window, where the reply goes.
+    fn composer(&self) -> Option<u32> {
+        match self {
+            Ask::DiscardDraft(composer)
+            | Ask::SendFromOtherAccount(composer)
+            | Ask::SendUnfinished(composer)
+            | Ask::SwitchFormat { composer, .. } => Some(*composer),
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn ask(state: &mut AppState, ask: Ask, out: &mut Outcome) {
     let id = state.overlays.next_id();
-    state.overlays.question = Some(Question { id, ask });
-    out.patch(confirm_patch(state));
+    let question = Question { id, ask };
+    match question
+        .ask
+        .composer()
+        .filter(|composer| state.composing.is_window(*composer))
+    {
+        Some(window) => {
+            state.overlays.window_questions.insert(window, question);
+            composing::patch(state, window, out);
+        }
+        None => {
+            state.overlays.question = Some(question);
+            out.patch(confirm_patch(state));
+        }
+    }
+}
+
+/// Where the question `id` is asked: the main window, or the window of the
+/// composer named.
+#[derive(Clone, Copy)]
+enum Asked {
+    Main,
+    Window(u32),
+}
+
+fn find_question(state: &AppState, id: u32) -> Option<(Asked, &Question)> {
+    if let Some(question) = state.overlays.question.as_ref().filter(|q| q.id == id) {
+        return Some((Asked::Main, question));
+    }
+    state
+        .overlays
+        .window_questions
+        .iter()
+        .find(|(_, question)| question.id == id)
+        .map(|(window, question)| (Asked::Window(*window), question))
+}
+
+fn take_question(state: &mut AppState, asked: Asked, out: &mut Outcome) -> Option<Question> {
+    match asked {
+        Asked::Main => {
+            let question = state.overlays.question.take();
+            out.patch(confirm_patch(state));
+            question
+        }
+        Asked::Window(window) => {
+            let question = state.overlays.window_questions.remove(&window);
+            composing::patch(state, window, out);
+            question
+        }
+    }
+}
+
+/// The window of `composer` closed: its question goes with it.
+pub(super) fn forget_window(state: &mut AppState, composer: u32) {
+    state.overlays.window_questions.remove(&composer);
 }
 
 /// An answer to a question no longer asked does nothing. A date that cannot be
@@ -93,7 +164,7 @@ pub(super) fn answer<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    let Some(question) = state.overlays.question.as_ref().filter(|q| q.id == id) else {
+    let Some((asked, question)) = find_question(state, id) else {
         return Ok(());
     };
     let through = match question.ask {
@@ -103,10 +174,9 @@ pub(super) fn answer<Tz: TimeZone>(
         ),
         _ => None,
     };
-    let Some(question) = state.overlays.question.take() else {
+    let Some(question) = take_question(state, asked, out) else {
         return Ok(());
     };
-    out.patch(confirm_patch(state));
     answer_question(state, question.ask, accept, other, through, now, out)?;
     // A recovery question that waited for this one is asked now.
     drafting::ask_about_recovered(state, out);
@@ -124,8 +194,8 @@ fn answer_question<Tz: TimeZone>(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     match ask {
-        Ask::RestoreDrafts => drafting::answer_recovery(state, accept, other, out),
-        Ask::FinishSending => sending::answer_queued(state, accept, other, out),
+        Ask::RestoreDrafts => drafting::answer_recovery(state, recovery_choice(accept, other), out),
+        Ask::FinishSending => sending::answer_queued(state, recovery_choice(accept, other), out),
         _ if !accept => {}
         Ask::Delete(split) => deleting::delete_asked_about(state, split, now, out),
         // Checked when it was asked about, so it parses again.
@@ -141,7 +211,7 @@ fn answer_question<Tz: TimeZone>(
             reply,
         } => {
             composing::close(state, composer, out);
-            replying::open(state, message, reply, now, out)?;
+            replying::open(state, message, reply, Place::Inline, now, out)?;
         }
         Ask::SwitchFormat { composer, format } => {
             composing::switch_format(state, composer, format, out);
@@ -161,6 +231,18 @@ fn answer_question<Tz: TimeZone>(
         }
     }
     Ok(())
+}
+
+/// A recovery question's three buttons: Restore (accept), Discard (the
+/// other button) and Escape (neither), which decides at the next start.
+fn recovery_choice(accept: bool, other: bool) -> RecoveryChoice {
+    if other {
+        RecoveryChoice::Discard
+    } else if accept {
+        RecoveryChoice::Restore
+    } else {
+        RecoveryChoice::DecideLater
+    }
 }
 
 /// The question before a link whose text points somewhere else. It names the
@@ -229,9 +311,18 @@ fn confirm_patch(state: &AppState) -> PatchKind {
 }
 
 impl AppState {
-    /// `None` when nothing is asked, or the folder asked about is gone.
+    /// The main window's question. `None` when nothing is asked, or the
+    /// folder asked about is gone.
     pub(super) fn confirm_dto(&self) -> Option<ConfirmDto> {
-        let question = self.overlays.question.as_ref()?;
+        self.question_dto(self.overlays.question.as_ref()?)
+    }
+
+    /// The question over the window of `composer`, if it has one.
+    pub(super) fn window_confirm_dto(&self, composer: u32) -> Option<ConfirmDto> {
+        self.question_dto(self.overlays.window_questions.get(&composer)?)
+    }
+
+    fn question_dto(&self, question: &Question) -> Option<ConfirmDto> {
         let mut date = None;
         let mut detail = None;
         let text = match &question.ask {

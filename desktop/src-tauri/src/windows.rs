@@ -1,0 +1,241 @@
+//! The app's windows: the main one and a window for each message written in
+//! a window of its own (GNOME's detached composer). Both are built by
+//! [`mail_window`], so the load and new-window rules of [`webview_policy`]
+//! hold for every window, and the capability file grants IPC to these labels
+//! only (see `capabilities/main.json`). Windows open and close only from
+//! Rust, on the state's effects; a page has no permission to make one.
+
+use std::collections::HashMap;
+
+use tauri::webview::NewWindowResponse;
+use tauri::{
+    AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
+};
+
+use crate::bridge::BridgeHandle;
+use crate::webview_policy::{TrustedOrigins, may_load};
+
+/// Label of the main window.
+pub const MAIN_WINDOW: &str = "main";
+
+/// The start of a composer window's label; the rest is the message's id and
+/// the opening's number. The capability file names the same pattern.
+const COMPOSER_WINDOW_PREFIX: &str = "composer-";
+
+/// Smallest main window, the same as the settings clamp.
+pub const MIN_WINDOW_SIZE: (f64, f64) = (640.0, 480.0);
+
+/// GNOME's composer window: its default size, and the smallest it may be.
+const COMPOSER_WINDOW_SIZE: (f64, f64) = (720.0, 640.0);
+const MIN_COMPOSER_WINDOW_SIZE: (f64, f64) = (480.0, 400.0);
+
+/// The label of each message's window, as last opened. Each opening gets a
+/// label of its own, so a window opened again just after it closed (a send
+/// that failed at once) never meets the old one, which may still be going.
+/// Owned by the [`crate::host::TauriHost`], which only the bridge task calls.
+#[derive(Debug, Default)]
+pub struct ComposerWindowLabels {
+    labels: HashMap<u32, String>,
+    openings: u32,
+}
+
+impl ComposerWindowLabels {
+    /// The label to show `composer` in: its open window's, or a new one.
+    pub fn for_showing(&mut self, composer: u32) -> String {
+        if let Some(label) = self.labels.get(&composer) {
+            return label.clone();
+        }
+        self.openings = self.openings.wrapping_add(1);
+        let label = format!("{COMPOSER_WINDOW_PREFIX}{composer}-{}", self.openings);
+        self.labels.insert(composer, label.clone());
+        label
+    }
+
+    /// The label of `composer`'s window, which is closing: forgotten here.
+    pub fn take(&mut self, composer: u32) -> Option<String> {
+        self.labels.remove(&composer)
+    }
+
+    /// The label of `composer`'s open window, if it has one.
+    pub fn of(&self, composer: u32) -> Option<&str> {
+        self.labels.get(&composer).map(String::as_str)
+    }
+}
+
+/// A window on the app's own page, with the rules every window of the app
+/// keeps: only the app's pages and the mail origin's documents load, and a
+/// link that asks for a new window becomes `OpenLink`.
+fn mail_window<'a, M: Manager<Wry>>(
+    manager: &'a M,
+    label: &str,
+    trusted: TrustedOrigins,
+    bridge: BridgeHandle,
+) -> WebviewWindowBuilder<'a, Wry, M> {
+    let window = WebviewWindowBuilder::new(manager, label, WebviewUrl::App("index.html".into()))
+        .on_navigation(move |url| {
+            let allowed = may_load(url, &trusted);
+            if !allowed {
+                tracing::debug!(scheme = url.scheme(), "load refused");
+            }
+            allowed
+        })
+        .on_new_window(move |url, _features| {
+            bridge.link_clicked(url.to_string());
+            NewWindowResponse::Deny
+        });
+    // Rows are dragged onto folders with the page's own drag and drop, which
+    // Windows only delivers with Tauri's file-drop handler off, so there the
+    // handler stays off and a file dropped on the window is refused by the page
+    // (and by `may_load`). Elsewhere the handler gives the composer the paths
+    // of files dropped on it; it leaves the drags of rows alone (it only takes
+    // drops of file addresses).
+    #[cfg(windows)]
+    let window = window.disable_drag_drop_handler();
+    window
+}
+
+/// What every window gets once built: spell checking in the language set.
+fn finish(window: &WebviewWindow, spell_language: &str) -> tauri::Result<()> {
+    #[cfg(target_os = "linux")]
+    crate::spell_check::enable(window, spell_language)?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = (window, spell_language);
+    Ok(())
+}
+
+/// The main window, `width` by `height`.
+pub fn open_main_window<M: Manager<Wry>>(
+    manager: &M,
+    bridge: BridgeHandle,
+    trusted: TrustedOrigins,
+    (width, height): (u32, u32),
+    spell_language: &str,
+) -> tauri::Result<WebviewWindow> {
+    let window = mail_window(manager, MAIN_WINDOW, trusted, bridge)
+        .title("Alcedo")
+        .inner_size(f64::from(width), f64::from(height))
+        .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
+        .build()?;
+    finish(&window, spell_language)?;
+    Ok(window)
+}
+
+/// The window `label` of the message `composer`, named `title`; one already
+/// open is brought forward. Its close button asks the state, which asks the
+/// page to discard as its button does, so nothing typed is lost unasked.
+pub fn show_composer_window(
+    app: &AppHandle,
+    label: &str,
+    composer: u32,
+    title: &str,
+    trusted: TrustedOrigins,
+    spell_language: &str,
+) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(label) {
+        return window.set_focus();
+    }
+    let bridge = app.state::<BridgeHandle>().inner().clone();
+    let window = mail_window(app, label, trusted, bridge.clone())
+        .title(title)
+        .inner_size(COMPOSER_WINDOW_SIZE.0, COMPOSER_WINDOW_SIZE.1)
+        .min_inner_size(MIN_COMPOSER_WINDOW_SIZE.0, MIN_COMPOSER_WINDOW_SIZE.1)
+        .build()?;
+    finish(&window, spell_language)?;
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            bridge.composer_window_closing(composer);
+        }
+    });
+    Ok(())
+}
+
+/// The message left its window `label` (sent, discarded): the window goes,
+/// without asking again.
+pub fn close_composer_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    match app.get_webview_window(label) {
+        Some(window) => window.destroy(),
+        None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The capability file, as the build reads it.
+    const CAPABILITY: &str = include_str!("../capabilities/main.json");
+
+    fn capability() -> serde_json::Value {
+        serde_json::from_str(CAPABILITY).expect("capabilities/main.json is JSON")
+    }
+
+    fn strings(value: &serde_json::Value) -> Vec<&str> {
+        value
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|item| item.as_str().expect("a name"))
+            .collect()
+    }
+
+    #[test]
+    fn only_the_main_and_composer_windows_get_ipc() {
+        assert_eq!(strings(&capability()["windows"]), ["main", "composer-*"]);
+        assert!(
+            capability().get("webviews").is_none(),
+            "no other webview is named"
+        );
+        assert!(
+            capability().get("remote").is_none(),
+            "no remote page gets IPC"
+        );
+    }
+
+    #[test]
+    fn a_composer_window_may_only_listen_as_the_main_window_does() {
+        // The same capability, so it can be no wider: no window, webview or
+        // plugin command, and the app's commands are guarded by origin.
+        assert_eq!(
+            strings(&capability()["permissions"]),
+            ["core:event:allow-listen", "core:event:allow-unlisten"]
+        );
+    }
+
+    #[test]
+    fn a_message_keeps_its_windows_label_while_it_is_open() {
+        let mut labels = ComposerWindowLabels::default();
+        let first = labels.for_showing(42);
+        assert_eq!(
+            labels.for_showing(42),
+            first,
+            "brought forward, not opened again"
+        );
+        assert_eq!(labels.of(42), Some(first.as_str()));
+        assert_ne!(
+            labels.for_showing(7),
+            first,
+            "another message, another window"
+        );
+    }
+
+    #[test]
+    fn a_window_opened_again_after_it_closed_gets_a_new_label() {
+        let mut labels = ComposerWindowLabels::default();
+        let first = labels.for_showing(42);
+        assert_eq!(labels.take(42), Some(first.clone()));
+        assert_eq!(labels.of(42), None);
+        assert_eq!(labels.take(42), None, "closed once");
+        assert_ne!(labels.for_showing(42), first);
+    }
+
+    #[test]
+    fn composer_window_labels_match_the_capability_pattern() {
+        let label = ComposerWindowLabels::default().for_showing(42);
+        let capability = capability();
+        let pattern = strings(&capability["windows"])[1];
+        let prefix = pattern.strip_suffix('*').expect("a prefix pattern");
+        assert!(label.starts_with(prefix));
+        assert_eq!(prefix, COMPOSER_WINDOW_PREFIX);
+    }
+}

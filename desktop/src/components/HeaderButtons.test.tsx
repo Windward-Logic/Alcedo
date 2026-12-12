@@ -10,7 +10,7 @@ const button = (action: string, label: string, over: Partial<HeaderButtonDto> = 
   tooltip: label,
   icon: 'reply',
   enabled: true,
-  has_menu: false,
+  menu_label: null,
   ...over,
 });
 
@@ -30,7 +30,7 @@ describe('MailToolbar', () => {
 
   it('gives only a button that has a menu an arrow, which opens that menu under itself', () => {
     const { onOpenMenu } = renderToolbar([
-      button('win.mail-reply', 'Reply', { has_menu: true }),
+      button('win.mail-reply', 'Reply', { menu_label: 'More reply options' }),
       button('win.mail-forward', 'Forward'),
     ]);
     expect(screen.getAllByRole('button', { name: 'More reply options' })).toHaveLength(1);
@@ -39,7 +39,7 @@ describe('MailToolbar', () => {
   });
 
   it('turns the arrow off with its button, and does not call it "coming soon"', () => {
-    renderToolbar([button('win.mail-reply', 'Reply', { has_menu: true, enabled: false, tooltip: 'Reply (Ctrl+R)' })]);
+    renderToolbar([button('win.mail-reply', 'Reply', { menu_label: 'More reply options', enabled: false, tooltip: 'Reply (Ctrl+R)' })]);
     expect(screen.getByRole('button', { name: 'More reply options' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reply' })).toHaveAttribute('title', 'Reply (Ctrl+R)');

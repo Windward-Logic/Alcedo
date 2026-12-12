@@ -40,6 +40,11 @@ struct Recorded {
     local_clears: Vec<u32>,
     left_behind: Vec<RecoveredDraft>,
     forgotten: usize,
+    /// Composer windows opened (with their titles) and closed, in order.
+    shown_windows: Vec<(u32, String)>,
+    closed_windows: Vec<u32>,
+    /// The message each file dialog stood over.
+    pick_parents: Vec<u32>,
 }
 
 struct FakeHost {
@@ -71,8 +76,19 @@ impl Host for FakeHost {
         // The person picks a file at once.
         done(SaveOutcome::Saved);
     }
-    fn pick_files(&self, images_only: bool, extensions: &[String], done: PickDone) {
+    fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone) {
+        self.recorded.lock().unwrap().pick_parents.push(composer);
         self.pick(images_only, extensions, done);
+    }
+    fn show_composer_window(&self, composer: u32, title: &str) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .shown_windows
+            .push((composer, title.to_string()));
+    }
+    fn close_composer_window(&self, composer: u32) {
+        self.recorded.lock().unwrap().closed_windows.push(composer);
     }
     fn save_local_draft(&self, composer: u32, local: LocalDraft) {
         self.recorded
@@ -1224,4 +1240,115 @@ async fn a_sent_message_is_held_for_the_delay_then_goes() {
             .contains(&format!("Message sent from {email}")),
         "sent once the delay is over"
     );
+}
+
+// --- composer windows ---
+
+impl Running {
+    /// `compose`, then Open in New Window; the main window's place is free
+    /// again once the window has the message.
+    async fn compose_in_window(&mut self) -> u32 {
+        let id = self.compose().await;
+        self.bridge.intent(Intent::PopOut { id }).await.unwrap();
+        self.wait_for(|kind| match kind {
+            PatchKind::ComposerWindow {
+                id: window,
+                composer: Some(_),
+            } if *window == id => Some(()),
+            _ => None,
+        })
+        .await;
+        id
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_messages_typed_in_at_once_are_each_kept() {
+    let mut app = start(MockFixture::standard(base()));
+    let popped = app.compose_in_window().await;
+    app.bridge
+        .intent(Intent::ComposeNew { to: None })
+        .await
+        .unwrap();
+    let here = app
+        .wait_for(|kind| match kind {
+            PatchKind::Composer {
+                composer: Some(composer),
+            } => Some(composer.id),
+            _ => None,
+        })
+        .await;
+    assert_ne!(popped, here);
+
+    app.subject(popped, "Lunch").await;
+    app.subject(here, "Budget").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    settle().await;
+
+    let mut saved = app.local_saved_subjects();
+    saved.sort();
+    assert_eq!(
+        saved,
+        ["Budget", "Lunch"],
+        "one's pause does not stop the other's"
+    );
+}
+
+#[tokio::test]
+async fn a_window_opens_for_its_message_and_its_close_button_goes_through_the_page() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose().await;
+    app.subject(id, "Lunch").await;
+    app.bridge.intent(Intent::PopOut { id }).await.unwrap();
+    assert_eq!(
+        app.recorded.lock().unwrap().shown_windows,
+        [(id, "Lunch".to_string())]
+    );
+
+    app.bridge.composer_window_closing(id);
+    let asked_to_close = app
+        .wait_for(|kind| match kind {
+            PatchKind::ComposerWindow {
+                composer: Some(composer),
+                ..
+            } if composer.close_request > 0 => Some(composer.close_request),
+            _ => None,
+        })
+        .await;
+    assert_eq!(asked_to_close, 1);
+    assert!(app.recorded.lock().unwrap().closed_windows.is_empty());
+
+    // The page does what Discard does; the message holds a subject, so the
+    // window asks first.
+    app.bridge.intent(Intent::Discard { id }).await.unwrap();
+    let question = app
+        .wait_for(|kind| match kind {
+            PatchKind::ComposerWindow {
+                composer: Some(composer),
+                ..
+            } => composer.confirm.clone(),
+            _ => None,
+        })
+        .await;
+    app.bridge
+        .intent(Intent::AnswerConfirm {
+            id: question.id,
+            accept: true,
+            date: None,
+            other: false,
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(app.recorded.lock().unwrap().closed_windows, [id]);
+}
+
+#[tokio::test]
+async fn the_file_dialog_stands_over_the_window_of_its_message() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.compose_in_window().await;
+
+    app.bridge.intent(Intent::AttachFiles { id }).await.unwrap();
+
+    assert_eq!(app.recorded.lock().unwrap().pick_parents, [id]);
 }

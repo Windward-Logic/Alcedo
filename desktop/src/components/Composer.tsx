@@ -1,7 +1,7 @@
-// The message being written, in the reader's place. Rust owns what it is (its
-// account, its format, whether it may be discarded); this screen holds what is
-// being typed and tells Rust: a header field on each change, the body when
-// typing pauses.
+// The message being written, in the reader's place or in a window of its own.
+// Rust owns what it is (its account, its format, whether it may be discarded);
+// this screen holds what is being typed and tells Rust: a header field on each
+// change, the body when typing pauses.
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ComposerChange } from '../bindings/ComposerChange';
@@ -19,6 +19,9 @@ export const BODY_PAUSE_MS = 200;
 
 interface Props {
   composer: ComposerDto;
+  /** In the main window it may move to a window of its own; in its own
+   * window, the window's close button does what Discard does. */
+  place: 'inline' | 'window';
   /** The body's text size in pixels. */
   fontPx: number;
   /** Whether misspelled words are underlined (GNOME's `spell-check-inline`). */
@@ -107,7 +110,7 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
   return { body, type, flush, takeBody };
 }
 
-export function Composer({ composer, fontPx, spellCheck = true, submit }: Props) {
+export function Composer({ composer, place, fontPx, spellCheck = true, submit }: Props) {
   const send = useInOrder(submit);
   const [fields, setField] = useFields(composer);
   const { body, type, flush, takeBody } = useBody(composer, send);
@@ -154,6 +157,22 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
     flush();
     send({ type: 'Send', id });
   };
+  // The body as typed goes first here too: the window shows what Rust has.
+  const popOut = () => {
+    flush();
+    send({ type: 'PopOut', id });
+  };
+
+  // The window's close button: Rust asks, and the page discards as its own
+  // button does, so what was just typed is kept or asked about first.
+  const closeRequest = useRef(composer.close_request);
+  useEffect(() => {
+    if (composer.close_request === closeRequest.current) return;
+    closeRequest.current = composer.close_request;
+    discard();
+    // Only a new request closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [composer.close_request]);
 
   // Compose and Forward put the keyboard in To, each time it is asked for; a
   // reply puts it in the body, which the body area takes care of.
@@ -215,9 +234,17 @@ export function Composer({ composer, fontPx, spellCheck = true, submit }: Props)
         </div>
         <Toggle label={t('Cc')} on={showCc} showTitle={t('Show Cc')} hideTitle={t('Hide Cc')} onToggle={setShowCc} />
         <Toggle label={t('Bcc')} on={showBcc} showTitle={t('Show Bcc')} hideTitle={t('Hide Bcc')} onToggle={setShowBcc} />
-        <button type="button" className="composer-button" disabled title={t('Coming soon')} aria-label={t('Open in New Window')}>
-          <Icon name="newWindow" />
-        </button>
+        {place === 'inline' && (
+          <button
+            type="button"
+            className="composer-button"
+            title={t('Open in New Window')}
+            aria-label={t('Open in New Window')}
+            onClick={popOut}
+          >
+            <Icon name="newWindow" />
+          </button>
+        )}
         <button type="button" className="composer-send" title={t('Send (Ctrl+Enter)')} onClick={sendMessage}>
           <Icon name="send" />
           {t('Send')}

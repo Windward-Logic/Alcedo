@@ -5,7 +5,7 @@
 
 use alcedo_core::{ComposeDraft, QueuedSend, QueuedSendId, SendState, SpecialUse};
 
-use super::session::{Session, select_rows};
+use super::session::{Session, select_rows, shown_windows};
 use super::*;
 use crate::attachment_reader::{FileRead, ReadFile};
 use crate::contract::{
@@ -368,24 +368,14 @@ fn a_second_send_during_the_delay_is_refused_and_each_undo_keeps_to_its_own() {
     assert_eq!(open(&session).id, second, "the second stays open");
     assert_eq!(open(&session).subject, "Budget");
 
-    // The first's Undo brings back the first; the second is kept in Drafts.
+    // As in GNOME, the first's Undo brings it back in a window of its own,
+    // beside the second, which stays where it is.
     let out = undo_toast(&mut session, &countdown);
-    assert_eq!(open(&session).id, first);
-    assert_eq!(open(&session).subject, "Lunch");
-    let saved: Vec<String> = out
-        .commands
-        .iter()
-        .filter_map(|command| match command {
-            UiCommand::SaveImapDraft(draft) => Some(draft.subject.clone()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(saved, ["Budget"], "the second is not lost");
-    assert!(
-        session
-            .toast_texts()
-            .contains(&"The message you were writing was saved to Drafts".to_string())
-    );
+    assert_eq!(open(&session).id, second);
+    assert_eq!(open(&session).subject, "Budget");
+    assert_eq!(shown_windows(&out), [(first, "Lunch".to_string())]);
+    assert_eq!(session.window(first).subject, "Lunch");
+    assert_eq!(session.window(first).body, "See you.");
     assert!(sends(&delay_over(&mut session, token)).is_empty());
 }
 
@@ -877,14 +867,41 @@ fn a_send_a_crash_left_is_offered_and_restore_opens_it_to_check() {
 
     let out = session.reply(true);
 
-    let back = open(&session);
-    assert_eq!(back.subject, "Lunch");
+    // As in GNOME, each in a window of its own; the main window's place is
+    // left alone.
+    assert!(composer(&session).is_none());
+    let windows = session.windows();
+    let subjects: Vec<&str> = windows.iter().map(|w| w.subject.as_str()).collect();
+    assert_eq!(subjects, ["Lunch", "Budget"]);
+    let titles: Vec<String> = shown_windows(&out).into_iter().map(|(_, t)| t).collect();
+    assert_eq!(titles, ["Lunch", "Budget"], "named after their subjects");
     assert!(sends(&out).is_empty(), "restored to check, not sent");
-    assert_eq!(
-        forgets(&out),
-        [one.id],
-        "only the one opened leaves the queue"
-    );
+    assert_eq!(forgets(&out), [one.id, two.id]);
+    // Each is kept on this computer before the queue lets it go.
+    let saved: Vec<u32> = out
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::SaveLocalDraft { composer, .. } => Some(*composer),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(saved, windows.iter().map(|w| w.id).collect::<Vec<_>>());
+    assert!(session.toast_texts().is_empty());
+}
+
+#[test]
+fn a_crashed_send_of_an_account_that_is_gone_waits_for_the_next_start() {
+    let mut session = Session::inbox();
+    let mut lost = queued(&session, ADA, "Lost");
+    lost.draft.account_id = alcedo_core::AccountId(uuid::Uuid::new_v4());
+    let lunch = queued(&session, ADA, "Lunch");
+    recovered(&mut session, vec![lost.clone(), lunch.clone()]);
+
+    let out = session.reply(true);
+
+    assert_eq!(forgets(&out), [lunch.id], "the lost one stays in the queue");
+    assert_eq!(session.windows().len(), 1);
     assert!(
         session
             .toast_texts()
@@ -972,7 +989,7 @@ fn a_held_send_survives_a_kill_and_is_offered_at_the_next_start() {
         "Finish sending this message?"
     );
     let out = session.reply(true);
-    let back = open(&session);
+    let [back] = session.windows().try_into().expect("one window");
     assert_eq!(back.subject, "Lunch");
     assert_eq!(back.to.chips[0].text, "pat@example.com");
     assert_eq!(forgets(&out).len(), 1);

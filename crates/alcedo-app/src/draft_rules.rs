@@ -83,10 +83,49 @@ pub fn composer_draft_is_in_folder(imap: &ImapDraftRef, folder_id: FolderId) -> 
     imap.folder_id == folder_id
 }
 
+/// The answer to "Restore unsent message?" and "Finish sending this
+/// message?".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryChoice {
+    Restore,
+    Discard,
+    /// The dialog was dismissed. Unsent mail is only deleted on an explicit
+    /// Discard, so it is kept and offered again on the next launch.
+    DecideLater,
+}
+
+/// The response id GNOME's recovery dialog gives when closed without a
+/// choice (Escape).
+pub const RECOVERY_DECIDE_LATER: &str = "later";
+
+/// The choice behind a GNOME dialog response id. Anything but "restore" or
+/// "discard" (Escape, the close button, an id the toolkit makes up) decides
+/// later, so unsent mail is never lost by closing the dialog.
+pub fn recovery_choice(response: &str) -> RecoveryChoice {
+    match response {
+        "restore" => RecoveryChoice::Restore,
+        "discard" => RecoveryChoice::Discard,
+        _ => RecoveryChoice::DecideLater,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn dismissing_a_recovery_dialog_never_discards_unsent_mail() {
+        assert_eq!(recovery_choice("restore"), RecoveryChoice::Restore);
+        assert_eq!(recovery_choice("discard"), RecoveryChoice::Discard);
+        // Escape, the window close button, or any id the toolkit reports.
+        assert_eq!(
+            recovery_choice(RECOVERY_DECIDE_LATER),
+            RecoveryChoice::DecideLater
+        );
+        assert_eq!(recovery_choice("close"), RecoveryChoice::DecideLater);
+        assert_eq!(recovery_choice(""), RecoveryChoice::DecideLater);
+    }
 
     fn draft_ref(folder: i64, uid: u32, message_id: &str) -> ImapDraftRef {
         ImapDraftRef {

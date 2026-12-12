@@ -13,7 +13,8 @@
 //    back.
 // 4. An HTML message, sent with Ctrl+Enter inside the editor frame, and the
 //    app killed (SIGKILL) during the delay: the next start asks "Finish
-//    sending this message?" (and only that), and Restore opens it.
+//    sending this message?" (and only that), and Restore opens it in a window
+//    of its own, as GNOME does.
 //
 // The user's own drafts folder is checked to be untouched.
 import { mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
@@ -263,13 +264,19 @@ async function killDuringTheDelay() {
     app = await openApp(application);
     h = helpers(app);
     await waitUntil('the question about the unfinished send', async () => (await h.question()) === 'Finish sending this message?', 30_000);
+    const main = await app.request('GET', '/window');
     await h.clickButton('dialog-buttons', 'Restore');
+    const own = await waitUntil('a window for the message', async () => (await app.windows()).find((handle) => handle !== main));
+    if (await h.isComposing()) throw new Error('the restored message took the main window too');
+    await app.request('POST', '/window', { handle: own });
     await waitUntil('the message to check and send again', () => h.isComposing());
     const restored = await h.written();
     if (restored !== 'sam@example.com|Budget|(html)') throw new Error(`restored as ${restored}`);
     await h.editorShows('Numbers for Q3.');
     // One question for one message: no "Restore unsent message?" after it.
     await new Promise((resolve) => setTimeout(resolve, 1000));
+    if ((await h.question()) !== '') throw new Error(`a second question: ${await h.question()}`);
+    await app.request('POST', '/window', { handle: main });
     if ((await h.question()) !== '') throw new Error(`a second question: ${await h.question()}`);
     if ((await h.toasts()).some((text) => text.startsWith('Message sent'))) throw new Error('the restored message was sent by itself');
     await waitUntil('the queued copy to be forgotten', () => queued().length === 0);

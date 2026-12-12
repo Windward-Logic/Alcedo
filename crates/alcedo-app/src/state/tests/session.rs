@@ -1,7 +1,7 @@
 //! The state and a mock engine together, for tests of what the engine answers.
 
 use super::*;
-use crate::contract::{ConfirmDto, ToastDto};
+use crate::contract::{ComposerDto, ConfirmDto, ToastDto};
 use crate::mock_engine::EngineState;
 
 /// The state and an engine, with the commands between them held until
@@ -77,6 +77,19 @@ impl Session {
         self.state.snapshot(0, &base()).confirm
     }
 
+    /// The messages written in windows of their own, by id.
+    pub fn windows(&self) -> Vec<ComposerDto> {
+        self.state.snapshot(0, &base()).windows
+    }
+
+    /// The window of `id`, which must be open.
+    pub fn window(&self, id: u32) -> ComposerDto {
+        self.windows()
+            .into_iter()
+            .find(|window| window.id == id)
+            .expect("a composer window")
+    }
+
     /// Answer the question on screen.
     pub fn reply(&mut self, accept: bool) -> Outcome {
         let id = self.question().expect("a question").id;
@@ -87,6 +100,28 @@ impl Session {
             other: false,
         })
     }
+}
+
+/// The composer windows `out` opens or brings forward, with their titles.
+pub(super) fn shown_windows(out: &Outcome) -> Vec<(u32, String)> {
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::ShowComposerWindow { composer, title } => Some((*composer, title.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The composer windows `out` closes.
+pub(super) fn closed_windows(out: &Outcome) -> Vec<u32> {
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::CloseComposerWindow { composer } => Some(*composer),
+            _ => None,
+        })
+        .collect()
 }
 
 pub(super) fn select_rows(session: &mut Session, rows: &[usize]) {
