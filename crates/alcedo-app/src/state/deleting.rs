@@ -16,85 +16,102 @@ use crate::activity_log::{ActivityOutcome, KIND_MAIL};
 use crate::contract::{PatchKind, ViewKey};
 use crate::delete_text::DeleteToast;
 use crate::pending_delete::{
-    DeleteDisposition, delete_disposition, list_replacement_is_placeholder, pending_ids_released,
+    DeleteSplit, delete_disposition, list_replacement_is_placeholder, pending_ids_released,
     release_pending_absent, release_pending_replaced, scope_for_delete_confirm,
     strip_pending_envelopes,
 };
 
-/// Delete the selected messages: to Trash at once, except those only a
-/// permanent delete can remove, which are asked about first.
+/// Delete the selected messages: to Trash at once, unless some of them can only
+/// be deleted for good. Then the whole selection is asked about first, and
+/// nothing moves until the answer is Yes (Phase 2 review finding 6).
 pub(super) fn delete_selection<Tz: TimeZone>(
     state: &mut AppState,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    let (mut to_trash, mut permanent) = (Vec::new(), Vec::new());
-    for envelope in state.selected_rows() {
+    let split = DeleteSplit::new(state.selected_rows().into_iter().map(|envelope| {
         let disposition = delete_disposition(
             state.is_trash(envelope.folder_id),
             state.has_trash(envelope.account_id),
         );
-        match disposition {
-            DeleteDisposition::MoveToTrash => to_trash.push(envelope.id),
-            DeleteDisposition::Permanent => permanent.push(envelope.id),
-        }
-    }
-    if !permanent.is_empty() {
-        asking::ask(state, Ask::Expunge(permanent), out);
-    }
-    if !to_trash.is_empty() {
-        remove(state, &to_trash, DeleteToast::Default, now, out);
+        (envelope.id, disposition)
+    }));
+    if split.needs_question() {
+        asking::ask(state, Ask::Delete(split), out);
+    } else {
+        remove(state, split, now, out);
     }
 }
 
 /// Delete Permanently: always asks first.
 pub(super) fn ask_to_expunge_selection(state: &mut AppState, out: &mut Outcome) {
-    let ids: Vec<MessageId> = state.selected_rows().iter().map(|e| e.id).collect();
-    if ids.is_empty() {
+    let split = DeleteSplit::all_permanent(state.selected_rows().iter().map(|e| e.id));
+    if split.is_empty() {
         return;
     }
-    asking::ask(state, Ask::Expunge(ids), out);
+    asking::ask(state, Ask::Delete(split), out);
 }
 
-/// The permanent delete asked about was accepted.
-pub(super) fn expunge<Tz: TimeZone>(
+/// The delete asked about was accepted.
+pub(super) fn delete_asked_about<Tz: TimeZone>(
     state: &mut AppState,
-    ids: &[MessageId],
+    split: DeleteSplit,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    remove(state, ids, DeleteToast::Permanent, now, out);
+    remove(state, split, now, out);
 }
 
 /// Take the rows out of the list at once, move to the neighbouring row and
-/// send the command. The rows stay hidden until the engine confirms.
+/// send the commands. The rows stay hidden until the engine confirms. Both
+/// parts of a mixed delete are one batch, so one toast speaks for them and its
+/// Undo brings back the part that went to Trash.
 fn remove<Tz: TimeZone>(
     state: &mut AppState,
-    ids: &[MessageId],
-    kind: DeleteToast,
+    split: DeleteSplit,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
-    let envelopes: Vec<Envelope> = ids
+    let all: Vec<MessageId> = split
+        .to_trash
+        .iter()
+        .chain(&split.permanent)
+        .copied()
+        .collect();
+    let envelopes: Vec<Envelope> = all
         .iter()
         .filter_map(|id| state.list.find(*id).cloned())
         .collect();
     let sources: Vec<(MessageId, FolderId)> =
         envelopes.iter().map(|e| (e.id, e.folder_id)).collect();
-    let (undoable, command) = if kind == DeleteToast::Permanent {
-        let command = UiCommand::ExpungeMessages { ids: ids.to_vec() };
-        (Undoable::default(), command)
-    } else {
-        let undoable = Undoable {
-            kind: UndoKind::Delete,
-            items: sources.clone(),
-            envelopes,
-        };
-        (undoable, UiCommand::DeleteMessages { ids: ids.to_vec() })
+    let to_trash: HashSet<MessageId> = split.to_trash.iter().copied().collect();
+    let (undo_items, undo_envelopes): (Vec<_>, Vec<_>) = envelopes
+        .into_iter()
+        .filter(|envelope| to_trash.contains(&envelope.id))
+        .map(|envelope| ((envelope.id, envelope.folder_id), envelope))
+        .unzip();
+    let undoable = Undoable {
+        kind: UndoKind::Delete,
+        items: undo_items,
+        envelopes: undo_envelopes,
     };
-    state.removals.begin(kind, ids, sources, undoable);
-    out.commands.push(command);
-    state.drop_rows(&ids.iter().copied().collect(), now, out);
+    let kind = if split.to_trash.is_empty() {
+        DeleteToast::Permanent
+    } else {
+        DeleteToast::Default
+    };
+    state.removals.begin(kind, &all, sources, undoable);
+    if !split.to_trash.is_empty() {
+        out.commands.push(UiCommand::DeleteMessages {
+            ids: split.to_trash,
+        });
+    }
+    if !split.permanent.is_empty() {
+        out.commands.push(UiCommand::ExpungeMessages {
+            ids: split.permanent,
+        });
+    }
+    state.drop_rows(&all.iter().copied().collect(), now, out);
     out.patch(toasts_patch(state));
 }
 

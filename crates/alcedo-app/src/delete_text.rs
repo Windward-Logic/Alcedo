@@ -36,6 +36,19 @@ pub fn permanent_delete_dialog_copy(count: usize) -> (String, String, String) {
     (heading, body, tr!("Delete Permanently"))
 }
 
+/// Heading, body and confirm button of the question before a delete that
+/// sends some mail to Trash and erases the rest (mail already in Trash, or in
+/// an account with no Trash folder). It is about the whole selection.
+pub fn mixed_delete_dialog_copy(count: usize) -> (String, String, String) {
+    (
+        ntr!("Delete {n} message?", "Delete {n} messages?", count),
+        tr!(
+            "Some of these messages are already in Trash, or their account has no Trash folder. Those are erased from the mail server, and this cannot be undone. The others move to Trash."
+        ),
+        tr!("Delete"),
+    )
+}
+
 pub fn delete_pending_title(toast_kind: DeleteToast, moved: usize, permanent: usize) -> String {
     if toast_kind == DeleteToast::Permanent {
         return if permanent == 1 {
@@ -157,6 +170,16 @@ mod tests {
             delete_pending_title(DeleteToast::Default, 0, 3),
             "Deleting 3 messages permanently…"
         );
+    }
+
+    #[test]
+    fn the_mixed_delete_question_is_about_the_whole_selection() {
+        let (heading, body, confirm) = mixed_delete_dialog_copy(3);
+        assert_eq!(heading, "Delete 3 messages?");
+        assert!(body.contains("erased from the mail server"), "{body}");
+        assert!(body.contains("cannot be undone"), "{body}");
+        assert_eq!(confirm, "Delete");
+        assert_eq!(mixed_delete_dialog_copy(1).0, "Delete 1 message?");
     }
 
     #[test]

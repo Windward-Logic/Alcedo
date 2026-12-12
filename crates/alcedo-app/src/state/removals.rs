@@ -324,10 +324,23 @@ impl Removals {
         let undo = std::mem::take(&mut self.undo);
         self.listed_again.clear();
         if undo.kind == UndoKind::Delete {
-            for (id, _) in &undo.items {
+            let undone: HashSet<MessageId> = undo.items.iter().map(|(id, _)| *id).collect();
+            for id in &undone {
                 self.pending.remove(id);
             }
-            self.batch = None;
+            // A mixed delete keeps its erased part: it can still finish or fail,
+            // and either must be said.
+            if let Some(batch) = self.batch.as_mut() {
+                batch.unconfirmed.retain(|id| !undone.contains(id));
+                batch.moved.retain(|id| !undone.contains(id));
+            }
+            if self
+                .batch
+                .as_ref()
+                .is_some_and(|batch| batch.unconfirmed.is_empty())
+            {
+                self.batch = None;
+            }
         }
         self.toast = None;
         Some(undo)

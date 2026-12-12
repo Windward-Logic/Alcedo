@@ -65,6 +65,57 @@ pub fn delete_disposition(in_trash: bool, account_has_trash: bool) -> DeleteDisp
     }
 }
 
+/// A delete selection cut in two: the mail that goes to Trash (and can be
+/// undone) and the mail only a permanent delete can remove.
+///
+/// Phase 2 review finding 6, the owner's choice: when any of it is permanent,
+/// the whole selection is asked about before anything moves, so the question
+/// never leaves a half-done delete behind. Both apps use this.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeleteSplit {
+    pub to_trash: Vec<MessageId>,
+    pub permanent: Vec<MessageId>,
+}
+
+impl DeleteSplit {
+    pub fn new(items: impl IntoIterator<Item = (MessageId, DeleteDisposition)>) -> Self {
+        let mut split = Self::default();
+        for (id, disposition) in items {
+            match disposition {
+                DeleteDisposition::MoveToTrash => split.to_trash.push(id),
+                DeleteDisposition::Permanent => split.permanent.push(id),
+            }
+        }
+        split
+    }
+
+    /// Every message erased for good, as the Delete Permanently command does.
+    pub fn all_permanent(ids: impl IntoIterator<Item = MessageId>) -> Self {
+        Self {
+            to_trash: Vec::new(),
+            permanent: ids.into_iter().collect(),
+        }
+    }
+
+    /// A permanent delete never runs without a question.
+    pub fn needs_question(&self) -> bool {
+        !self.permanent.is_empty()
+    }
+
+    /// Some of it goes to Trash and some does not.
+    pub fn is_mixed(&self) -> bool {
+        !self.to_trash.is_empty() && !self.permanent.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.to_trash.len() + self.permanent.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 /// Drop holds whose folder is in `scope_folders` and whose id is absent.
 /// No-op when `snapshot_ids` is empty, so a blank appended page is not
 /// treated as "the folder is empty".
@@ -213,6 +264,26 @@ mod tests {
             delete_disposition(true, false),
             DeleteDisposition::Permanent
         );
+    }
+
+    #[test]
+    fn a_delete_split_sorts_by_disposition_and_asks_when_any_is_permanent() {
+        let to_trash = DeleteSplit::new([(MessageId(1), DeleteDisposition::MoveToTrash)]);
+        assert!(!to_trash.needs_question() && !to_trash.is_mixed());
+
+        let mixed = DeleteSplit::new([
+            (MessageId(1), DeleteDisposition::MoveToTrash),
+            (MessageId(2), DeleteDisposition::Permanent),
+            (MessageId(3), DeleteDisposition::MoveToTrash),
+        ]);
+        assert_eq!(mixed.to_trash, [MessageId(1), MessageId(3)]);
+        assert_eq!(mixed.permanent, [MessageId(2)]);
+        assert!(mixed.needs_question() && mixed.is_mixed());
+        assert_eq!(mixed.len(), 3);
+
+        let permanent = DeleteSplit::all_permanent([MessageId(4)]);
+        assert!(permanent.needs_question() && !permanent.is_mixed());
+        assert!(DeleteSplit::default().is_empty());
     }
 
     #[test]

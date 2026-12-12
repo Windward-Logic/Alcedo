@@ -2,24 +2,27 @@
 //! mail, or deleting, emptying or date-deleting a folder. Destructive commands
 //! leave only through an accepted question.
 
-use alcedo_core::{Folder, FolderId, MessageId};
+use alcedo_core::{Folder, FolderId};
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::{AppState, IntentError, Outcome, activity, deleting, folding, intents};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
-use crate::delete_text::permanent_delete_dialog_copy;
+use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
 use crate::folder_text::{
     QuestionText, delete_before_date_label, delete_before_question, delete_folder_question,
     empty_folder_question,
 };
+use crate::pending_delete::DeleteSplit;
 
 /// The format a date field sends and is filled with.
 const DATE_FIELD: &str = "%Y-%m-%d";
 
 #[derive(Debug)]
 pub(super) enum Ask {
-    Expunge(Vec<MessageId>),
+    /// A delete with something permanent in it; Delete Permanently has nothing
+    /// to send to Trash.
+    Delete(DeleteSplit),
     DeleteFolder(FolderId),
     EmptyFolder(FolderId),
     /// A link whose text names `named` but which opens `url`.
@@ -76,7 +79,7 @@ pub(super) fn answer<Tz: TimeZone>(
         return Ok(());
     }
     match question.ask {
-        Ask::Expunge(ids) => deleting::expunge(state, &ids, now, out),
+        Ask::Delete(split) => deleting::delete_asked_about(state, split, now, out),
         // Checked when it was asked about, so it parses again.
         Ask::OpenLink { url, .. } => out.effects.push(intents::link_effect(&url)?),
         Ask::ClearActivity => activity::clear(state),
@@ -135,8 +138,12 @@ impl AppState {
                 body: tr!("This removes all entries for this session. This cannot be undone."),
                 accept_label: tr!("Clear"),
             },
-            Ask::Expunge(ids) => {
-                let (title, body, accept_label) = permanent_delete_dialog_copy(ids.len());
+            Ask::Delete(split) => {
+                let (title, body, accept_label) = if split.is_mixed() {
+                    mixed_delete_dialog_copy(split.len())
+                } else {
+                    permanent_delete_dialog_copy(split.len())
+                };
                 QuestionText {
                     title,
                     body,

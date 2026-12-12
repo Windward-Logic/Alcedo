@@ -342,6 +342,9 @@ pub enum MailMsg {
     DeleteSelected,
     DeletePermanentlySelected,
     ConfirmPermanentDelete(Vec<MessageId>),
+    /// The question before a delete of mail that goes to Trash and mail that
+    /// is erased was answered Yes.
+    ConfirmMixedDelete(Vec<MessageId>, DeleteToast),
     ArchiveSelected,
     CopiedVerificationCode(MessageId),
     UndoDelete,
@@ -580,7 +583,7 @@ enum MailContentPane {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum DeleteToast {
+pub enum DeleteToast {
     #[default]
     Default,
     AfterVerificationCopy,
@@ -1900,6 +1903,7 @@ impl Component for MailModel {
             | MailMsg::DeleteSelected
             | MailMsg::DeletePermanentlySelected
             | MailMsg::ConfirmPermanentDelete(..)
+            | MailMsg::ConfirmMixedDelete(..)
             | MailMsg::UndoDelete) => self.update_delete(msg, sender),
             msg @ MailMsg::UndoMove => self.update_undo_move(msg, sender),
             msg @ (MailMsg::Reply

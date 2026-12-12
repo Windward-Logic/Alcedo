@@ -4,6 +4,7 @@ use super::list_actions::adjacent_after_removed;
 use super::message_lookup::MessageLookup;
 use super::send::composer_send_in_progress;
 use super::*;
+use alcedo_app::delete_text::mixed_delete_dialog_copy;
 use alcedo_i18n::{ntr, tr};
 
 impl MailModel {
@@ -24,12 +25,24 @@ impl MailModel {
             MailMsg::ConfirmPermanentDelete(ids) => {
                 self.expunge_message_ids(&ids, &sender, DeleteToast::Permanent);
             }
+            MailMsg::ConfirmMixedDelete(ids, toast_kind) => {
+                self.run_delete(&ids, &sender, toast_kind);
+            }
             MailMsg::UndoDelete => {
                 let items = std::mem::take(&mut self.undo_delete_items);
                 for (id, _) in &items {
                     self.pending_deleted_messages.remove(id);
                 }
-                self.pending_delete_confirm = None;
+                // A mixed delete keeps watching the part that was erased: it
+                // can still finish or fail, and either has to be said.
+                let undone: Vec<MessageId> = items.iter().map(|(id, _)| *id).collect();
+                if self
+                    .pending_delete_confirm
+                    .as_mut()
+                    .is_some_and(|confirm| confirm.forget_undone(&undone))
+                {
+                    self.pending_delete_confirm = None;
+                }
                 let restored = std::mem::take(&mut self.undo_delete_envelopes);
                 self.dismiss_undo_delete_toast();
                 for (id, dest) in items {
@@ -285,21 +298,31 @@ impl MailModel {
         if ids.is_empty() {
             return;
         }
-        // Permanent deletes never run silently: they go through the confirm
-        // dialog, and only the rest continues down the undoable path.
-        let permanent_ids = self.permanent_delete_ids(ids);
-        if !permanent_ids.is_empty() {
-            self.confirm_permanent_delete(permanent_ids.clone(), sender);
-            let permanent_set: HashSet<MessageId> = permanent_ids.into_iter().collect();
-            let rest: Vec<MessageId> = ids
-                .iter()
-                .copied()
-                .filter(|id| !permanent_set.contains(id))
-                .collect();
-            if rest.is_empty() {
-                return;
-            }
-            return self.delete_message_ids(&rest, sender, toast_kind);
+        // Permanent deletes never run silently. When any message can only be
+        // deleted for good, the whole selection is asked about first and
+        // nothing moves until the answer is Yes (Phase 2 review finding 6).
+        let split = self.delete_split(ids);
+        if split.is_mixed() {
+            self.confirm_mixed_delete(ids.to_vec(), toast_kind, sender);
+            return;
+        }
+        if split.needs_question() {
+            self.confirm_permanent_delete(split.permanent, sender);
+            return;
+        }
+        self.run_delete(ids, sender, toast_kind);
+    }
+
+    /// Delete `ids` now: the ones that can go to Trash with an Undo, and any
+    /// that are erased for good (already asked about).
+    pub(super) fn run_delete(
+        &mut self,
+        ids: &[MessageId],
+        sender: &ComponentSender<MailModel>,
+        toast_kind: DeleteToast,
+    ) {
+        if ids.is_empty() {
+            return;
         }
         let (moved, permanent, undoable) = self.classify_list_delete(ids);
         let (undo_envelopes, source_folders) = {
@@ -322,8 +345,17 @@ impl MailModel {
         let next_id = adjacent_after_removed(&self.envelopes, &delete_set);
         self.remove_envelopes_from_ui(ids, next_id);
         if !self.mock {
-            self.cmd
-                .emit(UiCommand::DeleteMessages { ids: ids.to_vec() });
+            let split = self.delete_split(ids);
+            if !split.to_trash.is_empty() {
+                self.cmd.emit(UiCommand::DeleteMessages {
+                    ids: split.to_trash,
+                });
+            }
+            if !split.permanent.is_empty() {
+                self.cmd.emit(UiCommand::ExpungeMessages {
+                    ids: split.permanent,
+                });
+            }
         }
         self.dismiss_undo_delete_toast();
         let moved_ids: Vec<MessageId> = undoable.iter().map(|(id, _)| *id).collect();
@@ -386,21 +418,23 @@ impl MailModel {
         self.confirm_permanent_delete(ids, sender);
     }
 
-    /// Ids among `ids` whose delete would be permanent (no Trash folder, or
-    /// already in Trash).
-    fn permanent_delete_ids(&self, ids: &[MessageId]) -> Vec<MessageId> {
+    /// `ids` cut into what goes to Trash and what only a permanent delete can
+    /// remove (already in Trash, or no Trash folder). A message that is not
+    /// listed any more goes with the Trash part, as before.
+    fn delete_split(&self, ids: &[MessageId]) -> DeleteSplit {
         let lookup = self.message_lookup();
-        ids.iter()
-            .copied()
-            .filter(|id| {
-                lookup.location(*id).is_some_and(|(account_id, folder_id)| {
+        DeleteSplit::new(ids.iter().map(|id| {
+            let disposition = lookup
+                .location(*id)
+                .map(|(account_id, folder_id)| {
                     delete_disposition(
                         self.folder_is_trash(folder_id),
                         self.trash_folder_for(account_id).is_some(),
-                    ) == DeleteDisposition::Permanent
+                    )
                 })
-            })
-            .collect()
+                .unwrap_or(DeleteDisposition::MoveToTrash);
+            (*id, disposition)
+        }))
     }
 
     fn confirm_permanent_delete(&self, ids: Vec<MessageId>, sender: &ComponentSender<MailModel>) {
@@ -421,6 +455,36 @@ impl MailModel {
             move |response| {
                 if response.as_str() == "delete" {
                     sender.input(MailMsg::ConfirmPermanentDelete(ids));
+                }
+            },
+        );
+    }
+
+    /// The question before a delete that sends some mail to Trash and erases
+    /// the rest. It is about the whole selection.
+    fn confirm_mixed_delete(
+        &self,
+        ids: Vec<MessageId>,
+        toast_kind: DeleteToast,
+        sender: &ComponentSender<MailModel>,
+    ) {
+        let (heading, body, confirm_label) = mixed_delete_dialog_copy(ids.len());
+        let confirm = adw::AlertDialog::builder()
+            .heading(heading)
+            .body(body)
+            .build();
+        confirm.add_response("cancel", &tr!("Cancel"));
+        confirm.add_response("delete", &confirm_label);
+        confirm.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        confirm.set_close_response("cancel");
+        confirm.set_default_response(Some("cancel"));
+        let sender = sender.clone();
+        confirm.choose(
+            Some(&self.window),
+            None::<&gtk::gio::Cancellable>,
+            move |response| {
+                if response.as_str() == "delete" {
+                    sender.input(MailMsg::ConfirmMixedDelete(ids, toast_kind));
                 }
             },
         );
@@ -592,6 +656,17 @@ pub(super) struct ConfirmedPart {
 }
 
 impl PendingDeleteConfirm {
+    /// Undo brought `undone` back: stop waiting for them and forget what was
+    /// confirmed of them. Returns true when nothing is left to wait for.
+    pub(super) fn forget_undone(&mut self, undone: &[MessageId]) -> bool {
+        self.ids.retain(|id| !undone.contains(id));
+        self.moved_ids.retain(|id| !undone.contains(id));
+        self.undoable.clear();
+        self.undo_envelopes.clear();
+        self.confirmed = ConfirmedSoFar::default();
+        self.ids.is_empty()
+    }
+
     /// Takes the released ids out of the waiting delete. Returns `None` when
     /// none of them belong to it.
     pub(super) fn take_released(&mut self, released: &[MessageId]) -> Option<ConfirmedPart> {
@@ -689,20 +764,7 @@ pub(super) fn confirm_ids_surviving_failure(
         .collect()
 }
 
-/// What deleting a message does, decided by where it lives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum DeleteDisposition {
-    MoveToTrash,
-    Permanent,
-}
-
-pub(super) fn delete_disposition(in_trash: bool, account_has_trash: bool) -> DeleteDisposition {
-    if in_trash || !account_has_trash {
-        DeleteDisposition::Permanent
-    } else {
-        DeleteDisposition::MoveToTrash
-    }
-}
+pub(super) use alcedo_app::pending_delete::{DeleteDisposition, DeleteSplit, delete_disposition};
 
 pub(super) fn permanent_delete_dialog_copy(count: usize) -> (String, String, String) {
     let (heading, body) = if count == 1 {
@@ -933,6 +995,33 @@ mod tests {
             toast_kind: DeleteToast::Default,
             confirmed: ConfirmedSoFar::default(),
         }
+    }
+
+    /// A mixed delete: message 1 went to Trash, message 2 is erased. Undo
+    /// brings back 1; the erased message must still be watched.
+    #[test]
+    fn undo_of_a_mixed_delete_keeps_waiting_for_the_erased_part() {
+        let mut confirm = PendingDeleteConfirm {
+            ids: vec![MessageId(1), MessageId(2)],
+            moved_ids: vec![MessageId(1)],
+            permanent_ids: vec![MessageId(2)],
+            undoable: vec![(MessageId(1), FolderId(10))],
+            undo_envelopes: vec![envelope_with_id(1)],
+            toast_kind: DeleteToast::Default,
+            confirmed: ConfirmedSoFar::default(),
+        };
+
+        assert!(!confirm.forget_undone(&[MessageId(1)]));
+
+        assert_eq!(confirm.ids, [MessageId(2)]);
+        assert_eq!(confirm.permanent_ids, [MessageId(2)]);
+        assert!(confirm.moved_ids.is_empty() && confirm.undoable.is_empty());
+    }
+
+    #[test]
+    fn undo_of_a_delete_that_only_moved_leaves_nothing_to_wait_for() {
+        let mut confirm = two_account_delete();
+        assert!(confirm.forget_undone(&[MessageId(1), MessageId(2)]));
     }
 
     #[test]

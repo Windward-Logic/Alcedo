@@ -103,23 +103,23 @@ msgstr "Message"
 msgid "View"
 msgstr "Affichage"
 
-#: crates/alcedo-app/src/actions/menus.rs:216
+#: crates/alcedo-app/src/actions/menus.rs:222
 #: crates/alcedo-ui/src/account_settings.rs:757
 #: crates/alcedo-ui/src/account_settings.rs:757
 #: crates/alcedo-ui/src/contacts.rs:178
 msgid "Back"
 msgstr "Retour"
 
-#: crates/alcedo-app/src/actions/menus.rs:301
+#: crates/alcedo-app/src/actions/menus.rs:307
 msgid "Message actions"
 msgstr "Actions sur le message"
 
-#: crates/alcedo-app/src/actions/menus.rs:345
+#: crates/alcedo-app/src/actions/menus.rs:351
 #: crates/alcedo-ui/src/message_list/pane.rs:218
 msgid "Mixed read state — click to mark all read or unread"
 msgstr "État de lecture mixte — cliquez pour tout marquer comme lu ou non lu"
 
-#: crates/alcedo-app/src/actions/menus.rs:350
+#: crates/alcedo-app/src/actions/menus.rs:356
 #: crates/alcedo-ui/src/message_list/pane.rs:228
 msgid "Mixed star state — click to star or unstar all"
 msgstr "Suivi mixte — cliquez pour tout suivre ou ne plus rien suivre"
@@ -154,7 +154,7 @@ msgstr "Aller à"
 #: crates/alcedo-ui/src/mail/compose.rs:182
 #: crates/alcedo-ui/src/mail/drafts.rs:124
 #: crates/alcedo-ui/src/mail/drafts.rs:149
-#: crates/alcedo-ui/src/mail/send.rs:335
+#: crates/alcedo-ui/src/mail/send.rs:314
 #: crates/alcedo-ui/src/reader.rs:381
 msgid "Compose"
 msgstr "Rédiger"
@@ -183,7 +183,7 @@ msgstr "Tout sélectionner"
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:104
-#: crates/alcedo-ui/src/mail/send.rs:333
+#: crates/alcedo-ui/src/mail/send.rs:312
 #: crates/alcedo-ui/src/reader.rs:426
 #: crates/alcedo-ui/src/reader.rs:436
 #: crates/alcedo-ui/src/reader.rs:437
@@ -288,6 +288,7 @@ msgid "Archive"
 msgstr "Archives"
 
 #: crates/alcedo-app/src/actions/table.rs:326
+#: crates/alcedo-app/src/delete_text.rs:48
 #: crates/alcedo-app/src/folder_text.rs:73
 #: crates/alcedo-app/src/folder_text.rs:90
 #: crates/alcedo-app/src/notifications.rs:118
@@ -521,9 +522,9 @@ msgid "Clear Selection"
 msgstr "Effacer la sélection"
 
 #: crates/alcedo-app/src/actions/table.rs:644
-#: crates/alcedo-app/src/state/removals.rs:332
-#: crates/alcedo-ui/src/mail/delete.rs:121
-#: crates/alcedo-ui/src/mail/delete.rs:150
+#: crates/alcedo-app/src/state/removals.rs:395
+#: crates/alcedo-ui/src/mail/delete.rs:134
+#: crates/alcedo-ui/src/mail/delete.rs:163
 #: crates/alcedo-ui/src/mail/send_guard.rs:72
 #: crates/alcedo-ui/src/mail/undo_move.rs:62
 msgid "Undo"
@@ -629,149 +630,159 @@ msgstr "« {filename} » est encore en cours de téléchargement"
 msgid "“{filename}” didn’t download completely, so it wasn’t saved. Reopen the message to download it again."
 msgstr "« {filename} » n’a pas été entièrement téléchargé et n’a donc pas été enregistré. Rouvrez le message pour le télécharger à nouveau."
 
-#: crates/alcedo-app/src/delete_text.rs:100
-#: crates/alcedo-app/src/folder_text.rs:137
-#: crates/alcedo-ui/src/mail/delete.rs:795
-#: crates/alcedo-ui/src/mail/folder_ops.rs:395
-msgid "Permanently deleted {n} message."
-msgid_plural "Permanently deleted {n} messages."
-msgstr[0] "{n} message supprimé définitivement."
-msgstr[1] "{n} messages supprimés définitivement."
-
-#: crates/alcedo-app/src/delete_text.rs:107
-#: crates/alcedo-ui/src/mail/delete.rs:802
-msgid "Deleted {n} message."
-msgid_plural "Deleted {n} messages."
-msgstr[0] "{n} message supprimé."
-msgstr[1] "{n} messages supprimés."
-
-#: crates/alcedo-app/src/delete_text.rs:120
-#: crates/alcedo-ui/src/mail/delete.rs:814
-msgid "Couldn't permanently delete — connection lost"
-msgstr "Suppression définitive impossible — connexion perdue"
-
-#: crates/alcedo-app/src/delete_text.rs:122
-#: crates/alcedo-ui/src/mail/delete.rs:816
-msgid "Couldn't permanently delete."
-msgstr "Suppression définitive impossible."
-
-#: crates/alcedo-app/src/delete_text.rs:127
-#: crates/alcedo-ui/src/mail/delete.rs:821
-msgid "Code copied. Couldn't move to Trash — connection lost"
-msgstr "Code copié. Déplacement vers la corbeille impossible — connexion perdue"
-
-#: crates/alcedo-app/src/delete_text.rs:129
-#: crates/alcedo-ui/src/mail/delete.rs:823
-msgid "Code copied. Couldn't move to Trash."
-msgstr "Code copié. Déplacement vers la corbeille impossible."
-
-#: crates/alcedo-app/src/delete_text.rs:134
-#: crates/alcedo-ui/src/mail/delete.rs:828
-msgid "Couldn't move to Trash — connection lost"
-msgstr "Déplacement vers la corbeille impossible — connexion perdue"
-
-#: crates/alcedo-app/src/delete_text.rs:136
-#: crates/alcedo-ui/src/mail/delete.rs:830
-msgid "Couldn't move to Trash."
-msgstr "Déplacement vers la corbeille impossible."
-
-#: crates/alcedo-app/src/delete_text.rs:140
-#: crates/alcedo-ui/src/mail/delete.rs:834
-msgid "Couldn't delete message — connection lost"
-msgstr "Suppression du message impossible — connexion perdue"
-
-#: crates/alcedo-app/src/delete_text.rs:142
-#: crates/alcedo-ui/src/mail/delete.rs:836
-msgid "Couldn't delete message."
-msgstr "Suppression du message impossible."
-
-#: crates/alcedo-app/src/delete_text.rs:23
-#: crates/alcedo-ui/src/mail/delete.rs:710
-msgid "Delete this message permanently?"
-msgstr "Supprimer définitivement ce message ?"
-
-#: crates/alcedo-app/src/delete_text.rs:24
-#: crates/alcedo-ui/src/mail/delete.rs:711
-msgid "This cannot be undone. The message is erased from the mail server."
-msgstr "Cette action est irréversible. Le message est effacé du serveur de messagerie."
-
-#: crates/alcedo-app/src/delete_text.rs:28
-#: crates/alcedo-ui/src/mail/delete.rs:715
-msgid "Delete {n} message permanently?"
-msgid_plural "Delete {n} messages permanently?"
-msgstr[0] "Supprimer définitivement {n} message ?"
-msgstr[1] "Supprimer définitivement {n} messages ?"
-
-#: crates/alcedo-app/src/delete_text.rs:33
-#: crates/alcedo-ui/src/mail/delete.rs:720
-msgid "This cannot be undone. These messages are erased from the mail server."
-msgstr "Cette action est irréversible. Ces messages sont effacés du serveur de messagerie."
-
-#: crates/alcedo-app/src/delete_text.rs:36
-#: crates/alcedo-ui/src/mail/delete.rs:723
-msgid "Delete Permanently"
-msgstr "Supprimer définitivement"
-
-#: crates/alcedo-app/src/delete_text.rs:42
-#: crates/alcedo-app/src/delete_text.rs:67
-#: crates/alcedo-ui/src/mail/delete.rs:733
-#: crates/alcedo-ui/src/mail/delete.rs:758
-msgid "Deleting permanently…"
-msgstr "Suppression définitive…"
-
-#: crates/alcedo-app/src/delete_text.rs:44
-#: crates/alcedo-app/src/delete_text.rs:69
-#: crates/alcedo-ui/src/mail/delete.rs:735
-#: crates/alcedo-ui/src/mail/delete.rs:760
-msgid "Deleting {n} message permanently…"
-msgid_plural "Deleting {n} messages permanently…"
-msgstr[0] "Suppression définitive de {n} message…"
-msgstr[1] "Suppression définitive de {n} messages…"
-
-#: crates/alcedo-app/src/delete_text.rs:52
-#: crates/alcedo-app/src/delete_text.rs:56
-#: crates/alcedo-ui/src/mail/delete.rs:743
-#: crates/alcedo-ui/src/mail/delete.rs:747
-msgid "Moving to Trash…"
-msgstr "Déplacement vers la corbeille…"
-
-#: crates/alcedo-app/src/delete_text.rs:58
-#: crates/alcedo-ui/src/mail/delete.rs:749
-msgid "Moving {n} message to Trash…"
-msgid_plural "Moving {n} messages to Trash…"
-msgstr[0] "Déplacement de {n} message vers la corbeille…"
-msgstr[1] "Déplacement de {n} messages vers la corbeille…"
-
-#: crates/alcedo-app/src/delete_text.rs:76
-#: crates/alcedo-ui/src/mail/delete.rs:767
-msgid "Deleting {n} message…"
-msgid_plural "Deleting {n} messages…"
-msgstr[0] "Suppression de {n} message…"
-msgstr[1] "Suppression de {n} messages…"
-
-#: crates/alcedo-app/src/delete_text.rs:85
-#: crates/alcedo-ui/src/mail/delete.rs:780
-msgid "Code copied. Moved to Trash."
-msgstr "Code copié. Déplacé vers la corbeille."
-
-#: crates/alcedo-app/src/delete_text.rs:88
-#: crates/alcedo-ui/src/mail/delete.rs:783
+#: crates/alcedo-app/src/delete_text.rs:101
+#: crates/alcedo-ui/src/mail/delete.rs:845
 msgid "Moved to Trash."
 msgstr "Déplacé vers la corbeille."
 
-#: crates/alcedo-app/src/delete_text.rs:90
+#: crates/alcedo-app/src/delete_text.rs:103
 #: crates/alcedo-app/src/folder_text.rs:131
-#: crates/alcedo-ui/src/mail/delete.rs:785
+#: crates/alcedo-ui/src/mail/delete.rs:847
 #: crates/alcedo-ui/src/mail/folder_ops.rs:389
 msgid "Moved {n} message to Trash."
 msgid_plural "Moved {n} messages to Trash."
 msgstr[0] "{n} message déplacé vers la corbeille."
 msgstr[1] "{n} messages déplacés vers la corbeille."
 
-#: crates/alcedo-app/src/delete_text.rs:98
-#: crates/alcedo-ui/src/mail/delete.rs:793
+#: crates/alcedo-app/src/delete_text.rs:111
+#: crates/alcedo-ui/src/mail/delete.rs:855
 msgid "Permanently deleted."
 msgstr "Supprimé définitivement."
+
+#: crates/alcedo-app/src/delete_text.rs:113
+#: crates/alcedo-app/src/folder_text.rs:137
+#: crates/alcedo-ui/src/mail/delete.rs:857
+#: crates/alcedo-ui/src/mail/folder_ops.rs:395
+msgid "Permanently deleted {n} message."
+msgid_plural "Permanently deleted {n} messages."
+msgstr[0] "{n} message supprimé définitivement."
+msgstr[1] "{n} messages supprimés définitivement."
+
+#: crates/alcedo-app/src/delete_text.rs:120
+#: crates/alcedo-ui/src/mail/delete.rs:864
+msgid "Deleted {n} message."
+msgid_plural "Deleted {n} messages."
+msgstr[0] "{n} message supprimé."
+msgstr[1] "{n} messages supprimés."
+
+#: crates/alcedo-app/src/delete_text.rs:133
+#: crates/alcedo-ui/src/mail/delete.rs:876
+msgid "Couldn't permanently delete — connection lost"
+msgstr "Suppression définitive impossible — connexion perdue"
+
+#: crates/alcedo-app/src/delete_text.rs:135
+#: crates/alcedo-ui/src/mail/delete.rs:878
+msgid "Couldn't permanently delete."
+msgstr "Suppression définitive impossible."
+
+#: crates/alcedo-app/src/delete_text.rs:140
+#: crates/alcedo-ui/src/mail/delete.rs:883
+msgid "Code copied. Couldn't move to Trash — connection lost"
+msgstr "Code copié. Déplacement vers la corbeille impossible — connexion perdue"
+
+#: crates/alcedo-app/src/delete_text.rs:142
+#: crates/alcedo-ui/src/mail/delete.rs:885
+msgid "Code copied. Couldn't move to Trash."
+msgstr "Code copié. Déplacement vers la corbeille impossible."
+
+#: crates/alcedo-app/src/delete_text.rs:147
+#: crates/alcedo-ui/src/mail/delete.rs:890
+msgid "Couldn't move to Trash — connection lost"
+msgstr "Déplacement vers la corbeille impossible — connexion perdue"
+
+#: crates/alcedo-app/src/delete_text.rs:149
+#: crates/alcedo-ui/src/mail/delete.rs:892
+msgid "Couldn't move to Trash."
+msgstr "Déplacement vers la corbeille impossible."
+
+#: crates/alcedo-app/src/delete_text.rs:153
+#: crates/alcedo-ui/src/mail/delete.rs:896
+msgid "Couldn't delete message — connection lost"
+msgstr "Suppression du message impossible — connexion perdue"
+
+#: crates/alcedo-app/src/delete_text.rs:155
+#: crates/alcedo-ui/src/mail/delete.rs:898
+msgid "Couldn't delete message."
+msgstr "Suppression du message impossible."
+
+#: crates/alcedo-app/src/delete_text.rs:23
+#: crates/alcedo-ui/src/mail/delete.rs:772
+msgid "Delete this message permanently?"
+msgstr "Supprimer définitivement ce message ?"
+
+#: crates/alcedo-app/src/delete_text.rs:24
+#: crates/alcedo-ui/src/mail/delete.rs:773
+msgid "This cannot be undone. The message is erased from the mail server."
+msgstr "Cette action est irréversible. Le message est effacé du serveur de messagerie."
+
+#: crates/alcedo-app/src/delete_text.rs:28
+#: crates/alcedo-ui/src/mail/delete.rs:777
+msgid "Delete {n} message permanently?"
+msgid_plural "Delete {n} messages permanently?"
+msgstr[0] "Supprimer définitivement {n} message ?"
+msgstr[1] "Supprimer définitivement {n} messages ?"
+
+#: crates/alcedo-app/src/delete_text.rs:33
+#: crates/alcedo-ui/src/mail/delete.rs:782
+msgid "This cannot be undone. These messages are erased from the mail server."
+msgstr "Cette action est irréversible. Ces messages sont effacés du serveur de messagerie."
+
+#: crates/alcedo-app/src/delete_text.rs:36
+#: crates/alcedo-ui/src/mail/delete.rs:785
+msgid "Delete Permanently"
+msgstr "Supprimer définitivement"
+
+#: crates/alcedo-app/src/delete_text.rs:44
+msgid "Delete {n} message?"
+msgid_plural "Delete {n} messages?"
+msgstr[0] "Supprimer {n} message ?"
+msgstr[1] "Supprimer {n} messages ?"
+
+#: crates/alcedo-app/src/delete_text.rs:45
+msgid "Some of these messages are already in Trash, or their account has no Trash folder. Those are erased from the mail server, and this cannot be undone. The others move to Trash."
+msgstr "Certains de ces messages sont déjà dans la corbeille, ou leur compte n’a pas de corbeille. Ceux-là sont effacés du serveur de messagerie, et cette action est irréversible. Les autres sont déplacés dans la corbeille."
+
+#: crates/alcedo-app/src/delete_text.rs:55
+#: crates/alcedo-app/src/delete_text.rs:80
+#: crates/alcedo-ui/src/mail/delete.rs:795
+#: crates/alcedo-ui/src/mail/delete.rs:820
+msgid "Deleting permanently…"
+msgstr "Suppression définitive…"
+
+#: crates/alcedo-app/src/delete_text.rs:57
+#: crates/alcedo-app/src/delete_text.rs:82
+#: crates/alcedo-ui/src/mail/delete.rs:797
+#: crates/alcedo-ui/src/mail/delete.rs:822
+msgid "Deleting {n} message permanently…"
+msgid_plural "Deleting {n} messages permanently…"
+msgstr[0] "Suppression définitive de {n} message…"
+msgstr[1] "Suppression définitive de {n} messages…"
+
+#: crates/alcedo-app/src/delete_text.rs:65
+#: crates/alcedo-app/src/delete_text.rs:69
+#: crates/alcedo-ui/src/mail/delete.rs:805
+#: crates/alcedo-ui/src/mail/delete.rs:809
+msgid "Moving to Trash…"
+msgstr "Déplacement vers la corbeille…"
+
+#: crates/alcedo-app/src/delete_text.rs:71
+#: crates/alcedo-ui/src/mail/delete.rs:811
+msgid "Moving {n} message to Trash…"
+msgid_plural "Moving {n} messages to Trash…"
+msgstr[0] "Déplacement de {n} message vers la corbeille…"
+msgstr[1] "Déplacement de {n} messages vers la corbeille…"
+
+#: crates/alcedo-app/src/delete_text.rs:89
+#: crates/alcedo-ui/src/mail/delete.rs:829
+msgid "Deleting {n} message…"
+msgid_plural "Deleting {n} messages…"
+msgstr[0] "Suppression de {n} message…"
+msgstr[1] "Suppression de {n} messages…"
+
+#: crates/alcedo-app/src/delete_text.rs:98
+#: crates/alcedo-ui/src/mail/delete.rs:842
+msgid "Code copied. Moved to Trash."
+msgstr "Code copié. Déplacé vers la corbeille."
 
 #: crates/alcedo-app/src/folder_editor.rs:140
 #: crates/alcedo-ui/src/folder_editor.rs:117
@@ -1003,7 +1014,7 @@ msgstr "Dossier"
 
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:81
-#: crates/alcedo-app/src/state/events.rs:279
+#: crates/alcedo-app/src/state/events.rs:300
 #: crates/alcedo-ui/src/account_settings.rs:1577
 #: crates/alcedo-ui/src/composer.rs:899
 #: crates/alcedo-ui/src/composer.rs:902
@@ -1021,13 +1032,35 @@ msgstr "Compte"
 msgid "Account chip"
 msgstr "Pastille du compte"
 
+#: crates/alcedo-app/src/mock_engine/compose.rs:167
+#: crates/alcedo-core/src/snippet.rs:59
+#: crates/alcedo-sync/src/worker/send.rs:18
+#: crates/alcedo-ui/src/compose_attachments.rs:839
+msgid "Too many inline images (max 10)"
+msgstr "Trop d’images intégrées (10 au maximum)"
+
+#: crates/alcedo-app/src/mock_engine/compose.rs:320
+#: crates/alcedo-sync/src/runtime.rs:343
+msgid "Could not queue message for sending"
+msgstr "Impossible de mettre le message en file d’envoi"
+
+#: crates/alcedo-app/src/mock_engine/compose.rs:356
+#: crates/alcedo-sync/src/worker/sent_copy.rs:821
+msgid "Saving to Sent…"
+msgstr "Enregistrement dans Envoyés…"
+
+#: crates/alcedo-app/src/mock_engine/compose.rs:453
+#: crates/alcedo-sync/src/worker/drafts.rs:678
+msgid "This account has no Drafts folder"
+msgstr "Ce compte n’a pas de dossier Brouillons"
+
 #: crates/alcedo-app/src/notifications.rs:101
 msgid "Verification code\n{code}"
 msgstr "Code de vérification\n{code}"
 
 #: crates/alcedo-app/src/notifications.rs:110
 #: crates/alcedo-app/src/state/activity.rs:146
-#: crates/alcedo-app/src/state/overlays.rs:234
+#: crates/alcedo-app/src/state/overlays.rs:247
 #: crates/alcedo-ui/src/activity_log.rs:166
 #: crates/alcedo-ui/src/folder_picker.rs:178
 #: crates/alcedo-ui/src/verification_code.rs:51
@@ -1218,7 +1251,7 @@ msgid "Close"
 msgstr "Fermer"
 
 #: crates/alcedo-app/src/state/activity.rs:144
-#: crates/alcedo-app/src/state/asking.rs:136
+#: crates/alcedo-app/src/state/asking.rs:139
 #: crates/alcedo-ui/src/activity_log.rs:162
 #: crates/alcedo-ui/src/activity_log.rs:344
 msgid "Clear"
@@ -1289,32 +1322,32 @@ msgstr "Journal d’activité enregistré"
 msgid "Could not save activity log"
 msgstr "Impossible d’enregistrer le journal d’activité"
 
-#: crates/alcedo-app/src/state/asking.rs:105
+#: crates/alcedo-app/src/state/asking.rs:108
 msgid "Open This Link?"
 msgstr "Ouvrir ce lien ?"
 
 #. TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
-#: crates/alcedo-app/src/state/asking.rs:106
+#: crates/alcedo-app/src/state/asking.rs:109
 msgid "The link’s text says {named}, but it goes to {target}."
 msgstr "Le texte du lien indique {named}, mais il mène à {target}."
 
-#: crates/alcedo-app/src/state/asking.rs:112
+#: crates/alcedo-app/src/state/asking.rs:115
 msgid "Open Link"
 msgstr "Ouvrir le lien"
 
-#: crates/alcedo-app/src/state/asking.rs:134
+#: crates/alcedo-app/src/state/asking.rs:137
 #: crates/alcedo-ui/src/activity_log.rs:338
 msgid "Clear activity log?"
 msgstr "Effacer le journal d’activité ?"
 
-#: crates/alcedo-app/src/state/asking.rs:135
+#: crates/alcedo-app/src/state/asking.rs:138
 #: crates/alcedo-ui/src/activity_log.rs:339
 msgid "This removes all entries for this session. This cannot be undone."
 msgstr "Toutes les entrées de cette session seront supprimées. Cette action est irréversible."
 
-#: crates/alcedo-app/src/state/asking.rs:161
+#: crates/alcedo-app/src/state/asking.rs:168
 #: crates/alcedo-app/src/state/folder_editing.rs:208
-#: crates/alcedo-app/src/state/overlays.rs:241
+#: crates/alcedo-app/src/state/overlays.rs:254
 #: crates/alcedo-ui/src/account_settings.rs:1484
 #: crates/alcedo-ui/src/account_settings.rs:1514
 #: crates/alcedo-ui/src/account_settings.rs:1843
@@ -1336,7 +1369,8 @@ msgstr "Toutes les entrées de cette session seront supprimées. Cette action es
 #: crates/alcedo-ui/src/keyboard_prefs.rs:120
 #: crates/alcedo-ui/src/keyboard_prefs.rs:159
 #: crates/alcedo-ui/src/mail/compose.rs:359
-#: crates/alcedo-ui/src/mail/delete.rs:412
+#: crates/alcedo-ui/src/mail/delete.rs:446
+#: crates/alcedo-ui/src/mail/delete.rs:476
 #: crates/alcedo-ui/src/mail/folder_ops.rs:52
 #: crates/alcedo-ui/src/mail/folder_ops.rs:607
 #: crates/alcedo-ui/src/mail/folder_ops.rs:809
@@ -1409,38 +1443,38 @@ msgstr "Aucun dossier {name} sur ce compte"
 msgid "Cannot move messages from another account"
 msgstr "Impossible de déplacer des messages depuis un autre compte"
 
-#: crates/alcedo-app/src/state/overlays.rs:233
+#: crates/alcedo-app/src/state/overlays.rs:246
 #: crates/alcedo-ui/src/folder_picker.rs:177
 msgid "Move to Folder"
 msgstr "Déplacer vers un dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:233
+#: crates/alcedo-app/src/state/overlays.rs:246
 #: crates/alcedo-ui/src/folder_picker.rs:177
 msgid "Move"
 msgstr "Déplacer"
 
-#: crates/alcedo-app/src/state/overlays.rs:234
+#: crates/alcedo-app/src/state/overlays.rs:247
 #: crates/alcedo-ui/src/folder_picker.rs:178
 msgid "Copy to Folder"
 msgstr "Copier dans un dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:242
+#: crates/alcedo-app/src/state/overlays.rs:255
 #: crates/alcedo-ui/src/folder_picker.rs:271
 msgid "Filter folders"
 msgstr "Filtrer les dossiers"
 
-#: crates/alcedo-app/src/state/overlays.rs:261
+#: crates/alcedo-app/src/state/overlays.rs:274
 #: crates/alcedo-ui/src/folder_picker.rs:358
 msgid "No matching folders"
 msgstr "Aucun dossier correspondant"
 
-#: crates/alcedo-app/src/state/overlays.rs:263
+#: crates/alcedo-app/src/state/overlays.rs:276
 #: crates/alcedo-ui/src/folder_picker.rs:280
 #: crates/alcedo-ui/src/folder_picker.rs:355
 msgid "No folders"
 msgstr "Aucun dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:266
+#: crates/alcedo-app/src/state/overlays.rs:279
 #: crates/alcedo-ui/src/folder_picker.rs:359
 msgid "Try a different folder name."
 msgstr "Essayez un autre nom de dossier."
@@ -1476,21 +1510,21 @@ msgstr "Aucune commande correspondante"
 msgid "All mail"
 msgstr "Tous les messages"
 
-#: crates/alcedo-app/src/state/view_model.rs:280
+#: crates/alcedo-app/src/state/view_model.rs:275
 #: crates/alcedo-ui/src/status_bar.rs:185
 msgid "Never synced"
 msgstr "Jamais synchronisé"
 
-#: crates/alcedo-app/src/state/view_model.rs:322
-#: crates/alcedo-app/src/state/view_model.rs:324
-#: crates/alcedo-app/src/state/view_model.rs:332
+#: crates/alcedo-app/src/state/view_model.rs:317
+#: crates/alcedo-app/src/state/view_model.rs:319
+#: crates/alcedo-app/src/state/view_model.rs:327
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr "Inconnu"
 
-#: crates/alcedo-app/src/state/view_model.rs:381
+#: crates/alcedo-app/src/state/view_model.rs:376
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -2001,12 +2035,6 @@ msgstr "Le texte de l’extrait est trop long"
 msgid "Signature body is too long"
 msgstr "Le texte de la signature est trop long"
 
-#: crates/alcedo-core/src/snippet.rs:59
-#: crates/alcedo-sync/src/worker/send.rs:18
-#: crates/alcedo-ui/src/compose_attachments.rs:839
-msgid "Too many inline images (max 10)"
-msgstr "Trop d’images intégrées (10 au maximum)"
-
 #: crates/alcedo-core/src/subject.rs:6
 msgid "(No Subject)"
 msgstr "(Sans objet)"
@@ -2052,10 +2080,6 @@ msgstr "Cette adresse est déjà une adresse d’expédition de ce compte"
 msgid "Couldn't find messages to delete"
 msgstr "Impossible de trouver les messages à supprimer"
 
-#: crates/alcedo-sync/src/runtime.rs:343
-msgid "Could not queue message for sending"
-msgstr "Impossible de mettre le message en file d’envoi"
-
 #: crates/alcedo-sync/src/runtime.rs:368
 msgid "Cannot delete the Unapproved group"
 msgstr "Impossible de supprimer le groupe Non approuvés"
@@ -2093,10 +2117,6 @@ msgstr "cette liste de diffusion"
 #: crates/alcedo-sync/src/unsubscribe.rs:78
 msgid "Unsubscribed from {sender}."
 msgstr "Désabonné de {sender}."
-
-#: crates/alcedo-sync/src/worker/drafts.rs:678
-msgid "This account has no Drafts folder"
-msgstr "Ce compte n’a pas de dossier Brouillons"
 
 #: crates/alcedo-sync/src/worker/flags.rs:362
 msgid "Marking {folder} read…"
@@ -2175,10 +2195,6 @@ msgstr "Ce compte n’est pas connecté"
 #: crates/alcedo-sync/src/worker/search_import.rs:95
 msgid "Couldn't search {folder}: {reason}"
 msgstr "Impossible de rechercher dans {folder} : {reason}"
-
-#: crates/alcedo-sync/src/worker/sent_copy.rs:821
-msgid "Saving to Sent…"
-msgstr "Enregistrement dans Envoyés…"
 
 #: crates/alcedo-sync/src/worker/session.rs:199
 #: crates/alcedo-ui/src/folder_bar.rs:584
@@ -3244,35 +3260,35 @@ msgstr "Supprimer le groupe ?"
 msgid "Contacts are not deleted."
 msgstr "Les contacts ne sont pas supprimés."
 
-#: crates/alcedo-ui/src/contacts.rs:1302
-#: crates/alcedo-ui/src/contacts.rs:1306
-#: crates/alcedo-ui/src/contacts.rs:1395
-#: crates/alcedo-ui/src/contacts.rs:1399
+#: crates/alcedo-ui/src/contacts.rs:1304
+#: crates/alcedo-ui/src/contacts.rs:1308
+#: crates/alcedo-ui/src/contacts.rs:1397
+#: crates/alcedo-ui/src/contacts.rs:1401
 msgid "Contact saved"
 msgstr "Contact enregistré"
 
-#: crates/alcedo-ui/src/contacts.rs:1333
+#: crates/alcedo-ui/src/contacts.rs:1335
 msgid "Contact deleted"
 msgstr "Contact supprimé"
 
-#: crates/alcedo-ui/src/contacts.rs:1335
+#: crates/alcedo-ui/src/contacts.rs:1337
 msgid "{n} contact deleted"
 msgid_plural "{n} contacts deleted"
 msgstr[0] "{n} contact supprimé"
 msgstr[1] "{n} contacts supprimés"
 
-#: crates/alcedo-ui/src/contacts.rs:1353
-#: crates/alcedo-ui/src/contacts.rs:1357
+#: crates/alcedo-ui/src/contacts.rs:1355
+#: crates/alcedo-ui/src/contacts.rs:1359
 msgid "Group saved"
 msgstr "Groupe enregistré"
 
-#: crates/alcedo-ui/src/contacts.rs:1373
-#: crates/alcedo-ui/src/contacts.rs:1377
+#: crates/alcedo-ui/src/contacts.rs:1375
+#: crates/alcedo-ui/src/contacts.rs:1379
 msgid "Group deleted"
 msgstr "Groupe supprimé"
 
-#: crates/alcedo-ui/src/contacts.rs:1495
-#: crates/alcedo-ui/src/contacts.rs:1506
+#: crates/alcedo-ui/src/contacts.rs:1497
+#: crates/alcedo-ui/src/contacts.rs:1508
 msgid "Already in contacts"
 msgstr "Déjà dans les contacts"
 
@@ -3620,8 +3636,8 @@ msgstr "Envoyer quand même"
 msgid "Signature images were left out because this message already has 10 images."
 msgstr "Les images de la signature ont été omises, car ce message contient déjà 10 images."
 
-#: crates/alcedo-ui/src/mail/delete.rs:520
-#: crates/alcedo-ui/src/mail/delete.rs:525
+#: crates/alcedo-ui/src/mail/delete.rs:584
+#: crates/alcedo-ui/src/mail/delete.rs:589
 #: crates/alcedo-ui/src/mail/notify.rs:39
 #: crates/alcedo-ui/src/verification_code.rs:103
 msgid "Code copied"
@@ -3740,10 +3756,10 @@ msgstr "Messages de {sender}"
 msgid "Add at least one recipient"
 msgstr "Ajoutez au moins un destinataire"
 
-#: crates/alcedo-ui/src/mail/send.rs:219
-#: crates/alcedo-ui/src/mail/send.rs:223
-#: crates/alcedo-ui/src/mail/send.rs:254
-#: crates/alcedo-ui/src/mail/send.rs:258
+#: crates/alcedo-ui/src/mail/send.rs:198
+#: crates/alcedo-ui/src/mail/send.rs:202
+#: crates/alcedo-ui/src/mail/send.rs:233
+#: crates/alcedo-ui/src/mail/send.rs:237
 msgid "Message sent (mock)"
 msgstr "Message envoyé (simulation)"
 
@@ -3751,11 +3767,11 @@ msgstr "Message envoyé (simulation)"
 msgid "A message is already sending"
 msgstr "Un message est déjà en cours d’envoi"
 
-#: crates/alcedo-ui/src/mail/send.rs:489
+#: crates/alcedo-ui/src/mail/send.rs:522
 msgid "Message sent from {email}"
 msgstr "Message envoyé depuis {email}"
 
-#: crates/alcedo-ui/src/mail/send.rs:490
+#: crates/alcedo-ui/src/mail/send.rs:523
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:38
 msgid "Message sent"
 msgstr "Message envoyé"

@@ -310,35 +310,132 @@ fn delete_in_trash_asks_first() {
     assert!(session.question().is_some());
 }
 
-#[test]
-fn messages_without_a_trash_are_asked_about_while_the_rest_move() {
+/// The demo's second account has no Trash folder. One mail of it and one of
+/// the first account are selected: the first can only be deleted for good, the
+/// second goes to Trash. Returns the session, the mail that is erased and the
+/// mail that moves.
+fn mixed_delete_session() -> (Session, MessageId, MessageId) {
     let mut fixture = MockFixture::standard(base());
-    // The second account has no Trash folder.
     fixture.folders[1]
         .1
         .retain(|folder| folder.special != SpecialUse::Trash);
     let without_trash = fixture.accounts[1].id;
     let mut session = Session::new(fixture, ViewKey::Everything);
-    let account_of = |session: &Session, id| session.state.list.find(id).unwrap().account_id;
     let ids = session.ids();
-    let stays = *ids
+    let account_of = |session: &Session, id| session.state.list.find(id).unwrap().account_id;
+    let erased = *ids
         .iter()
         .find(|id| account_of(&session, **id) == without_trash)
         .unwrap();
-    let moves = *ids
+    let moved = *ids
         .iter()
         .find(|id| account_of(&session, **id) != without_trash)
         .unwrap();
-    let rows = [ids.iter().position(|id| *id == stays).unwrap(), 0];
-    let rows = [rows[0], ids.iter().position(|id| *id == moves).unwrap()];
-    select_rows(&mut session, &rows);
+    let row_of = |id| ids.iter().position(|other| *other == id).unwrap();
+    select_rows(&mut session, &[row_of(erased), row_of(moved)]);
+    (session, erased, moved)
+}
+
+fn expunged_of(out: &Outcome) -> Vec<MessageId> {
+    out.commands
+        .iter()
+        .find_map(|command| match command {
+            UiCommand::ExpungeMessages { ids } => Some(ids.clone()),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+/// Phase 2 review finding 6, owner's choice B: nothing moves until the whole
+/// selection has been asked about.
+#[test]
+fn a_delete_of_mail_that_goes_to_trash_and_mail_that_does_not_asks_before_anything_moves() {
+    let (mut session, erased, moved) = mixed_delete_session();
+    let before = session.ids();
 
     let out = session.apply(Intent::Delete);
 
-    assert_eq!(removed_of(&out), [moves]);
-    assert!(session.ids().contains(&stays));
-    assert_eq!(session.selected(), [stays]);
-    assert!(session.question().is_some());
+    assert!(out.commands.is_empty(), "{:?}", out.commands);
+    assert_eq!(session.ids(), before, "no row is taken out yet");
+    assert!(session.selected().contains(&erased) && session.selected().contains(&moved));
+    assert!(session.toasts().is_empty());
+    let question = session.question().expect("a question");
+    assert_eq!(question.title, "Delete 2 messages?");
+    assert_eq!(question.accept_label, "Delete");
+}
+
+#[test]
+fn answering_no_to_a_mixed_delete_moves_nothing() {
+    let (mut session, _, _) = mixed_delete_session();
+    let before = session.ids();
+    session.apply(Intent::Delete);
+
+    let out = session.reply(false);
+
+    assert!(out.commands.is_empty());
+    assert_eq!(session.ids(), before);
+    assert!(session.toasts().is_empty());
+    assert_eq!(session.question(), None);
+}
+
+#[test]
+fn answering_yes_to_a_mixed_delete_moves_one_part_erases_the_other_and_undo_brings_back_the_moved_part()
+ {
+    let (mut session, erased, moved) = mixed_delete_session();
+    session.apply(Intent::Delete);
+
+    let out = session.reply(true);
+
+    assert_eq!(removed_of(&out), [moved]);
+    assert_eq!(expunged_of(&out), [erased]);
+    let toasts = session.toasts();
+    assert_eq!(toasts.len(), 1);
+    assert_eq!(toasts[0].text, "Deleting 2 messages…");
+    assert!(toasts[0].undo, "the Trash part can still be undone");
+
+    session.answer();
+
+    let toasts = session.toasts();
+    assert_eq!(toasts[0].text, "Deleted 2 messages.");
+    assert!(toasts[0].undo, "Undo is kept once the engine has answered");
+    assert!(!session.ids().contains(&erased) && !session.ids().contains(&moved));
+
+    let undo = session.apply(Intent::Undo);
+
+    let undeleted: Vec<MessageId> = undo
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            UiCommand::UndeleteMessage { id, .. } => Some(*id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(undeleted, [moved], "only the Trash part comes back");
+    session.answer();
+    assert!(session.ids().contains(&moved));
+    assert!(!session.ids().contains(&erased));
+}
+
+/// Undo takes the delete's bookkeeping with it; the part that was erased can
+/// still fail, and that must be said.
+#[test]
+fn a_mixed_delete_whose_erased_part_fails_after_undo_still_says_so() {
+    let (mut session, erased, moved) = mixed_delete_session();
+    session.engine.fail_deletes_of(erased);
+    session.apply(Intent::Delete);
+    session.reply(true);
+    assert_eq!(session.toasts()[0].text, "Deleting 2 messages…");
+
+    session.apply(Intent::Undo);
+    session.answer();
+
+    assert!(session.ids().contains(&moved));
+    assert!(session.ids().contains(&erased), "the row came back");
+    let texts = session.toast_texts();
+    assert!(
+        texts.iter().any(|text| text.starts_with("Couldn't")),
+        "{texts:?}"
+    );
 }
 
 #[test]
