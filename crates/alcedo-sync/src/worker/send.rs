@@ -50,7 +50,7 @@ pub(super) async fn maybe_approve_contact(
         return;
     }
     if let Err(err) = store.allow_sender(email, "").await {
-        warn!(error = %err, %email, "failed to approve contact after send");
+        warn!(error = %err, "failed to approve contact after send");
         return;
     }
     match store.contacts_snapshot().await {

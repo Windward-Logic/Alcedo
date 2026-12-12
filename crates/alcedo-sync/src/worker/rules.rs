@@ -164,7 +164,7 @@ pub(super) async fn sync_server_rules(
             refresh_rule_executions(store, account.id, Some(backend.as_ref())).await?;
         }
         Err(err) => {
-            warn!(account = %account.email, error = %err, "failed to publish server rules");
+            warn!(account = ?account.id, error = %err, "failed to publish server rules");
             server_rules.status = ServerRulesStatus::Unavailable;
             refresh_rule_executions(store, account.id, None).await?;
         }

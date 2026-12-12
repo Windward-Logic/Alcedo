@@ -266,7 +266,7 @@ pub(super) async fn account_worker_loop(
         );
 
         if let Err(err) = prime_watched_folders(&mut state, &account, &store, &events, true).await {
-            warn!(account = %account.email, %err, "startup watched folder sweep failed");
+            warn!(account = ?account.id, %err, "startup watched folder sweep failed");
             if is_recoverable_disconnect(&err) {
                 emit_status(&events, &account, tr!("Reconnecting…"));
                 tokio::time::sleep(RECONNECT_DELAY).await;
@@ -310,7 +310,7 @@ pub(super) async fn account_worker_loop(
             match connect_imap_shared(&account, &token_cache).await {
                 Ok(idle_client) => {
                     info!(
-                        account = %account.email,
+                        account = ?account.id,
                         "second IMAP session connected; split idle/command"
                     );
                     idle_split = true;
@@ -349,7 +349,7 @@ pub(super) async fn account_worker_loop(
                 }
                 Err(err) => {
                     info!(
-                        account = %account.email,
+                        account = ?account.id,
                         %err,
                         "second IMAP connect failed; single-session fallback"
                     );
@@ -388,7 +388,7 @@ pub(super) async fn account_worker_loop(
                 Ok(WaitOutcome::Shutdown) => return,
                 Ok(WaitOutcome::Reconnect { retry }) => {
                     info!(
-                        account = %account.email,
+                        account = ?account.id,
                         retry = !retry.is_empty(),
                         "IMAP still down after reconnect; retrying"
                     );
@@ -472,7 +472,7 @@ pub(super) async fn account_worker_loop(
                 Ok(WaitOutcome::Continue) => {}
                 Ok(WaitOutcome::Reconnect { retry }) => {
                     info!(
-                        account = %account.email,
+                        account = ?account.id,
                         retry = !retry.is_empty(),
                         "IMAP session dead; reconnecting"
                     );
@@ -502,7 +502,7 @@ pub(super) async fn account_worker_loop(
                 Err(err) => {
                     if is_recoverable_disconnect(&err) {
                         info!(
-                            account = %account.email,
+                            account = ?account.id,
                             %err,
                             "IMAP connection dropped; reconnecting"
                         );
@@ -566,7 +566,7 @@ pub(super) async fn smtp_worker_loop(
                                 .is_err()
                             {
                                 warn!(
-                                    account = %account.email,
+                                    account = ?account.id,
                                     "IMAP worker gone; FinishSend dropped after SMTP success"
                                 );
                             }
@@ -578,11 +578,9 @@ pub(super) async fn smtp_worker_loop(
                     }
                 }
                 other => {
-                    warn!(
-                        account = %account.email,
-                        command = ?other,
-                        "unexpected command on SMTP worker channel"
-                    );
+                    // The command can carry a whole draft: its fields stay at debug.
+                    warn!(account = ?account.id, "unexpected command on SMTP worker channel");
+                    debug!(account = ?account.id, command = ?other, "unexpected SMTP command");
                 }
             },
         }

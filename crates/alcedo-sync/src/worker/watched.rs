@@ -234,7 +234,7 @@ pub(super) async fn poll_watched_folders_batch(
     let (batch, next_cursor) = watched_status_batch(&ids, state.watched.cursor, batch_size);
     state.watched.cursor = next_cursor;
     debug!(
-        account = %account.email,
+        account = ?account.id,
         watched = ids.len(),
         batch = batch.len(),
         cursor = state.watched.cursor,

@@ -43,7 +43,7 @@ pub(super) async fn idle_wait_reconnect_or_ctrl(
             match with_quiet_keyring(connect_imap_shared(account, token_cache)).await {
                 Ok(client) => replace_imap_client(state, client),
                 Err(err) => {
-                    warn!(account = %account.email, %err, "idle IMAP reconnect failed");
+                    warn!(account = ?account.id, %err, "idle IMAP reconnect failed");
                     state.client = None;
                 }
             }
@@ -94,7 +94,7 @@ pub(super) async fn idle_session_loop(
         let inbox = inbox_shared.read().await.clone();
         state.inbox = inbox.clone();
         if let Err(err) = ensure_inbox_selected(&mut state).await {
-            warn!(account = %account.email, %err, "idle session SELECT failed; reconnecting");
+            warn!(account = ?account.id, %err, "idle session SELECT failed; reconnecting");
             match idle_wait_reconnect_or_ctrl(
                 &mut idle_ctrl_rx,
                 &account,
@@ -148,7 +148,7 @@ pub(super) async fn idle_session_loop(
                 match connect_imap_shared(&account, &token_cache).await {
                     Ok(client) => replace_imap_client(&mut state, client),
                     Err(err) => {
-                        warn!(account = %account.email, %err, "idle IMAP reconnect failed");
+                        warn!(account = ?account.id, %err, "idle IMAP reconnect failed");
                         state.client = None;
                     }
                 }
@@ -214,7 +214,7 @@ pub(super) async fn idle_session_idle_cycle(
         if is_recoverable_disconnect(&err) {
             return IdleLoopOutcome::Reconnect;
         }
-        warn!(account = %account.email, %err, "idle init failed");
+        warn!(account = ?account.id, %err, "idle init failed");
         return IdleLoopOutcome::Reconnect;
     }
 
@@ -261,7 +261,7 @@ pub(super) async fn idle_session_idle_cycle(
                 if let Err(err) =
                     unselect_idle_mailbox(state, &imap_name, &delimiter, store, account.id).await
                 {
-                    warn!(account = %account.email, %err, "idle unselect failed");
+                    warn!(account = ?account.id, %err, "idle unselect failed");
                 }
                 let parked_name = inbox_shared.read().await.imap_name.clone();
                 let _ = ack.send(());
@@ -275,7 +275,7 @@ pub(super) async fn idle_session_idle_cycle(
         Ok(Ok(session)) => session,
         Ok(Err(err)) if is_recoverable_disconnect(&err) => return IdleLoopOutcome::Reconnect,
         Ok(Err(err)) => {
-            warn!(account = %account.email, %err, "idle done failed");
+            warn!(account = ?account.id, %err, "idle done failed");
             return IdleLoopOutcome::Reconnect;
         }
         Err(_) => return IdleLoopOutcome::Reconnect,
@@ -303,7 +303,7 @@ pub(super) async fn idle_session_idle_cycle(
             && let Err(err) = prefetch_folder_bodies(state, account, inbox.id, store, events).await
         {
             warn!(
-                account = %account.email,
+                account = ?account.id,
                 %err,
                 "idle inbox body prefetch after sync failed"
             );
@@ -336,7 +336,7 @@ pub(super) async fn idle_session_poll_cycle(
                     )
                     .await
                     {
-                        warn!(account = %account.email, %err, "idle unselect failed");
+                        warn!(account = ?account.id, %err, "idle unselect failed");
                     }
                     let parked_name = inbox_shared.read().await.imap_name.clone();
                     let _ = ack.send(());
@@ -361,7 +361,7 @@ pub(super) async fn idle_session_poll_cycle(
                     )
                     .await;
                 if let Err(err) = sync_result {
-                    warn!(account = %account.email, %err, "idle poll sync failed");
+                    warn!(account = ?account.id, %err, "idle poll sync failed");
                     return IdleLoopOutcome::Reconnect;
                 }
                 let _ = emit_unread_counts(store, events).await;
@@ -487,7 +487,7 @@ pub(super) async fn idle_wait_cycle(
                 }
                 Err(_) => {
                     debug!(
-                        account = %account.email,
+                        account = ?account.id,
                         "IDLE interrupt timed out; treating session as dead"
                     );
                     return Ok(WaitOutcome::Reconnect {
@@ -543,7 +543,7 @@ pub(super) async fn idle_wait_cycle(
     let notification = idle_sync_notification(idle_res, catchup);
     if let Some(notification) = notification {
         if catchup {
-            debug!(account = %account.email, "idle catch-up sync");
+            debug!(account = ?account.id, "idle catch-up sync");
         }
         let inbox = state.inbox.clone();
         let idle_result = handle_idle_notification(
@@ -560,7 +560,7 @@ pub(super) async fn idle_wait_cycle(
             && let Err(err) = prefetch_folder_bodies(state, account, inbox.id, store, events).await
         {
             warn!(
-                account = %account.email,
+                account = ?account.id,
                 %err,
                 "idle inbox body prefetch after sync failed"
             );
@@ -661,7 +661,7 @@ pub(super) async fn handle_idle_notification(
     events: &flume::Sender<SyncEvent>,
     server_rules: &ServerRulesSession,
 ) -> Result<()> {
-    debug!(?notification, account = %account.email, "idle notification");
+    debug!(?notification, account = ?account.id, "idle notification");
     let _ = notification;
     sync_inbox(
         state,
