@@ -12,6 +12,7 @@ use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::glib;
 
+use alcedo_app::compose_rules::{DraftContents, from_account_label, from_choices, from_label};
 use alcedo_core::compose_status::{DraftStatus, draft_status_subtitle};
 use alcedo_core::{
     Account, AccountId, AccountIdentity, Address, ComposeDraft, ComposeFormat, ComposeFromChoice,
@@ -982,41 +983,6 @@ fn build_from_field() -> (
     (field, entry, from_button, popover, listbox)
 }
 
-fn composer_from_identity_label(identity: &AccountIdentity) -> String {
-    let name = identity.display_name.trim();
-    if name.is_empty() || name.eq_ignore_ascii_case(&identity.email) {
-        identity.email.clone()
-    } else {
-        format!("{name} <{}>", identity.email)
-    }
-}
-
-fn compose_from_label_for_choice(
-    choice: &ComposeFromChoice,
-    account: &Account,
-    identities: &[AccountIdentity],
-) -> String {
-    match choice {
-        ComposeFromChoice::Account => account.email.clone(),
-        ComposeFromChoice::Identity(id) => identities
-            .iter()
-            .find(|identity| identity.id == *id)
-            .map(composer_from_identity_label)
-            .unwrap_or_else(|| account.email.clone()),
-        ComposeFromChoice::Custom {
-            display_name,
-            email,
-        } => {
-            let name = display_name.trim();
-            if name.is_empty() || name.eq_ignore_ascii_case(email) {
-                email.clone()
-            } else {
-                format!("{name} <{email}>")
-            }
-        }
-    }
-}
-
 fn committed_email_for_choice(
     choice: &ComposeFromChoice,
     account: &Account,
@@ -1042,7 +1008,7 @@ fn compose_from_choice_matches_filter(
     if needle.is_empty() {
         return true;
     }
-    let label = compose_from_label_for_choice(choice, account, identities);
+    let label = from_label(choice, account, identities);
     label.to_ascii_lowercase().contains(needle)
         || match choice {
             ComposeFromChoice::Account => account.email.to_ascii_lowercase().contains(needle),
@@ -1063,24 +1029,13 @@ fn compose_from_choice_matches_filter(
         }
 }
 
-fn from_popup_choices_for_account(
-    _account: &Account,
-    identities: &[AccountIdentity],
-) -> Vec<ComposeFromChoice> {
-    let mut choices = vec![ComposeFromChoice::Account];
-    for identity in identities {
-        choices.push(ComposeFromChoice::Identity(identity.id));
-    }
-    choices
-}
-
 fn apply_from_choice(
     widgets: &ComposerWidgets,
     choice: ComposeFromChoice,
     account: &Account,
     identities: &[AccountIdentity],
 ) {
-    let label = compose_from_label_for_choice(&choice, account, identities);
+    let label = from_label(&choice, account, identities);
     *widgets.from_choice.borrow_mut() = choice;
     widgets.from_entry.set_text(&label);
 }
@@ -1102,9 +1057,8 @@ fn refresh_from_popup_list(widgets: &ComposerWidgets, show_full_list: bool) {
         return;
     };
 
-    let all_choices = from_popup_choices_for_account(&account, identities);
-    let current_label =
-        compose_from_label_for_choice(&widgets.from_choice.borrow(), &account, identities);
+    let all_choices = from_choices(identities);
+    let current_label = from_label(&widgets.from_choice.borrow(), &account, identities);
     let entry_text = widgets.from_entry.text();
     let filter = if show_full_list || entry_text == current_label {
         None
@@ -1133,7 +1087,7 @@ fn refresh_from_popup_list(widgets: &ComposerWidgets, show_full_list: bool) {
         return;
     }
     for choice in &choices {
-        let label_text = compose_from_label_for_choice(choice, &account, identities);
+        let label_text = from_label(choice, &account, identities);
         let row = gtk::ListBoxRow::new();
         row.set_can_focus(false);
         let box_ = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -2461,15 +2415,6 @@ pub fn apply_compose_draft(
     widgets.encrypt_toggle.set_active(draft.encrypt);
 }
 
-fn composer_from_account_label(account: &Account) -> String {
-    let label = account.label();
-    if label == account.email {
-        account.email.clone()
-    } else {
-        format!("{label} <{}>", account.email)
-    }
-}
-
 pub fn sync_composer_from_accounts(
     widgets: &ComposerWidgets,
     accounts: &[Account],
@@ -2494,7 +2439,7 @@ pub fn sync_composer_from_accounts(
     *widgets.composer_accounts.borrow_mut() = accounts.to_vec();
     *widgets.composer_identities.borrow_mut() = identities.clone();
 
-    let account_labels: Vec<String> = accounts.iter().map(composer_from_account_label).collect();
+    let account_labels: Vec<String> = accounts.iter().map(from_account_label).collect();
     let account_label_refs: Vec<&str> = account_labels.iter().map(String::as_str).collect();
     let account_model = gtk::StringList::new(&account_label_refs);
     widgets.account_dropdown.set_model(Some(&account_model));
@@ -2560,13 +2505,16 @@ pub fn composer_has_draft(widgets: &ComposerWidgets) -> bool {
         &widgets.html_editor,
     );
     let body = widgets.toolbar.body_text_for_send(&widgets.body_view);
-    widgets.to_field.has_typed_or_chips()
-        || widgets.cc_field.has_typed_or_chips()
-        || widgets.bcc_field.has_typed_or_chips()
-        || !widgets.subject_entry.text().trim().is_empty()
-        || !body.trim().is_empty()
-        || !widgets.parts.attachments.borrow().is_empty()
-        || widgets.parts.live_inline_count() > 0
+    DraftContents {
+        has_recipients: widgets.to_field.has_typed_or_chips()
+            || widgets.cc_field.has_typed_or_chips()
+            || widgets.bcc_field.has_typed_or_chips(),
+        subject: &widgets.subject_entry.text(),
+        body: &body,
+        has_files: !widgets.parts.attachments.borrow().is_empty()
+            || widgets.parts.live_inline_count() > 0,
+    }
+    .has_something_to_lose()
 }
 
 pub fn confirm_discard_composer(
@@ -2673,125 +2621,15 @@ pub fn apply_compose_plain_spacing(view: &gtk::TextView, font_px: i32) {
 #[cfg(test)]
 mod tests {
     use super::{
-        compose_message_id_for_email, compose_plain_line_pad, composer_from_account_label,
-        composer_from_identity_label, from_popup_choices_for_account, imap_draft_has_server_uid,
+        compose_message_id_for_email, compose_plain_line_pad, imap_draft_has_server_uid,
         imap_draft_needs_identity, parse_mailto_uri, placeholder_imap_draft,
     };
-    use alcedo_core::{Account, AccountIdentity, ComposeFromChoice, IdentityId};
-    use uuid::Uuid;
 
     #[test]
     fn compose_plain_line_pad_opens_up_with_font_size() {
         assert_eq!(compose_plain_line_pad(10), 3);
         assert_eq!(compose_plain_line_pad(14), 4);
         assert_eq!(compose_plain_line_pad(24), 7);
-    }
-
-    #[test]
-    fn composer_from_account_label_includes_email_when_named() {
-        let named = Account {
-            id: alcedo_core::AccountId(uuid::Uuid::nil()),
-            email: "alice@example.com".to_string(),
-            username: "imapuser".to_string(),
-            split_credentials: false,
-            smtp_username: String::new(),
-            display_name: "Work".to_string(),
-            sender_name: String::new(),
-            imap_host: String::new(),
-            imap_port: 993,
-            smtp_host: String::new(),
-            smtp_port: 465,
-            smtp_starttls: false,
-            auth: alcedo_core::AuthMethod::Password,
-            accent_color: String::new(),
-            avatar_text: String::new(),
-            avatar_image: Vec::new(),
-        };
-        assert_eq!(
-            composer_from_account_label(&named),
-            "Work <alice@example.com>"
-        );
-        let unnamed = Account {
-            display_name: String::new(),
-            username: String::new(),
-            ..named
-        };
-        assert_eq!(composer_from_account_label(&unnamed), "alice@example.com");
-    }
-
-    #[test]
-    fn from_popup_choices_include_saved_identity() {
-        let account = Account {
-            id: alcedo_core::AccountId(uuid::Uuid::nil()),
-            email: "alice@example.com".to_string(),
-            username: "imapuser".to_string(),
-            split_credentials: false,
-            smtp_username: String::new(),
-            display_name: "Work".to_string(),
-            sender_name: String::new(),
-            imap_host: String::new(),
-            imap_port: 993,
-            smtp_host: String::new(),
-            smtp_port: 465,
-            smtp_starttls: false,
-            auth: alcedo_core::AuthMethod::Password,
-            accent_color: String::new(),
-            avatar_text: String::new(),
-            avatar_image: Vec::new(),
-        };
-        let identity_id = IdentityId(Uuid::new_v4());
-        let identity = AccountIdentity {
-            id: identity_id,
-            account_id: account.id,
-            display_name: "Hamblin".to_string(),
-            email: "hamblin@codeinfusion.example".to_string(),
-        };
-        assert_eq!(
-            composer_from_identity_label(&identity),
-            "Hamblin <hamblin@codeinfusion.example>"
-        );
-        let choices = from_popup_choices_for_account(&account, &[identity]);
-        assert_eq!(
-            choices,
-            vec![
-                ComposeFromChoice::Account,
-                ComposeFromChoice::Identity(identity_id),
-            ]
-        );
-    }
-
-    #[test]
-    fn composer_from_identity_label_bare_email_when_empty_or_same() {
-        let empty_name = AccountIdentity {
-            id: IdentityId(Uuid::nil()),
-            account_id: alcedo_core::AccountId(Uuid::nil()),
-            display_name: String::new(),
-            email: "alias@example.com".to_string(),
-        };
-        assert_eq!(
-            composer_from_identity_label(&empty_name),
-            "alias@example.com"
-        );
-        let same_name = AccountIdentity {
-            id: IdentityId(Uuid::nil()),
-            account_id: alcedo_core::AccountId(Uuid::nil()),
-            display_name: "alias@example.com".to_string(),
-            email: "alias@example.com".to_string(),
-        };
-        assert_eq!(
-            composer_from_identity_label(&same_name),
-            "alias@example.com"
-        );
-        let named = AccountIdentity {
-            id: IdentityId(Uuid::nil()),
-            account_id: alcedo_core::AccountId(Uuid::nil()),
-            display_name: "Work Alias".to_string(),
-            email: "alias@example.com".to_string(),
-        };
-        assert_eq!(
-            composer_from_identity_label(&named),
-            "Work Alias <alias@example.com>"
-        );
     }
 
     #[test]

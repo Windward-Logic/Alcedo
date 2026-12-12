@@ -1,5 +1,8 @@
 //! Application preferences backed by GSettings.
 
+use alcedo_app::compose_rules::{
+    decode_format_overrides, encode_format_overrides, format_for_account,
+};
 use alcedo_app::shortcuts::{decode_overrides, encode_overrides};
 use alcedo_i18n::{trf, trs};
 use std::cell::{Cell, RefCell};
@@ -341,10 +344,7 @@ pub fn compose_format() -> ComposeFormat {
 }
 
 pub fn compose_format_for_account(account_id: AccountId) -> ComposeFormat {
-    compose_format_overrides()
-        .get(&account_id)
-        .copied()
-        .unwrap_or_else(compose_format)
+    format_for_account(compose_format(), &compose_format_overrides(), account_id)
 }
 
 pub fn set_compose_format_for_account(account_id: AccountId, format: ComposeFormat) {
@@ -1285,50 +1285,17 @@ pub(crate) fn decode_account_ids(
 }
 
 fn compose_format_overrides() -> HashMap<AccountId, ComposeFormat> {
-    with_settings(|settings| {
-        decode_compose_format_overrides(settings.strv("compose-format-by-account"))
-    })
+    with_settings(|settings| decode_format_overrides(settings.strv("compose-format-by-account")))
 }
 
 fn set_compose_format_overrides(map: &HashMap<AccountId, ComposeFormat>) {
-    let encoded = encode_compose_format_overrides(map);
+    let encoded = encode_format_overrides(map);
     let refs: Vec<&str> = encoded.iter().map(String::as_str).collect();
     with_settings(|settings| {
         settings
             .set_strv("compose-format-by-account", refs)
             .unwrap_or_else(|err| log_write_failure("compose-format-by-account", &err));
     });
-}
-
-pub(crate) fn encode_compose_format_overrides(
-    map: &HashMap<AccountId, ComposeFormat>,
-) -> Vec<String> {
-    let mut entries: Vec<String> = map
-        .iter()
-        .map(|(account_id, format)| format!("{}{COLLAPSED_SEP}{}", account_id.0, format.as_str()))
-        .collect();
-    entries.sort();
-    entries
-}
-
-pub(crate) fn decode_compose_format_overrides(
-    entries: impl IntoIterator<Item = impl AsRef<str>>,
-) -> HashMap<AccountId, ComposeFormat> {
-    let mut map = HashMap::new();
-    for entry in entries {
-        let entry = entry.as_ref();
-        let Some((account_str, format_str)) = entry.split_once(COLLAPSED_SEP) else {
-            continue;
-        };
-        if format_str.is_empty() {
-            continue;
-        }
-        let Ok(uuid) = Uuid::parse_str(account_str) else {
-            continue;
-        };
-        map.insert(AccountId(uuid), ComposeFormat::from_gsettings(format_str));
-    }
-    map
 }
 
 pub fn keyboard_shortcut_overrides() -> HashMap<String, String> {
@@ -1966,7 +1933,7 @@ pub fn wire_paned_persist<F, G>(
 mod tests {
     use std::collections::{HashMap, HashSet};
 
-    use alcedo_core::{AccountId, ComposeFormat, ExtensionListId};
+    use alcedo_core::{AccountId, ExtensionListId};
     use uuid::Uuid;
 
     #[test]
@@ -2007,12 +1974,11 @@ mod tests {
         ACCENT_COLORS, AccentColor, COLLAPSED_SEP, ColorScheme, FolderPaneAccounts, LastFolder,
         ListDensity, MESSAGE_LIST_USER_COLUMNS, ReadingPane, clamp_activity_log_filter,
         clamp_activity_log_limit, clamp_folder_pane_width, clamp_font_size, clamp_rail_width,
-        decode_account_ids, decode_collapsed_folders, decode_compose_format_overrides,
-        decode_last_account, decode_last_folder, decode_message_list_column_order,
-        decode_message_list_column_visible, decode_message_list_column_widths,
-        decode_message_list_sort_column, decode_message_list_sort_order, encode_account_ids,
-        encode_collapsed_folders, encode_compose_format_overrides, encode_last_folder,
-        encode_message_list_column_scope, encode_message_list_column_widths,
+        decode_account_ids, decode_collapsed_folders, decode_last_account, decode_last_folder,
+        decode_message_list_column_order, decode_message_list_column_visible,
+        decode_message_list_column_widths, decode_message_list_sort_column,
+        decode_message_list_sort_order, encode_account_ids, encode_collapsed_folders,
+        encode_last_folder, encode_message_list_column_scope, encode_message_list_column_widths,
         move_message_list_column, percent_decode_column_scope, resolved_rail_width,
         scoped_column_payload, upsert_scoped_column_row,
     };
@@ -2267,31 +2233,6 @@ mod tests {
         let mut map = HashMap::new();
         map.insert(account, HashSet::new());
         assert!(encode_collapsed_folders(&map).is_empty());
-    }
-
-    #[test]
-    fn compose_format_overrides_round_trip() {
-        let account_a = AccountId(Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").unwrap());
-        let account_b = AccountId(Uuid::parse_str("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb").unwrap());
-        let map = HashMap::from([
-            (account_a, ComposeFormat::Html),
-            (account_b, ComposeFormat::Markdown),
-        ]);
-        let decoded = decode_compose_format_overrides(encode_compose_format_overrides(&map));
-        assert_eq!(decoded, map);
-    }
-
-    #[test]
-    fn compose_format_overrides_skips_malformed_rows() {
-        let account = AccountId(Uuid::parse_str("cccccccc-cccc-cccc-cccc-cccccccccccc").unwrap());
-        let valid = format!("{}{COLLAPSED_SEP}html", account.0);
-        let decoded = decode_compose_format_overrides([
-            "no-separator",
-            "not-a-uuid\u{1f}html",
-            format!("{}{COLLAPSED_SEP}", account.0).as_str(),
-            valid.as_str(),
-        ]);
-        assert_eq!(decoded, HashMap::from([(account, ComposeFormat::Html)]));
     }
 
     #[test]

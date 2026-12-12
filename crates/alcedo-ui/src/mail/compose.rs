@@ -4,6 +4,7 @@ use super::drafts::imap_draft_ref_matches_envelope;
 use super::list_actions::adjacent_after_removed;
 use super::send::send_from_mismatches_selected_account;
 use super::*;
+use alcedo_app::compose_rules::should_retarget_from;
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
@@ -276,7 +277,7 @@ impl MailModel {
         {
             return;
         }
-        if !should_retarget_composer_from(
+        if !should_retarget_from(
             self.composer.from_account_id(),
             account_id,
             self.composer.is_reply_or_forward(),
@@ -732,26 +733,9 @@ pub(super) fn composer_draft_is_in_folder(imap: &ImapDraftRef, folder_id: Folder
     imap.folder_id == folder_id
 }
 
-pub(super) fn should_retarget_composer_from(
-    composer_account: AccountId,
-    selected_account: AccountId,
-    is_reply_or_forward: bool,
-) -> bool {
-    !is_reply_or_forward && composer_account != selected_account
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn retarget_new_compose_when_account_changes() {
-        let alcedo = AccountId(Uuid::from_u128(1));
-        let codeinfusion = AccountId(Uuid::from_u128(2));
-        assert!(should_retarget_composer_from(alcedo, codeinfusion, false));
-        assert!(!should_retarget_composer_from(alcedo, alcedo, false));
-        assert!(!should_retarget_composer_from(alcedo, codeinfusion, true));
-    }
 
     fn draft_ref(folder: i64, uid: u32, message_id: &str) -> ImapDraftRef {
         ImapDraftRef {
