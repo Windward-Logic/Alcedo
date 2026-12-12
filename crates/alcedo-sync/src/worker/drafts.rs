@@ -937,7 +937,7 @@ pub(super) async fn delete_imap_draft(
     let folder_id = if folder_id.0 == 0 {
         let folders = store.list_folders(account.id).await?;
         let Some(id) = draft_delete_folder(folder_id, &folders) else {
-            warn!(account = %account.email, "draft delete skipped: account has no Drafts folder");
+            warn!(account = ?account.id, "draft delete skipped: account has no Drafts folder");
             return Ok(());
         };
         id

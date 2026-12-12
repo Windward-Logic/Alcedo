@@ -47,7 +47,7 @@ pub(super) async fn mirror_flags(
     let mirrored = match store.mirror_flags_to_copies(source, flags).await {
         Ok(mirrored) => mirrored,
         Err(err) => {
-            warn!(account = %account.email, error = %err, "could not mirror flags onto message copies");
+            warn!(account = ?account.id, error = %err, "could not mirror flags onto message copies");
             return Vec::new();
         }
     };
@@ -69,12 +69,12 @@ pub(super) async fn restore_mirrored_flags(
         return;
     }
     if let Err(err) = store.restore_mirrored_copies(mirrored).await {
-        warn!(account = %account.email, error = %err, "could not restore mirrored message flags");
+        warn!(account = ?account.id, error = %err, "could not restore mirrored message flags");
         return;
     }
     publish_copy_changes(account, mirrored, store, events).await;
     if let Err(err) = emit_unread_counts(store, events).await {
-        warn!(account = %account.email, error = %err, "could not emit unread counts after restoring flags");
+        warn!(account = ?account.id, error = %err, "could not emit unread counts after restoring flags");
     }
 }
 
@@ -97,13 +97,13 @@ async fn publish_copy_changes(
             }
         }
         Err(err) => {
-            warn!(account = %account.email, error = %err, "could not load mirrored message rows");
+            warn!(account = ?account.id, error = %err, "could not load mirrored message rows");
         }
     }
     let folders: HashSet<FolderId> = copies.iter().map(|copy| copy.folder_id).collect();
     for folder_id in folders {
         if let Err(err) = persist_folder_unread(account, folder_id, store, events).await {
-            warn!(account = %account.email, ?folder_id, error = %err, "could not refresh folder unread count");
+            warn!(account = ?account.id, ?folder_id, error = %err, "could not refresh folder unread count");
         }
     }
 }

@@ -30,12 +30,7 @@ impl MailModel {
             }
             MailMsg::SubmitAddAccount(draft) => {
                 if self.mock {
-                    tracing::info!(
-                        email = %draft.email,
-                        imap_host = %draft.imap_host,
-                        smtp_host = %draft.smtp_host,
-                        "Add account (mock — not persisted)"
-                    );
+                    tracing::info!("Add account (mock — not persisted)");
                 } else {
                     self.pending_account_add_email = Some(draft.email.clone());
                     self.cmd.emit(UiCommand::AddAccount(draft));
