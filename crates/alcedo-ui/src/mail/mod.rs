@@ -154,6 +154,8 @@ pub use invite_response::InviteResponsePayload;
 mod extension_views;
 mod reader;
 use self::extension_views::ViewLeave;
+#[cfg(test)]
+mod delete_tests;
 mod reply;
 mod rules;
 mod search;

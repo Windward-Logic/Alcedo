@@ -19,8 +19,14 @@ pub(super) struct Harness {
 
 impl Harness {
     pub(super) fn launch() -> Self {
+        Self::launch_with(|_| {})
+    }
+
+    /// The demo data, changed by `prepare` before the window starts.
+    pub(super) fn launch_with(prepare: impl FnOnce(&mut MockData)) -> Self {
         adw::init().expect("adw init");
-        let mock = MockData::new();
+        let mut mock = MockData::new();
+        prepare(&mut mock);
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .expect("tokio runtime");
@@ -141,6 +147,22 @@ impl Harness {
         self.window
             .visible_dialog()
             .expect("a folder picker is open")
+    }
+
+    /// The dialog on screen, if any.
+    pub(super) fn dialog(&self) -> Option<adw::Dialog> {
+        self.window.visible_dialog()
+    }
+
+    /// Click the button with this label in the dialog on screen.
+    pub(super) fn click_in_dialog(&self, label: &str) {
+        let dialog = self.window.visible_dialog().expect("a dialog is open");
+        find_widget::<gtk::Button>(dialog.upcast_ref(), &|button| {
+            button.label().is_some_and(|text| text == label)
+        })
+        .unwrap_or_else(|| panic!("no {label} button"))
+        .emit_clicked();
+        pump();
     }
 
     fn cancel_picker(&self) {
