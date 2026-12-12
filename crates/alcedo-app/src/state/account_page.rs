@@ -17,6 +17,7 @@
 //!   update, as GNOME does. Its dialogs and the signature dialog
 //!   ([`super::signature_dialog`]) sit over the page and go with it.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use alcedo_core::{Account, AccountId, OAuthTokens, UiCommand};
@@ -56,8 +57,9 @@ pub(super) struct AccountPage {
     revision: u32,
     resets: u32,
     error_field: Option<AccountFormField>,
-    /// A save went to the engine and its answer has not come.
-    saving: bool,
+    /// A save went to the engine and its answer has not come: the number it
+    /// was sent under.
+    saving: Option<u32>,
     /// Where to go once the engine has saved the account.
     leave_after_save: Option<Leave>,
     /// The "Sign in again" this page started, while it runs.
@@ -69,12 +71,32 @@ pub(super) struct AccountPage {
     /// Number of the last "From address" dialog opened on this page.
     pub(super) last_dialog: u32,
     pub(super) identity_dialog: Option<IdentityDialog>,
-    /// A From address went to the engine and its answer has not come.
-    pub(super) awaiting_identity: bool,
+    /// From-address changes sent to the engine whose answers have not come,
+    /// by the number each was sent under. The engine answers in order, so a
+    /// refusal belongs to whichever of these and the save was sent first.
+    pub(super) awaiting_identity: VecDeque<u32>,
+    /// Numbers what this page sends that the engine answers.
+    last_sent: u32,
     pub(super) signature: Option<SignatureDialog>,
 }
 
 impl AccountPage {
+    fn next_sent(&mut self) -> u32 {
+        self.last_sent = self.last_sent.wrapping_add(1);
+        self.last_sent
+    }
+
+    /// A save goes to the engine.
+    fn start_saving(&mut self) {
+        self.saving = Some(self.next_sent());
+    }
+
+    /// A From-address change goes to the engine.
+    pub(super) fn await_identity(&mut self) {
+        let sent = self.next_sent();
+        self.awaiting_identity.push_back(sent);
+    }
+
     /// Rust wrote over rows the page holds as typed: they give way.
     pub(super) fn bump_revision(&mut self) {
         self.revision = self.revision.wrapping_add(1);
@@ -107,14 +129,15 @@ pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) 
         revision: 0,
         resets: 0,
         error_field: None,
-        saving: false,
+        saving: None,
         leave_after_save: None,
         sign_in: None,
         photo_pick: 0,
         from_rows,
         last_dialog: 0,
         identity_dialog: None,
-        awaiting_identity: false,
+        awaiting_identity: VecDeque::new(),
+        last_sent: 0,
         signature: None,
     });
     out.commands
@@ -276,7 +299,7 @@ pub(super) fn sign_in_ended(
         return;
     }
     tracing::info!(account = ?page.account, "account signed in again from its page");
-    page.saving = true;
+    page.start_saving();
     out.commands.push(UiCommand::UpdateAccount {
         id: page.account,
         update,
@@ -305,7 +328,7 @@ pub(super) fn account_updated(state: &mut AppState, account: &Account, out: &mut
     page.revision = page.revision.wrapping_add(1);
     page.resets = page.resets.wrapping_add(1);
     page.error_field = None;
-    page.saving = false;
+    page.saving = None;
     if let Some(leave) = page.leave_after_save.take() {
         preferences::go(state, leave, out);
     }
@@ -318,17 +341,21 @@ pub(super) fn engine_refused(state: &mut AppState, account: Option<AccountId>, t
     let Some(account) = account else {
         return;
     };
-    if identities::engine_refused(state, account, toast) {
-        return;
-    }
     let Some(page) = page_of_account(state, account) else {
         return;
     };
-    if !page.saving {
+    let is_identity_first = page
+        .awaiting_identity
+        .front()
+        .is_some_and(|identity| page.saving.is_none_or(|save| *identity < save));
+    if is_identity_first {
+        // GNOME's dialog is gone already: the window says why.
+        page.awaiting_identity.pop_front();
+    } else if page.saving.take().is_some() {
+        page.leave_after_save = None;
+    } else {
         return;
     }
-    page.saving = false;
-    page.leave_after_save = None;
     preferences::toast(state, toast.to_string());
 }
 
@@ -366,7 +393,7 @@ fn send_update(
         return;
     }
     tracing::info!(account = ?page.account, "account settings: saving");
-    page.saving = true;
+    page.start_saving();
     page.leave_after_save = leave;
     // GNOME sends the group's policy and domains first, then the account.
     out.commands

@@ -765,3 +765,70 @@ fn signature_dialog_id_after_leaving(
         &base(),
     )
 }
+
+// Engine answers that cross
+
+#[test]
+fn the_policy_answer_does_not_take_back_typed_rows() {
+    let mut session = session();
+    let account = carol(&session);
+    open_page(&mut session, account);
+    let before = page(&session).revision;
+    session.state.apply_event(
+        SyncEvent::SmtpEnvelopePolicy {
+            account,
+            policy: alcedo_core::SmtpEnvelopePolicy::Mailbox,
+        },
+        &base(),
+    );
+    let after = page(&session);
+    assert!(!after.same_domain_sender, "the switch follows the engine");
+    assert_eq!(after.revision, before, "typed rows are left alone");
+
+    // Domains the row already shows take nothing back either.
+    session.state.apply_event(
+        SyncEvent::CatchAllDomainsUpdated {
+            account,
+            domains: Vec::new(),
+        },
+        &base(),
+    );
+    assert_eq!(page(&session).revision, before);
+}
+
+#[test]
+fn a_refusal_belongs_to_what_was_sent_first() {
+    let mut session = session();
+    let account = carol(&session);
+    open_page(&mut session, account);
+    session.answer();
+    edit_rows(
+        &mut session,
+        FromAddressChange::SameDomainSender { on: false },
+    );
+    save(&mut session);
+    add_address(&mut session, "", "carol.work@yahoo.com");
+
+    // The engine refuses the save, then takes the address.
+    let refusal = |message: &str| SyncEvent::Error {
+        account: Some(account),
+        message: message.into(),
+    };
+    session.state.apply_event(refusal("save refused"), &base());
+    assert_eq!(
+        toast(&session).as_deref(),
+        Some("carol@yahoo.com: save refused")
+    );
+    session
+        .unsent
+        .retain(|command| matches!(command, UiCommand::UpsertIdentity(_)));
+    session.answer();
+    assert_eq!(emails(&session), ["carol.work@yahoo.com"]);
+
+    // Nothing waits any more: a later error is not the page's.
+    session.state.apply_event(refusal("sync broke"), &base());
+    assert_ne!(
+        toast(&session).as_deref(),
+        Some("carol@yahoo.com: sync broke")
+    );
+}

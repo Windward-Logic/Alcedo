@@ -131,7 +131,7 @@ pub(super) fn save(
             tracing::info!(page, dialog, account = ?account_id, "from address: saving");
             let open = account_page::page_mut(state, page)?;
             open.identity_dialog = None;
-            open.awaiting_identity = true;
+            open.await_identity();
             out.commands.push(UiCommand::UpsertIdentity(identity));
         }
     }
@@ -154,6 +154,7 @@ pub(super) fn delete(
         return Err(IntentError::UnknownIdentity);
     }
     tracing::info!(page, account = ?account, "from address: deleting");
+    account_page::page_mut(state, page)?.await_identity();
     out.commands
         .push(UiCommand::DeleteIdentity { id: identity });
     Ok(())
@@ -163,37 +164,25 @@ pub(super) fn delete(
 /// page waited for has been saved.
 pub(super) fn identities_updated(state: &mut AppState, account: AccountId) {
     if let Some(page) = account_page::page_of_account(state, account) {
-        page.awaiting_identity = false;
+        page.awaiting_identity.pop_front();
     }
 }
 
 /// The engine said the envelope policy of `account`.
 pub(super) fn policy_updated(state: &mut AppState, account: AccountId, policy: SmtpEnvelopePolicy) {
     if let Some(page) = account_page::page_of_account(state, account) {
+        // A switch is not typed text: the typed rows stay as they are.
         page.from_rows.policy_arrived(policy);
-        page.bump_revision();
     }
 }
 
 /// The engine said the catch-all domains of `account`.
 pub(super) fn domains_updated(state: &mut AppState, account: AccountId, domains: Vec<String>) {
-    if let Some(page) = account_page::page_of_account(state, account) {
-        page.from_rows.domains_arrived(domains);
+    if let Some(page) = account_page::page_of_account(state, account)
+        && page.from_rows.domains_arrived(domains)
+    {
         page.bump_revision();
     }
-}
-
-/// The engine refused something for `account` while its page waited for an
-/// address to be saved: the window's toast says why. True when it did.
-pub(super) fn engine_refused(state: &mut AppState, account: AccountId, toast: &str) -> bool {
-    let Some(page) = account_page::page_of_account(state, account) else {
-        return false;
-    };
-    if !std::mem::take(&mut page.awaiting_identity) {
-        return false;
-    }
-    preferences::toast(state, toast.to_string());
-    true
 }
 
 impl AppState {

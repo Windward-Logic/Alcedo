@@ -9,7 +9,7 @@
 // password is changed: a password the mock server refuses brings the
 // sign-in notice, a good one takes it away, and the field shows the saved
 // password's placeholder again after each save. A From address is added and
-// a signature written in the shared editor frame. Each change is checked
+// a signature written in the shared editor frame, with a picture. Each change is checked
 // where the app shows it after the engine answered. "Account Settings…" in
 // the folder pane opens the page again; a new message from Carol's Inbox
 // then offers the new From address and carries the new signature.
@@ -34,6 +34,7 @@ const END = '';
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGO4IwIEdwAHIwIJaMWvLQAAAABJRU5ErkJggg==';
 const PHOTO = join(pickDir, 'carol.png');
+const LOGO = join(pickDir, 'logo.png');
 
 const app = await openApp(application);
 try {
@@ -217,9 +218,37 @@ try {
   await app.topFrame();
   const preview = () => value(`document.querySelector('.signature-preview')?.textContent ?? ''`);
   await waitUntil('the plain-text preview', async () => (await preview()) === 'Hi,\n-- \ncarol at home');
+  // Insert image: the "dialog" answers with a picture written here; it shows
+  // in the editor from the app's own scheme, and Save keeps it.
+  writeFileSync(LOGO, Buffer.from(PNG_BASE64, 'base64'));
+  try {
+    await app.click(await element('.signature-dialog button[aria-label="Insert image"]'));
+    await waitUntil('the picture in the editor', async () =>
+      inEditor(`(() => {
+        const img = document.querySelector('#editor img');
+        return Boolean(img && img.src.includes('/cid/') && img.complete && img.naturalWidth === 2);
+      })()`),
+    );
+  } finally {
+    rmSync(LOGO, { force: true });
+  }
   await app.click(await element('.signature-dialog .pill.suggested'));
   await waitUntil('the dialog gone', async () => !(await value(`Boolean(document.querySelector('.signature-dialog'))`)));
   await waitUntil('the signature row', async () => (await signatureRow()) === 'carol at home');
+  // Opened again, the editor shows the saved picture.
+  await press(`${PREFS} .signature-row .row-activate`);
+  await waitUntil('the saved picture in the editor', async () => {
+    try {
+      return await inEditor(`(() => {
+        const img = document.querySelector('#editor img');
+        return Boolean(img && img.src.includes('/cid/') && img.complete && img.naturalWidth === 2);
+      })()`);
+    } catch {
+      return false;
+    }
+  });
+  await app.click(await element('.signature-dialog .pill'));
+  await waitUntil('the dialog gone', async () => !(await value(`Boolean(document.querySelector('.signature-dialog'))`)));
 
   // The window closes; "Account Settings…" opens the page again.
   await app.click(await element(`${PREFS} .round-close`));
@@ -239,8 +268,9 @@ try {
 
   // 7. A new message from Carol's Inbox: the From list offers the address
   // added on the page, and the body carries the signature written there.
-  // Under WebDriver, choosing "Account Settings…" above leaves Carol's
-  // folders folded away (recorded in the 4.7 report); open them again.
+  // WebKitWebDriver's right-click above ends with a left-button mouseup and
+  // click (seen in its event trace), which folds Carol's folders away; open
+  // them again.
   if ((await value(`document.querySelector('${carolHeader}').getAttribute('aria-expanded')`)) === 'false') {
     await app.click(await element(carolHeader));
   }
@@ -264,5 +294,6 @@ try {
   console.log(JSON.stringify({ result: 'PASSED', accounts: await accounts() }));
 } finally {
   rmSync(PHOTO, { force: true });
+  rmSync(LOGO, { force: true });
   await app.close();
 }

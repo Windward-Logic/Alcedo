@@ -47,9 +47,15 @@ impl FromAddressRows {
     }
 
     /// The engine said the account's catch-all domains: the row shows them.
-    pub fn domains_arrived(&mut self, domains: Vec<String>) {
-        self.catch_all_text = domains.join(", ");
+    /// True when the row's text changed.
+    pub fn domains_arrived(&mut self, domains: Vec<String>) -> bool {
+        let text = domains.join(", ");
         self.saved_catch_all = domains;
+        if text == self.catch_all_text {
+            return false;
+        }
+        self.catch_all_text = text;
+        true
     }
 
     pub fn set_same_domain(&mut self, on: bool) {
