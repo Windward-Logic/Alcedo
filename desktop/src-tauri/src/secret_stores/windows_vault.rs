@@ -35,8 +35,24 @@ pub const VAULT_KEY_ITEM: &str = "vault-key";
 /// is the folder the mail store uses (`alcedo`).
 const VAULT_FOLDER: &str = "Alcedo";
 
-/// A fresh vault key's bytes.
-pub type KeyBytes = Zeroizing<[u8; KEY_LEN]>;
+/// A fresh vault key's bytes, wiped when dropped. `Debug` prints no byte.
+pub struct KeyBytes(Zeroizing<[u8; KEY_LEN]>);
+
+impl KeyBytes {
+    pub fn new(bytes: [u8; KEY_LEN]) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+
+    pub fn as_slice(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+}
+
+impl std::fmt::Debug for KeyBytes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("KeyBytes(<redacted>)")
+    }
+}
 
 /// The vault's path under the user's local data folder (`%LOCALAPPDATA%`).
 pub fn vault_path(data_local_dir: &Path) -> PathBuf {
@@ -109,8 +125,8 @@ fn replace_lost_key(
 
 /// A random vault key from the system's random source (aws-lc).
 pub fn random_key() -> Result<KeyBytes, VaultError> {
-    let mut key = Zeroizing::new([0; KEY_LEN]);
-    aws_lc_rs::rand::fill(key.as_mut_slice()).map_err(|_| VaultError::NoRandom)?;
+    let mut key = KeyBytes::new([0; KEY_LEN]);
+    aws_lc_rs::rand::fill(key.0.as_mut_slice()).map_err(|_| VaultError::NoRandom)?;
     Ok(key)
 }
 
@@ -223,7 +239,7 @@ mod tests {
 
         fn make(&mut self) -> Result<KeyBytes, VaultError> {
             self.calls += 1;
-            Ok(Zeroizing::new(NEW_KEY))
+            Ok(KeyBytes::new(NEW_KEY))
         }
     }
 
@@ -367,6 +383,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_vault_that_cannot_be_set_aside_keeps_the_key_and_the_vault_as_they_were() {
+        let local = LocalData::new();
+        local.write_vault(&OLD_KEY).await;
+        let before = std::fs::read(local.vault()).unwrap();
+        // Every set-aside name is taken, so setting aside fails.
+        for n in 1..=100 {
+            let mut name = local.vault().into_os_string();
+            name.push(format!(".unreadable-{n}"));
+            std::fs::write(PathBuf::from(name), b"older").unwrap();
+        }
+        let keys = FakeItems::default();
+        let mut maker = KeyMaker::new();
+
+        let err = open(&local, &keys, &mut maker).err().expect("refused");
+
+        assert_eq!(err, OpenVaultError::SetAside(VaultError::TooManySetAside));
+        assert_eq!(std::fs::read(local.vault()).unwrap(), before);
+        assert_eq!(
+            maker.calls, 0,
+            "no key is made before the vault is out of the way"
+        );
+        assert_eq!(keys.writes(), 0);
+    }
+
+    #[tokio::test]
     async fn a_new_key_that_cannot_be_saved_opens_no_vault() {
         let local = LocalData::new();
         let keys = FakeItems::default();
@@ -436,7 +477,7 @@ mod tests {
         let local = LocalData::new();
         let keys = FakeItems::with(VAULT_KEY_ITEM, &OLD_KEY[..5]);
         keys.refuse_writes();
-        let err = open_vault(&local.vault(), &keys, &mut || Ok(Zeroizing::new(NEW_KEY)))
+        let err = open_vault(&local.vault(), &keys, &mut || Ok(KeyBytes::new(NEW_KEY)))
             .err()
             .expect("refused");
         let shown = format!("{err} {err:?}");
@@ -451,7 +492,8 @@ mod tests {
     fn a_random_key_is_32_fresh_bytes() {
         let a = random_key().unwrap();
         let b = random_key().unwrap();
-        assert_eq!(a.len(), KEY_LEN);
-        assert_ne!(*a, *b);
+        assert_eq!(a.as_slice().len(), KEY_LEN);
+        assert_ne!(a.as_slice(), b.as_slice());
+        assert_eq!(format!("{a:?}"), "KeyBytes(<redacted>)");
     }
 }

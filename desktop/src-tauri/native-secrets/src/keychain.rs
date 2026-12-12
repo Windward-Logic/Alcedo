@@ -6,13 +6,11 @@
 //! development builds lack. No label is set, so Keychain Access shows the
 //! service as the item's name and no address is ever written into an item.
 
+use crate::{NativeError, Operation, SecretBytes, SecretItems};
 use security_framework::passwords::{
     PasswordOptions, delete_generic_password, generic_password, set_generic_password,
 };
 use security_framework_sys::base::errSecItemNotFound;
-use zeroize::Zeroizing;
-
-use crate::{NativeError, Operation, SecretBytes, SecretItems};
 
 const STORE: &str = "Keychain";
 
@@ -41,7 +39,7 @@ fn failed(op: Operation, err: &security_framework::base::Error) -> NativeError {
 impl SecretItems for Keychain {
     fn read(&self, name: &str) -> Result<Option<SecretBytes>, NativeError> {
         match generic_password(PasswordOptions::new_generic_password(&self.service, name)) {
-            Ok(bytes) => Ok(Some(Zeroizing::new(bytes))),
+            Ok(bytes) => Ok(Some(SecretBytes::new(bytes))),
             Err(err) if err.code() == errSecItemNotFound => Ok(None),
             Err(err) => Err(failed(Operation::Read, &err)),
         }

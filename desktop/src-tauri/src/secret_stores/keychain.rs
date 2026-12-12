@@ -17,7 +17,6 @@ use alcedo_core::{Error, Result};
 use alcedo_oauth::flow::BoxFuture;
 use alcedo_oauth::secrets::{SecretKind, SecretStore};
 use native_secrets::{NativeError, SecretBytes, SecretItems};
-use zeroize::Zeroizing;
 
 /// The item account of an account's secret.
 pub fn account_item(owner_id: uuid::Uuid, kind: SecretKind) -> String {
@@ -61,7 +60,7 @@ impl KeychainStore {
     }
 
     async fn write(&self, name: String, value: &str) -> Result<()> {
-        let value: SecretBytes = Zeroizing::new(value.as_bytes().to_vec());
+        let value = SecretBytes::copy_from(value.as_bytes());
         self.on_blocking_thread(move |items| items.write(&name, &value))
             .await
     }

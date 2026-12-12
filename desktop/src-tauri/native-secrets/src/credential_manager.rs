@@ -16,7 +16,6 @@ use windows_sys::Win32::Security::Credentials::{
     CRED_MAX_CREDENTIAL_BLOB_SIZE, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW,
     CredDeleteW, CredFree, CredReadW, CredWriteW,
 };
-use zeroize::Zeroizing;
 
 use crate::{NativeError, Operation, SecretBytes, SecretItems};
 
@@ -119,9 +118,7 @@ impl SecretItems for CredentialManager {
             });
         }
         let credential = ReadCredential(credential);
-        let mut bytes = Zeroizing::new(Vec::with_capacity(credential.blob().len()));
-        bytes.extend_from_slice(credential.blob());
-        Ok(Some(bytes))
+        Ok(Some(SecretBytes::copy_from(credential.blob())))
     }
 
     /// Creates the credential, or replaces it when it exists.

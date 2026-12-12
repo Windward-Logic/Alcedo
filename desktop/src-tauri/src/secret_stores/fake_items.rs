@@ -7,7 +7,6 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use native_secrets::{NativeError, Operation, SecretBytes, SecretItems};
-use zeroize::Zeroizing;
 
 /// The status code a refused call reports (macOS `errSecInteractionNotAllowed`).
 pub const REFUSED_CODE: i64 = -25308;
@@ -73,7 +72,7 @@ impl SecretItems for FakeItems {
         if self.refuse_reads.load(Ordering::SeqCst) {
             return Err(refused(Operation::Read));
         }
-        Ok(self.value(name).map(Zeroizing::new))
+        Ok(self.value(name).map(SecretBytes::new))
     }
 
     fn write(&self, name: &str, value: &[u8]) -> Result<(), NativeError> {

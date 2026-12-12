@@ -17,6 +17,7 @@
 //! hold the operation and the system's status code only.
 
 use std::fmt;
+use std::ops::Deref;
 
 use zeroize::Zeroizing;
 
@@ -25,8 +26,37 @@ pub mod credential_manager;
 #[cfg(target_os = "macos")]
 pub mod keychain;
 
-/// A secret's bytes, wiped from memory when dropped.
-pub type SecretBytes = Zeroizing<Vec<u8>>;
+/// A secret's bytes, wiped from memory when dropped. `Debug` prints no byte
+/// (`Zeroizing`'s own `Debug` would print them all).
+pub struct SecretBytes(Zeroizing<Vec<u8>>);
+
+impl SecretBytes {
+    /// Takes `bytes` over without copying them.
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self(Zeroizing::new(bytes))
+    }
+
+    /// A copy of `bytes`, sized exactly, so no grown buffer leaves a copy.
+    pub fn copy_from(bytes: &[u8]) -> Self {
+        let mut copy = Vec::with_capacity(bytes.len());
+        copy.extend_from_slice(bytes);
+        Self::new(copy)
+    }
+}
+
+impl Deref for SecretBytes {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl fmt::Debug for SecretBytes {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SecretBytes(<redacted>)")
+    }
+}
 
 /// Named secret items in a system store. Every method blocks (a system call,
 /// and on macOS maybe a prompt to unlock the Keychain), so async callers run
@@ -96,6 +126,13 @@ impl std::error::Error for NativeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn secret_bytes_never_print() {
+        let bytes = SecretBytes::copy_from(b"hunter2");
+        assert_eq!(format!("{bytes:?}"), "SecretBytes(<redacted>)");
+        assert_eq!(&*bytes, b"hunter2");
+    }
 
     #[test]
     fn an_error_names_the_store_operation_and_code_only() {
