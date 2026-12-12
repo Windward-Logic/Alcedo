@@ -1,7 +1,8 @@
 //! Send pipeline: validation, queueing and the sent toast.
 
+use alcedo_app::send_rules::{compose_draft_has_recipients, sent_toast_title};
 use alcedo_core::QueuedSendId;
-use alcedo_i18n::{tr, trf, trs};
+use alcedo_i18n::{tr, trs};
 
 use super::*;
 
@@ -452,17 +453,6 @@ pub(super) fn sent_should_close_composer(already_released: bool) -> bool {
     !already_released
 }
 
-pub(super) fn compose_draft_has_recipients(draft: &ComposeDraft) -> bool {
-    !draft.to.is_empty() || !draft.cc.is_empty() || !draft.bcc.is_empty()
-}
-
-pub(super) fn send_from_mismatches_selected_account(
-    draft_account: AccountId,
-    selected_account: Option<AccountId>,
-) -> bool {
-    selected_account.is_some_and(|id| id != draft_account)
-}
-
 pub(super) fn composer_send_in_progress(composer_open: bool, pending_send: bool) -> bool {
     composer_open && pending_send
 }
@@ -517,31 +507,9 @@ fn collect_demo_outgoing(
     );
 }
 
-pub(super) fn sent_toast_title(from_email: Option<&str>) -> String {
-    match from_email {
-        Some(email) if !email.is_empty() => trf!("Message sent from {email}", email = email),
-        _ => tr!("Message sent"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn send_from_mismatch_when_viewing_other_account() {
-        let sending = AccountId(Uuid::from_u128(1));
-        let viewing = AccountId(Uuid::from_u128(2));
-        assert!(send_from_mismatches_selected_account(
-            sending,
-            Some(viewing)
-        ));
-        assert!(!send_from_mismatches_selected_account(
-            sending,
-            Some(sending)
-        ));
-        assert!(!send_from_mismatches_selected_account(sending, None));
-    }
 
     #[test]
     fn composer_send_in_progress_only_when_composer_and_queued() {
@@ -630,15 +598,5 @@ mod tests {
     fn sent_progress_does_not_close_a_composer_already_released() {
         assert!(!sent_should_close_composer(true));
         assert!(sent_should_close_composer(false));
-    }
-
-    #[test]
-    fn sent_toast_names_from_account() {
-        assert_eq!(
-            sent_toast_title(Some("admin@alcedo.email")),
-            "Message sent from admin@alcedo.email"
-        );
-        assert_eq!(sent_toast_title(None), "Message sent");
-        assert_eq!(sent_toast_title(Some("")), "Message sent");
     }
 }

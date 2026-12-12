@@ -1,7 +1,7 @@
 //! Safety nets around Send: pre-send confirmation (empty subject, forgotten
 //! attachment) and an optional undo-send delay.
 
-use alcedo_core::compose_checks::pre_send_warnings;
+use alcedo_app::send_rules::pre_send_question;
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
 use alcedo_i18n::tr;
 
@@ -21,19 +21,15 @@ impl MailModel {
         draft: &ComposeDraft,
         window_id: Option<u64>,
     ) -> bool {
-        let warnings = pre_send_warnings(&draft.subject, &draft.body_text, draft.attachments.len());
-        let Some(first) = warnings.first().copied() else {
+        let Some((heading, body)) =
+            pre_send_question(&draft.subject, &draft.body_text, draft.attachments.len())
+        else {
             return false;
         };
-        let body = warnings
-            .iter()
-            .map(|warning| warning.body())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let dialog = adw::AlertDialog::new(Some(first.heading()), Some(&body));
+        let dialog = adw::AlertDialog::new(Some(heading), Some(&body));
         dialog.set_heading_use_markup(false);
         dialog.set_body_use_markup(false);
-        dialog.set_heading(Some(first.heading()));
+        dialog.set_heading(Some(heading));
         dialog.set_body(&body);
         dialog.add_response("cancel", &tr!("Keep Editing"));
         dialog.add_response("send", &tr!("Send Anyway"));

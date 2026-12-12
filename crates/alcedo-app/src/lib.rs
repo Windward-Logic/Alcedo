@@ -51,6 +51,7 @@ pub mod recipients;
 pub mod reply_draft;
 pub mod search_match;
 pub mod search_suggestions;
+pub mod send_rules;
 pub mod shortcuts;
 pub mod size_label;
 pub mod startup_selection;

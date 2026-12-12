@@ -2,12 +2,12 @@
 
 use super::drafts::imap_draft_ref_matches_envelope;
 use super::list_actions::adjacent_after_removed;
-use super::send::send_from_mismatches_selected_account;
 use super::*;
 use alcedo_app::compose_rules::should_retarget_from;
 use alcedo_app::draft_rules::{
     account_left_by_draft, composer_draft_is_in_folder, delete_imap_draft_command,
 };
+use alcedo_app::send_rules::send_from_mismatches_selected_account;
 use alcedo_i18n::{tr, trf, trs};
 
 impl MailModel {
