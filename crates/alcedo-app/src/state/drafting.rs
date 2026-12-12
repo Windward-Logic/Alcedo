@@ -259,10 +259,13 @@ impl AppState {
             .map(|c| c.id)
             .collect();
         for id in holding {
-            set_status(self, id, DraftStatus::ServerSaveFailed, out);
             // The file was written after the last change; write it once more
-            // so it is what is on screen now.
-            out.effects.push(Effect::AutosaveSoon { composer: id });
+            // so it is what is on screen now. Not through the pauses: they
+            // would save to Drafts again, be refused again, and so on every
+            // few seconds while nothing changes. As in GNOME, the next change
+            // tries the Drafts folder again.
+            out.append(self.autosave_local(id));
+            set_status(self, id, DraftStatus::ServerSaveFailed, out);
         }
     }
 }

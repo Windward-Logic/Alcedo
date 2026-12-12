@@ -274,6 +274,40 @@ fn a_refused_save_is_shown_and_the_file_is_kept() {
 }
 
 #[test]
+fn a_refused_save_is_not_tried_again_until_something_changes() {
+    let mut session = Session::inbox();
+    let id = write(&mut session, "Plan", "Hello");
+    session.apply(Intent::ComposerEdit {
+        id,
+        change: ComposerChange::To {
+            value: "x@fail.example".into(),
+        },
+    });
+    session.state.autosave_local(id);
+
+    let answers = save_to_drafts(&mut session, id);
+
+    // Another pause would save to Drafts again, be refused again, and so on.
+    assert!(
+        !answers
+            .iter()
+            .flat_map(|out| &out.effects)
+            .any(|effect| matches!(effect, Effect::AutosaveSoon { .. })),
+        "no new save to Drafts is started by the refusal"
+    );
+    assert!(
+        answers.iter().flat_map(|out| &out.effects).any(
+            |effect| matches!(effect, Effect::SaveLocalDraft { composer, .. } if *composer == id)
+        ),
+        "the file is written once more"
+    );
+    assert_eq!(
+        status(&session),
+        "Couldn't save to Drafts — kept on this computer"
+    );
+}
+
+#[test]
 fn a_refused_save_is_written_in_the_activity_log() {
     let mut session = Session::inbox();
     let id = write(&mut session, "Plan", "Hello");

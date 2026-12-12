@@ -1352,3 +1352,37 @@ async fn the_file_dialog_stands_over_the_window_of_its_message() {
 
     assert_eq!(app.recorded.lock().unwrap().pick_parents, [id]);
 }
+
+// --- a refused save to Drafts ---
+
+#[tokio::test(start_paused = true)]
+async fn a_refused_save_to_drafts_is_not_tried_again_and_again_while_nothing_changes() {
+    let mut fixture = MockFixture::standard(base());
+    fixture.compose.refuse_draft_saves = true;
+    let mut app = start(fixture);
+    let id = app.compose().await;
+    app.subject(id, "Plan").await;
+
+    // Many long pauses go by with nothing typed.
+    let mut failure_toasts = std::collections::HashSet::new();
+    for _ in 0..40 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        settle().await;
+        while let Ok(patch) = app.patches.try_recv() {
+            if let PatchKind::Toasts { toasts } = patch.kind {
+                failure_toasts.extend(
+                    toasts
+                        .into_iter()
+                        .filter(|toast| toast.text.starts_with("Couldn't save to Drafts"))
+                        .map(|toast| toast.id),
+                );
+            }
+        }
+    }
+
+    assert_eq!(failure_toasts.len(), 1, "the refusal is told once");
+    assert!(
+        app.recorded.lock().unwrap().local_saves.len() <= 2,
+        "the file is written for the change, and at most once more after the refusal"
+    );
+}
