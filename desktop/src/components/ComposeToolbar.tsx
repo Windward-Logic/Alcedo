@@ -2,7 +2,7 @@
 // buttons show for plain text, HTML and Markdown, and which are greyed out
 // while the HTML source or the Markdown preview is shown. It only draws and
 // reports what was pressed; the composer carries each action out.
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
 import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposeEdit } from '../bindings/ComposeEdit';
@@ -99,17 +99,34 @@ function Tool({ glyph, label, title = label, disabled = false, pressed, onPress 
   );
 }
 
-/** A tool that opens a short list to choose from. */
+/** A tool that opens a short list to choose from. The list takes the
+ * keyboard when it opens, so Escape and a click elsewhere close it, even
+ * when the caret was in the editor frame (whose keys the page never sees). */
 function ToolMenu({ label, button, disabled, children }: { label: string; button: ReactNode; disabled: boolean; children(close: () => void): ReactNode }) {
   const [isOpen, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const items = () => Array.from(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+  useEffect(() => {
+    if (isOpen) items()[0]?.focus();
+  }, [isOpen]);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !isOpen) return;
-    event.preventDefault();
-    setOpen(false);
+    if (!isOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setOpen(false);
+      opener.current?.focus();
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const all = items();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      all[(at + (event.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length]?.focus();
+    }
   };
   return (
     <div className="composer-tool-menu" onKeyDown={onKeyDown} onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && setOpen(false)}>
       <button
+        ref={opener}
         type="button"
         className="composer-button composer-tool"
         aria-label={label}
@@ -123,7 +140,7 @@ function ToolMenu({ label, button, disabled, children }: { label: string; button
         {button}
       </button>
       {isOpen && (
-        <ul className="composer-choices composer-tool-choices" role="menu" aria-label={label}>
+        <ul ref={list} className="composer-choices composer-tool-choices" role="menu" aria-label={label}>
           {children(() => setOpen(false))}
         </ul>
       )}

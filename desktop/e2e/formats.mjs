@@ -102,6 +102,17 @@ try {
   await clickOn('.dialog button[type="submit"]');
   await waitUntil('the link in the editor', async () => /<a href="https:\/\/example\.com\/">Bold<\/a>/.test(await editorHtml()));
 
+  // A tool menu opened with the caret in the frame takes the keyboard:
+  // Escape closes it and does not discard the message.
+  await selectInEditor('words');
+  await clickOn('.composer-tools button[aria-label="Heading"]');
+  await waitUntil('the heading menu', () => value(`document.activeElement?.getAttribute('role') === 'menuitem'`));
+  await press(['\uE00C']);
+  await waitUntil('the menu to close', () => value(`document.querySelector('.composer-tools [role="menu"]') === null`));
+  if ((await question()) !== '' || !(await value(`Boolean(document.querySelector('.composer:not([hidden])'))`))) {
+    throw new Error('Escape in the heading menu reached the composer');
+  }
+
   // Plain text would lose the bold: asked first; Cancel keeps HTML.
   await chooseFormat('plain');
   await waitUntil('the question', async () => (await question()) === 'Switch to Plain Text?');

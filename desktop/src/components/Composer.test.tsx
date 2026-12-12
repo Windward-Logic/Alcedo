@@ -506,6 +506,20 @@ describe('Composer', () => {
       ]);
     });
 
+    it('gives an open tool menu the keyboard, so Escape closes it and discards nothing', async () => {
+      const { sent } = renderComposer(as('html'));
+      fireEvent.click(tool('Heading')!);
+      const first = screen.getByRole('menuitem', { name: 'Paragraph' });
+      expect(first).toHaveFocus();
+      fireEvent.keyDown(first, { key: 'ArrowDown' });
+      expect(screen.getByRole('menuitem', { name: 'Heading 1' })).toHaveFocus();
+      fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Heading 1' }), { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(tool('Heading')).toHaveFocus();
+      await settle();
+      expect(sent).toEqual([]);
+    });
+
     it('asks for a table GNOME’s size limits allow', async () => {
       renderComposer(as('html'));
       fireEvent.click(tool('Insert table')!);
