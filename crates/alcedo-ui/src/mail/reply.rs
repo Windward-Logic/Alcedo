@@ -1,6 +1,7 @@
 //! Reply, reply-all, list reply and forward drafts.
 
 use super::*;
+use alcedo_app::reply_draft::{forward_text, quote_source, reply_text};
 use alcedo_i18n::tr;
 
 impl MailModel {
@@ -142,7 +143,7 @@ impl MailModel {
     pub(super) fn reply_draft_for(&self, id: MessageId, mode: ReplyMode) -> Option<ComposeDraft> {
         let (envelope, account, body_text) = self.compose_source_for(id)?;
         let html = self.html_bodies.get(&id).map(String::as_str);
-        let (format, quote_body) = compose_quote_source(html, body_text);
+        let (format, quote_body) = quote_source(html, body_text);
         let (in_reply_to, references) = self.threading_for_reply(id);
         let from_email = envelope
             .from
@@ -244,7 +245,7 @@ impl MailModel {
     pub(super) fn forward_draft_for(&self, id: MessageId) -> Option<ComposeDraft> {
         let (envelope, account, body_text) = self.compose_source_for(id)?;
         let html = self.html_bodies.get(&id).map(String::as_str);
-        let (format, quote_body) = compose_quote_source(html, body_text);
+        let (format, quote_body) = quote_source(html, body_text);
         let mut draft = build_forward_draft(
             envelope,
             &quote_body,
@@ -273,40 +274,6 @@ pub(super) fn apply_reply_from(draft: &mut ComposeDraft, from: &ReplyFrom, accou
     }
 }
 
-pub(super) fn compose_quote_source(html: Option<&str>, text: &str) -> (ComposeFormat, String) {
-    let html = html.map(str::trim).filter(|value| !value.is_empty());
-    let text_is_html = looks_like_html(text);
-    let html_is_generated = html.is_some_and(looks_like_generated_plaintext_html);
-
-    if text_is_html && (html.is_none() || html_is_generated) {
-        return (ComposeFormat::Html, sanitize_compose_html(text));
-    }
-    if let Some(html) = html
-        && !html_is_generated
-    {
-        return (ComposeFormat::Html, sanitize_compose_html(html));
-    }
-    (ComposeFormat::Plain, text.to_string())
-}
-
-pub(super) fn html_quote_fragment(body_text: &str) -> String {
-    if looks_like_html(body_text) {
-        sanitize_compose_html(body_text)
-    } else {
-        body_text
-            .lines()
-            .map(html_escape_for_reply)
-            .collect::<Vec<_>>()
-            .join("<br>")
-    }
-}
-
-/// Inline block style for new HTML compose lines. 1.5 is the HTML-mail body
-/// default (Gmail’s reading pane, and the usual 1.4–1.6 template range).
-/// CSS `line-height: 1` is the em box with no leading, tighter than Outlook
-/// “Single”, and it lets descenders collide with the next line.
-pub(super) const COMPOSE_BLOCK_STYLE: &str = "margin:0;line-height:1.5";
-
 pub(super) fn build_reply_draft(
     envelope: &Envelope,
     body_text: &str,
@@ -319,49 +286,19 @@ pub(super) fn build_reply_draft(
     format: ComposeFormat,
     signature: Option<&AccountSignature>,
 ) -> ComposeDraft {
-    use chrono::Local;
-
-    let subject = alcedo_core::reply_subject(&envelope.display_subject());
-    let date_str = envelope
-        .date
-        .with_timezone(&Local)
-        .format("%b %d, %Y, %I:%M %p")
-        .to_string();
-    let from = envelope
-        .from
-        .first()
-        .map(|addr| addr.formatted())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let intro = format!("On {date_str}, {from} wrote:");
-    let body = if format == ComposeFormat::Html {
-        let quoted_html = html_quote_fragment(body_text);
-        let intro = html_escape_for_reply(&intro);
-        let blank = format!("<p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p>");
-        format!(
-            "{blank}{blank}{blank}<p>────────────────────────</p><p style=\"{COMPOSE_BLOCK_STYLE}\">{intro}</p><blockquote>{quoted_html}</blockquote>\n"
-        )
-    } else {
-        let quoted = body_text
-            .lines()
-            .map(|line| format!("> {line}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        format!("\n---\n\n{intro}\n\n{quoted}\n")
-    };
-    let body_text = apply_signature(&body, format, signature, true);
-    let inlines = signature_inlines_for_body(signature, &body_text);
+    let text = reply_text(envelope, body_text, format, signature, &chrono::Local);
     ComposeDraft {
         account_id,
         to,
         cc,
         bcc: Vec::new(),
-        subject,
-        body_text,
+        subject: text.subject,
+        body_text: text.body_text,
         format,
         request_mdn: request_mdn(),
         tracking_pixel_url: effective_tracking_pixel_url(),
         attachments: Vec::new(),
-        inlines,
+        inlines: text.inlines,
         collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
         in_reply_to,
         references,
@@ -377,33 +314,6 @@ pub(super) fn build_reply_draft(
     }
 }
 
-pub(super) fn fwd_subject(decoded: &str) -> String {
-    let trimmed = decoded.trim_start();
-    let has_fwd = trimmed
-        .chars()
-        .take(4)
-        .collect::<String>()
-        .eq_ignore_ascii_case("fwd:");
-    let has_fw = trimmed
-        .chars()
-        .take(3)
-        .collect::<String>()
-        .eq_ignore_ascii_case("fw:");
-    if has_fwd || has_fw {
-        decoded.to_string()
-    } else {
-        format!("Fwd: {decoded}")
-    }
-}
-
-pub(super) fn format_address_list(addrs: &[Address]) -> String {
-    addrs
-        .iter()
-        .map(|addr| addr.formatted())
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
 pub(super) fn build_forward_draft(
     envelope: &Envelope,
     body_text: &str,
@@ -411,71 +321,19 @@ pub(super) fn build_forward_draft(
     format: ComposeFormat,
     signature: Option<&AccountSignature>,
 ) -> ComposeDraft {
-    use chrono::Local;
-
-    let decoded_subject = envelope.display_subject();
-    let subject = fwd_subject(&decoded_subject);
-    let date_str = envelope
-        .date
-        .with_timezone(&Local)
-        .format("%b %d, %Y, %I:%M %p")
-        .to_string();
-    let from = envelope
-        .from
-        .first()
-        .map(|addr| addr.formatted())
-        .unwrap_or_else(|| "Unknown".to_string());
-    let to_list = format_address_list(&envelope.to);
-    let cc_list = format_address_list(&envelope.cc);
-    let body = if format == ComposeFormat::Html {
-        let mut header_lines = vec![
-            "<p>---------- Forwarded message ---------</p>".to_string(),
-            format!(
-                "<p style=\"{COMPOSE_BLOCK_STYLE}\">From: {}</p>",
-                html_escape_for_reply(&from)
-            ),
-            format!("<p style=\"{COMPOSE_BLOCK_STYLE}\">Date: {date_str}</p>"),
-            format!(
-                "<p style=\"{COMPOSE_BLOCK_STYLE}\">Subject: {}</p>",
-                html_escape_for_reply(&decoded_subject)
-            ),
-            format!(
-                "<p style=\"{COMPOSE_BLOCK_STYLE}\">To: {}</p>",
-                html_escape_for_reply(&to_list)
-            ),
-        ];
-        if !envelope.cc.is_empty() {
-            header_lines.push(format!(
-                "<p style=\"{COMPOSE_BLOCK_STYLE}\">Cc: {}</p>",
-                html_escape_for_reply(&cc_list)
-            ));
-        }
-        let header_html = header_lines.join("");
-        let body_html = html_quote_fragment(body_text);
-        format!("<p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p>{header_html}{body_html}\n")
-    } else {
-        let mut header = format!(
-            "\n\n---------- Forwarded message ---------\nFrom: {from}\nDate: {date_str}\nSubject: {decoded_subject}\nTo: {to_list}"
-        );
-        if !envelope.cc.is_empty() {
-            header.push_str(&format!("\nCc: {cc_list}"));
-        }
-        format!("{header}\n\n{body_text}\n")
-    };
-    let body_text = apply_signature(&body, format, signature, true);
-    let inlines = signature_inlines_for_body(signature, &body_text);
+    let text = forward_text(envelope, body_text, format, signature, &chrono::Local);
     ComposeDraft {
         account_id,
         to: Vec::new(),
         cc: Vec::new(),
         bcc: Vec::new(),
-        subject,
-        body_text,
+        subject: text.subject,
+        body_text: text.body_text,
         format,
         request_mdn: request_mdn(),
         tracking_pixel_url: effective_tracking_pixel_url(),
         attachments: Vec::new(),
-        inlines,
+        inlines: text.inlines,
         collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
         in_reply_to: None,
         references: None,
@@ -489,13 +347,6 @@ pub(super) fn build_forward_draft(
         imap_draft: None,
         reaction_emoji: None,
     }
-}
-
-pub(super) fn html_escape_for_reply(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
 }
 
 #[cfg(test)]
@@ -778,34 +629,6 @@ mod tests {
     }
 
     #[test]
-    fn fwd_subject_prefixes_when_missing() {
-        assert_eq!(fwd_subject("Hello"), "Fwd: Hello");
-    }
-
-    #[test]
-    fn fwd_subject_keeps_fwd_prefix() {
-        assert_eq!(fwd_subject("Fwd: Hello"), "Fwd: Hello");
-        assert_eq!(fwd_subject("  FWD: Hello"), "  FWD: Hello");
-    }
-
-    #[test]
-    fn fwd_subject_keeps_fw_prefix() {
-        assert_eq!(fwd_subject("fw: Hello"), "fw: Hello");
-        assert_eq!(fwd_subject("  FW: Hello"), "  FW: Hello");
-    }
-
-    #[test]
-    fn fwd_subject_keeps_re_prefix() {
-        assert_eq!(fwd_subject("Re: Hello"), "Fwd: Re: Hello");
-    }
-
-    #[test]
-    fn fwd_subject_prefixes_multibyte_without_panic() {
-        assert_eq!(fwd_subject("你好"), "Fwd: 你好");
-        assert_eq!(fwd_subject("🎉 Party"), "Fwd: 🎉 Party");
-    }
-
-    #[test]
     fn build_forward_draft_empty_recipients() {
         let env = envelope(
             "alice@example.com",
@@ -818,180 +641,5 @@ mod tests {
         assert!(draft.bcc.is_empty());
         assert!(draft.attachments.is_empty());
         assert!(draft.inlines.is_empty());
-    }
-
-    #[test]
-    fn build_forward_draft_subject_prefixes_hello() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(&env, "", env.account_id, ComposeFormat::Plain, None);
-        assert_eq!(draft.subject, "Fwd: Hello");
-    }
-
-    #[test]
-    fn build_forward_draft_plain_body_contains_forward_block() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(
-            &env,
-            "Original text",
-            env.account_id,
-            ComposeFormat::Plain,
-            None,
-        );
-        assert!(
-            draft
-                .body_text
-                .contains("---------- Forwarded message ---------")
-        );
-        assert!(draft.body_text.contains("From: alice@example.com"));
-        assert!(draft.body_text.contains("Date:"));
-        assert!(draft.body_text.contains("Subject: Hello"));
-        assert!(draft.body_text.contains("To: bob@example.com"));
-        assert!(draft.body_text.contains("Original text"));
-    }
-
-    #[test]
-    fn build_forward_draft_plain_body_no_quote_prefixes() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(
-            &env,
-            "Line one\nLine two",
-            env.account_id,
-            ComposeFormat::Plain,
-            None,
-        );
-        assert!(!draft.body_text.contains("> Line one"));
-        assert!(!draft.body_text.contains("> Line two"));
-        assert!(draft.body_text.contains("Line one\nLine two"));
-    }
-
-    #[test]
-    fn build_forward_draft_html_body_prefix_and_escapes() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(
-            &env,
-            "see <not-a-tag> & amp",
-            env.account_id,
-            ComposeFormat::Html,
-            None,
-        );
-        assert!(
-            draft
-                .body_text
-                .starts_with(&format!("<p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p>"))
-        );
-        assert!(
-            draft
-                .body_text
-                .contains("<p>---------- Forwarded message ---------</p>")
-        );
-        assert!(!draft.body_text.contains(&format!(
-            "<p style=\"{COMPOSE_BLOCK_STYLE}\">---------- Forwarded message ---------</p>"
-        )));
-        assert!(draft.body_text.contains("&lt;not-a-tag&gt;"));
-        assert!(draft.body_text.contains("&amp; amp"));
-    }
-
-    #[test]
-    fn build_forward_draft_html_preserves_sanitized_markup() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(
-            &env,
-            "<p>Hello <b>world</b></p><script>alert(1)</script>",
-            env.account_id,
-            ComposeFormat::Html,
-            None,
-        );
-        assert!(draft.body_text.contains("Hello"));
-        assert!(draft.body_text.contains("world"));
-        assert!(!draft.body_text.contains("<script>"));
-        assert_eq!(draft.format, ComposeFormat::Html);
-    }
-
-    #[test]
-    fn build_forward_draft_cc_line_only_when_present() {
-        let env = envelope(
-            "alice@example.com",
-            &["bob@example.com"],
-            &["cc@example.com"],
-        );
-        let draft = build_forward_draft(&env, "Body", env.account_id, ComposeFormat::Plain, None);
-        assert!(draft.body_text.contains("Cc: cc@example.com"));
-    }
-
-    #[test]
-    fn build_forward_draft_cc_line_omitted_when_empty() {
-        let env = envelope("alice@example.com", &["bob@example.com"], &[]);
-        let draft = build_forward_draft(&env, "Body", env.account_id, ComposeFormat::Plain, None);
-        assert!(!draft.body_text.contains("Cc:"));
-    }
-
-    #[test]
-    fn compose_quote_source_prefers_real_html() {
-        let (format, body) = compose_quote_source(Some("<p>Hi</p>"), "Hi");
-        assert_eq!(format, ComposeFormat::Html);
-        assert!(body.contains("Hi"));
-        assert!(!body.contains("<script>"));
-    }
-
-    #[test]
-    fn compose_quote_source_keeps_html_with_escaped_addresses() {
-        let html = "<html><body><p>Thanks</p><p>On Jan 1, Alice &lt;alice@example.com&gt; wrote:</p><blockquote>Hi</blockquote></body></html>";
-        let text = "Thanks\n\nOn Jan 1, Alice <alice@example.com> wrote:\n\nHi";
-        let (format, body) = compose_quote_source(Some(html), text);
-        assert_eq!(format, ComposeFormat::Html);
-        assert!(body.contains("blockquote") || body.contains("Thanks"));
-        assert!(!body.starts_with("Thanks\n"));
-    }
-
-    #[test]
-    fn compose_quote_source_plain_when_no_html() {
-        let (format, body) = compose_quote_source(None, "Hello\nWorld");
-        assert_eq!(format, ComposeFormat::Plain);
-        assert_eq!(body, "Hello\nWorld");
-    }
-
-    #[test]
-    fn build_reply_draft_matches_html_source_format() {
-        let env = envelope("alice@example.com", &["me@example.com"], &[]);
-        let draft = build_reply_draft(
-            &env,
-            "<p>Original</p>",
-            env.account_id,
-            vec!["alice@example.com".to_string()],
-            Vec::new(),
-            None,
-            None,
-            None,
-            ComposeFormat::Html,
-            None,
-        );
-        assert_eq!(draft.format, ComposeFormat::Html);
-        assert!(draft.body_text.contains("<blockquote>"));
-        assert!(draft.body_text.contains("Original"));
-        assert!(draft.body_text.contains(&format!(
-            "<p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p><p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p><p style=\"{COMPOSE_BLOCK_STYLE}\"><br></p><p>────────────────────────</p>"
-        )));
-        assert!(draft.body_text.contains("<p>────────────────────────</p>"));
-        assert!(!draft.body_text.contains("&lt;p&gt;"));
-    }
-
-    #[test]
-    fn build_reply_draft_plain_quotes_with_gt() {
-        let env = envelope("alice@example.com", &["me@example.com"], &[]);
-        let draft = build_reply_draft(
-            &env,
-            "Line one\nLine two",
-            env.account_id,
-            vec!["alice@example.com".to_string()],
-            Vec::new(),
-            None,
-            None,
-            None,
-            ComposeFormat::Plain,
-            None,
-        );
-        assert_eq!(draft.format, ComposeFormat::Plain);
-        assert!(draft.body_text.contains("> Line one"));
-        assert!(draft.body_text.contains("> Line two"));
     }
 }

@@ -47,6 +47,7 @@ pub mod reader_body;
 pub mod recipient_autocomplete;
 pub mod recipient_picker;
 pub mod recipients;
+pub mod reply_draft;
 pub mod search_match;
 pub mod search_suggestions;
 pub mod shortcuts;

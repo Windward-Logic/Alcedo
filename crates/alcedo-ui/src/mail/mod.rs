@@ -24,8 +24,7 @@ use alcedo_core::{
     reaction_reader_body, rename_imap_map, should_load_remote_images, should_toast_sync_failure,
 };
 use alcedo_html::{
-    apply_signature, cid_map_key, looks_like_generated_plaintext_html, looks_like_html,
-    remove_inline_imgs, rewrite_cids, sanitize_compose_html, signature_inlines_for_body,
+    apply_signature, cid_map_key, remove_inline_imgs, rewrite_cids, signature_inlines_for_body,
 };
 use alcedo_widgets::CidCache;
 use chrono::{Local, NaiveDate, Utc};
