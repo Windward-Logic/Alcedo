@@ -8,6 +8,8 @@
 
 use tauri::Url;
 
+use crate::editor_page::is_editor_page_path;
+
 /// Scheme the mail documents and their inline images are served from.
 pub const MAIL_SCHEME: &str = "alcedo-mail";
 
@@ -61,6 +63,12 @@ impl TrustedOrigins {
         ancestors.join(" ")
     }
 
+    /// The one origin the app's page has in this run: the dev server when
+    /// developing, else the built app. The editor frame talks to it alone.
+    pub fn page_origin(&self) -> &str {
+        self.dev.as_deref().unwrap_or(&self.app)
+    }
+
     fn contains(&self, origin: &str) -> bool {
         origin == self.app || self.dev.as_deref() == Some(origin)
     }
@@ -87,9 +95,10 @@ pub fn is_trusted_ipc_request(
 }
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
-/// own pages, a mail document on the mail origin, and the empty page a frame
-/// starts with. Links never navigate: they ask for a new window, which the
-/// window's new-window handler turns into an `OpenLink` intent.
+/// own pages, a mail document or a compose editor on the mail origin, and the
+/// empty page a frame starts with. Links never navigate: they ask for a new
+/// window, which the window's new-window handler turns into an `OpenLink`
+/// intent.
 pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
     if url.as_str() == "about:blank" {
         return true;
@@ -98,7 +107,8 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
     if trusted.contains(&origin) {
         return true;
     }
-    is_mail_origin(&origin) && url.path().starts_with(MESSAGE_PATH_PREFIX)
+    is_mail_origin(&origin)
+        && (url.path().starts_with(MESSAGE_PATH_PREFIX) || is_editor_page_path(url.path()))
 }
 
 /// True for this platform's form of the mail origin only: on Linux the
@@ -228,6 +238,29 @@ mod tests {
             &trusted
         ));
         assert!(may_load(&url("about:blank"), &trusted));
+    }
+
+    #[test]
+    fn compose_editors_on_the_mail_origin_may_load() {
+        let trusted = built();
+        assert!(may_load(
+            &url(&format!("{}/compose/3", mail_origin())),
+            &trusted
+        ));
+        for refused in [
+            format!("{}/compose/editor.js", mail_origin()),
+            format!("{}/compose/x", mail_origin()),
+            "alcedo-mail://evil/compose/3".to_string(),
+            "https://example.com/compose/3".to_string(),
+        ] {
+            assert!(!may_load(&url(&refused), &trusted), "{refused}");
+        }
+    }
+
+    #[test]
+    fn the_page_origin_is_the_dev_server_only_when_developing() {
+        assert_eq!(built().page_origin(), "tauri://localhost");
+        assert_eq!(developing().page_origin(), "http://localhost:1420");
     }
 
     #[test]

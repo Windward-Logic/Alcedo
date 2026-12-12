@@ -68,6 +68,9 @@ export async function openApp(application) {
     shiftClick: (element) => wd('POST', at('/actions'), { actions: shiftClickActions(element) }),
     rightClick: (element) => wd('POST', at('/actions'), { actions: rightClickActions(element) }),
     type: (element, text) => wd('POST', at(`/element/${element}/value`), { text }),
+    /** Run the next scripts inside the frame `element`; `topFrame` comes back out. */
+    frame: (element) => wd('POST', at('/frame'), { id: { [ELEMENT_KEY]: element } }),
+    topFrame: () => wd('POST', at('/frame'), { id: null }),
     url: () => wd('GET', at('/url')),
     windows: () => wd('GET', at('/window/handles')),
     screenshot: () => wd('GET', at('/screenshot')),

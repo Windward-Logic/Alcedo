@@ -103,14 +103,16 @@ pub fn mail_csp(allows_remote_images: bool, frame_ancestors: &str) -> String {
     )
 }
 
-fn with_common_headers(builder: tauri::http::response::Builder) -> tauri::http::response::Builder {
+pub(crate) fn with_common_headers(
+    builder: tauri::http::response::Builder,
+) -> tauri::http::response::Builder {
     builder
         .header(header::REFERRER_POLICY, "no-referrer")
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "no-store")
 }
 
-fn not_found() -> Response<Vec<u8>> {
+pub(crate) fn not_found() -> Response<Vec<u8>> {
     let mut response = Response::new(Vec::new());
     *response.status_mut() = StatusCode::NOT_FOUND;
     response.headers_mut().insert(

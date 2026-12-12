@@ -2,7 +2,9 @@
 # The test-only probe page (src-tauri/src/e2e_guard.rs) must never ship: build a
 # release binary and look for its route and switch in it. Run the debug build
 # first (npx tauri build --debug --no-bundle): finding both there shows that the
-# search can find them at all.
+# search can find them at all. The same for the test-only editor page
+# (editor-harness.html, e2e/editor-guard.mjs): the debug build's dist/ has it,
+# the release build's dist/ (what the release binary holds) must not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MARKERS=(/msg/e2e-guard ALCEDO_E2E_GUARD)
@@ -10,11 +12,18 @@ for marker in "${MARKERS[@]}"; do
   grep -aqF "$marker" src-tauri/target/debug/alcedo-desktop ||
     { echo "FAILED: '$marker' is not in the debug binary, so the search proves nothing"; exit 1; }
 done
+HARNESS_MARKER=alcedoEditorHarness
+[ -e dist/editor-harness.html ] && grep -rqF "$HARNESS_MARKER" dist ||
+  { echo "FAILED: the debug build's dist/ has no editor harness, so the search proves nothing"; exit 1; }
 npx tauri build --no-bundle
+if [ -e dist/editor-harness.html ] || grep -rqF "$HARNESS_MARKER" dist; then
+  echo "FAILED: the release build's dist/ has the test-only editor page"
+  exit 1
+fi
 for marker in "${MARKERS[@]}"; do
   if grep -aqF "$marker" src-tauri/target/release/alcedo-desktop; then
     echo "FAILED: '$marker' is in the release binary"
     exit 1
   fi
 done
-echo "PASSED: the release binary has no test-only probe page"
+echo "PASSED: the release binary has no test-only probe page and no test-only editor page"

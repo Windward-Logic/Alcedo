@@ -8,6 +8,7 @@ mod bridge;
 mod commands;
 #[cfg(debug_assertions)]
 mod e2e_guard;
+mod editor_page;
 mod engine;
 mod host;
 mod local_files;
@@ -93,7 +94,10 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .register_asynchronous_uri_scheme_protocol(MAIL_SCHEME, serve_mail_resource)
+        .register_asynchronous_uri_scheme_protocol(MAIL_SCHEME, {
+            let trusted = trusted.clone();
+            move |ctx, request, responder| serve_mail_resource(&trusted, ctx, request, responder)
+        })
         .invoke_handler(origin_guarded_commands(trusted.clone()))
         .setup(move |app| {
             start_app(app, engine, choice.is_mock(), &runtime_handle, trusted)?;
@@ -147,9 +151,10 @@ fn origin_guarded_commands(
     }
 }
 
-/// Answer an `alcedo-mail` request from the bridge's caches, off the
-/// webview's thread.
+/// Answer an `alcedo-mail` request: the compose editor's two files at once,
+/// anything else from the bridge's caches, off the webview's thread.
 fn serve_mail_resource(
+    trusted: &TrustedOrigins,
     ctx: UriSchemeContext<'_, Wry>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
@@ -165,6 +170,17 @@ fn serve_mail_resource(
         && let Some(page) = e2e_guard::probe_page(request.uri().path())
     {
         responder.respond(page);
+        return;
+    }
+    if host_ok
+        && is_get
+        && let Some(editor) = editor_page::editor_response(
+            request.uri().path(),
+            trusted.page_origin(),
+            &trusted.frame_ancestors(),
+        )
+    {
+        responder.respond(editor);
         return;
     }
     let bridge = ctx.app_handle().try_state::<BridgeHandle>();
