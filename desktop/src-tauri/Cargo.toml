@@ -28,6 +28,9 @@ alcedo-i18n = { path = "../../crates/alcedo-i18n" }
 alcedo-oauth = { path = "../../crates/alcedo-oauth" }
 alcedo-store = { path = "../../crates/alcedo-store" }
 alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
+# AES-256-GCM for the secrets vault (secret_vault/): the crate rustls already
+# uses here, with the features rustls turns on, so the lock gains no name.
+aws-lc-rs = { version = "1.18", default-features = false, features = ["aws-lc-sys"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2.7"
 chrono = { version = "0.4", features = ["serde"] }
@@ -42,6 +45,10 @@ thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Account ids in the secrets vault (the type the SecretStore trait uses; already in the lock).
+uuid = "1"
+# Wipes the vault key and decrypted secrets from memory (already in the lock).
+zeroize = "1.9"
 
 # Rounded window corners (window_frame.rs): the same GTK 3 bindings Tauri uses.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -50,6 +57,8 @@ gtk = "0.19"
 webkit2gtk = "3.1"
 
 [dev-dependencies]
+# The shared SecretStore behaviour tests, run against the vault.
+alcedo-oauth = { path = "../../crates/alcedo-oauth", features = ["test-support"] }
 tempfile = "3"
 # Paused time, so the autosave pauses are tested without waiting.
 tokio = { version = "1", features = ["test-util"] }

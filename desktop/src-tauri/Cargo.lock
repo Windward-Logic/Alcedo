@@ -104,6 +104,7 @@ dependencies = [
  "alcedo-oauth",
  "alcedo-store",
  "alcedo-sync",
+ "aws-lc-rs",
  "chrono",
  "directories",
  "flume",
@@ -120,7 +121,9 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
  "webkit2gtk",
+ "zeroize",
 ]
 
 [[package]]

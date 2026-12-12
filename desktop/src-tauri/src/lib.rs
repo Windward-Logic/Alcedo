@@ -17,6 +17,8 @@ mod engine;
 mod host;
 mod local_files;
 pub mod protocol;
+/// Not used by the app yet: the Windows start-up installs it (Phase 4.3).
+pub mod secret_vault;
 mod settings_store;
 mod spell_check;
 mod webkit_ipc;
