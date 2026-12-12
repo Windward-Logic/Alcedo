@@ -18,7 +18,7 @@ use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
-use crate::reader_body::CanvasPaint;
+use crate::reader_body::{CanvasPaint, mailto_address};
 
 pub(super) fn apply<Tz: TimeZone>(
     state: &mut AppState,
@@ -31,6 +31,21 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::ComposerEdit { id, change } => composing::edit(state, id, change, &mut out)?,
         Intent::ComposerBody { id, body, format } => {
             composing::set_body(state, id, body, format)?;
+        }
+        Intent::RecipientCommit { id, field } => {
+            composing::commit_recipients(state, id, field, &mut out)?;
+        }
+        Intent::RecipientAdd { id, field, text } => {
+            composing::add_recipients_from_text(state, id, field, &text, &mut out)?;
+        }
+        Intent::RecipientAddGroup { id, field, group } => {
+            composing::add_group(state, id, field, group, &mut out)?;
+        }
+        Intent::RecipientRemove { id, field, text } => {
+            composing::remove_recipient(state, id, field, &text, &mut out)?;
+        }
+        Intent::RecipientEdit { id, field, text } => {
+            composing::edit_recipient(state, id, field, &text, &mut out)?;
         }
         Intent::Discard { id } => composing::discard(state, id, &mut out)?,
         Intent::SelectView { view } => {
@@ -351,12 +366,8 @@ fn open_message_senders(state: &AppState) -> Vec<String> {
 /// A link clicked in the open mail. One whose text names another address is
 /// asked about first, with the real address shown.
 fn open_link(state: &mut AppState, url: &str, out: &mut Outcome) -> Result<(), IntentError> {
-    let effect = link_effect(url)?;
-    let (Effect::OpenExternal { url } | Effect::ComposeMailto { url }) = &effect else {
-        out.effects.push(effect);
-        return Ok(());
-    };
-    let key = url::Url::parse(url).map(|url| link_key(&url));
+    let link = parse_link(url)?;
+    let key = url::Url::parse(link.url()).map(|url| link_key(&url));
     let named = state
         .reader
         .as_ref()
@@ -365,24 +376,47 @@ fn open_link(state: &mut AppState, url: &str, out: &mut Outcome) -> Result<(), I
         .map(str::to_string);
     match named {
         Some(named) => {
-            let url = url.clone();
+            let url = link.url().to_string();
             asking::ask(state, Ask::OpenLink { url, named }, out);
         }
-        None => out.effects.push(effect),
+        None => carry_out_link(state, link, out),
     }
     Ok(())
 }
 
+/// A link that leaves the app.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Link {
+    /// Opened in the system's browser.
+    Web(String),
+    /// Starts a message.
+    Mail(String),
+}
+
+impl Link {
+    fn url(&self) -> &str {
+        match self {
+            Self::Web(url) | Self::Mail(url) => url,
+        }
+    }
+}
+
+/// A link that may open now. A `mailto:` link starts a message to its
+/// address, as in GNOME (the address only: not its subject or body); a web
+/// link is left to the host.
+pub(super) fn carry_out_link(state: &mut AppState, link: Link, out: &mut Outcome) {
+    match link {
+        Link::Web(url) => out.effects.push(Effect::OpenExternal { url }),
+        Link::Mail(url) => composing::compose(state, mailto_address(&url).as_deref(), out),
+    }
+}
+
 /// Only web and mail links leave the app; everything else is refused.
-pub(super) fn link_effect(url: &str) -> Result<Effect, IntentError> {
+pub(super) fn parse_link(url: &str) -> Result<Link, IntentError> {
     let parsed = url::Url::parse(url).map_err(|_| IntentError::InvalidLink)?;
     match parsed.scheme() {
-        "http" | "https" => Ok(Effect::OpenExternal {
-            url: parsed.to_string(),
-        }),
-        "mailto" => Ok(Effect::ComposeMailto {
-            url: parsed.to_string(),
-        }),
+        "http" | "https" => Ok(Link::Web(parsed.to_string())),
+        "mailto" => Ok(Link::Mail(parsed.to_string())),
         other => Err(IntentError::LinkSchemeRefused {
             scheme: other.to_string(),
         }),

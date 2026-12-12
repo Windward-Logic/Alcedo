@@ -50,6 +50,19 @@ try {
     if (opened().length !== 0) failures.push('Cancel still opened the link');
   }
 
+  // Review finding 10: a host with an umlaut and escapes in odd forms still asks.
+  await clickInMail('www.orders.invalid');
+  const askedIdn = await waitUntil('the question for the odd link', dialogText).catch(() => '');
+  if (!askedIdn.includes('www.orders.invalid') || !askedIdn.includes('newsletter.invalid')) {
+    failures.push(`the odd link did not ask with its real address: ${JSON.stringify(askedIdn)}`);
+  }
+  if (askedIdn) {
+    await app.click(await app.find('xpath', "//*[@role='alertdialog']//button[normalize-space()='Cancel']"));
+    await waitUntil('the question to close', async () => !(await dialogText()));
+    await pause(1500);
+    if (opened().length !== 0) failures.push('Cancel still opened the odd link');
+  }
+
   await clickInMail('Shop the sale');
   const links = await waitUntil('the opener call', () => (opened().length > 0 ? opened() : null)).catch(() => []);
   const url = await app.url();

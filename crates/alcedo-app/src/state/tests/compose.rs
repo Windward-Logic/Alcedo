@@ -6,7 +6,10 @@ use alcedo_core::ComposeFormat;
 use super::session::{Session, select_rows};
 use super::*;
 use crate::compose_rules::encode_format_overrides;
-use crate::contract::{BodyFormat, ComposerChange, ComposerDto, Target};
+use crate::contract::{
+    BodyFormat, ComposerChange, ComposerDto, RecipientField, RecipientFieldDto,
+    RecipientSuggestionKind, Target,
+};
 use crate::mock::mock_identities;
 
 const ADA: usize = 0;
@@ -46,6 +49,37 @@ fn body(session: &mut Session, text: &str, format: BodyFormat) {
         body: text.into(),
         format,
     });
+}
+
+/// The text of each chip in a field of the open composer.
+fn chips(session: &Session, field: RecipientField) -> Vec<String> {
+    let composer = open(session);
+    let field = match field {
+        RecipientField::To => composer.to,
+        RecipientField::Cc => composer.cc,
+        RecipientField::Bcc => composer.bcc,
+    };
+    field.chips.into_iter().map(|chip| chip.text).collect()
+}
+
+fn recipients(session: &mut Session, make: impl FnOnce(u32) -> Intent) {
+    let id = open(session).id;
+    session.apply(make(id));
+}
+
+fn add_text(session: &mut Session, field: RecipientField, text: &str) {
+    recipients(session, |id| Intent::RecipientAdd {
+        id,
+        field,
+        text: text.into(),
+    });
+}
+
+fn with_the_demo_address_book(session: &mut Session) {
+    let (contacts, groups) = crate::mock::mock_contacts(base().to_utc());
+    session
+        .state
+        .apply_event(SyncEvent::ContactsChanged { contacts, groups }, &base());
 }
 
 fn discard(session: &mut Session) {
@@ -102,7 +136,8 @@ fn compose_opens_a_new_message_from_the_folders_account() {
     assert_eq!(opened.from, email(&session, BEA));
     assert_eq!(opened.from_choices, [email(&session, BEA)]);
     assert_eq!(opened.accounts.len(), session.state.accounts.len());
-    assert_eq!((opened.to.as_str(), opened.subject.as_str()), ("", ""));
+    assert_eq!(opened.to, RecipientFieldDto::default());
+    assert_eq!(opened.subject, "");
 }
 
 #[test]
@@ -165,7 +200,7 @@ fn what_was_written_stays_after_reading_a_mail_and_composing_again() {
     assert!(again.focus_request > first.focus_request);
     assert_eq!(
         (
-            again.to.as_str(),
+            again.to.pending.as_str(),
             again.subject.as_str(),
             again.body.as_str()
         ),
@@ -425,18 +460,26 @@ fn compose_to_someone_adds_them_and_keeps_what_was_written() {
     session.apply(Intent::RunAction {
         id: "compose-to:pat@example.com".into(),
     });
-    assert_eq!(open(&session).to, "pat@example.com");
+    assert_eq!(chips(&session, RecipientField::To), ["pat@example.com"]);
     subject(&mut session, "Plan");
-    let before = open(&session).revision;
+    edit(
+        &mut session,
+        ComposerChange::To {
+            value: "half a na".into(),
+        },
+    );
 
     session.apply(Intent::ComposeNew {
         to: Some("sam@client.org".into()),
     });
 
     let after = open(&session);
-    assert_eq!(after.to, "pat@example.com, sam@client.org");
+    assert_eq!(
+        chips(&session, RecipientField::To),
+        ["pat@example.com", "sam@client.org"]
+    );
+    assert_eq!(after.to.pending, "half a na", "what is typed is left alone");
     assert_eq!(after.subject, "Plan");
-    assert!(after.revision > before);
 }
 
 #[test]
@@ -472,4 +515,235 @@ fn a_body_left_over_from_the_html_editor_is_not_taken_as_text() {
 
     body(&mut session, "# also text", BodyFormat::Markdown);
     assert_eq!(open(&session).body, "# also text");
+}
+
+#[test]
+fn typed_text_becomes_chips_on_commit() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    edit(
+        &mut session,
+        ComposerChange::To {
+            value: "pat@example.com".into(),
+        },
+    );
+    assert!(chips(&session, RecipientField::To).is_empty());
+
+    recipients(&mut session, |id| Intent::RecipientCommit {
+        id,
+        field: RecipientField::To,
+    });
+
+    let after = open(&session);
+    assert_eq!(chips(&session, RecipientField::To), ["pat@example.com"]);
+    assert_eq!(after.to.pending, "");
+}
+
+#[test]
+fn a_pasted_list_becomes_one_chip_each_and_a_bad_one_is_marked() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    edit(
+        &mut session,
+        ComposerChange::Cc {
+            value: "half".into(),
+        },
+    );
+
+    add_text(
+        &mut session,
+        RecipientField::Cc,
+        r#"a@x.org, "B" <b@y.org>; c@z.org, not an address, A@X.org"#,
+    );
+
+    let cc = open(&session).cc;
+    let shown: Vec<_> = cc
+        .chips
+        .iter()
+        .map(|chip| (chip.label.as_str(), chip.is_valid))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("a@x.org", true),
+            ("B", true),
+            ("c@z.org", true),
+            ("not an address", false)
+        ],
+        "the repeat is not added twice"
+    );
+    assert_eq!(cc.chips[1].tooltip.as_deref(), Some("B <b@y.org>"));
+    assert_eq!(cc.chips[0].tooltip, None);
+    assert_eq!(cc.pending, "", "a pick or a paste replaces what was typed");
+}
+
+#[test]
+fn a_chip_with_a_bad_address_does_not_stop_anything() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    add_text(&mut session, RecipientField::To, "nobody");
+
+    discard(&mut session);
+
+    // It counts as something written, so closing asks; no other rule changes.
+    assert!(session.question().is_some());
+}
+
+#[test]
+fn a_chip_is_something_to_lose() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    add_text(&mut session, RecipientField::To, "pat@example.com");
+
+    discard(&mut session);
+
+    assert!(session.question().is_some());
+}
+
+#[test]
+fn removing_a_chip_that_is_gone_changes_nothing() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    add_text(&mut session, RecipientField::To, "a@x.org, b@x.org");
+    let remove = |session: &mut Session, text: &str| {
+        recipients(session, |id| Intent::RecipientRemove {
+            id,
+            field: RecipientField::To,
+            text: text.into(),
+        });
+    };
+
+    remove(&mut session, "a@x.org");
+    remove(&mut session, "a@x.org");
+
+    assert_eq!(chips(&session, RecipientField::To), ["b@x.org"]);
+}
+
+#[test]
+fn editing_a_chip_puts_its_text_back_and_keeps_what_was_typed() {
+    let mut session = Session::inbox();
+    compose(&mut session);
+    add_text(
+        &mut session,
+        RecipientField::To,
+        "Ada <ada@x.org>, bob@x.org",
+    );
+    edit(
+        &mut session,
+        ComposerChange::To {
+            value: "kim@x.org".into(),
+        },
+    );
+    let before = open(&session).pending_revision;
+
+    recipients(&mut session, |id| Intent::RecipientEdit {
+        id,
+        field: RecipientField::To,
+        text: "Ada <ada@x.org>".into(),
+    });
+
+    let after = open(&session);
+    assert_eq!(after.to.pending, "Ada <ada@x.org>");
+    assert_eq!(
+        chips(&session, RecipientField::To),
+        ["bob@x.org", "kim@x.org"]
+    );
+    assert!(after.pending_revision > before, "the page takes the text");
+}
+
+#[test]
+fn a_group_adds_its_members_and_a_system_group_is_refused() {
+    let mut session = Session::inbox();
+    with_the_demo_address_book(&mut session);
+    compose(&mut session);
+    let id = open(&session).id;
+    let add = |session: &mut Session, group: i64| {
+        session.state.apply_intent(
+            Intent::RecipientAddGroup {
+                id,
+                field: RecipientField::Bcc,
+                group: alcedo_core::GroupId(group),
+            },
+            &base(),
+        )
+    };
+
+    add(&mut session, 3).unwrap();
+    assert_eq!(
+        chips(&session, RecipientField::Bcc),
+        ["Alice <alice@example.com>", "Carol <carol@example.com>"]
+    );
+    assert_eq!(add(&mut session, 1).unwrap_err(), IntentError::UnknownGroup);
+    assert_eq!(
+        add(&mut session, 99).unwrap_err(),
+        IntentError::UnknownGroup
+    );
+}
+
+#[test]
+fn a_recipient_intent_for_a_closed_composer_is_refused() {
+    let mut session = Session::inbox();
+    let gone = compose(&mut session).id;
+    discard(&mut session);
+
+    let refused = session.state.apply_intent(
+        Intent::RecipientAdd {
+            id: gone,
+            field: RecipientField::To,
+            text: "a@x.org".into(),
+        },
+        &base(),
+    );
+
+    assert_eq!(refused.unwrap_err(), IntentError::UnknownComposer);
+}
+
+#[test]
+fn suggestions_come_from_contacts_groups_and_people_written_to() {
+    let mut session = Session::inbox();
+    with_the_demo_address_book(&mut session);
+    session.state.apply_event(
+        SyncEvent::SentRecipientsChanged {
+            addresses: vec![alcedo_core::Address {
+                name: Some("Sam Rivera".into()),
+                email: "sam@client.org".into(),
+            }],
+        },
+        &base(),
+    );
+    let shown = |label: &[crate::contract::LabelPartDto]| {
+        label
+            .iter()
+            .map(|part| part.text.as_str())
+            .collect::<String>()
+    };
+
+    let for_a = session.state.recipient_suggestions("al");
+    assert_eq!(for_a.len(), 1);
+    assert_eq!(shown(&for_a[0].label), "Alice <alice@example.com>");
+    assert!(for_a[0].label[0].matched && for_a[0].label[0].text == "Al");
+    assert_eq!(
+        for_a[0].kind,
+        RecipientSuggestionKind::Person {
+            text: "Alice <alice@example.com>".into()
+        }
+    );
+
+    let for_family = session.state.recipient_suggestions("fam");
+    assert_eq!(shown(&for_family[0].label), "Family");
+    assert_eq!(for_family[0].subtitle.as_deref(), Some("2 members"));
+    assert!(matches!(
+        for_family[0].kind,
+        RecipientSuggestionKind::Group { .. }
+    ));
+
+    let for_sam = session.state.recipient_suggestions("sam");
+    assert_eq!(shown(&for_sam[0].label), "Sam Rivera <sam@client.org>");
+    assert!(session.state.recipient_suggestions("").is_empty());
+    assert!(
+        session
+            .state
+            .recipient_suggestions(&"x".repeat(500))
+            .is_empty()
+    );
 }

@@ -83,7 +83,10 @@ pub(super) fn answer<Tz: TimeZone>(
     match question.ask {
         Ask::Delete(split) => deleting::delete_asked_about(state, split, now, out),
         // Checked when it was asked about, so it parses again.
-        Ask::OpenLink { url, .. } => out.effects.push(intents::link_effect(&url)?),
+        Ask::OpenLink { url, .. } => {
+            let link = intents::parse_link(&url)?;
+            intents::carry_out_link(state, link, out);
+        }
         Ask::ClearActivity => activity::clear(state),
         Ask::DiscardDraft(composer) => composing::close(state, composer, out),
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),

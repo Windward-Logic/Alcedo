@@ -18,7 +18,8 @@ mod resources;
 mod tests;
 
 use alcedo_app::contract::{
-    Intent, ListWindow, Patch, PatchKind, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
+    Intent, ListWindow, Patch, PatchKind, RecipientSuggestionDto, SearchSuggestionDto, SettingsDto,
+    Snapshot, ViewKey,
 };
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
 use alcedo_core::{SyncEvent, UiCommand};
@@ -90,6 +91,10 @@ enum Request {
         cursor: u32,
         reply: oneshot::Sender<Vec<SearchSuggestionDto>>,
     },
+    RecipientSuggestions {
+        text: String,
+        reply: oneshot::Sender<Vec<RecipientSuggestionDto>>,
+    },
     Resource {
         path_and_query: String,
         reply: oneshot::Sender<Response<Vec<u8>>>,
@@ -154,6 +159,15 @@ impl BridgeHandle {
             reply,
         })
         .await
+    }
+
+    /// What a recipient field offers for the `text` typed in it.
+    pub async fn recipient_suggestions(
+        &self,
+        text: String,
+    ) -> Result<Vec<RecipientSuggestionDto>, BridgeError> {
+        self.ask(|reply| Request::RecipientSuggestions { text, reply })
+            .await
     }
 
     /// Answer an `alcedo-mail` request.
@@ -299,6 +313,9 @@ impl<H: Host> Bridge<H> {
             } => {
                 let _ = reply.send(self.state.search_suggestions(&text, cursor, &now));
             }
+            Request::RecipientSuggestions { text, reply } => {
+                let _ = reply.send(self.state.recipient_suggestions(&text));
+            }
             Request::Resource {
                 path_and_query,
                 reply,
@@ -378,9 +395,6 @@ impl<H: Host> Bridge<H> {
             Effect::OpenExternal { url } => {
                 tracing::info!(scheme = scheme_of(&url), "opening a link in the browser");
                 self.host.open_external(&url);
-            }
-            Effect::ComposeMailto { .. } => {
-                tracing::info!("mailto link clicked; the composer comes in Phase 3");
             }
             Effect::SaveSettings { settings } => self.host.save_settings(&settings),
             Effect::CopyText { text } => {

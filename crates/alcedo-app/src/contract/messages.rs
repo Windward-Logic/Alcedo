@@ -1,12 +1,13 @@
 //! What crosses the IPC channel: user actions in, snapshots and patches out.
 
-use alcedo_core::{AccountId, FolderId, MessageId};
+use alcedo_core::{AccountId, FolderId, GroupId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
     ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
-    MenuTarget, PaletteDto, ReaderDto, SearchScope, StatusDto, ToastDto, UnreadDto, ViewKey,
+    MenuTarget, PaletteDto, ReaderDto, RecipientField, SearchScope, StatusDto, ToastDto, UnreadDto,
+    ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -29,6 +30,38 @@ pub enum Intent {
         id: u32,
         body: String,
         format: BodyFormat,
+    },
+    /// Make what is typed in a recipient field into chips (Enter, comma, Tab,
+    /// leaving the field).
+    RecipientCommit {
+        id: u32,
+        field: RecipientField,
+    },
+    /// Add the addresses in `text` (a suggestion, or a pasted list) as chips;
+    /// what was typed in the field is replaced by them.
+    RecipientAdd {
+        id: u32,
+        field: RecipientField,
+        text: String,
+    },
+    /// Add the members of a contact group as chips.
+    RecipientAddGroup {
+        id: u32,
+        field: RecipientField,
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        group: GroupId,
+    },
+    /// Take away the chip named `text`.
+    RecipientRemove {
+        id: u32,
+        field: RecipientField,
+        text: String,
+    },
+    /// Take the chip named `text` back into the text box to change it.
+    RecipientEdit {
+        id: u32,
+        field: RecipientField,
+        text: String,
     },
     /// Close the composer, after a question when it holds something.
     Discard {

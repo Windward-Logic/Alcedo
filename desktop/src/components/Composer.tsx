@@ -7,8 +7,10 @@ import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposerChange } from '../bindings/ComposerChange';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { Intent } from '../bindings/Intent';
+import type { RecipientField as RecipientFieldName } from '../bindings/RecipientField';
 import { t } from '../i18n/t';
 import { Icon } from './Icon';
+import { RecipientField, type RecipientActions } from './RecipientField';
 
 /** The pause after which the body goes to Rust, as GNOME saves its drafts. */
 export const BODY_PAUSE_MS = 200;
@@ -36,20 +38,27 @@ function useInOrder(submit: Props['submit']): (intent: Intent) => void {
   );
 }
 
-/** The header fields as typed. Rust rewrites From and To now and then (another
- * account, "Compose to …"), and says so with a new `revision`. */
+/** The header fields as typed; for To, Cc and Bcc that is what stands after
+ * the chips. Rust rewrites From now and then (another account), and says so
+ * with a new `revision`; it rewrites the typed recipients when a chip is taken
+ * back for editing, and says so with a new `pending_revision`. */
 function useFields(composer: ComposerDto) {
   const [fields, setFields] = useState({
-    to: composer.to,
-    cc: composer.cc,
-    bcc: composer.bcc,
+    to: composer.to.pending,
+    cc: composer.cc.pending,
+    bcc: composer.bcc.pending,
     subject: composer.subject,
     from: composer.from,
   });
   const [revision, setRevision] = useState(composer.revision);
   if (composer.revision !== revision) {
     setRevision(composer.revision);
-    setFields((typed) => ({ ...typed, from: composer.from, to: composer.to }));
+    setFields((typed) => ({ ...typed, from: composer.from }));
+  }
+  const [pendingRevision, setPendingRevision] = useState(composer.pending_revision);
+  if (composer.pending_revision !== pendingRevision) {
+    setPendingRevision(composer.pending_revision);
+    setFields((typed) => ({ ...typed, to: composer.to.pending, cc: composer.cc.pending, bcc: composer.bcc.pending }));
   }
   const setField = (field: TextField, value: string) => setFields((typed) => ({ ...typed, [field]: value }));
   return [fields, setField] as const;
@@ -80,9 +89,11 @@ export function Composer({ composer, fontPx, submit }: Props) {
   const send = useInOrder(submit);
   const [fields, setField] = useFields(composer);
   const { body, type, flush } = useBody(composer, send);
-  const [showCc, setShowCc] = useState(composer.cc !== '');
-  const [showBcc, setShowBcc] = useState(composer.bcc !== '');
+  const [showCc, setShowCc] = useState(composer.cc.chips.length > 0 || composer.cc.pending !== '');
+  const [showBcc, setShowBcc] = useState(composer.bcc.chips.length > 0 || composer.bcc.pending !== '');
   const to = useRef<HTMLInputElement>(null);
+  const cc = useRef<HTMLInputElement>(null);
+  const bcc = useRef<HTMLInputElement>(null);
   const { id, is_shown: isShown } = composer;
 
   const change = (edit: ComposerChange) => send({ type: 'ComposerEdit', id, change: edit });
@@ -90,6 +101,22 @@ export function Composer({ composer, fontPx, submit }: Props) {
     setField(field, value);
     change({ field, value });
   };
+  const recipients = (field: RecipientFieldName): RecipientActions => ({
+    commit: () => send({ type: 'RecipientCommit', id, field }),
+    add: (text) => send({ type: 'RecipientAdd', id, field, text }),
+    addGroup: (group) => send({ type: 'RecipientAddGroup', id, field, group }),
+    remove: (text) => send({ type: 'RecipientRemove', id, field, text }),
+    edit: (text) => send({ type: 'RecipientEdit', id, field, text }),
+  });
+  const recipientProps = (name: RecipientFieldName, label: string) => ({
+    label,
+    id: name,
+    chips: composer[name].chips,
+    text: fields[name],
+    onType: (value: string) => typeIn(name, value),
+    onClear: () => setField(name, ''),
+    actions: recipients(name),
+  });
   const discard = () => {
     flush();
     send({ type: 'Discard', id });
@@ -112,16 +139,10 @@ export function Composer({ composer, fontPx, submit }: Props) {
     discard();
   };
 
-  const field = (name: Exclude<TextField, 'from'>, label: string, ref?: typeof to) => (
+  const subject = (
     <label className="composer-field">
-      <span className="composer-label">{label}</span>
-      <input
-        ref={ref}
-        value={fields[name]}
-        placeholder={name === 'subject' ? undefined : t('Name or email')}
-        spellCheck={name === 'subject'}
-        onChange={(event) => typeIn(name, event.target.value)}
-      />
+      <span className="composer-label">{t('Subject')}</span>
+      <input value={fields.subject} spellCheck onChange={(event) => typeIn('subject', event.target.value)} />
     </label>
   );
 
@@ -166,10 +187,10 @@ export function Composer({ composer, fontPx, submit }: Props) {
           <Icon name="chevronDown" />
         </label>
         <FromField value={fields.from} choices={composer.from_choices} onChange={(value) => typeIn('from', value)} />
-        {field('to', t('To'), to)}
-        {showCc && field('cc', t('Cc'))}
-        {showBcc && field('bcc', t('Bcc'))}
-        {field('subject', t('Subject'))}
+        <RecipientField {...recipientProps('to', t('To'))} inputRef={to} />
+        {showCc && <RecipientField {...recipientProps('cc', t('Cc'))} inputRef={cc} />}
+        {showBcc && <RecipientField {...recipientProps('bcc', t('Bcc'))} inputRef={bcc} />}
+        {subject}
       </div>
       <Tools format={composer.format} />
       <textarea

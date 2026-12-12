@@ -43,8 +43,9 @@ use std::collections::{HashMap, HashSet};
 pub use activity::SaveOutcome;
 
 use alcedo_core::{
-    Account, AccountId, Address, CidInline, Contact, Envelope, Folder, FolderId, MessageId,
-    MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand, should_load_remote_images,
+    Account, AccountId, Address, CidInline, Contact, ContactGroup, Envelope, Folder, FolderId,
+    MessageId, MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand,
+    should_load_remote_images,
 };
 use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
 
@@ -104,8 +105,6 @@ pub enum Effect {
     StoreInlineImages { images: Vec<CidInline> },
     /// Open an `http` or `https` link in the system browser.
     OpenExternal { url: String },
-    /// A `mailto:` link was clicked (the composer arrives in a later phase).
-    ComposeMailto { url: String },
     /// Write the settings file. Boxed: far larger than the other effects.
     SaveSettings { settings: Box<SettingsDto> },
     /// Put this text on the clipboard.
@@ -168,6 +167,8 @@ pub enum IntentError {
     QueryTooLong,
     #[error("no such composer")]
     UnknownComposer,
+    #[error("no such contact group")]
+    UnknownGroup,
 }
 
 pub struct AppState {
@@ -176,8 +177,10 @@ pub struct AppState {
     /// In the order the engine announced them.
     accounts: Vec<Account>,
     folders: HashMap<AccountId, Vec<Folder>>,
-    /// The address book and the people written to, for the search field.
+    /// The address book and the people written to, for the search field and
+    /// the recipient fields.
     contacts: Vec<Contact>,
+    groups: Vec<ContactGroup>,
     sent_recipients: Vec<Address>,
     /// `(inbox, total)` unread per account, from the engine.
     unread: HashMap<AccountId, (u32, u32)>,
@@ -249,6 +252,7 @@ impl AppState {
             accounts: Vec::new(),
             folders: HashMap::new(),
             contacts: Vec::new(),
+            groups: Vec::new(),
             sent_recipients: Vec::new(),
             unread: HashMap::new(),
             list: ViewList::default(),

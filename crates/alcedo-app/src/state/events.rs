@@ -62,7 +62,10 @@ pub(super) fn apply<Tz: TimeZone>(
             }
         }
         // Nothing on screen changes: the search field asks when it needs them.
-        SyncEvent::ContactsChanged { contacts, .. } => state.contacts = contacts,
+        SyncEvent::ContactsChanged { contacts, groups } => {
+            state.contacts = contacts;
+            state.groups = groups;
+        }
         SyncEvent::SentRecipientsChanged { addresses } => state.sent_recipients = addresses,
         SyncEvent::FoldersUpdated { account, folders } => {
             let before: Vec<FolderId> = state

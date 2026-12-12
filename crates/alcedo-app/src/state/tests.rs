@@ -572,8 +572,9 @@ fn open_link_lets_only_web_and_mail_links_out() {
     assert!(
         matches!(&out.effects[..], [Effect::OpenExternal { url }] if url == "https://example.com/a?b=c")
     );
+    // A mail link starts a message instead: nothing is left to the host.
     let out = open(&mut state, "mailto:ada@example.com").unwrap();
-    assert!(matches!(&out.effects[..], [Effect::ComposeMailto { .. }]));
+    assert!(out.effects.is_empty());
     for refused in [
         "javascript:alert(1)",
         "file:///etc/passwd",
@@ -634,6 +635,28 @@ fn link_naming_another_address_is_asked_about_with_the_real_one() {
     assert!(!question.is_destructive);
 }
 
+/// Review finding 10: a link written with an internationalised host and
+/// escapes still asks, whichever way the webview reports it.
+#[test]
+fn a_link_with_an_idn_host_and_odd_escapes_still_asks() {
+    let (_, mut state, _) = inbox_state();
+    let open = state.open_id().unwrap();
+    let html = "<p><a href=\"https://b\u{fc}cher.example/%7Euser/a%2fb?q=%C3%A9\">www.shop.invalid</a></p>";
+    state.apply_event(body_ready(open, html), &base());
+    for reported in [
+        // Punycode host, `~` and upper-case escapes, as a webview may say it.
+        "https://xn--bcher-kva.example/~user/a%2Fb?q=%C3%A9",
+        "https://xn--bcher-kva.example/%7Euser/a%2fb?q=%C3%A9",
+        "https://b\u{fc}cher.example/%7Euser/a%2fb?q=%C3%A9",
+    ] {
+        let out = open_link(&mut state, reported);
+        assert!(out.effects.is_empty(), "{reported} opened without asking");
+        let question = state.confirm_dto().expect("asked");
+        assert!(question.body.contains("goes to"), "{}", question.body);
+        answer(&mut state, question.id, false);
+    }
+}
+
 #[test]
 fn cancelled_link_question_opens_nothing() {
     let mut state = state_with_a_misleading_link();
@@ -651,10 +674,34 @@ fn accepted_link_question_opens_the_address_asked_about() {
     let question = state.confirm_dto().unwrap();
     assert!(question.body.contains("goes to thief@evil.example"));
     let out = answer(&mut state, question.id, true);
-    assert!(matches!(
-        &out.effects[..],
-        [Effect::ComposeMailto { url }] if url == "mailto:thief@evil.example"
-    ));
+    assert!(out.effects.is_empty());
+    assert_eq!(to_chips(&state), ["thief@evil.example"]);
+}
+
+/// The chips in To of the composer on screen.
+fn to_chips(state: &AppState) -> Vec<String> {
+    let composer = state.snapshot(0, &base()).composer.expect("a composer");
+    assert!(composer.is_shown);
+    composer
+        .to
+        .chips
+        .into_iter()
+        .map(|chip| chip.text)
+        .collect()
+}
+
+#[test]
+fn a_mail_link_starts_a_message_to_its_address() {
+    let (_, mut state, _) = inbox_state();
+    state
+        .apply_intent(
+            Intent::OpenLink {
+                url: "mailto:ada@example.com?subject=Hi".into(),
+            },
+            &base(),
+        )
+        .unwrap();
+    assert_eq!(to_chips(&state), ["ada@example.com"]);
 }
 
 #[test]

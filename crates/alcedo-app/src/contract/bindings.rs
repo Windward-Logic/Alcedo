@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use ts_rs::{Config, TS};
 
-use super::{Intent, ListWindow, Patch, SearchSuggestionDto, Snapshot};
+use super::{Intent, ListWindow, Patch, RecipientSuggestionDto, SearchSuggestionDto, Snapshot};
 
 /// Set to `1` to write the bindings instead of checking them.
 const WRITE_VAR: &str = "ALCEDO_EXPORT_BINDINGS";
@@ -22,6 +22,7 @@ fn export_into(dir: &Path) {
     Intent::export_all(&cfg).expect("export Intent");
     ListWindow::export_all(&cfg).expect("export ListWindow");
     SearchSuggestionDto::export_all(&cfg).expect("export SearchSuggestionDto");
+    RecipientSuggestionDto::export_all(&cfg).expect("export RecipientSuggestionDto");
 }
 
 fn read_ts_files(dir: &Path) -> BTreeMap<String, String> {

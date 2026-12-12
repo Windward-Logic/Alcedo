@@ -4,7 +4,8 @@
 
 use std::collections::HashMap;
 
-use alcedo_core::{AccountId, AccountIdentity, ComposeFormat};
+use alcedo_core::{AccountId, AccountIdentity, ComposeFormat, GroupId};
+use alcedo_i18n::ntr;
 
 use super::asking::{self, Ask};
 use super::{AppState, IntentError, Outcome};
@@ -13,8 +14,17 @@ use crate::compose_rules::{
     from_label, should_retarget_from,
 };
 use crate::contract::{
-    BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, PatchKind, ViewKey,
+    BodyFormat, ComposerAccountDto, ComposerChange, ComposerDto, LabelPartDto, PatchKind,
+    RecipientDto, RecipientField, RecipientFieldDto, RecipientSuggestionDto,
+    RecipientSuggestionKind, ViewKey,
 };
+use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
+use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
+use crate::search_suggestions::split_matches;
+
+/// Longest text taken from a recipient field to look suggestions up for, in
+/// characters.
+const MAX_SUGGEST_CHARS: usize = 200;
 
 #[derive(Debug, Default)]
 pub(super) struct Composing {
@@ -43,15 +53,55 @@ impl Composing {
     }
 }
 
+/// One of To, Cc and Bcc: the chips, then what is typed after them.
+#[derive(Debug, Default)]
+struct Recipients {
+    chips: Vec<Recipient>,
+    /// Typed, not yet a chip; it is the page's copy of the text box.
+    pending: String,
+}
+
+impl Recipients {
+    fn is_empty(&self) -> bool {
+        self.chips.is_empty() && self.pending.trim().is_empty()
+    }
+
+    /// What was typed becomes chips.
+    fn commit(&mut self) {
+        let typed = std::mem::take(&mut self.pending);
+        add_recipients(&mut self.chips, read_recipients(&typed));
+    }
+
+    fn dto(&self) -> RecipientFieldDto {
+        RecipientFieldDto {
+            chips: self.chips.iter().map(recipient_dto).collect(),
+            pending: self.pending.clone(),
+        }
+    }
+}
+
+fn recipient_dto(recipient: &Recipient) -> RecipientDto {
+    RecipientDto {
+        text: recipient.text.clone(),
+        label: recipient.label(),
+        tooltip: recipient
+            .address
+            .as_ref()
+            .filter(|address| address.chip_tooltip().is_some())
+            .map(|address| address.formatted()),
+        is_valid: recipient.is_valid(),
+    }
+}
+
 #[derive(Debug)]
 struct Composer {
     id: u32,
     account: AccountId,
     /// What the From field holds; read as an address when it is sent.
     from: String,
-    to: String,
-    cc: String,
-    bcc: String,
+    to: Recipients,
+    cc: Recipients,
+    bcc: Recipients,
     subject: String,
     body: String,
     format: ComposeFormat,
@@ -60,13 +110,15 @@ struct Composer {
     focus_request: u32,
     /// See [`ComposerDto::revision`].
     revision: u32,
+    /// See [`ComposerDto::pending_revision`].
+    pending_revision: u32,
 }
 
 impl Composer {
     fn has_something_to_lose(&self) -> bool {
         let recipients = [&self.to, &self.cc, &self.bcc];
         DraftContents {
-            has_recipients: recipients.iter().any(|field| !field.trim().is_empty()),
+            has_recipients: recipients.iter().any(|field| !field.is_empty()),
             subject: &self.subject,
             body: &self.body,
             has_files: false,
@@ -74,14 +126,17 @@ impl Composer {
         .has_something_to_lose()
     }
 
+    fn recipients_mut(&mut self, field: RecipientField) -> &mut Recipients {
+        match field {
+            RecipientField::To => &mut self.to,
+            RecipientField::Cc => &mut self.cc,
+            RecipientField::Bcc => &mut self.bcc,
+        }
+    }
+
+    /// "Compose to …": the address joins the chips in To.
     fn add_recipient(&mut self, address: &str) {
-        let typed = self.to.trim().trim_end_matches(',').trim_end();
-        self.to = if typed.is_empty() {
-            address.to_string()
-        } else {
-            format!("{typed}, {address}")
-        };
-        self.revision += 1;
+        add_recipients(&mut self.to.chips, read_recipients(address));
     }
 }
 
@@ -116,15 +171,16 @@ fn open(state: &mut AppState, account: AccountId) {
         id: state.composing.last_id,
         account,
         from: account_email(state, account),
-        to: String::new(),
-        cc: String::new(),
-        bcc: String::new(),
+        to: Recipients::default(),
+        cc: Recipients::default(),
+        bcc: Recipients::default(),
         subject: String::new(),
         body: String::new(),
         format,
         shown: true,
         focus_request: 0,
         revision: 0,
+        pending_revision: 0,
     });
 }
 
@@ -146,13 +202,106 @@ pub(super) fn edit(
     // The page holds what was typed already, so nothing is sent back.
     let composer = known(state, id)?;
     match change {
-        ComposerChange::To { value } => composer.to = value,
-        ComposerChange::Cc { value } => composer.cc = value,
-        ComposerChange::Bcc { value } => composer.bcc = value,
+        ComposerChange::To { value } => composer.to.pending = value,
+        ComposerChange::Cc { value } => composer.cc.pending = value,
+        ComposerChange::Bcc { value } => composer.bcc.pending = value,
         ComposerChange::Subject { value } => composer.subject = value,
         ComposerChange::From { value } => composer.from = value,
         ComposerChange::Account { .. } => {}
     }
+    Ok(())
+}
+
+/// What is typed in a recipient field becomes chips.
+pub(super) fn commit_recipients(
+    state: &mut AppState,
+    id: u32,
+    field: RecipientField,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    known(state, id)?.recipients_mut(field).commit();
+    patch(state, out);
+    Ok(())
+}
+
+/// The addresses in `text` (a picked suggestion, a pasted list) become chips,
+/// in place of what was typed.
+pub(super) fn add_recipients_from_text(
+    state: &mut AppState,
+    id: u32,
+    field: RecipientField,
+    text: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let recipients = known(state, id)?.recipients_mut(field);
+    recipients.pending.clear();
+    add_recipients(&mut recipients.chips, read_recipients(text));
+    patch(state, out);
+    Ok(())
+}
+
+/// The members of a contact group become chips, in place of what was typed.
+pub(super) fn add_group(
+    state: &mut AppState,
+    id: u32,
+    field: RecipientField,
+    group: GroupId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    known(state, id)?;
+    let members = state
+        .groups
+        .iter()
+        .find(|known| known.id == group && !known.is_system)
+        .map(|group| group_members(group, &state.contacts))
+        .ok_or(IntentError::UnknownGroup)?;
+    let recipients = known(state, id)?.recipients_mut(field);
+    recipients.pending.clear();
+    add_recipients(
+        &mut recipients.chips,
+        members.into_iter().map(Recipient::from_address),
+    );
+    patch(state, out);
+    Ok(())
+}
+
+/// Take away the chip named `text`. One that is gone already (an old click)
+/// changes nothing.
+pub(super) fn remove_recipient(
+    state: &mut AppState,
+    id: u32,
+    field: RecipientField,
+    text: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let chips = &mut known(state, id)?.recipients_mut(field).chips;
+    let Some(at) = chips.iter().position(|chip| chip.text == text) else {
+        return Ok(());
+    };
+    chips.remove(at);
+    patch(state, out);
+    Ok(())
+}
+
+/// Take the chip named `text` back into the text box. What was typed there
+/// becomes chips first, so nothing is lost.
+pub(super) fn edit_recipient(
+    state: &mut AppState,
+    id: u32,
+    field: RecipientField,
+    text: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let composer = known(state, id)?;
+    let recipients = composer.recipients_mut(field);
+    recipients.commit();
+    let Some(at) = recipients.chips.iter().position(|chip| chip.text == text) else {
+        patch(state, out);
+        return Ok(());
+    };
+    recipients.pending = recipients.chips.remove(at).text;
+    composer.pending_revision += 1;
+    patch(state, out);
     Ok(())
 }
 
@@ -324,6 +473,45 @@ fn patch(state: &AppState, out: &mut Outcome) {
 }
 
 impl AppState {
+    /// What a recipient field offers for the `text` typed in it.
+    pub fn recipient_suggestions(&self, text: &str) -> Vec<RecipientSuggestionDto> {
+        let text = text.trim();
+        if text.chars().count() > MAX_SUGGEST_CHARS {
+            return Vec::new();
+        }
+        recipient_suggestions(text, &self.contacts, &self.groups, &self.sent_recipients)
+            .into_iter()
+            .map(|suggestion| {
+                let label = suggestion.plain_label();
+                let parts = split_matches(&label, text)
+                    .into_iter()
+                    .map(|(part, matched)| LabelPartDto {
+                        text: part.to_string(),
+                        matched,
+                    })
+                    .collect();
+                match suggestion {
+                    RecipientSuggestion::Group { id, members, .. } => RecipientSuggestionDto {
+                        label: parts,
+                        subtitle: Some(ntr!("{n} member", "{n} members", members)),
+                        kind: RecipientSuggestionKind::Group { group: id },
+                    },
+                    RecipientSuggestion::Person { email, title } => RecipientSuggestionDto {
+                        label: parts,
+                        subtitle: None,
+                        kind: RecipientSuggestionKind::Person {
+                            text: alcedo_core::Address {
+                                name: Some(title).filter(|name| !name.eq_ignore_ascii_case(&email)),
+                                email,
+                            }
+                            .formatted(),
+                        },
+                    },
+                }
+            })
+            .collect()
+    }
+
     pub(super) fn composer_dto(&self) -> Option<ComposerDto> {
         let composer = self.composing.composer.as_ref()?;
         let account = self
@@ -341,6 +529,7 @@ impl AppState {
             is_shown: composer.shown,
             focus_request: composer.focus_request,
             revision: composer.revision,
+            pending_revision: composer.pending_revision,
             accounts: self
                 .ordered_accounts()
                 .into_iter()
@@ -355,9 +544,9 @@ impl AppState {
                 .iter()
                 .map(|choice| from_label(choice, account, identities))
                 .collect(),
-            to: composer.to.clone(),
-            cc: composer.cc.clone(),
-            bcc: composer.bcc.clone(),
+            to: composer.to.dto(),
+            cc: composer.cc.dto(),
+            bcc: composer.bcc.dto(),
             subject: composer.subject.clone(),
             body: composer.body.clone(),
             format: composer.format.into(),

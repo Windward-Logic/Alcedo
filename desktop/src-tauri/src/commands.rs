@@ -2,7 +2,9 @@
 //! bridge and returns the answer. Only the app's own pages get here (see the
 //! origin guard in `lib.rs`).
 
-use alcedo_app::contract::{Intent, ListWindow, SearchSuggestionDto, Snapshot, ViewKey};
+use alcedo_app::contract::{
+    Intent, ListWindow, RecipientSuggestionDto, SearchSuggestionDto, Snapshot, ViewKey,
+};
 use tauri::State;
 
 use crate::bridge::BridgeHandle;
@@ -43,6 +45,18 @@ pub async fn search_suggestions(
 ) -> Result<Vec<SearchSuggestionDto>, String> {
     bridge
         .search_suggestions(text, cursor)
+        .await
+        .map_err(|err| err.to_string())
+}
+
+/// What a recipient field offers for the `text` typed in it.
+#[tauri::command]
+pub async fn recipient_suggestions(
+    bridge: State<'_, BridgeHandle>,
+    text: String,
+) -> Result<Vec<RecipientSuggestionDto>, String> {
+    bridge
+        .recipient_suggestions(text)
         .await
         .map_err(|err| err.to_string())
 }

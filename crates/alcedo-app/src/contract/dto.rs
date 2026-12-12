@@ -1,7 +1,7 @@
 //! Screen-shaped data the web front end draws. Built from engine types by
 //! [`crate::state::AppState`]; never carries secrets or raw bytes.
 
-use alcedo_core::{AccountId, ComposeFormat, FolderId, MessageId, SpecialUse};
+use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SpecialUse};
 use serde::{Deserialize, Serialize};
 
 use crate::date_label::DateLabelKind;
@@ -533,8 +533,68 @@ pub struct ComposerAccountDto {
     pub label: String,
 }
 
-/// The message being written. The text fields are what the page starts them
-/// with; what is typed afterwards goes from the page to Rust only.
+/// Which recipient field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RecipientField {
+    To,
+    Cc,
+    Bcc,
+}
+
+/// One chip of a recipient field.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RecipientDto {
+    /// Names the chip in `RecipientRemove` and `RecipientEdit`; also what goes
+    /// back into the text box when the chip is edited.
+    pub text: String,
+    /// What the chip shows: the name, else the address.
+    pub label: String,
+    /// The whole `Name <address>`, when the label is only the name.
+    pub tooltip: Option<String>,
+    /// False for text that is not an address; the chip is marked.
+    pub is_valid: bool,
+}
+
+/// A recipient field: its chips, then what is typed after them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RecipientFieldDto {
+    pub chips: Vec<RecipientDto>,
+    /// Typed and not yet a chip. The page starts its text box with it, and
+    /// takes it again when `pending_revision` grows.
+    pub pending: String,
+}
+
+/// What picking a suggestion adds.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum RecipientSuggestionKind {
+    /// `RecipientAdd` with this `text`.
+    Person { text: String },
+    /// `RecipientAddGroup` with this group.
+    Group {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        group: GroupId,
+    },
+}
+
+/// One line of the list a recipient field offers while it is typed in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RecipientSuggestionDto {
+    /// The label, cut where it matches what was typed.
+    pub label: Vec<LabelPartDto>,
+    /// The size of a group.
+    pub subtitle: Option<String>,
+    pub kind: RecipientSuggestionKind,
+}
+
+/// The message being written. The subject and From are what the page starts
+/// them with; what is typed afterwards goes from the page to Rust only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ComposerDto {
@@ -543,19 +603,21 @@ pub struct ComposerDto {
     pub is_shown: bool,
     /// Grows each time Compose asks for the keyboard in To.
     pub focus_request: u32,
-    /// Grows each time Rust itself rewrites `from` or `to`: the page takes
-    /// the new values then.
+    /// Grows each time Rust itself rewrites `from`: the page takes the new
+    /// value then.
     pub revision: u32,
+    /// Grows each time Rust itself rewrites what is typed in a recipient field
+    /// (a chip taken back for editing): the page takes the new text then.
+    pub pending_revision: u32,
     pub accounts: Vec<ComposerAccountDto>,
     #[cfg_attr(feature = "ts", ts(type = "string"))]
     pub account: AccountId,
     pub from: String,
     /// The account's own address, then its identities.
     pub from_choices: Vec<String>,
-    /// Recipients as typed, separated by commas.
-    pub to: String,
-    pub cc: String,
-    pub bcc: String,
+    pub to: RecipientFieldDto,
+    pub cc: RecipientFieldDto,
+    pub bcc: RecipientFieldDto,
     pub subject: String,
     pub body: String,
     pub format: BodyFormat,
@@ -566,12 +628,15 @@ pub struct ComposerDto {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "field", rename_all = "snake_case")]
 pub enum ComposerChange {
+    /// What is typed in To after its chips.
     To {
         value: String,
     },
+    /// What is typed in Cc after its chips.
     Cc {
         value: String,
     },
+    /// What is typed in Bcc after its chips.
     Bcc {
         value: String,
     },

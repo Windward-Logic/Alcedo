@@ -22,14 +22,19 @@ try {
   const composerGone = () =>
     waitUntil('the composer to close', () => app.run(`return document.querySelector('.composer') === null`));
   const dialogGone = () => waitUntil('the dialog to close', async () => (await text('.dialog')) === '');
-  const field = (label) => app.find('xpath', `//section[contains(@class,'composer')]//label[span='${label}']/input`);
+  const field = (label) =>
+    label === 'To'
+      ? app.find('css selector', '.composer input[aria-label="To"]')
+      : app.find('xpath', `//section[contains(@class,'composer')]//label[span='${label}']/input`);
   const body = 'textarea[aria-label="Message body"]';
-  /** To, Subject and the body as they read now. */
+  /** To (its chips, then what is typed after them), Subject and the body as they read now. */
   const written = () =>
     app.run(`const composer = document.querySelector('.composer');
-      const input = (label) => [...composer.querySelectorAll('label')]
-        .find((row) => row.querySelector('span').textContent === label).querySelector('input').value;
-      return [input('To'), input('Subject'), composer.querySelector('textarea').value].join('|')`);
+      const subject = [...composer.querySelectorAll('label')]
+        .find((row) => row.querySelector('span').textContent === 'Subject').querySelector('input').value;
+      const to = composer.querySelector('input[aria-label="To"]');
+      const chips = [...composer.querySelectorAll('.recipient-chip-name')].map((chip) => chip.textContent);
+      return [[...chips, to.value].filter(Boolean).join(', '), subject, composer.querySelector('textarea').value].join('|')`);
   const wanted = 'pat@example.com|Lunch|See you at noon.';
   const stillWritten = () => waitUntil('the draft as typed', async () => (await written()) === wanted);
 
@@ -38,7 +43,7 @@ try {
   await clickOn(compose);
   await composerShown();
   await waitUntil('the keyboard in To', () =>
-    app.run(`return document.activeElement?.closest('label')?.querySelector('span')?.textContent === 'To'`));
+    app.run(`return document.activeElement?.getAttribute('aria-label') === 'To'`));
   await app.type(await field('To'), 'pat@example.com');
   await app.type(await field('Subject'), 'Lunch');
   await app.type(await element(body), 'See you at noon.');

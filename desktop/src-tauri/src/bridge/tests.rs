@@ -290,6 +290,31 @@ async fn only_web_links_from_a_mail_open_in_the_browser() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_recipient_field_is_offered_the_contacts_the_engine_announced() {
+    let app = start(MockFixture::standard(base()));
+    let offered = tokio::time::timeout(WAIT, async {
+        loop {
+            let offered = app
+                .bridge
+                .recipient_suggestions("ali".into())
+                .await
+                .unwrap();
+            if !offered.is_empty() {
+                return offered;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the address book arrived");
+    assert_eq!(offered.len(), 1);
+    assert!(matches!(
+        &offered[0].kind,
+        alcedo_app::contract::RecipientSuggestionKind::Person { text } if text == "Alice <alice@example.com>"
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn window_size_is_saved_on_flush_not_on_every_resize() {
     let app = start(MockFixture::standard(base()));
     for width in [900, 1000, 1100] {

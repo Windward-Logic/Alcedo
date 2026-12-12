@@ -19,9 +19,10 @@ pub use dto::{
     FolderPickerDto, FolderTreeDto, HeaderButtonDto, HeaderDto, KeyDto, LabelPartDto, ListMeta,
     ListWindow, LogCategory, LogEntryDto, LogOutcome, MenuAnchor, MenuDto, MenuItemDto,
     MenuSectionDto, MenuSectionStyle, MenuTarget, PaletteDto, PaletteRowDto, PickerRowDto,
-    ReaderDto, RowDto, SearchDto, SearchFilter, SearchScope, SearchSuggestionDto, SelectionBarDto,
-    SelectionDto, SelectionToggleDto, SortDto, StatusDto, SuggestionKind, ToastDto, ToggleState,
-    UnreadDto, ViewKey,
+    ReaderDto, RecipientDto, RecipientField, RecipientFieldDto, RecipientSuggestionDto,
+    RecipientSuggestionKind, RowDto, SearchDto, SearchFilter, SearchScope, SearchSuggestionDto,
+    SelectionBarDto, SelectionDto, SelectionToggleDto, SortDto, StatusDto, SuggestionKind,
+    ToastDto, ToggleState, UnreadDto, ViewKey,
 };
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,

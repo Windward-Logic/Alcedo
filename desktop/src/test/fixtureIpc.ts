@@ -53,6 +53,8 @@ export function fixtureIpc(): Ipc {
           const slice: ListWindow = { ...window, start, rows: window.rows.slice(start, start + len) };
           return slice;
         }
+        case 'recipient_suggestions':
+          return [];
         case 'search_suggestions':
           return standardScreen.search_suggestions;
         case 'intent': {
