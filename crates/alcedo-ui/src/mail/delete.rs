@@ -659,6 +659,7 @@ impl PendingDeleteConfirm {
     /// Undo brought `undone` back: stop waiting for them and forget what was
     /// confirmed of them. Returns true when nothing is left to wait for.
     pub(super) fn forget_undone(&mut self, undone: &[MessageId]) -> bool {
+        let undone: HashSet<MessageId> = undone.iter().copied().collect();
         self.ids.retain(|id| !undone.contains(id));
         self.moved_ids.retain(|id| !undone.contains(id));
         self.undoable.clear();
