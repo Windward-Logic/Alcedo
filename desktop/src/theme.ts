@@ -1,5 +1,7 @@
 // The mail canvas follows the app theme: the colours Rust needs to adapt
 // dark-mode mail are read from the CSS variables and sent as #rrggbb.
+import { useSyncExternalStore } from 'react';
+
 import type { ThemePaintDto } from './bindings/ThemePaintDto';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -37,4 +39,15 @@ export function watchTheme(onChange: (paint: ThemePaintDto) => void): () => void
   send();
   query.addEventListener('change', send);
   return () => query.removeEventListener('change', send);
+}
+
+function subscribeToScheme(onChange: () => void): () => void {
+  const query = window.matchMedia(DARK_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/** Whether the OS asks for dark colours, as it is now. */
+export function useDarkScheme(): boolean {
+  return useSyncExternalStore(subscribeToScheme, () => window.matchMedia(DARK_QUERY).matches);
 }

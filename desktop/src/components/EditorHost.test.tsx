@@ -17,7 +17,7 @@ function post(data: unknown, source: Window | null, origin = 'alcedo-mail://loca
 
 describe('EditorHost', () => {
   it('shows the editor page in a frame with scripts and its own origin only', () => {
-    const { container } = render(<EditorHost src={SRC} />);
+    const { container } = render(<EditorHost src={SRC} fontPx={14} />);
     const frame = container.querySelector('iframe')!;
     expect(frame.getAttribute('src')).toBe(SRC);
     expect(frame.getAttribute('sandbox')).toBe(EDITOR_FRAME_SANDBOX);
@@ -28,7 +28,7 @@ describe('EditorHost', () => {
   it('passes on ready and html from its frame and nothing from elsewhere', () => {
     const onReady = vi.fn();
     const onHtml = vi.fn();
-    const { container } = render(<EditorHost src={SRC} onReady={onReady} onHtml={onHtml} />);
+    const { container } = render(<EditorHost src={SRC} fontPx={14} onReady={onReady} onHtml={onHtml} />);
     const frame = frameWindowOf(container);
     post({ type: 'ready' }, window);
     post({ type: 'html', html: 'forged' }, window);
@@ -43,27 +43,51 @@ describe('EditorHost', () => {
 
   it('sends GNOME’s calls to its frame, at the frame’s exact origin', async () => {
     const ref = createRef<EditorHandle>();
-    const { container } = render(<EditorHost src={SRC} ref={ref} />);
+    const { container } = render(<EditorHost src={SRC} fontPx={14} ref={ref} />);
     const frame = frameWindowOf(container);
     const posted = vi.spyOn(frame, 'postMessage').mockImplementation(() => undefined);
     post({ type: 'ready' }, frame);
+    posted.mockClear();
     ref.current!.exec('bold');
     ref.current!.setHtml('<p>x</p>', true);
     ref.current!.placeCaretAt(3, 4);
     const html = ref.current!.getHtml();
     expect(posted.mock.calls).toEqual([
-      [{ type: 'call', id: 1, name: 'exec', args: ['bold', null] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 2, name: 'setHtml', args: ['<p>x</p>', true] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 3, name: 'placeCaretAt', args: [3, 4] }, 'alcedo-mail://localhost'],
-      [{ type: 'call', id: 4, name: 'getHtml', args: [] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 5, name: 'exec', args: ['bold', null] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 6, name: 'setHtml', args: ['<p>x</p>', true] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 7, name: 'placeCaretAt', args: [3, 4] }, 'alcedo-mail://localhost'],
+      [{ type: 'call', id: 8, name: 'getHtml', args: [] }, 'alcedo-mail://localhost'],
     ]);
-    post({ type: 'result', id: 4, value: '<p>x</p>' }, frame);
+    post({ type: 'result', id: 8, value: '<p>x</p>' }, frame);
     await expect(html).resolves.toBe('<p>x</p>');
+  });
+
+  it('gives the frame the theme and text size once it is ready, and again when they change', () => {
+    const { container, rerender } = render(<EditorHost src={SRC} fontPx={16} />);
+    const frame = frameWindowOf(container);
+    const posted = vi.spyOn(frame, 'postMessage').mockImplementation(() => undefined);
+    const looks = () =>
+      posted.mock.calls.map(([message]) => {
+        const { name, args } = message as { name: string; args: unknown[] };
+        return [name, ...args];
+      });
+    expect(looks()).toEqual([]);
+    post({ type: 'ready' }, frame);
+    expect(looks().slice(-2)).toEqual([
+      ['setTheme', false],
+      ['setFontSize', 16],
+    ]);
+    posted.mockClear();
+    rerender(<EditorHost src={SRC} fontPx={20} />);
+    expect(looks()).toEqual([
+      ['setTheme', false],
+      ['setFontSize', 20],
+    ]);
   });
 
   it('stops listening when it goes away', () => {
     const onHtml = vi.fn();
-    const { container, unmount } = render(<EditorHost src={SRC} onHtml={onHtml} />);
+    const { container, unmount } = render(<EditorHost src={SRC} fontPx={14} onHtml={onHtml} />);
     const frame = frameWindowOf(container);
     unmount();
     post({ type: 'html', html: 'late' }, frame);

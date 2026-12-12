@@ -34,6 +34,7 @@ function Harness() {
       <EditorHost
         ref={editor}
         src={`${MAIL_ORIGIN}/compose/1`}
+        fontPx={18}
         onReady={() => record({ type: 'ready' })}
         onHtml={(html) => record({ type: 'html', html })}
       />

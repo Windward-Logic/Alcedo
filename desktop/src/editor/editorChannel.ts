@@ -15,6 +15,8 @@ export const EDITOR_CALLS = [
   'placeCaretAt',
   'focus',
   'scrollToStart',
+  'setTheme',
+  'setFontSize',
 ] as const;
 
 export type EditorCall = (typeof EDITOR_CALLS)[number];

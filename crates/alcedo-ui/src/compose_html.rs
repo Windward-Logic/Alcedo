@@ -304,16 +304,11 @@ impl ComposeHtmlEditor {
     }
 
     pub fn apply_theme(&self, dark: bool) {
-        let script = format!("document.body.classList.toggle('dark', {dark});");
-        self.web_view
-            .evaluate_javascript(&script, None, None, None::<&gio::Cancellable>, |_| {});
+        self.run_js(&set_theme_script(dark));
     }
 
     pub fn apply_font_size(&self, px: i32) {
-        let px = clamp_font_size(px);
-        let script = format!("document.body.style.fontSize = '{px}px';");
-        self.web_view
-            .evaluate_javascript(&script, None, None, None::<&gio::Cancellable>, |_| {});
+        self.run_js(&set_font_size_script(clamp_font_size(px)));
         if let Some(fragment) = self.preview_fragment.borrow().clone() {
             self.preview_view
                 .load_html(&wrap_preview_document(&fragment), Some("about:blank"));
@@ -483,9 +478,13 @@ fn build_compose_web_view(
                 return;
             }
             compose_ready.set(true);
-            let px = editor_font_size();
-            let font_script = format!("document.body.style.fontSize = '{px}px';");
-            view.evaluate_javascript(&font_script, None, None, None::<&gio::Cancellable>, |_| {});
+            view.evaluate_javascript(
+                &set_font_size_script(editor_font_size()),
+                None,
+                None,
+                None::<&gio::Cancellable>,
+                |_| {},
+            );
             let Some(pending) = pending_display_html.borrow_mut().take() else {
                 return;
             };
@@ -755,6 +754,14 @@ fn set_html_script(html: &str, focus_at_start: bool) -> String {
     )
 }
 
+fn set_theme_script(dark: bool) -> String {
+    format!("window.alcedoCompose.setTheme({dark})")
+}
+
+fn set_font_size_script(px: i32) -> String {
+    format!("window.alcedoCompose.setFontSize({px})")
+}
+
 fn js_string_literal(value: &str) -> String {
     let mut out = String::from('"');
     for ch in value.chars() {
@@ -779,6 +786,7 @@ mod tests {
     use super::{
         ComposeHtmlEditor, EDITOR_SCRIPT_TAG, compose_editor_page, inline_editor_script,
         js_string_literal, paste_as_plain_text_insert_at, preview_wrapper_css,
+        set_font_size_script, set_theme_script,
     };
     use relm4::gtk;
     use relm4::gtk::gio;
@@ -1003,6 +1011,24 @@ mod tests {
             pump_until("the body to reach the snapshot", || {
                 *snapshot.borrow() == "<div>from gnome</div>"
             });
+        });
+    }
+
+    #[test]
+    fn the_page_takes_the_theme_and_the_text_size_from_its_host() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            let is_dark = "String(document.body.classList.contains('dark'))";
+            let size = "document.body.style.fontSize";
+            eval(editor, &format!("{}; 'ok'", set_theme_script(true)));
+            assert_eq!(eval(editor, is_dark), "true");
+            eval(editor, &format!("{}; 'ok'", set_theme_script(false)));
+            assert_eq!(eval(editor, is_dark), "false");
+            eval(editor, &format!("{}; 'ok'", set_font_size_script(18)));
+            assert_eq!(eval(editor, size), "18px");
+            eval(editor, &format!("{}; 'ok'", set_font_size_script(400)));
+            assert_eq!(eval(editor, size), "24px");
         });
     }
 

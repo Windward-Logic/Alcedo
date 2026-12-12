@@ -98,6 +98,18 @@ try {
   await waitUntil('typing to reach the page', async () => (await acceptedHtml()).some((html) => html.includes('typed')), 5_000).catch(() => {});
   expect(editorBox && (await acceptedHtml()).some((html) => html.includes('typed')), 'typing in the frame reaches the page');
 
+  // The host sends the editor its text size (the test page asks for 18) and
+  // the theme; the frame's policy would block a script from outside it.
+  const look = async () => {
+    await app.frame(await app.find('css selector', 'iframe.editor-frame'));
+    const seen = await app.run("return [document.body.style.fontSize, document.body.classList.contains('dark')]");
+    await app.topFrame();
+    return seen;
+  };
+  const prefersDark = await app.run("return matchMedia('(prefers-color-scheme: dark)').matches");
+  const [fontSize, isDark] = await look();
+  expect(fontSize === '18px' && isDark === prefersDark, `the editor has the host's text size and theme (got ${fontSize}, dark ${isDark})`);
+
   // --- The frame's policy: its own script file only, no network ---
   const frameFacts = await inFrame(
     'iframe.editor-frame',

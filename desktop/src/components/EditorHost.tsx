@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from
 
 import { type EditorEvent, EditorChannel } from '../editor/editorChannel';
 import { t } from '../i18n/t';
+import { useDarkScheme } from '../theme';
 
 /**
  * Exactly these sandbox flags. Scripts: the editor's own file (its policy
@@ -12,7 +13,7 @@ import { t } from '../i18n/t';
  */
 export const EDITOR_FRAME_SANDBOX = 'allow-scripts allow-same-origin';
 
-/** GNOME's nine editor calls (`compose_html.rs`), by the page. */
+/** GNOME's editor calls for the body (`compose_html.rs`), by the page. */
 export interface EditorHandle {
   exec(command: string, value?: string | null): void;
   insertHTML(html: string): void;
@@ -28,6 +29,8 @@ export interface EditorHandle {
 interface Props {
   /** The editor page on the mail origin (`…/compose/<id>`). */
   src: string;
+  /** The editor's text size in pixels (GNOME's `editor-font-size`). */
+  fontPx: number;
   ref?: Ref<EditorHandle>;
   onReady?(): void;
   /** The body as HTML, after each change in the editor. */
@@ -40,13 +43,24 @@ function fire(promise: Promise<unknown>): void {
 }
 
 /** The compose editor frame and the calls the page makes on it. */
-export function EditorHost({ src, ref, onReady, onHtml }: Props) {
+export function EditorHost({ src, fontPx, ref, onReady, onHtml }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<EditorChannel | null>(null);
+  const dark = useDarkScheme();
+  /** The frame's policy blocks scripts from outside it, so its colours and
+   * text size go as calls, on every load of the page and on every change. */
+  const sendLook = () => {
+    const current = channel.current;
+    if (!current) return;
+    fire(current.call('setTheme', dark));
+    fire(current.call('setFontSize', fontPx));
+  };
   const onEvent = useEffectEvent((event: EditorEvent) => {
-    if (event.type === 'ready') onReady?.();
-    else onHtml?.(event.html);
+    if (event.type !== 'ready') return onHtml?.(event.html);
+    sendLook();
+    onReady?.();
   });
+  const onLookChange = useEffectEvent(sendLook);
 
   useEffect(() => {
     const current = new EditorChannel(src, () => frame.current?.contentWindow ?? null, onEvent);
@@ -59,6 +73,9 @@ export function EditorHost({ src, ref, onReady, onHtml }: Props) {
       channel.current = null;
     };
   }, [src]);
+
+  // After the channel above; a call made before the page is ready waits.
+  useEffect(() => onLookChange(), [dark, fontPx]);
 
   useImperativeHandle(ref, (): EditorHandle => {
     const call: EditorChannel['call'] = (name, ...args) =>

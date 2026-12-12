@@ -668,7 +668,21 @@ function resetImgSize(img) {
   postHtml(commitChange("command"));
 }
 
+// The editor's text size in pixels, within the range of the setting.
+var MIN_FONT_PX = 10;
+var MAX_FONT_PX = 24;
+
 window.alcedoCompose = {
+  setTheme: function (dark) {
+    document.body.classList.toggle("dark", dark === true);
+  },
+  setFontSize: function (px) {
+    if (typeof px !== "number" || !isFinite(px)) {
+      return;
+    }
+    var clamped = Math.min(MAX_FONT_PX, Math.max(MIN_FONT_PX, Math.round(px)));
+    document.body.style.fontSize = clamped + "px";
+  },
   exec: function (cmd, value) {
     runAsCommand(function () {
       document.execCommand(cmd, false, value || null);
@@ -955,7 +969,7 @@ window.addEventListener("resize", function () {
   positionImgOverlay();
 });
 
-// The calls the desktop host may make, the same nine the GNOME app runs as
+// The calls the desktop host may make, the same ones the GNOME app runs as
 // scripts. Anything else in a message is ignored.
 var HOST_CALLS = {
   exec: 1,
@@ -967,6 +981,8 @@ var HOST_CALLS = {
   placeCaretAt: 1,
   focus: 1,
   scrollToStart: 1,
+  setTheme: 1,
+  setFontSize: 1,
 };
 
 function isHostArgument(value) {

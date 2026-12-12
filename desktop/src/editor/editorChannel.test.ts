@@ -1,4 +1,6 @@
-import { EditorChannel, type EditorEvent, frameOrigin } from './editorChannel';
+import editorScript from '../../../data/resources/compose/editor.js?raw';
+
+import { EDITOR_CALLS, EditorChannel, type EditorEvent, frameOrigin } from './editorChannel';
 
 const SRC = 'alcedo-mail://localhost/compose/1';
 const ORIGIN = 'alcedo-mail://localhost';
@@ -23,6 +25,14 @@ describe('frameOrigin', () => {
   it('names a custom scheme frame by scheme and host, as its messages do', () => {
     expect(frameOrigin(SRC)).toBe(ORIGIN);
     expect(frameOrigin('http://alcedo-mail.localhost/compose/9')).toBe('http://alcedo-mail.localhost');
+  });
+});
+
+describe('the editor page', () => {
+  it('accepts exactly the calls the host makes', () => {
+    const table = /var HOST_CALLS = \{([^}]*)\}/.exec(editorScript)?.[1] ?? '';
+    const accepted = Array.from(table.matchAll(/(\w+): 1/g), (match) => match[1]);
+    expect(accepted).toEqual([...EDITOR_CALLS]);
   });
 });
 
