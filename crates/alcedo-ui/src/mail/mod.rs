@@ -134,6 +134,8 @@ mod calendar;
 mod chrome;
 mod compose;
 mod delete;
+#[cfg(test)]
+mod demo_sign_in_tests;
 mod drafts;
 mod folder_ops;
 mod folder_peek;

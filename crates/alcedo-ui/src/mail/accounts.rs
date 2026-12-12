@@ -97,6 +97,12 @@ impl MailModel {
                         }
                     }
                     AuthMethod::OAuth2 { .. } => {
+                        // The demo has no real account to sign in to: never
+                        // open the provider's page from it.
+                        if self.mock {
+                            tracing::info!("Sign in again (mock — no browser)");
+                            return;
+                        }
                         if self.oauth_reauth_in_flight {
                             return;
                         }
