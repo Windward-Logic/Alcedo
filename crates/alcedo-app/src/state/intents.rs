@@ -11,8 +11,8 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    activity, asking, columns, conversations, deleting, folder_editing, folder_menus, folding,
-    moving, overlays, palette, search,
+    activity, asking, columns, composing, conversations, deleting, folder_editing, folder_menus,
+    folding, moving, overlays, palette, search,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -27,9 +27,17 @@ pub(super) fn apply<Tz: TimeZone>(
 ) -> Result<Outcome, IntentError> {
     let mut out = Outcome::default();
     match intent {
+        Intent::ComposeNew { to } => composing::compose(state, to.as_deref(), &mut out),
+        Intent::ComposerEdit { id, change } => composing::edit(state, id, change, &mut out)?,
+        Intent::ComposerBody { id, body, format } => {
+            composing::set_body(state, id, body, format)?;
+        }
+        Intent::Discard { id } => composing::discard(state, id, &mut out)?,
         Intent::SelectView { view } => {
             known_view(state, view)?;
+            let left = state.view;
             switch_view(state, view, &mut out);
+            composing::view_chosen(state, left, &mut out);
             state.settings.last_folder = Some(state.last_folder_for(view));
             save_settings(state, &mut out);
         }
@@ -46,12 +54,15 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::FocusSearch { select_all: true });
         }
         Intent::Select { ids, mode } => {
+            listed(state, &ids)?;
+            composing::leave(state, &mut out);
             select(state, &ids, mode)?;
             state.list.touch();
             state.pick_open_message(&ids, now, &mut out);
             state.show_selection(now, &mut out);
         }
         Intent::SelectAll => {
+            composing::leave(state, &mut out);
             state.selection.select_all(state.list.ids());
             state.list.touch();
             state.show_selection(now, &mut out);
@@ -62,7 +73,11 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::SetFlagged { target, flagged } => {
             change_flags(state, target, FlagChange::Flagged(flagged), now, &mut out)?;
         }
-        Intent::Delete => deleting::delete_selection(state, now, &mut out),
+        // As in GNOME, Delete over the composer is about the message written.
+        Intent::Delete => match state.composing.shown_id() {
+            Some(id) => composing::discard(state, id, &mut out)?,
+            None => deleting::delete_selection(state, now, &mut out),
+        },
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
         Intent::AnswerConfirm { id, accept, date } => {
@@ -120,7 +135,14 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::AnswerPicker { id, folder } => {
             overlays::answer_picker(state, id, folder, now, &mut out)?;
         }
-        Intent::OpenRowMenu { id } => overlays::open_row_menu(state, id, now, &mut out)?,
+        Intent::OpenRowMenu { id } => {
+            // A menu on a row not selected yet selects it, to read it.
+            listed(state, &[id])?;
+            if !state.selection.contains(id) {
+                composing::leave(state, &mut out);
+            }
+            overlays::open_row_menu(state, id, now, &mut out)?;
+        }
         Intent::OpenFolderMenu { target } => folder_menus::open(state, target, &mut out)?,
         Intent::CloseMenu => overlays::close_menu(state, &mut out),
         Intent::OpenMainMenu => overlays::open_main_menu(state, &mut out),
@@ -272,6 +294,16 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     out.patch(PatchKind::Status {
         status: state.status_dto(),
     });
+}
+
+/// Refuse rows the list does not hold before anything changes: a refused intent
+/// sends no patch, so the screen would not learn that the composer was left.
+fn listed(state: &AppState, ids: &[MessageId]) -> Result<(), IntentError> {
+    if ids.iter().all(|id| state.list.position(*id).is_some()) {
+        Ok(())
+    } else {
+        Err(IntentError::UnknownMessage)
+    }
 }
 
 fn known_view(state: &AppState, view: ViewKey) -> Result<(), IntentError> {

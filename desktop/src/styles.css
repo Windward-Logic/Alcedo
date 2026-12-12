@@ -933,6 +933,7 @@ button:disabled {
 }
 
 .dialog {
+  min-width: 320px;
   max-width: 372px;
   padding: 24px;
   border-radius: 15px;
@@ -1730,4 +1731,211 @@ button.activity-row-head:hover {
 .sel-label {
   margin-left: auto;
   font-weight: 700;
+}
+
+/* The composer stands in the reader's place (`composer.rs` in GNOME). */
+.composer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.composer[hidden] {
+  display: none;
+}
+
+.composer:focus {
+  outline: none;
+}
+
+.composer-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.composer-title {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.composer-button,
+.composer-format {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.composer-button:enabled:hover,
+.composer-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.composer-button:disabled,
+.composer-format:disabled,
+.composer-send:disabled {
+  opacity: 0.5;
+}
+
+.composer-toggle {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.composer-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 700;
+}
+
+.composer-fields {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: 6px 12px 0;
+}
+
+.composer-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.composer-label {
+  flex: none;
+  width: 58px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim-fg);
+}
+
+.composer-field input,
+.composer-field select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.composer-field select {
+  appearance: none;
+  padding: 8px 32px 8px 10px;
+  background: var(--border);
+  font-weight: 700;
+}
+
+/* The system's arrow goes with its look; this one is drawn over the list. */
+.composer-account > .icon {
+  margin-left: -36px;
+  margin-right: 12px;
+  pointer-events: none;
+}
+
+/* The row being typed in, as GNOME marks it. */
+.composer-field:has(input:focus) {
+  background: var(--accent-soft);
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.composer-field input:focus {
+  outline: none;
+}
+
+.composer-from {
+  position: relative;
+}
+
+.composer-choices {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 66px;
+  z-index: 5;
+  max-height: 200px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--view-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.composer-choices button {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.composer-choices button:hover,
+.composer-choices [aria-selected='true'] button {
+  background: var(--accent-soft);
+}
+
+.composer-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+.composer-format {
+  background: var(--border);
+  font-weight: 700;
+}
+
+.composer-body {
+  flex: 1;
+  min-height: 120px;
+  margin: 0 12px 10px;
+  padding: 12px;
+  resize: none;
+  border: 0;
+  border-radius: 12px;
+  background: var(--view-bg);
+  color: inherit;
+  font-family: inherit;
+  line-height: 1.5;
 }

@@ -4,9 +4,9 @@ use alcedo_core::{AccountId, FolderId, MessageId};
 use serde::{Deserialize, Serialize};
 
 use super::dto::{
-    AccountDto, ActionDto, ActivityDto, AuthNoticeDto, ConfirmDto, FilterChange, FolderEditorDto,
-    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto,
-    SearchScope, StatusDto, ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
+    ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
+    MenuTarget, PaletteDto, ReaderDto, SearchScope, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::settings::SettingsDto;
 
@@ -15,6 +15,25 @@ use super::settings::SettingsDto;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type")]
 pub enum Intent {
+    /// Start a new message, or go back to the one being written. `to` joins
+    /// its recipients.
+    ComposeNew {
+        to: Option<String>,
+    },
+    ComposerEdit {
+        id: u32,
+        change: ComposerChange,
+    },
+    /// The body, sent when typing pauses and before the composer is left.
+    ComposerBody {
+        id: u32,
+        body: String,
+        format: BodyFormat,
+    },
+    /// Close the composer, after a question when it holds something.
+    Discard {
+        id: u32,
+    },
     SelectView {
         view: ViewKey,
     },
@@ -339,6 +358,8 @@ pub struct Snapshot {
     pub settings: SettingsDto,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
+    /// The message being written, if there is one.
+    pub composer: Option<ComposerDto>,
     pub picker: Option<FolderPickerDto>,
     pub menu: Option<MenuDto>,
     pub folder_editor: Option<FolderEditorDto>,
@@ -408,6 +429,10 @@ pub enum PatchKind {
     /// The question on screen now, if any.
     Confirm {
         confirm: Option<ConfirmDto>,
+    },
+    /// The composer opened, closed, was covered or changed by Rust.
+    Composer {
+        composer: Option<Box<ComposerDto>>,
     },
     /// The activity dialog on screen now, if any.
     Activity {

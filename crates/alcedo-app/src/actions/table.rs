@@ -409,7 +409,8 @@ pub const ACTIONS: &[ActionSpec] = &[
             ActionIcon::NewMessage,
             &["compose", "new"],
         ),
-        enabled_when: not_yet,
+        enabled_when: |c| c.account.is_some(),
+        intent: |_| Some(Intent::ComposeNew { to: None }),
         ..PLAIN
     },
     ActionSpec {

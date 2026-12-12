@@ -5,7 +5,7 @@
 use alcedo_core::{Contact, ContactStatus, Folder, SpecialUse, folder_display_name};
 use alcedo_i18n::trf;
 
-use super::{ACTIONS, ActionContext, Category, GO_FOLDER_PREFIX, find};
+use super::{ACTIONS, ActionContext, COMPOSE, COMPOSE_TO_PREFIX, Category, GO_FOLDER_PREFIX, find};
 use crate::command_rank::fuzzy_score;
 use crate::contract::{ActionIcon, PaletteRowDto};
 use crate::search_suggestions::SEARCH_OPERATORS;
@@ -13,9 +13,6 @@ use crate::shortcuts::key_labels;
 
 /// Most rows listed, as in GNOME.
 const MAX_ROWS: usize = 50;
-
-/// The action that writes to someone; the rows for people use it.
-const COMPOSE: &str = "app.compose";
 
 /// What the rows beyond the commands are made from.
 pub struct PaletteSources<'a> {
@@ -165,7 +162,7 @@ fn contact_rows(needle: &str, context: &ActionContext, contacts: &[Contact]) -> 
             let is_named = contact.email.to_ascii_lowercase().contains(needle)
                 || name.to_ascii_lowercase().contains(needle);
             is_named.then(|| PaletteRowDto {
-                action: COMPOSE.to_string(),
+                action: format!("{COMPOSE_TO_PREFIX}{}", contact.email),
                 label: trf!("Compose to {recipient}", recipient = name),
                 subtitle: contact.email.clone(),
                 icon: ActionIcon::Person,

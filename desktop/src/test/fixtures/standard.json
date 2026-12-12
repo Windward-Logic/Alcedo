@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 28,
+    "seq": 29,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -370,7 +370,7 @@
             "label": "Compose",
             "tooltip": "Compose (Ctrl+N)",
             "icon": "newMessage",
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-reply",
@@ -467,10 +467,14 @@
       "keyboard_shortcut_overrides": [],
       "rail_visible": true,
       "activity_log_limit": 200,
-      "activity_log_filter": 63
+      "activity_log_filter": 63,
+      "compose_format": "plain",
+      "compose_format_by_account": [],
+      "editor_font_size": 14
     },
     "toasts": [],
     "confirm": null,
+    "composer": null,
     "picker": null,
     "menu": null,
     "folder_editor": null,
@@ -1727,7 +1731,7 @@
   },
   "multi_select": {
     "snapshot": {
-      "seq": 37,
+      "seq": 38,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -2140,7 +2144,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -2210,10 +2214,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -3465,7 +3473,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 55,
+      "seq": 56,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3835,7 +3843,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -3932,7 +3940,10 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [
         {
@@ -3944,6 +3955,7 @@
         }
       ],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -5169,7 +5181,7 @@
   },
   "move_picker": {
     "snapshot": {
-      "seq": 33,
+      "seq": 34,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -5539,7 +5551,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -5636,10 +5648,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": {
         "id": 1,
         "title": "Move to Folder",
@@ -6982,7 +6998,7 @@
   },
   "row_menu": {
     "snapshot": {
-      "seq": 39,
+      "seq": 40,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -7352,7 +7368,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -7449,10 +7465,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -8859,7 +8879,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 39,
+      "seq": 40,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -9229,7 +9249,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -9326,10 +9346,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -10658,7 +10682,7 @@
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 33,
+      "seq": 34,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -11028,7 +11052,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -11125,10 +11149,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": {
@@ -12474,7 +12502,7 @@
   },
   "column_menu": {
     "snapshot": {
-      "seq": 33,
+      "seq": 34,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -12844,7 +12872,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -12941,10 +12969,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": {
         "anchor": "pointer",
@@ -14287,7 +14319,7 @@
   },
   "conversations": {
     "snapshot": {
-      "seq": 37,
+      "seq": 38,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -14657,7 +14689,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -14754,10 +14786,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -16009,7 +16045,7 @@
   },
   "search": {
     "snapshot": {
-      "seq": 43,
+      "seq": 44,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -16415,7 +16451,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -16512,10 +16548,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -16987,7 +17027,7 @@
   },
   "main_menu": {
     "snapshot": {
-      "seq": 29,
+      "seq": 30,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -17357,7 +17397,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -17454,10 +17494,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": {
         "anchor": "main_button",
@@ -19100,7 +19144,7 @@
   },
   "palette": {
     "snapshot": {
-      "seq": 31,
+      "seq": 32,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -19470,7 +19514,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -19567,10 +19611,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,
@@ -19793,7 +19841,7 @@
               "Ctrl",
               "N"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "search.op.after",
@@ -21274,7 +21322,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 57,
+      "seq": 58,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -21644,7 +21692,7 @@
               "label": "Compose",
               "tooltip": "Compose (Ctrl+N)",
               "icon": "newMessage",
-              "enabled": false
+              "enabled": true
             },
             {
               "action": "win.mail-reply",
@@ -21741,10 +21789,14 @@
         "keyboard_shortcut_overrides": [],
         "rail_visible": true,
         "activity_log_limit": 200,
-        "activity_log_filter": 63
+        "activity_log_filter": 63,
+        "compose_format": "plain",
+        "compose_format_by_account": [],
+        "editor_font_size": 14
       },
       "toasts": [],
       "confirm": null,
+      "composer": null,
       "picker": null,
       "menu": null,
       "folder_editor": null,

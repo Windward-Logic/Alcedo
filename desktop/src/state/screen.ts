@@ -4,6 +4,7 @@ import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
+import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
@@ -37,6 +38,8 @@ export interface Screen {
   toasts: ToastDto[];
   /** The question that waits for an answer, if any. */
   confirm: ConfirmDto | null;
+  /** The message being written, if there is one. */
+  composer: ComposerDto | null;
   /** The folder picker, while it is open. */
   picker: FolderPickerDto | null;
   /** The main menu or a right-click menu, while one is open. */
@@ -75,6 +78,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     actions: snapshot.actions,
     toasts: snapshot.toasts,
     confirm: snapshot.confirm,
+    composer: snapshot.composer,
     picker: snapshot.picker,
     menu: snapshot.menu,
     palette: snapshot.palette,
@@ -131,6 +135,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'Confirm':
       next.confirm = kind.confirm;
+      break;
+    case 'Composer':
+      next.composer = kind.composer;
       break;
     case 'Picker':
       next.picker = kind.picker;

@@ -2,6 +2,7 @@
 import type { AccountDto } from "./AccountDto";
 import type { ActivityDto } from "./ActivityDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
+import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { FolderEditorDto } from "./FolderEditorDto";
 import type { FolderPickerDto } from "./FolderPickerDto";
@@ -15,4 +16,4 @@ import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
 
-export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "FocusSearch", select_all: boolean, } | { "type": "Settings", settings: SettingsDto, } | { "type": "Palette", palette: PaletteDto | null, } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, } | { "type": "Activity", activity: ActivityDto | null, } | { "type": "Picker", picker: FolderPickerDto | null, } | { "type": "Menu", menu: MenuDto | null, } | { "type": "FolderEditor", editor: FolderEditorDto | null, };
+export type PatchKind = { "type": "Accounts", accounts: Array<AccountDto>, } | { "type": "FolderTree", tree: FolderTreeDto, } | { "type": "FolderTreeRemoved", account: string, } | { "type": "Unread", unread: Array<UnreadDto>, } | { "type": "ListChanged", list: ListMeta, } | { "type": "Reader", reader: ReaderDto | null, } | { "type": "Status", status: StatusDto, } | { "type": "AuthRequired", notices: Array<AuthNoticeDto>, } | { "type": "FocusSearch", select_all: boolean, } | { "type": "Settings", settings: SettingsDto, } | { "type": "Palette", palette: PaletteDto | null, } | { "type": "Toasts", toasts: Array<ToastDto>, } | { "type": "Confirm", confirm: ConfirmDto | null, } | { "type": "Composer", composer: ComposerDto | null, } | { "type": "Activity", activity: ActivityDto | null, } | { "type": "Picker", picker: FolderPickerDto | null, } | { "type": "Menu", menu: MenuDto | null, } | { "type": "FolderEditor", editor: FolderEditorDto | null, };

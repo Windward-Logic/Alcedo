@@ -188,7 +188,7 @@ fn edit_folder_is_offered_only_for_a_folder_that_can_be_renamed() {
 }
 
 #[test]
-fn writing_buttons_are_shown_but_cannot_be_pressed_yet() {
+fn only_compose_of_the_writing_buttons_can_be_pressed_yet() {
     let session = Session::inbox();
 
     let header = session.state.list_meta().header;
@@ -200,7 +200,7 @@ fn writing_buttons_are_shown_but_cannot_be_pressed_yet() {
         .collect();
     assert_eq!(
         buttons,
-        [("Compose", false), ("Reply", false), ("Forward", false)]
+        [("Compose", true), ("Reply", false), ("Forward", false)]
     );
     assert_eq!(header.main_menu[0].tooltip, "Main Menu (F10)");
     assert_eq!(header.mail[0].tooltip, "Compose (Ctrl+N)");

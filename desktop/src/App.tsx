@@ -5,6 +5,7 @@ import type { Intent } from './bindings/Intent';
 import { ActivityDialog } from './components/ActivityDialog';
 import { AppRail } from './components/AppRail';
 import { CommandPalette } from './components/CommandPalette';
+import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ContextMenu, type Point } from './components/ContextMenu';
 import { FolderEditorDialog } from './components/FolderEditorDialog';
@@ -49,7 +50,10 @@ function keysInEffect({ actions, confirm, picker, folderEditor, activity, menu, 
 }
 
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
-  const { settings } = screen;
+  const ipc = useIpc();
+  const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
+  const { settings, composer } = screen;
+  const canCompose = screen.list.header.mail.some((button) => button.action === 'app.compose' && button.enabled);
   const runAction = useCallback((id: string) => send({ type: 'RunAction', id }), [send]);
   const { actions, confirm, picker, folderEditor, activity, menu, palette } = screen;
   const keys = useMemo(
@@ -62,7 +66,9 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   return (
     <div className="window">
       <div className="window-body">
-        {settings.rail_visible && <AppRail />}
+        {settings.rail_visible && (
+          <AppRail canCompose={canCompose} onCompose={() => runAction('app.compose')} />
+        )}
         <FolderPane
           accounts={screen.accounts}
           trees={screen.folderTrees}
@@ -115,17 +121,22 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                 send({ type: 'OpenColumnMenu' });
               }}
             />
-            <Reader
-              reader={screen.reader}
-              placeholder={screen.list.selection.placeholder}
-              toolbar={<MailToolbar
-                  label={screen.list.header.mail_label}
-                  buttons={screen.list.header.mail}
-                  onRun={runAction}
-                />}
-              onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
-              onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
-            />
+            {!composer?.is_shown && (
+              <Reader
+                reader={screen.reader}
+                placeholder={screen.list.selection.placeholder}
+                toolbar={<MailToolbar
+                    label={screen.list.header.mail_label}
+                    buttons={screen.list.header.mail}
+                    onRun={runAction}
+                  />}
+                onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
+                onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
+              />
+            )}
+            {composer && (
+              <Composer key={composer.id} composer={composer} fontPx={settings.editor_font_size} submit={submit} />
+            )}
           </div>
         </main>
         <Overlays screen={screen} send={send} menuAt={menuAt} />

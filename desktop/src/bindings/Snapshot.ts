@@ -3,6 +3,7 @@ import type { AccountDto } from "./AccountDto";
 import type { ActionDto } from "./ActionDto";
 import type { ActivityDto } from "./ActivityDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
+import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { FolderEditorDto } from "./FolderEditorDto";
 import type { FolderPickerDto } from "./FolderPickerDto";
@@ -24,7 +25,11 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, palette: PaletteDto | null, activity: ActivityDto | null, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
+/**
+ * The message being written, if there is one.
+ */
+composer: ComposerDto | null, picker: FolderPickerDto | null, menu: MenuDto | null, folder_editor: FolderEditorDto | null, palette: PaletteDto | null, activity: ActivityDto | null, 
 /**
  * The action table; the front end has no keys of its own.
  */

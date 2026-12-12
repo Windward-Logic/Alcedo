@@ -26,6 +26,10 @@ const PATHS = {
   close: 'M4 4l8 8M12 4l-8 8',
   calendar: 'M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2.5v3M10.5 2.5v3',
   size: 'M2.5 9.5h11v4h-11zM2.5 9.5L4 3.5h8l1.5 6M11 11.5h.5',
+  send: 'M2 7.5l12-5-4 12-2.5-5zM7.5 9.5L14 2.5',
+  newWindow: 'M9 2.5h4.5V7M13.5 2.5L8 8M11 9v4.5H2.5V5H7',
+  signature: 'M2.5 13.5h11M4 11l1-3 6-6 2 2-6 6z',
+  snippet: 'M3 2.5h7v11H3zM5 5.5h3M5 8h3M12.5 2.5L11 7h2.5L12 11.5',
   // The commands' icons, by the names Rust gives them (`ActionIcon`).
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
   newMessage: 'M7.5 3h-5v10.5H13v-5M6 10l.5-2.5 6-6 2 2-6 6z',

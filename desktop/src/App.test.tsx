@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
+import type { ComposerDto } from './bindings/ComposerDto';
 import type { MenuDto } from './bindings/MenuDto';
 import type { MenuItemDto } from './bindings/MenuItemDto';
 import type { MenuSectionDto } from './bindings/MenuSectionDto';
@@ -175,11 +176,52 @@ describe('the activity log', () => {
   });
 });
 
+const draft: ComposerDto = {
+  id: 1,
+  is_shown: true,
+  focus_request: 1,
+  revision: 0,
+  accounts: [{ id: 'a', label: 'Alice (alice@example.com)' }],
+  account: 'a',
+  from: 'alice@example.com',
+  from_choices: ['alice@example.com'],
+  to: '',
+  cc: '',
+  bcc: '',
+  subject: '',
+  body: '',
+  format: 'plain',
+};
+
+describe('the composer', () => {
+  it('opens from the rail', async () => {
+    const { ipc } = await renderApp();
+    const rail = within(screen.getByRole('navigation', { name: 'Sections' }));
+    await userEvent.click(rail.getByRole('button', { name: 'Compose' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.compose' }]]);
+  });
+
+  it('takes the reader’s place, and a mail covering it keeps what was typed', async () => {
+    const { emit } = await renderApp();
+    const reader = () => screen.queryByRole('toolbar', { name: 'Message actions' });
+    emit({ type: 'Composer', composer: draft });
+    expect(reader()).toBeNull();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Subject' }), 'Plan');
+
+    emit({ type: 'Composer', composer: { ...draft, is_shown: false } });
+    expect(reader()).not.toBeNull();
+    emit({ type: 'Composer', composer: draft });
+
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue('Plan');
+  });
+});
+
 describe('the header, the main menu and the palette', () => {
-  it('runs the main menu button through the action table and shows the writing buttons disabled', async () => {
+  it('runs the main menu button through the action table and shows Reply and Forward disabled', async () => {
     const { ipc } = await renderApp();
     const toolbar = within(screen.getByRole('toolbar', { name: 'Message actions' }));
-    for (const name of ['Compose', 'Reply', 'Forward']) {
+    expect(toolbar.getByRole('button', { name: 'Compose' })).toBeEnabled();
+    for (const name of ['Reply', 'Forward']) {
       expect(toolbar.getByRole('button', { name })).toBeDisabled();
     }
     await userEvent.click(screen.getByRole('button', { name: 'Main Menu' }));

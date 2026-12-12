@@ -1,7 +1,7 @@
 //! Screen-shaped data the web front end draws. Built from engine types by
 //! [`crate::state::AppState`]; never carries secrets or raw bytes.
 
-use alcedo_core::{AccountId, FolderId, MessageId, SpecialUse};
+use alcedo_core::{AccountId, ComposeFormat, FolderId, MessageId, SpecialUse};
 use serde::{Deserialize, Serialize};
 
 use crate::date_label::DateLabelKind;
@@ -502,6 +502,90 @@ pub struct ConfirmDto {
     pub detail: Option<String>,
     /// Whether accepting removes something.
     pub is_destructive: bool,
+}
+
+/// The body's format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum BodyFormat {
+    Plain,
+    Html,
+    Markdown,
+}
+
+impl From<ComposeFormat> for BodyFormat {
+    fn from(format: ComposeFormat) -> Self {
+        match format {
+            ComposeFormat::Plain => Self::Plain,
+            ComposeFormat::Html => Self::Html,
+            ComposeFormat::Markdown => Self::Markdown,
+        }
+    }
+}
+
+/// An account in the composer's Account list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ComposerAccountDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: AccountId,
+    pub label: String,
+}
+
+/// The message being written. The text fields are what the page starts them
+/// with; what is typed afterwards goes from the page to Rust only.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ComposerDto {
+    pub id: u32,
+    /// Whether it stands in the reader's place.
+    pub is_shown: bool,
+    /// Grows each time Compose asks for the keyboard in To.
+    pub focus_request: u32,
+    /// Grows each time Rust itself rewrites `from` or `to`: the page takes
+    /// the new values then.
+    pub revision: u32,
+    pub accounts: Vec<ComposerAccountDto>,
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub account: AccountId,
+    pub from: String,
+    /// The account's own address, then its identities.
+    pub from_choices: Vec<String>,
+    /// Recipients as typed, separated by commas.
+    pub to: String,
+    pub cc: String,
+    pub bcc: String,
+    pub subject: String,
+    pub body: String,
+    pub format: BodyFormat,
+}
+
+/// One change to the composer's header.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "field", rename_all = "snake_case")]
+pub enum ComposerChange {
+    To {
+        value: String,
+    },
+    Cc {
+        value: String,
+    },
+    Bcc {
+        value: String,
+    },
+    Subject {
+        value: String,
+    },
+    From {
+        value: String,
+    },
+    /// Send from another account: From and the format follow it.
+    Account {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

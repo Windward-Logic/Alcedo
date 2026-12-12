@@ -17,6 +17,9 @@ const MIN_WINDOW_HEIGHT: u32 = 480;
 const MAX_WINDOW_SIDE: u32 = 16_384;
 const MIN_FOLDER_PANE_WIDTH: u32 = 160;
 const MAX_FOLDER_PANE_WIDTH: u32 = 600;
+/// GNOME's `editor-font-size` range.
+const MIN_EDITOR_FONT_PX: i32 = 10;
+const MAX_EDITOR_FONT_PX: i32 = 24;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -63,6 +66,13 @@ pub struct SettingsDto {
     pub activity_log_limit: i32,
     /// GNOME's `activity-log-filter`: the kinds shown, one bit each.
     pub activity_log_filter: i32,
+    /// GNOME's `compose-format`: `plain`, `html` or `markdown`, the format a
+    /// new message starts in.
+    pub compose_format: String,
+    /// GNOME's `compose-format-by-account`: `account id`, U+001F, format.
+    pub compose_format_by_account: Vec<String>,
+    /// GNOME's `editor-font-size`: the body's text size in pixels (10 to 24).
+    pub editor_font_size: i32,
 }
 
 impl Default for SettingsDto {
@@ -91,6 +101,9 @@ impl Default for SettingsDto {
             rail_visible: true,
             activity_log_limit: LIMIT_DEFAULT,
             activity_log_filter: FILTER_MASK_ALL,
+            compose_format: "plain".into(),
+            compose_format_by_account: Vec::new(),
+            editor_font_size: 14,
         }
     }
 }
@@ -124,6 +137,9 @@ impl SettingsDto {
             .clamp(MIN_FOLDER_PANE_WIDTH, MAX_FOLDER_PANE_WIDTH);
         self.activity_log_limit = clamp_limit(self.activity_log_limit);
         self.activity_log_filter = clamp_filter(self.activity_log_filter);
+        self.editor_font_size = self
+            .editor_font_size
+            .clamp(MIN_EDITOR_FONT_PX, MAX_EDITOR_FONT_PX);
         self
     }
 }
@@ -207,6 +223,9 @@ mod tests {
         assert!(settings.column_widths.is_empty());
         assert_eq!(settings.sort_column, "date");
         assert_eq!(settings.sort_order, "descending");
+        assert_eq!(settings.compose_format, "plain");
+        assert!(settings.compose_format_by_account.is_empty());
+        assert_eq!(settings.editor_font_size, 14);
     }
 
     #[test]
@@ -223,11 +242,13 @@ mod tests {
             window_width: 10,
             window_height: 1_000_000,
             folder_pane_width: 5_000,
+            editor_font_size: 90,
             ..SettingsDto::default()
         }
         .clamped();
         assert_eq!(settings.window_width, MIN_WINDOW_WIDTH);
         assert_eq!(settings.window_height, MAX_WINDOW_SIDE);
         assert_eq!(settings.folder_pane_width, MAX_FOLDER_PANE_WIDTH);
+        assert_eq!(settings.editor_font_size, MAX_EDITOR_FONT_PX);
     }
 }

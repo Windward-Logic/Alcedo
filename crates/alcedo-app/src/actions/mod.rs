@@ -34,6 +34,9 @@ pub const GET_PRO_URL: &str = "https://alcedo.email/#pro";
 
 /// A palette row that opens a folder is named with this and the folder's id.
 const GO_FOLDER_PREFIX: &str = "go-folder:";
+const COMPOSE: &str = "app.compose";
+/// Followed by an address: a new message to it.
+const COMPOSE_TO_PREFIX: &str = "compose-to:";
 
 /// The folder-pane row a menu is open on, as the folder actions see it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -203,6 +206,11 @@ pub fn resolve(id: &str, context: &ActionContext) -> Option<Option<Intent>> {
         return Some(Some(Intent::InsertSearchOperator {
             token: token.to_string(),
         }));
+    }
+    if let Some(address) = id.strip_prefix(COMPOSE_TO_PREFIX) {
+        let compose = find(COMPOSE)?;
+        let to = Some(address.to_string());
+        return Some((compose.enabled_when)(context).then_some(Intent::ComposeNew { to }));
     }
     let folder = id.strip_prefix(GO_FOLDER_PREFIX)?.parse().ok()?;
     Some(Some(Intent::SelectView {

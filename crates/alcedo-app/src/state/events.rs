@@ -1,6 +1,6 @@
 //! How engine events change the screen. The account, folder, list, body,
-//! remote-image, status, error, sign-in and address-book events are claimed;
-//! every other event is logged by name and dropped.
+//! remote-image, status, error, sign-in, identity and address-book events are
+//! claimed; every other event is logged by name and dropped.
 
 use alcedo_core::{
     AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent,
@@ -12,7 +12,9 @@ use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
-use super::{AppState, Effect, Outcome, columns, conversations, folding, notices, overlays};
+use super::{
+    AppState, Effect, Outcome, columns, composing, conversations, folding, notices, overlays,
+};
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
 use crate::mail_document::MailBody;
@@ -27,7 +29,12 @@ pub(super) fn apply<Tz: TimeZone>(
 ) -> Outcome {
     let mut out = Outcome::default();
     match event {
+        SyncEvent::IdentitiesUpdated {
+            account,
+            identities,
+        } => composing::identities_updated(state, account, identities, &mut out),
         SyncEvent::AccountAdded(account) | SyncEvent::AccountUpdated(account) => {
+            let is_first = state.accounts.is_empty();
             match state.accounts.iter_mut().find(|a| a.id == account.id) {
                 Some(slot) => *slot = account,
                 None => state.accounts.push(account),
@@ -36,8 +43,24 @@ pub(super) fn apply<Tz: TimeZone>(
                 accounts: state.account_dtos(),
             });
             columns::names_changed(state, &mut out);
+            composing::accounts_changed(state, &mut out);
+            // Compose comes on with the first account; the toolbar only
+            // changes with a list patch.
+            if is_first {
+                out.patch(PatchKind::ListChanged {
+                    list: state.list_meta(),
+                });
+            }
         }
-        SyncEvent::AccountRemoved(account) => remove_account(state, account, now, &mut out),
+        SyncEvent::AccountRemoved(account) => {
+            remove_account(state, account, now, &mut out);
+            composing::accounts_changed(state, &mut out);
+            if state.accounts.is_empty() {
+                out.patch(PatchKind::ListChanged {
+                    list: state.list_meta(),
+                });
+            }
+        }
         // Nothing on screen changes: the search field asks when it needs them.
         SyncEvent::ContactsChanged { contacts, .. } => state.contacts = contacts,
         SyncEvent::SentRecipientsChanged { addresses } => state.sent_recipients = addresses,

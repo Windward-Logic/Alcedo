@@ -14,6 +14,7 @@
 mod activity;
 mod asking;
 mod columns;
+mod composing;
 mod conversations;
 mod deleting;
 mod events;
@@ -56,6 +57,7 @@ use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
 use activity::Activity;
 use columns::ListSort;
+use composing::Composing;
 use folding::FolderWork;
 use list::ViewList;
 use notices::Notices;
@@ -164,6 +166,8 @@ pub enum IntentError {
     ColumnNotAllowed,
     #[error("the search is too long")]
     QueryTooLong,
+    #[error("no such composer")]
+    UnknownComposer,
 }
 
 pub struct AppState {
@@ -212,6 +216,7 @@ pub struct AppState {
     search_text_revision: u32,
     notices: Notices,
     activity: Activity,
+    composing: Composing,
     /// The first and the latest time the state was handed, and the user's
     /// offset then. The state reads no clock: these are what it was told.
     started_at: Option<DateTime<Utc>>,
@@ -270,6 +275,7 @@ impl AppState {
             search_text_revision: 0,
             notices: Notices::default(),
             activity: Activity::default(),
+            composing: Composing::default(),
             started_at: None,
             latest_at: None,
             zone: Utc.fix(),
@@ -328,6 +334,7 @@ impl AppState {
             folder_editor: self.folder_editor_dto(),
             palette: self.palette_dto(),
             activity: self.activity_dto(),
+            composer: self.composer_dto(),
             actions: action_dtos(&Overrides::saved(
                 &self.settings.keyboard_shortcut_overrides,
             )),
@@ -507,7 +514,8 @@ impl AppState {
         if self.list.find(id).is_none() {
             return;
         }
-        let marks = marks_read(cause);
+        // A mail opened behind the composer has not been seen.
+        let marks = marks_read(cause) && !self.composing.is_shown();
         self.reader = Some(OpenReader {
             unpicked: !marks,
             ..OpenReader::new(id)

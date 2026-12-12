@@ -6,7 +6,7 @@ use alcedo_core::{Folder, FolderId};
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
-use super::{AppState, IntentError, Outcome, activity, deleting, folding, intents};
+use super::{AppState, IntentError, Outcome, activity, composing, deleting, folding, intents};
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
 use crate::folder_text::{
@@ -32,6 +32,8 @@ pub(super) enum Ask {
     },
     /// Empty the activity log.
     ClearActivity,
+    /// Close the composer `0`, which holds something.
+    DiscardDraft(u32),
     /// `today` fills the date field.
     DeleteBefore {
         folder: FolderId,
@@ -83,6 +85,7 @@ pub(super) fn answer<Tz: TimeZone>(
         // Checked when it was asked about, so it parses again.
         Ask::OpenLink { url, .. } => out.effects.push(intents::link_effect(&url)?),
         Ask::ClearActivity => activity::clear(state),
+        Ask::DiscardDraft(composer) => composing::close(state, composer, out),
         Ask::DeleteFolder(folder) => folding::delete_folder(state, folder, out),
         Ask::EmptyFolder(folder) => folding::empty_folder(state, folder, out),
         Ask::DeleteBefore { folder, .. } => {
@@ -150,6 +153,11 @@ impl AppState {
                     accept_label,
                 }
             }
+            Ask::DiscardDraft(_) => QuestionText {
+                title: tr!("Discard draft?"),
+                body: tr!("Your message has not been sent."),
+                accept_label: tr!("Discard"),
+            },
             Ask::DeleteFolder(id) => self.folder_question(*id, delete_folder_question)?,
             Ask::EmptyFolder(id) => self.folder_question(*id, empty_folder_question)?,
             Ask::DeleteBefore { folder, today } => {
@@ -165,10 +173,13 @@ impl AppState {
             title: text.title,
             body: text.body,
             accept_label: text.accept_label,
-            cancel_label: tr!("Cancel"),
+            cancel_label: match question.ask {
+                Ask::DiscardDraft(_) => tr!("Keep editing"),
+                _ => tr!("Cancel"),
+            },
             date,
             detail,
-            // Every other question is about removing mail.
+            // Every other question is about removing mail or a draft.
             is_destructive: !matches!(question.ask, Ask::OpenLink { .. }),
         })
     }

@@ -59,4 +59,17 @@ activity_log_limit: number,
 /**
  * GNOME's `activity-log-filter`: the kinds shown, one bit each.
  */
-activity_log_filter: number, };
+activity_log_filter: number, 
+/**
+ * GNOME's `compose-format`: `plain`, `html` or `markdown`, the format a
+ * new message starts in.
+ */
+compose_format: string, 
+/**
+ * GNOME's `compose-format-by-account`: `account id`, U+001F, format.
+ */
+compose_format_by_account: Array<string>, 
+/**
+ * GNOME's `editor-font-size`: the body's text size in pixels (10 to 24).
+ */
+editor_font_size: number, };

@@ -300,7 +300,7 @@ fn only_approved_people_are_offered_and_not_before_writing_exists() {
     );
     let people: Vec<(&str, bool)> = found
         .iter()
-        .filter(|row| row.action == "app.compose" && row.label.starts_with("Compose to"))
+        .filter(|row| row.action == "compose-to:pat@example.com")
         .map(|row| (row.subtitle.as_str(), row.enabled))
         .collect();
 
