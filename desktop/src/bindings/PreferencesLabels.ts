@@ -8,4 +8,12 @@ accounts_detail: string | null, add_account: string,
 /**
  * The "?" on a group header (tooltip and name).
  */
-help: string, };
+help: string, 
+/**
+ * The search button (tooltip and name) and the field's name.
+ */
+search: string, 
+/**
+ * libadwaita's page when nothing matches.
+ */
+no_results: string, no_results_detail: string, };

@@ -410,9 +410,18 @@ describe('the Phase 5 areas', () => {
     expect(ipc.intent).not.toHaveBeenCalled();
   });
 
+  it('runs an action by the key Rust sends after it changed', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Actions', actions: [{ id: 'win.mail-delete', scope: 'app', keys: [{ key: 'j', ctrl: true, shift: false, alt: false }] }] });
+    pressDelete();
+    expect(ipc.intent).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'j', ctrlKey: true });
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'win.mail-delete' }]]);
+  });
+
   it('lets no key act while the shortcuts dialog or About is open', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } });
+    emit({ type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close', sections: [] } });
     pressDelete();
     emit({ type: 'Shortcuts', dialog: null });
     emit({ type: 'About', dialog: ABOUT });

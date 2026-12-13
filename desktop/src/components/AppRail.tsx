@@ -4,10 +4,13 @@ import { Icon } from './Icon';
 /** Far-left strip: Compose, then the two spaces, Mail and Contacts. */
 export function AppRail({
   canCompose,
+  composeTooltip,
   contactsOpen,
   onRun,
 }: {
   canCompose: boolean;
+  /** Rust's words with the key in effect ("Compose (Ctrl+N)"). */
+  composeTooltip?: string;
   contactsOpen: boolean;
   onRun(action: string): void;
 }) {
@@ -17,7 +20,7 @@ export function AppRail({
         type="button"
         className="rail-button"
         disabled={!canCompose}
-        title={t('Compose')}
+        title={composeTooltip ?? t('Compose')}
         aria-label={t('Compose')}
         onClick={() => onRun('app.compose')}
       >

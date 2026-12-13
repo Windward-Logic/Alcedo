@@ -93,7 +93,8 @@ fn the_window_opens_on_general_and_keeps_the_last_tab() {
             "Composing",
             "Privacy",
             "Accounts",
-            "Contacts"
+            "Contacts",
+            "Keyboard"
         ]
     );
     assert_eq!(shown.groups[0].title, "Desktop");

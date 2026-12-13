@@ -1,3 +1,4 @@
+import type { ShortcutGroupDto } from '../bindings/ShortcutGroupDto';
 import { describe, expect, it } from 'vitest';
 
 import { draftComposer } from '../test/composerFixture';
@@ -37,7 +38,7 @@ describe('applyPatch', () => {
     expect(screen.preferences).toBeNull();
     const preferences = {
       id: 1,
-      labels: { title: 'Preferences', close: 'Close', back: 'Back', accounts: 'Accounts', accounts_detail: null, add_account: 'Add Account', help: 'Help' },
+      labels: { title: 'Preferences', close: 'Close', back: 'Back', accounts: 'Accounts', accounts_detail: null, add_account: 'Add Account', help: 'Help', search: 'Search', no_results: 'No Results Found', no_results_detail: 'Try a different search' },
       tabs: [{ tab: 'accounts' as const, label: 'Accounts' }],
       tab: 'accounts' as const,
       groups: [],
@@ -48,6 +49,9 @@ describe('applyPatch', () => {
       toast: null,
       snippets: null,
       snippet_dialog: null,
+      keyboard: null,
+      search: null,
+      reveal: null,
     };
     const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });
     if (opened.kind !== 'applied') throw new Error(opened.kind);
@@ -78,7 +82,7 @@ describe('applyPatch', () => {
     const kinds = [
       { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },
       { type: 'Rules', rules: { dialog, editor: null } },
-      { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } },
+      { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close', sections: [] as ShortcutGroupDto[] } },
       { type: 'About', dialog: about },
       { type: 'AccountPicker', picker: { current: 'a', caption: null } },
     ] as const;

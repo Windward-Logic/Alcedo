@@ -1,0 +1,174 @@
+/* The Keyboard tab, "Set shortcut", the Preferences search and the shortcuts
+ * dialog: GNOME's dim key label at a row's end, the red Restore Defaults
+ * button row, the red refusal, the search results and their empty page, and
+ * the shortcuts dialog's key caps. Text sizes in var(--text-px) steps (13 is
+ * 13px at the default 14), colours from the variables. */
+
+.shortcut-label {
+  margin-left: auto;
+  color: var(--dim-fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.shortcut-row .row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.button-row {
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.4rem 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.button-row:hover {
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.destructive-row {
+  color: var(--destructive-fg);
+}
+
+.capture-dialog:focus {
+  outline: none;
+}
+
+.dialog .capture-conflict {
+  margin-top: -0.75rem;
+  color: var(--destructive-fg);
+}
+
+/* The search, in the Preferences header. */
+.prefs-search-toggle[aria-pressed="true"] {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.prefs-search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--dim-fg);
+}
+
+.prefs-search-field:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.prefs-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 2.3rem;
+  border: none;
+  background: none;
+  color: var(--window-fg);
+  font: inherit;
+  outline: none;
+}
+
+.prefs-search-results .action-row {
+  min-height: 3.6rem;
+}
+
+.prefs-search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 24rem;
+  color: var(--dim-fg);
+  text-align: center;
+}
+
+.prefs-search-empty .icon {
+  width: 8rem;
+  height: 8rem;
+  opacity: 0.6;
+}
+
+.prefs-search-empty h3 {
+  margin: 0.75rem 0 0;
+  color: var(--window-fg);
+  font-size: calc(26 * var(--text-px));
+}
+
+.prefs-search-empty p {
+  margin: 0;
+}
+
+/* The shortcuts dialog. */
+.shortcuts-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(43rem, 92vw);
+  max-width: none;
+  max-height: min(58rem, 92vh);
+  padding: 0;
+  text-align: left;
+}
+
+.shortcuts-dialog .dialog-header {
+  padding: 0.6rem 0.75rem 0;
+}
+
+.shortcuts-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem 0.25rem;
+}
+
+.shortcuts-pills button {
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.14);
+  font-weight: 700;
+}
+
+.shortcuts-pills button:hover {
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.shortcuts-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem 2.5rem 1.5rem;
+}
+
+.shortcuts-body .row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.shortcuts-body .plain-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.6rem;
+  padding: 0.4rem 0.85rem;
+}
+
+.keycaps {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.keycap {
+  min-width: 2.3rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 0.45rem;
+  background: rgba(127, 127, 127, 0.1);
+  box-shadow: inset 0 -2px 0 rgba(127, 127, 127, 0.3);
+  text-align: center;
+}

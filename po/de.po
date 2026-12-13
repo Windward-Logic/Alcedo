@@ -200,6 +200,21 @@ msgstr "Diese Adresse verwendet Microsoft OAuth"
 msgid "Use an app password for this address, not OAuth"
 msgstr "Verwenden Sie für diese Adresse ein App-Passwort, nicht OAuth"
 
+#: crates/alcedo-app/src/actions/keyboard.rs:119
+#: crates/alcedo-ui/src/keyboard_prefs.rs:40
+msgid "Select a command to change its shortcut."
+msgstr "Wählen Sie einen Befehl, um sein Tastenkürzel zu ändern."
+
+#: crates/alcedo-app/src/actions/keyboard.rs:75
+#: crates/alcedo-ui/src/commands.rs:742
+msgid "When the message list is focused"
+msgstr "Wenn die Nachrichtenliste den Fokus hat"
+
+#: crates/alcedo-app/src/actions/keyboard.rs:76
+#: crates/alcedo-ui/src/commands.rs:743
+msgid "Everywhere except compose and other text fields"
+msgstr "Überall außer beim Verfassen und in anderen Textfeldern"
+
 #: crates/alcedo-app/src/actions/menus.rs:133
 #: crates/alcedo-ui/src/menu.rs:425
 msgid "Go To"
@@ -211,7 +226,7 @@ msgid "Message"
 msgstr "Nachricht"
 
 #: crates/alcedo-app/src/actions/menus.rs:145
-#: crates/alcedo-app/src/actions/mod.rs:186
+#: crates/alcedo-app/src/actions/mod.rs:191
 #: crates/alcedo-ui/src/commands.rs:37
 #: crates/alcedo-ui/src/menu.rs:428
 msgid "View"
@@ -227,8 +242,8 @@ msgstr "Weitere Weiterleitungsoptionen"
 
 #: crates/alcedo-app/src/actions/menus.rs:271
 #: crates/alcedo-app/src/state/contacts.rs:946
-#: crates/alcedo-app/src/state/help.rs:80
-#: crates/alcedo-app/src/state/preferences.rs:463
+#: crates/alcedo-app/src/state/help.rs:85
+#: crates/alcedo-app/src/state/preferences.rs:535
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/contacts.rs:174
@@ -267,7 +282,7 @@ msgstr "_Allen antworten"
 msgid "_Forward"
 msgstr "_Weiterleiten"
 
-#: crates/alcedo-app/src/actions/mod.rs:182
+#: crates/alcedo-app/src/actions/mod.rs:187
 #: crates/alcedo-app/src/actions/table.rs:469
 #: crates/alcedo-app/src/state/activity.rs:193
 #: crates/alcedo-ui/src/activity_log.rs:198
@@ -279,12 +294,12 @@ msgstr "_Weiterleiten"
 msgid "Mail"
 msgstr "E-Mail"
 
-#: crates/alcedo-app/src/actions/mod.rs:183
+#: crates/alcedo-app/src/actions/mod.rs:188
 #: crates/alcedo-ui/src/commands.rs:34
 msgid "Go to"
 msgstr "Gehe zu"
 
-#: crates/alcedo-app/src/actions/mod.rs:184
+#: crates/alcedo-app/src/actions/mod.rs:189
 #: crates/alcedo-app/src/actions/table.rs:500
 #: crates/alcedo-app/src/state/composing.rs:170
 #: crates/alcedo-ui/src/app.rs:205
@@ -303,8 +318,9 @@ msgstr "Gehe zu"
 msgid "Compose"
 msgstr "Verfassen"
 
-#: crates/alcedo-app/src/actions/mod.rs:185
+#: crates/alcedo-app/src/actions/mod.rs:190
 #: crates/alcedo-app/src/actions/table.rs:730
+#: crates/alcedo-app/src/state/preferences.rs:542
 #: crates/alcedo-ui/src/commands.rs:36
 msgid "Search"
 msgstr "Suchen"
@@ -509,7 +525,7 @@ msgstr "Gemeinsamer Posteingang"
 #: crates/alcedo-app/src/state/activity.rs:196
 #: crates/alcedo-app/src/state/contacts/selecting.rs:103
 #: crates/alcedo-app/src/state/contacts.rs:953
-#: crates/alcedo-app/src/state/preferences.rs:397
+#: crates/alcedo-app/src/state/preferences.rs:469
 #: crates/alcedo-ui/src/activity_log.rs:201
 #: crates/alcedo-ui/src/app.rs:245
 #: crates/alcedo-ui/src/app.rs:259
@@ -526,7 +542,7 @@ msgid "Contacts"
 msgstr "Kontakte"
 
 #: crates/alcedo-app/src/actions/table.rs:491
-#: crates/alcedo-app/src/state/preferences.rs:461
+#: crates/alcedo-app/src/state/preferences.rs:533
 #: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
@@ -616,7 +632,8 @@ msgstr "Ordner bearbeiten …"
 
 #: crates/alcedo-app/src/actions/table.rs:597
 #: crates/alcedo-app/src/state/adding_account.rs:298
-#: crates/alcedo-app/src/state/preferences.rs:468
+#: crates/alcedo-app/src/state/preferences.rs:540
+#: crates/alcedo-app/src/state/preferences.rs:632
 #: crates/alcedo-app/src/state/rules.rs:722
 #: crates/alcedo-ui/src/account_settings.rs:123
 #: crates/alcedo-ui/src/add_account.rs:184
@@ -636,7 +653,7 @@ msgid "Add Account…"
 msgstr "Konto hinzufügen …"
 
 #: crates/alcedo-app/src/actions/table.rs:606
-#: crates/alcedo-app/src/state/help.rs:67
+#: crates/alcedo-app/src/state/help.rs:69
 #: crates/alcedo-ui/src/commands.rs:504
 #: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
@@ -644,7 +661,7 @@ msgstr "Tastenkürzel"
 
 #: crates/alcedo-app/src/actions/table.rs:614
 #: crates/alcedo-app/src/state/contacts.rs:948
-#: crates/alcedo-app/src/state/preferences.rs:469
+#: crates/alcedo-app/src/state/preferences.rs:541
 #: crates/alcedo-app/src/state/rules.rs:637
 #: crates/alcedo-ui/src/commands.rs:516
 #: crates/alcedo-ui/src/composer.rs:448
@@ -661,7 +678,7 @@ msgid "Get Pro"
 msgstr "Pro holen"
 
 #: crates/alcedo-app/src/actions/table.rs:634
-#: crates/alcedo-app/src/state/help.rs:74
+#: crates/alcedo-app/src/state/help.rs:79
 #: crates/alcedo-ui/src/commands.rs:528
 #: crates/alcedo-ui/src/menu.rs:450
 msgid "About"
@@ -1192,7 +1209,8 @@ msgstr[0] "{n} Konto"
 msgstr[1] "{n} Konten"
 
 #: crates/alcedo-app/src/folder_bar.rs:457
-#: crates/alcedo-app/src/state/preferences.rs:445
+#: crates/alcedo-app/src/state/preferences.rs:517
+#: crates/alcedo-app/src/state/preferences.rs:619
 #: crates/alcedo-app/src/status_text.rs:57
 #: crates/alcedo-ui/src/account_settings.rs:177
 #: crates/alcedo-ui/src/folder_bar.rs:1286
@@ -1240,7 +1258,7 @@ msgstr "Ordner bearbeiten"
 #: crates/alcedo-app/src/state/contacts/groups.rs:299
 #: crates/alcedo-app/src/state/contacts.rs:1015
 #: crates/alcedo-app/src/state/identities.rs:206
-#: crates/alcedo-app/src/state/preferences.rs:513
+#: crates/alcedo-app/src/state/preferences.rs:676
 #: crates/alcedo-app/src/state/rules/editor.rs:436
 #: crates/alcedo-app/src/state/signature_dialog.rs:252
 #: crates/alcedo-app/src/state/snippets_prefs.rs:280
@@ -1644,8 +1662,9 @@ msgstr "Großzügig"
 
 #: crates/alcedo-app/src/preferences_rows.rs:276
 #: crates/alcedo-app/src/state/activity.rs:195
-#: crates/alcedo-app/src/state/preferences.rs:396
-#: crates/alcedo-app/src/state/preferences.rs:464
+#: crates/alcedo-app/src/state/preferences.rs:468
+#: crates/alcedo-app/src/state/preferences.rs:536
+#: crates/alcedo-app/src/state/preferences.rs:616
 #: crates/alcedo-ui/src/account_settings.rs:117
 #: crates/alcedo-ui/src/account_settings.rs:139
 #: crates/alcedo-ui/src/activity_log.rs:200
@@ -2215,32 +2234,32 @@ msgid_plural "{n} seconds"
 msgstr[0] "{n} Sekunde"
 msgstr[1] "{n} Sekunden"
 
-#: crates/alcedo-app/src/shortcuts.rs:124
+#: crates/alcedo-app/src/shortcuts.rs:230
 msgctxt "keyboard key"
 msgid "Shift"
 msgstr "Umschalt"
 
-#: crates/alcedo-app/src/shortcuts.rs:127
+#: crates/alcedo-app/src/shortcuts.rs:233
 msgctxt "keyboard key"
 msgid "Ctrl"
 msgstr "Strg"
 
-#: crates/alcedo-app/src/shortcuts.rs:130
+#: crates/alcedo-app/src/shortcuts.rs:236
 msgctxt "keyboard key"
 msgid "Alt"
 msgstr "Alt"
 
-#: crates/alcedo-app/src/shortcuts.rs:133
+#: crates/alcedo-app/src/shortcuts.rs:239
 msgctxt "keyboard key"
 msgid "Delete"
 msgstr "Entf"
 
-#: crates/alcedo-app/src/shortcuts.rs:134
+#: crates/alcedo-app/src/shortcuts.rs:240
 msgctxt "keyboard key"
 msgid "Esc"
 msgstr "Esc"
 
-#: crates/alcedo-app/src/shortcuts.rs:139
+#: crates/alcedo-app/src/shortcuts.rs:245
 msgctxt "keyboard key"
 msgid "Space"
 msgstr "Leertaste"
@@ -2548,10 +2567,10 @@ msgstr "Aktivität"
 
 #: crates/alcedo-app/src/state/activity.rs:156
 #: crates/alcedo-app/src/state/adding_account.rs:301
-#: crates/alcedo-app/src/state/help.rs:68
-#: crates/alcedo-app/src/state/help.rs:78
+#: crates/alcedo-app/src/state/help.rs:70
+#: crates/alcedo-app/src/state/help.rs:83
 #: crates/alcedo-app/src/state/identities.rs:210
-#: crates/alcedo-app/src/state/preferences.rs:462
+#: crates/alcedo-app/src/state/preferences.rs:534
 #: crates/alcedo-app/src/state/rules.rs:636
 #: crates/alcedo-app/src/state/signature_dialog.rs:253
 #: crates/alcedo-app/src/state/snippets_prefs.rs:281
@@ -2638,8 +2657,10 @@ msgstr "{email} hinzugefügt"
 #: crates/alcedo-app/src/state/contacts.rs:1110
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/identities.rs:204
+#: crates/alcedo-app/src/state/keyboard.rs:188
+#: crates/alcedo-app/src/state/keyboard.rs:202
 #: crates/alcedo-app/src/state/overlays.rs:312
-#: crates/alcedo-app/src/state/preferences.rs:514
+#: crates/alcedo-app/src/state/preferences.rs:677
 #: crates/alcedo-app/src/state/removing_account.rs:60
 #: crates/alcedo-app/src/state/rules/editor.rs:435
 #: crates/alcedo-app/src/state/rules.rs:764
@@ -2773,6 +2794,7 @@ msgstr "Alcedo hat Entwürfe aus Ihrer letzten Sitzung gespeichert."
 
 #: crates/alcedo-app/src/state/asking.rs:368
 #: crates/alcedo-app/src/state/asking.rs:435
+#: crates/alcedo-app/src/state/keyboard.rs:201
 #: crates/alcedo-ui/src/keyboard_prefs.rs:121
 #: crates/alcedo-ui/src/mail/drafts.rs:40
 #: crates/alcedo-ui/src/mail/drafts.rs:67
@@ -2801,7 +2823,7 @@ msgstr "Ihre Nachricht wurde nicht gesendet."
 
 #: crates/alcedo-app/src/state/asking.rs:426
 #: crates/alcedo-app/src/state/asking.rs:464
-#: crates/alcedo-app/src/state/preferences.rs:515
+#: crates/alcedo-app/src/state/preferences.rs:678
 #: crates/alcedo-ui/src/account_settings.rs:1812
 #: crates/alcedo-ui/src/composer.rs:2511
 #: crates/alcedo-ui/src/mail/drafts.rs:39
@@ -3147,7 +3169,7 @@ msgstr "Ausgeblendete Konten einklappen"
 msgid "Show hidden accounts"
 msgstr "Ausgeblendete Konten anzeigen"
 
-#: crates/alcedo-app/src/state/help.rs:79
+#: crates/alcedo-app/src/state/help.rs:84
 msgid "Legal"
 msgstr "Rechtliches"
 
@@ -3161,6 +3183,36 @@ msgstr "Absenderadresse {email}"
 #: crates/alcedo-ui/src/composer.rs:929
 msgid "From address"
 msgstr "Absenderadresse"
+
+#: crates/alcedo-app/src/state/keyboard.rs:178
+#: crates/alcedo-ui/src/keyboard_prefs.rs:102
+msgid "Restore Defaults"
+msgstr "Standard wiederherstellen"
+
+#: crates/alcedo-app/src/state/keyboard.rs:183
+#: crates/alcedo-ui/src/keyboard_prefs.rs:152
+msgid "Set shortcut"
+msgstr "Tastenkürzel festlegen"
+
+#: crates/alcedo-app/src/state/keyboard.rs:184
+#: crates/alcedo-ui/src/keyboard_prefs.rs:153
+msgid "Press a new shortcut for {command}. Press Escape to cancel, or Backspace to restore the default."
+msgstr "Drücken Sie ein neues Tastenkürzel für {command}. Esc bricht ab, Rücktaste stellt den Standard wieder her."
+
+#: crates/alcedo-app/src/state/keyboard.rs:190
+#: crates/alcedo-ui/src/keyboard_prefs.rs:188
+msgid "That shortcut is already used by {command}."
+msgstr "Dieses Tastenkürzel wird bereits von {command} verwendet."
+
+#: crates/alcedo-app/src/state/keyboard.rs:199
+#: crates/alcedo-ui/src/keyboard_prefs.rs:117
+msgid "Restore default shortcuts?"
+msgstr "Standard-Tastenkürzel wiederherstellen?"
+
+#: crates/alcedo-app/src/state/keyboard.rs:200
+#: crates/alcedo-ui/src/keyboard_prefs.rs:118
+msgid "This resets all custom keyboard shortcuts."
+msgstr "Alle eigenen Tastenkürzel werden zurückgesetzt."
 
 #: crates/alcedo-app/src/state/moving.rs:102
 #: crates/alcedo-ui/src/mail/list_actions.rs:467
@@ -3260,49 +3312,57 @@ msgid "No matching commands"
 msgstr "Keine passenden Befehle"
 
 #. TRANSLATORS: toast; {setting} is the name of a preference.
-#: crates/alcedo-app/src/state/preferences.rs:267
+#: crates/alcedo-app/src/state/preferences.rs:326
 #: crates/alcedo-ui/src/settings.rs:208
 msgid "{setting} saved"
 msgstr "{setting} gespeichert"
 
-#: crates/alcedo-app/src/state/preferences.rs:279
+#: crates/alcedo-app/src/state/preferences.rs:338
 msgid "{setting} was not saved: the value is out of range"
 msgstr "{setting} wurde nicht gespeichert: Der Wert liegt außerhalb des zulässigen Bereichs"
 
-#: crates/alcedo-app/src/state/preferences.rs:284
+#: crates/alcedo-app/src/state/preferences.rs:343
 msgid "{setting} was not saved: the text is too long or has characters that are not allowed"
 msgstr "{setting} wurde nicht gespeichert: Der Text ist zu lang oder enthält nicht erlaubte Zeichen"
 
-#: crates/alcedo-app/src/state/preferences.rs:392
+#: crates/alcedo-app/src/state/preferences.rs:464
 #: crates/alcedo-ui/src/preferences.rs:216
 msgid "General"
 msgstr "Allgemein"
 
-#: crates/alcedo-app/src/state/preferences.rs:393
+#: crates/alcedo-app/src/state/preferences.rs:465
 #: crates/alcedo-ui/src/appearance.rs:65
 msgid "Appearance"
 msgstr "Erscheinungsbild"
 
-#: crates/alcedo-app/src/state/preferences.rs:394
+#: crates/alcedo-app/src/state/preferences.rs:466
 #: crates/alcedo-ui/src/preferences.rs:266
 msgid "Composing"
 msgstr "Verfassen"
 
-#: crates/alcedo-app/src/state/preferences.rs:395
+#: crates/alcedo-app/src/state/preferences.rs:467
 #: crates/alcedo-ui/src/preferences.rs:357
 msgid "Privacy"
 msgstr "Datenschutz"
 
-#: crates/alcedo-app/src/state/preferences.rs:398
+#: crates/alcedo-app/src/state/preferences.rs:470
 #: crates/alcedo-ui/src/keyboard_prefs.rs:24
 msgid "Keyboard"
 msgstr "Tastatur"
 
-#: crates/alcedo-app/src/state/preferences.rs:467
+#: crates/alcedo-app/src/state/preferences.rs:539
 #: crates/alcedo-ui/src/account_settings.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:166
 msgid "Add an email account to send and receive mail."
 msgstr "Fügen Sie ein E-Mail-Konto hinzu, um E-Mails zu senden und zu empfangen."
+
+#: crates/alcedo-app/src/state/preferences.rs:543
+msgid "No Results Found"
+msgstr "Keine Ergebnisse gefunden"
+
+#: crates/alcedo-app/src/state/preferences.rs:544
+msgid "Try a different search"
+msgstr "Versuchen Sie eine andere Suche"
 
 #: crates/alcedo-app/src/state/removing_account.rs:54
 #: crates/alcedo-ui/src/account_settings.rs:1476
@@ -4367,14 +4427,6 @@ msgstr "App-Leiste ausblenden"
 msgid "Default (system accent)"
 msgstr "Standard (Systemakzent)"
 
-#: crates/alcedo-ui/src/commands.rs:742
-msgid "When the message list is focused"
-msgstr "Wenn die Nachrichtenliste den Fokus hat"
-
-#: crates/alcedo-ui/src/commands.rs:743
-msgid "Everywhere except compose and other text fields"
-msgstr "Überall außer beim Verfassen und in anderen Textfeldern"
-
 #: crates/alcedo-ui/src/compose_attachments.rs:180
 msgid "Remove {filename}"
 msgstr "{filename} entfernen"
@@ -4747,34 +4799,6 @@ msgstr "Alcedo-Hilfe"
 #: crates/alcedo-ui/src/help.rs:347
 msgid "Help could not be loaded."
 msgstr "Die Hilfe konnte nicht geladen werden."
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:102
-msgid "Restore Defaults"
-msgstr "Standard wiederherstellen"
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:117
-msgid "Restore default shortcuts?"
-msgstr "Standard-Tastenkürzel wiederherstellen?"
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:118
-msgid "This resets all custom keyboard shortcuts."
-msgstr "Alle eigenen Tastenkürzel werden zurückgesetzt."
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:152
-msgid "Set shortcut"
-msgstr "Tastenkürzel festlegen"
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:153
-msgid "Press a new shortcut for {command}. Press Escape to cancel, or Backspace to restore the default."
-msgstr "Drücken Sie ein neues Tastenkürzel für {command}. Esc bricht ab, Rücktaste stellt den Standard wieder her."
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:188
-msgid "That shortcut is already used by {command}."
-msgstr "Dieses Tastenkürzel wird bereits von {command} verwendet."
-
-#: crates/alcedo-ui/src/keyboard_prefs.rs:40
-msgid "Select a command to change its shortcut."
-msgstr "Wählen Sie einen Befehl, um sein Tastenkürzel zu ändern."
 
 #: crates/alcedo-ui/src/mail/delete.rs:584
 #: crates/alcedo-ui/src/mail/delete.rs:589

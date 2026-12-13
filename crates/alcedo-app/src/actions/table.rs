@@ -606,7 +606,7 @@ pub const ACTIONS: &[ActionSpec] = &[
         label: || trs!("Keyboard Shortcuts"),
         bindings: &[bound("app.keyboard-shortcuts", App, &["<Primary>question"])],
         palette: palette(Category::View, ActionIcon::Keyboard, &["shortcuts", "keys"]),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenShortcuts),
         ..PLAIN
     },
     ActionSpec {

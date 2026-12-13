@@ -63,6 +63,7 @@ dependencies = [
  "chrono",
  "directories",
  "flume",
+ "icu_normalizer",
  "serde",
  "serde_json",
  "sha2 0.10.9",

@@ -10,8 +10,8 @@ use alcedo_core::{AccountId, IdentityId, SnippetId};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
-use super::dto::{BodyFormat, ConfirmDto, InlineImageDto, KeyDto};
-use super::help::HelpTopic;
+use super::dto::{BodyFormat, ConfirmDto, InlineImageDto};
+use super::help::{HelpTopic, ShortcutGroupDto};
 use super::settings::SettingChange;
 
 /// A tab of the Preferences window, in GNOME's page order. A tab shows only
@@ -50,7 +50,7 @@ pub enum PreferencesAction {
     /// The key pressed while that question is open, as the browser saw it;
     /// Rust makes the accelerator (Escape cancels, Backspace goes back to
     /// the default).
-    CapturedKey { key: KeyDto },
+    CapturedKey { key: KeyPressDto },
     /// The question's Cancel.
     CancelCapture,
     /// "Restore Defaults" on the Keyboard tab: asks first.
@@ -76,6 +76,20 @@ pub enum PreferencesAction {
     },
     /// Cancel, Escape or the close button of the snippet editor.
     CloseSnippet { dialog: u32 },
+}
+
+/// A key press as the browser reported it (`KeyboardEvent`): the key's
+/// value and the modifiers held. Rust decides what it means.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KeyPressDto {
+    /// `KeyboardEvent.key`.
+    pub key: String,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+    /// The Super, Windows or Command key.
+    pub meta: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -114,6 +128,91 @@ pub struct PreferencesDto {
     pub remove_question: Option<ConfirmDto>,
     /// The window's own toast.
     pub toast: Option<DialogToastDto>,
+    /// The Keyboard tab, while it is shown.
+    pub keyboard: Option<KeyboardTabDto>,
+    /// The search, while its field holds text: the results take the place
+    /// of the tab and its bar.
+    pub search: Option<PreferencesSearchDto>,
+    /// The row a search result opened, to scroll to and give the keyboard.
+    pub reveal: Option<RevealDto>,
+}
+
+/// GNOME's Keyboard page: a row per changeable key, by category.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct KeyboardTabDto {
+    pub groups: Vec<ShortcutGroupDto>,
+    /// "Restore Defaults".
+    pub restore: String,
+    /// "Set shortcut", while it waits for a key.
+    pub capture: Option<ShortcutCaptureDto>,
+    /// "Restore default shortcuts?", asked before every key goes back.
+    pub restore_question: Option<ConfirmDto>,
+}
+
+/// The question that takes the next key pressed for one command.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShortcutCaptureDto {
+    /// The override id of the row it is about.
+    pub action: String,
+    pub title: String,
+    pub body: String,
+    pub cancel: String,
+    /// "That shortcut is already used by {command}.", after such a key.
+    pub conflict: Option<String>,
+}
+
+/// The search's results, in tab order.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PreferencesSearchDto {
+    pub query: String,
+    pub results: Vec<SearchResultDto>,
+}
+
+/// One result: the row's title, and where it is ("Composing → Messages").
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SearchResultDto {
+    pub title: String,
+    pub path: String,
+}
+
+/// A row a search result leads to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PreferencesTarget {
+    /// A setting's row (perhaps inside an expander row).
+    Row {
+        row: PreferencesRowId,
+    },
+    Account {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    AddAccount,
+    /// A Keyboard row, by its override id.
+    Shortcut {
+        action: String,
+    },
+    RestoreShortcuts,
+    /// A row of the Snippets group (Composing tab).
+    Snippet {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        snippet: SnippetId,
+    },
+    /// The Snippets group's "Add Snippet".
+    AddSnippet,
+}
+
+/// Scroll to `target`; `number` grows with each result opened.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RevealDto {
+    pub number: u32,
+    pub target: PreferencesTarget,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -128,6 +227,11 @@ pub struct PreferencesLabels {
     pub add_account: String,
     /// The "?" on a group header (tooltip and name).
     pub help: String,
+    /// The search button (tooltip and name) and the field's name.
+    pub search: String,
+    /// libadwaita's page when nothing matches.
+    pub no_results: String,
+    pub no_results_detail: String,
 }
 
 /// GNOME's Snippets group on the Composing tab: Add Snippet and one row per

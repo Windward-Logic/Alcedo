@@ -115,6 +115,9 @@ export function preferences(overrides: Partial<PreferencesDto> = {}): Preference
       accounts_detail: null,
       add_account: 'Add Account',
       help: 'Help',
+      search: 'Search',
+      no_results: 'No Results Found',
+      no_results_detail: 'Try a different search',
     },
     tabs: [{ tab: 'accounts', label: 'Accounts' }],
     tab: 'accounts',
@@ -134,6 +137,9 @@ export function preferences(overrides: Partial<PreferencesDto> = {}): Preference
     question: null,
     remove_question: null,
     toast: null,
+    keyboard: null,
+    search: null,
+    reveal: null,
     ...overrides,
   };
 }

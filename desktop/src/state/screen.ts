@@ -223,6 +223,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'Rules':
       next.rules = kind.rules;
       break;
+    case 'Actions':
+      next.actions = kind.actions;
+      break;
     case 'Shortcuts':
       next.shortcuts = kind.dialog;
       break;

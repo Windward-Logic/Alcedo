@@ -13,6 +13,8 @@ alcedo-i18n = { workspace = true }
 chrono = { workspace = true }
 directories = { workspace = true }
 flume = "0.11"
+# NFKD for the Preferences search; already in the lock through `url` → `idna`.
+icu_normalizer = { version = "2.2", default-features = false, features = ["compiled_data"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

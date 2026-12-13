@@ -5,12 +5,19 @@ import { useEffect } from 'react';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActionScope } from '../bindings/ActionScope';
 import type { KeyDto } from '../bindings/KeyDto';
+import type { KeyPressDto } from '../bindings/KeyPressDto';
 
 /** Marks the part of the page where list-scoped keys work. */
 export const LIST_SCOPE_ATTRIBUTE = 'data-shortcut-list';
 
 /** Marks the fields where palette-scoped keys work while typing. */
 export const SEARCH_SCOPE_ATTRIBUTE = 'data-shortcut-search';
+
+/** A key press as the browser reported it, for Rust to read (the Keyboard
+ * tab's "Set shortcut"). Nothing is decided here. */
+export function keyPressOf(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>): KeyPressDto {
+  return { key: event.key, ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey, meta: event.metaKey };
+}
 
 /** A letter's case does not matter, and Shift does not matter for a symbol
  * that needs it on some keyboards (`#`, `?`). */

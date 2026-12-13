@@ -882,6 +882,10 @@ pub enum PatchKind {
     Rules {
         rules: Box<RulesDto>,
     },
+    /// The keys that run actions changed (a key set on the Keyboard tab).
+    Actions {
+        actions: Vec<ActionDto>,
+    },
     /// The keyboard shortcuts dialog on screen now, if any.
     Shortcuts {
         dialog: Option<ShortcutsDialogDto>,

@@ -37,6 +37,7 @@ mod folding;
 mod help;
 mod identities;
 mod intents;
+mod keyboard;
 mod list;
 mod moving;
 mod notices;

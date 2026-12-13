@@ -3,10 +3,13 @@ import type { AccountRowDto } from "./AccountRowDto";
 import type { AccountSettingsDto } from "./AccountSettingsDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { DialogToastDto } from "./DialogToastDto";
+import type { KeyboardTabDto } from "./KeyboardTabDto";
 import type { PreferencesGroupDto } from "./PreferencesGroupDto";
 import type { PreferencesLabels } from "./PreferencesLabels";
+import type { PreferencesSearchDto } from "./PreferencesSearchDto";
 import type { PreferencesTab } from "./PreferencesTab";
 import type { PreferencesTabDto } from "./PreferencesTabDto";
+import type { RevealDto } from "./RevealDto";
 import type { SnippetDialogDto } from "./SnippetDialogDto";
 import type { SnippetsGroupDto } from "./SnippetsGroupDto";
 
@@ -56,4 +59,17 @@ remove_question: ConfirmDto | null,
 /**
  * The window's own toast.
  */
-toast: DialogToastDto | null, };
+toast: DialogToastDto | null, 
+/**
+ * The Keyboard tab, while it is shown.
+ */
+keyboard: KeyboardTabDto | null, 
+/**
+ * The search, while its field holds text: the results take the place
+ * of the tab and its bar.
+ */
+search: PreferencesSearchDto | null, 
+/**
+ * The row a search result opened, to scroll to and give the keyboard.
+ */
+reveal: RevealDto | null, };

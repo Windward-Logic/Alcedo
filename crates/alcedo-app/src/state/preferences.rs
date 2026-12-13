@@ -1,9 +1,9 @@
 //! The Preferences window (GNOME's `adw::PreferencesDialog`): its tabs, the
 //! rows of each ([`crate::preferences_rows`]), the Accounts tab's list of
 //! accounts and "Add Account", and the account page pushed over it
-//! ([`super::account_page`]), and the Snippets group of the Composing tab
-//! ([`super::snippets_prefs`]). Search and keys ([`PreferencesAction`])
-//! answer [`IntentError::NotYet`] until 5.7 builds them.
+//! ([`super::account_page`]), the Snippets group of the Composing tab
+//! ([`super::snippets_prefs`]), the Keyboard tab ([`super::keyboard`]) and
+//! the search over every tab ([`crate::preferences_search`]).
 //!
 //! - The window opens on the tab it last showed (GNOME builds its dialog
 //!   once, so it keeps its page), General the first time; "Account
@@ -21,6 +21,10 @@
 //! - The window has its own toast, as GNOME's dialog does ("Account saved",
 //!   Save refusals, a photo that could not be read).
 //!
+//! - The search field's text finds rows of every tab; a result opens its tab
+//!   and the page scrolls to the row ([`RevealDto`]). The text is never
+//!   logged.
+//!
 //! The window is redrawn after every event and intent ([`refresh`]); a patch
 //! goes out only when what it shows changed.
 
@@ -30,23 +34,26 @@ use chrono::{DateTime, TimeZone};
 use sha2::{Digest, Sha256};
 
 use super::account_page::{self, AccountPage, Leave};
+use super::keyboard::{self, Capturing};
 use super::snippets_prefs::{self, SnippetDialog};
 use super::{AppState, IntentError, Outcome, settings};
 use crate::contract::{
     AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesAction,
-    PreferencesDto, PreferencesLabels, PreferencesTab, PreferencesTabDto, SettingChange,
+    PreferencesDto, PreferencesLabels, PreferencesSearchDto, PreferencesTab, PreferencesTabDto,
+    PreferencesTarget, RevealDto, SettingChange,
 };
 use crate::preferences_rows::{self, is_type_list, row_of, row_title};
+use crate::preferences_search::{self, SearchItem, bounded_query};
 
-/// The tabs the window shows, in GNOME's page order. Keyboard comes with
-/// its task (5.7).
-const TABS: [PreferencesTab; 6] = [
+/// The tabs the window shows, in GNOME's page order.
+const TABS: [PreferencesTab; 7] = [
     PreferencesTab::General,
     PreferencesTab::Appearance,
     PreferencesTab::Composing,
     PreferencesTab::Privacy,
     PreferencesTab::Accounts,
     PreferencesTab::Contacts,
+    PreferencesTab::Keyboard,
 ];
 
 #[derive(Debug, Default)]
@@ -59,6 +66,8 @@ pub(super) struct Preferences {
     last_question: u32,
     /// Number of the last snippet editor opened, across windows.
     pub(super) last_snippet_dialog: u32,
+    /// Number of the last search result opened.
+    last_reveal: u32,
     pub(super) window: Option<Window>,
     /// The tab shown, kept while the window is closed; none before the first
     /// opening (General).
@@ -71,11 +80,17 @@ pub(super) struct Preferences {
 pub(super) struct Window {
     pub(super) id: u32,
     pub(super) page: Option<AccountPage>,
-    /// The question over the page, by its number.
+    /// The question over the page or the Keyboard tab, by its number.
     pub(super) question: Option<(u32, Question)>,
     toast: Option<DialogToastDto>,
     /// The snippet editor over the Composing tab ([`super::snippets_prefs`]).
     pub(super) snippet_dialog: Option<SnippetDialog>,
+    /// "Set shortcut", while it waits for a key.
+    pub(super) capture: Option<Capturing>,
+    /// The search field's text.
+    search: String,
+    /// The row the last search result opened.
+    reveal: Option<RevealDto>,
 }
 
 /// A question over the account page.
@@ -85,6 +100,8 @@ pub(super) enum Question {
     Leave(Leave),
     /// "Remove account?".
     RemoveAccount,
+    /// "Restore default shortcuts?".
+    RestoreShortcuts,
 }
 
 /// "Preferences": open the window, or leave it as it is when open.
@@ -99,6 +116,9 @@ pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
             question: None,
             toast: None,
             snippet_dialog: None,
+            capture: None,
+            search: String::new(),
+            reveal: None,
         });
     }
     refresh(state, out);
@@ -196,7 +216,7 @@ pub(super) fn act<Tz: TimeZone>(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     window_mut(state, id)?;
-    let what = match action {
+    match action {
         PreferencesAction::OpenSnippet { snippet } => {
             return snippets_prefs::open(state, id, snippet, out);
         }
@@ -214,16 +234,60 @@ pub(super) fn act<Tz: TimeZone>(
         }
         PreferencesAction::ShowTab { tab } => return show_tab(state, tab, out),
         PreferencesAction::Set { change } => return set(state, change, now, out),
-        PreferencesAction::Search { .. } | PreferencesAction::OpenSearchResult { .. } => {
-            "the Preferences search"
+        PreferencesAction::Search { query } => search(state, &query),
+        PreferencesAction::OpenSearchResult { result } => open_result(state, result),
+        PreferencesAction::CaptureShortcut { action } => keyboard::open_capture(state, &action)?,
+        PreferencesAction::CapturedKey { key } => keyboard::captured(state, &key, out),
+        PreferencesAction::CancelCapture => keyboard::close_capture(state),
+        PreferencesAction::RestoreShortcuts => keyboard::ask_restore(state),
+        PreferencesAction::AnswerQuestion { question, accept } => {
+            keyboard::answer_restore(state, question, accept, out);
         }
-        PreferencesAction::CaptureShortcut { .. }
-        | PreferencesAction::CapturedKey { .. }
-        | PreferencesAction::CancelCapture
-        | PreferencesAction::RestoreShortcuts
-        | PreferencesAction::AnswerQuestion { .. } => "the Keyboard tab",
+    }
+    refresh(state, out);
+    Ok(())
+}
+
+/// The search field's text (at most `MAX_QUERY_CHARS`). The field is in the
+/// header, which an account page covers.
+fn search(state: &mut AppState, query: &str) {
+    let Some(window) = state.preferences.window.as_mut() else {
+        return;
     };
-    Err(IntentError::NotYet { what })
+    if window.page.is_some() {
+        return;
+    }
+    window.search = bounded_query(query);
+}
+
+/// A search result: its tab, scrolled to its row; the search ends, as
+/// libadwaita leaves search mode. A number the results no longer have (the
+/// text changed meanwhile) is let go.
+fn open_result(state: &mut AppState, result: u32) {
+    let items = state.search_items();
+    let Some(window) = state.preferences.window.as_ref() else {
+        return;
+    };
+    let found = preferences_search::search(&items, &window.search);
+    let Some(item) = usize::try_from(result)
+        .ok()
+        .and_then(|at| found.get(at).copied())
+    else {
+        tracing::debug!(result, "preferences: a search result no longer shown");
+        return;
+    };
+    let (tab, target) = (item.tab, item.target.clone());
+    tracing::debug!(tab = ?tab, "preferences: a search result opened");
+    let prefs = &mut state.preferences;
+    prefs.last_reveal = prefs.last_reveal.wrapping_add(1);
+    prefs.tab = Some(tab);
+    if let Some(window) = prefs.window.as_mut() {
+        window.search.clear();
+        window.reveal = Some(RevealDto {
+            number: prefs.last_reveal,
+            target,
+        });
+    }
 }
 
 /// A tab of the tab bar. The bar is hidden while an account page is open
@@ -233,11 +297,6 @@ fn show_tab(
     tab: PreferencesTab,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    if !TABS.contains(&tab) {
-        return Err(IntentError::NotYet {
-            what: "the Keyboard tab",
-        });
-    }
     if window(state).is_some_and(|window| window.page.is_some()) {
         return Ok(());
     }
@@ -361,6 +420,19 @@ pub(super) fn take_leave_question(state: &mut AppState) -> Option<Leave> {
     }
 }
 
+/// Put away the question `id` when it is a `kind` question. Returns whether
+/// it was.
+pub(super) fn take_question(state: &mut AppState, id: u32, kind: Question) -> bool {
+    let Some(window) = state.preferences.window.as_mut() else {
+        return false;
+    };
+    if window.question != Some((id, kind)) {
+        return false;
+    }
+    window.question = None;
+    true
+}
+
 /// Put away "Remove account?". Returns whether it was asked.
 pub(super) fn take_remove_question(state: &mut AppState) -> bool {
     let Some(window) = state.preferences.window.as_mut() else {
@@ -467,6 +539,9 @@ impl AppState {
                     .then(|| tr!("Add an email account to send and receive mail.")),
                 add_account: tr!("Add Account"),
                 help: tr!("Help"),
+                search: tr!("Search"),
+                no_results: tr!("No Results Found"),
+                no_results_detail: tr!("Try a different search"),
             },
             tabs: TABS
                 .iter()
@@ -500,7 +575,113 @@ impl AppState {
                 _ => None,
             },
             toast: window.toast.clone(),
+            keyboard: (tab == PreferencesTab::Keyboard).then(|| {
+                let restore = match window.question {
+                    Some((id, Question::RestoreShortcuts)) => Some(id),
+                    _ => None,
+                };
+                self.keyboard_tab_dto(window.capture.as_ref(), restore)
+            }),
+            search: (!window.search.is_empty()).then(|| {
+                let items = self.search_items();
+                PreferencesSearchDto {
+                    query: window.search.clone(),
+                    results: preferences_search::search(&items, &window.search)
+                        .into_iter()
+                        .map(SearchItem::result)
+                        .collect(),
+                }
+            }),
+            reveal: window.reveal.clone(),
         })
+    }
+
+    /// Every row the search can find, tab by tab, as each tab shows it.
+    fn search_items(&self) -> Vec<SearchItem> {
+        let mut items = Vec::new();
+        for tab in TABS {
+            let tab_label = tab_label(tab);
+            let mut add = |group: &str, title: &str, subtitle: Option<&str>, target| {
+                items.push(SearchItem {
+                    tab,
+                    tab_label: tab_label.clone(),
+                    group: group.to_string(),
+                    title: title.to_string(),
+                    subtitle: subtitle.map(str::to_string),
+                    target,
+                });
+            };
+            match tab {
+                PreferencesTab::Accounts => {
+                    let group = tr!("Accounts");
+                    for account in self.ordered_accounts() {
+                        let subtitle = if self.auth_required.contains_key(&account.id) {
+                            tr!("Sign-in required")
+                        } else {
+                            account.email.clone()
+                        };
+                        add(
+                            &group,
+                            account.label(),
+                            Some(&subtitle),
+                            PreferencesTarget::Account {
+                                account: account.id,
+                            },
+                        );
+                    }
+                    add("", &tr!("Add Account"), None, PreferencesTarget::AddAccount);
+                }
+                PreferencesTab::Keyboard => {
+                    let keys = self.keyboard_tab_dto(None, None);
+                    for group in &keys.groups {
+                        for row in &group.rows {
+                            add(
+                                &group.title,
+                                &row.title,
+                                row.subtitle.as_deref(),
+                                PreferencesTarget::Shortcut {
+                                    action: row.action.clone(),
+                                },
+                            );
+                        }
+                    }
+                    add("", &keys.restore, None, PreferencesTarget::RestoreShortcuts);
+                }
+                _ => {
+                    // A group's own rows, as libadwaita searches them: not the
+                    // rows an expander row unfolds.
+                    for group in preferences_rows::groups(tab, &self.settings) {
+                        for row in &group.rows {
+                            add(
+                                &group.title,
+                                &row.title,
+                                row.subtitle.as_deref(),
+                                PreferencesTarget::Row { row: row.id },
+                            );
+                        }
+                    }
+                    if let Some(snippets) = self.snippets_group_dto(tab) {
+                        for row in &snippets.rows {
+                            add(
+                                &snippets.title,
+                                &row.name,
+                                Some(&row.format_label),
+                                PreferencesTarget::Snippet {
+                                    snippet: row.snippet,
+                                },
+                            );
+                        }
+                        add(
+                            &snippets.title,
+                            &snippets.add_label,
+                            None,
+                            PreferencesTarget::AddSnippet,
+                        );
+                    }
+                }
+            }
+        }
+        items
     }
 
     fn leave_question(&self, id: u32) -> Option<ConfirmDto> {

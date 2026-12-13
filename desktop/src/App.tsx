@@ -107,7 +107,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   const ipc = useIpc();
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
   const { settings, composer } = screen;
-  const canCompose = screen.list.header.mail.some((button) => button.action === 'app.compose' && button.enabled);
+  const composeButton = screen.list.header.mail.find((button) => button.action === 'app.compose');
   // A folder of another account, Compose over an open message, or a palette
   // entry that goes to a folder rewrite the message being written, so the
   // body as typed goes first, in the composer's own order.
@@ -145,7 +145,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
     <div className="window">
       <div className="window-body">
         {settings.rail_visible && (
-          <AppRail canCompose={canCompose} contactsOpen={contacts.pane !== null} onRun={runAction} />
+          <AppRail canCompose={composeButton?.enabled ?? false} composeTooltip={composeButton?.tooltip} contactsOpen={contacts.pane !== null} onRun={runAction} />
         )}
         {/* GNOME's Contacts pane covers the folders too. */}
         <div style={contacts.pane ? HIDDEN : CONTENTS}>

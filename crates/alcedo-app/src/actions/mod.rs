@@ -9,6 +9,7 @@
 //! written as GNOME accelerators (`<Primary>a`) and reach the front end
 //! already parsed.
 
+mod keyboard;
 mod menus;
 mod palette;
 mod table;
@@ -26,6 +27,10 @@ use crate::folder_menu::FolderMenuKind;
 use crate::search_suggestions::SEARCH_OPERATORS;
 use crate::shortcuts::{decode_overrides, parse_accelerator};
 
+pub use keyboard::{
+    is_default_key, is_remappable, key_owner, keyboard_groups, remappable_label, scope_subtitle,
+    shortcut_sections,
+};
 pub use menus::{
     column_menu_dto, folder_menu_dto, forward_menu_dto, header_dto, main_menu_dto, reply_menu_dto,
     row_menu_dto, selection_bar_dto,

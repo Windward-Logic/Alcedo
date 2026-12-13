@@ -28,6 +28,7 @@ mod folder_pane;
 mod folders;
 mod from_addresses;
 mod help;
+mod keyboard;
 mod menus;
 mod moves;
 mod preferences;

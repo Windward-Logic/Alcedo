@@ -80,12 +80,37 @@ impl HelpTopic {
 }
 
 /// The keyboard shortcuts dialog (GNOME's `adw::ShortcutsDialog`), while it
-/// is open. Its sections come with 5.7.
+/// is open: a section per category, each command with a key in effect.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ShortcutsDialogDto {
     pub title: String,
     pub close: String,
+    pub sections: Vec<ShortcutGroupDto>,
+}
+
+/// One category's commands and their keys: a section of the shortcuts
+/// dialog, a group of the Keyboard tab.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShortcutGroupDto {
+    pub title: String,
+    pub description: Option<String>,
+    pub help: Option<HelpTopic>,
+    pub rows: Vec<ShortcutRowDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShortcutRowDto {
+    /// The id the user's own key is saved under.
+    pub action: String,
+    pub title: String,
+    /// Where the key works ("When the message list is focused").
+    pub subtitle: Option<String>,
+    /// The keys to press, one label each (`["Shift", "Ctrl", "R"]`); empty
+    /// when the command has none.
+    pub keys: Vec<String>,
 }
 
 /// The About dialog (GNOME's `adw::AboutDialog`), while it is open: the main

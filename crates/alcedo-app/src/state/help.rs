@@ -4,11 +4,13 @@
 //!   ([`Effect::OpenHelp`]); the window itself belongs to the host (5.8).
 //! - The keyboard shortcuts dialog and About are dialogs over the main
 //!   window, as GNOME's `adw::ShortcutsDialog` and `adw::AboutDialog`; they
-//!   open and close here. Their rows and text come with 5.7 and 5.11a.
+//!   open and close here. The shortcuts dialog lists every command with a
+//!   key, the user's own keys included, and follows a change while open.
 
 use alcedo_i18n::tr;
 
 use super::{AppState, Effect, Outcome};
+use crate::actions::{Overrides, shortcut_sections};
 use crate::contract::{AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto};
 
 /// What GNOME's About says (`.license("GPL-3.0-or-later")`).
@@ -66,6 +68,9 @@ impl AppState {
         self.help.shortcuts_open.then(|| ShortcutsDialogDto {
             title: tr!("Keyboard Shortcuts"),
             close: tr!("Close"),
+            sections: shortcut_sections(&Overrides::saved(
+                &self.settings.keyboard_shortcut_overrides,
+            )),
         })
     }
 

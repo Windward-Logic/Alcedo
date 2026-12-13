@@ -1,12 +1,13 @@
 //! Keyboard shortcuts as GNOME writes them: the saved overrides, an
-//! accelerator (`<Primary>a`) as a browser reports the key, and a key as the
-//! menus and palette show it.
+//! accelerator (`<Primary>a`) as a browser reports the key, a key the
+//! browser reported as an accelerator, and a key as the menus and palette
+//! show it.
 
 use std::collections::HashMap;
 
 use alcedo_i18n::trc;
 
-use crate::contract::KeyDto;
+use crate::contract::{KeyDto, KeyPressDto};
 
 /// Between the command id and the accelerator in one saved override.
 const SEPARATOR: char = '\u{1f}';
@@ -157,6 +158,71 @@ fn web_key(name: &str) -> Option<String> {
         .then(|| name.to_string())
 }
 
+/// What a key pressed in the "Set shortcut" question means (GNOME's
+/// `open_set_shortcut_dialog`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Capture {
+    /// Escape, with any modifier: the question closes.
+    Cancel,
+    /// Backspace alone: the command goes back to its own key.
+    RestoreDefault,
+    /// The key, as GNOME saves it.
+    Key(String),
+    /// Not a key that can be saved (a modifier alone, a dead key, the
+    /// Super/Command key, a key GNOME has no name for here): the question
+    /// waits for another.
+    Ignore,
+}
+
+/// The accelerator for a key the browser reported, named as GNOME's defaults
+/// name keys (`<Primary><Shift>r`, `numbersign`), so the saved setting means
+/// the same in both apps. As in the key handling, a letter is saved small
+/// and a symbol without the Shift some keyboards need for it.
+pub fn capture_of(press: &KeyPressDto) -> Capture {
+    let no_modifier = !(press.ctrl || press.shift || press.alt || press.meta);
+    match press.key.as_str() {
+        "Escape" => return Capture::Cancel,
+        "Backspace" if no_modifier => return Capture::RestoreDefault,
+        _ if press.meta => return Capture::Ignore,
+        _ => {}
+    }
+    let Some((name, is_symbol)) = gdk_name(&press.key) else {
+        return Capture::Ignore;
+    };
+    let mut accelerator = String::new();
+    if press.ctrl {
+        accelerator.push_str("<Primary>");
+    }
+    if press.shift && !is_symbol {
+        accelerator.push_str("<Shift>");
+    }
+    if press.alt {
+        accelerator.push_str("<Alt>");
+    }
+    accelerator.push_str(&name);
+    Capture::Key(accelerator)
+}
+
+/// GDK's name for a browser key, and whether it is a symbol whose Shift does
+/// not count. `None` for a key with no name both sides understand.
+fn gdk_name(web: &str) -> Option<(String, bool)> {
+    if let Some((gdk, _)) = GDK_TO_WEB.iter().find(|(_, key)| *key == web) {
+        return Some(((*gdk).to_string(), web.chars().count() == 1));
+    }
+    let mut chars = web.chars();
+    if let (Some(only), None) = (chars.next(), chars.next()) {
+        return match only {
+            'a'..='z' | 'A'..='Z' => Some((only.to_ascii_lowercase().to_string(), false)),
+            '0'..='9' => Some((only.to_string(), true)),
+            _ => None,
+        };
+    }
+    let is_function_key = web
+        .strip_prefix('F')
+        .is_some_and(|n| n.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n)));
+    (is_function_key || SHARED_NAMES.contains(&web)).then(|| (web.to_string(), false))
+}
+
 /// The keys to press, one label each: `["Ctrl", "Shift", "R"]`.
 pub fn key_labels(key: &KeyDto) -> Vec<String> {
     let mut labels = Vec::new();
@@ -269,6 +335,109 @@ mod tests {
             Some("app.keyboard-shortcuts")
         );
         assert_eq!(owner("<Control><Shift>r"), None, "Shift makes another key");
+    }
+
+    fn press(key: &str, ctrl: bool, shift: bool) -> KeyPressDto {
+        KeyPressDto {
+            key: key.to_string(),
+            ctrl,
+            shift,
+            alt: false,
+            meta: false,
+        }
+    }
+
+    fn captured(key: &str, ctrl: bool, shift: bool) -> Capture {
+        capture_of(&press(key, ctrl, shift))
+    }
+
+    #[test]
+    fn a_pressed_key_is_saved_as_gnome_names_it() {
+        let key = |accelerator: &str| Capture::Key(accelerator.to_string());
+        assert_eq!(captured("j", true, false), key("<Primary>j"));
+        assert_eq!(captured("R", true, true), key("<Primary><Shift>r"));
+        assert_eq!(captured("I", false, true), key("<Shift>i"));
+        assert_eq!(captured("#", false, true), key("numbersign"));
+        assert_eq!(captured("?", true, true), key("<Primary>question"));
+        assert_eq!(captured(",", true, false), key("<Primary>comma"));
+        assert_eq!(captured("ArrowDown", false, true), key("<Shift>Down"));
+        assert_eq!(captured("Delete", false, true), key("<Shift>Delete"));
+        assert_eq!(captured("F7", false, false), key("F7"));
+        assert_eq!(captured(" ", true, false), key("<Primary>space"));
+        assert_eq!(
+            capture_of(&KeyPressDto {
+                alt: true,
+                ..press("x", false, false)
+            }),
+            key("<Alt>x")
+        );
+    }
+
+    #[test]
+    fn escape_cancels_and_backspace_alone_restores_the_default() {
+        assert_eq!(captured("Escape", false, false), Capture::Cancel);
+        assert_eq!(captured("Escape", true, true), Capture::Cancel);
+        assert_eq!(captured("Backspace", false, false), Capture::RestoreDefault);
+        assert_eq!(
+            captured("Backspace", true, false),
+            Capture::Key("<Primary>BackSpace".to_string())
+        );
+    }
+
+    #[test]
+    fn keys_that_cannot_be_saved_keep_the_question_waiting() {
+        for key in [
+            "Control",
+            "Shift",
+            "Alt",
+            "Meta",
+            "Dead",
+            "Unidentified",
+            "ö",
+            "F13",
+        ] {
+            assert_eq!(captured(key, false, false), Capture::Ignore, "{key}");
+        }
+        let with_super = KeyPressDto {
+            meta: true,
+            ..press("r", false, false)
+        };
+        assert_eq!(capture_of(&with_super), Capture::Ignore);
+    }
+
+    /// What is saved reads back as the key that was pressed, for every name
+    /// the two sides share.
+    #[test]
+    fn every_saved_key_reads_back_as_the_pressed_key() {
+        let web_keys = GDK_TO_WEB
+            .iter()
+            .map(|(_, web)| *web)
+            .chain(
+                SHARED_NAMES
+                    .iter()
+                    .copied()
+                    .filter(|name| *name != "Escape"),
+            )
+            .chain(["a", "z", "0", "9", "F1", "F12"]);
+        for web in web_keys {
+            for (ctrl, shift) in [(false, false), (true, false), (true, true)] {
+                let pressed = press(web, ctrl, shift);
+                let Capture::Key(accelerator) = capture_of(&pressed) else {
+                    if web == "Backspace" && !ctrl {
+                        continue;
+                    }
+                    panic!("{web} was not saved");
+                };
+                let read = parse_accelerator(&accelerator).expect("a known name");
+                let as_pressed = KeyDto {
+                    key: web.to_string(),
+                    ctrl,
+                    shift,
+                    alt: false,
+                };
+                assert!(same_key(&read, &as_pressed), "{web}: {accelerator}");
+            }
+        }
     }
 
     #[test]
