@@ -600,7 +600,7 @@ impl ImapClient {
     pub async fn uid_copy(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
         debug!(uid_set, dest_mailbox, "wire: UID COPY");
         let result = self.session.uid_copy(uid_set, dest_mailbox).await;
-        result.imap_ctx(|| format!("UID COPY {uid_set}"))
+        result.imap_folder_ctx("UID COPY", &[dest_mailbox])
     }
 
     async fn uid_copy_then_delete(&mut self, uid_set: &str, dest_mailbox: &str) -> Result<()> {
@@ -661,11 +661,15 @@ impl ImapClient {
         debug!(uid_set, dest_mailbox, "wire: UID MOVE");
         match self.session.uid_mv(uid_set, dest_mailbox).await {
             Ok(()) => {}
-            Err(err) if imap_move_can_fall_back(&err) => warn!(
-                error = %err,
-                uid_set,
-                "UID MOVE refused; falling back to COPY + expunge"
-            ),
+            Err(err) if imap_move_can_fall_back(&err) => {
+                // The server's words, without the folder's name.
+                let refusal = move_refusal(&err, dest_mailbox);
+                warn!(
+                    error = %refusal,
+                    uid_set,
+                    "UID MOVE refused; falling back to COPY + expunge"
+                );
+            }
             Err(err) => return Err(Error::Imap(format!("UID MOVE {uid_set}: {err}"))),
         }
         let leftover = self.uid_search(&format!("UID {uid_set}")).await?;
@@ -1013,6 +1017,12 @@ fn imap_move_can_fall_back(err: &async_imap::error::Error) -> bool {
         err,
         async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_)
     )
+}
+
+/// The error a refused `UID MOVE` to `dest_mailbox` is logged as: the
+/// server's words, with the folder's name replaced (see [`folder_error`]).
+fn move_refusal(err: &async_imap::error::Error, dest_mailbox: &str) -> Error {
+    folder_error("UID MOVE", &[dest_mailbox], err)
 }
 
 fn imap_error_detail(err: &Error) -> String {
