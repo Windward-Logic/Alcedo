@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -74,5 +74,58 @@ describe('a message in a window of its own', () => {
     const { emit } = await renderPopOut();
     emit({ type: 'ComposerWindow', id: mine.id, composer: null });
     expect(screen.queryByRole('textbox', { name: 'Subject' })).toBeNull();
+  });
+});
+
+describe('typing just before an act in a window of its own', () => {
+  const typeBody = (text: string) =>
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message body' }), { target: { value: text } });
+  const body = (text: string) => ({ type: 'ComposerBody', id: mine.id, body: text, format: 'plain' });
+
+  it('sends the body typed a moment ago before Send', async () => {
+    const { ipc } = await renderPopOut();
+    typeBody('Last words');
+    fireEvent.click(screen.getByRole('button', { name: /^Send/ }));
+    await act(async () => {});
+    expect(ipc.intent.mock.calls).toEqual([[body('Last words')], [{ type: 'Send', id: mine.id }]]);
+  });
+
+  it('sends the body typed a moment ago before Discard', async () => {
+    const { ipc } = await renderPopOut();
+    typeBody('Last words');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    await act(async () => {});
+    expect(ipc.intent.mock.calls).toEqual([[body('Last words')], [{ type: 'Discard', id: mine.id }]]);
+  });
+
+  it('sends the body typed a moment ago before the window closes', async () => {
+    const { ipc, emit } = await renderPopOut();
+    typeBody('Last words');
+    emit({ type: 'ComposerWindow', id: mine.id, composer: { ...mine, close_request: mine.close_request + 1 } });
+    await act(async () => {});
+    expect(ipc.intent.mock.calls).toEqual([[body('Last words')], [{ type: 'Discard', id: mine.id }]]);
+  });
+
+  it('sends the body typed a moment ago before the answer to a question', async () => {
+    // An answer may rewrite the body (another format), so Rust needs the text first.
+    const { ipc, emit } = await renderPopOut();
+    emit({ type: 'ComposerWindow', id: mine.id, composer: { ...mine, confirm: question } });
+    typeBody('Last words');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await act(async () => {});
+    expect(ipc.intent.mock.calls).toEqual([
+      [body('Last words')],
+      [{ type: 'AnswerConfirm', id: 8, accept: true, date: null, other: false }],
+    ]);
+  });
+
+  it('sends the body typed a moment ago before an Undo from a toast', async () => {
+    const { ipc, emit } = await renderPopOut();
+    const toast = { undo: true, undo_label: 'Undo', action_label: null, timeout_ms: null };
+    emit({ type: 'Toasts', toasts: [{ ...toast, id: 4, text: 'Sending…', window: mine.id }] });
+    typeBody('Last words');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await act(async () => {});
+    expect(ipc.intent.mock.calls).toEqual([[body('Last words')], [{ type: 'UndoToast', id: 4 }]]);
   });
 });
