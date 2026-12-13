@@ -80,6 +80,7 @@ fn dialog(session: &Session) -> AddAccountDto {
         .state
         .snapshot(0, &base())
         .add_account
+        .map(|dialog| *dialog)
         .expect("the add-account dialog")
 }
 

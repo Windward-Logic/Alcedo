@@ -115,7 +115,10 @@ fn the_main_menus_add_account_opens_a_fresh_dialog() {
     assert_eq!(dialog.labels.title, "Add Account");
     assert_eq!(dialog.provider, MailProviderChoice::Other);
     assert!(!dialog.can_add);
-    assert_eq!(state.snapshot(0, &base()).add_account, Some(dialog.clone()));
+    assert_eq!(
+        state.snapshot(0, &base()).add_account.as_deref(),
+        Some(&dialog)
+    );
 
     intent(&mut state, Intent::CloseAddAccount { id: dialog.id }).unwrap();
     assert_eq!(state.snapshot(0, &base()).add_account, None);

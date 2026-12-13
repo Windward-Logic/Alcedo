@@ -534,6 +534,8 @@ async fn star_on_a_selection_reaches_the_engine() {
 /// What the screenshot check draws: a snapshot of the standard mock data
 /// with the first message open, its list rows and the open mail's document.
 #[derive(serde::Serialize, serde::Deserialize)]
+/// The states are boxed: this struct is deserialised in a debug build on a
+/// 2 MB test thread, and a snapshot by value per field is most of its frame.
 struct ScreenFixture {
     snapshot: alcedo_app::contract::Snapshot,
     window: alcedo_app::contract::ListWindow,
@@ -541,32 +543,32 @@ struct ScreenFixture {
     documents: std::collections::BTreeMap<String, String>,
     /// The same list with three rows selected (Ctrl+click on the third and
     /// fourth), as GNOME's `41-multi-select`.
-    multi_select: ScreenState,
+    multi_select: Box<ScreenState>,
     /// Just after the second row was deleted: the toast with Undo, as
     /// GNOME's `38-toast-undo`. Its open mail is in `documents` too.
-    toast_undo: ScreenState,
+    toast_undo: Box<ScreenState>,
     /// "Move to Folder" open over the second row, as GNOME's
     /// `36-move-picker`.
-    move_picker: ScreenState,
+    move_picker: Box<ScreenState>,
     /// The third row's menu open, as GNOME's `24-row-menu`.
-    row_menu: ScreenState,
+    row_menu: Box<ScreenState>,
     /// The first account's inbox menu open, as GNOME's `25-folder-menu`.
-    folder_menu: ScreenState,
+    folder_menu: Box<ScreenState>,
     /// "New Folder" open, as GNOME's `37-folder-editor`.
-    folder_editor: ScreenState,
+    folder_editor: Box<ScreenState>,
     /// The list header's menu open, as GNOME's `40-column-picker`.
-    column_menu: ScreenState,
+    column_menu: Box<ScreenState>,
     /// Grouped into conversations, one of them open, as GNOME's
     /// `35-conversations`.
-    conversations: ScreenState,
-    search: ScreenState,
+    conversations: Box<ScreenState>,
+    search: Box<ScreenState>,
     /// The main menu open, as GNOME's `03-main-menu`.
-    main_menu: ScreenState,
+    main_menu: Box<ScreenState>,
     /// The command palette open, as GNOME's `23-command-palette`.
-    palette: ScreenState,
+    palette: Box<ScreenState>,
     /// The activity log open after that delete, as GNOME's
     /// `39-activity-log`.
-    activity: ScreenState,
+    activity: Box<ScreenState>,
     /// What the field offers for `invoice is:` during that search.
     search_suggestions: Vec<alcedo_app::contract::SearchSuggestionDto>,
 }
@@ -659,18 +661,18 @@ async fn export_screen_fixture_when_asked() {
             search_document,
         ]
         .into(),
-        multi_select,
-        toast_undo,
-        move_picker,
-        row_menu,
-        folder_menu,
-        folder_editor,
-        column_menu,
-        conversations,
-        search,
-        main_menu,
-        palette,
-        activity,
+        multi_select: Box::new(multi_select),
+        toast_undo: Box::new(toast_undo),
+        move_picker: Box::new(move_picker),
+        row_menu: Box::new(row_menu),
+        folder_menu: Box::new(folder_menu),
+        folder_editor: Box::new(folder_editor),
+        column_menu: Box::new(column_menu),
+        conversations: Box::new(conversations),
+        search: Box::new(search),
+        main_menu: Box::new(main_menu),
+        palette: Box::new(palette),
+        activity: Box::new(activity),
         search_suggestions,
     };
     let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
@@ -1431,4 +1433,18 @@ async fn a_refused_save_to_drafts_is_not_tried_again_and_again_while_nothing_cha
         app.recorded.lock().unwrap().local_saves.len() <= 2,
         "the file is written for the change, and at most once more after the refusal"
     );
+}
+
+/// The test thread has 2 MB and the debug deserialiser keeps a frame per
+/// field, so the fixture once overflowed it (5.9, then 5.11a). Reading it on a
+/// quarter of that fails long before the real thread would: a new big DTO
+/// must be boxed in `Snapshot`.
+#[test]
+fn the_screen_fixture_reads_on_a_small_stack() {
+    let text = std::fs::read_to_string(SCREEN_FIXTURE).expect("screen fixture exists");
+    let read = std::thread::Builder::new()
+        .stack_size(1024 * 1024)
+        .spawn(move || serde_json::from_str::<ScreenFixture>(&text).is_ok())
+        .unwrap();
+    assert!(read.join().expect("no stack overflow"));
 }

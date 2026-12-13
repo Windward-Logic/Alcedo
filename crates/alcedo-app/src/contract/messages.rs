@@ -733,7 +733,7 @@ pub struct Snapshot {
     pub auth_required: Vec<AuthNoticeDto>,
     /// The sign-in banner, while an account must sign in again.
     pub auth_banner: Option<AuthBannerDto>,
-    pub settings: SettingsDto,
+    pub settings: Box<SettingsDto>,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
     /// The message being written in the main window, if there is one.
@@ -751,14 +751,14 @@ pub struct Snapshot {
     /// order.
     pub sign_ins: Vec<SignInDto>,
     /// The add-account dialog, while it is open.
-    pub add_account: Option<AddAccountDto>,
+    pub add_account: Option<Box<AddAccountDto>>,
     /// The Preferences window, while it is open. Boxed: the page's labels
     /// make it large, and a snapshot is often held by value.
     pub preferences: Option<Box<PreferencesDto>>,
     /// The address book's pane and dialogs.
     pub contacts: ContactsDto,
     /// The Rules dialog and the rule editor.
-    pub rules: RulesDto,
+    pub rules: Box<RulesDto>,
     /// The keyboard shortcuts dialog, while it is open.
     pub shortcuts: Option<ShortcutsDialogDto>,
     /// The About dialog, while it is open.
@@ -891,4 +891,28 @@ pub enum PatchKind {
     AccountPicker {
         picker: Option<AccountPickerDto>,
     },
+}
+
+#[cfg(test)]
+mod size_tests {
+    use std::mem::size_of;
+
+    use super::{PatchKind, Snapshot};
+
+    /// A snapshot is held by value in several places (the desktop's screen
+    /// fixture, every `snapshot()` call), and a debug-build deserialiser keeps
+    /// a frame per field. Box a new big dialog instead of raising these.
+    #[test]
+    fn the_snapshot_and_a_patch_stay_small() {
+        assert!(
+            size_of::<Snapshot>() <= 3_600,
+            "Snapshot is {}",
+            size_of::<Snapshot>()
+        );
+        assert!(
+            size_of::<PatchKind>() <= 400,
+            "PatchKind is {}",
+            size_of::<PatchKind>()
+        );
+    }
 }
