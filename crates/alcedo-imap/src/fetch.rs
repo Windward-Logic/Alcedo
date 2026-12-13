@@ -6,14 +6,15 @@ use alcedo_core::{
     clean_display_name, decode_mime_header, orphan_thread_id, thread_id_from_root,
     thread_root_token,
 };
-use async_imap::imap_proto::{BodyStructure, SectionPath};
-use async_imap::types::{Fetch, Flag};
+use async_imap::imap_proto::{BodyStructure, Response, SectionPath};
+use async_imap::types::Flag;
 use chrono::{DateTime, TimeZone, Utc};
-use futures::{Stream, StreamExt};
 use mail_parser::MessageParser;
 
-use crate::client::{ImapClient, ImapContext, ImapServerCaps, format_uid_set};
+use crate::answer::{Refusal, run_and_read};
+use crate::client::{ImapClient, ImapServerCaps, format_uid_set};
 use crate::decode::{decode_attachment_section_bytes, decode_display_section};
+use crate::fetch_item::FetchItem as Fetch;
 use crate::message::{
     FetchedAttachment, FullMessage, parse_full_message_owned, parse_list_headers,
     parse_list_headers_from_message, parse_routing_headers, routing_from_message,
@@ -153,47 +154,79 @@ enum FetchSet<'a> {
     Seqs(&'a str),
 }
 
-/// FETCH `set` and keep what `read` returns for each response.
-///
-/// The whole response is drained: stopping early would leave this command's
-/// untagged FETCHes to be read as the next command's. `what` labels errors.
+/// What one FETCH returned, and the server's refusal if it ended with one.
+struct FetchAnswer<T> {
+    label: &'static str,
+    items: Vec<T>,
+    refusal: Option<Refusal>,
+}
+
+impl<T> FetchAnswer<T> {
+    /// Every item, or the refusal as an error. For one message, where a
+    /// missing item reads as "the message is gone".
+    fn whole(self) -> Result<Vec<T>> {
+        match self.refusal {
+            Some(refusal) => Err(refusal.into_error(self.label)),
+            None => Ok(self.items),
+        }
+    }
+
+    /// What arrived, even when the server refused part of a set (Gmail: "Some
+    /// messages could not be FETCHed"): the rest of the folder still syncs, as
+    /// before. A refusal with nothing at all is an error.
+    fn usable(self) -> Result<Vec<T>> {
+        match self.refusal {
+            Some(refusal) if self.items.is_empty() => Err(refusal.into_error(self.label)),
+            Some(_) => {
+                tracing::warn!(
+                    kept = self.items.len(),
+                    command = self.label,
+                    "server refused part of the FETCH set; keeping what arrived"
+                );
+                Ok(self.items)
+            }
+            None => Ok(self.items),
+        }
+    }
+}
+
+/// FETCH `set` and keep what `read` returns for each FETCH response, reading
+/// the whole answer to its tagged status (see [`crate::answer`]). Stopping
+/// early would leave this command's untagged FETCHes to be read as the next
+/// command's. `what` names the items in the debug line.
 async fn fetch_each<T>(
     client: &mut ImapClient,
     set: FetchSet<'_>,
     query: &str,
     what: &str,
-    read: impl FnMut(Fetch) -> Option<T>,
-) -> Result<Vec<T>> {
-    let session = client.session_mut();
-    match set {
-        FetchSet::Uids(ids) => {
-            let stream = session.uid_fetch(ids, query).await;
-            let stream = stream.imap_ctx(|| format!("UID FETCH {what}{ids}"))?;
-            collect_fetches(stream, || format!("UID FETCH {what}item"), read).await
-        }
-        FetchSet::Seqs(ids) => {
-            let stream = session.fetch(ids, query).await;
-            let stream = stream.imap_ctx(|| format!("FETCH {what}{ids}"))?;
-            collect_fetches(stream, || format!("FETCH {what}item"), read).await
-        }
-    }
-}
-
-async fn collect_fetches<T, S>(
-    mut stream: S,
-    item_context: impl Fn() -> String,
     mut read: impl FnMut(Fetch) -> Option<T>,
-) -> Result<Vec<T>>
-where
-    S: Stream<Item = async_imap::error::Result<Fetch>> + Unpin,
-{
-    let mut out = Vec::new();
-    while let Some(item) = stream.next().await {
-        if let Some(value) = read(item.imap_ctx(&item_context)?) {
-            out.push(value);
-        }
-    }
-    Ok(out)
+) -> Result<FetchAnswer<T>> {
+    let (label, ids) = match set {
+        FetchSet::Uids(ids) => ("UID FETCH", ids),
+        FetchSet::Seqs(ids) => ("FETCH", ids),
+    };
+    tracing::debug!(ids, what, "wire: {label}");
+    let mut items = Vec::new();
+    let status = run_and_read(
+        client.session_mut(),
+        &format!("{label} {ids} {query}"),
+        label,
+        |response| {
+            if !matches!(response.parsed, Response::Fetch(..)) {
+                return;
+            }
+            let item = response.to_owned_response().and_then(Fetch::from_response);
+            if let Some(value) = item.and_then(&mut read) {
+                items.push(value);
+            }
+        },
+    )
+    .await?;
+    Ok(FetchAnswer {
+        label,
+        items,
+        refusal: status.err(),
+    })
 }
 
 /// Build a UID FETCH query using RFC 4551 `CHANGEDSINCE` when CONDSTORE is advertised.
@@ -220,7 +253,8 @@ async fn fetch_envelopes(
     fetch_each(client, set, query, "", |fetch| {
         parse_fetched_envelope(&fetch, folder_id)
     })
-    .await
+    .await?
+    .usable()
 }
 
 /// UID FETCH envelopes for the given UID set (e.g. `"1:*"` or `"100:200"`).
@@ -286,7 +320,8 @@ pub async fn fetch_server_flags(
     fetch_each(client, set, &query, "flags ", |fetch| {
         Some(server_flags_from(fetch.uid?, fetch.flags()))
     })
-    .await
+    .await?
+    .usable()
 }
 
 fn server_flags_from<'a>(uid: u32, flags: impl Iterator<Item = Flag<'a>>) -> ServerFlags {
@@ -329,7 +364,8 @@ impl ImapClient {
         let found = fetch_each(self, FetchSet::Uids(&set), query, what, |fetch| {
             fetch.uid.is_none_or(|got| got == uid).then(|| read(&fetch))
         })
-        .await?;
+        .await?
+        .whole()?;
         Ok(found.into_iter().next())
     }
 
@@ -350,7 +386,8 @@ impl ImapClient {
         fetch_each(self, set, "(UID INTERNALDATE)", "INTERNALDATE ", |fetch| {
             Some((fetch.uid?, internal_date_utc(&fetch)))
         })
-        .await
+        .await?
+        .usable()
     }
 
     /// Fetch `(seen, flagged)` for a single UID in the selected mailbox.
@@ -411,7 +448,8 @@ pub async fn uid_fetch_full_messages(
         }
         Some((uid, fetch.body()?.to_vec()))
     })
-    .await?;
+    .await?
+    .usable()?;
     bodies
         .into_iter()
         .map(|(uid, raw)| Ok((uid, parse_full_message_owned(raw)?)))
@@ -605,7 +643,7 @@ fn section_requires_bytes(section: &AttachmentSection) -> bool {
 /// `UID FETCH {uid} {query}` returning the response for `uid` that has the
 /// shape `wanted` expects, after draining the whole response stream.
 ///
-/// async-imap yields every untagged FETCH until the tagged completion,
+/// The answer holds every untagged FETCH until the tagged completion,
 /// including unsolicited flag updates and responses left over from an
 /// earlier command that timed out. Taking the first item (and dropping the
 /// stream) let a stale `BODY[]<0.262144>` probe prefix be parsed as the
@@ -618,7 +656,9 @@ async fn uid_fetch_matching(
     wanted: impl Fn(&Fetch) -> bool,
 ) -> Result<Fetch> {
     let set = uid.to_string();
-    let responses = fetch_each(client, FetchSet::Uids(&set), query, "", Some).await?;
+    let responses = fetch_each(client, FetchSet::Uids(&set), query, "", Some)
+        .await?
+        .whole()?;
     let (found, ignored) = select_fetch_response(responses, uid, wanted);
     if ignored > 0 {
         tracing::debug!(
@@ -702,7 +742,8 @@ pub async fn uid_fetch_rfc822_sizes(
     fetch_each(client, set, "(UID RFC822.SIZE)", "RFC822.SIZE ", |fetch| {
         Some((fetch.uid?, fetch.size.unwrap_or(0)))
     })
-    .await
+    .await?
+    .usable()
 }
 
 /// Reply-To and Sender from ENVELOPE only (no body structure or text peek).
@@ -720,7 +761,8 @@ pub async fn uid_fetch_reply_headers(
             imap_envelope_addresses(envelope.sender.as_deref()),
         ))
     })
-    .await
+    .await?
+    .usable()
 }
 
 /// Reply routing headers for cached rows fetched before they were stored.
@@ -739,7 +781,8 @@ pub async fn uid_fetch_routing_headers(
             Some((fetch.uid?, routing))
         },
     )
-    .await
+    .await?
+    .usable()
 }
 
 /// BODYSTRUCTURE-only UID FETCH for Sent attachment-flag backfill.
@@ -760,7 +803,8 @@ pub async fn uid_fetch_attachment_flags(
             Some((fetch.uid?, has_files))
         },
     )
-    .await
+    .await?
+    .usable()
 }
 
 fn parse_fetched_envelope(fetch: &Fetch, folder_id: FolderId) -> Option<FetchedEnvelope> {

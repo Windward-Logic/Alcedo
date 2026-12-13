@@ -72,6 +72,8 @@ mod pgp;
 mod queue;
 mod reactions;
 #[cfg(test)]
+mod refused_command_tests;
+#[cfg(test)]
 mod refused_search_tests;
 pub(crate) use self::reactions::emit_reaction_original;
 mod rules;

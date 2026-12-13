@@ -25,6 +25,9 @@ pub enum Reply {
     /// Close the connection cleanly (TLS close_notify) without an answer, as
     /// a server restart or an idle timeout does.
     Close,
+    /// Send these untagged lines, then close cleanly before the tagged line:
+    /// an answer cut off part way.
+    CutOff(Vec<String>),
 }
 
 impl Reply {
@@ -35,6 +38,19 @@ impl Reply {
             tagged: tagged.to_string(),
         }
     }
+
+    /// [`Reply::CutOff`] from string slices.
+    pub fn cut_off(untagged: &[&str]) -> Self {
+        Self::CutOff(untagged.iter().map(|line| (*line).to_string()).collect())
+    }
+}
+
+/// `* line` for each untagged line. A line may hold a literal (`{5}\r\nhello`).
+fn untagged_lines(untagged: &[String]) -> String {
+    untagged
+        .iter()
+        .map(|line| format!("* {line}\r\n"))
+        .collect()
 }
 
 /// Every command the scripted server received, without its tag, in order.
@@ -162,11 +178,17 @@ async fn spawn_server(
             let answer = match reply {
                 Reply::Tagged(text) => format!("{tag} {text}\r\n"),
                 Reply::Answer { untagged, tagged } => {
-                    let lines: String = untagged.iter().map(|l| format!("* {l}\r\n")).collect();
-                    format!("{lines}{tag} {tagged}\r\n")
+                    format!("{}{tag} {tagged}\r\n", untagged_lines(&untagged))
                 }
                 Reply::Hangup => return,
                 Reply::Close => {
+                    let _ = tls.get_mut().shutdown().await;
+                    return;
+                }
+                Reply::CutOff(untagged) => {
+                    let lines = untagged_lines(&untagged);
+                    tls.write_all(lines.as_bytes()).await.expect("answer");
+                    tls.flush().await.expect("flush");
                     let _ = tls.get_mut().shutdown().await;
                     return;
                 }
