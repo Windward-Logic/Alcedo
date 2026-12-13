@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
 use super::appearance::AppearanceDto;
+use super::attachments::AttachmentAction;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
@@ -644,6 +645,11 @@ pub enum Intent {
     /// refused: passing the edge is normal for a drag.
     SetFolderPaneWidth {
         width: u32,
+    },
+    /// An attachment of the open message: open it, save it, or save them
+    /// all.
+    Attachment {
+        action: AttachmentAction,
     },
 }
 

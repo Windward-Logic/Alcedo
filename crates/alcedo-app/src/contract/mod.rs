@@ -9,6 +9,7 @@
 
 mod accounts;
 mod appearance;
+mod attachments;
 mod contacts;
 mod dto;
 mod folder_pane;
@@ -26,14 +27,14 @@ pub use accounts::{
 pub use appearance::{AccentPaintDto, AppearanceDto, ThemeName};
 pub use dto::{
     AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
-    ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AttachmentDto, AuthBannerButtonDto,
-    AuthBannerDto, AuthNoticeDto, BodyFormat, ColumnDto, ComposerAccountDto, ComposerChange,
-    ComposerDto, ComposerFocus, ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto,
-    EditorRowDto, FilterChange, FocusDto, FolderEditorDto, FolderKind, FolderNodeDto,
-    FolderPickerDto, FolderTreeDto, HeaderButtonDto, HeaderDto, InlineImageDto, KeyDto,
-    LabelPartDto, ListMeta, ListWindow, LogCategory, LogEntryDto, LogOutcome, MenuAnchor, MenuDto,
-    MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PaletteDto, PaletteRowDto,
-    PickerRowDto, ReaderDto, RecipientDto, RecipientField, RecipientFieldDto,
+    ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AuthBannerButtonDto, AuthBannerDto,
+    AuthNoticeDto, BodyFormat, ColumnDto, ComposerAccountDto, ComposerChange, ComposerDto,
+    ComposerFocus, ConfirmDto, DateDto, DateFieldDto, DateKind, DetailDto, EditorRowDto,
+    FilterChange, FocusDto, FolderEditorDto, FolderKind, FolderNodeDto, FolderPickerDto,
+    FolderTreeDto, HeaderButtonDto, HeaderDto, InlineImageDto, KeyDto, LabelPartDto, ListMeta,
+    ListWindow, LogCategory, LogEntryDto, LogOutcome, MenuAnchor, MenuDto, MenuItemDto,
+    MenuSectionDto, MenuSectionStyle, MenuTarget, NetworkDto, NetworkStateDto, PaletteDto,
+    PaletteRowDto, PickerRowDto, ReaderDto, RecipientDto, RecipientField, RecipientFieldDto,
     RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     RecipientSuggestionKind, ReplyMode, RowDto, SearchDto, SearchFilter, SearchScope,
     SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto, SignInDto, SignInPlace,
@@ -49,8 +50,9 @@ pub use settings::{
     first_run_list_mode,
 };
 
-// Each Phase 5 area's file exports everything it holds, so a task that adds
-// a type there needs no line here.
+// Each Phase 5 and Phase 6 area's file exports everything it holds, so a
+// task that adds a type there needs no line here.
+pub use attachments::*;
 pub use contacts::*;
 pub use folder_pane::*;
 pub use help::*;

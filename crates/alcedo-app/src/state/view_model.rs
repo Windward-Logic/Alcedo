@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use alcedo_core::{
     Account, AccountId, Address, Envelope, Folder, FolderId, MessageListMode, SpecialUse,
-    avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
+    attachment_kind, avatar_from_label, folder_display_name, participant_summary,
+    sanitize_avatar_text,
 };
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
@@ -15,7 +16,7 @@ use crate::actions::{header_dto, selection_bar_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
     FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto,
-    SelectionDto, StatusDto, UnreadDto, ViewKey,
+    SaveAllDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::{FolderTreeEntry, build_grouped_folder_tree, order_accounts};
@@ -251,6 +252,8 @@ impl AppState {
                 self.status_account().map(|account| account.email.as_str()),
                 raw_sync,
             ),
+            // A placeholder until 6.8's network monitor.
+            network: None,
         }
     }
 
@@ -416,11 +419,17 @@ impl AppState {
                             mime: attachment.mime.clone(),
                             size_label: format_size(attachment.size),
                             sha256: attachment.sha256.clone(),
+                            kind: attachment_kind(&attachment.mime, &attachment.filename).into(),
+                            // Placeholders until 6.7a's rules.
+                            is_risky: false,
+                            is_ready: false,
                         })
                         .collect()
                 })
                 .unwrap_or_default(),
             attachments_pending: body.is_some_and(|body| body.attachments_pending),
+            // A placeholder until 6.7a moves GNOME's `save_all_visible` here.
+            save_all: SaveAllDto::Hidden,
             unsubscribe_available: body.is_some_and(|body| body.unsubscribe_available),
         })
     }

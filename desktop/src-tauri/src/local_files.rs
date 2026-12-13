@@ -1,6 +1,6 @@
 //! Where a run keeps the files it writes besides its settings (local compose
-//! drafts, and in mock mode the queued sends), and where it reads the OAuth
-//! client settings. Mock runs keep all of them inside the config folder, so a
+//! drafts, the attachments it opens, and in mock mode the queued sends), and
+//! where it reads the OAuth client settings. Mock runs keep all of them inside the config folder, so a
 //! demo, a test or a screenshot run can never read, or on recovery delete, the
 //! drafts of a real profile, nor read its OAuth settings.
 
@@ -17,6 +17,13 @@ const MOCK_QUEUED_SENDS_FILE: &str = "mock-queued-sends.json";
 
 /// The OAuth client settings file, the same name the GNOME app reads.
 const OAUTH_CONFIG_FILE: &str = "oauth.toml";
+
+/// Folder name for the copies of attachments opened with another app.
+const OPENED_ATTACHMENTS_FOLDER: &str = "opened-attachments";
+
+/// The desktop app's own folder under the system's runtime or cache folder:
+/// never GNOME's `alcedo`, whose running app's files it must not wipe.
+const DESKTOP_FOLDER: &str = "dev.alcedo.Desktop";
 
 /// The folder local drafts go to. A mock run uses a folder under `config_dir`
 /// and, with no config folder, none at all: it never falls back to the user's
@@ -61,6 +68,41 @@ pub fn oauth_config_file(
         return config_dir.map(|dir| dir.join(OAUTH_CONFIG_FILE));
     }
     user_file.map(Path::to_path_buf)
+}
+
+/// The folder this run copies an attachment to before opening it with
+/// another app, wiped by the first instance at start (the plan's decision 6).
+/// A mock run uses a folder under `config_dir` and, with none, no folder at
+/// all; a real run on a database named by `ALCEDO_DB` uses one beside it (as
+/// its drafts), so its wipe never reaches the default run's files. Any other
+/// real run uses `dev.alcedo.Desktop/opened-attachments` under the system's
+/// runtime folder (Linux) or else its cache folder (`%LOCALAPPDATA%`,
+/// `~/Library/Caches`).
+pub fn opened_attachments_folder(
+    mock: bool,
+    config_dir: Option<&Path>,
+    runtime_or_cache_dir: Option<&Path>,
+    database: Option<&Path>,
+) -> Option<PathBuf> {
+    if mock {
+        return config_dir.map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER));
+    }
+    if let Some(database) = database {
+        return database
+            .parent()
+            .map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER));
+    }
+    runtime_or_cache_dir.map(|dir| dir.join(DESKTOP_FOLDER).join(OPENED_ATTACHMENTS_FOLDER))
+}
+
+/// [`opened_attachments_folder`] for this run, from the system's folders.
+pub fn opened_attachments_folder_now(mock: bool, config_dir: Option<&Path>) -> Option<PathBuf> {
+    let dirs = directories::BaseDirs::new();
+    let base = dirs
+        .as_ref()
+        .map(|dirs| dirs.runtime_dir().unwrap_or(dirs.cache_dir()));
+    let database = std::env::var_os("ALCEDO_DB").map(PathBuf::from);
+    opened_attachments_folder(mock, config_dir, base, database.as_deref())
 }
 
 /// The draft store of this run.
@@ -179,5 +221,54 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         let store = draft_store(true, Some(config.path())).unwrap();
         assert!(store.folder().starts_with(config.path()));
+    }
+
+    #[test]
+    fn a_mock_run_opens_attachments_from_under_its_config_folder_only() {
+        let config = Path::new("/tmp/throwaway/config");
+        let runtime = Some(Path::new("/run/user/1000"));
+        assert_eq!(
+            opened_attachments_folder(true, Some(config), runtime, None),
+            Some(config.join("opened-attachments"))
+        );
+        assert_eq!(
+            opened_attachments_folder(true, None, runtime, None),
+            None,
+            "never the real folder"
+        );
+    }
+
+    #[test]
+    fn a_real_run_opens_attachments_from_its_own_folder_never_gnomes() {
+        let folder = opened_attachments_folder(
+            false,
+            Some(Path::new("/home/me/.config/alcedo-desktop")),
+            Some(Path::new("/run/user/1000")),
+            None,
+        );
+        assert_eq!(
+            folder,
+            Some(PathBuf::from(
+                "/run/user/1000/dev.alcedo.Desktop/opened-attachments"
+            ))
+        );
+        assert_ne!(
+            folder,
+            Some(PathBuf::from("/run/user/1000/alcedo/opened-attachments"))
+        );
+    }
+
+    #[test]
+    fn a_real_run_on_another_database_opens_attachments_beside_it() {
+        let folder = opened_attachments_folder(
+            false,
+            None,
+            Some(Path::new("/run/user/1000")),
+            Some(Path::new("/tmp/test-profile/alcedo.db")),
+        );
+        assert_eq!(
+            folder,
+            Some(PathBuf::from("/tmp/test-profile/opened-attachments"))
+        );
     }
 }

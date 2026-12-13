@@ -5,7 +5,8 @@
 //!
 //! Tauri sends `plugin:*` commands to the plugin's own handler, never to the
 //! app's, so a plugin's commands skip the origin guard: only the capability
-//! (pinned in `windows.rs`) stops them. Hence the plugin list is pinned too.
+//! (pinned in `windows.rs`) stops them. Hence the plugin list is pinned too,
+//! and single instance must be registered before any other plugin.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -16,13 +17,20 @@ const THIS_FILE: &str = "command_guard_tests.rs";
 
 /// Every `.rs` file under `src/` but this one, with its text.
 fn sources() -> Vec<(PathBuf, String)> {
-    fn walk(dir: &Path, found: &mut Vec<(PathBuf, String)>) {
+    sources_except(THIS_FILE)
+}
+
+/// Every `.rs` file under `src/` but the one named `skip` (a scan names the
+/// patterns it looks for), with its text. Also used by
+/// `platform/guard_tests.rs`.
+pub(crate) fn sources_except(skip: &str) -> Vec<(PathBuf, String)> {
+    fn walk(dir: &Path, skip: &str, found: &mut Vec<(PathBuf, String)>) {
         for entry in fs::read_dir(dir).expect("read src") {
             let path = entry.expect("dir entry").path();
             if path.is_dir() {
-                walk(&path, found);
+                walk(&path, skip, found);
             } else if path.extension().is_some_and(|ext| ext == "rs")
-                && path.file_name().is_some_and(|name| name != THIS_FILE)
+                && path.file_name().is_some_and(|name| name != skip)
             {
                 let text = fs::read_to_string(&path).expect("read source");
                 found.push((path, text));
@@ -32,6 +40,7 @@ fn sources() -> Vec<(PathBuf, String)> {
     let mut found = Vec::new();
     walk(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        skip,
         &mut found,
     );
     assert!(found.len() > 5, "the scan found the sources");
@@ -129,17 +138,45 @@ fn the_only_invoke_handler_is_the_origin_guard() {
     assert_eq!(handlers, ["origin_guarded_commands"]);
 }
 
+/// Neither plugin brings commands: the opener's are refused by the
+/// capability, and single instance has none (2.5.5, read from its source:
+/// its `plugin::Builder` sets no invoke handler).
 #[test]
-fn the_only_plugin_is_the_opener_and_the_app_makes_none() {
+fn the_only_plugins_are_single_instance_and_the_opener_and_the_app_makes_none() {
     let sources = sources();
-    let plugins: Vec<&str> = occurrences(&sources, ".plugin(")
+    let mut plugins: Vec<&str> = occurrences(&sources, ".plugin(")
         .into_iter()
         .map(|(_, after)| after.split(')').next().expect("an argument").trim())
         .collect();
-    assert_eq!(plugins, ["tauri_plugin_opener::init("]);
+    plugins.sort_unstable();
+    assert_eq!(
+        plugins,
+        [
+            "tauri_plugin_opener::init(",
+            "tauri_plugin_single_instance::Builder::new(",
+        ]
+    );
     assert!(
         occurrences(&sources, "plugin::Builder").is_empty()
             && occurrences(&sources, "plugin::TauriPlugin").is_empty(),
         "a plugin of the app's own would bring commands the guard never sees"
     );
+}
+
+/// A second launch must be found before any other plugin's setup runs (the
+/// plugin's own rule), so its registration comes first in the builder.
+#[test]
+fn single_instance_is_registered_before_the_opener() {
+    let sources = sources();
+    let (_, startup) = sources
+        .iter()
+        .find(|(path, _)| path.ends_with("src/startup.rs"))
+        .expect("startup.rs");
+    let instance = startup
+        .find("with_instance_check(tauri::Builder::default()")
+        .expect("the builder starts with the instance check");
+    let opener = startup
+        .find(".plugin(tauri_plugin_opener::init())")
+        .expect("the opener");
+    assert!(instance < opener);
 }

@@ -1,4 +1,5 @@
-//! The bridge driven end to end: mock engine in, a fake host out.
+//! The bridge driven end to end: mock engine in, a fake host and the
+//! recording platform out.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -9,6 +10,8 @@ use alcedo_app::contract::{
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
+use alcedo_app::state::desktop::PlatformEvent;
+use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use alcedo_app::state::{AppConfig, AppState, SaveOutcome};
 use alcedo_core::{Folder, MessageId, SpecialUse, SyncEvent, UiCommand};
 use chrono::{DateTime, Local, TimeZone, Utc};
@@ -19,10 +22,12 @@ use super::{
     AutosavePauses, BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn,
 };
 use crate::engine::EngineLink;
+use crate::platform::fakes::{Call, Recording};
 use crate::sign_in::SignInSetup;
 
 mod account_settings;
 mod add_account;
+mod platform;
 mod remove_account;
 mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
@@ -39,7 +44,6 @@ struct Recorded {
     sign_in_pages: Vec<String>,
     saved: Vec<SettingsDto>,
     quits: u32,
-    copied: Vec<String>,
     saved_files: Vec<(String, String)>,
     /// What the fake file dialog answers with, and what it was asked.
     offered_files: Vec<std::path::PathBuf>,
@@ -85,9 +89,6 @@ impl Host for FakeHost {
     }
     fn quit(&self) {
         self.recorded.lock().unwrap().quits += 1;
-    }
-    fn copy_text(&self, text: &str) {
-        self.recorded.lock().unwrap().copied.push(text.to_string());
     }
     fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone) {
         let mut recorded = self.recorded.lock().unwrap();
@@ -170,6 +171,8 @@ struct Running {
     bridge: BridgeHandle,
     patches: mpsc::UnboundedReceiver<Patch>,
     recorded: Arc<Mutex<Recorded>>,
+    /// Every call to the platform's seams, in order.
+    platform: Recording,
     fixture: MockFixture,
 }
 
@@ -231,12 +234,17 @@ fn start_full(
         },
         settings,
     );
+    let platform = Recording::default();
     let bridge = spawn(
         &runtime,
         state,
         FakeHost {
             patches: patch_tx,
             recorded: recorded.clone(),
+        },
+        {
+            let platform = platform.clone();
+            move |_events| platform.platform()
         },
         EngineLink {
             events: event_rx,
@@ -257,6 +265,7 @@ fn start_full(
         bridge,
         patches: patch_rx,
         recorded,
+        platform,
         fixture,
     }
 }
@@ -481,7 +490,12 @@ async fn the_recipient_picker_lists_the_address_book_a_page_at_a_time() {
 async fn window_size_is_saved_on_flush_not_on_every_resize() {
     let app = start(MockFixture::standard(base()));
     for width in [900, 1000, 1100] {
-        app.bridge.window_resized(width, 700);
+        app.bridge
+            .platform(PlatformEvent::Window(MainWindowEvent::Resized {
+                width,
+                height: 700,
+                maximized: false,
+            }));
     }
     app.bridge
         .list_window(ViewKey::Everything, 0, 1)
@@ -1029,9 +1043,18 @@ async fn copy_and_save_reach_the_host_and_a_saved_file_is_answered_with_a_toast(
         _ => None,
     })
     .await;
+    let copied: Vec<String> = app
+        .platform
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            Call::Copied(text) => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(copied.len(), 1);
+    assert!(copied[0].contains("imap: SELECT failed"));
     let recorded = app.recorded.lock().unwrap();
-    assert_eq!(recorded.copied.len(), 1);
-    assert!(recorded.copied[0].contains("imap: SELECT failed"));
     assert_eq!(recorded.saved_files.len(), 1);
     assert!(recorded.saved_files[0].0.starts_with("alcedo-activity-"));
     assert!(recorded.saved_files[0].1.contains("imap: SELECT failed"));

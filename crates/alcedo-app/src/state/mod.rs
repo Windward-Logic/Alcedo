@@ -28,6 +28,7 @@ mod composing;
 mod contacts;
 mod conversations;
 mod deleting;
+pub mod desktop;
 mod drafting;
 mod events;
 mod folder_editing;
@@ -231,6 +232,10 @@ pub enum Effect {
         topic: crate::contract::HelpTopic,
         theme: crate::contract::ThemeName,
     },
+    /// Ask the operating system for something (the tray, a notification,
+    /// the badge, the main window, an attachment's app or dialog). The
+    /// desktop carries it out through its platform seams.
+    Platform(desktop::PlatformCall),
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -394,6 +399,9 @@ pub struct AppState {
     /// The account switcher as last sent.
     shown_picker: account_picker::ShownPicker,
     folder_pane: folder_pane::FolderPane,
+    /// The desktop's tray, badge, notifications, launch, attachments,
+    /// network and main window (Phase 6).
+    desktop: desktop::Desktop,
 }
 
 impl AppState {
@@ -455,6 +463,7 @@ impl AppState {
             help: HelpDialogs::default(),
             shown_picker: account_picker::ShownPicker::default(),
             folder_pane: folder_pane::FolderPane::default(),
+            desktop: desktop::Desktop::default(),
         };
         // What the first snapshot holds is not news to send.
         state.shown_picker.0 = state.account_picker_dto();
@@ -576,6 +585,20 @@ impl AppState {
         Ok(out)
     }
 
+    /// Something the operating system told the desktop app: a tray click, a
+    /// notification button, a second launch, the network, the main window.
+    pub fn platform_event<Tz: TimeZone>(
+        &mut self,
+        event: desktop::PlatformEvent,
+        now: &DateTime<Tz>,
+    ) -> Outcome {
+        self.take_time(now);
+        let mut out = Outcome::default();
+        desktop::platform_event(self, event, &mut out);
+        self.refresh_areas(&mut out);
+        out
+    }
+
     /// Redraw what depends on many things (the banner, Preferences, the
     /// Phase 5 areas), sending a patch only for what changed; then the log.
     fn refresh_areas(&mut self, out: &mut Outcome) {
@@ -586,6 +609,7 @@ impl AppState {
         help::refresh(self, out);
         account_picker::refresh(self, out);
         folder_pane::refresh(self, out);
+        desktop::refresh(self, out);
         activity::flush(self, out);
     }
 

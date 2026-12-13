@@ -14,6 +14,9 @@ use uuid::Uuid;
 pub const WINDOW_WIDTH: RangeInclusive<u32> = 640..=16_384;
 /// `window-height`: as [`WINDOW_WIDTH`].
 pub const WINDOW_HEIGHT: RangeInclusive<u32> = 480..=16_384;
+/// `window_x`, `window_y` (the desktop's own): logical pixels from the top
+/// left of the screen space, wide enough for any row of monitors.
+pub const WINDOW_POSITION: RangeInclusive<i32> = -100_000..=100_000;
 /// `folder-pane-width`: GNOME's `clamp_folder_pane_width` (the schema's
 /// description says "Clamped to 180–560").
 pub const FOLDER_PANE_WIDTH: RangeInclusive<u32> = 180..=560;

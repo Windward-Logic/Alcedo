@@ -81,12 +81,18 @@ const NOT_MAPPED: [(&str, &str); 6] = [
 ];
 
 /// Fields that are no schema key.
-const FILE_ONLY: [&str; 1] = ["version"];
+const FILE_ONLY: [&str; 4] = ["version", "window_maximized", "window_x", "window_y"];
 
-/// Ranged fields with no `<range>` in the schema: the window size is the
-/// desktop's own rule, the pane width is in the key's description.
-const RANGED_WITHOUT_SCHEMA_RANGE: [&str; 3] =
-    ["window_width", "window_height", "folder_pane_width"];
+/// Ranged fields with no `<range>` in the schema: the window size and
+/// position are the desktop's own rule, the pane width is in the key's
+/// description.
+const RANGED_WITHOUT_SCHEMA_RANGE: [&str; 5] = [
+    "window_width",
+    "window_height",
+    "window_x",
+    "window_y",
+    "folder_pane_width",
+];
 
 #[derive(Debug, Default)]
 struct SchemaKey {

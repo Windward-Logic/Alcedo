@@ -4,6 +4,7 @@
 use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SnippetId, SpecialUse};
 use serde::{Deserialize, Serialize};
 
+use super::attachments::{AttachmentDto, SaveAllDto};
 use super::settings::SortColumn;
 use crate::date_label::DateLabelKind;
 
@@ -386,15 +387,6 @@ pub struct AddressDto {
     pub email: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct AttachmentDto {
-    pub name: String,
-    pub mime: String,
-    pub size_label: String,
-    pub sha256: String,
-}
-
 /// The open message.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -414,6 +406,8 @@ pub struct ReaderDto {
     pub has_blocked_remote_images: bool,
     pub attachments: Vec<AttachmentDto>,
     pub attachments_pending: bool,
+    /// The "Save all" button.
+    pub save_all: SaveAllDto,
     pub unsubscribe_available: bool,
 }
 
@@ -433,6 +427,32 @@ pub struct StatusDto {
     /// The sync button's tooltip: the account and its state, then the name of
     /// the log it opens.
     pub sync_tip: String,
+    /// The network icon; `None` until the system's state is known.
+    pub network: Option<NetworkDto>,
+}
+
+/// The status bar's network icon and its tooltip (GNOME `format_network`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct NetworkDto {
+    pub state: NetworkStateDto,
+    /// The tooltip, in the user's language.
+    pub caption: String,
+}
+
+/// GNOME's five network icons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkStateDto {
+    Online,
+    /// Connected, but the internet is not fully reachable.
+    Limited,
+    /// A sign-in page (captive portal) stands in the way.
+    Portal,
+    /// Only the local network.
+    Local,
+    Offline,
 }
 
 /// An account that needs signing in again: the folder pane marks it.

@@ -17,8 +17,8 @@ use crate::list_density::ListDensity;
 use crate::message_list::columns::COLUMNS;
 use crate::settings_rules::{
     ACTIVITY_LOG_LIMIT, FOLDER_PANE_WIDTH, FONT_SIZE, MAX_RECENT_MOVE_FOLDERS, SEND_DELAY_SECONDS,
-    WINDOW_HEIGHT, WINDOW_WIDTH, is_valid_spell_check_language, is_valid_tracking_pixel_url,
-    sorted_account_ids,
+    WINDOW_HEIGHT, WINDOW_POSITION, WINDOW_WIDTH, is_valid_spell_check_language,
+    is_valid_tracking_pixel_url, sorted_account_ids,
 };
 
 /// The file format's version. A file without one is version 1.
@@ -56,6 +56,13 @@ pub struct SettingsDto {
     pub folder_pane_width: u32,
     pub window_width: u32,
     pub window_height: u32,
+    /// The main window was maximised when it last closed. The desktop's own
+    /// (GNOME keeps no window state); no control writes it.
+    pub window_maximized: bool,
+    /// Where the main window last stood, in logical pixels, where the window
+    /// system lets an app place its window (not Wayland). The desktop's own.
+    pub window_x: Option<i32>,
+    pub window_y: Option<i32>,
     pub load_remote_images: bool,
     /// The view to reopen at start.
     pub last_folder: Option<LastFolder>,
@@ -149,6 +156,9 @@ impl Default for SettingsDto {
             folder_pane_width: 240,
             window_width: 1280,
             window_height: 800,
+            window_maximized: false,
+            window_x: None,
+            window_y: None,
             load_remote_images: false,
             last_folder: None,
             last_account: None,
@@ -217,6 +227,9 @@ impl SettingsDto {
     pub fn normalize(&mut self) {
         self.window_width = clamp(self.window_width, &WINDOW_WIDTH);
         self.window_height = clamp(self.window_height, &WINDOW_HEIGHT);
+        for position in [&mut self.window_x, &mut self.window_y] {
+            *position = position.map(|value| clamp(value, &WINDOW_POSITION));
+        }
         self.folder_pane_width = clamp(self.folder_pane_width, &FOLDER_PANE_WIDTH);
         self.activity_log_limit = clamp(self.activity_log_limit, &ACTIVITY_LOG_LIMIT);
         self.activity_log_filter = clamp_filter(self.activity_log_filter);
@@ -584,6 +597,21 @@ mod tests {
         assert_eq!(settings.reader_font_size, *FONT_SIZE.start());
         assert_eq!(settings.send_delay_seconds, *SEND_DELAY_SECONDS.end());
         assert_eq!(settings.activity_log_limit, *ACTIVITY_LOG_LIMIT.start());
+    }
+
+    #[test]
+    fn normalize_keeps_the_window_position_on_any_screen_row_and_none_as_none() {
+        let settings = SettingsDto {
+            window_x: Some(-5_000_000),
+            window_y: Some(240),
+            ..SettingsDto::default()
+        }
+        .normalized();
+        assert_eq!(settings.window_x, Some(*WINDOW_POSITION.start()));
+        assert_eq!(settings.window_y, Some(240));
+        let unplaced = SettingsDto::default().normalized();
+        assert_eq!((unplaced.window_x, unplaced.window_y), (None, None));
+        assert!(!unplaced.window_maximized);
     }
 
     /// The JSON string a value serialises to.

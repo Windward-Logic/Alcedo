@@ -13,6 +13,7 @@ const status: StatusDto = {
   sync_busy: false,
   last_sync_text: 'Last sync just now',
   sync_tip: 'Activity log',
+  network: null,
 };
 
 function bar(shown: StatusDto, onRun = vi.fn(), onRefreshClock = vi.fn()) {

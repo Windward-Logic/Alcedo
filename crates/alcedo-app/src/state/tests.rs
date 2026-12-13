@@ -7,7 +7,9 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::*;
-use crate::contract::{Intent, LastFolder, PatchKind, SelectMode, Target, ToggleState, ViewKey};
+use crate::contract::{
+    AttachmentKindDto, Intent, LastFolder, PatchKind, SelectMode, Target, ToggleState, ViewKey,
+};
 use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
@@ -23,6 +25,7 @@ mod contact_groups;
 mod contacts;
 mod conversations;
 mod delete;
+mod desktop;
 mod drafting;
 mod folder_pane;
 mod folders;
@@ -557,6 +560,7 @@ fn attachments_in_body_show_as_chips_and_mark_the_row() {
     let reader = reader_patch(&out).unwrap();
     assert_eq!(reader.attachments[0].name, "contract.pdf");
     assert_eq!(reader.attachments[0].size_label, "48.2\u{a0}kB");
+    assert_eq!(reader.attachments[0].kind, AttachmentKindDto::Pdf);
     assert!(state.list.find(open).unwrap().has_attachments);
 }
 

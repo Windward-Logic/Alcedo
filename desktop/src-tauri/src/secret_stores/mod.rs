@@ -26,7 +26,7 @@ use crate::engine::EngineChoice;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Os {
     Linux,
-    MacOs,
+    Mac,
     Windows,
     /// Any other system: keeps the oauth crate's default (memory).
     Other,
@@ -38,7 +38,7 @@ impl Os {
         if cfg!(target_os = "linux") {
             Self::Linux
         } else if cfg!(target_os = "macos") {
-            Self::MacOs
+            Self::Mac
         } else if cfg!(windows) {
             Self::Windows
         } else {
@@ -68,7 +68,7 @@ pub fn store_plan(choice: &EngineChoice, os: Os) -> StorePlan {
     }
     match os {
         Os::Linux | Os::Other => StorePlan::SystemDefault,
-        Os::MacOs => StorePlan::Keychain,
+        Os::Mac => StorePlan::Keychain,
         Os::Windows => StorePlan::WindowsVault,
     }
 }
@@ -103,7 +103,7 @@ mod tests {
     use super::*;
     use crate::engine::MockKind;
 
-    const EVERY_OS: [Os; 4] = [Os::Linux, Os::MacOs, Os::Windows, Os::Other];
+    const EVERY_OS: [Os; 4] = [Os::Linux, Os::Mac, Os::Windows, Os::Other];
 
     fn every_demo() -> [MockKind; 7] {
         [
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn a_real_run_on_macos_uses_the_keychain() {
         assert_eq!(
-            store_plan(&EngineChoice::Real, Os::MacOs),
+            store_plan(&EngineChoice::Real, Os::Mac),
             StorePlan::Keychain
         );
     }

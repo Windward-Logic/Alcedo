@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 use crate::contract::SettingsDto;
 use crate::settings_rules::{
     ACTIVITY_LOG_LIMIT, FOLDER_PANE_WIDTH, FONT_SIZE, SEND_DELAY_SECONDS, WINDOW_HEIGHT,
-    WINDOW_WIDTH, decode_account_ids,
+    WINDOW_POSITION, WINDOW_WIDTH, decode_account_ids,
 };
 
 /// Fields holding a list of account ids.
@@ -40,12 +40,15 @@ pub struct StoredSettings {
 
 /// The numeric fields with a range, and that range. A stored number outside
 /// it is brought in before the value is read.
-pub fn ranged_fields() -> [(&'static str, RangeInclusive<i64>); 8] {
+pub fn ranged_fields() -> [(&'static str, RangeInclusive<i64>); 10] {
     let wide = |range: RangeInclusive<u32>| i64::from(*range.start())..=i64::from(*range.end());
     let font = i64::from(*FONT_SIZE.start())..=i64::from(*FONT_SIZE.end());
+    let position = i64::from(*WINDOW_POSITION.start())..=i64::from(*WINDOW_POSITION.end());
     [
         ("window_width", wide(WINDOW_WIDTH)),
         ("window_height", wide(WINDOW_HEIGHT)),
+        ("window_x", position.clone()),
+        ("window_y", position),
         ("folder_pane_width", wide(FOLDER_PANE_WIDTH)),
         ("application_font_size", font.clone()),
         ("reader_font_size", font.clone()),
@@ -161,6 +164,19 @@ mod tests {
 
     fn read(stored: Value) -> StoredSettings {
         settings_from_stored(&stored, &SettingsDto::default())
+    }
+
+    #[test]
+    fn a_window_position_is_clamped_and_an_unplaced_one_stays_unplaced() {
+        let read_back =
+            read(json!({"window_x": 900_000, "window_y": null, "window_maximized": true}));
+        assert_eq!(read_back.settings.window_x, Some(100_000));
+        assert_eq!(read_back.settings.window_y, None);
+        assert!(read_back.settings.window_maximized);
+        assert!(read_back.reset_keys.is_empty());
+        let written = stored_with(None, &read_back.settings);
+        assert_eq!(written["window_y"], Value::Null);
+        assert_eq!(read(written).settings, read_back.settings);
     }
 
     #[test]

@@ -11,7 +11,7 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, account_picker, activity, adding_account, appearance, asking, attaching,
-    auth_banner, columns, composing, contacts, conversations, deleting, folder_editing,
+    auth_banner, columns, composing, contacts, conversations, deleting, desktop, folder_editing,
     folder_menus, folder_pane, folding, help, identities, moving, notices, overlays, palette,
     preferences, removing_account, replying, rules, search, sending, settings, sign_in,
     signature_dialog, signing,
@@ -345,6 +345,7 @@ pub(super) fn apply<Tz: TimeZone>(
             folder_pane::toggle_personal_folders(state, account, &mut out)?;
         }
         Intent::SetFolderPaneWidth { width } => folder_pane::set_width(state, width, &mut out),
+        Intent::Attachment { action } => desktop::attachment_intent(state, action, &mut out)?,
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

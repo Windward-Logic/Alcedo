@@ -37,7 +37,17 @@ hidden_accounts: Array<string>,
 /**
  * Pixels, 180 to 560.
  */
-folder_pane_width: number, window_width: number, window_height: number, load_remote_images: boolean, 
+folder_pane_width: number, window_width: number, window_height: number, 
+/**
+ * The main window was maximised when it last closed. The desktop's own
+ * (GNOME keeps no window state); no control writes it.
+ */
+window_maximized: boolean, 
+/**
+ * Where the main window last stood, in logical pixels, where the window
+ * system lets an app place its window (not Wayland). The desktop's own.
+ */
+window_x: number | null, window_y: number | null, load_remote_images: boolean, 
 /**
  * The view to reopen at start.
  */

@@ -469,6 +469,7 @@
       "has_blocked_remote_images": true,
       "attachments": [],
       "attachments_pending": false,
+      "save_all": "hidden",
       "unsubscribe_available": false
     },
     "status": {
@@ -478,7 +479,8 @@
       "sync_text": "Ready",
       "sync_busy": false,
       "last_sync_text": "Never synced",
-      "sync_tip": "Activity log"
+      "sync_tip": "Activity log",
+      "network": null
     },
     "auth_required": [],
     "auth_banner": null,
@@ -496,6 +498,9 @@
       "folder_pane_width": 240,
       "window_width": 1600,
       "window_height": 900,
+      "window_maximized": false,
+      "window_x": null,
+      "window_y": null,
       "load_remote_images": false,
       "last_folder": null,
       "last_account": null,
@@ -2377,7 +2382,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -2395,6 +2401,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -4241,6 +4250,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -4250,7 +4260,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -4268,6 +4279,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -6098,6 +6112,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -6107,7 +6122,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -6125,6 +6141,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -8072,6 +8091,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -8081,7 +8101,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -8099,6 +8120,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -10100,6 +10124,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -10109,7 +10134,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -10127,6 +10153,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -12050,6 +12079,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -12059,7 +12089,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -12077,6 +12108,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -14026,6 +14060,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -14035,7 +14070,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -14053,6 +14089,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -15990,6 +16029,7 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -15999,7 +16039,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -16017,6 +16058,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -17899,6 +17943,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -17908,7 +17953,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -17926,6 +17972,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -18992,6 +19041,7 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -19001,7 +19051,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -19019,6 +19070,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -21278,6 +21332,7 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -21287,7 +21342,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -21305,6 +21361,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,
@@ -23603,6 +23662,7 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
+        "save_all": "hidden",
         "unsubscribe_available": false
       },
       "status": {
@@ -23612,7 +23672,8 @@
         "sync_text": "Ready",
         "sync_busy": false,
         "last_sync_text": "Never synced",
-        "sync_tip": "Activity log"
+        "sync_tip": "Activity log",
+        "network": null
       },
       "auth_required": [],
       "auth_banner": null,
@@ -23630,6 +23691,9 @@
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
+        "window_maximized": false,
+        "window_x": null,
+        "window_y": null,
         "load_remote_images": false,
         "last_folder": null,
         "last_account": null,

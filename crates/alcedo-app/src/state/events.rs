@@ -15,8 +15,8 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
-    conversations, drafting, folder_pane, folding, identities, notices, overlays, replying, rules,
-    sending, sign_in, signing,
+    conversations, desktop, drafting, folder_pane, folding, identities, notices, overlays,
+    replying, rules, sending, sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -32,6 +32,7 @@ pub(super) fn apply<Tz: TimeZone>(
 ) -> Outcome {
     let mut out = Outcome::default();
     folder_pane::engine_event(state, matches!(event, SyncEvent::AccountAdded(_)), &mut out);
+    desktop::engine_event(state, &event, &mut out);
     match event {
         SyncEvent::IdentitiesUpdated {
             account,
@@ -405,9 +406,13 @@ fn engine_error(
     state.record_sync_failure(account, &title, message);
     let elapsed = state.utc_now() - state.started_at.unwrap_or_else(|| state.utc_now());
     let already = state.network_error_toasted.contains(&account);
-    // The desktop has no network monitor yet; the network counts as up.
-    let worth_a_toast =
-        should_toast_sync_failure(message, true, elapsed.to_std().unwrap_or_default(), already);
+    let network_up = desktop::network_is_up(state);
+    let worth_a_toast = should_toast_sync_failure(
+        message,
+        network_up,
+        elapsed.to_std().unwrap_or_default(),
+        already,
+    );
     if !worth_a_toast {
         return;
     }

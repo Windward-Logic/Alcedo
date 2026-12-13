@@ -2,6 +2,7 @@
 import type { AddressDto } from "./AddressDto";
 import type { AttachmentDto } from "./AttachmentDto";
 import type { DateDto } from "./DateDto";
+import type { SaveAllDto } from "./SaveAllDto";
 
 /**
  * The open message.
@@ -11,4 +12,8 @@ export type ReaderDto = { id: number, subject: string, from: Array<AddressDto>, 
  * Address of the prepared body on the `alcedo-mail` origin; `None` while
  * the body is still loading.
  */
-doc_url: string | null, has_blocked_remote_images: boolean, attachments: Array<AttachmentDto>, attachments_pending: boolean, unsubscribe_available: boolean, };
+doc_url: string | null, has_blocked_remote_images: boolean, attachments: Array<AttachmentDto>, attachments_pending: boolean, 
+/**
+ * The "Save all" button.
+ */
+save_all: SaveAllDto, unsubscribe_available: boolean, };

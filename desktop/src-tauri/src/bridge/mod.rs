@@ -1,16 +1,20 @@
 //! The bridge between the mail engine and the webview.
 //!
 //! **Ownership.** One Tokio task owns the [`AppState`], the patch counter
-//! (`seq`), the document and inline-image caches and the pending window size.
-//! Nothing else touches them, so there is no lock: engine events arrive on the
+//! (`seq`), the document and inline-image caches, the [`Platform`] seams and
+//! what each OS area keeps on this side (the pending window size). Nothing
+//! else touches them, so there is no lock: engine events arrive on the
 //! engine's channel, and everything else (commands from the webview, protocol
-//! requests, link clicks, window resizes) arrives as a [`Request`] on one
-//! channel, each with a one-shot reply where an answer is needed. The task
-//! handles one message at a time, in arrival order.
+//! requests, link clicks, the operating system's events) arrives as a
+//! [`Request`] on one channel, each with a one-shot reply where an answer is
+//! needed. The task handles one message at a time, in arrival order.
 //!
 //! The task talks to the outside world only through [`Host`] (emit a patch,
-//! open a link, save settings) and the engine command channel, so tests drive
-//! it with a fake host and the mock engine.
+//! open a link, save settings), the [`Platform`] seams (tray, notifications,
+//! clipboard, dialogs, the main window) and the engine command channel, so
+//! tests drive it with a fake host, the recording platform and the mock
+//! engine. The OS areas' requests and calls are routed in `platform/`, one
+//! file per area.
 //!
 //! **Browser sign-in.** The task runs at most one sign-in of the
 //! [`SignInSetup`] it was given per place (the banner, the add-account
@@ -20,6 +24,7 @@
 //! through this task, which opens only that provider's own `https` sign-in
 //! page, and only on a run that may open a browser.
 
+mod platform;
 mod resources;
 
 #[cfg(test)]
@@ -38,6 +43,7 @@ use alcedo_app::contract::{
     ViewKey,
 };
 use alcedo_app::state::SignInFailure;
+use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
 use alcedo_core::{OAuthProvider, OAuthTokens, SyncEvent, UiCommand};
 use alcedo_oauth::OpenAuthUrl;
@@ -46,6 +52,7 @@ use tauri::http::Response;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::engine::EngineLink;
+use crate::platform::{Platform, PlatformSink};
 use crate::protocol;
 use crate::sign_in::SignInSetup;
 pub use resources::ResourceCache;
@@ -75,8 +82,6 @@ pub trait Host: Send + 'static {
     fn save_settings(&self, settings: &SettingsDto);
     /// Close the app, as the Quit command asks.
     fn quit(&self);
-    /// Put `text` on the clipboard.
-    fn copy_text(&self, text: &str);
     /// Ask where to save `text`, suggesting `file_name`, write it there and
     /// tell `done` how that went. Returns at once: the dialog is the person's.
     fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone);
@@ -190,10 +195,8 @@ enum Request {
     LinkClicked {
         url: String,
     },
-    WindowResized {
-        width: u32,
-        height: u32,
-    },
+    /// The operating system told the app something (`platform/`).
+    Platform(PlatformEvent),
     /// The person closed the window of the message `composer`.
     ComposerWindowClosing {
         composer: u32,
@@ -357,9 +360,11 @@ impl BridgeHandle {
         self.tell(Request::LinkClicked { url });
     }
 
-    /// The window changed size (logical pixels). Saved by [`Self::flush`].
-    pub fn window_resized(&self, width: u32, height: u32) {
-        self.tell(Request::WindowResized { width, height });
+    /// The operating system told the app something: the main window's
+    /// events, a tray click, a notification button, a second launch, the
+    /// network. Its size is saved by [`Self::flush`].
+    pub fn platform(&self, event: PlatformEvent) {
+        self.tell(Request::Platform(event));
     }
 
     /// The close button of the window of the message `composer` was pressed.
@@ -391,24 +396,36 @@ impl BridgeHandle {
 }
 
 /// Start the bridge task on `runtime`. It asks the engine for the first list
-/// right away and runs until every [`BridgeHandle`] is dropped.
+/// right away and runs until every [`BridgeHandle`] is dropped. `platform`
+/// makes the seams, given where they report the operating system's events.
 pub fn spawn<H: Host>(
     runtime: &tokio::runtime::Handle,
     state: AppState,
     host: H,
+    platform: impl FnOnce(PlatformSink) -> Platform,
     engine: EngineLink,
     config: BridgeConfig,
 ) -> BridgeHandle {
     let (requests_tx, requests_rx) = mpsc::unbounded_channel();
+    let events: PlatformSink = {
+        // Weak, so the seams do not keep the task alive.
+        let replies = requests_tx.downgrade();
+        std::sync::Arc::new(move |event| {
+            if let Some(replies) = replies.upgrade() {
+                let _ = replies.send(Request::Platform(event));
+            }
+        })
+    };
     let bridge = Bridge {
         state,
         host,
+        platform: platform(events),
+        desktop: platform::DesktopBridge::default(),
         engine_commands: engine.commands,
         resources: ResourceCache::default(),
         seq: 0,
         frame_ancestors: config.frame_ancestors,
         clock: config.clock,
-        pending_window_size: None,
         autosave: HashMap::new(),
         autosave_pauses: config.autosave_pauses,
         sign_in: config.sign_in,
@@ -425,13 +442,15 @@ pub fn spawn<H: Host>(
 struct Bridge<H> {
     state: AppState,
     host: H,
+    platform: Platform,
+    /// What each OS area keeps on the bridge's side.
+    desktop: platform::DesktopBridge,
     engine_commands: flume::Sender<UiCommand>,
     resources: ResourceCache,
     /// Number of the last patch sent.
     seq: u64,
     frame_ancestors: String,
     clock: Clock,
-    pending_window_size: Option<(u32, u32)>,
     /// The pauses running for each message being written, by its id; a
     /// change replaces that message's pair only. Owned by this task alone; a
     /// pair goes once its last pause has run.
@@ -544,9 +563,7 @@ impl<H: Host> Bridge<H> {
                     tracing::info!(%err, "link in a mail not opened");
                 }
             }
-            Request::WindowResized { width, height } => {
-                self.pending_window_size = Some((width, height));
-            }
+            Request::Platform(event) => platform::on_event(self, event, &now),
             Request::ComposerWindowClosing { composer } => {
                 tracing::debug!(composer, "a composer window's close button");
                 let outcome = self.state.composer_window_closing(composer);
@@ -617,11 +634,7 @@ impl<H: Host> Bridge<H> {
                 self.carry_out(outcome);
             }
             Request::Flush { reply } => {
-                if let Some((width, height)) = self.pending_window_size.take() {
-                    tracing::debug!(width, height, "remembering the window size");
-                    let outcome = self.state.remember_window_size(width, height);
-                    self.carry_out(outcome);
-                }
+                platform::flush(self);
                 let _ = reply.send(());
             }
         }
@@ -684,7 +697,7 @@ impl<H: Host> Bridge<H> {
                     chars = text.chars().count(),
                     "copying text to the clipboard"
                 );
-                self.host.copy_text(&text);
+                self.platform.clipboard.copy_text(&text);
             }
             Effect::SaveTextFile { file_name, text } => {
                 tracing::info!(bytes = text.len(), "asking where to save a text file");
@@ -813,6 +826,7 @@ impl<H: Host> Bridge<H> {
                 tracing::debug!(?theme, "help follows the theme");
                 self.host.reload_help(topic, theme);
             }
+            Effect::Platform(call) => platform::carry_out(self, call),
         }
     }
 

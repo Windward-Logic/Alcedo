@@ -89,10 +89,6 @@ impl Host for TauriHost {
         self.app.exit(0);
     }
 
-    fn copy_text(&self, text: &str) {
-        copy_to_clipboard(&self.app, text.to_owned());
-    }
-
     fn save_text_file(&self, file_name: &str, text: &str, done: SaveDone) {
         save_with_dialog(&self.app, file_name.to_owned(), text.to_owned(), done);
     }
@@ -248,22 +244,6 @@ impl Host for TauriHost {
             tracing::debug!(%err, "the help window went with the app");
         }
     }
-}
-
-/// GTK widgets and the clipboard belong to the main thread.
-#[cfg(target_os = "linux")]
-fn copy_to_clipboard(app: &AppHandle, text: String) {
-    let queued = app.run_on_main_thread(move || {
-        gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).set_text(&text);
-    });
-    if let Err(err) = queued {
-        tracing::warn!(%err, "text not copied: the window is gone");
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn copy_to_clipboard(_app: &AppHandle, _text: String) {
-    tracing::warn!("copying to the clipboard is not built for this system yet");
 }
 
 /// The system's own "save as" dialog over the main window. The file is written

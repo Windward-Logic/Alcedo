@@ -1,0 +1,468 @@
+//! Start-up, in the order the plan's decision 5 and the spike (S2) settled:
+//! text domain, TLS crypto provider, logging, the Tokio runtime Tauri also
+//! uses, the program name (Linux), then the Tauri builder with the
+//! single-instance check registered first. Once Tauri is up (its `setup`),
+//! the [`StartSteps`] run in order: instance check, secret store, sign-in
+//! setup, engine (the store), wipe of opened attachments, main window. A
+//! second launch is found before the store opens, so it never meets the
+//! store lock; [`run_steps`] stops at once when the instance check says the
+//! launch was handed over.
+//!
+//! `ALCEDO_MOCK` starts the mock engine and never opens the mail store.
+
+#[cfg(test)]
+mod tests;
+
+use std::path::PathBuf;
+
+use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
+use alcedo_app::contract::SettingsDto;
+use alcedo_app::state::desktop::PlatformEvent;
+use alcedo_app::state::desktop::launch::LaunchEvent;
+use alcedo_app::state::{AppConfig, AppState};
+use alcedo_i18n::{tr, trf};
+use chrono::Local;
+use tauri::{App, AppHandle, Manager, RunEvent, Wry};
+
+use crate::bridge::{self, BridgeConfig, BridgeHandle};
+use crate::engine::{self, EngineChoice, EngineLink, StartError};
+use crate::host::TauriHost;
+use crate::platform::choose::{self, Choices, Os};
+use crate::platform::fakes::Recording;
+use crate::platform::real;
+use crate::sign_in::{self, SignInSetup};
+use crate::webview_policy::{MAIL_SCHEME, TrustedOrigins, app_origin, mail_origin};
+use crate::window_frame::{self, FrameState};
+use crate::{
+    local_files, mail_resource_handler, main_window_events, origin_guarded_commands, secret_stores,
+    settings_store, windows,
+};
+
+/// What the instance check found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InstanceAnswer {
+    /// This is the only run: start.
+    First,
+    /// A run was already there and has this launch's arguments: stop.
+    Forwarded,
+}
+
+/// Why start-up stopped.
+#[derive(Debug)]
+pub(crate) enum StartFailure {
+    Engine(StartError),
+    Window(tauri::Error),
+}
+
+/// How start-up ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Started {
+    Running,
+    Forwarded,
+}
+
+/// The steps once Tauri is up, in the order [`run_steps`] calls them. A
+/// step that fails ends start-up; no later step runs.
+pub(crate) trait StartSteps {
+    fn check_instance(&mut self) -> InstanceAnswer;
+    /// Before the engine reads any secret.
+    fn install_secret_store(&mut self);
+    fn set_up_sign_in(&mut self);
+    /// Opens the store: the one step a second launch must never reach.
+    fn start_engine(&mut self) -> Result<(), StartError>;
+    /// Only the first instance wipes: a second one would delete files the
+    /// first has open.
+    fn wipe_opened_attachments(&mut self);
+    fn open_main_window(&mut self) -> tauri::Result<()>;
+}
+
+/// Run `steps` in order; the real start-up and its test use this alone.
+pub(crate) fn run_steps(steps: &mut impl StartSteps) -> Result<Started, StartFailure> {
+    if steps.check_instance() == InstanceAnswer::Forwarded {
+        return Ok(Started::Forwarded);
+    }
+    steps.install_secret_store();
+    steps.set_up_sign_in();
+    steps.start_engine().map_err(StartFailure::Engine)?;
+    steps.wipe_opened_attachments();
+    steps.open_main_window().map_err(StartFailure::Window)?;
+    Ok(Started::Running)
+}
+
+/// Start the app and block until it quits.
+pub fn run() {
+    // First, while the process has one thread: it calls setlocale.
+    let i18n = alcedo_i18n::init(crate::I18N_DOMAIN);
+
+    // rustls needs one process-wide crypto provider before any TLS connect.
+    rustls::crypto::aws_lc_rs::default_provider()
+        .install_default()
+        .expect("install rustls CryptoProvider");
+
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+    if let Err(err) = i18n {
+        tracing::warn!(%err, "Alcedo's text stays in English");
+    }
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .expect("tokio");
+    tauri::async_runtime::set(runtime.handle().clone());
+
+    set_program_name();
+
+    let choice = EngineChoice::from_env(
+        std::env::var("ALCEDO_MOCK").ok().as_deref(),
+        std::env::var("ALCEDO_MOCK_TRACKER").ok().as_deref(),
+    );
+    let database = std::env::var("ALCEDO_DB").ok();
+    let choices = choose::choose(
+        choose::run_kind(choice.is_mock(), cfg!(debug_assertions), in_e2e_sandbox()),
+        Os::current(),
+        database.as_deref(),
+    );
+    // Never a fixed key: without random bits the photos would be open to
+    // any mail (review finding 6), so the run stops here.
+    let Some(avatar_key) = new_avatar_key() else {
+        tracing::error!("the system gave no random bits; Alcedo cannot start");
+        std::process::exit(1);
+    };
+    let context = tauri::generate_context!();
+    let trusted = TrustedOrigins::new(
+        app_origin(),
+        context.config().build.dev_url.as_ref(),
+        tauri::is_dev(),
+    );
+
+    let start = PendingStart {
+        choice,
+        choices: choices.clone(),
+        runtime: runtime.handle().clone(),
+        trusted: trusted.clone(),
+        avatar_key,
+    };
+    let built = with_instance_check(tauri::Builder::default(), instance_check(&choices))
+        .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol(
+            MAIL_SCHEME,
+            mail_resource_handler(trusted.clone()),
+        )
+        .invoke_handler(origin_guarded_commands(trusted))
+        .setup(move |app| {
+            start.run(app);
+            Ok(())
+        })
+        .build(context);
+    let app = match built {
+        Ok(app) => app,
+        Err(err) => {
+            tracing::error!(%err, "the app could not be set up");
+            std::process::exit(1);
+        }
+    };
+    app.run(on_run_event);
+}
+
+/// Sets the Wayland app id and X11 class, so docks match the
+/// `dev.alcedo.Desktop.desktop` file; unlike Tauri's `enable_gtk_app_id` it
+/// takes no name on the session bus (spike S2).
+#[cfg(target_os = "linux")]
+fn set_program_name() {
+    gtk::glib::set_prgname(Some(choose::APP_ID));
+}
+
+#[cfg(not(target_os = "linux"))]
+fn set_program_name() {}
+
+/// Only a debug build ever reads the e2e switch: a release build is never an
+/// e2e run, and its binary holds no switch name.
+fn in_e2e_sandbox() -> bool {
+    #[cfg(debug_assertions)]
+    {
+        std::env::var_os("ALCEDO_E2E_SANDBOX").is_some()
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        false
+    }
+}
+
+/// The single-instance name to check on this run, or none. Off on every run
+/// until task 6.6 handles a second launch: turned on before that, a second
+/// launch (an e2e run's restart among them) would close at once with
+/// nothing shown. 6.6 returns `choices.instance` here.
+fn instance_check(choices: &Choices) -> Option<&str> {
+    tracing::debug!(
+        name = choices.instance.as_deref(),
+        "single-instance check off until task 6.6"
+    );
+    None
+}
+
+/// Registers the single-instance plugin first, as it requires: a second
+/// launch is found in `build()`, before any other plugin or step runs, and
+/// exits there once the first run has its arguments.
+fn with_instance_check(builder: tauri::Builder<Wry>, name: Option<&str>) -> tauri::Builder<Wry> {
+    let Some(name) = name else {
+        return builder;
+    };
+    builder.plugin(
+        tauri_plugin_single_instance::Builder::new()
+            .dbus_id(name)
+            .callback(on_second_launch)
+            .build(),
+    )
+}
+
+/// External input: never the arguments in a log (they can hold a `mailto:`
+/// link); the state checks them (6.6).
+fn on_second_launch(app: &AppHandle, args: Vec<String>, _cwd: String) {
+    tracing::info!(arguments = args.len(), "a second launch handed over");
+    match app.try_state::<BridgeHandle>() {
+        Some(bridge) => bridge.platform(PlatformEvent::Launch(LaunchEvent::SecondLaunch { args })),
+        None => tracing::debug!("a second launch came before the bridge; dropped"),
+    }
+}
+
+fn on_run_event(handle: &AppHandle, event: RunEvent) {
+    match event {
+        RunEvent::Exit => {
+            if let Some(bridge) = handle.try_state::<BridgeHandle>() {
+                tracing::debug!("saving pending settings before exit");
+                tauri::async_runtime::block_on(bridge.flush());
+            }
+        }
+        // macOS hands a `mailto:` over as an Apple Event, not an argument
+        // (decision 4). Not compiled here: Linux only.
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => {
+            tracing::info!(urls = urls.len(), "the system opened links with the app");
+            if let Some(bridge) = handle.try_state::<BridgeHandle>() {
+                let urls = urls.iter().map(ToString::to_string).collect();
+                bridge.platform(PlatformEvent::Launch(LaunchEvent::OpenedUrls { urls }));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What start-up carries from before Tauri into its steps.
+struct PendingStart {
+    choice: EngineChoice,
+    choices: Choices,
+    runtime: tokio::runtime::Handle,
+    trusted: TrustedOrigins,
+    avatar_key: AvatarKey,
+}
+
+impl PendingStart {
+    /// The steps, on the app Tauri just set up; a failure ends the process.
+    fn run(self, app: &mut App) {
+        let mut steps = RealSteps {
+            app,
+            pending: self,
+            sign_in: None,
+            engine: None,
+        };
+        match run_steps(&mut steps) {
+            Ok(Started::Running) => {}
+            Ok(Started::Forwarded) => {
+                tracing::info!("handed over to the running app");
+                std::process::exit(0);
+            }
+            Err(StartFailure::Engine(err)) => {
+                tracing::error!(%err, "the mail engine could not start");
+                show_start_error(&err);
+                std::process::exit(1);
+            }
+            Err(StartFailure::Window(err)) => {
+                tracing::error!(%err, "the main window could not open");
+                std::process::exit(1);
+            }
+        }
+    }
+}
+
+/// The real steps, each handing on what the next needs.
+struct RealSteps<'a> {
+    app: &'a mut App,
+    pending: PendingStart,
+    sign_in: Option<SignInSetup>,
+    engine: Option<EngineLink>,
+}
+
+impl StartSteps for RealSteps<'_> {
+    /// The plugin has already run in `build()`: a launch handed over never
+    /// gets here. 6.6 fills in what it cannot answer.
+    fn check_instance(&mut self) -> InstanceAnswer {
+        InstanceAnswer::First
+    }
+
+    fn install_secret_store(&mut self) {
+        // A demo keeps secrets in memory, a real run uses the system's store.
+        secret_stores::install_secret_store(&self.pending.choice);
+    }
+
+    fn set_up_sign_in(&mut self) {
+        // A demo signs in with the fake (no browser, no listener, no
+        // network); a real run reads the OAuth settings the GNOME app reads.
+        let choice = &self.pending.choice;
+        self.sign_in = Some(sign_in::sign_in_setup(
+            choice,
+            local_files::oauth_config_file(
+                choice.is_mock(),
+                settings_store::config_dir().as_deref(),
+                alcedo_oauth::oauth_config_path().as_deref(),
+            ),
+        ));
+    }
+
+    fn start_engine(&mut self) -> Result<(), StartError> {
+        self.engine = Some(engine::start(&self.pending.choice, &self.pending.runtime)?);
+        Ok(())
+    }
+
+    fn wipe_opened_attachments(&mut self) {
+        let folder: Option<PathBuf> = local_files::opened_attachments_folder_now(
+            self.pending.choice.is_mock(),
+            settings_store::config_dir().as_deref(),
+        );
+        tracing::debug!(
+            has_folder = folder.is_some(),
+            "opened attachments: nothing to wipe until task 6.7a"
+        );
+    }
+
+    fn open_main_window(&mut self) -> tauri::Result<()> {
+        let (Some(engine), Some(sign_in)) = (self.engine.take(), self.sign_in.take()) else {
+            unreachable!("run_steps starts the engine and sign-in first");
+        };
+        start_bridge_and_window(self.app, &self.pending, engine, sign_in)
+    }
+}
+
+/// Start the bridge on the running engine, then open the window.
+fn start_bridge_and_window(
+    app: &mut App,
+    pending: &PendingStart,
+    engine: EngineLink,
+    sign_in: SignInSetup,
+) -> tauri::Result<()> {
+    let mock = pending.choice.is_mock();
+    let settings_path = settings_store::settings_path(mock);
+    let defaults = if mock {
+        settings_store::mock_defaults()
+    } else {
+        SettingsDto::default()
+    };
+    let mut settings = settings_store::load(settings_path.as_deref(), defaults);
+    if settings_store::settle_list_mode(
+        settings_path.as_deref(),
+        &mut settings,
+        engine.has_accounts,
+    ) {
+        tracing::info!(
+            mode = ?settings.message_list_mode,
+            has_accounts = engine.has_accounts,
+            "first run: list mode chosen"
+        );
+    }
+    let size = (settings.window_width, settings.window_height);
+    let spell_language = settings.spell_check_language.clone();
+    let state = AppState::new(
+        AppConfig {
+            mail_origin: mail_origin().to_string(),
+            mock,
+            had_accounts: engine.has_accounts,
+            // Only the free build exists on the desktop so far; the paid one sets this.
+            pro_installed: false,
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            avatar_key: pending.avatar_key.clone(),
+        },
+        settings,
+    );
+    // Made here, in one place, so a mock run can only ever get a folder under
+    // its config folder.
+    let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
+    tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
+    let trusted = pending.trusted.clone();
+    let handle = app.handle().clone();
+    let choices = pending.choices.clone();
+    let bridge = bridge::spawn(
+        &pending.runtime,
+        state,
+        TauriHost::new(
+            handle.clone(),
+            settings_path,
+            drafts,
+            trusted.clone(),
+            spell_language.clone(),
+        ),
+        // An e2e run's fakes write to a log nobody reads yet (6.2b).
+        move |events| real::build(&handle, &choices, &Recording::default(), events),
+        engine,
+        BridgeConfig {
+            autosave_pauses: bridge::AutosavePauses::default(),
+            frame_ancestors: trusted.frame_ancestors(),
+            clock: Local::now,
+            sign_in,
+        },
+    );
+    app.manage(bridge.clone());
+    open_main_window(app, bridge, trusted, size, &spell_language)
+}
+
+/// The main window ([`windows::open_main_window`]), with what only it has:
+/// rounded corners, and its events told to the bridge.
+fn open_main_window(
+    app: &App,
+    bridge: BridgeHandle,
+    trusted: TrustedOrigins,
+    size: (u32, u32),
+    spell_language: &str,
+) -> tauri::Result<()> {
+    let window = windows::open_main_window(app, bridge.clone(), trusted, size, spell_language)?;
+    let frame = FrameState::default();
+    app.manage(frame.clone());
+    #[cfg(target_os = "linux")]
+    window_frame::install(&window, frame)?;
+    main_window_events::forward(&window, bridge);
+    Ok(())
+}
+
+/// This run's key on chip photo addresses: 128 bits from the system's
+/// random source (aws-lc-rs), or none when it has none.
+fn new_avatar_key() -> Option<AvatarKey> {
+    let mut bytes = [0u8; AVATAR_KEY_HEX_LEN / 2];
+    aws_lc_rs::rand::fill(&mut bytes).ok()?;
+    Some(AvatarKey::from_bytes(bytes))
+}
+
+/// A native error dialog, shown before any window; the app quits after it.
+fn show_start_error(err: &StartError) {
+    let (heading, body) = match err {
+        StartError::AlreadyRunning => (
+            tr!("Alcedo is already running"),
+            tr!(
+                "Another Alcedo window or app is already using this mail database. Close it first, then start Alcedo again."
+            ),
+        ),
+        StartError::StoreFailed(store_err) => (
+            tr!("Could not open mail database"),
+            trf!(
+                "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance.",
+                details = store_err.to_string()
+            ),
+        ),
+    };
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(heading)
+        .set_description(body)
+        .set_buttons(rfd::MessageButtons::OkCustom(tr!("Quit")))
+        .show();
+}
