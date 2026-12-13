@@ -96,7 +96,7 @@ pub fn send_delay_label(seconds: u32) -> String {
 }
 
 /// The tracking pixel's address, only when inserting it is on and the
-/// address is a well-formed HTTPS one with a host. The engine refuses to send
+/// address is a well-formed HTTPS one with a host and no user or password. The engine refuses to send
 /// anything else, so a malformed address is left out here, not sent into a
 /// failing send.
 pub fn effective_tracking_pixel_url(insert: bool, url: &str) -> Option<String> {
@@ -108,7 +108,11 @@ pub fn effective_tracking_pixel_url(insert: bool, url: &str) -> Option<String> {
         return None;
     }
     let parsed = url::Url::parse(trimmed).ok()?;
-    (parsed.scheme() == "https" && parsed.host_str().is_some()).then(|| trimmed.to_string())
+    // The address goes into every message sent: a user name or password in
+    // it would go to every recipient.
+    let has_credentials = !parsed.username().is_empty() || parsed.password().is_some();
+    (parsed.scheme() == "https" && parsed.host_str().is_some() && !has_credentials)
+        .then(|| trimmed.to_string())
 }
 
 /// Empty (the system language) or a dictionary name such as `en_US`:
@@ -211,6 +215,19 @@ mod tests {
             "https://",
             "https://exa mple.com/p.gif",
             "https://[::1/p.gif",
+        ] {
+            assert_eq!(effective_tracking_pixel_url(true, bad), None, "{bad}");
+        }
+    }
+
+    /// Review finding: the address goes into every message sent, so a user
+    /// name or password in it went to every recipient.
+    #[test]
+    fn a_tracking_pixel_url_with_a_user_or_password_is_never_used() {
+        for bad in [
+            "https://user:secret@track.example/p.gif",
+            "https://user@track.example/p.gif",
+            "https://:secret@track.example/p.gif",
         ] {
             assert_eq!(effective_tracking_pixel_url(true, bad), None, "{bad}");
         }
