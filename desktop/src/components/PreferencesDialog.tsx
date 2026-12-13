@@ -8,7 +8,7 @@ import { AccountChip } from './AccountChip';
 import { AccountSettingsPage } from './AccountSettingsPage';
 import { Icon } from './Icon';
 import { KeyboardTab, RESTORE_ROW_ATTRIBUTE, SHORTCUT_ROW_ATTRIBUTE } from './KeyboardTab';
-import { PreferencesGroups, PreferencesTabBar } from './PreferencesTabs';
+import { GroupHelp, PreferencesGroups, PreferencesTabBar } from './PreferencesTabs';
 import { DialogToast, useInOrder } from './rows';
 import { SnippetEditor } from './SnippetEditor';
 
@@ -153,6 +153,7 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
               sendAfterBody={sendAfterBody}
               fontPx={fontPx}
               spellCheck={spellCheck}
+              helpLabel={labels.help}
             />
           ) : tab === 'accounts' ? (
             <AccountsTab preferences={preferences} send={send} />
@@ -184,7 +185,10 @@ function AccountsTab({ preferences, send }: { preferences: PreferencesDto; send(
   return (
     <div className="prefs-page">
       <section className="prefs-group">
-        <h3 className="prefs-group-title">{labels.accounts}</h3>
+        <div className="prefs-group-header">
+          <h3 className="prefs-group-title">{labels.accounts}</h3>
+          <GroupHelp topic="accounts" label={labels.help} send={send} />
+        </div>
         {labels.accounts_detail && <p className="prefs-group-detail">{labels.accounts_detail}</p>}
         {accounts.length > 0 && (
           <div className="boxed-list">

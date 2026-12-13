@@ -6,10 +6,12 @@
 //! frame served from the app's own `alcedo-mail` scheme, so commands are also
 //! checked here by the `Origin` header of each IPC request.
 
+use alcedo_app::contract::{HelpTopic, ThemeName};
 use alcedo_app::mail_document::PREVIEW_PATH_PREFIX;
 use tauri::Url;
 
 use crate::editor_page::is_editor_page_path;
+use crate::help_page::{HELP_PATH, theme_query};
 
 /// Scheme the mail documents and their inline images are served from.
 pub const MAIL_SCHEME: &str = "alcedo-mail";
@@ -120,6 +122,44 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
 /// the window's address is what [`is_trusted_ipc_request`] reads.
 pub fn may_show_in_main_frame(url: &Url, trusted: &TrustedOrigins) -> bool {
     trusted.contains(&origin_of(url))
+}
+
+/// The address the help window is sent to: the help page on this
+/// platform's mail origin, in `theme`, at `topic`. Always with a section, so
+/// moving an open window to another one is a scroll, not a reload.
+pub fn help_page_url(topic: HelpTopic, theme: ThemeName) -> Url {
+    let address = format!(
+        "{}{HELP_PATH}?{}#{}",
+        mail_origin(),
+        theme_query(theme),
+        topic.anchor()
+    );
+    Url::parse(&address).expect("the help page's address is a URL")
+}
+
+/// True when `url` may load in the help window, as its page or as a move
+/// inside it: exactly the help page on this platform's mail origin, in one
+/// of the two themes, with no section or a known one. Nothing else: not an
+/// app page, not a mail, not the other platform's mail origin. GNOME's help
+/// window likewise ignores every navigation but its own page.
+pub fn may_show_in_help_window(url: &Url) -> bool {
+    is_mail_origin(&origin_of(url))
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.path() == HELP_PATH
+        && url.query().is_some_and(|query| {
+            query == theme_query(ThemeName::Light) || query == theme_query(ThemeName::Dark)
+        })
+        && url
+            .fragment()
+            .is_none_or(|anchor| HelpTopic::from_anchor(anchor).is_some())
+}
+
+/// The section an open help window shows, if its address names one.
+pub fn help_topic_shown(url: &Url) -> Option<HelpTopic> {
+    may_show_in_help_window(url)
+        .then(|| url.fragment().and_then(HelpTopic::from_anchor))
+        .flatten()
 }
 
 /// True for this platform's form of the mail origin only: on Linux the
@@ -355,6 +395,67 @@ mod tests {
                 .frame_ancestors()
                 .ends_with(" http://localhost:1420")
         );
+    }
+
+    #[test]
+    fn help_window_refuses_every_other_page() {
+        let trusted = built();
+        let help = |rest: &str| url(&format!("{}{rest}", mail_origin()));
+        for theme in [ThemeName::Light, ThemeName::Dark] {
+            for topic in HelpTopic::ALL {
+                let page = help_page_url(topic, theme);
+                assert!(may_show_in_help_window(&page), "{page}");
+                assert_eq!(help_topic_shown(&page), Some(topic));
+            }
+        }
+        // The page with no section (the document itself, as WebKit reports
+        // the main frame's response).
+        assert!(may_show_in_help_window(&help("/help/?theme=dark")));
+        assert_eq!(help_topic_shown(&help("/help/?theme=dark")), None);
+
+        let other_mail = if cfg!(windows) {
+            "alcedo-mail://localhost/help/?theme=light#overview"
+        } else {
+            "http://alcedo-mail.localhost/help/?theme=light#overview"
+        };
+        for refused in [
+            help("/help/?theme=light#evil"),
+            help("/help/?theme=light#"),
+            help("/help/?theme=light#Overview"),
+            help("/help/?theme=blue#overview"),
+            help("/help/#overview"),
+            help("/help/?theme=light&x=1#overview"),
+            help("/help?theme=light#overview"),
+            help("/help/index.html?theme=light#overview"),
+            help("/help/x?theme=light#overview"),
+            help("/msg/4?k=ab"),
+            help("/compose/1"),
+            help("/preview/1?k=ab"),
+            help("/avatar/33333333-3333-3333-3333-333333333333"),
+            help("/cid/abc"),
+            url(other_mail),
+            url("alcedo-mail://evil/help/?theme=light#overview"),
+            url("alcedo-mail://localhost:8080/help/?theme=light#overview"),
+            url("alcedo-mail://user@localhost/help/?theme=light#overview"),
+            url("tauri://localhost/index.html"),
+            url("tauri://localhost/help/?theme=light#overview"),
+            url("http://localhost:1420/"),
+            url("https://example.com/help/?theme=light#overview"),
+            url("about:blank"),
+            url("javascript:alert(1)"),
+            url("data:text/html,<script>1</script>"),
+            url("file:///etc/passwd"),
+            url("mailto:someone@example.com"),
+        ] {
+            assert!(!may_show_in_help_window(&refused), "{refused}");
+            assert_eq!(help_topic_shown(&refused), None, "{refused}");
+        }
+        // And the other way round: the help page is no frame's and no main
+        // window's page.
+        let page = help_page_url(HelpTopic::Rules, ThemeName::Light);
+        assert!(!may_load(&page, &trusted));
+        assert!(!may_show_in_main_frame(&page, &trusted));
+        assert!(!may_load(&page, &developing()));
     }
 
     /// Sign-in shows in the system browser only: no window and no frame of

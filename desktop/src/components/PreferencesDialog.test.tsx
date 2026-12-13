@@ -97,6 +97,14 @@ describe('PreferencesDialog', () => {
     ]);
   });
 
+  it("opens help at Accounts, with Rust's word for Help", async () => {
+    const dto = preferences();
+    const { sent } = renderPrefs({ ...dto, labels: { ...dto.labels, help: 'Hilfe' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Hilfe' }));
+    await settle();
+    expect(sent).toEqual([{ type: 'OpenHelp', topic: 'accounts' }]);
+  });
+
   it('says when an account must sign in again', () => {
     const [carol] = preferences().accounts;
     renderPrefs(preferences({ accounts: [{ ...carol!, subtitle: 'Sign-in required', needs_sign_in: true }] }));
@@ -361,6 +369,14 @@ describe('AccountSettingsPage', () => {
   });
 
   describe('From addresses and the signature', () => {
+    it('opens help at From addresses (Phase 4 open item 9)', async () => {
+      const dto = preferences({ page: accountPage() });
+      const { sent } = renderPrefs({ ...dto, labels: { ...dto.labels, help: 'Hilfe' } });
+      await userEvent.click(screen.getByRole('button', { name: 'Hilfe' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'OpenHelp', topic: 'identities' }]);
+    });
+
     it('opens, adds and deletes From addresses, asking nothing, as GNOME does', async () => {
       const { sent } = renderPrefs(preferences({ page: accountPage() }));
       await userEvent.click(screen.getByRole('button', { name: 'From address carol.work@yahoo.com' }));

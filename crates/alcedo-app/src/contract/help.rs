@@ -77,6 +77,12 @@ impl HelpTopic {
             Self::Shortcuts => "shortcuts",
         }
     }
+
+    /// The topic whose anchor is `anchor`, if any (a help window's address
+    /// names its section this way).
+    pub fn from_anchor(anchor: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|topic| topic.anchor() == anchor)
+    }
 }
 
 /// The keyboard shortcuts dialog (GNOME's `adw::ShortcutsDialog`), while it
@@ -180,6 +186,10 @@ mod tests {
     fn free_text_is_not_a_topic() {
         for text in ["", "Overview", "rules#x", "javascript:alert(1)"] {
             assert!(serde_json::from_value::<HelpTopic>(serde_json::json!(text)).is_err());
+            assert_eq!(HelpTopic::from_anchor(text), None);
+        }
+        for topic in HelpTopic::ALL {
+            assert_eq!(HelpTopic::from_anchor(topic.anchor()), Some(topic));
         }
     }
 }

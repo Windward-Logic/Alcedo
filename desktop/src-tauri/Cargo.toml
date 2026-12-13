@@ -36,6 +36,9 @@ alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, fea
 # AES-256-GCM for the secrets vault (secret_vault/): the crate rustls already
 # uses here, with the features rustls turns on, so the lock gains no name.
 aws-lc-rs = { version = "1.18", default-features = false, features = ["aws-lc-sys"] }
+# The help page's script hash in its CSP (help_page.rs): the version the
+# workspace's other crates use, already in this lock.
+base64 = "0.22"
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2.7"
 chrono = { version = "0.4", features = ["serde"] }

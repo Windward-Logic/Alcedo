@@ -17,6 +17,7 @@ mod e2e_guard;
 mod e2e_sign_in_hold;
 mod editor_page;
 mod engine;
+mod help_page;
 mod host;
 mod local_files;
 pub mod protocol;
@@ -42,6 +43,7 @@ use tauri::{App, Manager, RunEvent, UriSchemeContext, UriSchemeResponder, Window
 
 use bridge::{BridgeConfig, BridgeHandle};
 use engine::{EngineChoice, EngineLink, StartError};
+use help_page::HelpPage;
 use host::TauriHost;
 use webview_policy::{
     MAIL_SCHEME, TrustedOrigins, app_origin, is_trusted_ipc_request, mail_origin,
@@ -120,7 +122,15 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(MAIL_SCHEME, {
             let trusted = trusted.clone();
-            move |ctx, request, responder| serve_mail_resource(&trusted, ctx, request, responder)
+            // Made once, here: the help page's script hash is worked out
+            // from the bundled file at start-up.
+            let help = HelpPage::bundled();
+            if help.is_none() {
+                tracing::error!("the bundled help page is not as expected; help shows nothing");
+            }
+            move |ctx, request, responder| {
+                serve_mail_resource(&trusted, help.as_ref(), ctx, request, responder)
+            }
         })
         .invoke_handler(origin_guarded_commands(trusted.clone()))
         .setup(move |app| {
@@ -192,10 +202,12 @@ fn origin_guarded_commands(
     }
 }
 
-/// Answer an `alcedo-mail` request: the compose editor's two files at once,
-/// anything else from the bridge's caches, off the webview's thread.
+/// Answer an `alcedo-mail` request: the compose editor's two files and the
+/// help page at once, anything else from the bridge's caches, off the
+/// webview's thread.
 fn serve_mail_resource(
     trusted: &TrustedOrigins,
+    help: Option<&HelpPage>,
     ctx: UriSchemeContext<'_, Wry>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
@@ -222,6 +234,14 @@ fn serve_mail_resource(
         )
     {
         responder.respond(editor);
+        return;
+    }
+    if host_ok
+        && is_get
+        && let Some(page) =
+            help.and_then(|help| help.response(request.uri().path(), request.uri().query()))
+    {
+        responder.respond(page);
         return;
     }
     let bridge = ctx.app_handle().try_state::<BridgeHandle>();
@@ -319,7 +339,7 @@ fn start_app(
 }
 
 /// The main window ([`windows::open_main_window`]), with what only it has:
-/// rounded corners and its size remembered.
+/// rounded corners, its size remembered, and the help window going with it.
 fn open_main_window(
     app: &App,
     bridge: BridgeHandle,
@@ -333,13 +353,19 @@ fn open_main_window(
     #[cfg(target_os = "linux")]
     window_frame::install(&window, frame)?;
     let sized = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::Resized(size) = event
-            && let Ok(scale) = sized.scale_factor()
-        {
-            let logical = size.to_logical::<f64>(scale);
-            bridge.window_resized(logical.width.round() as u32, logical.height.round() as u32);
+    window.on_window_event(move |event| match event {
+        WindowEvent::Resized(size) => {
+            if let Ok(scale) = sized.scale_factor() {
+                let logical = size.to_logical::<f64>(scale);
+                bridge.window_resized(logical.width.round() as u32, logical.height.round() as u32);
+            }
         }
+        WindowEvent::Destroyed => {
+            if let Err(err) = windows::close_help_window(sized.app_handle()) {
+                tracing::warn!(%err, "the help window could not close");
+            }
+        }
+        _ => {}
     });
     Ok(())
 }

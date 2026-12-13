@@ -10,6 +10,7 @@ import { ColorButton } from './ColorButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
 import { IdentityDialog } from './IdentityDialog';
+import { GroupHelp } from './PreferencesTabs';
 import { SignatureDialog } from './SignatureDialog';
 import { ChoiceRow, EntryRow, PasswordRow, SpinRow, SwitchRow, portOf } from './rows';
 
@@ -27,6 +28,8 @@ interface Props {
   /** The editor's text size and spell checking, for the signature. */
   fontPx: number;
   spellCheck: boolean;
+  /** "Help", for the group "?" buttons. */
+  helpLabel: string;
 }
 
 /** What is typed. The passwords stay here until Save; Rust only hears
@@ -90,7 +93,7 @@ function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
 /** GNOME's account page: the hero, Identity (with the signature), From
  * addresses, Incoming and Outgoing mail, Authentication, Save and Remove
  * Account. Give it the page's id as `key`. */
-export function AccountSettingsPage({ page, question, removeQuestion, send, sendAfterBody, fontPx, spellCheck }: Props) {
+export function AccountSettingsPage({ page, question, removeQuestion, send, sendAfterBody, fontPx, spellCheck, helpLabel }: Props) {
   const [typed, setTyped] = useTyped(page);
   const { id, labels } = page;
   const passwordInput = useRef<HTMLInputElement>(null);
@@ -196,6 +199,7 @@ export function AccountSettingsPage({ page, question, removeQuestion, send, send
           type('catchAll', value);
           send({ type: 'EditFromAddresses', page: id, change: { field: 'catch_all_domains', value } });
         }}
+        helpLabel={helpLabel}
         send={send}
       />
 
@@ -356,17 +360,23 @@ function FromAddresses({
   page,
   catchAll,
   onCatchAll,
+  helpLabel,
   send,
 }: {
   page: AccountSettingsDto;
   catchAll: string;
   onCatchAll(value: string): void;
+  helpLabel: string;
   send(intent: Intent): void;
 }) {
   const { id, labels } = page;
   return (
     <section className="prefs-group">
-      <h3 className="prefs-group-title">{labels.from_addresses}</h3>
+      {/* GNOME's "?" on From addresses (Phase 4 open item 9). */}
+      <div className="prefs-group-header">
+        <h3 className="prefs-group-title">{labels.from_addresses}</h3>
+        <GroupHelp topic="identities" label={helpLabel} send={send} />
+      </div>
       <p className="prefs-group-detail">{labels.from_addresses_detail}</p>
       <div className="boxed-list">
         <SwitchRow

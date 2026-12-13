@@ -14,6 +14,7 @@ import type { PreferencesTab } from '../bindings/PreferencesTab';
 import type { PreferencesTabDto } from '../bindings/PreferencesTabDto';
 import type { RowControlDto } from '../bindings/RowControlDto';
 import type { SettingChange } from '../bindings/SettingChange';
+import { HelpButton } from './HelpButton';
 import { Icon, type IconName } from './Icon';
 import { ChoiceRow, EntryRow, SwitchRow } from './rows';
 import { SnippetsGroup } from './SnippetsGroup';
@@ -106,18 +107,8 @@ export function PreferencesTabBar({
 }
 
 /** The "?" on a group's header: its help section. */
-export function GroupHelp({ topic, label, send }: { topic: HelpTopic; label: string; send(intent: Intent): void }) {
-  return (
-    <button
-      type="button"
-      className="flat-round prefs-group-help"
-      aria-label={label}
-      title={label}
-      onClick={() => send({ type: 'OpenHelp', topic })}
-    >
-      <Icon name="help" />
-    </button>
-  );
+export function GroupHelp({ topic, label, send }: { topic: HelpTopic; label: string; send(intent: Intent): unknown }) {
+  return <HelpButton topic={topic} label={label} className="prefs-group-help" send={send} />;
 }
 
 /** The shown tab's groups. */

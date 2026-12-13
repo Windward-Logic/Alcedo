@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, SearchScope, SelectMode,
-    SettingsDto, ViewKey,
+    ColorScheme, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto,
+    SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
@@ -57,6 +57,8 @@ struct Recorded {
     pick_parents: Vec<u32>,
     /// Photo dialogs shown.
     photo_picks: u32,
+    /// Help shown, and reloaded in a new theme, in order.
+    help: Vec<(bool, HelpTopic, ThemeName)>,
 }
 
 struct FakeHost {
@@ -130,6 +132,20 @@ impl Host for FakeHost {
     }
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
         self.recorded.lock().unwrap().forgotten += drafts.len();
+    }
+    fn show_help(&self, topic: HelpTopic, theme: ThemeName) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .help
+            .push((false, topic, theme));
+    }
+    fn reload_help(&self, topic: HelpTopic, theme: ThemeName) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .help
+            .push((true, topic, theme));
     }
 }
 
@@ -942,6 +958,37 @@ async fn quit_asks_the_host_to_close_the_app() {
         .unwrap();
 
     assert_eq!(app.recorded.lock().unwrap().quits, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn f1_shows_help_and_a_theme_change_reloads_it_in_the_new_theme() {
+    let app = start_with(MockFixture::standard(base()), SettingsDto::default());
+    app.bridge
+        .intent(Intent::RunAction {
+            id: "app.help".into(),
+        })
+        .await
+        .unwrap();
+    app.bridge
+        .intent(Intent::OpenHelp {
+            topic: Some(HelpTopic::Identities),
+        })
+        .await
+        .unwrap();
+    app.bridge
+        .intent(Intent::SetSetting {
+            change: SettingChange::ColorScheme(ColorScheme::Dark),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        app.recorded.lock().unwrap().help,
+        [
+            (false, HelpTopic::Overview, ThemeName::Light),
+            (false, HelpTopic::Identities, ThemeName::Light),
+            (true, HelpTopic::Identities, ThemeName::Dark),
+        ]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

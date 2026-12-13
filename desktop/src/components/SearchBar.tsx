@@ -9,8 +9,10 @@ import { t } from '../i18n/t';
 import { SEARCH_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useSearchField, type SearchField } from '../state/useSearchField';
 import { useSearchSuggestions } from '../state/useSearchSuggestions';
+import { HelpButton } from './HelpButton';
 import { Icon, type IconName } from './Icon';
 import { SearchSuggestions, SUGGESTION_LIST_ID, suggestionId } from './SearchSuggestions';
+import './SearchBar.css';
 
 interface Props {
   search: SearchDto | null;
@@ -66,50 +68,53 @@ export function SearchBar({ search, view, focusRequest, selectOnFocus, send }: P
 
   return (
     <div className="search" role="search">
-      <div className="search-field">
-        <Icon name="search" />
-        <input
-          ref={input}
-          type="text"
-          {...{ [SEARCH_SCOPE_ATTRIBUTE]: true }}
-          aria-label={t('Search')}
-          placeholder={t('Search')}
-          spellCheck={false}
-          autoComplete="off"
-          maxLength={1000}
-          value={field.text}
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={isOpen}
-          aria-controls={isOpen ? SUGGESTION_LIST_ID : undefined}
-          aria-activedescendant={suggestions.highlighted >= 0 && isOpen ? suggestionId(suggestions.highlighted) : undefined}
-          onChange={(event) => {
-            readCursor(event.target);
-            field.type(event.target.value);
-          }}
-          onSelect={(event) => readCursor(event.currentTarget)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={onKeyDown}
-        />
-        {field.text && (
-          <button
-            type="button"
-            className="search-clear"
-            aria-label={t('Clear search')}
-            onClick={() => {
-              field.submit({ text: '' });
-              input.current?.focus();
+      <div className="search-row">
+        <div className="search-field">
+          <Icon name="search" />
+          <input
+            ref={input}
+            type="text"
+            {...{ [SEARCH_SCOPE_ATTRIBUTE]: true }}
+            aria-label={t('Search')}
+            placeholder={t('Search')}
+            spellCheck={false}
+            autoComplete="off"
+            maxLength={1000}
+            value={field.text}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? SUGGESTION_LIST_ID : undefined}
+            aria-activedescendant={suggestions.highlighted >= 0 && isOpen ? suggestionId(suggestions.highlighted) : undefined}
+            onChange={(event) => {
+              readCursor(event.target);
+              field.type(event.target.value);
             }}
-          >
-            <Icon name="close" />
-          </button>
-        )}
+            onSelect={(event) => readCursor(event.currentTarget)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onKeyDown={onKeyDown}
+          />
+          {field.text && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label={t('Clear search')}
+              onClick={() => {
+                field.submit({ text: '' });
+                input.current?.focus();
+              }}
+            >
+              <Icon name="close" />
+            </button>
+          )}
+        </div>
+        <HelpButton topic="search" label={t('Help')} className="search-help" send={send} />
       </div>
       {isOpen && (
         <SearchSuggestions items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />
       )}
-      {search && <Filters search={search} submit={field.submit} />}
+      {search && <Filters search={search} submit={field.submit} send={send} />}
     </div>
   );
 }
@@ -120,7 +125,7 @@ const FILTERS: { filter: SearchFilter; icon: IconName; label: () => string }[] =
   { filter: 'attachment', icon: 'attachment', label: () => t('Has attachment') },
 ];
 
-function Filters({ search, submit }: { search: SearchDto; submit: SearchField['submit'] }) {
+function Filters({ search, submit, send }: { search: SearchDto; submit: SearchField['submit']; send(intent: Intent): void }) {
   const scopes: { scope: SearchScope; label: string; title: string }[] = [
     { scope: 'current', label: search.here_label, title: t('Search this folder') },
     { scope: 'all', label: t('All mail'), title: t('Search all folders') },
@@ -157,6 +162,7 @@ function Filters({ search, submit }: { search: SearchDto; submit: SearchField['s
           </button>
         ))}
       </div>
+      <HelpButton topic="search" label={t('Help')} className="search-help" send={send} />
     </div>
   );
 }

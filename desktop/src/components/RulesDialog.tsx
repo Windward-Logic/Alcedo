@@ -16,6 +16,7 @@ import type { RulesDto } from "../bindings/RulesDto";
 import type { ServerRulesDto } from "../bindings/ServerRulesDto";
 import type { Screen } from "../state/screen";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { HelpButton } from "./HelpButton";
 import { Icon } from "./Icon";
 import { RuleEditor } from "./RuleEditor";
 import { ChoiceRow, DialogToast } from "./rows";
@@ -153,15 +154,7 @@ function RulesDialogView({
             {dialog.close}
           </button>
           <h2 id="rules-title">{dialog.title}</h2>
-          <button
-            type="button"
-            className="flat-round rules-help"
-            aria-label={dialog.help}
-            title={dialog.help}
-            onClick={() => send({ type: "OpenHelp", topic: "rules" })}
-          >
-            <Icon name="help" />
-          </button>
+          <HelpButton topic="rules" label={dialog.help} className="rules-help" send={send} />
         </header>
         <div className="rules-body">
           {dialog.accounts && (

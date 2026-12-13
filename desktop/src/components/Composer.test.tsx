@@ -93,6 +93,13 @@ describe('Composer', () => {
     expect(sent).toEqual([{ type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' }]);
   });
 
+  it('opens help at Compose', async () => {
+    const { sent } = renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+    await settle();
+    expect(sent).toEqual([{ type: 'OpenHelp', topic: 'compose' }]);
+  });
+
   it('sends the unsent body before it asks to discard', async () => {
     const { sent } = renderComposer();
     type(bodyField(), 'Hello');

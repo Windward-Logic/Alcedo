@@ -19,6 +19,15 @@ use tauri::Url;
 #[cfg(target_os = "linux")]
 use crate::webview_policy::{TrustedOrigins, may_show_in_main_frame};
 
+/// Which page a window may show as its whole document.
+#[cfg(target_os = "linux")]
+pub enum MainFrameRule {
+    /// A mail or composer window: the app's own pages.
+    AppPages(TrustedOrigins),
+    /// The help window: its one page (`may_show_in_help_window`).
+    HelpPage,
+}
+
 /// Close the postMessage IPC route of `window`; the `ipc:` route stays.
 #[cfg(target_os = "linux")]
 pub fn close_post_message_route(window: &tauri::WebviewWindow) -> tauri::Result<()> {
@@ -38,7 +47,8 @@ pub fn close_post_message_route(window: &tauri::WebviewWindow) -> tauri::Result<
 #[cfg(target_os = "linux")]
 const POST_MESSAGE_HANDLER: &str = "ipc";
 
-/// Refuse any page but the app's own as the whole window of `window`.
+/// Refuse any page but the ones `rule` allows as the whole window of
+/// `window`: the app's own pages, or the help page in the help window.
 ///
 /// Tauri's `on_navigation` gets only a URL, for the main frame and every
 /// frame alike, so the rule that lets a mail document load in a frame let it
@@ -50,7 +60,7 @@ const POST_MESSAGE_HANDLER: &str = "ipc";
 #[cfg(target_os = "linux")]
 pub fn refuse_foreign_main_frame(
     window: &tauri::WebviewWindow,
-    trusted: TrustedOrigins,
+    rule: MainFrameRule,
 ) -> tauri::Result<()> {
     use gtk::glib::prelude::Cast;
     use webkit2gtk::{
@@ -77,12 +87,12 @@ pub fn refuse_foreign_main_frame(
                     .response()
                     .and_then(|response| response.uri())
                     .and_then(|uri| Url::parse(&uri).ok());
-                if shown.as_ref().is_some_and(|url| may_show(url, &trusted)) {
+                if shown.as_ref().is_some_and(|url| rule.allows(url)) {
                     return false;
                 }
                 tracing::warn!(
                     scheme = shown.as_ref().map(Url::scheme),
-                    "refused as the whole window: not an app page"
+                    "refused as the whole window: not a page this window may show"
                 );
                 decision.ignore();
                 true
@@ -90,11 +100,21 @@ pub fn refuse_foreign_main_frame(
     })
 }
 
+#[cfg(target_os = "linux")]
+impl MainFrameRule {
+    fn allows(&self, url: &Url) -> bool {
+        match self {
+            Self::AppPages(trusted) => may_show_app_page(url, trusted),
+            Self::HelpPage => crate::webview_policy::may_show_in_help_window(url),
+        }
+    }
+}
+
 /// [`may_show_in_main_frame`], plus the guard check's probe page in a debug
 /// build (`e2e_guard.rs`), which must load as the whole window to show the
-/// origin guard refusing it.
+/// origin guard refusing it. The help window never gets the probe.
 #[cfg(target_os = "linux")]
-fn may_show(url: &Url, trusted: &TrustedOrigins) -> bool {
+fn may_show_app_page(url: &Url, trusted: &TrustedOrigins) -> bool {
     #[cfg(debug_assertions)]
     if crate::e2e_guard::is_probe_page(url) {
         return true;

@@ -3,16 +3,99 @@
 //! open and close. 5.7, 5.8 and 5.11a grow this file.
 
 use super::*;
-use crate::contract::HelpTopic;
+use crate::contract::{ColorScheme, HelpTopic, SettingChange, ThemeName};
 
 fn help_topics(out: &Outcome) -> Vec<HelpTopic> {
     out.effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::OpenHelp { topic } => Some(*topic),
+            Effect::OpenHelp { topic, .. } => Some(*topic),
             _ => None,
         })
         .collect()
+}
+
+/// The help effects of `out`, as (reload?, topic, theme).
+fn help_effects(out: &Outcome) -> Vec<(bool, HelpTopic, ThemeName)> {
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::OpenHelp { topic, theme } => Some((false, *topic, *theme)),
+            Effect::ReloadHelp { topic, theme } => Some((true, *topic, *theme)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn set_scheme(state: &mut AppState, scheme: ColorScheme) -> Outcome {
+    state
+        .apply_intent(
+            Intent::SetSetting {
+                change: SettingChange::ColorScheme(scheme),
+            },
+            &base(),
+        )
+        .unwrap()
+}
+
+fn open_help_at(state: &mut AppState, topic: HelpTopic) -> Outcome {
+    state
+        .apply_intent(Intent::OpenHelp { topic: Some(topic) }, &base())
+        .unwrap()
+}
+
+#[test]
+fn help_opens_in_the_theme_in_effect() {
+    let (_, mut state, _) = inbox_state();
+    set_scheme(&mut state, ColorScheme::Dark);
+    let out = open_help_at(&mut state, HelpTopic::Privacy);
+    assert_eq!(
+        help_effects(&out),
+        [(false, HelpTopic::Privacy, ThemeName::Dark)]
+    );
+}
+
+#[test]
+fn a_theme_change_reloads_open_help_at_its_last_topic() {
+    let (_, mut state, _) = inbox_state();
+    open_help_at(&mut state, HelpTopic::Overview);
+    open_help_at(&mut state, HelpTopic::Rules);
+    let dark = set_scheme(&mut state, ColorScheme::Dark);
+    assert_eq!(help_effects(&dark), [(true, HelpTopic::Rules, ThemeName::Dark)]);
+    // The same theme again, or a setting that leaves it: nothing.
+    assert!(help_effects(&set_scheme(&mut state, ColorScheme::Dark)).is_empty());
+    let light = set_scheme(&mut state, ColorScheme::Light);
+    assert_eq!(
+        help_effects(&light),
+        [(true, HelpTopic::Rules, ThemeName::Light)]
+    );
+}
+
+#[test]
+fn a_system_switch_reloads_help_only_while_the_theme_follows_the_system() {
+    let (_, mut state, _) = inbox_state();
+    set_scheme(&mut state, ColorScheme::System);
+    open_help_at(&mut state, HelpTopic::Search);
+    let switched = state
+        .apply_intent(Intent::SetTheme { system_dark: true }, &base())
+        .unwrap();
+    assert_eq!(
+        help_effects(&switched),
+        [(true, HelpTopic::Search, ThemeName::Dark)]
+    );
+
+    set_scheme(&mut state, ColorScheme::Dark);
+    let back = state
+        .apply_intent(Intent::SetTheme { system_dark: false }, &base())
+        .unwrap();
+    assert!(help_effects(&back).is_empty(), "Dark is set, whatever the system says");
+}
+
+#[test]
+fn a_theme_change_before_help_was_opened_asks_nothing_of_the_host() {
+    let (_, mut state, _) = inbox_state();
+    let out = set_scheme(&mut state, ColorScheme::Dark);
+    assert!(help_effects(&out).is_empty());
 }
 
 #[test]

@@ -326,7 +326,7 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::Contacts { action } => contacts::act(state, action, now, &mut out)?,
         Intent::Rules { action } => rules::act(state, action, now, &mut out)?,
-        Intent::OpenHelp { topic } => help::open_help(topic, &mut out),
+        Intent::OpenHelp { topic } => help::open_help(state, topic, &mut out),
         Intent::OpenShortcuts => help::open_shortcuts(state),
         Intent::CloseShortcuts => help::close_shortcuts(state),
         Intent::OpenAbout => help::open_about(state),

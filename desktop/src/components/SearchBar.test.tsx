@@ -43,6 +43,19 @@ describe('SearchBar', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('opens help at Search from the field and from the filters, as GNOME does', () => {
+    const { send, show } = draw(null, inbox);
+    expect(screen.getAllByRole('button', { name: 'Help' })).toHaveLength(1);
+    show(found(), results);
+    const buttons = screen.getAllByRole('button', { name: 'Help' });
+    expect(buttons).toHaveLength(2);
+    buttons.forEach((button) => fireEvent.click(button));
+    expect(send.mock.calls).toEqual([
+      [{ type: 'OpenHelp', topic: 'search' }],
+      [{ type: 'OpenHelp', topic: 'search' }],
+    ]);
+  });
+
   it('searches once, after the typing pauses', () => {
     const { send } = draw(null, inbox);
     typeText('fro');

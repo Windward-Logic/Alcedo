@@ -18,6 +18,7 @@ import { ContactEditor } from './ContactEditor';
 import './ContactsPane.css';
 import { GroupEditor } from './GroupEditor';
 import { MainMenuButton } from './HeaderButtons';
+import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { ChoiceRow, useInOrder } from './rows';
 
@@ -74,15 +75,7 @@ export function ContactsPane({ screen, runAction }: Props) {
         </button>
         <h2 id="contacts-title">{pane.title}</h2>
         <span className="contacts-header-end">
-          <button
-            type="button"
-            className="flat-round"
-            aria-label={labels.help}
-            title={labels.help}
-            onClick={() => send({ type: 'OpenHelp', topic: 'contacts' })}
-          >
-            <Icon name="help" />
-          </button>
+          <HelpButton topic="contacts" label={labels.help} send={send} />
           {!editor && !groupEditor && (
             <button
               type="button"

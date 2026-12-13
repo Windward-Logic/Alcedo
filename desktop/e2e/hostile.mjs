@@ -42,7 +42,7 @@ async function framePictures() {
 
 const failures = [];
 const opened = [];
-let photoProbe = null;
+let photoProbe;
 try {
   await waitUntil('the first mail', readerState, 20_000);
   const startUrl = await app.url();

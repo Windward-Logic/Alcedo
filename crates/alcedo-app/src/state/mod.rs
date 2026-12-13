@@ -218,8 +218,19 @@ pub enum Effect {
     /// (`crate::avatar_rules`), without blocking; the answer comes back as
     /// [`AppState::avatar_prepared`] with `page` and `pick`.
     PrepareAvatar { page: u32, pick: u32, path: PathBuf },
-    /// Show the help window at `topic`, or move the open one there.
-    OpenHelp { topic: crate::contract::HelpTopic },
+    /// Show the help window at `topic` in `theme`, or move the open one
+    /// there and bring it forward.
+    OpenHelp {
+        topic: crate::contract::HelpTopic,
+        theme: crate::contract::ThemeName,
+    },
+    /// The theme changed while help was open: load it again in `theme`, at
+    /// the section it shows (`topic` when it shows none), without bringing
+    /// it forward.
+    ReloadHelp {
+        topic: crate::contract::HelpTopic,
+        theme: crate::contract::ThemeName,
+    },
 }
 
 /// What one event or intent caused, in the order it should happen.

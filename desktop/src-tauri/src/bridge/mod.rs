@@ -33,8 +33,9 @@ use alcedo_app::attachment_reader::{FileRead, read_files};
 use alcedo_app::avatar_rules::AvatarRefusal;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
-    Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
-    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ViewKey,
+    HelpTopic, Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
+    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ThemeName,
+    ViewKey,
 };
 use alcedo_app::state::SignInFailure;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
@@ -102,6 +103,12 @@ pub trait Host: Send + 'static {
     fn load_recovered_drafts(&self) -> Vec<RecoveredDraft>;
     /// Remove drafts of an earlier session.
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]);
+    /// Show the help window at `topic` in `theme`, or move the open one
+    /// there and bring it forward. Returns at once.
+    fn show_help(&self, topic: HelpTopic, theme: ThemeName);
+    /// Load an open help window again in `theme`, at the section it shows
+    /// (`topic` when it shows none). Nothing when it was closed.
+    fn reload_help(&self, topic: HelpTopic, theme: ThemeName);
 }
 
 /// The pause after the last change before a message is kept in a file on this
@@ -798,9 +805,13 @@ impl<H: Host> Bridge<H> {
                 tracing::info!("quit asked for");
                 self.host.quit();
             }
-            // The help window comes with task 5.8.
-            Effect::OpenHelp { topic } => {
-                tracing::debug!(topic = topic.anchor(), "help window not built yet");
+            Effect::OpenHelp { topic, theme } => {
+                tracing::info!(topic = topic.anchor(), "opening help");
+                self.host.show_help(topic, theme);
+            }
+            Effect::ReloadHelp { topic, theme } => {
+                tracing::debug!(?theme, "help follows the theme");
+                self.host.reload_help(topic, theme);
             }
         }
     }

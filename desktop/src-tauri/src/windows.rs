@@ -4,6 +4,11 @@
 //! hold for every window, and the capability file grants IPC to these labels
 //! only (see `capabilities/main.json`). Windows open and close only from
 //! Rust, on the state's effects; a page has no permission to make one.
+//!
+//! The help window is the one other window ([`show_help_window`]): it shows
+//! only the bundled help page on the mail origin, gets no IPC (its label is
+//! in no capability, and the origin guard refuses its origin) and opens
+//! nothing.
 
 use std::collections::HashMap;
 
@@ -12,8 +17,11 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
+use alcedo_i18n::tr;
+use tauri::Url;
+
 use crate::bridge::BridgeHandle;
-use crate::webview_policy::{TrustedOrigins, may_load};
+use crate::webview_policy::{TrustedOrigins, may_load, may_show_in_help_window};
 
 /// Label of the main window.
 pub const MAIN_WINDOW: &str = "main";
@@ -24,6 +32,12 @@ const COMPOSER_WINDOW_PREFIX: &str = "composer-";
 
 /// Smallest main window, the same as the settings clamp.
 pub const MIN_WINDOW_SIZE: (f64, f64) = (640.0, 480.0);
+
+/// Label of the help window. No capability names it.
+pub const HELP_WINDOW: &str = "help";
+
+/// GNOME's help window (`help.rs`: 900 by 640).
+const HELP_WINDOW_SIZE: (f64, f64) = (900.0, 640.0);
 
 /// GNOME's composer window: its default size, and the smallest it may be.
 const COMPOSER_WINDOW_SIZE: (f64, f64) = (720.0, 640.0);
@@ -105,7 +119,10 @@ fn finish(
     #[cfg(target_os = "linux")]
     {
         crate::webkit_ipc::close_post_message_route(window)?;
-        crate::webkit_ipc::refuse_foreign_main_frame(window, trusted)?;
+        crate::webkit_ipc::refuse_foreign_main_frame(
+            window,
+            crate::webkit_ipc::MainFrameRule::AppPages(trusted),
+        )?;
         crate::spell_check::enable(window, spell_language)?;
     }
     #[cfg(not(target_os = "linux"))]
@@ -164,6 +181,79 @@ pub fn show_composer_window(
 /// without asking again.
 pub fn close_composer_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
     match app.get_webview_window(label) {
+        Some(window) => window.destroy(),
+        None => Ok(()),
+    }
+}
+
+/// Show the help window at `url` (from `webview_policy::help_page_url`):
+/// the open one is moved there and brought forward, as GNOME presents its
+/// one help window again; else it is built. It stands over the main window
+/// and goes with it.
+pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(HELP_WINDOW) {
+        window.navigate(url)?;
+        window.unminimize()?;
+        window.show()?;
+        return window.set_focus();
+    }
+    let builder = WebviewWindowBuilder::new(app, HELP_WINDOW, WebviewUrl::CustomProtocol(url))
+        .title(tr!("Alcedo Help"))
+        .inner_size(HELP_WINDOW_SIZE.0, HELP_WINDOW_SIZE.1)
+        .on_navigation(|url| {
+            let allowed = may_show_in_help_window(url);
+            if !allowed {
+                tracing::debug!(scheme = url.scheme(), "help window: load refused");
+            }
+            allowed
+        })
+        // The page has no link off it; a new window is never opened, and
+        // no link from help reaches the browser.
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        // A dropped file would ask to load it; nothing here takes one.
+        .disable_drag_drop_handler();
+    let builder = match app.get_webview_window(MAIN_WINDOW) {
+        Some(main) => builder.parent(&main)?,
+        None => builder,
+    };
+    let window = builder.build()?;
+    #[cfg(target_os = "linux")]
+    {
+        crate::webkit_ipc::close_post_message_route(&window)?;
+        crate::webkit_ipc::refuse_foreign_main_frame(
+            &window,
+            crate::webkit_ipc::MainFrameRule::HelpPage,
+        )?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = &window;
+    Ok(())
+}
+
+/// Load the open help window again in another theme (its address names
+/// it), at the section it shows; `fallback` when its address names none.
+/// No window, nothing to do: it was closed.
+pub fn reload_help_window(
+    app: &AppHandle,
+    theme: alcedo_app::contract::ThemeName,
+    fallback: alcedo_app::contract::HelpTopic,
+) -> tauri::Result<()> {
+    let Some(window) = app.get_webview_window(HELP_WINDOW) else {
+        return Ok(());
+    };
+    let topic = window
+        .url()
+        .ok()
+        .as_ref()
+        .and_then(crate::webview_policy::help_topic_shown)
+        .unwrap_or(fallback);
+    window.navigate(crate::webview_policy::help_page_url(topic, theme))
+}
+
+/// The main window went: the help window goes too, so no hidden window
+/// keeps the app running.
+pub fn close_help_window(app: &AppHandle) -> tauri::Result<()> {
+    match app.get_webview_window(HELP_WINDOW) {
         Some(window) => window.destroy(),
         None => Ok(()),
     }
@@ -314,6 +404,61 @@ mod tests {
         assert_eq!(labels.of(42), None);
         assert_eq!(labels.take(42), None, "closed once");
         assert_ne!(labels.for_showing(42), first);
+    }
+
+    /// Whether a capability window pattern (a label, or a prefix and `*`)
+    /// names `label`.
+    fn names(pattern: &str, label: &str) -> bool {
+        match pattern.strip_suffix('*') {
+            Some(prefix) => label.starts_with(prefix),
+            None => pattern == label,
+        }
+    }
+
+    /// Decision 12: the help window is in no capability, so it may call no
+    /// core or plugin command (`plugin:event|listen` included); and an app
+    /// command from its page is refused by the origin guard, whatever
+    /// origin the request claims, because the window shows the mail origin.
+    #[test]
+    fn the_help_window_gets_no_ipc() {
+        let capability = capability();
+        for pattern in strings(&capability["windows"]) {
+            assert!(
+                !names(pattern, HELP_WINDOW),
+                "{pattern} names the help window"
+            );
+        }
+        assert!(names("composer-*", "composer-1-1"), "the matcher matches");
+
+        use crate::webview_policy::{
+            app_origin, help_page_url, is_trusted_ipc_request, mail_origin,
+        };
+        use alcedo_app::contract::{HelpTopic, ThemeName};
+        let trusted = TrustedOrigins::new(app_origin(), None, false);
+        let developing = TrustedOrigins::new(
+            app_origin(),
+            Some(&Url::parse("http://localhost:1420/").unwrap()),
+            true,
+        );
+        for theme in [ThemeName::Light, ThemeName::Dark] {
+            let page = help_page_url(HelpTopic::Overview, theme);
+            for origin in [
+                Some(mail_origin()),
+                Some(app_origin()),
+                Some("tauri://localhost"),
+                Some("http://tauri.localhost"),
+                Some("http://localhost:1420"),
+                Some("null"),
+                None,
+            ] {
+                for trusted in [&trusted, &developing] {
+                    assert!(
+                        !is_trusted_ipc_request(origin, Some(&page), trusted),
+                        "{origin:?} from {page}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

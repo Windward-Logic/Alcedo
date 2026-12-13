@@ -107,6 +107,7 @@ dependencies = [
  "alcedo-store",
  "alcedo-sync",
  "aws-lc-rs",
+ "base64 0.22.1",
  "chrono",
  "directories",
  "flume",

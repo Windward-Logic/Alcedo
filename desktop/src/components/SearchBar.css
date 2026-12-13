@@ -1,0 +1,20 @@
+/* The search row: the field, and GNOME's "?" for the message list's header
+   (message_list/pane.rs). The filters' own "?" sits at their end, as in
+   GNOME's search action bar (search_bar.rs). */
+.search-row {
+  display: flex;
+  align-items: center;
+  padding-right: 0.4rem;
+}
+
+.search-row .search-field {
+  flex: 1;
+}
+
+.search-help {
+  flex: none;
+}
+
+.search-filters .search-help {
+  margin-left: auto;
+}

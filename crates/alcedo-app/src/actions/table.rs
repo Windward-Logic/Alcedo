@@ -136,10 +136,6 @@ fn set_reading_pane(pane: ReadingPane) -> Option<Intent> {
     })
 }
 
-fn not_yet(_: &ActionContext) -> bool {
-    false
-}
-
 /// The account whose heading (shown or hidden) the menu is open on.
 fn account_heading(context: &ActionContext) -> Option<(AccountId, FolderMenuKind)> {
     let facts = context.folder.as_ref()?;
@@ -618,7 +614,7 @@ pub const ACTIONS: &[ActionSpec] = &[
             ActionIcon::Help,
             &["contents", "documentation"],
         ),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenHelp { topic: None }),
         ..PLAIN
     },
     // GNOME has this in its menu only.

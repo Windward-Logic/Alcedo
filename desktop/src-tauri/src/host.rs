@@ -6,13 +6,13 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
-use alcedo_app::contract::{Patch, SettingsDto};
+use alcedo_app::contract::{HelpTopic, Patch, SettingsDto, ThemeName};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::bridge::{Host, PATCH_EVENT, PickDone, SaveDone};
 use crate::settings_store;
-use crate::webview_policy::TrustedOrigins;
+use crate::webview_policy::{TrustedOrigins, help_page_url};
 use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW};
 
 /// The picture types GNOME's photo dialog offers (JPEG, PNG, GIF, WebP).
@@ -220,6 +220,32 @@ impl Host for TauriHost {
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
         if let Some(store) = &self.drafts {
             store.forget(drafts);
+        }
+    }
+
+    fn show_help(&self, topic: HelpTopic, theme: ThemeName) {
+        let app = self.app.clone();
+        let url = help_page_url(topic, theme);
+        // Built on the main thread, so the bridge does not wait for it.
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::show_help_window(&app, url) {
+                tracing::warn!(%err, "the help window could not open");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::debug!(%err, "no help window: the app is closing");
+        }
+    }
+
+    fn reload_help(&self, topic: HelpTopic, theme: ThemeName) {
+        let app = self.app.clone();
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::reload_help_window(&app, theme, topic) {
+                tracing::warn!(%err, "the help window could not follow the theme");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::debug!(%err, "the help window went with the app");
         }
     }
 }

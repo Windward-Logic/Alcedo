@@ -10,6 +10,7 @@ import type { Intent } from '../bindings/Intent';
 import type { RecipientField as RecipientFieldName } from '../bindings/RecipientField';
 import { t } from '../i18n/t';
 import { ComposerBody } from './ComposerBody';
+import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
 import { useFileDrop } from '../state/useFileDrop';
@@ -248,6 +249,9 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
             </p>
           )}
         </div>
+        {/* GNOME's composer "?" (composer.rs). It has no menu here, so no
+            "Help" item in one either. */}
+        <HelpButton topic="compose" label={t('Help')} className="composer-help" send={send} />
         <Toggle label={t('Cc')} on={showCc} showTitle={t('Show Cc')} hideTitle={t('Hide Cc')} onToggle={setShowCc} />
         <Toggle label={t('Bcc')} on={showBcc} showTitle={t('Show Bcc')} hideTitle={t('Hide Bcc')} onToggle={setShowBcc} />
         {place === 'inline' && (

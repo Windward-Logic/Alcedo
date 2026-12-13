@@ -1,7 +1,11 @@
 //! Help, the keyboard shortcuts dialog and About.
 //!
 //! - F1, "Help" and every "?" button open the help window at a section
-//!   ([`Effect::OpenHelp`]); the window itself belongs to the host (5.8).
+//!   ([`Effect::OpenHelp`]), in the theme in effect; the window itself
+//!   belongs to the host. Once it was opened, a change of theme (a setting,
+//!   or the system's when the setting follows it) loads it again in the new
+//!   theme at the last section ([`Effect::ReloadHelp`]), as GNOME re-themes
+//!   its open help window.
 //! - The keyboard shortcuts dialog and About are dialogs over the main
 //!   window, as GNOME's `adw::ShortcutsDialog` and `adw::AboutDialog`; they
 //!   open and close here. The shortcuts dialog lists every command with a
@@ -9,9 +13,9 @@
 
 use alcedo_i18n::tr;
 
-use super::{AppState, Effect, Outcome};
+use super::{AppState, Effect, Outcome, appearance};
 use crate::actions::{Overrides, shortcut_sections};
-use crate::contract::{AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto};
+use crate::contract::{AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto, ThemeName};
 
 /// What GNOME's About says (`.license("GPL-3.0-or-later")`).
 const LICENSE: &str = "GPL-3.0-or-later";
@@ -24,13 +28,32 @@ pub(super) struct HelpDialogs {
     /// The dialogs as last sent.
     shown_shortcuts: Option<ShortcutsDialogDto>,
     shown_about: Option<AboutDialogDto>,
+    /// The help window's last section and the theme it was loaded in, once
+    /// it was opened. The host may have closed it since; a reload of a
+    /// window that is gone does nothing there.
+    help_window: Option<(HelpTopic, ThemeName)>,
 }
 
 /// The help window at `topic`; the overview when none is named.
-pub(super) fn open_help(topic: Option<HelpTopic>, out: &mut Outcome) {
+pub(super) fn open_help(state: &mut AppState, topic: Option<HelpTopic>, out: &mut Outcome) {
     let topic = topic.unwrap_or_default();
+    let theme = appearance::appearance(state).theme;
     tracing::debug!(topic = topic.anchor(), "help asked for");
-    out.effects.push(Effect::OpenHelp { topic });
+    state.help.help_window = Some((topic, theme));
+    out.effects.push(Effect::OpenHelp { topic, theme });
+}
+
+/// An opened help window follows a change of theme.
+fn follow_theme(state: &mut AppState, out: &mut Outcome) {
+    let Some((topic, shown)) = state.help.help_window else {
+        return;
+    };
+    let theme = appearance::appearance(state).theme;
+    if theme == shown {
+        return;
+    }
+    state.help.help_window = Some((topic, theme));
+    out.effects.push(Effect::ReloadHelp { topic, theme });
 }
 
 pub(super) fn open_shortcuts(state: &mut AppState) {
@@ -49,8 +72,9 @@ pub(super) fn close_about(state: &mut AppState) {
     state.help.about_open = false;
 }
 
-/// Send each dialog that changed.
+/// Send each dialog that changed; reload help in a new theme.
 pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
+    follow_theme(state, out);
     let shortcuts = state.shortcuts_dto();
     if state.help.shown_shortcuts != shortcuts {
         state.help.shown_shortcuts = shortcuts.clone();
