@@ -9,6 +9,8 @@ mod decode;
 mod fetch;
 mod idle;
 mod message;
+#[cfg(any(test, feature = "test-support"))]
+pub mod scripted_server;
 mod structure;
 #[cfg(test)]
 mod test_support;

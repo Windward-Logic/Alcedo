@@ -4,7 +4,7 @@
 //! text checked is the one a real server's answer produces.
 
 use super::*;
-use crate::test_support::{Reply, scripted_client};
+use crate::scripted_server::{Reply, scripted_client};
 use alcedo_core::{is_auth_failure, looks_like_network_failure};
 
 /// Dovecot's answer for a folder that is gone; it repeats the name.
@@ -121,8 +121,7 @@ async fn a_folder_named_flagged_does_not_look_like_a_refused_draft_flag() {
 
 #[tokio::test]
 async fn a_failed_search_does_not_repeat_its_criteria() {
-    // async-imap reads a tagged NO or BAD to UID SEARCH as "no match", so
-    // the failure here is a dropped connection.
+    // A dropped connection; a refusal is in `refused_search`.
     let mut client = scripted_client(vec![("UID SEARCH", Reply::Hangup)]).await;
     let criteria = imap_header_message_id_search("<tax-return@example.com>");
 

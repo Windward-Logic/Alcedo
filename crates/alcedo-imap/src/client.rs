@@ -382,14 +382,22 @@ impl ImapClient {
     }
 
     /// `UID SEARCH` with arbitrary criteria for the selected mailbox.
+    ///
+    /// A server's refusal (`NO`, `BAD`) or a connection that ends before the
+    /// tagged answer is an error, never an empty result: callers read "no
+    /// match" as "gone". async-imap's own `uid_search` drops the tagged status
+    /// and returns what it read so far, so the answer is read here.
     pub async fn uid_search(&mut self, criteria: &str) -> Result<Vec<u32>> {
         // The criteria can carry a Message-ID or the words searched for, so
         // only a debug line names them.
         let criteria = search_criteria_with_charset(criteria);
         debug!(criteria, "wire: UID SEARCH");
-        let uids = self.session.uid_search(&criteria).await;
-        let uids = uids.imap_ctx(|| "UID SEARCH".to_string())?;
-        Ok(uids.into_iter().collect())
+        let tag = self
+            .session
+            .run_command(format!("UID SEARCH {criteria}"))
+            .await;
+        let tag = tag.imap_ctx(|| "UID SEARCH".to_string())?;
+        read_search_answer(&mut self.session, &tag).await
     }
 
     /// `UID SEARCH ALL` for the selected mailbox.
@@ -401,7 +409,8 @@ impl ImapClient {
     ///
     /// RFC 6851 `UID MOVE` of a UID that is not in the selected mailbox is
     /// success with no action. Callers must not hide the local copy unless
-    /// this returns `false`.
+    /// this returns `Ok(false)`; an error (a refused search included) means
+    /// "unknown", not "gone".
     pub async fn uid_is_present(&mut self, uid: u32) -> Result<bool> {
         Ok(self.uid_search(&format!("UID {uid}")).await?.contains(&uid))
     }
@@ -975,6 +984,66 @@ fn imap_empty_set_error(message: &str) -> bool {
     lower.contains("no matching") || lower.contains("no messages")
 }
 
+/// Read a `UID SEARCH` answer up to its tagged status: every `* SEARCH` line
+/// (a large result can span several) on `OK`, an error on `NO` or `BAD` or
+/// when the connection ends first. Other untagged lines (`EXISTS`,
+/// `EXPUNGE`) are skipped; nothing here reads async-imap's channel for them.
+async fn read_search_answer(
+    session: &mut Session<ImapTransport>,
+    tag: &imap_proto::RequestId,
+) -> Result<Vec<u32>> {
+    use async_imap::imap_proto::MailboxDatum;
+    let mut uids = Vec::new();
+    loop {
+        let response = session.read_response().await;
+        let Some(response) = response.imap_ctx(|| "UID SEARCH".to_string())? else {
+            return Err(Error::Imap("UID SEARCH: connection lost".to_string()));
+        };
+        match response.parsed() {
+            Response::MailboxData(MailboxDatum::Search(found)) => uids.extend_from_slice(found),
+            Response::Done {
+                tag: done,
+                status,
+                code,
+                information,
+            } if done == tag => {
+                return match status {
+                    Status::Ok => Ok(uids),
+                    _ => Err(search_refused(
+                        status,
+                        code.as_ref(),
+                        information.as_deref(),
+                    )),
+                };
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `UID SEARCH: server answered NO`. Servers echo a bad argument back (a
+/// Message-ID, the words searched for), so their text goes to a debug line
+/// only; the status alone cannot look like a dropped connection, a sign-in
+/// failure or an empty set to the matchers that read error texts.
+fn search_refused(
+    status: &Status,
+    code: Option<&imap_proto::ResponseCode<'_>>,
+    information: Option<&str>,
+) -> Error {
+    let status = match status {
+        Status::No => "NO",
+        Status::Bad => "BAD",
+        _ => "an unexpected status",
+    };
+    debug!(
+        status,
+        ?code,
+        information,
+        "wire: server refused UID SEARCH"
+    );
+    Error::Imap(format!("UID SEARCH: server answered {status}"))
+}
+
 const APPEND_UNTAGGED_LIMIT: usize = 32;
 
 /// Read APPEND responses until `pick` returns a result, skipping at most
@@ -1066,6 +1135,9 @@ pub fn imap_header_message_id_search(hdr: &str) -> String {
 
 #[cfg(test)]
 mod error_texts;
+
+#[cfg(test)]
+mod refused_search;
 
 #[cfg(test)]
 mod tests {

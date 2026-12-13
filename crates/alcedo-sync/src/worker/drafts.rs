@@ -8,6 +8,7 @@ use super::mailbox_sync::{
 };
 use super::moves::resolve_moved_uid;
 use super::send::{envelope_email_for_compose, resolve_compose_from, validate_compose_draft};
+use super::session::is_recoverable_disconnect;
 use super::*;
 use alcedo_i18n::tr;
 
@@ -86,6 +87,25 @@ async fn draft_uids_by_message_id(
     }
     let criteria = imap_header_message_id_search(message_id);
     state.client_mut().uid_search(&criteria).await
+}
+
+/// Whether an older copy of a draft that was just appended again is still
+/// on the server, so the clean-up can delete it. The new copy is already
+/// saved: a refused search keeps the older copy (a leftover beats deleting on
+/// a guess, and failing here would lose track of the new UID). Only a lost
+/// connection or a sign-in failure stops the save.
+pub(super) async fn replaced_copy_is_known_present(
+    state: &mut WorkerImapState,
+    uid: u32,
+) -> Result<bool> {
+    match state.client_mut().uid_is_present(uid).await {
+        Ok(present) => Ok(present),
+        Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => Err(err),
+        Err(err) => {
+            warn!(uid, error = %err, "draft copy check failed after APPEND; keeping the older copy");
+            Ok(false)
+        }
+    }
 }
 
 pub(super) async fn draft_uid_confirmed_absent(
@@ -828,14 +848,14 @@ pub(super) async fn save_imap_draft(
     if let Some(uid) = old_uid
         && uid != new_uid
         && !stale.contains(&uid)
-        && state.client_mut().uid_is_present(uid).await?
+        && replaced_copy_is_known_present(state, uid).await?
     {
         stale.push(uid);
     }
     if let Some(uid) = command_uid
         && uid != new_uid
         && !stale.contains(&uid)
-        && state.client_mut().uid_is_present(uid).await?
+        && replaced_copy_is_known_present(state, uid).await?
     {
         stale.push(uid);
     }
