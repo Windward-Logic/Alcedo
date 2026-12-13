@@ -15,7 +15,18 @@ use crate::{StoreError, StoreResult};
 /// Held for as long as the store is open. Dropping it frees the lock.
 #[derive(Debug)]
 pub struct StoreLock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for StoreLock {
+    /// Unlock before the file closes. A process this one starts holds a copy
+    /// of the descriptor from its fork to its exec, and that copy shares the
+    /// lock: closing only our descriptor would leave the lock held meanwhile.
+    fn drop(&mut self) {
+        if let Err(err) = self.file.unlock() {
+            tracing::warn!(error = %err, "could not unlock the store lock file");
+        }
+    }
 }
 
 /// `mail.db` is locked through `mail.db.lock`.
@@ -42,7 +53,7 @@ impl StoreLock {
             Err(err) => return Err(err.into()),
         };
         match file.try_lock() {
-            Ok(()) => Ok(Self { _file: file }),
+            Ok(()) => Ok(Self { file }),
             Err(TryLockError::WouldBlock) => Err(StoreError::AlreadyOpen {
                 path: db_path.to_path_buf(),
             }),
@@ -70,6 +81,22 @@ mod tests {
         let db = dir.path().join("mail.db");
         drop(StoreLock::acquire(&db).expect("first lock"));
         StoreLock::acquire(&db).expect("lock again after drop");
+    }
+
+    /// A process started by another thread holds a copy of every open
+    /// descriptor between its fork and its exec (the crash test below starts
+    /// one). The copy shares the lock, so closing ours alone did not free it:
+    /// `lock_is_released_when_dropped` failed now and then with `AlreadyOpen`.
+    /// `try_clone` makes the same kind of copy here, every time.
+    #[test]
+    fn lock_is_released_when_dropped_while_a_starting_process_shares_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = dir.path().join("mail.db");
+        let lock = StoreLock::acquire(&db).expect("first lock");
+        let starting_process_copy = lock.file.try_clone().expect("copy of the descriptor");
+        drop(lock);
+        StoreLock::acquire(&db).expect("lock again after drop");
+        drop(starting_process_copy);
     }
 
     const HOLD_ENV: &str = "ALCEDO_LOCK_TEST_HOLD_DB";
