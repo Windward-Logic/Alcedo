@@ -49,7 +49,6 @@ async fn a_refusal_keeps_the_search_words_out_and_reads_as_no_other_failure() {
     assert!(!text.contains("tax-return"), "{text}");
     assert!(!looks_like_network_failure(&text), "{text}");
     assert!(!is_auth_failure(&err), "{text}");
-    assert!(!imap_empty_set_error(&text), "{text}");
 }
 
 #[tokio::test]

@@ -436,3 +436,67 @@ async fn a_lost_connection_in_the_clean_up_after_a_draft_append_still_stops() {
     let err = result.expect_err("a lost connection is not a kept copy");
     assert!(session::is_recoverable_disconnect(&err), "{err}");
 }
+
+fn uidplus() -> ImapServerCaps {
+    ImapServerCaps {
+        uidplus: true,
+        ..ImapServerCaps::default()
+    }
+}
+
+#[tokio::test]
+async fn a_delete_whose_expunge_was_refused_leaves_the_message_listed() {
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        uidplus(),
+        vec![
+            ("SELECT", select_answer(2)),
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            (
+                "UID EXPUNGE",
+                Reply::Tagged("NO [SERVERBUG] Internal error".into()),
+            ),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::delete::delete_message(
+        &mut state,
+        &fixture.account,
+        fixture.lookalike,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "delete reported done");
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "row hidden"
+    );
+}
+
+#[tokio::test]
+async fn an_empty_trash_whose_expunge_was_refused_is_not_done() {
+    let fixture = CopyFixture::new().await;
+    let trash = add_trash(&fixture).await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            ("EXPUNGE", Reply::Tagged(OUTLOOK_DOWN.into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result =
+        super::folders::empty_folder(&mut state, &fixture.account, trash, &fixture.store, &events)
+            .await;
+
+    assert!(result.is_err(), "Empty Trash reported done");
+    assert_eq!(live_count(&fixture, trash).await, 2, "Trash shown empty");
+}

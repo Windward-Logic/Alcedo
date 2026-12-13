@@ -7,7 +7,7 @@ use async_imap::{
     types::{Capabilities, Name, NameAttribute},
 };
 use chrono::NaiveDate;
-use futures::{Stream, StreamExt};
+use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
 
@@ -511,7 +511,7 @@ impl ImapClient {
         if !self.flag_deleted("1:*").await? {
             return Ok(());
         }
-        drain_expunge(self.session.expunge().await, || "EXPUNGE".to_string()).await
+        self.expunge("EXPUNGE", "EXPUNGE").await
     }
 
     /// Flag `\Deleted` and expunge this UID from the selected mailbox.
@@ -535,8 +535,8 @@ impl ImapClient {
             return Ok(());
         }
         if uidplus {
-            let result = self.session.uid_expunge(uid_set.to_string()).await;
-            return drain_expunge(result, || format!("UID EXPUNGE {uid_set}")).await;
+            let command = format!("UID EXPUNGE {uid_set}");
+            return self.expunge(&command, "UID EXPUNGE").await;
         }
         self.expunge_sparing_bystanders(uid_set).await
     }
@@ -558,7 +558,7 @@ impl ImapClient {
         for set in &bystander_sets {
             self.store_or_fail(set, DELETED_REMOVE).await?;
         }
-        drain_expunge(self.session.expunge().await, || "EXPUNGE".to_string()).await?;
+        self.expunge("EXPUNGE", "EXPUNGE").await?;
         for set in &bystander_sets {
             if let Err(err) = self.store_or_fail(set, DELETED_ADD).await {
                 warn!(
@@ -570,6 +570,19 @@ impl ImapClient {
             }
         }
         Ok(())
+    }
+
+    /// `EXPUNGE` or `UID EXPUNGE {set}` (`label` names it), read to its tagged
+    /// status ([`crate::answer`]): a refusal is not "deleted". async-imap's
+    /// `expunge` and `uid_expunge` drop the status, so a refused EXPUNGE read
+    /// as a finished delete. Only a NO that says the set named no message
+    /// still reads as nothing to do.
+    async fn expunge(&mut self, command: &str, label: &str) -> Result<()> {
+        match run_and_read(&mut self.session, command, label, |_| {}).await? {
+            Ok(()) => Ok(()),
+            Err(refusal) if refusal.says_no_match() => Ok(()),
+            Err(refusal) => Err(refusal.into_error(label)),
+        }
     }
 
     /// `UID COPY` of a UID set to `dest_mailbox`.
@@ -790,22 +803,6 @@ impl ImapClient {
     }
 }
 
-/// Drain an `EXPUNGE` / `UID EXPUNGE` response. An empty set is success.
-async fn drain_expunge<S: Stream>(
-    result: async_imap::error::Result<S>,
-    context: impl FnOnce() -> String,
-) -> Result<()> {
-    match result {
-        Ok(stream) => {
-            tokio::pin!(stream);
-            while stream.next().await.is_some() {}
-            Ok(())
-        }
-        Err(err) if imap_empty_set_error(&err.to_string()) => Ok(()),
-        Err(err) => Err(Error::Imap(format!("{}: {err}", context()))),
-    }
-}
-
 /// One `+FLAGS` and/or one `-FLAGS` query: flags changing the same way share a
 /// STORE, so "read and starred" is one round trip instead of two.
 fn flag_store_queries(seen: Option<bool>, flagged: Option<bool>) -> Vec<String> {
@@ -1007,11 +1004,6 @@ fn imap_error_detail(err: &Error) -> String {
         Error::Imap(message) => message.clone(),
         other => other.to_string(),
     }
-}
-
-fn imap_empty_set_error(message: &str) -> bool {
-    let lower = message.to_ascii_lowercase();
-    lower.contains("no matching") || lower.contains("no messages")
 }
 
 const APPEND_UNTAGGED_LIMIT: usize = 32;
@@ -1353,15 +1345,6 @@ mod tests {
         assert!(!imap_move_can_fall_back(
             &async_imap::error::Error::ConnectionLost
         ));
-    }
-
-    #[test]
-    fn imap_empty_set_error_is_case_insensitive() {
-        assert!(imap_empty_set_error(
-            "NO UID STORE failed: No matching messages"
-        ));
-        assert!(imap_empty_set_error("No messages in mailbox"));
-        assert!(!imap_empty_set_error("NO [ALERT] Server busy"));
     }
 
     #[test]
