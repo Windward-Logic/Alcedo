@@ -214,3 +214,36 @@ fn the_longest_folder_name_is_replaced_first() {
 fn an_empty_folder_name_changes_nothing() {
     assert_eq!(redact_folder_names("NO Over quota", &[""]), "NO Over quota");
 }
+
+/// Review finding (finding 5 left over): a refused `UID COPY` kept the
+/// server's words, which repeat the folder's name, and a refused `UID MOVE`
+/// put them in a warn line. A rule moving mail to a folder deleted on the
+/// server showed the name in the window and the log.
+#[tokio::test]
+async fn a_refused_copy_names_the_command_not_the_folder() {
+    let mut client = scripted_client(vec![(
+        "UID COPY",
+        Reply::Tagged("NO [TRYCREATE] Mailbox doesn't exist: Private/Taxes".into()),
+    )])
+    .await;
+
+    let err = client
+        .uid_copy("42", "Private/Taxes")
+        .await
+        .expect_err("NO");
+
+    assert_no_folder(&err, "Private/Taxes");
+    assert!(err.to_string().starts_with("imap: UID COPY: "), "{err}");
+}
+
+#[test]
+fn a_refused_move_is_logged_without_the_folder() {
+    let refused = async_imap::error::Error::No(
+        "[TRYCREATE] Mailbox doesn't exist: Private/Taxes".to_string(),
+    );
+
+    let logged = move_refusal(&refused, "Private/Taxes");
+
+    assert_no_folder(&logged, "Private/Taxes");
+    assert!(imap_move_can_fall_back(&refused), "the fallback still runs");
+}
