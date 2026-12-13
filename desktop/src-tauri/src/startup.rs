@@ -119,7 +119,9 @@ pub fn run() {
         std::env::var("ALCEDO_MOCK").ok().as_deref(),
         std::env::var("ALCEDO_MOCK_TRACKER").ok().as_deref(),
     );
-    let database = std::env::var("ALCEDO_DB").ok();
+    // Any set value, even one that is not UTF-8, is another database: it
+    // must never get the default run's instance name.
+    let database = std::env::var_os("ALCEDO_DB").map(|path| path.to_string_lossy().into_owned());
     let choices = choose::choose(
         choose::run_kind(choice.is_mock(), cfg!(debug_assertions), in_e2e_sandbox()),
         Os::current(),
