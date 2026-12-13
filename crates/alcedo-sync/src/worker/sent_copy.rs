@@ -881,7 +881,20 @@ pub(super) async fn ensure_sent_copy(
     message_id_hdr: &str,
 ) -> Result<Option<u32>> {
     ensure_selected(state, &sent.imap_name).await?;
-    let hits = search_sent_message_id(state, message_id_hdr).await?;
+    // The search only guards against a second copy. When the server refuses
+    // it, append anyway: a duplicate in Sent beats a sent message with no copy.
+    let hits = match search_sent_message_id(state, message_id_hdr).await {
+        Ok(hits) => hits,
+        Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => return Err(err),
+        Err(err) => {
+            warn!(
+                error = %err,
+                folder = sent.id.0,
+                "Sent Message-ID search failed; appending the sent copy anyway"
+            );
+            Vec::new()
+        }
+    };
     if !should_append_sent_copy(&hits) {
         let uid = hits.iter().copied().min();
         debug!(

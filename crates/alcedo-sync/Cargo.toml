@@ -34,5 +34,6 @@ pgp-static = ["dep:alcedo-pgp"]
 pgp-shared = ["dep:alcedo-pgp-shared"]
 
 [dev-dependencies]
+alcedo-imap = { workspace = true, features = ["test-support"] }
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
