@@ -13,7 +13,7 @@ use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, activity, adding_account, asking, attaching, columns, composing, conversations,
     deleting, folder_editing, folder_menus, folding, identities, moving, overlays, palette,
-    preferences, replying, search, sending, sign_in, signature_dialog, signing,
+    preferences, removing_account, replying, search, sending, sign_in, signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -280,6 +280,10 @@ pub(super) fn apply<Tz: TimeZone>(
             answer,
             passwords,
         } => account_page::answer(state, page, answer, &passwords, &mut out)?,
+        Intent::AskRemoveAccount { page } => removing_account::ask(state, page, &mut out)?,
+        Intent::AnswerRemoveAccount { page, answer } => {
+            removing_account::answer(state, page, answer, &mut out)?;
+        }
         Intent::PickAvatar { page } => account_page::pick_photo(state, page, &mut out)?,
         Intent::EditFromAddresses { page, change } => identities::edit(state, page, change)?,
         Intent::OpenIdentityDialog { page, identity } => {

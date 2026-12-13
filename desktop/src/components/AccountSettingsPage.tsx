@@ -17,8 +17,13 @@ interface Props {
   page: AccountSettingsDto;
   /** "Save changes to …?", while it is asked. */
   question: ConfirmDto | null;
+  /** "Remove account?", while it is asked. */
+  removeQuestion: ConfirmDto | null;
   /** Sends in order (the window's queue). */
   send(intent: Intent): void;
+  /** Sends after the body being written in the main window, so a removal
+   * that moves the message cannot overtake its last words. */
+  sendAfterBody(intent: Intent): void;
   /** The editor's text size and spell checking, for the signature. */
   fontPx: number;
   spellCheck: boolean;
@@ -83,8 +88,9 @@ function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
 }
 
 /** GNOME's account page: the hero, Identity (with the signature), From
- * addresses, Incoming and Outgoing mail, Authentication and Save. Give it the page's id as `key`. */
-export function AccountSettingsPage({ page, question, send, fontPx, spellCheck }: Props) {
+ * addresses, Incoming and Outgoing mail, Authentication, Save and Remove
+ * Account. Give it the page's id as `key`. */
+export function AccountSettingsPage({ page, question, removeQuestion, send, sendAfterBody, fontPx, spellCheck }: Props) {
   const [typed, setTyped] = useTyped(page);
   const { id, labels } = page;
   const edit = (change: AccountSettingsChange) => send({ type: 'EditAccountSettings', page: id, change });
@@ -112,6 +118,10 @@ export function AccountSettingsPage({ page, question, send, fontPx, spellCheck }
   const answer = (accept: boolean, _date: string | null, other = false) => {
     const choice = accept ? 'save' : other ? 'discard' : 'cancel';
     send({ type: 'AnswerLeaveAccountPage', page: id, answer: choice, passwords: passwordsOf(page, typed) });
+  };
+  const answerRemove = (accept: boolean) => {
+    if (accept) sendAfterBody({ type: 'AnswerRemoveAccount', page: id, answer: 'remove' });
+    else send({ type: 'AnswerRemoveAccount', page: id, answer: 'cancel' });
   };
 
   return (
@@ -275,7 +285,21 @@ export function AccountSettingsPage({ page, question, send, fontPx, spellCheck }
         </button>
       </section>
 
+      {/* GNOME's destructive button row, alone in the page's last group. */}
+      <section className="prefs-group">
+        <button
+          type="button"
+          className="button-row destructive"
+          onClick={() => send({ type: 'AskRemoveAccount', page: id })}
+        >
+          {labels.remove_account}
+        </button>
+      </section>
+
       {question && <ConfirmDialog key={question.id} confirm={question} onAnswer={answer} />}
+      {removeQuestion && (
+        <ConfirmDialog key={`remove-${removeQuestion.id}`} confirm={removeQuestion} onAnswer={answerRemove} />
+      )}
       {page.identity_dialog && (
         <IdentityDialog key={page.identity_dialog.id} page={id} dialog={page.identity_dialog} send={send} />
       )}

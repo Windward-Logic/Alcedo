@@ -42,7 +42,7 @@ fn sign_in(email: &str) -> Intent {
 
 impl Running {
     /// The sign-in progress patches up to the first that `found` accepts.
-    async fn wait_for_sign_in(
+    pub(super) async fn wait_for_sign_in(
         &mut self,
         found: impl Fn(&Option<SignInDto>) -> bool,
     ) -> Option<SignInDto> {
@@ -123,8 +123,8 @@ async fn a_refused_sign_in_says_why_and_adds_nothing() {
 
 /// A flow that waits for the browser and says when it is dropped (when its
 /// task is stopped, a real flow's listener closes the same way).
-struct WatchedWait {
-    dropped: Arc<AtomicBool>,
+pub(super) struct WatchedWait {
+    pub(super) dropped: Arc<AtomicBool>,
 }
 
 struct SetOnDrop(Arc<AtomicBool>);
@@ -166,6 +166,12 @@ async fn cancel_stops_the_flow_and_clears_the_screen() {
 
     app.bridge.intent(Intent::CancelSignIn).await.unwrap();
     assert_eq!(app.wait_for_sign_in(Option::is_none).await, None);
+    wait_until_dropped(&dropped).await;
+    assert_eq!(app.settle().await.sign_in, None);
+}
+
+/// Wait until the flow's task let go of it (a real flow's listener closes).
+pub(super) async fn wait_until_dropped(dropped: &AtomicBool) {
     tokio::time::timeout(WAIT, async {
         while !dropped.load(Ordering::SeqCst) {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -173,7 +179,6 @@ async fn cancel_stops_the_flow_and_clears_the_screen() {
     })
     .await
     .expect("the flow was dropped");
-    assert_eq!(app.settle().await.sign_in, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -208,7 +213,7 @@ async fn the_demos_waiting_address_waits_until_cancelled_then_another_may_start(
 }
 
 /// Bob (Microsoft) in the auth-required demo.
-fn bob(fixture: &MockFixture) -> AccountId {
+pub(super) fn bob(fixture: &MockFixture) -> AccountId {
     fixture
         .accounts
         .iter()

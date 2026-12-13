@@ -329,6 +329,26 @@ fn a_drafts_save_unanswered_when_the_account_goes_loses_nothing_and_is_not_tried
     let kept = open(&session);
     assert_ne!(kept.account, alice);
     assert_eq!(kept.subject, "Plan");
+
+    // Not "never saved again": the next change starts the pauses, and the
+    // long pause saves to the new account's Drafts once.
+    let edited = session.apply(Intent::ComposerEdit {
+        id,
+        change: ComposerChange::Subject {
+            value: "Plan B".into(),
+        },
+    });
+    assert!(restarts_pauses(&edited));
+    let again = session.state.autosave_imap(id);
+    let to: Vec<AccountId> = again
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            UiCommand::SaveImapDraft(draft) => Some(draft.account_id),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(to, [kept.account]);
 }
 
 #[test]
@@ -362,11 +382,11 @@ fn a_drafts_copy_in_the_removed_account_brings_no_error_when_it_is_let_go() {
 
 // --- a message waiting in its send delay ---
 
-#[test]
-fn an_account_removed_during_the_delay_fails_the_send_at_once_and_writes_the_message_down() {
-    let mut session = Session::inbox();
+/// Alice's message to Pat, sent with a delay of 5 seconds: its id and the
+/// delay's token.
+fn hold_send(session: &mut Session) -> (u32, u32) {
     session.state.settings.send_delay_seconds = 5;
-    let id = write(&mut session, "Lunch", "See you.");
+    let id = write(session, "Lunch", "See you.");
     session.apply(Intent::RecipientAdd {
         id,
         field: crate::contract::RecipientField::To,
@@ -382,6 +402,13 @@ fn an_account_removed_during_the_delay_fails_the_send_at_once_and_writes_the_mes
         })
         .expect("held for the delay");
     session.answer();
+    (id, token)
+}
+
+#[test]
+fn an_account_removed_during_the_delay_fails_the_send_at_once_and_writes_the_message_down() {
+    let mut session = Session::inbox();
+    let (id, token) = hold_send(&mut session);
     let alice = account(&session, ALICE);
 
     // The store drops the account's queued sends with it: the queued copy
@@ -414,23 +441,7 @@ fn an_account_removed_during_the_delay_fails_the_send_at_once_and_writes_the_mes
 #[test]
 fn another_accounts_removal_leaves_the_held_send_alone() {
     let mut session = Session::inbox();
-    session.state.settings.send_delay_seconds = 5;
-    let id = write(&mut session, "Lunch", "See you.");
-    session.apply(Intent::RecipientAdd {
-        id,
-        field: crate::contract::RecipientField::To,
-        text: "pat@example.com".into(),
-    });
-    let sent = session.apply(Intent::Send { id });
-    let token = sent
-        .effects
-        .iter()
-        .find_map(|effect| match effect {
-            Effect::HoldSend { send, .. } => Some(*send),
-            _ => None,
-        })
-        .unwrap();
-    session.answer();
+    let (_, token) = hold_send(&mut session);
     let bob = account(&session, BOB);
 
     remove(&mut session, bob);
@@ -524,4 +535,33 @@ fn undo_of_a_delete_over_two_accounts_brings_back_the_others_mail_only() {
         })
         .collect();
     assert_eq!(undeleted, [alices]);
+}
+
+#[test]
+fn removing_the_last_account_during_the_delay_sends_nothing_and_says_so() {
+    // Known loss, as before this task (then at the delay's end): with no
+    // account left the message cannot be kept (3.9's rule closes it; GNOME
+    // keeps it open on the removed account), and its file went when it was
+    // queued.
+    let mut session = Session::inbox();
+    let (id, token) = hold_send(&mut session);
+    let (alice, bob, carol) = (
+        account(&session, ALICE),
+        account(&session, BOB),
+        account(&session, 2),
+    );
+    remove(&mut session, bob);
+    remove(&mut session, carol);
+
+    let out = remove(&mut session, alice);
+
+    assert!(
+        session
+            .toast_texts()
+            .contains(&"Send failed: Could not queue message for sending".to_string())
+    );
+    assert!(composer(&session).is_none());
+    assert!(!writes_file(&out, id));
+    assert_eq!(session.engine.queued_send_count(), 0);
+    assert!(session.state.send_delay_elapsed(token).commands.is_empty());
 }

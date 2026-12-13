@@ -184,7 +184,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             )}
           </div>
         </main>
-        <Overlays screen={screen} send={send} runAction={runAction} menuAt={menuAt} />
+        <Overlays screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} menuAt={menuAt} />
       </div>
       <StatusBar status={screen.status} onRun={runAction} onRefreshClock={() => send({ type: 'RefreshClock' })} />
     </div>
@@ -198,11 +198,14 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 function Overlays({
   screen,
   send,
+  sendAfterBody,
   runAction,
   menuAt,
 }: {
   screen: Screen;
   send(intent: Intent): void;
+  /** Sends after the body being written, as the main window does. */
+  sendAfterBody(intent: Intent): void;
   /** Runs an action after the body being written, as the main window does. */
   runAction(id: string): void;
   menuAt: Point;
@@ -255,6 +258,7 @@ function Overlays({
           key={preferences.id}
           preferences={preferences}
           submit={submit}
+          sendAfterBody={sendAfterBody}
           fontPx={screen.settings.editor_font_size}
           spellCheck={screen.settings.spell_check_inline}
         />

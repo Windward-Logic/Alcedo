@@ -29,6 +29,7 @@ mod moves;
 mod preferences;
 mod questions;
 mod remove_account;
+mod remove_question;
 mod reply;
 mod search;
 mod selection;

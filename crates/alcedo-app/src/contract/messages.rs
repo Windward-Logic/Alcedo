@@ -12,6 +12,7 @@ use super::dto::{
 };
 use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesDto,
+    RemoveAnswer,
 };
 use super::settings::SettingsDto;
 
@@ -488,6 +489,16 @@ pub enum Intent {
         page: u32,
         answer: LeaveAnswer,
         passwords: AccountPasswords,
+    },
+    /// Remove Account on the page `page`: "Remove account?" first.
+    AskRemoveAccount {
+        page: u32,
+    },
+    /// The answer to "Remove account?" on the page `page`. Remove sends the
+    /// engine the removal; the page goes once the engine has removed it.
+    AnswerRemoveAccount {
+        page: u32,
+        answer: RemoveAnswer,
     },
     /// The Photo row: choose a picture in the system's file dialog.
     PickAvatar {

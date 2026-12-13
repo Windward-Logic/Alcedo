@@ -35,6 +35,7 @@ mod palette;
 mod preferences;
 mod reader;
 mod removals;
+mod removing_account;
 mod replying;
 mod restoring;
 mod search;

@@ -42,6 +42,8 @@ pub struct PreferencesDto {
     pub page: Option<AccountSettingsDto>,
     /// "Save changes to …?", asked before leaving a changed account page.
     pub question: Option<ConfirmDto>,
+    /// "Remove account?", asked after Remove Account on the account page.
+    pub remove_question: Option<ConfirmDto>,
     /// The window's own toast.
     pub toast: Option<DialogToastDto>,
 }
@@ -281,6 +283,8 @@ pub struct AccountSettingsLabels {
     pub catch_all_tooltip: String,
     pub add_address: String,
     pub delete: String,
+    /// The page's last row, in its own group after Save.
+    pub remove_account: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -335,4 +339,13 @@ pub enum LeaveAnswer {
     Cancel,
     Discard,
     Save,
+}
+
+/// The answer to "Remove account?".
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RemoveAnswer {
+    Cancel,
+    Remove,
 }

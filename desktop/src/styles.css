@@ -21,6 +21,7 @@
   --link: #1c71d8;
   --warning-bg: #fdf0d5;
   --warning-border: #f6d28b;
+  --destructive-fg: #c01c28;
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
@@ -48,6 +49,7 @@
     --link: #78aeed;
     --warning-bg: #4d4020;
     --warning-border: #7a6224;
+    --destructive-fg: #ff7b63;
     --star: #ffffff;
   }
 }
@@ -2855,6 +2857,20 @@ button.activity-row-head:hover {
 
 .button-row:disabled {
   opacity: 0.5;
+}
+
+/* "Remove Account": GNOME's destructive button row, red words on a card of
+   its own. */
+.button-row.destructive {
+  background: var(--view-bg);
+  color: var(--destructive-fg);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 6, 0.03),
+    0 1px 3px 1px rgba(0, 0, 6, 0.07);
+}
+
+.button-row.destructive:hover {
+  background: color-mix(in srgb, var(--view-bg) 92%, #7f7f7f);
 }
 
 /* "Add Address": GNOME's button row at the foot of a list. */

@@ -6,6 +6,8 @@
 //! - Leaving a changed account page (back, Escape, the close button) asks
 //!   GNOME's "Save changes to …?" first: Cancel stays, Discard leaves, Save
 //!   leaves once the engine has saved the account.
+//! - Remove Account asks GNOME's "Remove account?" first
+//!   ([`super::removing_account`]); one question at a time.
 //! - The window has its own toast, as GNOME's dialog does ("Account saved",
 //!   Save refusals, a photo that could not be read).
 //!
@@ -40,9 +42,18 @@ pub(super) struct Preferences {
 pub(super) struct Window {
     id: u32,
     pub(super) page: Option<AccountPage>,
-    /// "Save changes to …?", and where the person was going.
-    pub(super) question: Option<(u32, Leave)>,
+    /// The question over the page, by its number.
+    pub(super) question: Option<(u32, Question)>,
     toast: Option<DialogToastDto>,
+}
+
+/// A question over the account page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Question {
+    /// "Save changes to …?", and where the person was going.
+    Leave(Leave),
+    /// "Remove account?".
+    RemoveAccount,
 }
 
 /// "Preferences": open the window, or leave it as it is when open.
@@ -117,15 +128,25 @@ pub(super) fn leave(state: &mut AppState, leave: Leave, out: &mut Outcome) {
         return;
     }
     if account_page::is_changed(state) {
-        let prefs = &mut state.preferences;
-        prefs.last_question = prefs.last_question.wrapping_add(1);
-        let id = prefs.last_question;
-        if let Some(window) = prefs.window.as_mut() {
-            window.question = Some((id, leave));
-        }
+        ask(state, Question::Leave(leave));
         return;
     }
     go(state, leave, out);
+}
+
+/// Put `question` over the page, unless one is there. Returns whether it
+/// was asked.
+pub(super) fn ask(state: &mut AppState, question: Question) -> bool {
+    let prefs = &mut state.preferences;
+    let Some(window) = prefs.window.as_mut() else {
+        return false;
+    };
+    if window.question.is_some() {
+        return false;
+    }
+    prefs.last_question = prefs.last_question.wrapping_add(1);
+    window.question = Some((prefs.last_question, question));
+    true
 }
 
 /// Leave the page, or close the window, without asking.
@@ -137,10 +158,28 @@ pub(super) fn go(state: &mut AppState, leave: Leave, out: &mut Outcome) {
     }
 }
 
-/// Put away the question, giving where the person was going.
-pub(super) fn take_question(state: &mut AppState) -> Option<Leave> {
+/// Put away "Save changes to …?", giving where the person was going.
+pub(super) fn take_leave_question(state: &mut AppState) -> Option<Leave> {
     let window = state.preferences.window.as_mut()?;
-    window.question.take().map(|(_, leave)| leave)
+    match window.question {
+        Some((_, Question::Leave(leave))) => {
+            window.question = None;
+            Some(leave)
+        }
+        _ => None,
+    }
+}
+
+/// Put away "Remove account?". Returns whether it was asked.
+pub(super) fn take_remove_question(state: &mut AppState) -> bool {
+    let Some(window) = state.preferences.window.as_mut() else {
+        return false;
+    };
+    if !matches!(window.question, Some((_, Question::RemoveAccount))) {
+        return false;
+    }
+    window.question = None;
+    true
 }
 
 /// Say `text` in the window's toast; a new toast even with the same words.
@@ -229,10 +268,14 @@ impl AppState {
                 .page
                 .as_ref()
                 .and_then(|page| self.account_settings_dto(page)),
-            question: window
-                .question
-                .as_ref()
-                .and_then(|(id, _)| self.leave_question(*id)),
+            question: match window.question {
+                Some((id, Question::Leave(_))) => self.leave_question(id),
+                _ => None,
+            },
+            remove_question: match window.question {
+                Some((id, Question::RemoveAccount)) => self.remove_question(id),
+                _ => None,
+            },
             toast: window.toast.clone(),
         })
     }

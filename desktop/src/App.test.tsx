@@ -11,6 +11,7 @@ import type { PatchKind } from './bindings/PatchKind';
 import { IpcContext } from './ipc/context';
 import { draftComposer } from './test/composerFixture';
 import { fakeIpc } from './test/fakeIpc';
+import { accountPage, preferences } from './test/preferencesFixture';
 import { standardScreen } from './test/screenFixture';
 
 const question = {
@@ -238,6 +239,24 @@ describe('a folder click while writing', () => {
     expect(ipc.intent.mock.calls).toEqual([
       [{ type: 'ComposerBody', id: draft.id, body: 'Last words', format: 'plain' }],
       [{ type: 'RunAction', id: 'app.compose' }],
+    ]);
+  });
+
+  it('sends the body just typed before the removal of an account, in that order', async () => {
+    // The removal may move the message to another account and rewrite it.
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Composer', composer: draft });
+    const asked = { ...question, id: 3, title: 'Remove account?', accept_label: 'Remove' };
+    emit({ type: 'Preferences', preferences: preferences({ page: accountPage(), remove_question: asked }) });
+    ipc.intent.mockClear();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message body' }), { target: { value: 'Last words' } });
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Remove account?' })).getByRole('button', { name: 'Remove' }));
+    await act(async () => {});
+
+    expect(ipc.intent.mock.calls).toEqual([
+      [{ type: 'ComposerBody', id: draft.id, body: 'Last words', format: 'plain' }],
+      [{ type: 'AnswerRemoveAccount', page: 4, answer: 'remove' }],
     ]);
   });
 

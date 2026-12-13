@@ -23,6 +23,7 @@ use crate::sign_in::SignInSetup;
 
 mod account_settings;
 mod add_account;
+mod remove_account;
 mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 

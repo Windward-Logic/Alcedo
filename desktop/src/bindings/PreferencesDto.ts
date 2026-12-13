@@ -33,6 +33,10 @@ page: AccountSettingsDto | null,
  */
 question: ConfirmDto | null, 
 /**
+ * "Remove account?", asked after Remove Account on the account page.
+ */
+remove_question: ConfirmDto | null, 
+/**
  * The window's own toast.
  */
 toast: DialogToastDto | null, };

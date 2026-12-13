@@ -18,7 +18,7 @@ const PASSWORD: &str = "settings-pw-41c7-never-shown";
 const ACCESS: &str = "settings-access-9e02";
 const REFRESH: &str = "settings-refresh-77b1";
 
-fn session() -> Session {
+pub(super) fn session() -> Session {
     Session::inbox()
 }
 
@@ -32,7 +32,7 @@ fn account_named(session: &Session, email: &str) -> AccountId {
         .id
 }
 
-fn carol(session: &Session) -> AccountId {
+pub(super) fn carol(session: &Session) -> AccountId {
     account_named(session, "carol@yahoo.com")
 }
 
@@ -40,7 +40,7 @@ fn alice(session: &Session) -> AccountId {
     account_named(session, "alice@gmail.com")
 }
 
-fn prefs(session: &Session) -> Option<PreferencesDto> {
+pub(super) fn prefs(session: &Session) -> Option<PreferencesDto> {
     session
         .state
         .snapshot(0, &base())
@@ -60,7 +60,7 @@ fn toast(session: &Session) -> Option<String> {
 
 /// The Preferences window with the page of `account`, as the folder pane's
 /// "Account Settings…" opens it.
-fn open_page(session: &mut Session, account: AccountId) -> AccountSettingsDto {
+pub(super) fn open_page(session: &mut Session, account: AccountId) -> AccountSettingsDto {
     session.apply(Intent::OpenFolderMenu {
         target: MenuTarget::Account { account },
     });
@@ -70,7 +70,7 @@ fn open_page(session: &mut Session, account: AccountId) -> AccountSettingsDto {
     page(session)
 }
 
-fn edit(session: &mut Session, change: AccountSettingsChange) -> Outcome {
+pub(super) fn edit(session: &mut Session, change: AccountSettingsChange) -> Outcome {
     let id = page(session).id;
     session.apply(Intent::EditAccountSettings { page: id, change })
 }

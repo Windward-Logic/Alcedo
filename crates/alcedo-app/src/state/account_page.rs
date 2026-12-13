@@ -224,7 +224,7 @@ pub(super) fn answer(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     page_mut(state, id)?;
-    let Some(leave) = preferences::take_question(state) else {
+    let Some(leave) = preferences::take_leave_question(state) else {
         return Ok(());
     };
     match answer {
@@ -423,7 +423,7 @@ fn send_update(
     });
 }
 
-fn page(state: &AppState) -> Option<&AccountPage> {
+pub(super) fn page(state: &AppState) -> Option<&AccountPage> {
     state.preferences.window.as_ref()?.page.as_ref()
 }
 
@@ -663,5 +663,6 @@ fn labels(form: &AccountSettingsForm, account: &Account) -> AccountSettingsLabel
         ),
         add_address: tr!("Add Address"),
         delete: tr!("Delete"),
+        remove_account: tr!("Remove Account"),
     }
 }

@@ -41,6 +41,7 @@ describe('applyPatch', () => {
       accounts: [],
       page: null,
       question: null,
+      remove_question: null,
       toast: null,
     };
     const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });

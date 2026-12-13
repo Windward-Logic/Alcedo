@@ -11,6 +11,9 @@ interface Props {
   preferences: PreferencesDto;
   /** Sends one intent to Rust; the window keeps them in order itself. */
   submit(intent: Intent): Promise<void>;
+  /** Sends after the body being written in the main window (the removal of
+   * an account, which moves its message). */
+  sendAfterBody(intent: Intent): void;
   /** The editor's text size and spell checking, for the signature editor. */
   fontPx: number;
   spellCheck: boolean;
@@ -19,7 +22,7 @@ interface Props {
 /** GNOME's Preferences dialog with its Accounts page, and the account page
  * pushed over it. With one page there is no tab bar, as libadwaita shows
  * none for a single page. Give it the window's id as `key`. */
-export function PreferencesDialog({ preferences, submit, fontPx, spellCheck }: Props) {
+export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, spellCheck }: Props) {
   const send = useInOrder(submit);
   const box = useRef<HTMLDivElement>(null);
   const { id, labels, page } = preferences;
@@ -77,7 +80,9 @@ export function PreferencesDialog({ preferences, submit, fontPx, spellCheck }: P
               key={page.id}
               page={page}
               question={preferences.question}
+              removeQuestion={preferences.remove_question}
               send={send}
+              sendAfterBody={sendAfterBody}
               fontPx={fontPx}
               spellCheck={spellCheck}
             />

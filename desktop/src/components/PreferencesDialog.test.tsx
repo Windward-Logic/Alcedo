@@ -8,106 +8,8 @@ import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { SignatureDialogDto } from '../bindings/SignatureDialogDto';
 import { IpcContext } from '../ipc/context';
 import { fakeIpc } from '../test/fakeIpc';
+import { CAROL, MASK, WORK, accountPage, preferences } from '../test/preferencesFixture';
 import { PreferencesDialog } from './PreferencesDialog';
-
-const CAROL = '33333333-3333-3333-3333-333333333333';
-const MASK = '********';
-const WORK = '44444444-4444-4444-4444-444444444444';
-
-function page(overrides: Partial<AccountSettingsDto> = {}): AccountSettingsDto {
-  return {
-    id: 4,
-    account: CAROL,
-    revision: 0,
-    resets: 0,
-    title: 'Carol Yahoo',
-    labels: {
-      identity: 'Identity',
-      identity_detail: 'Account name is only a label inside Alcedo.',
-      display_name: 'Account name',
-      email: 'Email',
-      sender_name: 'Your name',
-      chip: 'Chip',
-      background: 'Background',
-      background_detail: 'Color behind the chip initials',
-      chip_color: 'Chip color',
-      custom_color: 'Custom color',
-      photo: 'Photo',
-      photo_detail: 'None',
-      remove_photo: 'Remove photo',
-      sign_in_method: 'Sign-in method',
-      incoming: 'Incoming mail',
-      imap_host: 'IMAP host',
-      imap_port: 'IMAP port',
-      outgoing: 'Outgoing mail',
-      smtp_host: 'SMTP host',
-      smtp_port: 'SMTP port',
-      smtp_security: 'SMTP security',
-      smtp_security_detail: 'SSL/TLS (port 465) or STARTTLS (port 587).',
-      securities: [
-        { security: 'implicit_tls', label: 'SSL/TLS' },
-        { security: 'starttls', label: 'STARTTLS' },
-      ],
-      authentication: 'Authentication',
-      authentication_detail: 'The saved password appears as dots. Replace the dots only to change it.',
-      split: 'Different SMTP sign-in',
-      split_detail: 'Use a separate username and password for outgoing mail.',
-      username: 'Username',
-      password: 'Password',
-      smtp_username: 'SMTP username',
-      smtp_password: 'SMTP password',
-      show_password: 'Show Password',
-      password_mask: MASK,
-      sign_in_again: 'Sign in again',
-      sign_in_again_detail: 'Opens the browser to refresh this account.',
-      save: 'Save',
-      signature: 'Signature',
-      edit: 'Edit',
-      from_addresses: 'From addresses',
-      from_addresses_detail: 'Send from a different address on the same server.',
-      same_domain_sender: 'Send from the saved address itself',
-      same_domain_sender_detail: 'Press Save to apply.',
-      catch_all: 'Catch-all domains (comma separated)',
-      catch_all_tooltip: 'Every address on these domains is yours.',
-      add_address: 'Add Address',
-      delete: 'Delete',
-    },
-    hero_name: 'Carol Yahoo',
-    hero_email: 'carol@yahoo.com',
-    hero_chip: { text: 'CY', accent: '#720e9e', photo_url: null },
-    display_name: 'Carol Yahoo',
-    email: 'carol@yahoo.com',
-    sender_name: '',
-    chip: '',
-    accent: '#720e9e',
-    has_photo: false,
-    sign_in_method: 'Username and password (already saved)',
-    is_browser_sign_in: false,
-    hosts_editable: true,
-    imap_host: 'imap.mail.yahoo.com',
-    imap_port: 993,
-    smtp_host: 'smtp.mail.yahoo.com',
-    smtp_port: 465,
-    smtp_security: 'implicit_tls',
-    split_credentials: false,
-    username: 'carol@yahoo.com',
-    smtp_username: 'carol@yahoo.com',
-    password_changed: false,
-    smtp_password_changed: false,
-    signing_in: false,
-    can_save: false,
-    error_field: null,
-    signature: 'None',
-    same_domain_sender: true,
-    catch_all: '',
-    from_addresses: [
-      { identity: WORK, email: 'carol.work@yahoo.com', name: 'Carol at Work', label: 'From address carol.work@yahoo.com' },
-    ],
-    identity_dialog: null,
-    signature_dialog: null,
-    ...overrides,
-  };
-}
 
 const identityDialog = (over: Partial<NonNullable<AccountSettingsDto['identity_dialog']>> = {}) => ({
   id: 1,
@@ -138,57 +40,50 @@ const signatureDialog = (over: Partial<SignatureDialogDto> = {}): SignatureDialo
   ...over,
 });
 
-function prefs(overrides: Partial<PreferencesDto> = {}): PreferencesDto {
-  return {
-    id: 2,
-    labels: {
-      title: 'Preferences',
-      close: 'Close',
-      back: 'Back',
-      accounts: 'Accounts',
-      accounts_detail: null,
-      add_account: 'Add Account',
-    },
-    tabs: [{ tab: 'accounts', label: 'Accounts' }],
-    tab: 'accounts',
-    accounts: [
-      {
-        account: CAROL,
-        title: 'Carol Yahoo',
-        subtitle: 'carol@yahoo.com',
-        needs_sign_in: false,
-        chip: { text: 'CY', accent: '#720e9e', photo_url: null },
-      },
-    ],
-    page: null,
-    question: null,
-    toast: null,
-    ...overrides,
-  };
-}
-
 function renderPrefs(dto: PreferencesDto) {
   const sent: Intent[] = [];
+  /** What went through the main window's composer first. */
+  const afterBody: Intent[] = [];
   const submit = vi.fn((intent: Intent) => {
     sent.push(intent);
     return Promise.resolve();
   });
+  const sendAfterBody = (intent: Intent) => afterBody.push(intent);
   const show = (next: PreferencesDto) => (
     <IpcContext.Provider value={fakeIpc().ipc}>
-      <PreferencesDialog key={next.id} preferences={next} submit={submit} fontPx={14} spellCheck={false} />
+      <PreferencesDialog
+        key={next.id}
+        preferences={next}
+        submit={submit}
+        sendAfterBody={sendAfterBody}
+        fontPx={14}
+        spellCheck={false}
+      />
     </IpcContext.Provider>
   );
   const view = render(show(dto));
   const redraw = (next: PreferencesDto) => view.rerender(show(next));
-  return { sent, redraw };
+  return { sent, afterBody, redraw };
 }
+
+const removeQuestion = {
+  id: 3,
+  title: 'Remove account?',
+  body: 'Mail for carol@yahoo.com will be deleted from this computer. The mailbox on the server is not deleted.',
+  accept_label: 'Remove',
+  cancel_label: 'Cancel',
+  other_label: null,
+  date: null,
+  detail: null,
+  is_destructive: true,
+};
 
 /** Lets the window's queue of intents run. */
 const settle = () => act(() => Promise.resolve());
 
 describe('PreferencesDialog', () => {
   it('lists the accounts with no tab bar for its one page', async () => {
-    const { sent } = renderPrefs(prefs());
+    const { sent } = renderPrefs(preferences());
     const dialog = screen.getByRole('dialog', { name: 'Preferences' });
     expect(within(dialog).queryByRole('tablist')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Accounts' })).toBeInTheDocument();
@@ -202,15 +97,15 @@ describe('PreferencesDialog', () => {
   });
 
   it('says when an account must sign in again', () => {
-    const [carol] = prefs().accounts;
-    renderPrefs(prefs({ accounts: [{ ...carol!, subtitle: 'Sign-in required', needs_sign_in: true }] }));
+    const [carol] = preferences().accounts;
+    renderPrefs(preferences({ accounts: [{ ...carol!, subtitle: 'Sign-in required', needs_sign_in: true }] }));
     expect(screen.getByRole('button', { name: /Sign-in required/ })).toBeInTheDocument();
   });
 
   it('closes with Escape on the list, and goes back with Escape on a page', async () => {
-    const { sent, redraw } = renderPrefs(prefs());
+    const { sent, redraw } = renderPrefs(preferences());
     await userEvent.keyboard('{Escape}');
-    redraw(prefs({ page: page() }));
+    redraw(preferences({ page: accountPage() }));
     await userEvent.click(screen.getByLabelText('Account name'));
     await userEvent.keyboard('{Escape}');
     await settle();
@@ -221,14 +116,14 @@ describe('PreferencesDialog', () => {
   });
 
   it('shows the window toast', () => {
-    renderPrefs(prefs({ toast: { number: 1, text: 'Account saved' } }));
+    renderPrefs(preferences({ toast: { number: 1, text: 'Account saved' } }));
     expect(screen.getByRole('status')).toHaveTextContent('Account saved');
   });
 });
 
 describe('AccountSettingsPage', () => {
   it('shows the hero, the rows and the saved password as the placeholder', () => {
-    renderPrefs(prefs({ page: page() }));
+    renderPrefs(preferences({ page: accountPage() }));
     expect(screen.getByRole('heading', { name: 'Carol Yahoo' })).toBeInTheDocument();
     expect(screen.getByText('carol@yahoo.com', { selector: '.account-hero-email' })).toBeInTheDocument();
     expect(screen.getByLabelText('Account name')).toHaveValue('Carol Yahoo');
@@ -239,7 +134,7 @@ describe('AccountSettingsPage', () => {
   });
 
   it('tells Rust each row as typed, and only whether the password changed', async () => {
-    const { sent } = renderPrefs(prefs({ page: page() }));
+    const { sent } = renderPrefs(preferences({ page: accountPage() }));
     const name = screen.getByLabelText('Account name');
     await userEvent.clear(name);
     await userEvent.type(name, 'C');
@@ -255,10 +150,10 @@ describe('AccountSettingsPage', () => {
   });
 
   it('sends the typed password with Save, only when it was changed', async () => {
-    const { sent, redraw } = renderPrefs(prefs({ page: page() }));
+    const { sent, redraw } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'pw');
-    redraw(prefs({ page: page({ password_changed: true, can_save: true }) }));
+    redraw(preferences({ page: accountPage({ password_changed: true, can_save: true }) }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await settle();
     expect(sent.at(-1)).toEqual({
@@ -269,27 +164,27 @@ describe('AccountSettingsPage', () => {
   });
 
   it('puts the placeholder back when Rust resets the page after a save', async () => {
-    const { redraw } = renderPrefs(prefs({ page: page() }));
+    const { redraw } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'pw');
     await userEvent.type(screen.getByLabelText('Account name'), ' B');
-    redraw(prefs({ page: page({ revision: 1, resets: 1, display_name: 'Carol Yahoo B' }) }));
+    redraw(preferences({ page: accountPage({ revision: 1, resets: 1, display_name: 'Carol Yahoo B' }) }));
     expect(screen.getByLabelText('Password')).toHaveValue(MASK);
     expect(screen.getByLabelText('Account name')).toHaveValue('Carol Yahoo B');
   });
 
   it('takes the chip as Rust cut it down at a new revision, keeping the password', async () => {
-    const { redraw } = renderPrefs(prefs({ page: page() }));
+    const { redraw } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'pw');
     await userEvent.type(screen.getByLabelText('Chip'), 'c-y');
-    redraw(prefs({ page: page({ revision: 1, chip: 'CY', password_changed: true }) }));
+    redraw(preferences({ page: accountPage({ revision: 1, chip: 'CY', password_changed: true }) }));
     expect(screen.getByLabelText('Chip')).toHaveValue('CY');
     expect(screen.getByLabelText('Password')).toHaveValue('pw');
   });
 
   it('chooses a chip colour from the palette or as typed', async () => {
-    const { sent } = renderPrefs(prefs({ page: page() }));
+    const { sent } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.click(screen.getByRole('button', { name: 'Chip color' }));
     await userEvent.click(screen.getByRole('radio', { name: '#26a269' }));
     await userEvent.click(screen.getByRole('button', { name: 'Chip color' }));
@@ -305,8 +200,8 @@ describe('AccountSettingsPage', () => {
 
   it('asks Rust for the photo dialog and removes a photo', async () => {
     const { sent } = renderPrefs(
-      prefs({
-        page: page({
+      preferences({
+        page: accountPage({
           has_photo: true,
           hero_chip: { text: 'CY', accent: '#720e9e', photo_url: 'alcedo-mail://localhost/avatar/x/pending?v=1' },
         }),
@@ -326,19 +221,19 @@ describe('AccountSettingsPage', () => {
   });
 
   it('offers Sign in again for a browser sign-in account, with its servers fixed', async () => {
-    const google = page({
+    const google = accountPage({
       account: 'a',
       is_browser_sign_in: true,
       hosts_editable: false,
-      labels: { ...page().labels, authentication_detail: null },
+      labels: { ...accountPage().labels, authentication_detail: null },
     });
-    const { sent, redraw } = renderPrefs(prefs({ page: google }));
+    const { sent, redraw } = renderPrefs(preferences({ page: google }));
     expect(screen.getByLabelText('IMAP host')).toBeDisabled();
     expect(screen.queryByLabelText('Password')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Sign in again/ }));
     await settle();
     expect(sent).toEqual([{ type: 'SignInAgain', account: 'a' }]);
-    redraw(prefs({ page: { ...google, signing_in: true } }));
+    redraw(preferences({ page: { ...google, signing_in: true } }));
     expect(screen.getByRole('button', { name: /Sign in again/ })).toBeDisabled();
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
@@ -355,10 +250,10 @@ describe('AccountSettingsPage', () => {
       detail: null,
       is_destructive: false,
     };
-    const { sent, redraw } = renderPrefs(prefs({ page: page() }));
+    const { sent, redraw } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'pw');
-    redraw(prefs({ page: page({ password_changed: true, can_save: true }), question }));
+    redraw(preferences({ page: accountPage({ password_changed: true, can_save: true }), question }));
     const asked = screen.getByRole('alertdialog', { name: question.title });
     await userEvent.click(within(asked).getByRole('button', { name: 'Save' }));
     await settle();
@@ -370,9 +265,59 @@ describe('AccountSettingsPage', () => {
     });
   });
 
+  describe('Remove Account', () => {
+    it('is the last row, alone in its group after Save, and asks first', async () => {
+      const { sent, afterBody } = renderPrefs(preferences({ page: accountPage() }));
+      const remove = screen.getByRole('button', { name: 'Remove Account' });
+      const groups = Array.from(document.querySelectorAll('.prefs-page > .prefs-group'));
+      expect(groups.at(-1)).toBe(remove.closest('.prefs-group'));
+      expect(groups.at(-1)?.querySelectorAll('button')).toHaveLength(1);
+      expect(within(groups.at(-2) as HTMLElement).getByRole('button', { name: 'Save' })).toBeInTheDocument();
+      expect(remove).toHaveClass('destructive');
+
+      await userEvent.click(remove);
+      await settle();
+      expect(sent).toEqual([{ type: 'AskRemoveAccount', page: 4 }]);
+      expect(afterBody).toEqual([]);
+    });
+
+    it('shows GNOME\'s question with Cancel first and a red Remove', () => {
+      // The question comes over a page already on screen.
+      const { redraw } = renderPrefs(preferences({ page: accountPage() }));
+      redraw(preferences({ page: accountPage(), remove_question: removeQuestion }));
+      const asked = screen.getByRole('alertdialog', { name: 'Remove account?' });
+      expect(asked).toHaveTextContent(removeQuestion.body);
+      expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+      expect(within(asked).getByRole('button', { name: 'Remove' })).toHaveClass('destructive');
+      expect(within(asked).queryByRole('button', { name: 'Discard' })).toBeNull();
+    });
+
+    it('sends Remove after the body being written, and Cancel in the window\'s own order', async () => {
+      const { sent, afterBody, redraw } = renderPrefs(preferences({ page: accountPage(), remove_question: removeQuestion }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await settle();
+      expect(afterBody).toEqual([{ type: 'AnswerRemoveAccount', page: 4, answer: 'remove' }]);
+      expect(sent).toEqual([]);
+
+      redraw(preferences({ page: accountPage(), remove_question: { ...removeQuestion, id: 4 } }));
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'AnswerRemoveAccount', page: 4, answer: 'cancel' }]);
+    });
+
+    it('Escape on the question is Cancel and leaves the page where it is', async () => {
+      const { sent, afterBody, redraw } = renderPrefs(preferences({ page: accountPage() }));
+      redraw(preferences({ page: accountPage(), remove_question: removeQuestion }));
+      await userEvent.keyboard('{Escape}');
+      await settle();
+      expect(sent).toEqual([{ type: 'AnswerRemoveAccount', page: 4, answer: 'cancel' }]);
+      expect(afterBody).toEqual([]);
+    });
+  });
+
   describe('From addresses and the signature', () => {
     it('opens, adds and deletes From addresses, asking nothing, as GNOME does', async () => {
-      const { sent } = renderPrefs(prefs({ page: page() }));
+      const { sent } = renderPrefs(preferences({ page: accountPage() }));
       await userEvent.click(screen.getByRole('button', { name: 'From address carol.work@yahoo.com' }));
       await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
       await userEvent.click(screen.getByRole('button', { name: 'Add Address' }));
@@ -385,7 +330,7 @@ describe('AccountSettingsPage', () => {
     });
 
     it('tells Rust the switch and the catch-all domains as typed', async () => {
-      const { sent } = renderPrefs(prefs({ page: page() }));
+      const { sent } = renderPrefs(preferences({ page: accountPage() }));
       await userEvent.click(screen.getByRole('switch', { name: 'Send from the saved address itself' }));
       await userEvent.type(screen.getByLabelText('Catch-all domains (comma separated)'), 'a');
       await settle();
@@ -396,8 +341,8 @@ describe('AccountSettingsPage', () => {
     });
 
     it('puts the keyboard in Email for a new address, and Enter adds it', async () => {
-      const { sent, redraw } = renderPrefs(prefs({ page: page() }));
-      redraw(prefs({ page: page({ identity_dialog: identityDialog() }) }));
+      const { sent, redraw } = renderPrefs(preferences({ page: accountPage() }));
+      redraw(preferences({ page: accountPage({ identity_dialog: identityDialog() }) }));
       const asked = screen.getByRole('dialog', { name: 'From address' });
       expect(within(asked).getByLabelText('Email')).toHaveFocus();
       await userEvent.keyboard('carol.home@yahoo.com{Enter}');
@@ -409,8 +354,8 @@ describe('AccountSettingsPage', () => {
 
     it('puts the keyboard in Name for an address the account has, and Escape closes only the dialog', async () => {
       const editing = identityDialog({ is_edit: true, name: 'Carol at Work', email: 'carol.work@yahoo.com' });
-      const { sent, redraw } = renderPrefs(prefs({ page: page() }));
-      redraw(prefs({ page: page({ identity_dialog: editing }) }));
+      const { sent, redraw } = renderPrefs(preferences({ page: accountPage() }));
+      redraw(preferences({ page: accountPage({ identity_dialog: editing }) }));
       expect(screen.getByLabelText('Name')).toHaveFocus();
       await userEvent.keyboard('{Escape}');
       await settle();
@@ -418,7 +363,7 @@ describe('AccountSettingsPage', () => {
     });
 
     it('shows the signature and opens its dialog from the row or the pencil', async () => {
-      const { sent } = renderPrefs(prefs({ page: page({ signature: 'carol at home' }) }));
+      const { sent } = renderPrefs(preferences({ page: accountPage({ signature: 'carol at home' }) }));
       expect(screen.getByText('carol at home')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: /^Signature/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -430,7 +375,7 @@ describe('AccountSettingsPage', () => {
     });
 
     it('shows the plain text preview Rust made, and Cancel sends nothing else', async () => {
-      const { sent } = renderPrefs(prefs({ page: page({ signature_dialog: signatureDialog() }) }));
+      const { sent } = renderPrefs(preferences({ page: accountPage({ signature_dialog: signatureDialog() }) }));
       const asked = screen.getByRole('dialog', { name: 'Signature' });
       expect(within(asked).getByLabelText('Plain text preview').textContent).toBe('Hi,\n-- \ncarol');
       await userEvent.click(within(asked).getByRole('button', { name: 'Cancel' }));
