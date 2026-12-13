@@ -13,6 +13,22 @@ use alcedo_i18n::tr;
 /// From-address refusal, never the account update's.
 const IDENTITY_EMAIL_TAKEN: &str = "store: identity email already exists";
 
+/// How the desktop app's own secret stores (macOS, Windows) begin the plain
+/// errors they send, which the keyring lines (1361-1397) pass on as they are:
+/// `desktop/src-tauri/src/secret_stores/unavailable.rs:26`,
+/// `secret_stores/keychain.rs` (`CALL_STOPPED`) and `secret_vault/mod.rs`
+/// (`VaultError`). The desktop's `every_secret_store_refusal_ends_a_save`
+/// proves each one is here.
+const SECRET_STORE_TEXTS: &[&str] = &[
+    "saved sign-ins cannot be used: ",
+    "a Keychain call stopped",
+    "secrets vault ",
+    "the secrets vault ",
+    "the vault key could not be used",
+    "the system's random source failed",
+    "too many unreadable secrets vaults",
+];
+
 /// Whether `message` is one an account Save can end with: `UpdateAccount`
 /// (`alcedo-sync/src/runtime.rs:1281-1427`, sent by `emit_error` at
 /// 207-211), or the From-address group's policy and domains that Save sends
@@ -27,6 +43,8 @@ const IDENTITY_EMAIL_TAKEN: &str = "store: identity email already exists";
 ///   looks like the network: a background sync sends an auth failure as
 ///   `AuthRequired`, not `Error`, and only a network-looking one as `Error`
 ///   (`worker/queue.rs:229`, `worker/session.rs:223, 404-410, 484, 649`).
+/// - The desktop's own secret stores' plain texts ([`SECRET_STORE_TEXTS`]),
+///   taken as the Save's for the same reason as `store: …`.
 pub fn is_account_update_refusal(message: &str) -> bool {
     if message == tr!("Another account already uses this email")
         || message == tr!("This address is already a From address on this account")
@@ -35,6 +53,12 @@ pub fn is_account_update_refusal(message: &str) -> bool {
     }
     if let Some(rest) = message.strip_prefix("auth: ") {
         return !looks_like_network_failure(rest);
+    }
+    if SECRET_STORE_TEXTS
+        .iter()
+        .any(|start| message.starts_with(start))
+    {
+        return true;
     }
     message.starts_with("store: ") && message != IDENTITY_EMAIL_TAKEN
 }

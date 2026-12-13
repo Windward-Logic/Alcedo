@@ -68,7 +68,7 @@ msgstr "Mot de passe d’application SMTP"
 msgid "SMTP password"
 msgstr "Mot de passe SMTP"
 
-#: crates/alcedo-app/src/account_refusals.rs:152
+#: crates/alcedo-app/src/account_refusals.rs:176
 #: crates/alcedo-app/src/mock_engine/rules.rs:254
 #: crates/alcedo-sync/src/runtime.rs:940
 #: crates/alcedo-sync/src/runtime.rs:964
@@ -80,15 +80,15 @@ msgstr "Mot de passe SMTP"
 msgid "Folder not found"
 msgstr "Dossier introuvable"
 
-#: crates/alcedo-app/src/account_refusals.rs:31
-#: crates/alcedo-app/src/account_refusals.rs:126
+#: crates/alcedo-app/src/account_refusals.rs:49
+#: crates/alcedo-app/src/account_refusals.rs:150
 #: crates/alcedo-app/src/mock_engine/accounts.rs:255
 #: crates/alcedo-sync/src/runtime.rs:1295
 msgid "Another account already uses this email"
 msgstr "Un autre compte utilise déjà cette adresse"
 
-#: crates/alcedo-app/src/account_refusals.rs:32
-#: crates/alcedo-app/src/account_refusals.rs:127
+#: crates/alcedo-app/src/account_refusals.rs:50
+#: crates/alcedo-app/src/account_refusals.rs:151
 #: crates/alcedo-app/src/mock_engine/accounts.rs:270
 #: crates/alcedo-sync/src/runtime.rs:1310
 msgid "This address is already a From address on this account"

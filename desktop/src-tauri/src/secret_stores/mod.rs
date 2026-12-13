@@ -170,6 +170,42 @@ mod tests {
         );
     }
 
+    /// Every error the desktop's own stores can send, as the engine passes
+    /// it on, must end a waiting Save: a Save on macOS or Windows reads and
+    /// writes the account's secrets through them.
+    #[tokio::test]
+    async fn every_secret_store_refusal_ends_a_save() {
+        use crate::secret_vault::{Unreadable, VaultError};
+        use alcedo_app::account_refusals::is_account_update_refusal;
+        use alcedo_core::Error;
+
+        let unavailable = unavailable::UnavailableStore::new("Credential Manager read failed")
+            .get(uuid::Uuid::nil(), secrets::SecretKind::Password)
+            .await
+            .expect_err("an unavailable store refuses");
+        let vault = [
+            VaultError::Unreadable(Unreadable::BadContents),
+            VaultError::Io {
+                op: "write",
+                kind: std::io::ErrorKind::PermissionDenied,
+            },
+            VaultError::Key,
+            VaultError::Seal,
+            VaultError::NoRandom,
+            VaultError::TooLarge,
+            VaultError::TooManySetAside,
+            VaultError::Stopped,
+        ]
+        .map(Error::from);
+        let errors = std::iter::once(unavailable)
+            .chain([Error::Other(keychain::CALL_STOPPED.into())])
+            .chain(vault);
+        for error in errors {
+            let text = error.to_string();
+            assert!(is_account_update_refusal(&text), "{text}");
+        }
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn this_build_is_for_linux() {

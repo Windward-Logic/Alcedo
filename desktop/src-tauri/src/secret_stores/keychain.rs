@@ -18,6 +18,9 @@ use alcedo_oauth::flow::BoxFuture;
 use alcedo_oauth::secrets::{SecretKind, SecretStore};
 use native_secrets::{NativeError, SecretBytes, SecretItems};
 
+/// The error when the blocking Keychain call ends without an answer.
+pub(crate) const CALL_STOPPED: &str = "a Keychain call stopped";
+
 /// The item account of an account's secret.
 pub fn account_item(owner_id: uuid::Uuid, kind: SecretKind) -> String {
     format!("{owner_id}:{}", kind.as_str())
@@ -48,7 +51,7 @@ impl KeychainStore {
         tokio::task::spawn_blocking(move || call(items.as_ref()))
             .await
             // The join error's text can carry a panic message; keep it out.
-            .map_err(|_| Error::Other("a Keychain call stopped".into()))?
+            .map_err(|_| Error::Other(CALL_STOPPED.into()))?
             .map_err(keychain_error)
     }
 
