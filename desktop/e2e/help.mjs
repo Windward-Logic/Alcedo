@@ -16,9 +16,11 @@
 // 5. Dark in Preferences loads the open help page again dark, at the section
 //    it showed.
 //
-// Closing the help window with its own close button cannot be driven here
-// (WebDriver's window close skips Tauri's), so F1 after a close is checked
-// by hand.
+// Closing a window as a person does (its close button) is not done here:
+// WebDriver's own window close leaves Tauri's window behind, and this shell
+// gives no way to press a window's close button. F1 after a real close, and
+// help going with the main window, were checked once through the shell
+// (5.8 report) and are on the owner's by-hand list.
 //
 // HELP_SHOT_DIR (optional): WebDriver captures of the help window at
 // Overview and at Message rules go there, for the side-by-side pictures.
