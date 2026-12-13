@@ -4,7 +4,7 @@
 // the delete question. Rust filters, words and checks everything; the page
 // keeps only what is being typed.
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { ContactRowDto } from '../bindings/ContactRowDto';
 import type { ContactsAction } from '../bindings/ContactsAction';
@@ -16,6 +16,7 @@ import type { Screen } from '../state/screen';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ContactEditor } from './ContactEditor';
 import './ContactsPane.css';
+import { GroupEditor } from './GroupEditor';
 import { MainMenuButton } from './HeaderButtons';
 import { Icon } from './Icon';
 import { ChoiceRow, useInOrder } from './rows';
@@ -48,12 +49,20 @@ export function ContactsPane({ screen, runAction }: Props) {
   const pane = screen.contacts.pane;
   if (!pane) return null;
   const act = (action: ContactsAction) => send({ type: 'Contacts', action });
-  const { editor, labels, question } = pane;
-  const back = () => (editor ? act({ kind: 'close_contact', editor: editor.id }) : act({ kind: 'close' }));
+  const { editor, group_editor: groupEditor, labels, question, selection } = pane;
+  const back = () => {
+    if (editor) act({ kind: 'close_contact', editor: editor.id });
+    else if (groupEditor) act({ kind: 'close_group', editor: groupEditor.id });
+    else act({ kind: 'close' });
+  };
+  // Escape: a question first (it takes the key itself), then select mode,
+  // then an editor.
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.key !== 'Escape' || !editor) return;
+    if (event.defaultPrevented || event.key !== 'Escape') return;
+    if (selection) act({ kind: 'set_selecting', on: false });
+    else if (editor || groupEditor) back();
+    else return;
     event.preventDefault();
-    back();
   };
   return (
     <main className="content contacts-pane" aria-labelledby="contacts-title" onKeyDown={onKeyDown}>
@@ -72,10 +81,17 @@ export function ContactsPane({ screen, runAction }: Props) {
           >
             <Icon name="help" />
           </button>
-          {/* Select mode is 5.10's. */}
-          <button type="button" className="contacts-select" title={labels.select_tooltip} disabled>
-            {labels.select}
-          </button>
+          {!editor && !groupEditor && (
+            <button
+              type="button"
+              className="contacts-select"
+              title={selection ? labels.cancel_selection_tooltip : labels.select_tooltip}
+              disabled={!pane.select_enabled}
+              onClick={() => act({ kind: 'set_selecting', on: !selection })}
+            >
+              {selection ? labels.cancel_selection : labels.select}
+            </button>
+          )}
           {screen.list.header.main_menu.map((button) => (
             <MainMenuButton key={button.action} button={button} onRun={runAction} />
           ))}
@@ -83,8 +99,35 @@ export function ContactsPane({ screen, runAction }: Props) {
       </header>
       {editor ? (
         <ContactEditor key={`${editor.id}-${editor.revision}`} editor={editor} send={send} />
+      ) : groupEditor ? (
+        <GroupEditor key={`${groupEditor.id}-${groupEditor.revision}`} editor={groupEditor} send={send} />
       ) : (
-        <ContactList key={pane.id} pane={pane} act={act} />
+        <>
+          <ContactList key={pane.id} pane={pane} act={act} />
+          {selection && (
+            <div className="contacts-selection-bar" role="toolbar">
+              <button
+                type="button"
+                className="flat-round"
+                aria-label={labels.delete_selected}
+                title={labels.delete_selected}
+                disabled={!selection.can_delete}
+                onClick={() => act({ kind: 'delete_selected' })}
+              >
+                <Icon name="trash" />
+              </button>
+              <button
+                type="button"
+                className="contacts-select-all"
+                disabled={!selection.can_select_all}
+                title={labels.select_all}
+                onClick={() => act({ kind: 'select_all' })}
+              >
+                {labels.select_all}
+              </button>
+            </div>
+          )}
+        </>
       )}
       {question && (
         <ConfirmDialog
@@ -116,6 +159,8 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
     scrollMargin: listTop,
   });
   const items = virtualizer.getVirtualItems();
+  const ticked = useMemo(() => new Set(pane.selected), [pane.selected]);
+  const selecting = pane.selection !== null;
   return (
     <div className="contacts-body" ref={body}>
       <div className="contacts-page">
@@ -169,6 +214,8 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
                     key={row.id}
                     row={row}
                     deleteLabel={labels.delete_contact}
+                    selecting={selecting}
+                    ticked={ticked.has(row.id)}
                     top={item.start - listTop}
                     isFirst={item.index === 0}
                     isLast={item.index === pane.rows.length - 1}
@@ -184,17 +231,22 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
             <h3 className="prefs-group-title" id="contacts-groups-title">
               {labels.groups}
             </h3>
-            {/* Opening a group is 5.10's. */}
-            <ul className="boxed-list contacts-groups">
+            {/* Rust decides what a group row does: an editor, or the Unapproved filter. */}
+            <div className="boxed-list contacts-groups">
               {pane.groups.map((group) => (
-                <li key={group.id} className="action-row">
+                <button
+                  key={group.id}
+                  type="button"
+                  className="action-row"
+                  onClick={() => act({ kind: 'open_group', group: group.id })}
+                >
                   <span className="row-text">
                     <span className="row-title">{group.name}</span>
                     <span className="row-detail">{group.subtitle}</span>
                   </span>
-                </li>
+                </button>
               ))}
-            </ul>
+            </div>
           </section>
         )}
         <section className="prefs-group" aria-labelledby="contacts-add-title">
@@ -206,8 +258,7 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
               <Icon name="add" />
               <span className="row-title">{labels.add_contact}</span>
             </button>
-            {/* The group editor is 5.10's. */}
-            <button type="button" className="action-row" disabled>
+            <button type="button" className="action-row" onClick={() => act({ kind: 'open_group', group: null })}>
               <Icon name="add" />
               <span className="row-title">{labels.add_group}</span>
             </button>
@@ -221,6 +272,8 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
 function ContactRow({
   row,
   deleteLabel,
+  selecting,
+  ticked,
   top,
   isFirst,
   isLast,
@@ -228,6 +281,8 @@ function ContactRow({
 }: {
   row: ContactRowDto;
   deleteLabel: string;
+  selecting: boolean;
+  ticked: boolean;
   top: number;
   isFirst: boolean;
   isLast: boolean;
@@ -239,24 +294,35 @@ function ContactRow({
       role="listitem"
       style={{ transform: `translateY(${top}px)` }}
     >
-      <button type="button" className="contact-open" onClick={() => act({ kind: 'open_contact', contact: row.id })}>
+      <button
+        type="button"
+        className="contact-open"
+        role={selecting ? 'checkbox' : undefined}
+        aria-checked={selecting ? ticked : undefined}
+        onClick={() =>
+          act(selecting ? { kind: 'toggle_selected', contact: row.id } : { kind: 'open_contact', contact: row.id })
+        }
+      >
         <span className="contact-avatar" data-colour={row.colour} aria-hidden="true">
           {row.initials}
         </span>
+        {selecting && <span className={'contact-check' + (ticked ? ' on' : '')} aria-hidden="true" />}
         <span className="row-text">
           <span className="row-title">{row.title}</span>
           <span className="row-detail">{row.subtitle}</span>
         </span>
       </button>
-      <button
-        type="button"
-        className="flat-round contact-delete"
-        aria-label={`${deleteLabel}: ${row.title}`}
-        title={deleteLabel}
-        onClick={() => act({ kind: 'delete_contacts', contacts: [row.id] })}
-      >
-        <Icon name="trash" />
-      </button>
+      {!selecting && (
+        <button
+          type="button"
+          className="flat-round contact-delete"
+          aria-label={`${deleteLabel}: ${row.title}`}
+          title={deleteLabel}
+          onClick={() => act({ kind: 'delete_contacts', contacts: [row.id] })}
+        >
+          <Icon name="trash" />
+        </button>
+      )}
     </div>
   );
 }

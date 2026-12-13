@@ -3,7 +3,9 @@ import type { ConfirmDto } from "./ConfirmDto";
 import type { ContactEditorDto } from "./ContactEditorDto";
 import type { ContactFilterOptionDto } from "./ContactFilterOptionDto";
 import type { ContactRowDto } from "./ContactRowDto";
+import type { ContactSelectionDto } from "./ContactSelectionDto";
 import type { ContactsPaneLabels } from "./ContactsPaneLabels";
+import type { GroupEditorDto } from "./GroupEditorDto";
 import type { GroupRowDto } from "./GroupRowDto";
 
 /**
@@ -42,6 +44,25 @@ empty: string | null, groups: Array<GroupRowDto>,
  * The contact editor pushed over the list.
  */
 editor: ContactEditorDto | null, 
+/**
+ * The group editor pushed over the list.
+ */
+group_editor: GroupEditorDto | null, 
+/**
+ * Select is on: the Select button reads Cancel, and there is nothing to
+ * select until some contact is shown.
+ */
+select_enabled: boolean, 
+/**
+ * Select mode: its bar's state. `None` outside select mode.
+ */
+selection: ContactSelectionDto | null, 
+/**
+ * The contacts ticked, in no order; every one is in `rows`. Kept out of
+ * the rows, which are sent whole only when the book, the search or the
+ * filter changes.
+ */
+selected: Array<number>, 
 /**
  * "Delete contact?", while it is asked.
  */

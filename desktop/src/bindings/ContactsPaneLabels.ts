@@ -7,4 +7,12 @@ export type ContactsPaneLabels = { help: string, select: string, select_tooltip:
 /**
  * A row's trash button.
  */
-delete_contact: string, };
+delete_contact: string, 
+/**
+ * The Select button while selecting, and its tooltip.
+ */
+cancel_selection: string, cancel_selection_tooltip: string, select_all: string, 
+/**
+ * The selection bar's trash button.
+ */
+delete_selected: string, };

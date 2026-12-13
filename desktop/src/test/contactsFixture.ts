@@ -4,6 +4,7 @@
 import type { AddSenderDto } from '../bindings/AddSenderDto';
 import type { ContactEditorDto } from '../bindings/ContactEditorDto';
 import type { ContactsPaneDto } from '../bindings/ContactsPaneDto';
+import type { GroupEditorDto } from '../bindings/GroupEditorDto';
 import type { SenderPopoverDto } from '../bindings/SenderPopoverDto';
 
 export function contactsPane(overrides: Partial<ContactsPaneDto> = {}): ContactsPaneDto {
@@ -23,6 +24,10 @@ export function contactsPane(overrides: Partial<ContactsPaneDto> = {}): Contacts
       add_contact: 'Kontakt hinzufügen',
       add_group: 'Gruppe hinzufügen',
       delete_contact: 'Kontakt löschen',
+      cancel_selection: 'Abbrechen',
+      cancel_selection_tooltip: 'Auswahl abbrechen',
+      select_all: 'Alle auswählen',
+      delete_selected: 'Löschen',
     },
     query: '',
     filters: [
@@ -43,6 +48,10 @@ export function contactsPane(overrides: Partial<ContactsPaneDto> = {}): Contacts
       { id: 3, name: 'Familie', subtitle: '1 Mitglied' },
     ],
     editor: null,
+    group_editor: null,
+    select_enabled: true,
+    selection: null,
+    selected: [],
     question: null,
     ...overrides,
   };
@@ -62,6 +71,7 @@ export function contactEditor(overrides: Partial<ContactEditorDto> = {}): Contac
       remote_images_detail: 'HTML-Mails von dieser Adresse laden externe Bilder automatisch.',
       save: 'Speichern',
       delete: 'Kontakt löschen',
+      promote: 'In Kontakten speichern',
     },
     values: { name: 'Alice', email: 'alice@example.com', nickname: '', organization: '', notes: '' },
     email_error: false,
@@ -70,6 +80,7 @@ export function contactEditor(overrides: Partial<ContactEditorDto> = {}): Contac
     message: null,
     remote_images: false,
     remote_images_enabled: true,
+    can_promote: false,
     ...overrides,
   };
 }
@@ -99,6 +110,20 @@ export function addSender(overrides: Partial<AddSenderDto> = {}): AddSenderDto {
     email: 'dora@example.org',
     cancel: 'Abbrechen',
     add: 'Hinzufügen',
+    ...overrides,
+  };
+}
+
+export function groupEditor(overrides: Partial<GroupEditorDto> = {}): GroupEditorDto {
+  return {
+    id: 11,
+    revision: 0,
+    labels: { name: 'Name', members: 'Mitglieder', save: 'Speichern', delete: 'Gruppe löschen' },
+    name: 'Familie',
+    members: ['Alice', 'Carol'],
+    can_save: true,
+    group: 3,
+    message: null,
     ...overrides,
   };
 }

@@ -199,26 +199,6 @@ fn the_engines_address_book_reaches_the_screen_state() {
 }
 
 #[test]
-fn contacts_actions_of_5_10_are_refused_as_not_built_yet() {
-    let mut state = pane_state();
-    for action in [
-        ContactsAction::SelectAll,
-        ContactsAction::PromoteContact {
-            contact: ContactId(4),
-        },
-        ContactsAction::OpenGroup { group: None },
-    ] {
-        let refused = state.apply_intent(contacts(action.clone()), &base());
-        assert!(
-            matches!(refused, Err(IntentError::NotYet { .. })),
-            "{action:?}: {refused:?}"
-        );
-    }
-    // A refusal changes nothing: the pane is still open.
-    assert!(pane_open(&state));
-}
-
-#[test]
 fn a_contacts_action_travels_as_its_kind() {
     let action = ContactsAction::Filter {
         filter: ContactFilterChoice::Group {

@@ -18,18 +18,22 @@
 //!   and the editor stays usable.
 //! - The popover acts only on the open message's own addresses, and the
 //!   remote-images switch only on the popover's address or the editor's.
-//! - Group editing, select mode and "Save to contacts" are 5.10's; they
-//!   answer [`IntentError::NotYet`].
+//! - The group editor and group delete are in [`groups`], select mode in
+//!   [`selecting`]; "Save to contacts" (promote) is here. Group members are
+//!   shown, not edited (plan decision 13).
 //!
 //! The pane is redrawn after every event and intent ([`refresh`]); a patch
 //! goes out only when what it shows changed. The list's rows are built only
 //! when the book, the search or the filter changed. Nothing here is logged
 //! but ids and counts.
 
+mod groups;
+mod selecting;
+
 use std::collections::HashSet;
 
 use alcedo_core::{
-    Address, Contact, ContactDraft, ContactGroup, ContactId, ContactStatus, UiCommand,
+    Address, Contact, ContactDraft, ContactGroup, ContactId, ContactStatus, GroupId, UiCommand,
     normalize_sender_email, remove_contacts_in_memory,
 };
 use alcedo_i18n::{ntr, tr};
@@ -63,11 +67,21 @@ pub(super) struct ContactsScreen {
     query: String,
     filter: ContactFilter,
     editor: Option<Editor>,
+    group_editor: Option<groups::GroupEditor>,
     question: Option<Question>,
     sender: Option<Popover>,
     add_sender: Option<Popover>,
     /// The save sent last, until its answer.
     awaited: Option<AwaitedSave>,
+    /// The group save, delete and promote sent last, until their answers.
+    /// Nothing blocks on them: each only decides which words the answer
+    /// gets.
+    awaited_group: Option<groups::AwaitedGroup>,
+    awaited_group_delete: Option<GroupId>,
+    awaited_promote: Option<ContactId>,
+    /// Select mode, and the contacts ticked (always among the rows shown).
+    selecting: bool,
+    selected: HashSet<ContactId>,
     /// The book as the engine last sent it.
     engine_contacts: Vec<Contact>,
     engine_groups: Vec<ContactGroup>,
@@ -95,7 +109,14 @@ struct Editor {
 #[derive(Debug)]
 struct Question {
     id: u32,
-    contacts: Vec<ContactId>,
+    what: Asked,
+}
+
+/// What the pane's question is about.
+#[derive(Debug)]
+enum Asked {
+    DeleteContacts(Vec<ContactId>),
+    DeleteGroup(GroupId),
 }
 
 /// The sender popover, or the add dialog opened from it.
@@ -200,20 +221,16 @@ pub(super) fn act<Tz: TimeZone>(
         ContactsAction::SetSenderRemoteImages { email, allow } => {
             set_remote_images(state, &email, allow, now, out)?;
         }
-        ContactsAction::PromoteContact { .. }
-        | ContactsAction::OpenGroup { .. }
-        | ContactsAction::EditGroupName { .. }
-        | ContactsAction::SaveGroup { .. }
-        | ContactsAction::CloseGroup { .. }
-        | ContactsAction::DeleteGroup { .. }
-        | ContactsAction::SetSelecting { .. }
-        | ContactsAction::ToggleSelected { .. }
-        | ContactsAction::SelectAll
-        | ContactsAction::DeleteSelected => {
-            return Err(IntentError::NotYet {
-                what: "this Contacts action",
-            });
-        }
+        ContactsAction::PromoteContact { contact } => promote(state, contact, out)?,
+        ContactsAction::OpenGroup { group } => groups::open(state, group)?,
+        ContactsAction::EditGroupName { editor, name } => groups::edit_name(state, editor, name)?,
+        ContactsAction::SaveGroup { editor } => groups::save(state, editor, out)?,
+        ContactsAction::CloseGroup { editor } => groups::close_editor(state, editor)?,
+        ContactsAction::DeleteGroup { group } => groups::ask_delete(state, group)?,
+        ContactsAction::SetSelecting { on } => selecting::set(state, on)?,
+        ContactsAction::ToggleSelected { contact } => selecting::toggle(state, contact)?,
+        ContactsAction::SelectAll => selecting::select_all(state)?,
+        ContactsAction::DeleteSelected => selecting::ask_delete(state)?,
     }
     Ok(())
 }
@@ -256,7 +273,10 @@ fn open(state: &mut AppState, out: &mut Outcome) {
 fn close(state: &mut AppState) {
     let screen = &mut state.contacts_screen;
     screen.editor = None;
+    screen.group_editor = None;
     screen.question = None;
+    screen.selecting = false;
+    screen.selected.clear();
     if screen.pane.take().is_some() {
         tracing::info!("contacts closed");
     }
@@ -318,6 +338,9 @@ fn open_editor(state: &mut AppState, contact: Option<ContactId>) -> Result<(), I
     let draft = draft_of(stored);
     let screen = &mut state.contacts_screen;
     let id = screen.next_id();
+    screen.group_editor = None;
+    screen.selecting = false;
+    screen.selected.clear();
     screen.editor = Some(Editor {
         id,
         revision: 0,
@@ -384,6 +407,12 @@ fn save(state: &mut AppState, editor: u32, out: &mut Outcome) -> Result<(), Inte
         return Ok(());
     }
     draft.email = email;
+    // What the editor opened with may be old: the contact may since have
+    // been promoted, or lost a group. Saving it back would undo that.
+    if let Some(current) = contact.and_then(|id| state.contacts.iter().find(|c| c.id == id)) {
+        draft.status = current.status;
+        draft.group_ids.clone_from(&current.group_ids);
+    }
     state.contacts_screen.awaited = Some(AwaitedSave {
         draft: draft.clone(),
         editor: Some(editor),
@@ -393,6 +422,40 @@ fn save(state: &mut AppState, editor: u32, out: &mut Outcome) -> Result<(), Inte
     Ok(())
 }
 
+/// "Save to contacts": an Unapproved contact becomes Approved. Nothing waits
+/// on the answer; the book that shows it Approved says so with a toast, and
+/// a refusal reaches the user through the engine's error toast.
+fn promote(state: &mut AppState, contact: ContactId, out: &mut Outcome) -> Result<(), IntentError> {
+    pane_open(state)?;
+    let status = state
+        .contacts
+        .iter()
+        .find(|c| c.id == contact)
+        .map(|c| c.status)
+        .ok_or(IntentError::UnknownContact)?;
+    // A second click before the book changes, or a stale screen: nothing to do.
+    if status != ContactStatus::Suggested {
+        return Ok(());
+    }
+    state.contacts_screen.awaited_promote = Some(contact);
+    tracing::info!(contact = contact.0, "contact promote sent");
+    out.commands.push(UiCommand::PromoteContact(contact));
+    Ok(())
+}
+
+/// The awaited promote is in the book: say so.
+fn settle_promote(state: &mut AppState, out: &mut Outcome) {
+    let Some(id) = state.contacts_screen.awaited_promote else {
+        return;
+    };
+    match state.contacts.iter().find(|c| c.id == id) {
+        Some(c) if c.status == ContactStatus::Suggested => return,
+        Some(_) => notices::say(state, tr!("Contact saved"), out),
+        None => {}
+    }
+    state.contacts_screen.awaited_promote = None;
+}
+
 /// A row's trash button or the editor's Delete: GNOME asks first.
 fn ask_delete(state: &mut AppState, contacts: Vec<ContactId>) -> Result<(), IntentError> {
     pane_open(state)?;
@@ -400,10 +463,15 @@ fn ask_delete(state: &mut AppState, contacts: Vec<ContactId>) -> Result<(), Inte
     if contacts.is_empty() || contacts.iter().any(|id| !known.contains(id)) {
         return Err(IntentError::UnknownContact);
     }
+    ask(state, Asked::DeleteContacts(contacts));
+    Ok(())
+}
+
+/// Put the question on screen; one question at a time, the last asked.
+fn ask(state: &mut AppState, what: Asked) {
     let screen = &mut state.contacts_screen;
     let id = screen.next_id();
-    screen.question = Some(Question { id, contacts });
-    Ok(())
+    screen.question = Some(Question { id, what });
 }
 
 fn answer(
@@ -424,7 +492,10 @@ fn answer(
         return Ok(());
     };
     if accept {
-        delete_now(state, asked.contacts, out);
+        match asked.what {
+            Asked::DeleteContacts(ids) => delete_now(state, ids, out),
+            Asked::DeleteGroup(group) => groups::delete_now(state, group, out),
+        }
     }
     Ok(())
 }
@@ -631,6 +702,8 @@ pub(super) fn contacts_changed(
     screen.engine_groups = groups;
     show_engine_book(state);
     settle_awaited_save(state, out);
+    settle_promote(state, out);
+    groups::settle(state, out);
     drop_what_went(state);
 }
 
@@ -695,8 +768,14 @@ fn drop_what_went(state: &mut AppState) {
         screen.editor = None;
     }
     if let Some(question) = screen.question.as_mut() {
-        question.contacts.retain(|id| present.contains(id));
-        if question.contacts.is_empty() {
+        let gone = match &mut question.what {
+            Asked::DeleteContacts(ids) => {
+                ids.retain(|id| present.contains(id));
+                ids.is_empty()
+            }
+            Asked::DeleteGroup(group) => !state.groups.iter().any(|g| g.id == *group),
+        };
+        if gone {
             screen.question = None;
         }
     }
@@ -730,6 +809,8 @@ pub(super) fn engine_refused(
             None => notices::say(state, already_in_contacts(), out),
         }
     }
+    groups::refused(state, message, out);
+    state.contacts_screen.awaited_promote = None;
     if !state.contacts_screen.pending_deleted.is_empty() {
         tracing::info!(
             count = state.contacts_screen.pending_deleted.len(),
@@ -778,6 +859,7 @@ fn update_rows(state: &mut AppState) -> bool {
     if screen.pane.is_none() {
         let had = screen.rows.key.is_some();
         state.contacts_screen.rows = RowsCache::default();
+        state.contacts_screen.selected.clear();
         return had;
     }
     let filter = filter_in_book(screen.filter, &state.groups);
@@ -791,6 +873,7 @@ fn update_rows(state: &mut AppState) -> bool {
         rows,
         empty,
     };
+    selecting::keep_shown(&mut state.contacts_screen);
     true
 }
 
@@ -859,7 +942,7 @@ impl AppState {
             .unwrap_or(0);
         ContactsPaneDto {
             id,
-            title: tr!("Contacts"),
+            title: selecting::title(screen),
             back: tr!("Back"),
             labels: ContactsPaneLabels {
                 help: tr!("Help"),
@@ -873,6 +956,10 @@ impl AppState {
                 add_contact: tr!("Add contact"),
                 add_group: tr!("Add group"),
                 delete_contact: tr!("Delete contact"),
+                cancel_selection: tr!("Cancel"),
+                cancel_selection_tooltip: tr!("Cancel selection"),
+                select_all: tr!("Select All"),
+                delete_selected: tr!("Delete"),
             },
             query: screen.query.clone(),
             filters: choices
@@ -895,7 +982,17 @@ impl AppState {
                 })
                 .collect(),
             editor: screen.editor.as_ref().map(|editor| self.editor_dto(editor)),
-            question: screen.question.as_ref().map(question_dto),
+            group_editor: screen
+                .group_editor
+                .as_ref()
+                .map(|editor| self.group_editor_dto(editor)),
+            select_enabled: screen.selecting || !screen.rows.rows.is_empty(),
+            selection: selecting::bar(screen),
+            selected: selecting::ticked(screen),
+            question: screen
+                .question
+                .as_ref()
+                .map(|question| self.contacts_question_dto(question)),
         }
     }
 
@@ -917,6 +1014,7 @@ impl AppState {
                 ),
                 save: tr!("Save"),
                 delete: tr!("Delete contact"),
+                promote: tr!("Save to contacts"),
             },
             values: ContactEditorValues {
                 name: stored.display_name.clone(),
@@ -935,6 +1033,10 @@ impl AppState {
                 .and_then(normalize_sender_email)
                 .is_some_and(|email| self.remote_senders.contains(&email)),
             remote_images_enabled: typed.is_some(),
+            can_promote: editor
+                .contact
+                .and_then(|id| self.contacts.iter().find(|c| c.id == id))
+                .is_some_and(|c| c.status == ContactStatus::Suggested),
         }
     }
 
@@ -966,17 +1068,34 @@ impl AppState {
     }
 }
 
-fn question_dto(question: &Question) -> ConfirmDto {
+fn confirm(id: u32, title: String, body: String) -> ConfirmDto {
     ConfirmDto {
-        id: question.id,
-        title: delete_contacts_heading(question.contacts.len()),
-        body: tr!("This cannot be undone."),
+        id,
+        title,
+        body,
         accept_label: tr!("Delete"),
         cancel_label: tr!("Cancel"),
         other_label: None,
         date: None,
         detail: None,
         is_destructive: true,
+    }
+}
+
+impl AppState {
+    fn contacts_question_dto(&self, question: &Question) -> ConfirmDto {
+        match &question.what {
+            Asked::DeleteContacts(ids) => confirm(
+                question.id,
+                delete_contacts_heading(ids.len()),
+                tr!("This cannot be undone."),
+            ),
+            Asked::DeleteGroup(_) => confirm(
+                question.id,
+                tr!("Delete group?"),
+                tr!("Contacts are not deleted."),
+            ),
+        }
     }
 }
 

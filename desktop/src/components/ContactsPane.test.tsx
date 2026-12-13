@@ -6,7 +6,7 @@ import type { ContactsPaneDto } from '../bindings/ContactsPaneDto';
 import type { Intent } from '../bindings/Intent';
 import { IpcContext } from '../ipc/context';
 import { fromSnapshot } from '../state/screen';
-import { addSender, contactEditor, contactsPane, senderPopover } from '../test/contactsFixture';
+import { addSender, contactEditor, contactsPane, groupEditor, senderPopover } from '../test/contactsFixture';
 import { fakeIpc } from '../test/fakeIpc';
 import { standardScreen } from '../test/screenFixture';
 import { ContactsPane, contactsKeyScope } from './ContactsPane';
@@ -53,7 +53,7 @@ describe('ContactsPane', () => {
     ]);
     expect(screen.getAllByText('1 Mitglied')).toHaveLength(2);
     expect(screen.getByRole('button', { name: /^Anzeigen\s*Alle/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Auswählen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Auswählen' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
     expect(await sent(1)).toEqual([{ kind: 'close' }]);
   });
@@ -152,5 +152,150 @@ describe('ContactEditor', () => {
       { kind: 'set_sender_remote_images', email: 'alice@example.com', allow: true },
       { kind: 'close_contact', editor: 7 },
     ]);
+  });
+});
+
+describe('Groups', () => {
+  it('opens a group row, and Add group, without knowing which row is which', async () => {
+    const { sent } = show(contactsPane());
+    fireEvent.click(screen.getByRole('button', { name: /^Familie\s*1 Mitglied/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Unbestätigt\s*1 Mitglied/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gruppe hinzufügen' }));
+    expect(await sent(3)).toEqual([
+      { kind: 'open_group', group: 3 },
+      { kind: 'open_group', group: 1 },
+      { kind: 'open_group', group: null },
+    ]);
+  });
+
+  it('draws the members to read, sends each typed name, then Save, and Delete group', async () => {
+    const { sent, redraw } = show(contactsPane({ group_editor: groupEditor() }));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Familie');
+    expect(screen.getByRole('heading', { name: 'Mitglieder' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Alice', 'Carol']);
+    // Members are read-only: no field, no remove button for them.
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Verwandte' } });
+    redraw(contactsPane({ group_editor: groupEditor({ can_save: true }) }));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Verwandte');
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gruppe löschen' }));
+    expect(await sent(3)).toEqual([
+      { kind: 'edit_group_name', editor: 11, name: 'Verwandte' },
+      { kind: 'save_group', editor: 11 },
+      { kind: 'delete_group', group: 3 },
+    ]);
+  });
+
+  it("shows Rust's reason for a refused name, with Save off, and a new group has no Delete", () => {
+    show(
+      contactsPane({
+        group_editor: groupEditor({
+          group: null,
+          members: [],
+          name: '',
+          can_save: false,
+          message: 'Der Name „Nicht zugelassen“ kann nicht verwendet werden',
+        }),
+      }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Nicht zugelassen');
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Gruppe löschen' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Mitglieder' })).toBeNull();
+  });
+
+  it('Back and Escape close the group editor', async () => {
+    const { sent } = show(contactsPane({ group_editor: groupEditor() }));
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(await sent(2)).toEqual([
+      { kind: 'close_group', editor: 11 },
+      { kind: 'close_group', editor: 11 },
+    ]);
+  });
+});
+
+describe('Select mode', () => {
+  const selecting = (selected: number[], extra: Partial<ContactsPaneDto> = {}) =>
+    contactsPane({
+      title: `${selected.length} ausgewählt`,
+      selection: { can_delete: selected.length > 0, can_select_all: selected.length < 2 },
+      selected,
+      ...extra,
+    });
+
+  it('starts from Select, and the same button reads Cancel while selecting', async () => {
+    const { sent, redraw } = show(contactsPane());
+    fireEvent.click(screen.getByRole('button', { name: 'Auswählen' }));
+    redraw(selecting([]));
+    expect(screen.getByRole('heading', { name: '0 ausgewählt' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(await sent(2)).toEqual([
+      { kind: 'set_selecting', on: true },
+      { kind: 'set_selecting', on: false },
+    ]);
+  });
+
+  it('is off when no contact is shown', () => {
+    show(contactsPane({ rows: [], empty: 'Keine passenden Kontakte', select_enabled: false }));
+    expect(screen.getByRole('button', { name: 'Auswählen' })).toBeDisabled();
+  });
+
+  it('ticks a row instead of opening it, with no trash button, and shows what Rust says is ticked', async () => {
+    const { sent } = show(selecting([4]));
+    expect(screen.queryByRole('button', { name: /Kontakt löschen:/ })).toBeNull();
+    const rows = screen.getAllByRole('checkbox');
+    expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+    fireEvent.click(rows[0] as HTMLElement);
+    fireEvent.click(rows[1] as HTMLElement);
+    expect(await sent(2)).toEqual([
+      { kind: 'toggle_selected', contact: 2 },
+      { kind: 'toggle_selected', contact: 4 },
+    ]);
+  });
+
+  it("draws the bar: Delete is off with nothing ticked, Select All off when all are, Escape leaves", async () => {
+    const { sent, redraw } = show(selecting([]));
+    expect(screen.getByRole('button', { name: 'Löschen' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle auswählen' }));
+    redraw(selecting([2, 4]));
+    expect(screen.getByRole('button', { name: 'Alle auswählen' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    fireEvent.keyDown(screen.getAllByRole('checkbox')[0] as HTMLElement, { key: 'Escape' });
+    expect(await sent(3)).toEqual([
+      { kind: 'select_all' },
+      { kind: 'delete_selected' },
+      { kind: 'set_selecting', on: false },
+    ]);
+  });
+
+  it('lets a question take Escape before select mode does', async () => {
+    const question = {
+      id: 12,
+      title: '2 Kontakte löschen?',
+      body: 'Das kann nicht rückgängig gemacht werden.',
+      accept_label: 'Löschen',
+      cancel_label: 'Abbrechen',
+      other_label: null,
+      date: null,
+      detail: null,
+      is_destructive: true,
+    };
+    const { sent } = show(selecting([2, 4], { question }));
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+    expect(await sent(1)).toEqual([{ kind: 'answer_question', question: 12, accept: false }]);
+  });
+});
+
+describe('Unapproved and Blocked', () => {
+  it('offers Save to contacts only when Rust says so', async () => {
+    const { sent, redraw } = show(contactsPane({ editor: contactEditor({ contact: 4, can_promote: true }) }));
+    fireEvent.click(screen.getByRole('button', { name: 'In Kontakten speichern' }));
+    expect(await sent(1)).toEqual([{ kind: 'promote_contact', contact: 4 }]);
+    redraw(contactsPane({ editor: contactEditor({ contact: 4, can_promote: false }) }));
+    expect(screen.queryByRole('button', { name: 'In Kontakten speichern' })).toBeNull();
   });
 });

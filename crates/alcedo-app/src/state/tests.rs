@@ -20,6 +20,7 @@ mod attach;
 mod auth_banner;
 mod columns;
 mod compose;
+mod contact_groups;
 mod contacts;
 mod conversations;
 mod delete;

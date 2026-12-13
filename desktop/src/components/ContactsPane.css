@@ -123,10 +123,61 @@
   margin-right: 12px;
 }
 
-.contacts-groups {
+.contacts-groups,
+.group-members {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Select mode: libadwaita's check button (a rounded square in the accent
+   colour when ticked), then the avatar. */
+.contact-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+}
+
+.contact-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.contact-check.on::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid var(--accent-fg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* GNOME's selection bar: Delete at the start, Select All at the end. */
+.contacts-selection-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 17px;
+  border-top: 1px solid var(--border);
+  background: var(--window-bg);
+}
+
+.contacts-select-all {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+.contacts-select-all:disabled {
+  opacity: 0.5;
 }
 
 .contact-avatar {

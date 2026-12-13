@@ -63,6 +63,17 @@ export function ContactEditor({ editor, send }: { editor: ContactEditorDto; send
             }}
           />
         </div>
+        {editor.can_promote && (
+          <div className="boxed-list">
+            <button
+              type="button"
+              className="button-row"
+              onClick={() => stored !== null && act({ kind: 'promote_contact', contact: stored })}
+            >
+              {labels.promote}
+            </button>
+          </div>
+        )}
         <div className="boxed-list">
           <button type="submit" className="button-row" disabled={!editor.can_save}>
             {labels.save}

@@ -31,4 +31,8 @@ remote_images: boolean,
 /**
  * The switch works only for an address.
  */
-remote_images_enabled: boolean, };
+remote_images_enabled: boolean, 
+/**
+ * An Unapproved contact: "Save to contacts" is offered.
+ */
+can_promote: boolean, };

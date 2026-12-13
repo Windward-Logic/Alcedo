@@ -199,6 +199,18 @@ pub struct ContactsPaneDto {
     pub groups: Vec<GroupRowDto>,
     /// The contact editor pushed over the list.
     pub editor: Option<ContactEditorDto>,
+    /// The group editor pushed over the list.
+    pub group_editor: Option<GroupEditorDto>,
+    /// Select is on: the Select button reads Cancel, and there is nothing to
+    /// select until some contact is shown.
+    pub select_enabled: bool,
+    /// Select mode: its bar's state. `None` outside select mode.
+    pub selection: Option<ContactSelectionDto>,
+    /// The contacts ticked, in no order; every one is in `rows`. Kept out of
+    /// the rows, which are sent whole only when the book, the search or the
+    /// filter changes.
+    #[cfg_attr(feature = "ts", ts(type = "Array<number>"))]
+    pub selected: Vec<ContactId>,
     /// "Delete contact?", while it is asked.
     pub question: Option<crate::contract::ConfirmDto>,
 }
@@ -219,6 +231,22 @@ pub struct ContactsPaneLabels {
     pub add_group: String,
     /// A row's trash button.
     pub delete_contact: String,
+    /// The Select button while selecting, and its tooltip.
+    pub cancel_selection: String,
+    pub cancel_selection_tooltip: String,
+    pub select_all: String,
+    /// The selection bar's trash button.
+    pub delete_selected: String,
+}
+
+/// Select mode's bar (GNOME's `alcedo-selection-bar`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactSelectionDto {
+    /// Something is ticked: Delete is on.
+    pub can_delete: bool,
+    /// Some shown contact is not ticked: Select All is on.
+    pub can_select_all: bool,
 }
 
 /// One choice of the "Show" filter.
@@ -278,6 +306,8 @@ pub struct ContactEditorDto {
     pub remote_images: bool,
     /// The switch works only for an address.
     pub remote_images_enabled: bool,
+    /// An Unapproved contact: "Save to contacts" is offered.
+    pub can_promote: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -292,6 +322,8 @@ pub struct ContactEditorLabels {
     pub remote_images_detail: String,
     pub save: String,
     pub delete: String,
+    /// "Save to contacts" (an Unapproved contact becomes Approved).
+    pub promote: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -302,6 +334,37 @@ pub struct ContactEditorValues {
     pub nickname: String,
     pub organization: String,
     pub notes: String,
+}
+
+/// The group editor (GNOME's `push_group_editor`). The page keeps the name
+/// being typed and sends each change; Rust says whether Save is on and why a
+/// name is refused. Members are shown, not edited (plan decision 13).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct GroupEditorDto {
+    pub id: u32,
+    pub revision: u32,
+    pub labels: GroupEditorLabels,
+    /// The name the editor starts from; changes only with `revision`.
+    pub name: String,
+    /// The members' names (or addresses), as the book has them now.
+    pub members: Vec<String>,
+    /// The name typed is one a group may have.
+    pub can_save: bool,
+    /// The stored group (Delete is shown), or `None` for a new one.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub group: Option<GroupId>,
+    /// Why the name typed, or the last Save, is refused.
+    pub message: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct GroupEditorLabels {
+    pub name: String,
+    pub members: String,
+    pub save: String,
+    pub delete: String,
 }
 
 /// The popover of an address in the reader (GNOME's `show_address_popover`).

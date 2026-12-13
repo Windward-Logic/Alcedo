@@ -225,7 +225,7 @@ msgid "More forward options"
 msgstr "Plus d’options de transfert"
 
 #: crates/alcedo-app/src/actions/menus.rs:267
-#: crates/alcedo-app/src/state/contacts.rs:863
+#: crates/alcedo-app/src/state/contacts.rs:946
 #: crates/alcedo-app/src/state/preferences.rs:438
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/account_settings.rs:739
@@ -313,6 +313,7 @@ msgid "Compose to {recipient}"
 msgstr "Écrire à {recipient}"
 
 #: crates/alcedo-app/src/actions/table.rs:200
+#: crates/alcedo-app/src/state/contacts.rs:961
 #: crates/alcedo-ui/src/commands.rs:96
 #: crates/alcedo-ui/src/contacts.rs:274
 #: crates/alcedo-ui/src/contacts.rs:275
@@ -457,7 +458,8 @@ msgstr "Archives"
 #: crates/alcedo-app/src/folder_text.rs:90
 #: crates/alcedo-app/src/notifications.rs:118
 #: crates/alcedo-app/src/state/account_page.rs:682
-#: crates/alcedo-app/src/state/contacts.rs:974
+#: crates/alcedo-app/src/state/contacts.rs:962
+#: crates/alcedo-app/src/state/contacts.rs:1076
 #: crates/alcedo-app/src/state/rules.rs:619
 #: crates/alcedo-ui/src/account_settings.rs:2207
 #: crates/alcedo-ui/src/commands.rs:300
@@ -502,8 +504,8 @@ msgstr "Boîte de réception unifiée"
 
 #: crates/alcedo-app/src/actions/table.rs:451
 #: crates/alcedo-app/src/state/activity.rs:196
-#: crates/alcedo-app/src/state/contacts.rs:862
-#: crates/alcedo-app/src/state/contacts.rs:870
+#: crates/alcedo-app/src/state/contacts/selecting.rs:103
+#: crates/alcedo-app/src/state/contacts.rs:953
 #: crates/alcedo-app/src/state/preferences.rs:372
 #: crates/alcedo-ui/src/activity_log.rs:201
 #: crates/alcedo-ui/src/app.rs:245
@@ -638,7 +640,7 @@ msgid "Keyboard Shortcuts"
 msgstr "Raccourcis clavier"
 
 #: crates/alcedo-app/src/actions/table.rs:585
-#: crates/alcedo-app/src/state/contacts.rs:865
+#: crates/alcedo-app/src/state/contacts.rs:948
 #: crates/alcedo-app/src/state/preferences.rs:444
 #: crates/alcedo-app/src/state/rules.rs:523
 #: crates/alcedo-ui/src/commands.rs:516
@@ -975,6 +977,14 @@ msgstr[1] "{n} contacts supprimés"
 msgid "Already in contacts"
 msgstr "Déjà dans les contacts"
 
+#: crates/alcedo-app/src/contact_rules.rs:251
+msgid "A group with this name already exists"
+msgstr "Un groupe portant ce nom existe déjà"
+
+#: crates/alcedo-app/src/contact_rules.rs:302
+msgid "This group cannot be changed"
+msgstr "Ce groupe ne peut pas être modifié"
+
 #. TRANSLATORS: the special folder holding all mail (Gmail's "All Mail").
 #: crates/alcedo-app/src/contact_rules.rs:42
 #: crates/alcedo-core/src/folder_ops.rs:24
@@ -1185,7 +1195,8 @@ msgstr "Modifier le dossier"
 
 #: crates/alcedo-app/src/folder_editor.rs:227
 #: crates/alcedo-app/src/state/account_page.rs:668
-#: crates/alcedo-app/src/state/contacts.rs:918
+#: crates/alcedo-app/src/state/contacts/groups.rs:299
+#: crates/alcedo-app/src/state/contacts.rs:1015
 #: crates/alcedo-app/src/state/identities.rs:206
 #: crates/alcedo-app/src/state/preferences.rs:479
 #: crates/alcedo-app/src/state/signature_dialog.rs:252
@@ -1740,7 +1751,7 @@ msgid "Comma-separated extensions most email clients can display, for example pn
 msgstr "Extensions séparées par des virgules que la plupart des logiciels de messagerie savent afficher, par exemple png, jpeg"
 
 #: crates/alcedo-app/src/preferences_rows.rs:384
-#: crates/alcedo-app/src/state/contacts.rs:914
+#: crates/alcedo-app/src/state/contacts.rs:1011
 #: crates/alcedo-ui/src/contacts.rs:876
 #: crates/alcedo-ui/src/preferences.rs:281
 msgid "Load remote images"
@@ -2173,8 +2184,8 @@ msgstr "Nom du compte"
 
 #: crates/alcedo-app/src/state/account_page.rs:619
 #: crates/alcedo-app/src/state/adding_account.rs:302
-#: crates/alcedo-app/src/state/contacts.rs:910
-#: crates/alcedo-app/src/state/contacts.rs:988
+#: crates/alcedo-app/src/state/contacts.rs:1007
+#: crates/alcedo-app/src/state/contacts.rs:1107
 #: crates/alcedo-app/src/state/identities.rs:203
 #: crates/alcedo-ui/src/account_settings.rs:431
 #: crates/alcedo-ui/src/account_settings.rs:2292
@@ -2485,8 +2496,9 @@ msgstr "{email} ajouté"
 
 #: crates/alcedo-app/src/state/adding_account.rs:299
 #: crates/alcedo-app/src/state/asking.rs:461
-#: crates/alcedo-app/src/state/contacts.rs:975
-#: crates/alcedo-app/src/state/contacts.rs:991
+#: crates/alcedo-app/src/state/contacts.rs:959
+#: crates/alcedo-app/src/state/contacts.rs:1077
+#: crates/alcedo-app/src/state/contacts.rs:1110
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/identities.rs:204
 #: crates/alcedo-app/src/state/overlays.rs:312
@@ -2531,8 +2543,8 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #: crates/alcedo-app/src/state/adding_account.rs:300
-#: crates/alcedo-app/src/state/contacts.rs:872
-#: crates/alcedo-app/src/state/contacts.rs:992
+#: crates/alcedo-app/src/state/contacts.rs:955
+#: crates/alcedo-app/src/state/contacts.rs:1111
 #: crates/alcedo-app/src/state/identities.rs:208
 #: crates/alcedo-ui/src/account_settings.rs:2306
 #: crates/alcedo-ui/src/add_account.rs:179
@@ -2735,7 +2747,7 @@ msgstr "Impossible de coller cette image"
 
 #: crates/alcedo-app/src/state/composing.rs:1490
 #: crates/alcedo-app/src/state/composing.rs:1540
-#: crates/alcedo-app/src/state/contacts.rs:894
+#: crates/alcedo-app/src/state/contacts.rs:981
 #: crates/alcedo-ui/src/contacts.rs:776
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -2750,13 +2762,84 @@ msgstr[1] "{n} membres"
 msgid "{details} · Sent"
 msgstr "{details} · Envoyés"
 
-#: crates/alcedo-app/src/state/contacts.rs:188
+#: crates/alcedo-app/src/state/contacts.rs:1008
+#: crates/alcedo-ui/src/contacts.rs:846
+msgid "Nickname"
+msgstr "Surnom"
+
+#: crates/alcedo-app/src/state/contacts.rs:1009
+#: crates/alcedo-ui/src/contacts.rs:848
+msgid "Organization"
+msgstr "Organisation"
+
+#: crates/alcedo-app/src/state/contacts.rs:1010
+#: crates/alcedo-ui/src/contacts.rs:850
+msgid "Notes"
+msgstr "Notes"
+
+#: crates/alcedo-app/src/state/contacts.rs:1012
+#: crates/alcedo-ui/src/contacts.rs:877
+msgid "HTML mail from this address loads remote images automatically."
+msgstr "Les messages HTML de cette adresse chargent automatiquement les images distantes."
+
+#: crates/alcedo-app/src/state/contacts.rs:1017
+#: crates/alcedo-ui/src/contacts.rs:888
+msgid "Save to contacts"
+msgstr "Enregistrer dans les contacts"
+
+#: crates/alcedo-app/src/state/contacts.rs:1053
+#: crates/alcedo-ui/src/address_popover.rs:246
+msgid "Copy email address"
+msgstr "Copier l’adresse e-mail"
+
+#: crates/alcedo-app/src/state/contacts.rs:1054
+#: crates/alcedo-ui/src/address_popover.rs:126
+msgid "Send message"
+msgstr "Envoyer un message"
+
+#: crates/alcedo-app/src/state/contacts.rs:1056
+#: crates/alcedo-ui/src/address_popover.rs:139
+msgid "Stop loading remote images"
+msgstr "Ne plus charger les images distantes"
+
+#: crates/alcedo-app/src/state/contacts.rs:1058
+#: crates/alcedo-ui/src/address_popover.rs:141
+msgid "Always load remote images"
+msgstr "Toujours charger les images distantes"
+
+#: crates/alcedo-app/src/state/contacts.rs:1062
+#: crates/alcedo-ui/src/address_popover.rs:164
+msgid "View contact"
+msgstr "Voir le contact"
+
+#: crates/alcedo-app/src/state/contacts.rs:1064
+#: crates/alcedo-ui/src/address_popover.rs:177
+msgid "Add to Contacts"
+msgstr "Ajouter aux contacts"
+
+#: crates/alcedo-app/src/state/contacts.rs:1091
+#: crates/alcedo-ui/src/contacts.rs:712
+msgid "This cannot be undone."
+msgstr "Cette action est irréversible."
+
+#: crates/alcedo-app/src/state/contacts.rs:1095
+#: crates/alcedo-ui/src/contacts.rs:1127
+msgid "Delete group?"
+msgstr "Supprimer le groupe ?"
+
+#: crates/alcedo-app/src/state/contacts.rs:1096
+#: crates/alcedo-ui/src/contacts.rs:1128
+msgid "Contacts are not deleted."
+msgstr "Les contacts ne sont pas supprimés."
+
+#: crates/alcedo-app/src/state/contacts.rs:209
 #: crates/alcedo-ui/src/address_popover.rs:74
 #: crates/alcedo-ui/src/address_popover.rs:253
 msgid "Email copied"
 msgstr "Adresse copiée"
 
-#: crates/alcedo-app/src/state/contacts.rs:683
+#: crates/alcedo-app/src/state/contacts.rs:453
+#: crates/alcedo-app/src/state/contacts.rs:756
 #: crates/alcedo-ui/src/contacts.rs:1250
 #: crates/alcedo-ui/src/contacts.rs:1254
 #: crates/alcedo-ui/src/contacts.rs:1343
@@ -2764,54 +2847,72 @@ msgstr "Adresse copiée"
 msgid "Contact saved"
 msgstr "Contact enregistré"
 
-#: crates/alcedo-app/src/state/contacts.rs:866
+#: crates/alcedo-app/src/state/contacts.rs:949
 #: crates/alcedo-ui/src/contacts.rs:183
 #: crates/alcedo-ui/src/contacts.rs:733
 msgid "Select"
 msgstr "Sélectionner"
 
-#: crates/alcedo-app/src/state/contacts.rs:867
+#: crates/alcedo-app/src/state/contacts.rs:950
 #: crates/alcedo-ui/src/contacts.rs:184
 #: crates/alcedo-ui/src/contacts.rs:736
 msgid "Select contacts"
 msgstr "Sélectionner des contacts"
 
-#: crates/alcedo-app/src/state/contacts.rs:868
+#: crates/alcedo-app/src/state/contacts.rs:951
 #: crates/alcedo-ui/src/contacts.rs:191
 msgid "Search contacts"
 msgstr "Rechercher des contacts"
 
-#: crates/alcedo-app/src/state/contacts.rs:869
+#: crates/alcedo-app/src/state/contacts.rs:952
 #: crates/alcedo-ui/src/contacts.rs:202
 msgid "Show"
 msgstr "Afficher"
 
-#: crates/alcedo-app/src/state/contacts.rs:871
+#: crates/alcedo-app/src/state/contacts.rs:954
 #: crates/alcedo-ui/src/contacts.rs:215
 msgid "Groups"
 msgstr "Groupes"
 
-#: crates/alcedo-app/src/state/contacts.rs:873
-#: crates/alcedo-app/src/state/contacts.rs:986
+#: crates/alcedo-app/src/state/contacts.rs:956
+#: crates/alcedo-app/src/state/contacts.rs:1105
 #: crates/alcedo-ui/src/address_popover.rs:263
 #: crates/alcedo-ui/src/contacts.rs:219
 msgid "Add contact"
 msgstr "Ajouter un contact"
 
-#: crates/alcedo-app/src/state/contacts.rs:874
+#: crates/alcedo-app/src/state/contacts.rs:957
 #: crates/alcedo-ui/src/contacts.rs:236
 msgid "Add group"
 msgstr "Ajouter un groupe"
 
-#: crates/alcedo-app/src/state/contacts.rs:875
-#: crates/alcedo-app/src/state/contacts.rs:919
+#: crates/alcedo-app/src/state/contacts.rs:958
+#: crates/alcedo-app/src/state/contacts.rs:1016
 #: crates/alcedo-ui/src/contacts.rs:698
 #: crates/alcedo-ui/src/contacts.rs:858
 msgid "Delete contact"
 msgstr "Supprimer le contact"
 
-#: crates/alcedo-app/src/state/contacts.rs:909
-#: crates/alcedo-app/src/state/contacts.rs:987
+#: crates/alcedo-app/src/state/contacts.rs:960
+#: crates/alcedo-ui/src/contacts.rs:743
+msgid "Cancel selection"
+msgstr "Annuler la sélection"
+
+#: crates/alcedo-app/src/state/contacts/groups.rs:204
+#: crates/alcedo-ui/src/contacts.rs:1321
+#: crates/alcedo-ui/src/contacts.rs:1325
+msgid "Group deleted"
+msgstr "Groupe supprimé"
+
+#: crates/alcedo-app/src/state/contacts/groups.rs:246
+#: crates/alcedo-ui/src/contacts.rs:1301
+#: crates/alcedo-ui/src/contacts.rs:1305
+msgid "Group saved"
+msgstr "Groupe enregistré"
+
+#: crates/alcedo-app/src/state/contacts/groups.rs:297
+#: crates/alcedo-app/src/state/contacts.rs:1006
+#: crates/alcedo-app/src/state/contacts.rs:1106
 #: crates/alcedo-app/src/state/folder_editing.rs:209
 #: crates/alcedo-app/src/state/identities.rs:202
 #: crates/alcedo-ui/src/account_settings.rs:2291
@@ -2823,60 +2924,25 @@ msgstr "Supprimer le contact"
 msgid "Name"
 msgstr "Nom"
 
-#: crates/alcedo-app/src/state/contacts.rs:911
-#: crates/alcedo-ui/src/contacts.rs:846
-msgid "Nickname"
-msgstr "Surnom"
+#: crates/alcedo-app/src/state/contacts/groups.rs:298
+#: crates/alcedo-ui/src/contacts.rs:1050
+msgid "Members"
+msgstr "Membres"
 
-#: crates/alcedo-app/src/state/contacts.rs:912
-#: crates/alcedo-ui/src/contacts.rs:848
-msgid "Organization"
-msgstr "Organisation"
+#: crates/alcedo-app/src/state/contacts/groups.rs:300
+#: crates/alcedo-ui/src/contacts.rs:1068
+msgid "Delete group"
+msgstr "Supprimer le groupe"
 
-#: crates/alcedo-app/src/state/contacts.rs:913
-#: crates/alcedo-ui/src/contacts.rs:850
-msgid "Notes"
-msgstr "Notes"
-
-#: crates/alcedo-app/src/state/contacts.rs:915
-#: crates/alcedo-ui/src/contacts.rs:877
-msgid "HTML mail from this address loads remote images automatically."
-msgstr "Les messages HTML de cette adresse chargent automatiquement les images distantes."
-
-#: crates/alcedo-app/src/state/contacts.rs:951
-#: crates/alcedo-ui/src/address_popover.rs:246
-msgid "Copy email address"
-msgstr "Copier l’adresse e-mail"
-
-#: crates/alcedo-app/src/state/contacts.rs:952
-#: crates/alcedo-ui/src/address_popover.rs:126
-msgid "Send message"
-msgstr "Envoyer un message"
-
-#: crates/alcedo-app/src/state/contacts.rs:954
-#: crates/alcedo-ui/src/address_popover.rs:139
-msgid "Stop loading remote images"
-msgstr "Ne plus charger les images distantes"
-
-#: crates/alcedo-app/src/state/contacts.rs:956
-#: crates/alcedo-ui/src/address_popover.rs:141
-msgid "Always load remote images"
-msgstr "Toujours charger les images distantes"
-
-#: crates/alcedo-app/src/state/contacts.rs:960
-#: crates/alcedo-ui/src/address_popover.rs:164
-msgid "View contact"
-msgstr "Voir le contact"
-
-#: crates/alcedo-app/src/state/contacts.rs:962
-#: crates/alcedo-ui/src/address_popover.rs:177
-msgid "Add to Contacts"
-msgstr "Ajouter aux contacts"
-
-#: crates/alcedo-app/src/state/contacts.rs:973
-#: crates/alcedo-ui/src/contacts.rs:712
-msgid "This cannot be undone."
-msgstr "Cette action est irréversible."
+#: crates/alcedo-app/src/state/contacts/selecting.rs:101
+#: crates/alcedo-app/src/status_text.rs:171
+#: crates/alcedo-app/src/status_text.rs:188
+#: crates/alcedo-ui/src/contacts.rs:753
+#: crates/alcedo-ui/src/message_list/pane.rs:199
+msgid "{n} selected"
+msgid_plural "{n} selected"
+msgstr[0] "{n} sélectionné"
+msgstr[1] "{n} sélectionnés"
 
 #: crates/alcedo-app/src/state/drafting.rs:255
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:239
@@ -3299,15 +3365,6 @@ msgstr[1] "{n} suivis"
 #: crates/alcedo-app/src/status_text.rs:157
 msgid "{index} of {total}"
 msgstr "{index} sur {total}"
-
-#: crates/alcedo-app/src/status_text.rs:171
-#: crates/alcedo-app/src/status_text.rs:188
-#: crates/alcedo-ui/src/contacts.rs:753
-#: crates/alcedo-ui/src/message_list/pane.rs:199
-msgid "{n} selected"
-msgid_plural "{n} selected"
-msgstr[0] "{n} sélectionné"
-msgstr[1] "{n} sélectionnés"
 
 #: crates/alcedo-app/src/status_text.rs:180
 msgid "{n} message selected"
@@ -4366,40 +4423,6 @@ msgstr "Compte d’envoi"
 #: crates/alcedo-ui/src/composer.rs:961
 msgid "Choose a From address"
 msgstr "Choisissez une adresse d’expédition"
-
-#: crates/alcedo-ui/src/contacts.rs:1050
-msgid "Members"
-msgstr "Membres"
-
-#: crates/alcedo-ui/src/contacts.rs:1068
-msgid "Delete group"
-msgstr "Supprimer le groupe"
-
-#: crates/alcedo-ui/src/contacts.rs:1127
-msgid "Delete group?"
-msgstr "Supprimer le groupe ?"
-
-#: crates/alcedo-ui/src/contacts.rs:1128
-msgid "Contacts are not deleted."
-msgstr "Les contacts ne sont pas supprimés."
-
-#: crates/alcedo-ui/src/contacts.rs:1301
-#: crates/alcedo-ui/src/contacts.rs:1305
-msgid "Group saved"
-msgstr "Groupe enregistré"
-
-#: crates/alcedo-ui/src/contacts.rs:1321
-#: crates/alcedo-ui/src/contacts.rs:1325
-msgid "Group deleted"
-msgstr "Groupe supprimé"
-
-#: crates/alcedo-ui/src/contacts.rs:743
-msgid "Cancel selection"
-msgstr "Annuler la sélection"
-
-#: crates/alcedo-ui/src/contacts.rs:888
-msgid "Save to contacts"
-msgstr "Enregistrer dans les contacts"
 
 #: crates/alcedo-ui/src/folder_bar.rs:1133
 msgid "{n} account"

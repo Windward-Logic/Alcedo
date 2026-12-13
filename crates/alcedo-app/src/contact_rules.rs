@@ -9,7 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{Contact, ContactGroup, ContactStatus, GroupId, parse_address_token};
+use alcedo_core::{Contact, ContactGroup, ContactStatus, GroupDraft, GroupId, parse_address_token};
 use alcedo_i18n::{ntr, tr, trf};
 
 /// The "Show" filter of the Contacts pane (GNOME's `ContactFilter`).
@@ -235,6 +235,77 @@ pub fn already_in_contacts() -> String {
 /// through the runtime). "identity email already exists" is not it.
 pub fn is_duplicate_refusal(message: &str) -> bool {
     message == "store: email already exists"
+}
+
+/// Why a typed group name cannot be saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GroupNameProblem {
+    /// Nothing typed yet: Save is off, and nothing needs saying.
+    Empty,
+    /// The words to show under the field.
+    Refused(String),
+}
+
+/// The words for a group name that another group has.
+pub fn group_name_taken() -> String {
+    tr!("A group with this name already exists")
+}
+
+/// The name a group may be saved under: trimmed (the store trims it, and
+/// `GroupDraft::validate` does not, so " unapproved " would pass it and then
+/// be refused as taken), checked by `GroupDraft::validate`, and not the name
+/// of another group (the store's `COLLATE NOCASE` rule, which counts the
+/// system group too). O(groups).
+pub fn check_group_name(
+    typed: &str,
+    groups: &[ContactGroup],
+    editing: Option<GroupId>,
+) -> Result<String, GroupNameProblem> {
+    let name = typed.trim();
+    if name.is_empty() {
+        return Err(GroupNameProblem::Empty);
+    }
+    let draft = GroupDraft {
+        id: editing,
+        name: name.to_string(),
+        member_ids: Vec::new(),
+    };
+    if let Err(message) = draft.validate() {
+        return Err(GroupNameProblem::Refused(message.to_string()));
+    }
+    let taken = groups
+        .iter()
+        .any(|group| Some(group.id) != editing && group.name.eq_ignore_ascii_case(name));
+    if taken {
+        return Err(GroupNameProblem::Refused(group_name_taken()));
+    }
+    Ok(name.to_string())
+}
+
+/// The words for an engine error that is the store refusing a group save,
+/// or `None` for any other error. `GroupDraft::validate`'s two texts reach
+/// the store already translated, so they are rebuilt the same way; the
+/// store's own two are fixed English (`alcedo-store` `contacts.rs:260-318`).
+pub fn group_refusal(message: &str) -> Option<String> {
+    let invalid = |name: &str| {
+        let draft = GroupDraft {
+            id: None,
+            name: name.to_string(),
+            member_ids: Vec::new(),
+        };
+        draft.validate().err().map(|text| format!("store: {text}"))
+    };
+    if message == "store: group name already exists" {
+        return Some(group_name_taken());
+    }
+    if message == "store: cannot modify system group" {
+        return Some(tr!("This group cannot be changed"));
+    }
+    [invalid(""), invalid("Unapproved")]
+        .into_iter()
+        .flatten()
+        .find(|text| text == message)
+        .map(|text| text.trim_start_matches("store: ").to_string())
 }
 
 /// The avatar's letters, as libadwaita's `AdwAvatar` makes them: the first
@@ -501,5 +572,58 @@ mod tests {
         assert_eq!(avatar_colour("Bob"), 3);
         assert_eq!(avatar_colour("Carol"), 3);
         assert!((1..=14).contains(&avatar_colour("Ünïcödé")));
+    }
+    #[test]
+    fn a_group_name_is_trimmed_checked_and_not_another_groups() {
+        let groups = vec![group(1, "Unapproved", true), group(3, "Family", false)];
+        assert_eq!(
+            check_group_name("  Friends ", &groups, None),
+            Ok("Friends".to_string())
+        );
+        assert_eq!(
+            check_group_name("   ", &groups, None),
+            Err(GroupNameProblem::Empty)
+        );
+        // `GroupDraft::validate` alone lets " unapproved " through; the trim
+        // makes it the refused name rather than a taken one.
+        for typed in ["Unapproved", " unapproved ", "UNAPPROVED"] {
+            assert_eq!(
+                check_group_name(typed, &groups, None),
+                Err(GroupNameProblem::Refused(
+                    "Cannot use the name Unapproved".to_string()
+                )),
+                "{typed:?}"
+            );
+        }
+        let taken = Err(GroupNameProblem::Refused(group_name_taken()));
+        assert_eq!(check_group_name("family", &groups, None), taken);
+        assert_eq!(check_group_name("family", &groups, Some(GroupId(9))), taken);
+        // A group keeps its own name, in any case.
+        assert_eq!(
+            check_group_name("FAMILY", &groups, Some(GroupId(3))),
+            Ok("FAMILY".to_string())
+        );
+    }
+
+    #[test]
+    fn only_the_stores_group_refusals_have_words() {
+        assert_eq!(
+            group_refusal("store: group name already exists"),
+            Some("A group with this name already exists".to_string())
+        );
+        assert_eq!(
+            group_refusal("store: cannot modify system group"),
+            Some("This group cannot be changed".to_string())
+        );
+        assert_eq!(
+            group_refusal("store: Cannot use the name Unapproved"),
+            Some("Cannot use the name Unapproved".to_string())
+        );
+        assert_eq!(
+            group_refusal("store: Group name is required"),
+            Some("Group name is required".to_string())
+        );
+        assert_eq!(group_refusal("store: email already exists"), None);
+        assert_eq!(group_refusal("store: cannot delete system group"), None);
     }
 }
