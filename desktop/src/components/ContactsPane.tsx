@@ -168,6 +168,8 @@ function ContactList({
     overscan: 6,
     scrollMargin: listTop,
   });
+  // The virtualizer keeps sizes once worked out: a new text size re-measures.
+  useLayoutEffect(() => virtualizer.measure(), [virtualizer, fontPx]);
   const items = virtualizer.getVirtualItems();
   const ticked = useMemo(() => new Set(pane.selected), [pane.selected]);
   const selecting = pane.selection !== null;

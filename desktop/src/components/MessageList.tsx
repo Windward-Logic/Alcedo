@@ -98,6 +98,10 @@ export function MessageList({
     estimateSize: () => height,
     overscan: 4,
   });
+  // The virtualizer keeps each row's size once worked out and does not ask
+  // `estimateSize` again, so a new density, preview setting or text size
+  // must make it measure afresh.
+  useLayoutEffect(() => virtualizer.measure(), [virtualizer, height]);
   const items = virtualizer.getVirtualItems();
   const first = items[0]?.index ?? 0;
   const last = items[items.length - 1]?.index ?? -1;

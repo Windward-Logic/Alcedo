@@ -58,6 +58,39 @@ describe('MessageList', () => {
     expect(rowHeight(false, 'comfortable', 10)).toBe(26);
   });
 
+  it('resizes the rows on screen when the density or the text size changes', async () => {
+    const fake = fakeIpc(standardScreen.snapshot, standardScreen.window.rows);
+    const none = vi.fn();
+    const list = (density: 'comfortable' | 'compact', fontPx: number) => (
+      <IpcContext.Provider value={fake.ipc}>
+        <MessageList
+          list={standardScreen.snapshot.list}
+          showPreview
+          density={density}
+          fontPx={fontPx}
+          onSelect={none}
+          onSetSeen={none}
+          onSetFlagged={none}
+          onToggleThread={none}
+          onOpenMenu={none}
+          onRunAction={none}
+          onSort={none}
+          onMoveColumn={none}
+          onResizeColumn={none}
+          onOpenColumnMenu={none}
+        />
+      </IpcContext.Provider>
+    );
+    const { container, rerender } = render(list('comfortable', 14));
+    const slotHeights = () => [...container.querySelectorAll<HTMLElement>('.row-slot')].map((slot) => slot.style.height);
+    await waitFor(() => expect(slotHeights()[0]).toBe('64px'));
+
+    rerender(list('compact', 14));
+    await waitFor(() => expect(slotHeights()[0]).toBe('48px'));
+    rerender(list('compact', 18));
+    await waitFor(() => expect(new Set(slotHeights())).toEqual(new Set(['62px'])));
+  });
+
   it('asks Rust only for the rows on screen plus a margin, even for a huge list', async () => {
     const nothing = { count: 0, focus: null, placeholder: null, bar: null };
     const list: ListMeta = { ...standardScreen.snapshot.list, total: 50_000, selection: nothing };
