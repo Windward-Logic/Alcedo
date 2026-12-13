@@ -11,8 +11,8 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, activity, adding_account, asking, attaching, auth_banner, columns, composing,
-    conversations, deleting, folder_editing, folder_menus, folding, identities, moving, overlays,
-    palette, preferences, removing_account, replying, search, sending, settings, sign_in,
+    conversations, deleting, folder_editing, folder_menus, folding, identities, moving, notices,
+    overlays, palette, preferences, removing_account, replying, search, sending, settings, sign_in,
     signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
@@ -155,6 +155,12 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
         Intent::UndoToast { id } => sending::undo_toast(state, id, now, &mut out),
+        Intent::ToastAction { id } => {
+            if let Some(view) = notices::press_action(state, id, &mut out) {
+                let chosen = apply(state, Intent::SelectView { view }, now)?;
+                out.append(chosen);
+            }
+        }
         Intent::AnswerConfirm {
             id,
             accept,

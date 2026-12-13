@@ -26,6 +26,9 @@ try {
   const accounts = () => value(`[...document.querySelectorAll('.account')].map((a) => a.getAttribute('aria-label'))`);
   const foldersOf = (label) =>
     value(`[...document.querySelectorAll('.account[aria-label="${label}"] .folder-name')].map((f) => f.textContent)`);
+  // "Account:Folder" of the folder shown, or "" (Everything).
+  const selectedFolder = () =>
+    value(`(() => { const f = document.querySelector('.account .folder.selected'); return f ? f.closest('.account').getAttribute('aria-label') + ':' + f.querySelector('.folder-name').textContent : ''; })()`);
   const dialogOpen = () => value(`Boolean(document.querySelector('${DIALOG}'))`);
   const toasts = () => value(`[...document.querySelectorAll('.toast-text')].map((t) => t.textContent)`);
   const dialogToast = () => value(`document.querySelector('${DIALOG} .dialog-toast')?.textContent ?? ''`);
@@ -73,6 +76,13 @@ try {
   await closed();
   await waitUntil('the new account in the folder pane', async () => (await foldersOf('Sam')).includes('Inbox'));
   await waitUntil('the added toast', async () => (await toasts()).includes('sam@mail.example added'));
+  // "Open inbox" on that toast shows the new account's Inbox, as in GNOME,
+  // and the toast goes with its button. Nothing of Sam's is shown before.
+  if ((await selectedFolder()) === 'Sam:Inbox') throw new Error("Sam's Inbox was shown before the button");
+  const openInbox = await app.find('xpath', '//*[contains(@class,"toast")][.//*[contains(@class,"toast-text")][.="sam@mail.example added"]]//button[.="Open inbox"]');
+  await app.click(openInbox);
+  await waitUntil("Sam's Inbox shown", async () => (await selectedFolder()) === 'Sam:Inbox');
+  await waitUntil('the added toast to go', async () => !(await toasts()).includes('sam@mail.example added'));
 
   // 2. A login the server refuses: the account is kept and must sign in
   // again, with GNOME's toast and the sign-in notice.
@@ -140,13 +150,13 @@ try {
   await pressAdd();
   await waitUntil('the provider refusal', async () => (await dialogToast()) === 'This address uses Google OAuth');
   await waitUntil('the Provider row marked', () => value(`Boolean(document.querySelector('${DIALOG} .choice-row.error'))`));
-  const toastNode = () => value(`document.querySelector('${DIALOG} .dialog-toast')`);
-  const first = await toastNode();
+  // Mark the toast now showing; a toast without the mark is a new one. Only
+  // strings and booleans come back from the page, never an element.
+  await app.run(`document.querySelector('${DIALOG} .dialog-toast').dataset.e2eSeen = '1'; return 1;`);
   await pressAdd();
-  await waitUntil('the same refusal shown again', async () => {
-    const again = await toastNode();
-    return again && JSON.stringify(again) !== JSON.stringify(first) && (await dialogToast()) === 'This address uses Google OAuth';
-  });
+  await waitUntil('the same refusal shown again', async () =>
+    value(`(() => { const t = document.querySelector('${DIALOG} .dialog-toast'); return Boolean(t) && !t.dataset.e2eSeen && t.textContent === 'This address uses Google OAuth'; })()`),
+  );
   await app.click(await app.find('xpath', `//*[contains(@class,"add-account-dialog")]//button[.="Cancel"]`));
   await closed();
 

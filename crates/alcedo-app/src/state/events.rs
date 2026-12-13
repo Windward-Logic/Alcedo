@@ -42,9 +42,9 @@ pub(super) fn apply<Tz: TimeZone>(
             identities::policy_updated(state, account, policy);
         }
         SyncEvent::AccountAdded(account) => {
-            let email = account.email.clone();
+            let (id, email) = (account.id, account.email.clone());
             account_known(state, account, &mut out);
-            adding_account::account_added(state, &email, &mut out);
+            adding_account::account_added(state, id, &email, &mut out);
         }
         SyncEvent::AccountUpdated(account) => {
             let saved = account.clone();

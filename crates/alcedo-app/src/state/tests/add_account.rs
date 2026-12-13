@@ -7,7 +7,7 @@ use alcedo_core::{AuthMethod, OAuthProvider, OAuthTokens, SyncEvent, UiCommand};
 use super::*;
 use crate::contract::{
     AccountForm, AccountFormChange, AccountFormField, AddAccountDto, FormSecret,
-    MailProviderChoice, SmtpSecurityChoice,
+    MailProviderChoice, SmtpSecurityChoice, ToastDto,
 };
 use crate::state::SignInFailure;
 
@@ -338,6 +338,124 @@ fn the_engine_announcing_the_added_account_says_so_once() {
     assert!(said(&out));
     let again = state.apply_event(SyncEvent::AccountUpdated(account), &base());
     assert!(!said(&again));
+}
+
+/// Add an account as the engine would announce it, with an Inbox of its own.
+/// Returns the account and its Inbox, and the toast that said it was added.
+fn add_sam(
+    state: &mut AppState,
+    fixture: &MockFixture,
+    with_folders: bool,
+) -> (AccountId, FolderId, ToastDto) {
+    let id = open(state).id;
+    add(state, id, password_form("Sam@Mail.example"));
+    let mut account = fixture.accounts[0].clone();
+    account.id = AccountId(uuid::Uuid::from_u128(77));
+    account.email = "sam@mail.example".into();
+    let inbox = FolderId(9_001);
+    state.apply_event(SyncEvent::AccountAdded(account.clone()), &base());
+    if with_folders {
+        let mut folder = state.account_folders(fixture.accounts[0].id)[0].clone();
+        folder.id = inbox;
+        folder.account_id = account.id;
+        folder.special = SpecialUse::Inbox;
+        folder.selectable = true;
+        let folders = vec![folder];
+        state.apply_event(
+            SyncEvent::FoldersUpdated {
+                account: account.id,
+                folders,
+            },
+            &base(),
+        );
+    }
+    let toast = state
+        .toasts()
+        .into_iter()
+        .find(|toast| toast.text == "sam@mail.example added")
+        .expect("the added toast");
+    (account.id, inbox, toast)
+}
+
+#[test]
+fn the_added_toast_offers_open_inbox_and_it_shows_that_accounts_inbox() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let (_, inbox, toast) = add_sam(&mut state, &fixture, true);
+    assert_eq!(toast.action_label.as_deref(), Some("Open inbox"));
+    assert!(!toast.undo, "it is not an Undo");
+
+    let out = intent(&mut state, Intent::ToastAction { id: toast.id }).unwrap();
+
+    assert_eq!(state.view, ViewKey::Folder { id: inbox });
+    assert!(
+        state.toasts().iter().all(|shown| shown.id != toast.id),
+        "the toast closes with its button"
+    );
+    assert!(
+        out.patches
+            .iter()
+            .any(|patch| matches!(patch, PatchKind::Toasts { toasts } if toasts.iter().all(|t| t.id != toast.id)))
+    );
+}
+
+#[test]
+fn a_second_press_of_open_inbox_does_nothing() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let (_, inbox, toast) = add_sam(&mut state, &fixture, true);
+    intent(&mut state, Intent::ToastAction { id: toast.id }).unwrap();
+    intent(
+        &mut state,
+        Intent::SelectView {
+            view: ViewKey::Everything,
+        },
+    )
+    .unwrap();
+
+    let again = intent(&mut state, Intent::ToastAction { id: toast.id }).unwrap();
+
+    assert!(again.patches.is_empty() && again.commands.is_empty());
+    assert_eq!(
+        state.view,
+        ViewKey::Everything,
+        "{inbox:?} was not shown again"
+    );
+}
+
+#[test]
+fn open_inbox_before_the_accounts_folders_arrive_closes_the_toast_and_shows_nothing() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let (_, _, toast) = add_sam(&mut state, &fixture, false);
+
+    intent(&mut state, Intent::ToastAction { id: toast.id }).unwrap();
+
+    assert_eq!(state.view, ViewKey::Everything);
+    assert!(state.toasts().iter().all(|shown| shown.id != toast.id));
+}
+
+#[test]
+fn a_toast_with_no_button_or_a_gone_one_ignores_the_action() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let id = open(&mut state).id;
+    add(&mut state, id, password_form("sam@mail.example"));
+    state.apply_event(
+        SyncEvent::Error {
+            account: None,
+            message: "Something failed".into(),
+        },
+        &base(),
+    );
+    let plain = state.toasts().pop().expect("an error toast");
+    assert_eq!(plain.action_label, None);
+
+    let out = intent(&mut state, Intent::ToastAction { id: plain.id }).unwrap();
+    assert!(out.patches.is_empty());
+    assert!(state.toasts().iter().any(|shown| shown.id == plain.id));
+    let out = intent(&mut state, Intent::ToastAction { id: 4_000_000 }).unwrap();
+    assert!(out.patches.is_empty());
 }
 
 #[test]

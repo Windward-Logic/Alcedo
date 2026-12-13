@@ -19,6 +19,7 @@ export function PopOutApp({ composer: id }: { composer: number }) {
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
   const send = useCallback((intent: Intent) => sendIntent(ipc, intent), [ipc]);
   const undo = useCallback((toast: number) => send({ type: 'UndoToast', id: toast }), [send]);
+  const toastAction = useCallback((toast: number) => send({ type: 'ToastAction', id: toast }), [send]);
   const dismiss = useCallback((toast: number) => send({ type: 'DismissToast', id: toast }), [send]);
   useRefuseStrayDrops();
   if (!screen) return <div className="starting">{t('Loading…')}</div>;
@@ -36,7 +37,7 @@ export function PopOutApp({ composer: id }: { composer: number }) {
         spellCheck={screen.settings.spell_check_inline}
         submit={submit}
       />
-      <Toasts toasts={screen.toasts.filter((toast) => toast.window === id)} onUndo={undo} onDismiss={dismiss} />
+      <Toasts toasts={screen.toasts.filter((toast) => toast.window === id)} onUndo={undo} onAction={toastAction} onDismiss={dismiss} />
       {confirm && (
         <ConfirmDialog
           key={confirm.id}

@@ -49,7 +49,7 @@ describe('a message in a window of its own', () => {
 
   it('shows only the toasts about its message', async () => {
     const { emit } = await renderPopOut();
-    const toast = { undo: false, undo_label: '', timeout_ms: null };
+    const toast = { undo: false, undo_label: '', action_label: null, timeout_ms: null };
     emit({
       type: 'Toasts',
       toasts: [

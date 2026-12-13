@@ -508,6 +508,9 @@ pub struct ToastDto {
     /// Whether it carries an Undo button, labelled `undo_label`.
     pub undo: bool,
     pub undo_label: String,
+    /// The words on a second button, besides Undo ("Open inbox"); `None` for
+    /// no button. A press sends `ToastAction`: Rust knows what it does.
+    pub action_label: Option<String>,
     /// Send `DismissToast` after this long; `None` stays until replaced.
     pub timeout_ms: Option<u32>,
     /// The composer window it shows in, being about that message; `None`

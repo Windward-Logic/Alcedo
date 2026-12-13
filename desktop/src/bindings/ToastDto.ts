@@ -9,6 +9,11 @@ export type ToastDto = { id: number, text: string,
  */
 undo: boolean, undo_label: string, 
 /**
+ * The words on a second button, besides Undo ("Open inbox"); `None` for
+ * no button. A press sends `ToastAction`: Rust knows what it does.
+ */
+action_label: string | null, 
+/**
  * Send `DismissToast` after this long; `None` stays until replaced.
  */
 timeout_ms: number | null, 

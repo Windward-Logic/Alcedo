@@ -60,7 +60,6 @@ const PATHS = {
   account: 'M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4',
   check: 'M3.5 8.5l3 3 6-7',
   minus: 'M3.5 8h9',
-  warning: 'M8 2.5l6 10.5H2zM8 6.5v3M8 11.2v.1',
   clear: 'M5.5 3.5h8v9h-8L2 8zM8 6l3 4M11 6l-3 4',
   peek: 'M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4z',
   // GNOME's "edit-clear": a cross in a circle, for removing a row.
@@ -68,9 +67,29 @@ const PATHS = {
   person: 'M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4',
 } as const;
 
-export type IconName = keyof typeof PATHS;
+/** Solid glyphs, filled with the text colour and drawn with the even-odd rule,
+ * so the mark inside is a hole. */
+const SOLID_PATHS = {
+  // Adwaita's `dialog-warning-symbolic`: a rounded triangle with an
+  // exclamation mark cut out.
+  warning:
+    'M7.49 2.46Q8 1.6 8.51 2.46L14.49 12.54Q15 13.4 14 13.4H2Q1 13.4 1.51 12.54ZM7.2 5.6v4h1.6v-4zM8 10.75a.95.95 0 1 0 0 1.9.95.95 0 1 0 0-1.9z',
+} as const;
+
+export type IconName = keyof typeof PATHS | keyof typeof SOLID_PATHS;
+
+function isSolid(name: IconName): name is keyof typeof SOLID_PATHS {
+  return name in SOLID_PATHS;
+}
 
 export function Icon({ name, filled = false }: { name: IconName; filled?: boolean }) {
+  if (isSolid(name)) {
+    return (
+      <svg className="icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor">
+        <path d={SOLID_PATHS[name]} fillRule="evenodd" />
+      </svg>
+    );
+  }
   return (
     <svg
       className="icon"

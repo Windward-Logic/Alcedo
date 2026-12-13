@@ -60,7 +60,7 @@ describe('applyPatch', () => {
 
 describe('applyPatch: toasts and the question', () => {
   it('replaces the toasts and shows then drops the question', () => {
-    const toast = { id: 1, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000, window: null };
+    const toast = { id: 1, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', action_label: null, timeout_ms: 8000, window: null };
     const confirm = { id: 2, title: 't', body: 'b', accept_label: 'a', cancel_label: 'c', other_label: null, date: null, detail: null, is_destructive: true };
     const toasted = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Toasts', toasts: [toast] } });
     if (toasted.kind !== 'applied') throw new Error(toasted.kind);

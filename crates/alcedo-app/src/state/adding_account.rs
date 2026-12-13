@@ -13,10 +13,11 @@
 //!   `apply_validation_error` does. Each refusal is a new toast, even with
 //!   the same words.
 
-use alcedo_core::{OAuthProvider, UiCommand};
+use alcedo_core::{AccountId, OAuthProvider, UiCommand};
 use alcedo_i18n::{tr, trf};
 
-use super::{AppState, IntentError, Outcome, notices, sign_in};
+use super::notices::{self, ToastAction};
+use super::{AppState, IntentError, Outcome, sign_in};
 use crate::account_form::{
     AddAccountRules, field_for_message, is_server_field, password_draft, provider_options,
     security_options,
@@ -180,9 +181,14 @@ pub(super) fn sign_in_ended(
 }
 
 /// The engine announced an account. When it is the one Add gave it, and
-/// another account is there too, say so (GNOME's `show_account_added_toast`,
-/// without its "Open inbox" button).
-pub(super) fn account_added(state: &mut AppState, email: &str, out: &mut Outcome) {
+/// another account is there too, say so, with the "Open inbox" button
+/// (GNOME's `show_account_added_toast`).
+pub(super) fn account_added(
+    state: &mut AppState,
+    account: AccountId,
+    email: &str,
+    out: &mut Outcome,
+) {
     let is_pending = state
         .adding_account
         .pending_email
@@ -203,7 +209,7 @@ pub(super) fn account_added(state: &mut AppState, email: &str, out: &mut Outcome
         "",
         String::new(),
     );
-    notices::say(state, title, out);
+    notices::say_with_action(state, title, ToastAction::OpenInbox(account), out);
 }
 
 /// A check refused the form: the toast says why and the row is marked.

@@ -249,6 +249,7 @@ fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome)
         text,
         undo,
         undo_label: if undo { tr!("Undo") } else { String::new() },
+        action_label: None,
         timeout_ms: None,
         window: None,
     });

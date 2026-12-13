@@ -11,7 +11,7 @@
   --rail-bg: #e1e1e4;
   --header-bg: #f3f3f5;
   --border: rgba(0, 0, 6, 0.12);
-  --dim-fg: rgba(0, 0, 6, 0.55);
+  --dim-fg: rgba(0, 0, 6, 0.44);
   --accent: #3584e4;
   --accent-fg: #ffffff;
   --accent-soft: rgba(53, 132, 228, 0.16);
@@ -25,6 +25,10 @@
   --banner-button-bg: rgba(0, 0, 6, 0.08);
   --banner-button-hover: rgba(0, 0, 6, 0.12);
   --destructive-fg: #c01c28;
+  /* The same red at 16 %: GNOME's alert button measured (51b). */
+  --destructive-soft: rgba(192, 28, 40, 0.16);
+  /* Measured from GNOME's warning mark (`50-auth-banner`). */
+  --warning-fg: #9f4700;
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
@@ -56,6 +60,8 @@
     --banner-button-bg: rgba(255, 255, 255, 0.1);
     --banner-button-hover: rgba(255, 255, 255, 0.15);
     --destructive-fg: #ff7b63;
+    --destructive-soft: rgba(255, 123, 99, 0.16);
+    --warning-fg: #ffa348;
     --star: #ffffff;
   }
 }
@@ -944,7 +950,7 @@ button:disabled {
 .account-warning {
   display: grid;
   margin-left: auto;
-  color: #9c6e03;
+  color: var(--warning-fg);
 }
 
 /* Toasts: over the bottom of the window, above the status bar. */
@@ -1043,8 +1049,9 @@ button:disabled {
 }
 
 .dialog-buttons .destructive {
-  background: #e01b24;
-  color: #ffffff;
+  /* GNOME's alert: red words on pale red. */
+  background: var(--destructive-soft);
+  color: var(--destructive-fg);
 }
 
 .dialog-buttons .suggested {
@@ -2819,7 +2826,7 @@ button.activity-row-head:hover {
 
 .row-warning {
   display: grid;
-  color: #9c6e03;
+  color: var(--warning-fg);
 }
 
 .avatar-photo {

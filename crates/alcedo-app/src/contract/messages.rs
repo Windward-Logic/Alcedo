@@ -353,6 +353,12 @@ pub enum Intent {
     UndoToast {
         id: u32,
     },
+    /// The second button of the toast `id` (its `action_label`, as "Open
+    /// inbox"). Rust decides what it does; a toast that is gone, or has no
+    /// such button, does nothing.
+    ToastAction {
+        id: u32,
+    },
     /// The answer to the question `id`.
     AnswerConfirm {
         id: u32,

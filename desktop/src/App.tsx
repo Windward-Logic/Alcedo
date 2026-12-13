@@ -211,6 +211,7 @@ function Overlays({
   const ipc = useIpc();
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
   const undo = useCallback((id: number) => send({ type: 'UndoToast', id }), [send]);
+  const toastAction = useCallback((id: number) => send({ type: 'ToastAction', id }), [send]);
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
   const { confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
@@ -218,7 +219,7 @@ function Overlays({
   const mainToasts = useMemo(() => screen.toasts.filter((toast) => toast.window === null), [screen.toasts]);
   return (
     <>
-      <Toasts toasts={mainToasts} onUndo={undo} onDismiss={dismiss} />
+      <Toasts toasts={mainToasts} onUndo={undo} onAction={toastAction} onDismiss={dismiss} />
       {activity && (
         <ActivityDialog
           activity={activity}

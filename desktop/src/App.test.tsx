@@ -84,7 +84,7 @@ describe('App', () => {
 
   it('undoes from the toast and reports it closed', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', timeout_ms: 8000, window: null }] });
+    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Moved to Trash.', undo: true, undo_label: 'Undo', action_label: null, timeout_ms: 8000, window: null }] });
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(ipc.intent.mock.calls).toEqual([[{ type: 'UndoToast', id: 9 }], [{ type: 'DismissToast', id: 9 }]]);
@@ -92,7 +92,7 @@ describe('App', () => {
 
   it('leaves the toasts about a message in its own window to that window', async () => {
     const { emit } = await renderApp();
-    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Add at least one recipient', undo: false, undo_label: '', timeout_ms: null, window: 3 }] });
+    emit({ type: 'Toasts', toasts: [{ id: 9, text: 'Add at least one recipient', undo: false, undo_label: '', action_label: null, timeout_ms: null, window: 3 }] });
     expect(screen.queryByText('Add at least one recipient')).toBeNull();
   });
 
