@@ -390,7 +390,11 @@ pub(super) async fn apply_sent_copy_attachments(
         Ok(hits) => hits,
         Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => return Err(err),
         Err(err) => {
-            warn!(error = %err, "sent Message-ID search failed during attachment apply");
+            warn!(
+                error = %err,
+                folder = sent.id.0,
+                "sent Message-ID search failed during attachment apply"
+            );
             Vec::new()
         }
     };

@@ -32,6 +32,81 @@ impl<T, E: std::fmt::Display> ImapContext<T> for std::result::Result<T, E> {
     }
 }
 
+/// [`ImapContext::imap_ctx`] for a command on named folders: the text names
+/// the command only (see [`folder_error`]).
+pub(crate) trait ImapFolderContext<T> {
+    fn imap_folder_ctx(self, command: &str, folders: &[&str]) -> Result<T>;
+}
+
+impl<T> ImapFolderContext<T> for async_imap::error::Result<T> {
+    fn imap_folder_ctx(self, command: &str, folders: &[&str]) -> Result<T> {
+        self.map_err(|err| folder_error(command, folders, &err))
+    }
+}
+
+/// What stands in an error text for a folder name the server repeated.
+const FOLDER_PLACEHOLDER: &str = "<folder>";
+
+/// `Error::Imap("{command}: {err}")` for a failed command on `folders`.
+///
+/// Folder names are private: error texts reach warn-level logs and the
+/// window, so the names go to a debug line only. Only the server's own
+/// answer (`NO`, `BAD`) can repeat a name, so only that is redacted (see
+/// [`refusal_error`]); a transport error keeps every word, for the matchers
+/// that read them (`looks_like_network_failure`, `is_recoverable_disconnect`).
+fn folder_error(command: &str, folders: &[&str], err: &async_imap::error::Error) -> Error {
+    use async_imap::error::Error as ImapError;
+    if matches!(err, ImapError::No(_) | ImapError::Bad(_)) {
+        return refusal_error(command, folders, &err.to_string());
+    }
+    debug!(command, ?folders, error = %err, "wire: folder command failed");
+    Error::Imap(format!("{command}: {err}"))
+}
+
+/// `Error::Imap("{command}: {answer}")` for a server's refusal of a command
+/// on `folders`. Servers repeat the name in their answer (Dovecot: "Mailbox
+/// doesn't exist: Taxes"), so each copy is replaced; the server's own words
+/// stay, for the matchers that read them (the "name gone" check of a rename).
+fn refusal_error(command: &str, folders: &[&str], answer: &str) -> Error {
+    debug!(
+        command,
+        ?folders,
+        answer,
+        "wire: server refused a folder command"
+    );
+    let answer = redact_folder_names(answer, folders);
+    Error::Imap(format!("{command}: {answer}"))
+}
+
+/// `text` with every copy of each name in `names` replaced by
+/// [`FOLDER_PLACEHOLDER`], longest name first (a rename's old name is often
+/// the start of its new one). Only whole copies count (no letter or digit
+/// just before or after), so a folder named "No" leaves "Nothing" alone.
+fn redact_folder_names(text: &str, names: &[&str]) -> String {
+    let mut names: Vec<&str> = names.iter().copied().filter(|n| !n.is_empty()).collect();
+    names.sort_by_key(|name| std::cmp::Reverse(name.len()));
+    names.into_iter().fold(text.to_string(), |out, name| {
+        redact_whole_copies(&out, name)
+    })
+}
+
+fn redact_whole_copies(text: &str, name: &str) -> String {
+    let is_word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (at, _) in text.match_indices(name) {
+        let end = at + name.len();
+        if is_word(text[..at].chars().next_back()) || is_word(text[end..].chars().next()) {
+            continue;
+        }
+        out.push_str(&text[copied..at]);
+        out.push_str(FOLDER_PLACEHOLDER);
+        copied = end;
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
 /// Authentication credentials for IMAP login.
 #[derive(Clone)]
 pub enum ImapAuth {
@@ -229,10 +304,10 @@ impl ImapClient {
         self.selected = None;
         let info = if self.capabilities.condstore {
             let result = self.session.select_condstore(mailbox).await;
-            result.imap_ctx(|| format!("SELECT (CONDSTORE) {mailbox}"))?
+            result.imap_folder_ctx("SELECT (CONDSTORE)", &[mailbox])?
         } else {
             let result = self.session.select(mailbox).await;
-            result.imap_ctx(|| format!("SELECT {mailbox}"))?
+            result.imap_folder_ctx("SELECT", &[mailbox])?
         };
         self.selected = Some(mailbox.to_string());
         Ok(SelectedMailbox {
@@ -245,9 +320,10 @@ impl ImapClient {
 
     /// `STATUS mailbox (UIDNEXT)` without changing the selected mailbox.
     pub async fn status_uidnext(&mut self, mailbox: &str) -> Result<Option<u32>> {
+        debug!(mailbox, "wire: STATUS (UIDNEXT)");
         let info = self.session.status(mailbox, "(UIDNEXT)").await;
         Ok(info
-            .imap_ctx(|| format!("STATUS {mailbox} (UIDNEXT)"))?
+            .imap_folder_ctx("STATUS (UIDNEXT)", &[mailbox])?
             .uid_next)
     }
 
@@ -258,8 +334,9 @@ impl ImapClient {
         include_modseq: bool,
     ) -> Result<MailboxStatus> {
         let items = status_poll_items(include_modseq);
+        debug!(mailbox, "wire: STATUS");
         let info = self.session.status(mailbox, items).await;
-        let info = info.imap_ctx(|| format!("STATUS {mailbox}"))?;
+        let info = info.imap_folder_ctx("STATUS", &[mailbox])?;
         Ok(MailboxStatus {
             messages: info.exists,
             uidnext: info.uid_next,
@@ -270,18 +347,21 @@ impl ImapClient {
     }
 
     pub async fn create_mailbox(&mut self, mailbox: &str) -> Result<()> {
+        debug!(mailbox, "wire: CREATE");
         let result = self.session.create(mailbox).await;
-        result.imap_ctx(|| format!("CREATE {mailbox}"))
+        result.imap_folder_ctx("CREATE", &[mailbox])
     }
 
     pub async fn rename_mailbox(&mut self, from: &str, to: &str) -> Result<()> {
+        debug!(from, to, "wire: RENAME");
         let result = self.session.rename(from, to).await;
-        result.imap_ctx(|| format!("RENAME {from} {to}"))
+        result.imap_folder_ctx("RENAME", &[from, to])
     }
 
     pub async fn delete_mailbox(&mut self, mailbox: &str) -> Result<()> {
+        debug!(mailbox, "wire: DELETE");
         let result = self.session.delete(mailbox).await;
-        result.imap_ctx(|| format!("DELETE {mailbox}"))
+        result.imap_folder_ctx("DELETE", &[mailbox])
     }
 
     /// `NOOP` keepalive for an idle command session.
@@ -303,9 +383,12 @@ impl ImapClient {
 
     /// `UID SEARCH` with arbitrary criteria for the selected mailbox.
     pub async fn uid_search(&mut self, criteria: &str) -> Result<Vec<u32>> {
+        // The criteria can carry a Message-ID or the words searched for, so
+        // only a debug line names them.
         let criteria = search_criteria_with_charset(criteria);
+        debug!(criteria, "wire: UID SEARCH");
         let uids = self.session.uid_search(&criteria).await;
-        let uids = uids.imap_ctx(|| format!("UID SEARCH {criteria}"))?;
+        let uids = uids.imap_ctx(|| "UID SEARCH".to_string())?;
         Ok(uids.into_iter().collect())
     }
 
@@ -491,8 +574,12 @@ impl ImapClient {
         let uid_set = uid.to_string();
         let verified = self.move_or_copy_delete_set(&uid_set, dest_mailbox).await?;
         if !verified && self.uid_is_present(uid).await? {
+            debug!(
+                uid,
+                dest_mailbox, "UID MOVE left the message in the source folder"
+            );
             return Err(Error::Imap(format!(
-                "UID MOVE {uid} to {dest_mailbox} left the message in the source folder"
+                "UID MOVE {uid} left the message in the source folder"
             )));
         }
         Ok(())
@@ -609,7 +696,6 @@ impl ImapClient {
         flags: &str,
     ) -> Result<AppendedMail> {
         debug!(mailbox, flags, bytes = rfc822.len(), "wire: APPEND");
-        let context = || format!("APPEND {mailbox}");
         let flags = if flags.is_empty() {
             String::new()
         } else {
@@ -617,28 +703,24 @@ impl ImapClient {
         };
         let quoted = imap_quoted_astring(mailbox);
         let command = format!("APPEND {quoted}{flags} {{{}}}", rfc822.len());
-        let id = self.session.run_command(&command).await.imap_ctx(context)?;
+        let id = self.session.run_command(&command).await;
+        let id = id.imap_folder_ctx("APPEND", &[mailbox])?;
 
         let missing = "no continuation from server";
-        read_append_response(
-            &mut self.session,
-            mailbox,
-            missing,
-            |response| match response {
-                Response::Continue { .. } => Some(Ok(())),
-                Response::Done {
-                    tag,
-                    status,
-                    information,
-                    ..
-                } if *tag == id => Some(Err(append_done_error(
-                    mailbox,
-                    status,
-                    information.as_deref(),
-                ))),
-                _ => None,
-            },
-        )
+        read_append_response(&mut self.session, missing, |response| match response {
+            Response::Continue { .. } => Some(Ok(())),
+            Response::Done {
+                tag,
+                status,
+                information,
+                ..
+            } if *tag == id => Some(Err(append_done_error(
+                mailbox,
+                status,
+                information.as_deref(),
+            ))),
+            _ => None,
+        })
         .await?;
 
         let stream = self.session.get_mut();
@@ -647,10 +729,10 @@ impl ImapClient {
             stream.write_all(b"\r\n").await?;
             stream.flush().await
         };
-        written.await.imap_ctx(context)?;
+        written.await.imap_ctx(|| "APPEND".to_string())?;
 
         let missing = "no tagged completion from server";
-        read_append_response(&mut self.session, mailbox, missing, |response| {
+        read_append_response(&mut self.session, missing, |response| {
             let Response::Done {
                 tag,
                 status,
@@ -899,21 +981,19 @@ const APPEND_UNTAGGED_LIMIT: usize = 32;
 /// [`APPEND_UNTAGGED_LIMIT`] unrelated untagged responses.
 async fn read_append_response<T>(
     session: &mut Session<ImapTransport>,
-    mailbox: &str,
     missing: &str,
     mut pick: impl FnMut(&Response<'_>) -> Option<Result<T>>,
 ) -> Result<T> {
     for _ in 0..APPEND_UNTAGGED_LIMIT {
-        let response = session
-            .read_response()
-            .await
-            .imap_ctx(|| format!("APPEND {mailbox}"))?
-            .ok_or_else(|| Error::Imap(format!("APPEND {mailbox}: connection lost")))?;
+        let response = session.read_response().await;
+        let response = response
+            .imap_ctx(|| "APPEND".to_string())?
+            .ok_or_else(|| Error::Imap("APPEND: connection lost".to_string()))?;
         if let Some(result) = pick(response.parsed()) {
             return result;
         }
     }
-    Err(Error::Imap(format!("APPEND {mailbox}: {missing}")))
+    Err(Error::Imap(format!("APPEND: {missing}")))
 }
 
 fn appended_mail_from_code(code: Option<&imap_proto::ResponseCode<'_>>) -> AppendedMail {
@@ -938,8 +1018,8 @@ fn append_done_error(mailbox: &str, status: &Status, information: Option<&str>) 
         _ => "error",
     };
     match information.map(str::trim).filter(|info| !info.is_empty()) {
-        Some(info) => Error::Imap(format!("APPEND {mailbox}: {kind} {info}")),
-        None => Error::Imap(format!("APPEND {mailbox}: {kind}")),
+        Some(info) => refusal_error("APPEND", &[mailbox], &format!("{kind} {info}")),
+        None => Error::Imap(format!("APPEND: {kind}")),
     }
 }
 
@@ -983,6 +1063,9 @@ pub fn imap_quoted_astring(value: &str) -> String {
 pub fn imap_header_message_id_search(hdr: &str) -> String {
     format!("HEADER Message-ID {}", imap_quoted_astring(hdr.trim()))
 }
+
+#[cfg(test)]
+mod error_texts;
 
 #[cfg(test)]
 mod tests {
@@ -1055,16 +1138,16 @@ mod tests {
     #[test]
     fn append_rejected_draft_flag_detects_server_no() {
         assert!(append_rejected_draft_flag(&Error::Imap(
-            "APPEND Drafts: NO [NOPERM] The \\Draft flag is not supported".into()
+            "APPEND: NO [NOPERM] The \\Draft flag is not supported".into()
         )));
         assert!(append_rejected_draft_flag(&Error::Imap(
-            "APPEND Drafts: NO Invalid system flag".into()
+            "APPEND: NO Invalid system flag".into()
         )));
         assert!(!append_rejected_draft_flag(&Error::Imap(
-            "APPEND Drafts: NO Quota exceeded".into()
+            "APPEND: NO Quota exceeded".into()
         )));
         assert!(!append_rejected_draft_flag(&Error::Imap(
-            "APPEND Drafts: could not append mail to mailbox".into()
+            "APPEND: could not append mail to mailbox".into()
         )));
     }
 
