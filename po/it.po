@@ -1258,7 +1258,7 @@ msgstr "Modifica cartella"
 #: crates/alcedo-app/src/state/contacts/groups.rs:299
 #: crates/alcedo-app/src/state/contacts.rs:1015
 #: crates/alcedo-app/src/state/identities.rs:206
-#: crates/alcedo-app/src/state/preferences.rs:676
+#: crates/alcedo-app/src/state/preferences.rs:694
 #: crates/alcedo-app/src/state/rules/editor.rs:436
 #: crates/alcedo-app/src/state/signature_dialog.rs:252
 #: crates/alcedo-app/src/state/snippets_prefs.rs:280
@@ -2660,7 +2660,7 @@ msgstr "{email} aggiunto"
 #: crates/alcedo-app/src/state/keyboard.rs:188
 #: crates/alcedo-app/src/state/keyboard.rs:202
 #: crates/alcedo-app/src/state/overlays.rs:312
-#: crates/alcedo-app/src/state/preferences.rs:677
+#: crates/alcedo-app/src/state/preferences.rs:695
 #: crates/alcedo-app/src/state/removing_account.rs:60
 #: crates/alcedo-app/src/state/rules/editor.rs:435
 #: crates/alcedo-app/src/state/rules.rs:764
@@ -2823,7 +2823,7 @@ msgstr "Il messaggio non è stato inviato."
 
 #: crates/alcedo-app/src/state/asking.rs:426
 #: crates/alcedo-app/src/state/asking.rs:464
-#: crates/alcedo-app/src/state/preferences.rs:678
+#: crates/alcedo-app/src/state/preferences.rs:696
 #: crates/alcedo-ui/src/account_settings.rs:1812
 #: crates/alcedo-ui/src/composer.rs:2511
 #: crates/alcedo-ui/src/mail/drafts.rs:39
