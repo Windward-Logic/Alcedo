@@ -5,9 +5,10 @@
 // and gio; the end checks that nothing was opened.
 //
 // A password account is added (it appears in the folder pane), a login the
-// mock server refuses shows GNOME's message, a Microsoft account is added
-// through the fake flow, a sign-in that waits for the browser is cancelled,
-// and a refused browser sign-in is shown in the dialog.
+// mock server refuses shows GNOME's message (the account is in the folder
+// pane with no folders), a Microsoft account is added through the fake flow,
+// a sign-in that waits for the browser is cancelled, and a refused browser
+// sign-in is shown in the dialog.
 //
 // WebKitWebDriver types capitals as small letters, so every address and
 // password here is in small letters.
@@ -89,6 +90,9 @@ try {
   await waitUntil('the sign-in notice', async () =>
     (await value(`[...document.querySelectorAll('.banner.warning')].map((b) => b.textContent).join('|')`)).startsWith('Ada:'),
   );
+  // GNOME lists her in the folder pane too, with no folders.
+  await waitUntil('Ada in the folder pane', async () => (await accounts()).includes('Ada'));
+  if ((await foldersOf('Ada')).length !== 0) throw new Error(`Ada has folders: ${await foldersOf('Ada')}`);
 
   // 3. Microsoft through the fake browser sign-in: the address picks it.
   await openFromPane();

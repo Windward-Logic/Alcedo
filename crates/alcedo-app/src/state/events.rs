@@ -292,13 +292,27 @@ pub(super) fn apply<Tz: TimeZone>(
 /// An account the engine announced, new or changed.
 fn account_known(state: &mut AppState, account: Account, out: &mut Outcome) {
     let is_first = state.accounts.is_empty();
-    match state.accounts.iter_mut().find(|a| a.id == account.id) {
-        Some(slot) => *slot = account,
-        None => state.accounts.push(account),
-    }
+    let id = account.id;
+    let is_new = match state.accounts.iter_mut().find(|a| a.id == id) {
+        Some(slot) => {
+            *slot = account;
+            false
+        }
+        None => {
+            state.accounts.push(account);
+            true
+        }
+    };
     out.patch(PatchKind::Accounts {
         accounts: state.account_dtos(),
     });
+    // The folder pane shows every account, as GNOME's does, also one with no
+    // folders yet (a login the server refused): its heading needs a tree.
+    if is_new {
+        out.patch(PatchKind::FolderTree {
+            tree: state.folder_tree_dto(id),
+        });
+    }
     columns::names_changed(state, out);
     composing::accounts_changed(state, out);
     drafting::ask_about_recovered(state, out);

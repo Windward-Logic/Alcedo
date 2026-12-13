@@ -796,6 +796,38 @@ fn account_removed_leaves_its_folder() {
     );
 }
 
+/// GNOME lists every account in the folder pane, folders or not: an account
+/// whose login the server refused has none, and its heading still shows.
+#[test]
+fn an_account_added_with_no_folders_is_in_the_folder_pane() {
+    let fixture = MockFixture::standard(base());
+    let mut state = state_with(&fixture, ViewKey::Everything);
+    let mut account = fixture.accounts[0].clone();
+    account.id = AccountId(uuid::Uuid::from_u128(0xada));
+    account.email = "ada@mail.example".into();
+
+    let out = state.apply_event(SyncEvent::AccountAdded(account.clone()), &base());
+
+    let tree = out.patches.iter().find_map(|patch| match patch {
+        PatchKind::FolderTree { tree } if tree.account == account.id => Some(tree),
+        _ => None,
+    });
+    let tree = tree.expect("a tree for the new account");
+    assert!(tree.nodes.is_empty());
+    assert!(!tree.collapsed);
+    // The same as a new window would draw from the snapshot.
+    let snapshot = state.snapshot(0, &base());
+    assert!(snapshot.folder_trees.contains(tree));
+
+    // A changed account sends no tree: its folders are as they were.
+    let out = state.apply_event(SyncEvent::AccountUpdated(account), &base());
+    assert!(
+        !out.patches
+            .iter()
+            .any(|patch| matches!(patch, PatchKind::FolderTree { .. }))
+    );
+}
+
 #[test]
 fn collapsing_a_folder_hides_its_children_and_is_saved() {
     let fixture = MockFixture::standard(base());
