@@ -4,7 +4,7 @@
 //! as done, or drop every folder a `LIST` did not name.
 
 use super::*;
-use crate::scripted_server::{Reply, scripted_client};
+use crate::scripted_server::{Reply, scripted_client, scripted_client_with};
 use alcedo_core::{FolderId, is_auth_failure, looks_like_network_failure};
 
 /// Outlook answers every command this way while its back end is down.
@@ -124,4 +124,79 @@ async fn a_fetched_body_literal_is_read_whole_with_its_date() {
         fetched.internaldate.map(|date| date.to_rfc3339()),
         Some("2026-07-17T02:44:25+00:00".to_string())
     );
+}
+
+#[tokio::test]
+async fn a_refused_flag_store_is_an_error_not_done() {
+    let mut client = scripted_client(vec![(
+        "UID STORE",
+        Reply::Tagged("NO [NOPERM] Permission denied".into()),
+    )])
+    .await;
+
+    let result = client.uid_store_flags(42, Some(true), None).await;
+
+    assert!(result.is_err(), "refused STORE read as {result:?}");
+}
+
+#[tokio::test]
+async fn a_refused_unflag_of_other_deleted_mail_stops_the_expunge() {
+    // Without UIDPLUS, mail another client flagged \Deleted is un-flagged
+    // around the whole-mailbox EXPUNGE. If that STORE is refused, the
+    // EXPUNGE would delete it on the server.
+    let (mut client, log) = scripted_client_with(
+        ImapServerCaps::default(),
+        vec![
+            ("UID STORE 4 ", Reply::Tagged("OK Store completed".into())),
+            ("UID SEARCH", Reply::answer(&["SEARCH 9"], "OK done")),
+            ("UID STORE 9 ", Reply::Tagged(OUTLOOK_DOWN.into())),
+            ("EXPUNGE", Reply::Tagged("OK Expunge completed".into())),
+        ],
+    )
+    .await;
+
+    let result = client.uid_delete(4).await;
+
+    assert!(result.is_err(), "delete read as {result:?}");
+    assert!(!log.has_command("EXPUNGE"), "{:?}", log.commands());
+}
+
+#[tokio::test]
+async fn a_store_on_a_set_that_names_no_message_is_still_done() {
+    let (mut client, log) = scripted_client_with(
+        ImapServerCaps::default(),
+        vec![("UID STORE", Reply::Tagged("NO No matching messages".into()))],
+    )
+    .await;
+
+    client.uid_store_seen_all().await.expect("mark all read");
+    client.uid_expunge_all().await.expect("empty");
+
+    assert!(!log.has_command("EXPUNGE"), "{:?}", log.commands());
+}
+
+#[tokio::test]
+async fn a_store_answer_with_flag_updates_is_done() {
+    let mut client = scripted_client(vec![(
+        "UID STORE",
+        Reply::answer(&["3 FETCH (UID 42 FLAGS (\\Seen))"], "OK Store completed"),
+    )])
+    .await;
+
+    client
+        .uid_store_flags(42, Some(true), Some(false))
+        .await
+        .expect("store");
+}
+
+#[tokio::test]
+async fn a_store_cut_off_by_a_clean_close_is_a_lost_connection() {
+    let mut client = scripted_client(vec![("UID STORE", Reply::Close)]).await;
+
+    let err = client
+        .uid_store_junk_keywords("4:5", true)
+        .await
+        .expect_err("no answer is not done");
+
+    assert_eq!(err.to_string(), "imap: UID STORE: connection lost");
 }

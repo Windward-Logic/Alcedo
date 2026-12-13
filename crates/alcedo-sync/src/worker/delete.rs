@@ -388,20 +388,27 @@ pub(super) async fn delete_draft_messages_batch(
     let (all_uids, _gone) =
         collect_draft_expunge_uids(state, folder, &messages, store, events).await?;
     let mut errors = Vec::new();
+    // Rows leave the list only when the server deleted their chunk, or the
+    // search after a failed chunk shows them gone; the rest stay listed.
+    let mut gone = Vec::new();
     for (chunk_set, chunk_uids) in format_uid_set_chunks(&all_uids, 250)
         .iter()
         .zip(all_uids.chunks(250))
     {
-        if let Err(err) = state.client_mut().uid_delete_set(chunk_set).await {
-            let _ = mark_gone_chunk_uids(state, chunk_set, chunk_uids, folder.id, store).await;
-            errors.push(err.to_string());
+        let Err(err) = state.client_mut().uid_delete_set(chunk_set).await else {
+            gone.extend_from_slice(chunk_uids);
+            continue;
+        };
+        if let Ok((_, still_present)) =
+            mark_gone_chunk_uids(state, chunk_set, chunk_uids, folder.id, store).await
+        {
+            gone.extend(chunk_uids.iter().filter(|uid| !still_present.contains(uid)));
         }
+        errors.push(err.to_string());
     }
-    if !all_uids.is_empty() {
-        store
-            .mark_deleted_by_uids(folder.id, all_uids.clone())
-            .await?;
-        for (id, _, _) in store.messages_by_uids(folder.id, &all_uids).await? {
+    if !gone.is_empty() {
+        store.mark_deleted_by_uids(folder.id, gone.clone()).await?;
+        for (id, _, _) in store.messages_by_uids(folder.id, &gone).await? {
             let _ = events.send(SyncEvent::EnvelopeRemoved { id });
         }
     }
