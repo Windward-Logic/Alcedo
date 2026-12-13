@@ -42,8 +42,13 @@ try {
         throw error;
       }
     });
+  // Each try scrolls the target into view first: the list may show only a few
+  // rows above the reader (as for row 3 below).
   const clickOn = (selector) =>
-    untilTaken(`${selector} to take the click`, async () => app.click(await app.find('css selector', selector)));
+    untilTaken(`${selector} to take the click`, async () => {
+      await app.run(`document.querySelector('${selector}')?.scrollIntoView({ block: 'center' })`);
+      await app.click(await app.find('css selector', selector));
+    });
   const row = (number) => `.row[aria-rowindex="${number}"]:not(.placeholder)`;
   const shown = (selector) =>
     waitUntil(selector, () => app.run(`return Boolean(document.querySelector('${selector}'))`), 30_000);

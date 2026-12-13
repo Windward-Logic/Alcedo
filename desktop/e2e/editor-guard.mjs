@@ -13,7 +13,7 @@
 //   the editor.
 // - the same refusal holds in a composer window of its own (task 3.10).
 // Each refusal has a positive control that shows the same step works for the
-// right sender. Run: dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh editor-guard.mjs
+// right sender. Run: e2e/headless.sh e2e/run-e2e.sh editor-guard.mjs
 import { readFileSync } from 'node:fs';
 import { openApp, pause, waitUntil } from './webdriver.mjs';
 

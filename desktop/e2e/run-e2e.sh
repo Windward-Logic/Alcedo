@@ -4,7 +4,7 @@
 # WebKitWebDriver (webkit2gtk-driver). Build first:
 #   npx tauri build --debug --no-bundle
 # Run inside the private headless shell:
-#   ALCEDO_MOCK=large dbus-run-session -- e2e/headless.sh e2e/run-e2e.sh large.mjs
+#   ALCEDO_MOCK=large e2e/headless.sh e2e/run-e2e.sh large.mjs
 # errors.mjs needs ALCEDO_MOCK=sync-error (every sync is refused once).
 # drafts.mjs runs on ALCEDO_MOCK=1, and again on ALCEDO_MOCK=draft-error (crash and recover).
 # send.mjs runs on ALCEDO_MOCK=1: its failing send uses a recipient the mock server refuses.
@@ -17,6 +17,12 @@
 # fake flow, and its new password one the mock server takes.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
+# Only inside headless.sh's private session: on any other bus the app's helpers
+# (the desktop portal, the keyring) are the owner's own.
+"$HERE/private-session.sh" --check || {
+  echo "run-e2e.sh: run it through e2e/headless.sh" >&2
+  exit 2
+}
 SCRIPT=$1
 shift
 APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}

@@ -50,6 +50,8 @@ try {
           ?.getAttribute('aria-rowindex') ?? null`),
       30_000,
     );
+    // As the other checks do: the list may show only a few rows above the reader.
+    await value(`document.querySelector('.row[aria-rowindex="${index}"]').scrollIntoView({ block: 'center' })`);
     await clickOn(`.row[aria-rowindex="${index}"]`);
     await waitUntil(`the reader to show ${subjectText}`, async () => (await text('.reader-subject')).includes(subjectText));
   };

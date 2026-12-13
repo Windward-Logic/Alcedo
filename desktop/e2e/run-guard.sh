@@ -1,5 +1,5 @@
 #!/bin/bash
-# Origin guard check, end to end: dbus-run-session -- e2e/headless.sh e2e/run-guard.sh
+# Origin guard check, end to end: e2e/headless.sh e2e/run-guard.sh
 # Needs a debug build (npx tauri build --debug --no-bundle). The app's log goes to
 # a file through a wrapper, because WebKitWebDriver swallows its output.
 set -euo pipefail
