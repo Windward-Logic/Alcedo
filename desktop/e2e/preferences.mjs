@@ -13,6 +13,12 @@
 //    tidy ("Risky extensions saved"), and still so after closing and opening
 //    the window again (which opens on the tab it last showed) and in the file.
 // 6. The tracking pixel URL is greyed until "Insert tracking pixel" is on.
+// 7. The message left open in step 4 shows GNOME's notice while the pixel or
+//    read receipts are on, and loses it when both go off (a live setting
+//    change with an open message).
+// 8. Snippets: a refused name says why under the fields; a snippet is added,
+//    renamed, put into that message from its snippet menu, "Manage snippets…"
+//    opens Preferences on Composing, and the trash button deletes it.
 //
 // WebKitWebDriver types capitals as small letters, so everything typed here
 // is in small letters. Every wait is on what the page or the file shows.
@@ -176,6 +182,77 @@ try {
   await app.click(await element(switchOf('Insert tracking pixel')));
   await waitUntil('the URL to be editable', async () => (await fieldState(url))?.disabled === false);
   await waitUntil('the file to keep the switch', () => stored().insert_tracking_pixel === true);
+
+  // 7. The notice in the open message, behind the window.
+  const notice = () => value(`document.querySelector('.composer-disclosure')?.textContent ?? ''`);
+  const PIXEL = 'A tracking image will be inserted.';
+  const RECEIPT = 'Recipients may be notified when this is read.';
+  await waitUntil('the pixel notice in the open message', async () => (await notice()) === PIXEL);
+  await app.click(await element(switchOf('Request read receipts')));
+  await waitUntil('both notices', async () => (await notice()) === `${RECEIPT} ${PIXEL}`);
+  await waitUntil('the file to keep read receipts', () => stored().request_mdn === true);
+  await app.click(await element(switchOf('Request read receipts')));
+  await app.click(await element(switchOf('Insert tracking pixel')));
+  await waitUntil('no notice', async () => (await notice()) === '');
+  await waitUntil('the file to keep both off', () => stored().request_mdn === false && stored().insert_tracking_pixel === false);
+
+  // 8. Snippets.
+  await app.click(await tab('Composing'));
+  const rowNames = () => value(`[...document.querySelectorAll('${PREFS} .snippet-row .row-title')].map((t) => t.textContent).join('|')`);
+  const EDITOR = '.snippet-dialog';
+  const editorOpen = () => value(`Boolean(document.querySelector('${EDITOR}'))`);
+  const editorInButton = (label) => `//*[contains(@class,"snippet-dialog")]//button[normalize-space()="${label}"]`;
+  await waitUntil('the demo snippets', async () => (await rowNames()) === 'Thanks|Meeting request|Out of office');
+
+  // A name the demo has already, in other letters: refused under the fields.
+  await app.click(await byXpath('Add Snippet', `//*[contains(@class,"prefs-dialog")]//button[contains(@class,"snippet-add")]`));
+  await waitUntil('the editor', editorOpen);
+  await app.type(await element(`${EDITOR} .entry-row input`), 'thanks');
+  await app.click(await byXpath('Save', editorInButton('Save')));
+  await waitUntil('the refusal', async () =>
+    (await value(`document.querySelector('${EDITOR} .snippet-error')?.textContent ?? ''`)) === 'A snippet with this name already exists',
+  );
+  if ((await rowNames()) !== 'Thanks|Meeting request|Out of office') throw new Error('a refused snippet was added');
+  // The same editor then takes another name.
+  await app.type(await element(`${EDITOR} .entry-row input`), BACKSPACE.repeat(6) + 'hello');
+  await app.type(await element(`${EDITOR} textarea`), 'kind regards');
+  await app.click(await byXpath('Save', editorInButton('Save')));
+  await waitUntil('the editor to close', async () => !(await editorOpen()));
+  await waitUntil('the new snippet last', async () => (await rowNames()) === 'Thanks|Meeting request|Out of office|hello');
+
+  // Rename it: its row opens the editor with its words.
+  await app.click(await byXpath('the hello row', `//*[contains(@class,"snippet-row")]//button[.//*[contains(@class,"row-title")][.="hello"]]`));
+  await waitUntil('the editor on hello', async () =>
+    (await value(`document.querySelector('${EDITOR} .entry-row input')?.value ?? ''`)) === 'hello',
+  );
+  if ((await value(`document.querySelector('${EDITOR} textarea').value`)) !== 'kind regards') throw new Error('the editor lost the text');
+  await app.type(await element(`${EDITOR} .entry-row input`), END + BACKSPACE.repeat(5) + 'greeting');
+  await app.click(await byXpath('Save', editorInButton('Save')));
+  await waitUntil('the new name in place', async () => (await rowNames()) === 'Thanks|Meeting request|Out of office|greeting');
+
+  // Use it from the open message's snippet menu. The window is left on
+  // Privacy, so "Manage snippets…" must bring it back to Composing.
+  await app.click(await tab('Privacy'));
+  await closePreferences();
+  const bodyNow = () => value(`document.querySelector('.composer textarea').value`);
+  const snippetMenu = async () => app.click(await element('.composer [aria-label="Insert snippet"]'));
+  await snippetMenu();
+  await app.click(await byXpath('greeting in the menu', `//*[@role='menuitem'][normalize-space()='greeting']`));
+  await waitUntil('the snippet in the message', async () => (await bodyNow()).includes('kind regards'));
+
+  await snippetMenu();
+  await app.click(await byXpath('Manage snippets…', `//*[@role='menuitem'][normalize-space()='Manage snippets…']`));
+  await waitUntil('the Preferences window', isOpen);
+  await waitUntil('Composing, not the last tab', async () => (await shownTab()) === 'Composing');
+
+  // Delete from the row's trash button.
+  await app.click(await byXpath('the greeting trash button', `//*[contains(@class,"prefs-dialog")]//button[@aria-label="Delete: greeting"]`));
+  await waitUntil('the snippet gone', async () => (await rowNames()) === 'Thanks|Meeting request|Out of office');
+  await closePreferences();
+  await snippetMenu();
+  await waitUntil('the menu without it', () =>
+    value(`[...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent).join('|') === 'Thanks|Meeting request|Out of office|Manage snippets…'`),
+  );
 
   console.log(JSON.stringify({ result: 'PASSED' }));
 } finally {
