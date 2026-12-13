@@ -1,6 +1,7 @@
 //! One command's answer, read up to its own tagged status line.
 //!
-//! async-imap's `uid_search`, `fetch`, `uid_fetch` and `uid_store` stop at the tagged line
+//! async-imap's `uid_search`, `fetch`, `uid_fetch`, `uid_store`, `expunge` and
+//! `uid_expunge` stop at the tagged line
 //! and drop it, so a server's `NO` or `BAD` comes back as success with
 //! whatever arrived first (usually nothing), and so does a connection that
 //! ends part way. Callers read that as "no such message", "nothing
@@ -164,7 +165,7 @@ mod tests {
     #[test]
     fn only_a_no_that_says_the_set_was_empty_reads_as_empty() {
         assert!(Refusal::new(&Status::No, Some("No matching messages")).says_no_match());
-        assert!(Refusal::new(&Status::No, Some("No messages")).says_no_match());
+        assert!(Refusal::new(&Status::No, Some("NO MESSAGES in mailbox")).says_no_match());
         assert!(!Refusal::new(&Status::No, Some("Permission denied")).says_no_match());
         assert!(!Refusal::new(&Status::No, None).says_no_match());
         assert!(!Refusal::new(&Status::Bad, Some("No messages")).says_no_match());

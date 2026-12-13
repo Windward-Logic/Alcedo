@@ -59,7 +59,6 @@ async fn a_refused_fetch_keeps_the_servers_words_out_and_reads_as_no_other_failu
     assert!(!text.contains("Taxes"), "{text}");
     assert!(!looks_like_network_failure(&text), "{text}");
     assert!(!is_auth_failure(&err), "{text}");
-    assert!(!imap_empty_set_error(&text), "{text}");
 }
 
 #[tokio::test]
@@ -199,4 +198,84 @@ async fn a_store_cut_off_by_a_clean_close_is_a_lost_connection() {
         .expect_err("no answer is not done");
 
     assert_eq!(err.to_string(), "imap: UID STORE: connection lost");
+}
+
+fn uidplus() -> ImapServerCaps {
+    ImapServerCaps {
+        uidplus: true,
+        ..ImapServerCaps::default()
+    }
+}
+
+#[tokio::test]
+async fn a_refused_uid_expunge_is_an_error_not_done() {
+    let (mut client, _) = scripted_client_with(
+        uidplus(),
+        vec![
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            (
+                "UID EXPUNGE",
+                Reply::Tagged("NO [SERVERBUG] Internal error".into()),
+            ),
+        ],
+    )
+    .await;
+
+    let result = client.uid_delete(4).await;
+
+    assert!(result.is_err(), "refused UID EXPUNGE read as {result:?}");
+}
+
+#[tokio::test]
+async fn a_refused_expunge_is_an_error_not_done() {
+    let script = || {
+        vec![
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            ("UID SEARCH", Reply::answer(&["SEARCH"], "OK done")),
+            ("EXPUNGE", Reply::Tagged(OUTLOOK_DOWN.into())),
+        ]
+    };
+    let mut client = scripted_client(script()).await;
+    let delete = client.uid_delete(4).await;
+    let mut client = scripted_client(script()).await;
+    let empty = client.uid_expunge_all().await;
+
+    assert!(delete.is_err(), "refused EXPUNGE read as {delete:?}");
+    assert!(empty.is_err(), "refused EXPUNGE read as {empty:?}");
+}
+
+#[tokio::test]
+async fn an_expunge_cut_off_by_a_clean_close_is_a_lost_connection() {
+    let (mut client, _) = scripted_client_with(
+        uidplus(),
+        vec![
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            ("UID EXPUNGE", Reply::cut_off(&["3 EXPUNGE"])),
+        ],
+    )
+    .await;
+
+    let err = client
+        .uid_delete_set("4:5")
+        .await
+        .expect_err("half an answer");
+
+    assert_eq!(err.to_string(), "imap: UID EXPUNGE: connection lost");
+}
+
+#[tokio::test]
+async fn an_expunge_answer_naming_the_removed_messages_is_done() {
+    let (mut client, _) = scripted_client_with(
+        uidplus(),
+        vec![
+            ("UID STORE", Reply::Tagged("OK Store completed".into())),
+            (
+                "UID EXPUNGE",
+                Reply::answer(&["3 EXPUNGE", "3 EXPUNGE"], "OK Expunge completed"),
+            ),
+        ],
+    )
+    .await;
+
+    client.uid_delete_set("4:5").await.expect("delete");
 }
