@@ -3772,7 +3772,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 65,
+      "seq": 64,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -19493,7 +19493,7 @@
               {
                 "action": "app.keyboard-shortcuts",
                 "label": "Keyboard Shortcuts",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": "Ctrl+?",
                 "submenu": null
@@ -19501,7 +19501,7 @@
               {
                 "action": "app.help",
                 "label": "Help",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": "F1",
                 "submenu": null
@@ -21801,7 +21801,7 @@
             "keys": [
               "F1"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "app.keyboard-shortcuts",
@@ -21812,7 +21812,7 @@
               "Ctrl",
               "?"
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-message-rules",
@@ -23134,7 +23134,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 67,
+      "seq": 66,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
