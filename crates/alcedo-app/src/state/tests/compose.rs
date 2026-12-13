@@ -140,6 +140,43 @@ fn compose_opens_a_new_message_from_the_folders_account() {
     assert_eq!(opened.subject, "");
 }
 
+/// Settings that reopen Everything with `last_account` chosen.
+fn everything_with(last_account: Option<AccountId>) -> SettingsDto {
+    SettingsDto {
+        message_list_mode: crate::contract::MessageListMode::Flat,
+        last_folder: Some(LastFolder::Everything),
+        last_account,
+        ..SettingsDto::default()
+    }
+}
+
+#[test]
+fn after_a_restart_on_everything_a_new_message_is_from_the_saved_account() {
+    let fixture = MockFixture::standard(base());
+    let bea = fixture.accounts[BEA].id;
+    let mut session = Session::restarted(fixture, everything_with(Some(bea)));
+
+    let opened = compose(&mut session);
+
+    assert_eq!(session.state.view, ViewKey::Everything);
+    assert_eq!(opened.account, bea);
+    assert_eq!(opened.from, email(&session, BEA));
+}
+
+#[test]
+fn a_saved_account_that_is_gone_gives_a_new_message_from_the_first() {
+    let gone = AccountId(uuid::Uuid::from_u128(0xdead));
+    let mut session =
+        Session::restarted(MockFixture::standard(base()), everything_with(Some(gone)));
+
+    let opened = compose(&mut session);
+
+    let first = session.state.ordered_accounts()[0].id;
+    assert_eq!(opened.account, first);
+    assert!(!opened.from.is_empty());
+    assert!(!opened.from_choices.is_empty());
+}
+
 #[test]
 fn a_new_message_from_everything_is_from_the_last_folders_account() {
     let mut session = Session::inbox();
