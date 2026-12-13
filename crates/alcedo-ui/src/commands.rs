@@ -745,17 +745,16 @@ pub fn scope_subtitle(scope: ShortcutScope) -> &'static str {
     }
 }
 
+/// The command other than `except_id` whose shortcut in effect is `trigger`
+/// (the rule is `alcedo_app::shortcuts::accel_in_use`, shared with the
+/// desktop app).
 pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDef> {
-    let normalized = trigger.trim();
-    if normalized.is_empty() {
-        return None;
-    }
-    command_catalog()
+    let overrides = settings::keyboard_shortcut_overrides();
+    let defaults = command_catalog()
         .iter()
-        .filter(|entry| entry.default_accel.is_some())
-        .find(|entry| {
-            entry.id != except_id && effective_accel(entry.id).as_deref() == Some(normalized)
-        })
+        .filter_map(|entry| Some((entry.id, entry.default_accel?)));
+    let id = alcedo_app::shortcuts::accel_in_use(trigger, except_id, defaults, &overrides)?;
+    catalog_entry(id)
 }
 
 #[cfg(test)]

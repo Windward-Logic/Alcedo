@@ -35,6 +35,26 @@ pub fn decode_overrides(
         .collect()
 }
 
+/// GNOME's `accel_in_use`: of `commands` (each id with its default key),
+/// the first other than `except_id` whose key in effect (the user's own,
+/// else the default) is `trigger`.
+pub fn accel_in_use<'a>(
+    trigger: &str,
+    except_id: &str,
+    commands: impl IntoIterator<Item = (&'a str, &'a str)>,
+    overrides: &HashMap<String, String>,
+) -> Option<&'a str> {
+    let trigger = trigger.trim();
+    if trigger.is_empty() {
+        return None;
+    }
+    commands
+        .into_iter()
+        .filter(|(id, _)| *id != except_id)
+        .find(|(id, default)| overrides.get(*id).map_or(*default, String::as_str) == trigger)
+        .map(|(id, _)| id)
+}
+
 /// A GNOME accelerator in the web's terms: modifiers plus the value a browser
 /// reports as `KeyboardEvent.key`. `None` for a modifier or key not known here.
 pub fn parse_accelerator(accelerator: &str) -> Option<KeyDto> {
@@ -178,6 +198,35 @@ mod tests {
             decoded.get("app.compose").map(String::as_str),
             Some("<Primary>n")
         );
+    }
+
+    const COMMANDS: [(&str, &str); 3] = [
+        ("win.mail-select-all", "<Primary>a"),
+        ("win.mail-reply", "<Primary>r"),
+        ("list.win.mail-reply", "r"),
+    ];
+
+    #[test]
+    fn a_key_in_use_names_the_command_that_has_it() {
+        let none = HashMap::new();
+        let owner = |trigger, except| accel_in_use(trigger, except, COMMANDS, &none);
+        assert_eq!(
+            owner("<Primary>r", "win.mail-select-all"),
+            Some("win.mail-reply")
+        );
+        assert_eq!(owner("r", "win.mail-reply"), Some("list.win.mail-reply"));
+        // A command's own key is no clash, and an unused key has no owner.
+        assert_eq!(owner("<Primary>r", "win.mail-reply"), None);
+        assert_eq!(owner("<Primary>j", "win.mail-reply"), None);
+        assert_eq!(owner("  ", "win.mail-reply"), None);
+    }
+
+    #[test]
+    fn a_saved_key_takes_the_place_of_the_default() {
+        let moved = HashMap::from([("win.mail-reply".to_string(), "<Primary>j".to_string())]);
+        let owner = |trigger| accel_in_use(trigger, "win.mail-select-all", COMMANDS, &moved);
+        assert_eq!(owner("<Primary>j"), Some("win.mail-reply"));
+        assert_eq!(owner("<Primary>r"), None, "the default is free again");
     }
 
     #[test]
