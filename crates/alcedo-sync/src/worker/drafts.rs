@@ -108,6 +108,25 @@ pub(super) async fn replaced_copy_is_known_present(
     }
 }
 
+/// `INTERNALDATE` of the draft copy just appended, which the next save
+/// compares with the server's to spot a newer copy from another client. The
+/// copy is saved already: a refused FETCH leaves the date unknown, as before
+/// (failing here would lose track of the new UID and append again next time).
+/// Only a lost connection or a sign-in failure stops the save.
+pub(super) async fn appended_copy_internaldate(
+    state: &mut WorkerImapState,
+    uid: u32,
+) -> Result<Option<DateTime<Utc>>> {
+    match state.client_mut().uid_fetch_internaldate(uid).await {
+        Ok(date) => Ok(date),
+        Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => Err(err),
+        Err(err) => {
+            warn!(uid, error = %err, "INTERNALDATE FETCH failed after draft APPEND; date unknown");
+            Ok(None)
+        }
+    }
+}
+
 pub(super) async fn draft_uid_confirmed_absent(
     state: &mut WorkerImapState,
     stored: &alcedo_store::StoredMessage,
@@ -897,7 +916,7 @@ pub(super) async fn save_imap_draft(
         store.mark_deleted_by_uids(drafts.id, hide_locally).await?;
     }
 
-    let last_internaldate = state.client_mut().uid_fetch_internaldate(new_uid).await?;
+    let last_internaldate = appended_copy_internaldate(state, new_uid).await?;
 
     draft.imap_draft = Some(ImapDraftRef {
         folder_id: drafts.id,

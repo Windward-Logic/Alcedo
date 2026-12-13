@@ -4,9 +4,11 @@
 //! commands. `structure`, `message` and `decode` are pure: they interpret
 //! BODYSTRUCTURE, RFC822 bytes and transfer encodings without I/O.
 
+mod answer;
 mod client;
 mod decode;
 mod fetch;
+mod fetch_item;
 mod idle;
 mod message;
 #[cfg(any(test, feature = "test-support"))]

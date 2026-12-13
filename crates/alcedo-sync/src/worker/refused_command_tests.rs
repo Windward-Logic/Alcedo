@@ -1,0 +1,150 @@
+//! What the engine does when the server refuses a `FETCH`, `STORE`,
+//! `EXPUNGE` or `LIST` (`NO`/`BAD`): an unknown answer must never read as
+//! "nothing changed", "done" or "no such folder". Each test drives the real
+//! worker code against a scripted loopback IMAP server.
+
+use super::mailbox_sync::{UnchangedEmit, sync_mailbox};
+use super::test_support::CopyFixture;
+use super::*;
+use alcedo_imap::ImapServerCaps;
+use alcedo_imap::scripted_server::{CommandLog, Reply, scripted_client_with};
+
+/// Outlook answers every command this way while its back end is down.
+const OUTLOOK_DOWN: &str = "BAD User is authenticated but not connected.";
+
+async fn state_with(
+    capabilities: ImapServerCaps,
+    script: Vec<(&'static str, Reply)>,
+) -> (WorkerImapState, CommandLog) {
+    let (client, log) = scripted_client_with(capabilities, script).await;
+    let state = WorkerImapState {
+        client: Some(client),
+        inbox: test_support::folder_with(Some(1), None),
+        recent_draft_append: None,
+        unresolved_draft_append: None,
+        closed_compose_sessions: Vec::new(),
+        pending_sent: Vec::new(),
+        watched: WatchedFolders::default(),
+        search_import_generation: Arc::new(AtomicU64::new(0)),
+        last_io: SystemTime::now(),
+    };
+    (state, log)
+}
+
+async fn folder(fixture: &CopyFixture, id: FolderId) -> Folder {
+    fixture
+        .store
+        .get_folder(id)
+        .await
+        .expect("get folder")
+        .expect("folder")
+}
+
+/// Store what the last sync of `id` saw: two messages, UIDNEXT 9, and
+/// `highest_modseq`.
+async fn record_last_sync(fixture: &CopyFixture, id: FolderId, highest_modseq: Option<u64>) {
+    let synced = Folder {
+        uidnext: Some(9),
+        highest_modseq,
+        total: 2,
+        ..folder(fixture, id).await
+    };
+    fixture
+        .store
+        .replace_folders_with_mode(
+            fixture.account.id,
+            &[synced],
+            Some(alcedo_store::FolderReplaceMode::SelectRefresh),
+        )
+        .await
+        .expect("record the last sync");
+}
+
+const CONDSTORE: ImapServerCaps = ImapServerCaps {
+    idle: false,
+    unselect: false,
+    condstore: true,
+    supports_move: false,
+    uidplus: false,
+    gmail_ext: false,
+};
+
+#[tokio::test]
+async fn a_refused_changes_fetch_leaves_the_folder_state_for_the_next_sync() {
+    // Another device read a message: HIGHESTMODSEQ moved from 5 to 9. The
+    // FETCH that would say what changed is refused.
+    let fixture = CopyFixture::new().await;
+    record_last_sync(&fixture, fixture.all_mail, Some(5)).await;
+    let all_mail = folder(&fixture, fixture.all_mail).await;
+    let (mut state, _) = state_with(
+        CONDSTORE,
+        vec![
+            (
+                "SELECT",
+                Reply::answer(
+                    &[
+                        "2 EXISTS",
+                        "OK [UIDVALIDITY 1] UIDs valid",
+                        "OK [UIDNEXT 9] Predicted next UID",
+                        "OK [HIGHESTMODSEQ 9] Highest",
+                    ],
+                    "OK [READ-WRITE] Select completed",
+                ),
+            ),
+            ("UID FETCH", Reply::Tagged(OUTLOOK_DOWN.into())),
+            ("UID SEARCH", Reply::answer(&["SEARCH 7 8"], "OK done")),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = sync_mailbox(
+        &mut state,
+        &fixture.account,
+        &all_mail,
+        &fixture.store,
+        &events,
+        UnchangedEmit::Skip,
+    )
+    .await;
+
+    // Recording modseq 9 would tell the next sync that nothing changed up to
+    // 9: the read state from the other device would never arrive.
+    let after = folder(&fixture, fixture.all_mail).await;
+    assert_eq!(
+        after.highest_modseq,
+        Some(5),
+        "sync result {:?}",
+        result.err()
+    );
+    assert!(
+        result.is_err(),
+        "an unknown change set is not \"nothing changed\""
+    );
+}
+
+#[tokio::test]
+async fn a_refused_date_fetch_after_a_draft_append_keeps_the_save() {
+    // The new copy is on the server already; an error here would fail the
+    // save before the composer learns the new UID, so it would append again.
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![("UID FETCH", Reply::Tagged(OUTLOOK_DOWN.into()))],
+    )
+    .await;
+
+    let date = super::drafts::appended_copy_internaldate(&mut state, 41).await;
+
+    assert!(matches!(date, Ok(None)), "{date:?}");
+}
+
+#[tokio::test]
+async fn a_lost_connection_before_the_date_of_a_draft_append_still_stops_the_save() {
+    let (mut state, _) =
+        state_with(ImapServerCaps::default(), vec![("UID FETCH", Reply::Close)]).await;
+
+    let date = super::drafts::appended_copy_internaldate(&mut state, 41).await;
+
+    let err = date.expect_err("a lost connection is not an unknown date");
+    assert!(session::is_recoverable_disconnect(&err), "{err}");
+}
