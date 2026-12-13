@@ -26,8 +26,13 @@ url = { workspace = true }
 uuid = { workspace = true }
 ts-rs = { version = "12.0.1", optional = true }
 
+# The StatusNotifierItem tray shared by the GNOME and desktop apps (feature `tray`).
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { workspace = true, optional = true }
+
 [dev-dependencies]
 tempfile = { workspace = true }
 
 [features]
 ts = ["dep:ts-rs"]
+tray = ["dep:ksni"]
