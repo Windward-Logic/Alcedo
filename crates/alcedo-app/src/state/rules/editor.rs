@@ -388,6 +388,18 @@ pub(super) fn save(
         "rule editor: saved"
     );
     state.rules.editor = None;
+    // The dialog's copy is what its switch sends next. Until the engine's
+    // list comes back, an edited rule is kept as saved, so a switch flipped
+    // meanwhile does not send the rule as it was before the edit. A new rule
+    // waits for the engine's list, which says where it goes.
+    if let Some(kept) = state
+        .rules
+        .accounts
+        .get_mut(&account)
+        .and_then(|kept| kept.rules.iter_mut().find(|rule| rule.id == rule_id))
+    {
+        *kept = draft.clone();
+    }
     out.commands.push(UiCommand::UpsertMessageRule(draft));
     if let Some(folder) = run_on {
         out.commands.push(UiCommand::RunMessageRules {

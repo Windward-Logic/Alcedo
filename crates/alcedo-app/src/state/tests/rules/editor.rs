@@ -403,6 +403,53 @@ fn edit_opens_the_rule_as_listed_and_keeps_its_place() {
     );
 }
 
+/// Review finding: the switch copies the dialog's rule, so a switch flipped
+/// before the engine answered an edit's Save sent the rule as it was before
+/// the edit, and the engine stored that last.
+#[test]
+fn a_switch_flipped_before_the_engine_answers_an_edit_keeps_the_edit() {
+    let mut session = alice_session();
+    let alice = session.state.accounts[0].id;
+    let first = open_in(&mut session);
+    let alerts = row_named(&first, "Security alerts").id;
+    session.apply(rules(RulesAction::Edit {
+        dialog: first.id,
+        rule: alerts,
+    }));
+    change(
+        &mut session,
+        RuleEditorChange::Name {
+            value: "Alerts".into(),
+        },
+    );
+    save(&mut session);
+
+    let switched = upserts(&session.apply(rules(RulesAction::SetEnabled {
+        dialog: first.id,
+        rule: alerts,
+        enabled: false,
+    })));
+    assert_eq!(
+        switched[0].name, "Alerts",
+        "the switch sends the saved edit"
+    );
+    session.answer();
+
+    let held = session
+        .engine
+        .rules_held()
+        .iter()
+        .find(|rule| rule.id == alerts)
+        .cloned()
+        .expect("the rule is stored");
+    assert_eq!(held.name, "Alerts");
+    assert!(!held.enabled);
+    assert_eq!(
+        engine_names(&session, alice),
+        ["Invoices", "Alerts", "Keep attachments"]
+    );
+}
+
 #[test]
 fn an_edit_saved_after_the_order_changed_keeps_the_place_it_has_now() {
     let mut session = alice_session();
