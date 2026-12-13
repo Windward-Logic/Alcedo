@@ -14,11 +14,11 @@ use super::{AppState, Outcome};
 use crate::actions::{header_dto, selection_bar_dto};
 use crate::contract::{
     AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
-    FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, ReaderDto, RowDto, SelectionDto, StatusDto,
-    UnreadDto, ViewKey,
+    FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto,
+    SelectionDto, StatusDto, UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
-use crate::folder_bar::{build_folder_tree, order_accounts};
+use crate::folder_bar::{FolderTreeEntry, build_grouped_folder_tree, order_accounts};
 use crate::size_label::{format_message_size, format_size};
 use crate::status_text::{
     FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder, format_last_sync,
@@ -51,6 +51,21 @@ fn address_dtos(addresses: &[Address]) -> Vec<AddressDto> {
         .collect()
 }
 
+fn folder_node_dto(entry: FolderTreeEntry) -> FolderNodeDto {
+    FolderNodeDto {
+        id: entry.folder.id,
+        name: folder_display_name(&entry.folder),
+        kind: FolderKind::from(&entry.folder.special),
+        path: entry.folder.imap_name,
+        depth: entry.depth,
+        unread: entry.folder.unread,
+        hidden_unread: entry.hidden_unread,
+        has_children: entry.has_children,
+        expanded: entry.is_expanded,
+        selectable: entry.folder.selectable,
+    }
+}
+
 /// Names a conversation's first row lists, as in GNOME.
 const ROW_PARTICIPANTS: usize = 3;
 
@@ -77,25 +92,26 @@ impl AppState {
 
     pub(super) fn folder_tree_dto(&self, account: alcedo_core::AccountId) -> FolderTreeDto {
         let collapsed = self.collapsed_paths(account);
-        let nodes = build_folder_tree(self.account_folders(account), &collapsed)
-            .into_iter()
-            .map(|entry| FolderNodeDto {
-                id: entry.folder.id,
-                name: folder_display_name(&entry.folder),
-                kind: FolderKind::from(&entry.folder.special),
-                path: entry.folder.imap_name,
-                depth: entry.depth,
-                unread: entry.folder.unread,
-                hidden_unread: entry.hidden_unread,
-                has_children: entry.has_children,
-                expanded: entry.is_expanded,
-                selectable: entry.folder.selectable,
-            })
-            .collect();
+        let grouped = build_grouped_folder_tree(self.account_folders(account), &collapsed);
+        let personal = (!grouped.personal.is_empty()).then(|| {
+            let expanded = !self.settings.collapsed_personal_folders.contains(&account);
+            PersonalFoldersDto {
+                label: tr!("Folders"),
+                tooltip: if expanded {
+                    tr!("Collapse folders")
+                } else {
+                    tr!("Expand folders")
+                },
+                expanded,
+                unread: grouped.personal_unread,
+                nodes: grouped.personal.into_iter().map(folder_node_dto).collect(),
+            }
+        });
         FolderTreeDto {
             account,
             collapsed: self.settings.collapsed_accounts.contains(&account),
-            nodes,
+            nodes: grouped.system.into_iter().map(folder_node_dto).collect(),
+            personal,
         }
     }
 

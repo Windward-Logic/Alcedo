@@ -1,6 +1,6 @@
-// The folder pane's account picker in the real app on mock data (task 5.11a).
-// The script writes its own settings file with `folder_pane_accounts: picker`
-// (a demo run starts stacked), then:
+// The folder pane's account picker in the real app on mock data (task 5.11a),
+// then its stacked layout (task 5.11b). The script writes its own settings
+// file with `folder_pane_accounts: picker` (a demo run starts stacked), then:
 //   - the pane shows the switcher with the first account, the count caption,
 //     that account's folders only, no account headings and no footer button;
 //   - the popover lists the three accounts with a check on the current one,
@@ -9,6 +9,16 @@
 //   - after Everything is chosen (so the saved folder no longer names an
 //     account) the settings file still holds `last_account`, and after a
 //     restart the same account is chosen and Everything is still the view.
+// Then it writes the file again with `stacked`:
+//   - Carol's heading dragged onto Alice's goes first, and the order is saved;
+//   - Bob hidden from his heading's menu goes under "Hidden Accounts (1)",
+//     which opens on a click; "Unhide Account" brings him back;
+//   - Alice's "Folders" group closes and is saved;
+//   - the divider dragged far past its edge stops at 560, saved once the
+//     drag ends;
+//   - after a restart the order, the closed group and the width are kept.
+// WebKitWebDriver cannot carry a drag to its drop and its right-click ends in
+// a left click, so the drag events and the right-click are made in the page.
 // Run with ALCEDO_MOCK=1 ... run-e2e.sh picker.mjs.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -32,8 +42,8 @@ writeFileSync(
 );
 const saved = () => JSON.parse(readFileSync(settingsFile, 'utf8'));
 
-// Without GNOME's "Folders" group heading, which task 5.11b builds.
-const ALICE_FOLDERS = ['Inbox', 'Trash', 'Projects', 'Home', 'Work', '[Gmail]', 'Drafts', 'Sent', 'Junk'];
+// GNOME's order: the system folders, then the "Folders" group with Alice's own.
+const ALICE_FOLDERS = ['Inbox', 'Trash', '[Gmail]', 'Drafts', 'Sent', 'Junk', 'Folders', 'Projects', 'Home', 'Work'];
 const BOB_FOLDERS = ['Inbox', 'Drafts', 'Sent', 'Junk', 'Trash'];
 const CAROL_FOLDERS = ['Inbox', 'Drafts', 'Sent', 'Archive', 'Junk', 'Trash'];
 const row = (name) => `//*[@role="menuitemradio"][.//*[contains(@class,"switcher-name")][.="${name}"]]`;
@@ -130,5 +140,133 @@ async function run() {
   }
 }
 
+/** The stacked layout (task 5.11b). */
+async function runStacked() {
+  writeFileSync(
+    settingsFile,
+    JSON.stringify({
+      reading_pane: 'right',
+      folder_pane_accounts: 'stacked',
+      window_width: 1600,
+      window_height: 900,
+      message_list_mode: 'flat',
+    }),
+  );
+  let app = await openApp(application);
+  try {
+    const value = (script) => app.run(`return ${script}`);
+    const headings = () => value(`[...document.querySelectorAll('.account')].map((s) => s.getAttribute('aria-label'))`);
+    const headingsAre = async (what, wanted) => {
+      try {
+        await waitUntil(what, async () => JSON.stringify(await headings()) === JSON.stringify(wanted));
+      } catch (error) {
+        throw new Error(`${error.message}; the pane shows ${JSON.stringify(await headings())}`, { cause: error });
+      }
+    };
+    const header = (name) => `.account[aria-label="${name}"] .account-header`;
+    const rightClick = (selector) =>
+      app.run(`
+        const target = document.querySelector('${selector}');
+        const { x, y } = target.getBoundingClientRect();
+        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: x + 40, clientY: y + 10 }));
+        return 1;`);
+    const menuItem = async (label) => {
+      await waitUntil(`the menu item ${label}`, () =>
+        value(`[...document.querySelectorAll('.menu button')].some((b) => b.textContent === '${label}')`),
+      );
+      await app.click(await app.find('xpath', `//button[@role="menuitem"][.="${label}"]`));
+    };
+
+    await headingsAre('the three accounts', ['Alice Gmail', 'Bob Outlook', 'Carol Yahoo']);
+
+    // 7. Carol's heading dropped on Alice's.
+    const taken = await app.run(`
+      const data = new DataTransfer();
+      const fire = (selector, type) => {
+        const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+        return !document.querySelector(selector).dispatchEvent(event);
+      };
+      fire('${header('Carol Yahoo')}', 'dragstart');
+      const taken = fire('${header('Alice Gmail')}', 'dragover');
+      fire('${header('Alice Gmail')}', 'drop');
+      fire('${header('Carol Yahoo')}', 'dragend');
+      return taken;`);
+    if (!taken) throw new Error("Alice's heading did not take the drag");
+    await headingsAre('Carol first', ['Carol Yahoo', 'Alice Gmail', 'Bob Outlook']);
+    await waitUntil('the order to be saved', () => saved().account_order?.length === 3);
+    const order = saved().account_order;
+
+    // 8. Hide Bob, open the hidden area, unhide him.
+    await rightClick(header('Bob Outlook'));
+    await menuItem('Hide Account');
+    await headingsAre('Bob hidden', ['Carol Yahoo', 'Alice Gmail']);
+    const hiddenRow = () => value(`document.querySelector('.hidden-accounts .folder-name')?.textContent ?? ''`);
+    await waitUntil('the hidden area', async () => (await hiddenRow()) === 'Hidden Accounts (1)');
+    await waitUntil('Bob saved as hidden', () => saved().hidden_accounts?.length === 1);
+    if (saved().hidden_accounts[0] !== order[2]) throw new Error('the saved hidden account is not Bob');
+    await app.click(await app.find('css selector', '.hidden-accounts'));
+    await headingsAre('Bob under the open area', ['Carol Yahoo', 'Alice Gmail', 'Bob Outlook']);
+    await rightClick(header('Bob Outlook'));
+    await menuItem('Unhide Account');
+    await waitUntil('no hidden area', async () => (await hiddenRow()) === '');
+    await headingsAre('Bob back in his place', ['Carol Yahoo', 'Alice Gmail', 'Bob Outlook']);
+    await waitUntil('nothing saved as hidden', () => saved().hidden_accounts?.length === 0);
+
+    // 9. Alice's "Folders" group closes.
+    const aliceRows = () =>
+      value(`[...document.querySelectorAll('.account[aria-label="Alice Gmail"] .folder-name')].map((n) => n.textContent)`);
+    await app.click(
+      await app.find('xpath', `//*[@aria-label="Alice Gmail"]//button[contains(@class,"folder-button")][.//*[.="Folders"]]`),
+    );
+    await waitUntil('the group closed', async () => !(await aliceRows()).includes('Projects'));
+    if (!(await aliceRows()).includes('Folders')) throw new Error('the closed group lost its row');
+    await waitUntil('the closed group saved', () => saved().collapsed_personal_folders?.length === 1);
+
+    // 10. The divider dragged far past its right edge.
+    const paneWidth = () => value(`Math.round(document.querySelector('.folder-pane').getBoundingClientRect().width)`);
+    const divider = await app.find('css selector', '.pane-divider');
+    await app.request('POST', '/actions', {
+      actions: [
+        {
+          type: 'pointer',
+          id: 'mouse',
+          actions: [
+            { type: 'pointerMove', origin: { 'element-6066-11e4-a52e-4f735466cecf': divider }, x: 0, y: 0 },
+            { type: 'pointerDown', button: 0 },
+            { type: 'pointerMove', origin: 'pointer', x: 400, y: 0, duration: 100 },
+            { type: 'pointerMove', origin: 'pointer', x: 400, y: 0, duration: 100 },
+            { type: 'pointerUp', button: 0 },
+          ],
+        },
+      ],
+    });
+    await waitUntil('the width saved', () => saved().folder_pane_width === 560);
+    await waitUntil('the pane at 560', async () => (await paneWidth()) === 560);
+  } finally {
+    await app.close();
+  }
+
+  // 11. A restart keeps the order, the closed group and the width.
+  app = await openApp(application);
+  try {
+    const value = (script) => app.run(`return ${script}`);
+    const headings = () => value(`[...document.querySelectorAll('.account')].map((s) => s.getAttribute('aria-label'))`);
+    await waitUntil(
+      'the saved order after the restart',
+      async () => JSON.stringify(await headings()) === JSON.stringify(['Carol Yahoo', 'Alice Gmail', 'Bob Outlook']),
+      30_000,
+    );
+    const aliceRows = await value(
+      `[...document.querySelectorAll('.account[aria-label="Alice Gmail"] .folder-name')].map((n) => n.textContent)`,
+    );
+    if (!aliceRows.includes('Folders') || aliceRows.includes('Projects')) throw new Error(`Alice's rows: ${aliceRows}`);
+    const width = await value(`Math.round(document.querySelector('.folder-pane').getBoundingClientRect().width)`);
+    if (width !== 560) throw new Error(`the pane is ${width} wide after the restart`);
+  } finally {
+    await app.close();
+  }
+}
+
 await run();
+await runStacked();
 console.log('picker: ok');

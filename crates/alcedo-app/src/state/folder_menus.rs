@@ -62,7 +62,11 @@ fn row_of(state: &AppState, target: MenuTarget) -> Option<Row<'_>> {
         }
         MenuTarget::Account { account } => {
             state.accounts.iter().find(|a| a.id == account)?;
-            header(FolderMenuKind::AccountHeader)
+            header(if state.settings.hidden_accounts.contains(&account) {
+                FolderMenuKind::HiddenAccountHeader
+            } else {
+                FolderMenuKind::AccountHeader
+            })
         }
         MenuTarget::Pane => header(FolderMenuKind::AccountRoot),
         // The search has no row in the folder pane.

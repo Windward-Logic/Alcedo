@@ -12,7 +12,7 @@ use super::dto::{
     ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
     SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
-use super::folder_pane::AccountPickerDto;
+use super::folder_pane::{AccountPickerDto, FolderPaneDto};
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
 use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesAction,
@@ -759,6 +759,8 @@ pub struct Snapshot {
     pub about: Option<AboutDialogDto>,
     /// The account switcher, in the picker layout; `None` in the stacked one.
     pub account_picker: Option<AccountPickerDto>,
+    /// The stacked layout's headings, the hidden accounts and the divider.
+    pub folder_pane: FolderPaneDto,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -888,6 +890,10 @@ pub enum PatchKind {
     /// The account switcher on screen now; `None` once the pane is stacked.
     AccountPicker {
         picker: Option<AccountPickerDto>,
+    },
+    /// The folder pane's headings, hidden accounts and divider now.
+    FolderPane {
+        pane: FolderPaneDto,
     },
 }
 

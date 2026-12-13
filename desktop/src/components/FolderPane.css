@@ -1,0 +1,67 @@
+/* The folder pane's parts from task 5.11b: the divider on its right edge, an
+   account heading taking another's drag, the "Hidden Accounts (n)" row and
+   the "Folders" group. Colours from the window's variables, sizes in rem. */
+
+.folder-pane {
+  position: relative;
+}
+
+/* GNOME's paned handle: a thin strip over the pane's border. */
+.pane-divider {
+  position: absolute;
+  top: 0;
+  right: -0.2143rem;
+  bottom: 0;
+  z-index: 2;
+  width: 0.4286rem;
+  cursor: col-resize;
+}
+
+.pane-divider:hover,
+.pane-divider:focus-visible {
+  background: var(--accent-soft);
+  outline: none;
+}
+
+/* While the divider is dragged the pointer keeps its shape, no text is
+   selected on the way, and the mail frames do not swallow the pointer: over
+   a frame the moves and the release would go to its own document, and the
+   drag would never end. */
+body.pane-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.pane-resizing iframe {
+  pointer-events: none;
+}
+
+.account-header.drop-target {
+  border-radius: 6px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.hidden-accounts {
+  display: flex;
+  align-items: center;
+  gap: 0.5714rem;
+  width: 100%;
+  padding: 0.4286rem 0.7143rem;
+  border-top: 1px solid var(--border);
+  color: var(--dim-fg);
+}
+
+.hidden-accounts .icon {
+  flex: none;
+}
+
+/* At the default 240 px width the badge would cut "Hidden Accounts (1)" by a
+   few pixels; the pill's own padding keeps the two apart. */
+.hidden-accounts .folder-name + .badge {
+  margin-left: -0.5714rem;
+}
+
+.personal-group .folder-button {
+  color: inherit;
+}

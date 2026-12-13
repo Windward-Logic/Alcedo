@@ -1,9 +1,11 @@
-import { type MouseEvent, type ReactNode, useState } from 'react';
+import { type DragEvent, type MouseEvent, type ReactNode, useState } from 'react';
 
 import type { AccountDto } from '../bindings/AccountDto';
 import type { AccountPickerDto } from '../bindings/AccountPickerDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
+import type { FolderPaneDto } from '../bindings/FolderPaneDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
+import type { HiddenAccountsDto } from '../bindings/HiddenAccountsDto';
 import type { Intent } from '../bindings/Intent';
 import type { MenuTarget } from '../bindings/MenuTarget';
 import type { UnreadDto } from '../bindings/UnreadDto';
@@ -15,6 +17,21 @@ import { AccountChip } from './AccountChip';
 import { AccountSwitcher } from './AccountSwitcher';
 import type { Point } from './ContextMenu';
 import { Icon } from './Icon';
+import { PaneDivider } from './PaneDivider';
+import './FolderPane.css';
+
+/** What an account heading carries while it is dragged onto another. */
+const ACCOUNT_DRAG = 'application/x-alcedo-account';
+
+/** An unread count; nothing when there is none. */
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="badge" aria-label={t('{n} unread', { n: count })}>
+      {count}
+    </span>
+  );
+}
 
 interface Props {
   accounts: AccountDto[];
@@ -26,6 +43,9 @@ interface Props {
   picker?: AccountPickerDto | null;
   /** Inbox counts, for the switcher. */
   unread?: UnreadDto[];
+  /** The stacked layout's headings, the hidden accounts and the divider's
+   * limits, as Rust decides them. */
+  pane: FolderPaneDto;
   view: ViewKey;
   width: number;
   onSelect(view: ViewKey): void;
@@ -41,9 +61,9 @@ interface Props {
   onAddAccount(): void;
   /** An account was chosen in the switcher. */
   onChooseAccount?(account: string): void;
-  /** Sends an intent of the pane's own (the account picker, the account
-   * order, hidden accounts, the "Folders" group, from 5.11a/b). */
-  send?(intent: Intent): void;
+  /** Sends an intent of the pane's own: the account order, hidden accounts,
+   * the "Folders" group and the divider. */
+  send(intent: Intent): void;
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */
@@ -53,6 +73,7 @@ export function FolderPane({
   trees,
   picker = null,
   unread = [],
+  pane,
   view,
   width,
   onSelect,
@@ -63,8 +84,15 @@ export function FolderPane({
   menuButton,
   onAddAccount,
   onChooseAccount,
+  send,
 }: Props) {
+  // The divider's width while it is dragged, and after the drag until Rust
+  // sends the width it kept (`from` is the width the drag started from).
+  const [dragged, setDragged] = useState<{ from: number; width: number } | null>(null);
+  const [dropOn, setDropOn] = useState<string | null>(null);
+  const shownWidth = dragged && dragged.from === width ? dragged.width : width;
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
+  const accountOf = new Map(accounts.map((account) => [account.id, account]));
   const everything: ViewKey = { kind: 'everything' };
   // The innermost row answers; the webview's own menu never shows.
   const menuFor = (target: MenuTarget) => (event: MouseEvent) => {
@@ -72,20 +100,106 @@ export function FolderPane({
     event.stopPropagation();
     onOpenMenu(target, { x: event.clientX, y: event.clientY });
   };
-  const rows = (tree: FolderTreeDto) =>
-    tree.nodes.map((node) => (
-      <FolderRow
-        key={node.id}
-        node={node}
-        selected={view.kind === 'folder' && view.id === node.id}
-        onSelect={() => onSelect({ kind: 'folder', id: node.id })}
-        onToggle={() => onToggleFolder(tree.account, node.path)}
-        onDropMessage={(id, copy) => onDropMessage(node.id, id, copy)}
-        onContextMenu={menuFor({ kind: 'view', view: { kind: 'folder', id: node.id } })}
-      />
-    ));
+  const folderRow = (tree: FolderTreeDto, node: FolderNodeDto, indent: number) => (
+    <FolderRow
+      key={node.id}
+      node={node}
+      indent={indent}
+      selected={view.kind === 'folder' && view.id === node.id}
+      onSelect={() => onSelect({ kind: 'folder', id: node.id })}
+      onToggle={() => onToggleFolder(tree.account, node.path)}
+      onDropMessage={(id, copy) => onDropMessage(node.id, id, copy)}
+      onContextMenu={menuFor({ kind: 'view', view: { kind: 'folder', id: node.id } })}
+    />
+  );
+  /** The system folders, then GNOME's "Folders" group and, while it is open,
+   * the account's own folders one level deeper. */
+  const rows = (tree: FolderTreeDto) => {
+    const group = tree.personal;
+    return (
+      <>
+        {tree.nodes.map((node) => folderRow(tree, node, 0))}
+        {group && (
+          <li className="folder personal-group" title={group.tooltip} style={{ paddingLeft: 8 }}>
+            <button
+              type="button"
+              className="disclosure"
+              aria-label={group.tooltip}
+              aria-expanded={group.expanded}
+              onClick={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
+            >
+              <Icon name={group.expanded ? 'chevronDown' : 'chevronRight'} />
+            </button>
+            <button
+              type="button"
+              className="folder-button kind-other"
+              aria-expanded={group.expanded}
+              onClick={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
+            >
+              <Icon name="folder" />
+              <span className="folder-name">{group.label}</span>
+              {!group.expanded && <Badge count={group.unread} />}
+            </button>
+          </li>
+        )}
+        {group?.expanded && group.nodes.map((node) => folderRow(tree, node, 1))}
+      </>
+    );
+  };
+  /** An account heading with its folders (stacked layout). Headings are
+   * dragged onto each other to change the order. */
+  const section = (id: string) => {
+    const account = accountOf.get(id);
+    const tree = treeOf.get(id);
+    if (!account || !tree) return null;
+    const takesDrag = (event: DragEvent) => event.dataTransfer.types.includes(ACCOUNT_DRAG);
+    return (
+      <section key={account.id} className="account" aria-label={account.label}>
+        <button
+          type="button"
+          className={'account-header' + (dropOn === account.id ? ' drop-target' : '')}
+          aria-expanded={!tree.collapsed}
+          draggable
+          onClick={() => onToggleAccount(account.id)}
+          onContextMenu={menuFor({ kind: 'account', account: account.id })}
+          onDragStart={(event) => {
+            event.dataTransfer.setData(ACCOUNT_DRAG, account.id);
+            event.dataTransfer.effectAllowed = 'move';
+          }}
+          onDragOver={(event) => {
+            if (!takesDrag(event)) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            setDropOn(account.id);
+          }}
+          onDragLeave={() => setDropOn((on) => (on === account.id ? null : on))}
+          onDrop={(event) => {
+            setDropOn(null);
+            if (!takesDrag(event)) return;
+            event.preventDefault();
+            const moved = event.dataTransfer.getData(ACCOUNT_DRAG);
+            if (moved && moved !== account.id) send({ type: 'ReorderAccount', account: moved, before: account.id });
+          }}
+          onDragEnd={() => setDropOn(null)}
+        >
+          <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
+          <AccountChip
+            chip={{ text: account.avatar_text, accent: account.accent, photo_url: account.photo_url }}
+            size={20}
+          />
+          <span className="account-label">{account.label}</span>
+          {needsSignIn.includes(account.id) && (
+            <span className="account-warning" title={t('Sign-in required')}>
+              <Icon name="warning" />
+            </span>
+          )}
+        </button>
+        {!tree.collapsed && <ul className="folder-tree">{rows(tree)}</ul>}
+      </section>
+    );
+  };
   return (
-    <aside className="folder-pane" style={{ width }} aria-label={t('Folders')}>
+    <aside className="folder-pane" style={{ width: shownWidth }} aria-label={t('Folders')}>
       <header className="pane-title">
         {menuButton}
         <span>{t('Alcedo')}</span>
@@ -117,34 +231,15 @@ export function FolderPane({
               const tree = picker.current ? treeOf.get(picker.current) : undefined;
               return tree ? <ul className="folder-tree picked">{rows(tree)}</ul> : null;
             })()
-          : accounts.map((account) => {
-              const tree = treeOf.get(account.id);
-              if (!tree) return null;
-              return (
-                <section key={account.id} className="account" aria-label={account.label}>
-                  <button
-                    type="button"
-                    className="account-header"
-                    aria-expanded={!tree.collapsed}
-                    onClick={() => onToggleAccount(account.id)}
-                    onContextMenu={menuFor({ kind: 'account', account: account.id })}
-                  >
-                    <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
-                    <AccountChip
-                      chip={{ text: account.avatar_text, accent: account.accent, photo_url: account.photo_url }}
-                      size={20}
-                    />
-                    <span className="account-label">{account.label}</span>
-                    {needsSignIn.includes(account.id) && (
-                      <span className="account-warning" title={t('Sign-in required')}>
-                        <Icon name="warning" />
-                      </span>
-                    )}
-                  </button>
-                  {!tree.collapsed && <ul className="folder-tree">{rows(tree)}</ul>}
-                </section>
-              );
-            })}
+          : (
+              <>
+                {pane.shown.map(section)}
+                {pane.hidden && (
+                  <HiddenAccountsRow hidden={pane.hidden} onToggle={() => send({ type: 'ToggleHiddenAccounts' })} />
+                )}
+                {pane.hidden?.expanded && pane.hidden.accounts.map(section)}
+              </>
+            )}
       </div>
       {/* In the picker layout "Add Account" is in the switcher's popover. */}
       {!picker && (
@@ -155,12 +250,42 @@ export function FolderPane({
           </button>
         </footer>
       )}
+      <PaneDivider
+        width={shownWidth}
+        min={pane.min_width}
+        max={pane.max_width}
+        onPreview={(next) => setDragged({ from: width, width: next })}
+        onCommit={(next) => {
+          setDragged({ from: width, width: next });
+          send({ type: 'SetFolderPaneWidth', width: next });
+        }}
+        onCancel={() => setDragged(null)}
+      />
     </aside>
+  );
+}
+
+/** GNOME's "Hidden Accounts (n)" row: opens and closes the area under it. */
+function HiddenAccountsRow({ hidden, onToggle }: { hidden: HiddenAccountsDto; onToggle(): void }) {
+  return (
+    <button
+      type="button"
+      className="hidden-accounts"
+      title={hidden.tooltip}
+      aria-expanded={hidden.expanded}
+      onClick={onToggle}
+    >
+      <Icon name={hidden.expanded ? 'chevronDown' : 'chevronRight'} />
+      <Icon name="conceal" />
+      <span className="folder-name">{hidden.label}</span>
+      {!hidden.expanded && <Badge count={hidden.unread} />}
+    </button>
   );
 }
 
 function FolderRow({
   node,
+  indent,
   selected,
   onSelect,
   onToggle,
@@ -168,6 +293,8 @@ function FolderRow({
   onContextMenu,
 }: {
   node: FolderNodeDto;
+  /** Levels added to the node's own depth (inside the "Folders" group). */
+  indent: number;
   selected: boolean;
   onSelect(): void;
   onToggle(): void;
@@ -180,7 +307,7 @@ function FolderRow({
   return (
     <li
       className={'folder' + (selected ? ' selected' : '') + (isDropTarget ? ' drop-target' : '')}
-      style={{ paddingLeft: 8 + node.depth * 16 }}
+      style={{ paddingLeft: 8 + (node.depth + indent) * 16 }}
       // On the row, not the button: a folder that cannot be opened has a menu
       // too, and its button takes no events.
       onContextMenu={onContextMenu}
@@ -223,11 +350,7 @@ function FolderRow({
       >
         <Icon name={node.kind} />
         <span className="folder-name">{node.name}</span>
-        {unread > 0 && (
-          <span className="badge" aria-label={t('{n} unread', { n: unread })}>
-            {unread}
-          </span>
-        )}
+        <Badge count={unread} />
       </button>
     </li>
   );

@@ -163,7 +163,10 @@ pub struct FolderTreeDto {
     pub account: AccountId,
     /// The whole account is folded away in the folder pane.
     pub collapsed: bool,
+    /// The system folders (and any tree holding one), in tree order.
     pub nodes: Vec<FolderNodeDto>,
+    /// The "Folders" group; `None` when the account has no folder of its own.
+    pub personal: Option<super::PersonalFoldersDto>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

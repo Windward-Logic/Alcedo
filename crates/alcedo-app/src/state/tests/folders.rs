@@ -130,8 +130,34 @@ fn an_account_heading_offers_a_new_folder_and_its_settings() {
 
     assert_eq!(
         items(&session),
-        ["New Folder…", "Account Settings…", "-Hide Account"]
+        ["New Folder…", "Account Settings…", "Hide Account"]
     );
+}
+
+#[test]
+fn hide_account_moves_the_heading_and_its_menu_then_offers_unhide() {
+    let (mut session, _) = inbox();
+    let account = account(&session);
+
+    choose(
+        &mut session,
+        MenuTarget::Account { account },
+        "toggle-account-hidden",
+    );
+    assert_eq!(session.state.settings.hidden_accounts, [account]);
+    assert!(menu(&session).is_none());
+
+    session.apply(Intent::OpenFolderMenu {
+        target: MenuTarget::Account { account },
+    });
+    assert_eq!(
+        items(&session),
+        ["New Folder…", "Account Settings…", "Unhide Account"]
+    );
+    session.apply(Intent::RunAction {
+        id: "win.folder-ctx-toggle-account-hidden".into(),
+    });
+    assert!(session.state.settings.hidden_accounts.is_empty());
 }
 
 #[test]

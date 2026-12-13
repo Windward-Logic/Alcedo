@@ -12,6 +12,7 @@ import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { ContactsDto } from "./ContactsDto";
 import type { FolderEditorDto } from "./FolderEditorDto";
+import type { FolderPaneDto } from "./FolderPaneDto";
 import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
@@ -89,4 +90,8 @@ about: AboutDialogDto | null,
 /**
  * The account switcher, in the picker layout; `None` in the stacked one.
  */
-account_picker: AccountPickerDto | null, };
+account_picker: AccountPickerDto | null, 
+/**
+ * The stacked layout's headings, the hidden accounts and the divider.
+ */
+folder_pane: FolderPaneDto, };

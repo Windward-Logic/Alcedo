@@ -46,7 +46,7 @@ pub(super) fn save(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// Tell every window the settings.
-fn send(state: &AppState, out: &mut Outcome) {
+pub(super) fn send(state: &AppState, out: &mut Outcome) {
     out.patch(PatchKind::Settings {
         settings: Box::new(state.settings.clone()),
     });

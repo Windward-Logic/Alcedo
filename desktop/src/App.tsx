@@ -155,6 +155,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             trees={screen.folderTrees}
             picker={screen.accountPicker}
             unread={screen.unread}
+            pane={screen.folderPane}
             view={screen.view}
             width={settings.folder_pane_width}
             menuButton={screen.list.header.main_menu.map((button) => (

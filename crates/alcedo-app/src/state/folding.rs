@@ -11,7 +11,7 @@ use alcedo_core::{
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::deleting::toasts_patch;
-use super::{AppState, IntentError, Outcome, intents, settings};
+use super::{AppState, Outcome, intents, settings};
 use crate::contract::{LastFolder, PatchKind, ViewKey};
 use crate::folder_bar::find_default_folder;
 use crate::folder_editor::{FolderEditorSubmit, parent_imap};
@@ -375,9 +375,14 @@ pub(super) fn account_removed<Tz: TimeZone>(
 ) {
     // The engine will not answer for an account it no longer has.
     engine_failed(state, Some(account), out);
-    // GNOME's `finish_account_removal` forgets the chosen account with it.
-    if state.settings.last_account == Some(account) {
+    // GNOME's `finish_account_removal` forgets the account in the pane's
+    // lists, and the chosen account with it.
+    let pruned = super::folder_pane::forget_account(state, account);
+    let was_chosen = state.settings.last_account == Some(account);
+    if was_chosen {
         state.settings.last_account = None;
+    }
+    if pruned || was_chosen {
         settings::save(state, out);
     }
     if state
@@ -390,56 +395,4 @@ pub(super) fn account_removed<Tz: TimeZone>(
         state.settle_list(now, out);
         remember_view(state, out);
     }
-}
-
-/// The folder pane's account actions (account order, hidden accounts, the
-/// "Folders" group, the divider) answer this until 5.11b builds them.
-const PANE_NOT_YET: IntentError = IntentError::NotYet {
-    what: "this folder pane action",
-};
-
-/// An account header dropped in front of `before`.
-pub(super) fn reorder_account(
-    _state: &mut AppState,
-    _account: AccountId,
-    _before: AccountId,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
-}
-
-/// "Hide Account" or "Unhide Account".
-pub(super) fn set_account_hidden(
-    _state: &mut AppState,
-    _account: AccountId,
-    _hidden: bool,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
-}
-
-/// The "Hidden Accounts (n)" area opens or closes.
-pub(super) fn toggle_hidden_accounts(
-    _state: &mut AppState,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
-}
-
-/// The account's "Folders" group opens or closes.
-pub(super) fn toggle_personal_folders(
-    _state: &mut AppState,
-    _account: AccountId,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
-}
-
-/// The divider's drag ended at `width`.
-pub(super) fn set_pane_width(
-    _state: &mut AppState,
-    _width: u32,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
 }

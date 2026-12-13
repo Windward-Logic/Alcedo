@@ -15,8 +15,8 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
-    conversations, drafting, folding, identities, notices, overlays, replying, rules, sending,
-    sign_in, signing,
+    conversations, drafting, folder_pane, folding, identities, notices, overlays, replying, rules,
+    sending, sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -31,6 +31,7 @@ pub(super) fn apply<Tz: TimeZone>(
     now: &DateTime<Tz>,
 ) -> Outcome {
     let mut out = Outcome::default();
+    folder_pane::engine_event(state, matches!(event, SyncEvent::AccountAdded(_)), &mut out);
     match event {
         SyncEvent::IdentitiesUpdated {
             account,

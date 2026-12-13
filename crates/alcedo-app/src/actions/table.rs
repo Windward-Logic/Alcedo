@@ -1,6 +1,7 @@
 //! The table itself, in the order of GNOME's command catalog, which is also
 //! the order the palette keeps for rows it ranks alike.
 
+use alcedo_core::AccountId;
 use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
@@ -137,6 +138,16 @@ fn set_reading_pane(pane: ReadingPane) -> Option<Intent> {
 
 fn not_yet(_: &ActionContext) -> bool {
     false
+}
+
+/// The account whose heading (shown or hidden) the menu is open on.
+fn account_heading(context: &ActionContext) -> Option<(AccountId, FolderMenuKind)> {
+    let facts = context.folder.as_ref()?;
+    matches!(
+        facts.kind,
+        FolderMenuKind::AccountHeader | FolderMenuKind::HiddenAccountHeader
+    )
+    .then_some((facts.account?, facts.kind))
 }
 
 /// A new folder inside the folder on screen, as GNOME makes it.
@@ -823,7 +834,6 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |context| on_folder(context, |folder| Intent::DeleteFolderBefore { folder }),
         ..PLAIN
     },
-    // Hiding an account arrives in a later phase.
     ActionSpec {
         id: FOLDER_ACCOUNT_SETTINGS,
         label: || trs!("Account _Settings…"),
@@ -837,7 +847,15 @@ pub const ACTIONS: &[ActionSpec] = &[
     ActionSpec {
         id: FOLDER_TOGGLE_ACCOUNT_HIDDEN,
         label: || trs!("_Hide Account"),
-        enabled_when: not_yet,
+        enabled_when: |context| account_heading(context).is_some(),
+        // The heading's menu says "Unhide Account" for a hidden account.
+        intent: |context| {
+            let (account, kind) = account_heading(context)?;
+            Some(Intent::SetAccountHidden {
+                account,
+                hidden: kind == FolderMenuKind::AccountHeader,
+            })
+        },
         ..PLAIN
     },
     column_action!("unread"),

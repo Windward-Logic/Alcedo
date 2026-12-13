@@ -13,6 +13,7 @@ import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { ContactsDto } from '../bindings/ContactsDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
+import type { FolderPaneDto } from '../bindings/FolderPaneDto';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
@@ -82,6 +83,8 @@ export interface Screen {
   about: AboutDialogDto | null;
   /** The folder pane's account switcher; null when the pane stacks its accounts. */
   accountPicker: AccountPickerDto | null;
+  /** The stacked layout's headings, the hidden accounts and the divider's limits. */
+  folderPane: FolderPaneDto;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -128,6 +131,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     about: snapshot.about,
     // A recording from before the slot existed has none.
     accountPicker: snapshot.account_picker ?? null,
+    folderPane: snapshot.folder_pane,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -227,6 +231,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'AccountPicker':
       next.accountPicker = kind.picker;
+      break;
+    case 'FolderPane':
+      next.folderPane = kind.pane;
       break;
   }
   return { kind: 'applied', screen: next };

@@ -32,6 +32,7 @@ mod drafting;
 mod events;
 mod folder_editing;
 mod folder_menus;
+mod folder_pane;
 mod folding;
 mod help;
 mod identities;
@@ -375,6 +376,7 @@ pub struct AppState {
     help: HelpDialogs,
     /// The account switcher as last sent.
     shown_picker: account_picker::ShownPicker,
+    folder_pane: folder_pane::FolderPane,
 }
 
 impl AppState {
@@ -435,9 +437,11 @@ impl AppState {
             rules: Rules::default(),
             help: HelpDialogs::default(),
             shown_picker: account_picker::ShownPicker::default(),
+            folder_pane: folder_pane::FolderPane::default(),
         };
         // What the first snapshot holds is not news to send.
         state.shown_picker.0 = state.account_picker_dto();
+        state.folder_pane.shown = Some(state.folder_pane_dto());
         state
     }
 
@@ -504,6 +508,7 @@ impl AppState {
             shortcuts: self.shortcuts_dto(),
             about: self.about_dto(),
             account_picker: self.account_picker_dto(),
+            folder_pane: self.folder_pane_dto(),
         }
     }
 
@@ -563,6 +568,7 @@ impl AppState {
         rules::refresh(self, out);
         help::refresh(self, out);
         account_picker::refresh(self, out);
+        folder_pane::refresh(self, out);
         activity::flush(self, out);
     }
 

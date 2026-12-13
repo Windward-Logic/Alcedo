@@ -67,6 +67,8 @@ const PATHS = {
   minus: 'M3.5 8h9',
   clear: 'M5.5 3.5h8v9h-8L2 8zM8 6l3 4M11 6l-3 4',
   peek: 'M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4z',
+  // GNOME's view-conceal: the eye, struck through.
+  conceal: 'M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 6a2 2 0 1 0 0 4 2 2 0 1 0 0-4zM2.5 2.5l11 11',
   // GNOME's "edit-clear": a cross in a circle, for removing a row.
   removeRow: 'M8 2a6 6 0 1 0 0 12 6 6 0 1 0 0-12zM6 6l4 4M10 6l-4 4',
   person: 'M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4',

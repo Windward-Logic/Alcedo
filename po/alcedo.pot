@@ -97,7 +97,7 @@ msgstr ""
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:425
+#: crates/alcedo-app/src/state/events.rs:426
 #: crates/alcedo-app/src/state/rules/editor.rs:439
 #: crates/alcedo-app/src/state/rules.rs:639
 #: crates/alcedo-ui/src/account_settings.rs:1545
@@ -268,7 +268,7 @@ msgid "_Forward"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/mod.rs:182
-#: crates/alcedo-app/src/actions/table.rs:458
+#: crates/alcedo-app/src/actions/table.rs:469
 #: crates/alcedo-app/src/state/activity.rs:193
 #: crates/alcedo-ui/src/activity_log.rs:198
 #: crates/alcedo-ui/src/app.rs:218
@@ -285,7 +285,7 @@ msgid "Go to"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/mod.rs:184
-#: crates/alcedo-app/src/actions/table.rs:489
+#: crates/alcedo-app/src/actions/table.rs:500
 #: crates/alcedo-app/src/state/composing.rs:169
 #: crates/alcedo-ui/src/app.rs:205
 #: crates/alcedo-ui/src/app.rs:369
@@ -304,7 +304,7 @@ msgid "Compose"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/mod.rs:185
-#: crates/alcedo-app/src/actions/table.rs:719
+#: crates/alcedo-app/src/actions/table.rs:730
 #: crates/alcedo-ui/src/commands.rs:36
 msgid "Search"
 msgstr ""
@@ -314,7 +314,7 @@ msgstr ""
 msgid "Compose to {recipient}"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:212
+#: crates/alcedo-app/src/actions/table.rs:223
 #: crates/alcedo-app/src/state/contacts.rs:961
 #: crates/alcedo-ui/src/commands.rs:96
 #: crates/alcedo-ui/src/contacts.rs:274
@@ -324,7 +324,7 @@ msgstr ""
 msgid "Select All"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:222
+#: crates/alcedo-app/src/actions/table.rs:233
 #: crates/alcedo-app/src/state/composing.rs:170
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
@@ -339,19 +339,19 @@ msgstr ""
 msgid "Reply"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:234
+#: crates/alcedo-app/src/actions/table.rs:245
 #: crates/alcedo-ui/src/commands.rs:132
 #: crates/alcedo-ui/src/commands.rs:144
 #: crates/alcedo-ui/src/reader.rs:393
 msgid "Reply All"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:248
+#: crates/alcedo-app/src/actions/table.rs:259
 #: crates/alcedo-ui/src/reader.rs:395
 msgid "Reply to List"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:256
+#: crates/alcedo-app/src/actions/table.rs:267
 #: crates/alcedo-app/src/state/composing.rs:171
 #: crates/alcedo-ui/src/commands.rs:156
 #: crates/alcedo-ui/src/commands.rs:168
@@ -365,35 +365,35 @@ msgstr ""
 msgid "Forward"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:271
+#: crates/alcedo-app/src/actions/table.rs:282
 #: crates/alcedo-ui/src/reader.rs:400
 msgid "Reply in New Window"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:278
+#: crates/alcedo-app/src/actions/table.rs:289
 #: crates/alcedo-ui/src/reader.rs:404
 msgid "Reply All in New Window"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:285
+#: crates/alcedo-app/src/actions/table.rs:296
 #: crates/alcedo-ui/src/reader.rs:442
 msgid "Forward in New Window"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:296
+#: crates/alcedo-app/src/actions/table.rs:307
 #: crates/alcedo-ui/src/commands.rs:180
 #: crates/alcedo-ui/src/message_list/pane.rs:131
 #: crates/alcedo-ui/src/message_list/pane.rs:217
 msgid "Mark as Read"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:305
+#: crates/alcedo-app/src/actions/table.rs:316
 #: crates/alcedo-ui/src/commands.rs:192
 #: crates/alcedo-ui/src/message_list/pane.rs:216
 msgid "Mark as Unread"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:316
+#: crates/alcedo-app/src/actions/table.rs:327
 #: crates/alcedo-app/src/rule_editor_rules.rs:90
 #: crates/alcedo-core/src/rules.rs:362
 #: crates/alcedo-core/src/rules.rs:397
@@ -406,7 +406,7 @@ msgstr ""
 msgid "Star"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:331
+#: crates/alcedo-app/src/actions/table.rs:342
 #: crates/alcedo-app/src/rule_editor_rules.rs:91
 #: crates/alcedo-core/src/rules.rs:363
 #: crates/alcedo-core/src/rules.rs:398
@@ -416,32 +416,32 @@ msgstr ""
 msgid "Unstar"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:344
+#: crates/alcedo-app/src/actions/table.rs:355
 #: crates/alcedo-ui/src/commands.rs:228
 msgid "Mark as Spam"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:352
+#: crates/alcedo-app/src/actions/table.rs:363
 #: crates/alcedo-ui/src/commands.rs:240
 msgid "Mark as Not Spam"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:360
+#: crates/alcedo-app/src/actions/table.rs:371
 #: crates/alcedo-ui/src/commands.rs:252
 msgid "Move to Folder…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:369
+#: crates/alcedo-app/src/actions/table.rs:380
 #: crates/alcedo-ui/src/commands.rs:264
 msgid "Copy to Folder…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:378
+#: crates/alcedo-app/src/actions/table.rs:389
 #: crates/alcedo-ui/src/commands.rs:276
 msgid "Create Rule…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:391
+#: crates/alcedo-app/src/actions/table.rs:402
 #: crates/alcedo-app/src/state/moving.rs:34
 #: crates/alcedo-core/src/folder_ops.rs:20
 #: crates/alcedo-ui/src/commands.rs:288
@@ -454,7 +454,7 @@ msgstr ""
 msgid "Archive"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:401
+#: crates/alcedo-app/src/actions/table.rs:412
 #: crates/alcedo-app/src/delete_text.rs:48
 #: crates/alcedo-app/src/folder_text.rs:73
 #: crates/alcedo-app/src/folder_text.rs:90
@@ -480,12 +480,12 @@ msgstr ""
 msgid "Delete"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:413
+#: crates/alcedo-app/src/actions/table.rs:424
 #: crates/alcedo-ui/src/commands.rs:312
 msgid "Delete Permanently…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:430
+#: crates/alcedo-app/src/actions/table.rs:441
 #: crates/alcedo-ui/src/commands.rs:324
 #: crates/alcedo-ui/src/mail/layout.rs:248
 #: crates/alcedo-ui/src/mail/layout.rs:249
@@ -494,17 +494,17 @@ msgstr ""
 msgid "Sync Folder"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:439
+#: crates/alcedo-app/src/actions/table.rs:450
 #: crates/alcedo-ui/src/commands.rs:336
 msgid "Activity Log"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:446
+#: crates/alcedo-app/src/actions/table.rs:457
 #: crates/alcedo-ui/src/commands.rs:348
 msgid "Unified Inbox"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:469
+#: crates/alcedo-app/src/actions/table.rs:480
 #: crates/alcedo-app/src/state/activity.rs:196
 #: crates/alcedo-app/src/state/contacts/selecting.rs:103
 #: crates/alcedo-app/src/state/contacts.rs:953
@@ -524,14 +524,14 @@ msgstr ""
 msgid "Contacts"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:480
+#: crates/alcedo-app/src/actions/table.rs:491
 #: crates/alcedo-app/src/state/preferences.rs:436
 #: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:488
+#: crates/alcedo-app/src/actions/table.rs:499
 #: crates/alcedo-ui/src/commands.rs:396
 #: crates/alcedo-ui/src/mail/layout.rs:86
 #: crates/alcedo-ui/src/mail/layout.rs:87
@@ -548,45 +548,45 @@ msgstr ""
 msgid "New Message"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:502
+#: crates/alcedo-app/src/actions/table.rs:513
 #: crates/alcedo-ui/src/commands.rs:408
 #: crates/alcedo-ui/src/commands.rs:420
 msgid "Command Palette"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:503
+#: crates/alcedo-app/src/actions/table.rs:514
 #: crates/alcedo-ui/src/menu.rs:336
 msgid "_Command Palette…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:515
+#: crates/alcedo-app/src/actions/table.rs:526
 #: crates/alcedo-ui/src/commands.rs:432
 msgid "Show app rail"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:516
+#: crates/alcedo-app/src/actions/table.rs:527
 #: crates/alcedo-ui/src/menu.rs:344
 msgid "Show App _Rail"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:529
+#: crates/alcedo-app/src/actions/table.rs:540
 #: crates/alcedo-app/src/preferences_rows.rs:258
 #: crates/alcedo-ui/src/commands.rs:444
 #: crates/alcedo-ui/src/preferences.rs:123
 msgid "Show message previews"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:530
+#: crates/alcedo-app/src/actions/table.rs:541
 #: crates/alcedo-ui/src/menu.rs:345
 msgid "Show Message _Previews"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:542
+#: crates/alcedo-app/src/actions/table.rs:553
 #: crates/alcedo-ui/src/menu.rs:346
 msgid "Group by _Conversation"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:553
+#: crates/alcedo-app/src/actions/table.rs:564
 #: crates/alcedo-app/src/state/rules.rs:635
 #: crates/alcedo-app/src/state/rules.rs:720
 #: crates/alcedo-ui/src/commands.rs:456
@@ -596,24 +596,24 @@ msgstr ""
 msgid "Message Rules"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:554
+#: crates/alcedo-app/src/actions/table.rs:565
 #: crates/alcedo-ui/src/menu.rs:441
 msgid "Rules"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:565
+#: crates/alcedo-app/src/actions/table.rs:576
 #: crates/alcedo-ui/src/commands.rs:468
 #: crates/alcedo-ui/src/menu.rs:433
 msgid "New Folder…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:573
+#: crates/alcedo-app/src/actions/table.rs:584
 #: crates/alcedo-ui/src/commands.rs:480
 #: crates/alcedo-ui/src/menu.rs:434
 msgid "Edit Folder…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:586
+#: crates/alcedo-app/src/actions/table.rs:597
 #: crates/alcedo-app/src/state/adding_account.rs:298
 #: crates/alcedo-app/src/state/preferences.rs:443
 #: crates/alcedo-app/src/state/rules.rs:722
@@ -629,19 +629,19 @@ msgstr ""
 msgid "Add Account"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:587
+#: crates/alcedo-app/src/actions/table.rs:598
 #: crates/alcedo-ui/src/menu.rs:435
 msgid "Add Account…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:595
+#: crates/alcedo-app/src/actions/table.rs:606
 #: crates/alcedo-app/src/state/help.rs:67
 #: crates/alcedo-ui/src/commands.rs:504
 #: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:603
+#: crates/alcedo-app/src/actions/table.rs:614
 #: crates/alcedo-app/src/state/contacts.rs:948
 #: crates/alcedo-app/src/state/preferences.rs:444
 #: crates/alcedo-app/src/state/rules.rs:637
@@ -654,73 +654,73 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:616
+#: crates/alcedo-app/src/actions/table.rs:627
 #: crates/alcedo-ui/src/menu.rs:448
 msgid "Get Pro"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:623
+#: crates/alcedo-app/src/actions/table.rs:634
 #: crates/alcedo-app/src/state/help.rs:74
 #: crates/alcedo-ui/src/commands.rs:528
 #: crates/alcedo-ui/src/menu.rs:450
 msgid "About"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:639
+#: crates/alcedo-app/src/actions/table.rs:650
 #: crates/alcedo-ui/src/menu.rs:476
 #: crates/alcedo-ui/src/menu.rs:477
 msgid "Main Menu"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:648
+#: crates/alcedo-app/src/actions/table.rs:659
 #: crates/alcedo-app/src/preferences_rows.rs:320
 #: crates/alcedo-ui/src/theme_switcher.rs:19
 msgid "System"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:655
+#: crates/alcedo-app/src/actions/table.rs:666
 #: crates/alcedo-app/src/preferences_rows.rs:321
 #: crates/alcedo-ui/src/theme_switcher.rs:25
 msgid "Light"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:662
+#: crates/alcedo-app/src/actions/table.rs:673
 #: crates/alcedo-app/src/preferences_rows.rs:322
 #: crates/alcedo-ui/src/theme_switcher.rs:31
 msgid "Dark"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:671
+#: crates/alcedo-app/src/actions/table.rs:682
 #: crates/alcedo-ui/src/message_list/pane.rs:653
 msgid "Reading Pane on the Right"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:678
+#: crates/alcedo-app/src/actions/table.rs:689
 #: crates/alcedo-ui/src/message_list/pane.rs:657
 msgid "Reading Pane Below"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:686
+#: crates/alcedo-app/src/actions/table.rs:697
 msgid "Next Message"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:694
+#: crates/alcedo-app/src/actions/table.rs:705
 msgid "Previous Message"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:702
+#: crates/alcedo-app/src/actions/table.rs:713
 msgid "Extend Selection Down"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:710
+#: crates/alcedo-app/src/actions/table.rs:721
 msgid "Extend Selection Up"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:728
+#: crates/alcedo-app/src/actions/table.rs:739
 msgid "Clear Selection"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:750
+#: crates/alcedo-app/src/actions/table.rs:761
 #: crates/alcedo-app/src/state/removals.rs:426
 #: crates/alcedo-app/src/state/sending.rs:251
 #: crates/alcedo-ui/src/mail/delete.rs:134
@@ -730,7 +730,7 @@ msgstr ""
 msgid "Undo"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:759
+#: crates/alcedo-app/src/actions/table.rs:770
 #: crates/alcedo-app/src/folder_menu.rs:62
 #: crates/alcedo-ui/src/menu.rs:179
 #: crates/alcedo-ui/src/menu.rs:183
@@ -738,25 +738,25 @@ msgstr ""
 msgid "_New Folder…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:766
+#: crates/alcedo-app/src/actions/table.rs:777
 #: crates/alcedo-app/src/folder_menu.rs:66
 #: crates/alcedo-ui/src/menu.rs:180
 msgid "_Rename…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:773
+#: crates/alcedo-app/src/actions/table.rs:784
 #: crates/alcedo-app/src/folder_menu.rs:67
 #: crates/alcedo-ui/src/menu.rs:181
 msgid "_Delete…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:780
+#: crates/alcedo-app/src/actions/table.rs:791
 #: crates/alcedo-app/src/folder_menu.rs:109
 #: crates/alcedo-ui/src/menu.rs:208
 msgid "_Sync This Folder"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:787
+#: crates/alcedo-app/src/actions/table.rs:798
 #: crates/alcedo-app/src/folder_menu.rs:104
 #: crates/alcedo-app/src/folder_menu.rs:111
 #: crates/alcedo-ui/src/menu.rs:203
@@ -764,37 +764,37 @@ msgstr ""
 msgid "Mark All as _Read"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:794
+#: crates/alcedo-app/src/actions/table.rs:805
 #: crates/alcedo-app/src/folder_menu.rs:112
 #: crates/alcedo-ui/src/menu.rs:211
 msgid "_Search This Folder"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:801
+#: crates/alcedo-app/src/actions/table.rs:812
 #: crates/alcedo-app/src/folder_menu.rs:83
 #: crates/alcedo-ui/src/menu.rs:226
 #: crates/alcedo-ui/src/menu.rs:236
 msgid "_Expand"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:814
+#: crates/alcedo-app/src/actions/table.rs:825
 msgid "Empty Folder"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:821
+#: crates/alcedo-app/src/actions/table.rs:832
 #: crates/alcedo-app/src/folder_menu.rs:123
 #: crates/alcedo-ui/src/menu.rs:218
 msgid "_Delete All From Date…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:829
+#: crates/alcedo-app/src/actions/table.rs:839
 #: crates/alcedo-app/src/folder_menu.rs:91
 #: crates/alcedo-ui/src/menu.rs:243
 #: crates/alcedo-ui/src/menu.rs:253
 msgid "Account _Settings…"
 msgstr ""
 
-#: crates/alcedo-app/src/actions/table.rs:839
+#: crates/alcedo-app/src/actions/table.rs:849
 #: crates/alcedo-app/src/folder_menu.rs:128
 #: crates/alcedo-ui/src/menu.rs:247
 msgid "_Hide Account"
@@ -3124,6 +3124,16 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
+#: crates/alcedo-app/src/state/folder_pane.rs:52
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:197
+msgid "Collapse hidden accounts"
+msgstr ""
+
+#: crates/alcedo-app/src/state/folder_pane.rs:54
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:199
+msgid "Show hidden accounts"
+msgstr ""
+
 #: crates/alcedo-app/src/state/help.rs:79
 msgid "Legal"
 msgstr ""
@@ -3575,21 +3585,31 @@ msgstr ""
 msgid "Signature images were left out because this message already has 10 images."
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:271
+#: crates/alcedo-app/src/state/view_model.rs:101
+#: crates/alcedo-ui/src/folder_bar_personal.rs:72
+msgid "Collapse folders"
+msgstr ""
+
+#: crates/alcedo-app/src/state/view_model.rs:103
+#: crates/alcedo-ui/src/folder_bar_personal.rs:74
+msgid "Expand folders"
+msgstr ""
+
+#: crates/alcedo-app/src/state/view_model.rs:287
 #: crates/alcedo-ui/src/status_bar.rs:185
 msgid "Never synced"
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:313
-#: crates/alcedo-app/src/state/view_model.rs:315
-#: crates/alcedo-app/src/state/view_model.rs:323
+#: crates/alcedo-app/src/state/view_model.rs:329
+#: crates/alcedo-app/src/state/view_model.rs:331
+#: crates/alcedo-app/src/state/view_model.rs:339
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:372
+#: crates/alcedo-app/src/state/view_model.rs:388
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -3597,6 +3617,11 @@ msgid "{n} unread"
 msgid_plural "{n} unread"
 msgstr[0] ""
 msgstr[1] ""
+
+#: crates/alcedo-app/src/state/view_model.rs:99
+#: crates/alcedo-ui/src/folder_bar_personal.rs:17
+msgid "Folders"
+msgstr ""
 
 #. TRANSLATORS: the character between thousands in a number, e.g. "," in 5,000.
 #: crates/alcedo-app/src/status_text.rs:111
@@ -4680,14 +4705,6 @@ msgstr ""
 msgid "{label} account"
 msgstr ""
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:197
-msgid "Collapse hidden accounts"
-msgstr ""
-
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:199
-msgid "Show hidden accounts"
-msgstr ""
-
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:303
 msgid "Collapse account"
 msgstr ""
@@ -4702,18 +4719,6 @@ msgstr ""
 
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:93
 msgid "{email}\nSign-in required"
-msgstr ""
-
-#: crates/alcedo-ui/src/folder_bar_personal.rs:17
-msgid "Folders"
-msgstr ""
-
-#: crates/alcedo-ui/src/folder_bar_personal.rs:72
-msgid "Collapse folders"
-msgstr ""
-
-#: crates/alcedo-ui/src/folder_bar_personal.rs:74
-msgid "Expand folders"
 msgstr ""
 
 #: crates/alcedo-ui/src/help.rs:244
@@ -5588,7 +5593,7 @@ msgid "Could not open mail database"
 msgstr ""
 
 #: crates/alcedo/src/lib.rs:236
-#: crates/alcedo-app/src/actions/table.rs:630
+#: crates/alcedo-app/src/actions/table.rs:641
 #: crates/alcedo-ui/src/commands.rs:540
 #: crates/alcedo-ui/src/menu.rs:451
 #: crates/alcedo-ui/src/tray.rs:113

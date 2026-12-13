@@ -12,8 +12,10 @@ function renderPane(overrides: Partial<Parameters<typeof FolderPane>[0]> = {}) {
   const props = {
     accounts: snapshot.accounts,
     trees: snapshot.folder_trees,
+    pane: snapshot.folder_pane,
     view: snapshot.view,
     width: 240,
+    send: vi.fn(),
     onSelect: vi.fn(),
     onToggleFolder: vi.fn(),
     onToggleAccount: vi.fn(),
@@ -33,7 +35,7 @@ describe('FolderPane', () => {
     for (const account of snapshot.accounts) {
       const section = screen.getByRole('region', { name: account.label });
       const tree = snapshot.folder_trees.find((t) => t.account === account.id);
-      for (const node of tree?.nodes ?? []) {
+      for (const node of [...(tree?.nodes ?? []), ...(tree?.personal?.nodes ?? [])]) {
         expect(within(section).getAllByText(node.name).length).toBeGreaterThan(0);
       }
       const unread = (tree?.nodes ?? []).filter((n) => n.unread > 0);
@@ -219,6 +221,119 @@ describe('FolderPane', () => {
       const trees = snapshot.folder_trees.map((tree) => ({ ...tree, collapsed: true }));
       renderPane({ picker, trees });
       expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('the stacked layout of 5.11b', () => {
+    const [alice, bob, carol] = snapshot.accounts as [
+      (typeof snapshot.accounts)[0],
+      (typeof snapshot.accounts)[0],
+      (typeof snapshot.accounts)[0],
+    ];
+    const aliceTree = () => snapshot.folder_trees.find((t) => t.account === alice.id)!;
+    const rowNames = (section: HTMLElement) =>
+      within(section)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('.folder-name')?.textContent);
+
+    it('draws the "Folders" group after the system folders, its folders one level deeper', async () => {
+      const props = renderPane();
+      const tree = aliceTree();
+      const group = tree.personal!;
+      const section = screen.getByRole('region', { name: alice.label });
+      expect(rowNames(section)).toEqual([
+        ...tree.nodes.map((n) => n.name),
+        group.label,
+        ...group.nodes.map((n) => n.name),
+      ]);
+      const first = within(section).getByRole('button', { name: new RegExp(`^${group.nodes[0]!.name}`) }).closest('li')!;
+      expect(first.style.paddingLeft).toBe(`${8 + (group.nodes[0]!.depth + 1) * 16}px`);
+
+      await userEvent.click(within(section).getByRole('button', { name: group.label }));
+      expect(props.send).toHaveBeenCalledWith({ type: 'TogglePersonalFolders', account: alice.id });
+    });
+
+    it('hides a closed group\'s folders and counts their unread on it', () => {
+      const tree = aliceTree();
+      const closed = { ...tree, personal: { ...tree.personal!, expanded: false, unread: 6 } };
+      renderPane({ trees: [closed], accounts: [alice] });
+      const section = screen.getByRole('region', { name: alice.label });
+      expect(rowNames(section)).toEqual([...tree.nodes.map((n) => n.name), tree.personal!.label]);
+      expect(within(section).getByLabelText('6 unread')).toBeInTheDocument();
+    });
+
+    it('puts hidden accounts under their own row, opened on request', async () => {
+      const hidden = {
+        label: 'Hidden Accounts (1)',
+        tooltip: 'Show hidden accounts',
+        accounts: [bob.id],
+        expanded: false,
+        unread: 3,
+      };
+      const pane = { ...snapshot.folder_pane, shown: [carol.id, alice.id], hidden };
+      const props = renderPane({ pane });
+      expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([carol.label, alice.label]);
+      const row = screen.getByRole('button', { name: /Hidden Accounts \(1\)/ });
+      expect(row).toHaveAttribute('aria-expanded', 'false');
+      expect(within(row).getByLabelText('3 unread')).toBeInTheDocument();
+      await userEvent.click(row);
+      expect(props.send).toHaveBeenCalledWith({ type: 'ToggleHiddenAccounts' });
+    });
+
+    it('lists the hidden accounts under the open row', () => {
+      const hidden = { label: 'Hidden Accounts (1)', tooltip: '', accounts: [bob.id], expanded: true, unread: 3 };
+      renderPane({ pane: { ...snapshot.folder_pane, shown: [alice.id, carol.id], hidden } });
+      expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
+        alice.label,
+        carol.label,
+        bob.label,
+      ]);
+      const row = screen.getByRole('button', { name: /Hidden Accounts \(1\)/ });
+      expect(row).toHaveAttribute('aria-expanded', 'true');
+      expect(within(row).queryByLabelText('3 unread')).toBeNull();
+    });
+
+    it('takes an account heading dropped on another, and only that drag', () => {
+      const props = renderPane();
+      const heading = (account: typeof alice) =>
+        within(screen.getByRole('region', { name: account.label })).getByRole('button', { name: new RegExp(account.label) });
+      const dataTransfer = fakeDataTransfer({});
+      fireEvent.dragStart(heading(carol), { dataTransfer });
+      expect(fireEvent.dragOver(heading(alice), { dataTransfer })).toBe(false);
+      expect(heading(alice)).toHaveClass('drop-target');
+      fireEvent.drop(heading(alice), { dataTransfer });
+      expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'ReorderAccount', account: carol.id, before: alice.id });
+
+      // A message is not an account; a heading is not a folder.
+      const message = fakeDataTransfer({ 'application/x-alcedo-message': '7' });
+      expect(fireEvent.dragOver(heading(bob), { dataTransfer: message })).toBe(true);
+      const inbox = within(screen.getByRole('region', { name: bob.label }))
+        .getByRole('button', { name: /^Inbox/ })
+        .closest('li')!;
+      expect(fireEvent.dragOver(inbox, { dataTransfer })).toBe(true);
+    });
+
+    it('drags the divider within its limits and sends one width when the drag ends', () => {
+      const props = renderPane({ width: 300 });
+      const aside = screen.getByRole('complementary', { name: 'Folders' });
+      const divider = screen.getByRole('separator', { name: 'Folder pane width' });
+      fireEvent.mouseDown(divider, { button: 0, clientX: 300 });
+      fireEvent.mouseMove(window, { clientX: 400 });
+      expect(aside.style.width).toBe('400px');
+      fireEvent.mouseMove(window, { clientX: 2000 });
+      expect(aside.style.width).toBe(`${snapshot.folder_pane.max_width}px`);
+      expect(props.send).not.toHaveBeenCalled();
+      fireEvent.mouseUp(window, { clientX: 2000 });
+      expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'SetFolderPaneWidth', width: snapshot.folder_pane.max_width });
+      // The kept width shows until Rust sends it.
+      expect(aside.style.width).toBe(`${snapshot.folder_pane.max_width}px`);
+    });
+
+    it('moves the divider with the arrow keys', async () => {
+      const props = renderPane({ width: 300 });
+      screen.getByRole('separator').focus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(props.send).toHaveBeenCalledWith({ type: 'SetFolderPaneWidth', width: 284 });
     });
   });
 });

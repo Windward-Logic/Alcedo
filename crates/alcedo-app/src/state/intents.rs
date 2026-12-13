@@ -12,9 +12,9 @@ use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, account_picker, activity, adding_account, appearance, asking, attaching,
     auth_banner, columns, composing, contacts, conversations, deleting, folder_editing,
-    folder_menus, folding, help, identities, moving, notices, overlays, palette, preferences,
-    removing_account, replying, rules, search, sending, settings, sign_in, signature_dialog,
-    signing,
+    folder_menus, folder_pane, folding, help, identities, moving, notices, overlays, palette,
+    preferences, removing_account, replying, rules, search, sending, settings, sign_in,
+    signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
@@ -331,16 +331,16 @@ pub(super) fn apply<Tz: TimeZone>(
             account_picker::choose(state, account, &mut out)?;
         }
         Intent::ReorderAccount { account, before } => {
-            folding::reorder_account(state, account, before, &mut out)?;
+            folder_pane::reorder(state, account, before, &mut out)?;
         }
         Intent::SetAccountHidden { account, hidden } => {
-            folding::set_account_hidden(state, account, hidden, &mut out)?;
+            folder_pane::set_hidden(state, account, hidden, &mut out)?;
         }
-        Intent::ToggleHiddenAccounts => folding::toggle_hidden_accounts(state, &mut out)?,
+        Intent::ToggleHiddenAccounts => folder_pane::toggle_hidden_area(state),
         Intent::TogglePersonalFolders { account } => {
-            folding::toggle_personal_folders(state, account, &mut out)?;
+            folder_pane::toggle_personal_folders(state, account, &mut out)?;
         }
-        Intent::SetFolderPaneWidth { width } => folding::set_pane_width(state, width, &mut out)?,
+        Intent::SetFolderPaneWidth { width } => folder_pane::set_width(state, width, &mut out),
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

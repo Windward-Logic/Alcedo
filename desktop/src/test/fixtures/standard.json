@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 34,
+    "seq": 37,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -57,42 +57,6 @@
             "selectable": true
           },
           {
-            "id": 400,
-            "path": "Projects",
-            "name": "Projects",
-            "kind": "other",
-            "depth": 0,
-            "unread": 0,
-            "hidden_unread": 0,
-            "has_children": true,
-            "expanded": true,
-            "selectable": true
-          },
-          {
-            "id": 402,
-            "path": "Projects/Home",
-            "name": "Home",
-            "kind": "other",
-            "depth": 1,
-            "unread": 0,
-            "hidden_unread": 0,
-            "has_children": false,
-            "expanded": true,
-            "selectable": true
-          },
-          {
-            "id": 401,
-            "path": "Projects/Work",
-            "name": "Work",
-            "kind": "other",
-            "depth": 1,
-            "unread": 0,
-            "hidden_unread": 0,
-            "has_children": false,
-            "expanded": true,
-            "selectable": true
-          },
-          {
             "id": 300,
             "path": "[Gmail]",
             "name": "[Gmail]",
@@ -140,7 +104,51 @@
             "expanded": true,
             "selectable": true
           }
-        ]
+        ],
+        "personal": {
+          "label": "Folders",
+          "tooltip": "Collapse folders",
+          "expanded": true,
+          "unread": 0,
+          "nodes": [
+            {
+              "id": 400,
+              "path": "Projects",
+              "name": "Projects",
+              "kind": "other",
+              "depth": 0,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": true,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 402,
+              "path": "Projects/Home",
+              "name": "Home",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            },
+            {
+              "id": 401,
+              "path": "Projects/Work",
+              "name": "Work",
+              "kind": "other",
+              "depth": 1,
+              "unread": 0,
+              "hidden_unread": 0,
+              "has_children": false,
+              "expanded": true,
+              "selectable": true
+            }
+          ]
+        }
       },
       {
         "account": "22222222-2222-2222-2222-222222222222",
@@ -206,7 +214,8 @@
             "expanded": true,
             "selectable": true
           }
-        ]
+        ],
+        "personal": null
       },
       {
         "account": "33333333-3333-3333-3333-333333333333",
@@ -284,7 +293,8 @@
             "expanded": true,
             "selectable": true
           }
-        ]
+        ],
+        "personal": null
       }
     ],
     "unread": [
@@ -980,7 +990,17 @@
     },
     "shortcuts": null,
     "about": null,
-    "account_picker": null
+    "account_picker": null,
+    "folder_pane": {
+      "shown": [
+        "11111111-1111-1111-1111-111111111111",
+        "22222222-2222-2222-2222-222222222222",
+        "33333333-3333-3333-3333-333333333333"
+      ],
+      "hidden": null,
+      "min_width": 180,
+      "max_width": 560
+    }
   },
   "window": {
     "view": {
@@ -1858,7 +1878,7 @@
   },
   "multi_select": {
     "snapshot": {
-      "seq": 43,
+      "seq": 46,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -1915,42 +1935,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -1998,7 +1982,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -2064,7 +2092,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -2142,7 +2171,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -2859,7 +2889,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -3732,7 +3772,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 61,
+      "seq": 65,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3789,42 +3829,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -3872,7 +3876,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -3938,7 +3986,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -4016,7 +4065,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -4722,7 +4772,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -5569,7 +5629,7 @@
   },
   "move_picker": {
     "snapshot": {
-      "seq": 39,
+      "seq": 42,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -5626,42 +5686,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -5709,7 +5733,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -5775,7 +5843,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -5853,7 +5922,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -6650,7 +6720,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -7523,7 +7603,7 @@
   },
   "row_menu": {
     "snapshot": {
-      "seq": 45,
+      "seq": 48,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -7580,42 +7660,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -7663,7 +7707,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -7729,7 +7817,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -7807,7 +7896,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -8658,7 +8748,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -9531,7 +9631,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 45,
+      "seq": 48,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -9588,42 +9688,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -9671,7 +9735,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -9737,7 +9845,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -9815,7 +9924,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -10588,7 +10698,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -11461,7 +11581,7 @@
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 39,
+      "seq": 42,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -11518,42 +11638,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -11601,7 +11685,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -11667,7 +11795,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -11745,7 +11874,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -12544,7 +12674,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -13417,7 +13557,7 @@
   },
   "column_menu": {
     "snapshot": {
-      "seq": 39,
+      "seq": 42,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -13474,42 +13614,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -13557,7 +13661,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -13623,7 +13771,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -13701,7 +13850,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -14488,7 +14638,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -15361,7 +15521,7 @@
   },
   "conversations": {
     "snapshot": {
-      "seq": 44,
+      "seq": 47,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -15418,42 +15578,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -15501,7 +15625,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -15567,7 +15735,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -15645,7 +15814,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -16341,7 +16511,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -17214,7 +17394,7 @@
   },
   "search": {
     "snapshot": {
-      "seq": 49,
+      "seq": 52,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -17271,42 +17451,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -17354,7 +17498,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -17420,7 +17608,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -17498,7 +17687,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -17525,7 +17715,7 @@
         "view": {
           "kind": "search"
         },
-        "version": 6,
+        "version": 7,
         "total": 3,
         "conversations": false,
         "selection": {
@@ -18230,13 +18420,23 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
         "kind": "search"
       },
-      "version": 6,
+      "version": 7,
       "total": 3,
       "start": 0,
       "rows": [
@@ -18323,7 +18523,7 @@
   },
   "main_menu": {
     "snapshot": {
-      "seq": 35,
+      "seq": 38,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -18380,42 +18580,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -18463,7 +18627,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -18529,7 +18737,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -18607,7 +18816,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -19716,7 +19926,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -20589,7 +20809,7 @@
   },
   "palette": {
     "snapshot": {
-      "seq": 37,
+      "seq": 40,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -20646,42 +20866,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -20729,7 +20913,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -20795,7 +21023,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -20873,7 +21102,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -22021,7 +22251,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
@@ -22894,7 +23134,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 63,
+      "seq": 67,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -22951,42 +23191,6 @@
               "selectable": true
             },
             {
-              "id": 400,
-              "path": "Projects",
-              "name": "Projects",
-              "kind": "other",
-              "depth": 0,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": true,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 402,
-              "path": "Projects/Home",
-              "name": "Home",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
-              "id": 401,
-              "path": "Projects/Work",
-              "name": "Work",
-              "kind": "other",
-              "depth": 1,
-              "unread": 0,
-              "hidden_unread": 0,
-              "has_children": false,
-              "expanded": true,
-              "selectable": true
-            },
-            {
               "id": 300,
               "path": "[Gmail]",
               "name": "[Gmail]",
@@ -23034,7 +23238,51 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": {
+            "label": "Folders",
+            "tooltip": "Collapse folders",
+            "expanded": true,
+            "unread": 0,
+            "nodes": [
+              {
+                "id": 400,
+                "path": "Projects",
+                "name": "Projects",
+                "kind": "other",
+                "depth": 0,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": true,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 402,
+                "path": "Projects/Home",
+                "name": "Home",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              },
+              {
+                "id": 401,
+                "path": "Projects/Work",
+                "name": "Work",
+                "kind": "other",
+                "depth": 1,
+                "unread": 0,
+                "hidden_unread": 0,
+                "has_children": false,
+                "expanded": true,
+                "selectable": true
+              }
+            ]
+          }
         },
         {
           "account": "22222222-2222-2222-2222-222222222222",
@@ -23100,7 +23348,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         },
         {
           "account": "33333333-3333-3333-3333-333333333333",
@@ -23178,7 +23427,8 @@
               "expanded": true,
               "selectable": true
             }
-          ]
+          ],
+          "personal": null
         }
       ],
       "unread": [
@@ -23925,7 +24175,17 @@
       },
       "shortcuts": null,
       "about": null,
-      "account_picker": null
+      "account_picker": null,
+      "folder_pane": {
+        "shown": [
+          "11111111-1111-1111-1111-111111111111",
+          "22222222-2222-2222-2222-222222222222",
+          "33333333-3333-3333-3333-333333333333"
+        ],
+        "hidden": null,
+        "min_width": 180,
+        "max_width": 560
+      }
     },
     "window": {
       "view": {
