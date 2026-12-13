@@ -27,7 +27,7 @@ use super::identities::{self, IdentityDialog};
 use super::preferences::{self, Window};
 use super::sign_in::{self, SignInFailure};
 use super::signature_dialog::{self, SignatureDialog};
-use super::{AppState, Effect, IntentError, Outcome, composing};
+use super::{AppState, Effect, IntentError, Outcome, composing, notices};
 use crate::account_settings_form::{
     AccountSettingsForm, SAVED_PASSWORD_MASK, TypedPasswords, settings_field_for_message,
 };
@@ -36,7 +36,8 @@ use crate::activity_log::{ActivityOutcome, KIND_ACCOUNT};
 use crate::avatar_rules::AvatarRefusal;
 use crate::contract::{
     AccountChipDto, AccountFormField, AccountPasswords, AccountSettingsChange, AccountSettingsDto,
-    AccountSettingsLabels, FormSecret, LeaveAnswer, SettingsSecurityOptionDto, SmtpSecurityChoice,
+    AccountSettingsLabels, FormSecret, LeaveAnswer, SettingsSecurityOptionDto, SignInPlace,
+    SmtpSecurityChoice,
 };
 use crate::from_addresses::{FromAddressRows, from_addresses_detail};
 
@@ -251,14 +252,31 @@ pub(super) fn pick_photo(
     Ok(())
 }
 
-/// "Sign in again" started the sign-in `sign_in` for `account`: the page of
-/// that account owns it (its spinner, and its end).
-pub(super) fn sign_in_started(state: &mut AppState, account: AccountId, sign_in: u32) {
+/// "Sign in again" for `account`, in the account page's place: the page of
+/// that account owns it (its spinner, and its end). One already running
+/// there is not stopped; the window says why (the main window when no
+/// window is open).
+pub(super) fn sign_in_again(
+    state: &mut AppState,
+    account: AccountId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let started = sign_in::start_again(state, SignInPlace::AccountPage, account, out)?;
+    let Some(sign_in) = started else {
+        tracing::info!(account = ?account, "sign in again: one runs on the page already");
+        if preferences::is_open(state) {
+            preferences::toast(state, sign_in::already_running());
+        } else {
+            notices::say(state, sign_in::already_running(), out);
+        }
+        return Ok(());
+    };
     let Some(page) = page_of_account(state, account) else {
-        return;
+        return Ok(());
     };
     page.sign_in = Some(sign_in);
     preferences::toast(state, tr!("Opening browser for sign-in…"));
+    Ok(())
 }
 
 /// The password of `account`'s page takes the keyboard, when that page is

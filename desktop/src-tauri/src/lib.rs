@@ -13,6 +13,8 @@ mod commands;
 mod e2e_files;
 #[cfg(debug_assertions)]
 mod e2e_guard;
+#[cfg(debug_assertions)]
+mod e2e_sign_in_hold;
 mod editor_page;
 mod engine;
 mod host;

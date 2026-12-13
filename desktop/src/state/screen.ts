@@ -61,8 +61,9 @@ export interface Screen {
   activity: ActivityDto | null;
   /** The New Folder or Edit Folder dialog, while it is open. */
   folderEditor: FolderEditorDto | null;
-  /** The browser sign-in, while one runs or until how it ended is put away. */
-  signIn: SignInDto | null;
+  /** The browser sign-ins, one per place (banner, add-account dialog,
+   * account page), while one runs or until how it ended is put away. */
+  signIns: SignInDto[];
   /** The add-account dialog, while it is open. */
   addAccount: AddAccountDto | null;
   /** The Preferences window, while it is open. */
@@ -111,7 +112,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     palette: snapshot.palette,
     activity: snapshot.activity,
     folderEditor: snapshot.folder_editor,
-    signIn: snapshot.sign_in,
+    signIns: snapshot.sign_ins,
     addAccount: snapshot.add_account,
     preferences: snapshot.preferences,
     contacts: snapshot.contacts,
@@ -192,7 +193,7 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       next.folderEditor = kind.editor;
       break;
     case 'SignInProgress':
-      next.signIn = kind.sign_in;
+      next.signIns = kind.sign_ins;
       break;
     case 'AddAccount':
       next.addAccount = kind.dialog;

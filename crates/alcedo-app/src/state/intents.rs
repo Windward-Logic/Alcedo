@@ -255,13 +255,10 @@ pub(super) fn apply<Tz: TimeZone>(
             provider,
             email,
             name,
-        } => sign_in::start(state, provider, &email, &name, &mut out)?,
-        Intent::SignInAgain { account } => {
-            let started = sign_in::start_again(state, account, &mut out)?;
-            account_page::sign_in_started(state, account, started);
-        }
+        } => sign_in::start(state, provider, &email, &name, &mut out),
+        Intent::SignInAgain { account } => account_page::sign_in_again(state, account, &mut out)?,
         Intent::ReconnectAccount => auth_banner::press(state, &mut out)?,
-        Intent::CancelSignIn => sign_in::cancel(state, &mut out),
+        Intent::CancelSignIn { place } => sign_in::cancel(state, place, &mut out),
         Intent::OpenAddAccount => adding_account::open(state, &mut out),
         Intent::EditAddAccount { id, change } => {
             adding_account::edit(state, id, change, &mut out)?;

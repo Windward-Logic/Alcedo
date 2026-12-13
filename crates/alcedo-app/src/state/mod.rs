@@ -197,9 +197,10 @@ pub enum Effect {
     Quit,
     /// Run the browser sign-in `sign_in` of `email` with `provider`, on a
     /// task of its own; its end comes back as [`AppState::sign_in_finished`].
-    /// At most one runs.
+    /// At most one runs per `place`; places run side by side.
     StartSignIn {
         sign_in: u32,
+        place: crate::contract::SignInPlace,
         provider: alcedo_core::OAuthProvider,
         email: String,
     },
@@ -272,8 +273,6 @@ pub enum IntentError {
     UnknownGroup,
     #[error("no such snippet")]
     UnknownSnippet,
-    #[error("a browser sign-in is already running")]
-    SignInRunning,
     #[error("this account does not sign in in the browser")]
     NotBrowserSignIn,
     #[error("that add-account dialog is not open")]
@@ -496,7 +495,7 @@ impl AppState {
             actions: action_dtos(&Overrides::saved(
                 &self.settings.keyboard_shortcut_overrides,
             )),
-            sign_in: self.sign_in_dto(),
+            sign_ins: self.sign_ins_dto(),
             add_account: self.add_account_dto(),
             preferences: self.preferences_dto().map(Box::new),
             contacts: self.contacts_dto(),

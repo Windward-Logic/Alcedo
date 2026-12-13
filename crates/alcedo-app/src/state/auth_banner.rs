@@ -5,8 +5,10 @@
 //!
 //! - A browser account (Google, Microsoft) signs in again in the browser
 //!   (4.4's flow); the engine then gets the account with its new tokens. While
-//!   the flow runs the button says "Waiting for browser…"; a press then does
-//!   nothing (GNOME's `oauth_reauth_in_flight`). How it failed is a toast.
+//!   the banner's own flow runs the button says "Waiting for browser…"; a
+//!   press then does nothing (GNOME's `oauth_reauth_in_flight`). A sign-in
+//!   from the add-account dialog or an account page is not the banner's and
+//!   blocks nothing here. How it failed is a toast.
 //! - A password account opens its page in the Preferences window, at the
 //!   password, where Save sends the new one.
 //! - The banner goes when the engine saves the account (`AccountUpdated`, as
@@ -25,7 +27,7 @@ use super::{
     AppState, IntentError, Outcome, account_page, composing, notices, preferences, sign_in,
 };
 use crate::auth_banner::{Banner, Offline, OfflineAccount, SignInStep, keyring_locked};
-use crate::contract::{AuthBannerButtonDto, AuthBannerDto, PatchKind};
+use crate::contract::{AuthBannerButtonDto, AuthBannerDto, PatchKind, SignInPlace};
 
 /// The banner as last sent.
 #[derive(Debug, Default)]
@@ -53,11 +55,13 @@ pub(super) fn press(state: &mut AppState, out: &mut Outcome) -> Result<(), Inten
             account_page::focus_password(state, button.account);
         }
         SignInStep::Browser => {
-            if sign_in::is_running(state) {
+            // GNOME's `oauth_reauth_in_flight`: a press while the banner's own
+            // sign-in waits does nothing. Other places' sign-ins do not count.
+            if sign_in::is_running_at(state, SignInPlace::Banner) {
                 return Ok(());
             }
             tracing::info!(account = ?button.account, "sign-in banner: signing in again");
-            sign_in::start_again(state, button.account, out)?;
+            sign_in::start_again(state, SignInPlace::Banner, button.account, out)?;
             notices::say(state, tr!("Opening browser for sign-in…"), out);
         }
     }
@@ -84,7 +88,7 @@ impl AppState {
             notices: self.auth_required.len(),
             keyring_locked: keyring_locked(self.auth_required.values().map(String::as_str)),
             selected: composing::chosen_account(self),
-            signing_in: sign_in::is_signing_in_again(self),
+            signing_in: sign_in::is_running_at(self, SignInPlace::Banner),
         }
         .banner()
     }

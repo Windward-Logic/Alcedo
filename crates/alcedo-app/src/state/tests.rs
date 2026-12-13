@@ -42,6 +42,7 @@ mod send;
 mod session;
 mod settings;
 mod sign_in;
+mod sign_in_places;
 mod signing;
 mod windows;
 

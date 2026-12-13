@@ -77,7 +77,7 @@ async fn removing_an_account_drops_its_sign_in_again() {
     wait_until_dropped(&dropped).await;
     let snapshot = app.settle().await;
     assert!(snapshot.accounts.iter().all(|account| account.id != bob));
-    assert_eq!(snapshot.sign_in, None);
+    assert!(snapshot.sign_ins.is_empty());
 }
 
 #[tokio::test(start_paused = true)]

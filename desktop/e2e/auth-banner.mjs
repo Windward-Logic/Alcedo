@@ -11,8 +11,15 @@
 // in again through the fake flow and the banner then names Carol alone; a new
 // password on her page (opened by the banner, at the password) clears it.
 //
+// Sign-ins in different places do not block each other (Phase 4 review
+// finding 2): while the banner's sign-in waits, Add Account with Microsoft
+// starts its own, and its Cancel stops only its own. The fake flow signs in
+// at once, so the check holds it with the file run-e2e.sh names in
+// ALCEDO_E2E_SIGN_IN_HOLD (debug builds on mock data only) and lets it go by
+// deleting the file.
+//
 // Every wait is on what the page shows, never on time.
-import { readFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 
 import { openApp, waitUntil } from './webdriver.mjs';
 
@@ -20,6 +27,9 @@ const [application] = process.argv.slice(2);
 
 const BANNER = '.auth-banner';
 const PREFS = '.prefs-dialog';
+const DIALOG = '.add-account-dialog';
+const HOLD = process.env.ALCEDO_E2E_SIGN_IN_HOLD;
+if (!HOLD) throw new Error('run it through run-e2e.sh, which names the sign-in hold');
 const MASK = '********';
 const END = '';
 const BACKSPACE = '';
@@ -48,6 +58,13 @@ try {
       return box.top >= page.top && box.bottom <= page.bottom;
     })()`);
   const saveEnabled = () => value(`document.querySelector('${PREFS} .button-row.suggested')?.disabled === false`);
+  const bannerWaits = () => value(`document.querySelector('${BANNER} button')?.getAttribute('aria-busy') === 'true'`);
+  const dialogOpen = () => value(`Boolean(document.querySelector('${DIALOG}'))`);
+  const dialogWaits = () => value(`Boolean(document.querySelector('${DIALOG} [role="progressbar"]'))`);
+  const dialogToast = () => value(`document.querySelector('${DIALOG} .dialog-toast')?.textContent ?? ''`);
+  const foldersOf = (label) =>
+    value(`[...document.querySelectorAll('.account[aria-label="${label}"] .folder-name')].map((f) => f.textContent)`);
+  const emailField = `//*[contains(@class,"add-account-dialog")]//label[.//*[contains(@class,"entry-title")][.="Email"]]//input`;
   /** What lies on top of the middle of `selector`, once it is scrolled into
    * view; empty when it is the element itself. */
   const coveredBy = (selector) =>
@@ -85,8 +102,39 @@ try {
   await press('.account[aria-label="Alice Gmail"] .folder-button.kind-inbox');
   await waitUntil('the button for Bob again', async () => (await button()) === 'Sign in to Bob Outlook');
 
-  // 2. Bob signs in again in the (fake) browser: the banner names Carol alone.
+  /** Add Account from the folder pane, Microsoft by the address: the dialog's
+   * own sign-in starts and waits (held). */
+  const addWithMicrosoft = async (email) => {
+    await press('.add-account');
+    await waitUntil('the add-account dialog', dialogOpen);
+    const input = await waitUntil('the Email field', () => app.find('xpath', emailField).catch(() => null));
+    await app.type(input, email);
+    await waitUntil('Microsoft from the address', async () =>
+      (await value(`document.querySelector('${DIALOG} .choice-value')?.textContent`)) === 'Microsoft 365 / Outlook',
+    );
+    await waitUntil('Add to be enabled', () => value(`document.querySelector('${DIALOG} .pill.suggested')?.disabled === false`));
+    await app.click(await element(`${DIALOG} .pill.suggested`));
+    await waitUntil("the dialog's own sign-in waiting", dialogWaits);
+    await waitUntil('the opening toast', async () => (await dialogToast()) === 'Opening browser for sign-in…');
+  };
+
+  // 2. Bob signs in again in the (fake) browser, held: the banner waits.
+  await writeFile(HOLD, '');
   await press(`${BANNER} button`);
+  await waitUntil("the banner's sign-in waiting", bannerWaits);
+  // Add Account with Microsoft starts its own beside it (it was refused
+  // without a word before); its Cancel stops only its own.
+  await addWithMicrosoft('kim@outlook.com');
+  if (!(await bannerWaits())) throw new Error("the dialog's sign-in stopped the banner's");
+  await app.click(await app.find('xpath', `//*[contains(@class,"add-account-dialog")]//button[.="Cancel"]`));
+  await waitUntil('the dialog closed', async () => !(await dialogOpen()));
+  // Again, left to end this time; the banner still waits after that step.
+  await addWithMicrosoft('kim@outlook.com');
+  if (!(await bannerWaits())) throw new Error("the dialog's Cancel stopped the banner's sign-in");
+  // The hold goes: both end, each in its own place.
+  await rm(HOLD);
+  await waitUntil('the Microsoft account added', async () => (await foldersOf('Kim')).includes('Inbox'));
+  await waitUntil('the dialog closed after its sign-in', async () => !(await dialogOpen()));
   await waitUntil('the banner naming Carol alone', async () =>
     (await title()) === 'Carol Yahoo is offline. Sign in again to reconnect.',
   );

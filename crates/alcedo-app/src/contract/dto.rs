@@ -1200,11 +1200,28 @@ impl From<SignInProvider> for alcedo_core::OAuthProvider {
     }
 }
 
-/// The browser sign-in on screen: the running one, or how the last one
-/// ended. Holds no token: those stay in Rust.
+/// Where a browser sign-in was started. Each place has a sign-in of its own,
+/// so one waiting in the browser blocks none of the others (GNOME keeps one
+/// flag per place: `mail/accounts.rs:101`, `add_account.rs:470`,
+/// `account_settings.rs:1286`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum SignInPlace {
+    /// The sign-in banner's button.
+    Banner,
+    /// The add-account dialog (and `Intent::SignIn`).
+    AddAccount,
+    /// The account page's "Sign in again".
+    AccountPage,
+}
+
+/// A browser sign-in on screen: a running one, or how the last one of its
+/// place ended. Holds no token: those stay in Rust.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct SignInDto {
+    pub place: SignInPlace,
     /// The account being signed in again; `None` for a new account.
     #[cfg_attr(feature = "ts", ts(type = "string | null"))]
     pub account: Option<AccountId>,

@@ -13,10 +13,12 @@
 //! it with a fake host and the mock engine.
 //!
 //! **Browser sign-in.** The task runs at most one sign-in of the
-//! [`SignInSetup`] it was given, on a task of its own, and owns it: dropping
-//! it stops the flow (a real flow's local listener closes). The flow asks for
-//! the provider's page through this task, which opens only that provider's
-//! own `https` sign-in page, and only on a run that may open a browser.
+//! [`SignInSetup`] it was given per place (the banner, the add-account
+//! dialog, the account page: [`SignInPlace`]), each on a task of its own, and
+//! owns them: dropping one stops its flow (a real flow's local listener
+//! closes) and leaves the others running. A flow asks for the provider's page
+//! through this task, which opens only that provider's own `https` sign-in
+//! page, and only on a run that may open a browser.
 
 mod resources;
 
@@ -32,7 +34,7 @@ use alcedo_app::avatar_rules::AvatarRefusal;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
     Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
-    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, Snapshot, ViewKey,
+    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ViewKey,
 };
 use alcedo_app::state::SignInFailure;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
@@ -403,7 +405,7 @@ pub fn spawn<H: Host>(
         autosave: HashMap::new(),
         autosave_pauses: config.autosave_pauses,
         sign_in: config.sign_in,
-        signing_in: None,
+        signing_in: HashMap::new(),
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -429,9 +431,9 @@ struct Bridge<H> {
     autosave: HashMap<u32, [AbortOnDrop; 2]>,
     autosave_pauses: AutosavePauses,
     sign_in: SignInSetup,
-    /// The browser sign-in running now. Owned by this task alone; dropping
-    /// it stops the flow.
-    signing_in: Option<RunningSignIn>,
+    /// The browser sign-ins running now, one per place. Owned by this task
+    /// alone; dropping one stops its flow.
+    signing_in: HashMap<SignInPlace, RunningSignIn>,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -598,13 +600,7 @@ impl<H: Host> Bridge<H> {
             }
             Request::OpenSignInPage { sign_in, url } => self.open_sign_in_page(sign_in, &url),
             Request::SignInFinished { sign_in, result } => {
-                if self
-                    .signing_in
-                    .as_ref()
-                    .is_some_and(|running| running.id == sign_in)
-                {
-                    self.signing_in = None;
-                }
+                self.signing_in.retain(|_, running| running.id != sign_in);
                 // The failure's text can name the address: never at info.
                 tracing::info!(sign_in, signed_in = result.is_ok(), "browser sign-in ended");
                 if let Err(SignInFailure::Refused(reason)) = &result {
@@ -787,17 +783,15 @@ impl<H: Host> Bridge<H> {
             }
             Effect::StartSignIn {
                 sign_in,
+                place,
                 provider,
                 email,
-            } => self.start_sign_in(sign_in, provider, &email),
+            } => self.start_sign_in(sign_in, place, provider, &email),
             Effect::CancelSignIn { sign_in } => {
-                if self
-                    .signing_in
-                    .as_ref()
-                    .is_some_and(|running| running.id == sign_in)
-                {
+                let running = self.signing_in.len();
+                self.signing_in.retain(|_, flow| flow.id != sign_in);
+                if self.signing_in.len() < running {
                     tracing::info!(sign_in, "browser sign-in stopped");
-                    self.signing_in = None;
                 }
             }
             Effect::Quit => {
@@ -852,8 +846,14 @@ impl<H: Host> Bridge<H> {
     /// Run the sign-in `sign_in` on a task of its own. The flow runs on a
     /// second task inside it, so a panic in the flow still ends the sign-in
     /// (as "interrupted"), and stopping the outer task stops the flow.
-    fn start_sign_in(&mut self, sign_in: u32, provider: OAuthProvider, email: &str) {
-        tracing::info!(sign_in, ?provider, "browser sign-in started");
+    fn start_sign_in(
+        &mut self,
+        sign_in: u32,
+        place: SignInPlace,
+        provider: OAuthProvider,
+        email: &str,
+    ) {
+        tracing::info!(sign_in, ?place, ?provider, "browser sign-in started");
         let replies = self.replies.clone();
         let open_page: OpenAuthUrl = Box::new({
             let replies = replies.clone();
@@ -875,20 +875,24 @@ impl<H: Host> Bridge<H> {
                 let _ = replies.send(Request::SignInFinished { sign_in, result });
             }
         });
-        // One at a time: the state refuses a second, so this replaces nothing.
-        self.signing_in = Some(RunningSignIn {
-            id: sign_in,
-            provider,
-            _task: AbortOnDrop(task),
-        });
+        // One per place: the state starts no second one in a place, so this
+        // replaces nothing (and a replaced one would stop).
+        self.signing_in.insert(
+            place,
+            RunningSignIn {
+                id: sign_in,
+                provider,
+                _task: AbortOnDrop(task),
+            },
+        );
     }
 
     /// Show the running sign-in's page, if it is that provider's own.
     fn open_sign_in_page(&self, sign_in: u32, url: &str) {
         let Some(running) = self
             .signing_in
-            .as_ref()
-            .filter(|running| running.id == sign_in)
+            .values()
+            .find(|running| running.id == sign_in)
         else {
             tracing::debug!(sign_in, "page of a sign-in that is over not opened");
             return;

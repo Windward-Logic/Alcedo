@@ -51,9 +51,10 @@ windows: Array<ComposerDto>, picker: FolderPickerDto | null, menu: MenuDto | nul
  */
 actions: Array<ActionDto>, 
 /**
- * The browser sign-in on screen, if any.
+ * The browser sign-ins on screen, at most one per place, in place
+ * order.
  */
-sign_in: SignInDto | null, 
+sign_ins: Array<SignInDto>, 
 /**
  * The add-account dialog, while it is open.
  */

@@ -71,7 +71,7 @@ pub fn sign_in_plan(choice: &EngineChoice) -> SignInPlan {
 pub fn sign_in_setup(choice: &EngineChoice, oauth_settings: Option<PathBuf>) -> SignInSetup {
     match sign_in_plan(choice) {
         SignInPlan::Fake => SignInSetup {
-            backend: Arc::new(FakeSignIn),
+            backend: Arc::new(FakeSignIn::held_by(e2e_hold())),
             opens_browser: false,
         },
         SignInPlan::SystemBrowser => SignInSetup {
@@ -79,6 +79,17 @@ pub fn sign_in_setup(choice: &EngineChoice, oauth_settings: Option<PathBuf>) -> 
             opens_browser: true,
         },
     }
+}
+
+/// The e2e check's hold on the demo's sign-ins (debug builds only).
+#[cfg(debug_assertions)]
+fn e2e_hold() -> Option<PathBuf> {
+    crate::e2e_sign_in_hold::hold_file()
+}
+
+#[cfg(not(debug_assertions))]
+fn e2e_hold() -> Option<PathBuf> {
+    None
 }
 
 #[cfg(test)]

@@ -33,7 +33,7 @@ pub use dto::{
     PickerRowDto, ReaderDto, RecipientDto, RecipientField, RecipientFieldDto,
     RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     RecipientSuggestionKind, ReplyMode, RowDto, SearchDto, SearchFilter, SearchScope,
-    SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto, SignInDto,
+    SearchSuggestionDto, SelectionBarDto, SelectionDto, SelectionToggleDto, SignInDto, SignInPlace,
     SignInProvider, SignInStateDto, SnippetDto, SortDto, StatusDto, SuggestionKind, ToastDto,
     ToggleState, UnreadDto, ViewKey,
 };

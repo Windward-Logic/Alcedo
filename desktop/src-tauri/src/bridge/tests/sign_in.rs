@@ -7,17 +7,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use alcedo_app::contract::{
-    Intent, PatchKind, SignInDto, SignInProvider, SignInStateDto, Snapshot,
+    Intent, PatchKind, SignInDto, SignInPlace, SignInProvider, SignInStateDto, Snapshot,
 };
 use alcedo_app::mock_engine::MockFixture;
-use alcedo_app::state::{IntentError, SignInFailure};
+use alcedo_app::state::SignInFailure;
 use alcedo_core::{AccountId, AuthMethod, OAuthProvider, OAuthTokens};
 use alcedo_oauth::OpenAuthUrl;
 use alcedo_oauth::flow::BoxFuture;
 use tokio::sync::oneshot;
 
 use super::{Running, WAIT, base, start_with_sign_in};
-use crate::bridge::BridgeError;
 use crate::sign_in::{
     FAKE_ACCESS_TOKEN, FAKE_REFRESH_TOKEN, FakeSignIn, REFUSED_SIGN_IN_EMAIL, SignInBackend,
     SignInSetup, WAITING_SIGN_IN_EMAIL,
@@ -27,8 +26,14 @@ const NEW_ADDRESS: &str = "sam@company.example";
 
 fn demo() -> SignInSetup {
     SignInSetup {
-        backend: Arc::new(FakeSignIn),
+        backend: Arc::new(FakeSignIn::default()),
         opens_browser: false,
+    }
+}
+
+fn cancel_add_account() -> Intent {
+    Intent::CancelSignIn {
+        place: SignInPlace::AddAccount,
     }
 }
 
@@ -41,13 +46,18 @@ fn sign_in(email: &str) -> Intent {
 }
 
 impl Running {
-    /// The sign-in progress patches up to the first that `found` accepts.
+    /// The sign-in progress patches up to the first whose first place's
+    /// sign-in `found` accepts (these tests use one place at a time, but
+    /// for the two-place one).
     pub(super) async fn wait_for_sign_in(
         &mut self,
         found: impl Fn(&Option<SignInDto>) -> bool,
     ) -> Option<SignInDto> {
         self.wait_for(|kind| match kind {
-            PatchKind::SignInProgress { sign_in } if found(sign_in) => Some(sign_in.clone()),
+            PatchKind::SignInProgress { sign_ins } => {
+                let shown = sign_ins.first().cloned();
+                found(&shown).then_some(shown)
+            }
             _ => None,
         })
         .await
@@ -118,7 +128,8 @@ async fn a_refused_sign_in_says_why_and_adds_nothing() {
             .iter()
             .all(|a| a.email != REFUSED_SIGN_IN_EMAIL)
     );
-    assert_eq!(snapshot.sign_in.map(|shown| shown.state), Some(ended));
+    let shown: Vec<SignInStateDto> = snapshot.sign_ins.into_iter().map(|s| s.state).collect();
+    assert_eq!(shown, [ended]);
 }
 
 /// A flow that waits for the browser and says when it is dropped (when its
@@ -164,10 +175,10 @@ async fn cancel_stops_the_flow_and_clears_the_screen() {
     app.wait_for_sign_in(Option::is_some).await;
     assert!(!dropped.load(Ordering::SeqCst));
 
-    app.bridge.intent(Intent::CancelSignIn).await.unwrap();
+    app.bridge.intent(cancel_add_account()).await.unwrap();
     assert_eq!(app.wait_for_sign_in(Option::is_none).await, None);
     wait_until_dropped(&dropped).await;
-    assert_eq!(app.settle().await.sign_in, None);
+    assert!(app.settle().await.sign_ins.is_empty());
 }
 
 /// Wait until the flow's task let go of it (a real flow's listener closes).
@@ -190,23 +201,22 @@ async fn the_demos_waiting_address_waits_until_cancelled_then_another_may_start(
         .unwrap();
     app.wait_for_sign_in(Option::is_some).await;
 
-    // GNOME's rule: a second sign-in while one runs is not started.
-    let second = app.bridge.intent(sign_in(NEW_ADDRESS)).await;
-    assert!(matches!(
-        second,
-        Err(BridgeError::Intent(IntentError::SignInRunning))
-    ));
-    let again = app.bridge.intent(Intent::SignInAgain {
-        account: app.fixture.accounts[0].id,
-    });
-    assert!(matches!(
-        again.await,
-        Err(BridgeError::Intent(IntentError::SignInRunning))
-    ));
-    let shown = app.settle().await.sign_in.expect("still on screen");
+    // GNOME's rule: a second sign-in in the same place is not started; here
+    // the main window says why.
+    app.bridge.intent(sign_in(NEW_ADDRESS)).await.unwrap();
+    let snapshot = app.settle().await;
+    assert!(
+        snapshot
+            .toasts
+            .iter()
+            .any(|toast| toast.text == "A browser sign-in is already running")
+    );
+    let [shown] = snapshot.sign_ins.as_slice() else {
+        panic!("one sign-in on screen: {:?}", snapshot.sign_ins);
+    };
     assert_eq!(shown.state, SignInStateDto::WaitingForBrowser);
 
-    app.bridge.intent(Intent::CancelSignIn).await.unwrap();
+    app.bridge.intent(cancel_add_account()).await.unwrap();
     app.wait_for_sign_in(Option::is_none).await;
     app.bridge.intent(sign_in(NEW_ADDRESS)).await.unwrap();
     assert_eq!(app.wait_for_ended().await, SignInStateDto::SignedIn);
@@ -344,6 +354,115 @@ async fn a_demo_opens_no_page_even_when_its_flow_asks() {
     assert!(pages_opened_for(MICROSOFT_PAGE, false).await.is_empty());
 }
 
+/// A flow that asks for its provider's page with the address in it, tells
+/// the test, then waits; it says when it is dropped.
+struct AsksForEach {
+    asked: tokio::sync::mpsc::UnboundedSender<String>,
+    dropped: Arc<Mutex<Vec<String>>>,
+}
+
+struct NoteOnDrop {
+    email: String,
+    dropped: Arc<Mutex<Vec<String>>>,
+}
+
+impl Drop for NoteOnDrop {
+    fn drop(&mut self) {
+        self.dropped.lock().unwrap().push(self.email.clone());
+    }
+}
+
+impl SignInBackend for AsksForEach {
+    fn sign_in(
+        &self,
+        _provider: OAuthProvider,
+        email: &str,
+        open_page: OpenAuthUrl,
+    ) -> BoxFuture<'static, Result<OAuthTokens, SignInFailure>> {
+        let page = format!("{MICROSOFT_PAGE}&login_hint={email}");
+        let asked = self.asked.clone();
+        let guard = NoteOnDrop {
+            email: email.to_string(),
+            dropped: self.dropped.clone(),
+        };
+        Box::pin(async move {
+            let _guard = guard;
+            open_page(page.clone());
+            let _ = asked.send(page);
+            std::future::pending().await
+        })
+    }
+}
+
+/// The sign-in banner's place (Bob signs in again) and the add-account
+/// place (a new address) at once: each flow runs, and each one's page opens.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_places_sign_in_at_once_and_each_page_opens() {
+    let (asked, mut was_asked) = tokio::sync::mpsc::unbounded_channel();
+    let dropped = Arc::new(Mutex::new(Vec::new()));
+    let setup = SignInSetup {
+        backend: Arc::new(AsksForEach {
+            asked,
+            dropped: dropped.clone(),
+        }),
+        opens_browser: true,
+    };
+    let mut app = start_with_sign_in(MockFixture::auth_required(base()), setup);
+    let bob = bob(&app.fixture);
+    app.wait_for(|kind| match kind {
+        PatchKind::AuthRequired { notices } if notices.iter().any(|n| n.account == bob) => Some(()),
+        _ => None,
+    })
+    .await;
+    let bob_email = app
+        .fixture
+        .accounts
+        .iter()
+        .find(|account| account.id == bob)
+        .unwrap()
+        .email
+        .clone();
+    app.bridge
+        .intent(Intent::SignInAgain { account: bob })
+        .await
+        .unwrap();
+    app.bridge.intent(sign_in(NEW_ADDRESS)).await.unwrap();
+    for _ in 0..2 {
+        tokio::time::timeout(WAIT, was_asked.recv())
+            .await
+            .expect("both flows ran")
+            .unwrap();
+    }
+    // The flows' requests went out before they said so; this comes after.
+    app.settle().await;
+    let mut pages = app.recorded.lock().unwrap().sign_in_pages.clone();
+    pages.sort();
+    let mut expected = vec![
+        format!("{MICROSOFT_PAGE}&login_hint={bob_email}"),
+        format!("{MICROSOFT_PAGE}&login_hint={NEW_ADDRESS}"),
+    ];
+    expected.sort();
+    assert_eq!(pages, expected);
+    assert!(dropped.lock().unwrap().is_empty(), "both flows run on");
+
+    // Stopping the add-account place drops that flow only.
+    app.bridge.intent(cancel_add_account()).await.unwrap();
+    tokio::time::timeout(WAIT, async {
+        while dropped.lock().unwrap().is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the add-account flow was dropped");
+    app.settle().await;
+    assert_eq!(*dropped.lock().unwrap(), [NEW_ADDRESS]);
+    let shown = app.settle().await.sign_ins;
+    assert_eq!(
+        shown.iter().map(|shown| shown.place).collect::<Vec<_>>(),
+        [SignInPlace::AccountPage]
+    );
+}
+
 /// Log lines of every level, written while the test runs on this thread.
 #[derive(Clone, Default)]
 pub(super) struct CapturedLog(Arc<Mutex<Vec<u8>>>);
@@ -403,7 +522,8 @@ async fn no_patch_snapshot_reply_or_log_line_carries_the_tokens() {
             .unwrap();
         ended |= matches!(
             &patch.kind,
-            PatchKind::SignInProgress { sign_in: Some(shown) } if shown.state == SignInStateDto::SignedIn
+            PatchKind::SignInProgress { sign_ins }
+                if sign_ins.iter().any(|shown| shown.state == SignInStateDto::SignedIn)
         );
         added |= has_account(&patch.kind, NEW_ADDRESS);
         seen.push(serde_json::to_string(&patch).unwrap());

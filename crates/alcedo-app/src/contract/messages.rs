@@ -9,7 +9,7 @@ use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
     ComposerDto, ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto,
     ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
-    SignInDto, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
+    SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
 use super::preferences::{
@@ -428,15 +428,15 @@ pub enum Intent {
     },
     /// Sign a new account in with `provider` in the system browser (the
     /// add-account dialog's Google or Microsoft step). `name` is the account
-    /// name typed; empty, one is made from the address. One sign-in at a time:
-    /// another while one runs is refused.
+    /// name typed; empty, one is made from the address. It runs in the
+    /// add-account place: another there while one runs is refused, and says so.
     SignIn {
         provider: SignInProvider,
         email: String,
         name: String,
     },
-    /// Sign the account `account` in again in the browser; it gets the new
-    /// tokens and keeps everything else.
+    /// Sign the account `account` in again in the browser (the account
+    /// page's button); it gets the new tokens and keeps everything else.
     SignInAgain {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         account: AccountId,
@@ -444,9 +444,11 @@ pub enum Intent {
     /// The sign-in banner's button: the account it names signs in again in
     /// the browser, or its page opens at the password.
     ReconnectAccount,
-    /// Stop the running sign-in (its local listener closes), or put away how
-    /// the last one ended.
-    CancelSignIn,
+    /// Stop the sign-in running in `place` (its local listener closes), or
+    /// put away how the last one there ended. The other places' run on.
+    CancelSignIn {
+        place: SignInPlace,
+    },
     /// "Add Account…": open the add-account dialog.
     OpenAddAccount,
     /// Something changed in the add-account dialog `id`.
@@ -744,8 +746,9 @@ pub struct Snapshot {
     pub activity: Option<ActivityDto>,
     /// The action table; the front end has no keys of its own.
     pub actions: Vec<ActionDto>,
-    /// The browser sign-in on screen, if any.
-    pub sign_in: Option<SignInDto>,
+    /// The browser sign-ins on screen, at most one per place, in place
+    /// order.
+    pub sign_ins: Vec<SignInDto>,
     /// The add-account dialog, while it is open.
     pub add_account: Option<AddAccountDto>,
     /// The Preferences window, while it is open. Boxed: the page's labels
@@ -852,9 +855,10 @@ pub enum PatchKind {
     FolderEditor {
         editor: Option<FolderEditorDto>,
     },
-    /// The browser sign-in on screen changed; `None`: none.
+    /// The browser sign-ins on screen changed: every place's, as in the
+    /// snapshot.
     SignInProgress {
-        sign_in: Option<SignInDto>,
+        sign_ins: Vec<SignInDto>,
     },
     /// The add-account dialog on screen now, if any.
     AddAccount {

@@ -231,17 +231,15 @@ fn a_microsoft_account_signs_in_in_the_browser_then_is_added_and_the_dialog_clos
     assert!(waiting.waiting_for_browser);
     assert!(!waiting.can_add);
     assert_eq!(toast_text(&waiting), "Opening browser for sign-in…");
-    assert_eq!(
-        intent(
-            &mut state,
-            Intent::AddAccount {
-                id,
-                form: browser_form(MailProviderChoice::Microsoft, "sam@outlook.com"),
-            }
-        )
-        .err(),
-        Some(IntentError::SignInRunning)
+    // A press that still comes starts nothing and says why.
+    let again = add(
+        &mut state,
+        id,
+        browser_form(MailProviderChoice::Microsoft, "sam@outlook.com"),
     );
+    assert!(again.effects.is_empty());
+    let refused = dialog_of(&again).flatten().expect("still open");
+    assert_eq!(toast_text(&refused), "A browser sign-in is already running");
 
     let out = state.sign_in_finished(started(&out), Ok(tokens()));
     let draft = added(&out).expect("the engine is given the account");
@@ -249,7 +247,10 @@ fn a_microsoft_account_signs_in_in_the_browser_then_is_added_and_the_dialog_clos
     assert!(draft.oauth_tokens.is_some());
     assert_eq!(dialog_of(&out), Some(None), "the dialog closed");
     let snapshot = state.snapshot(0, &base());
-    assert_eq!(snapshot.sign_in, None, "the ended sign-in is put away");
+    assert!(
+        snapshot.sign_ins.is_empty(),
+        "the ended sign-in is put away"
+    );
     assert_eq!(snapshot.add_account, None);
 }
 
@@ -275,7 +276,7 @@ fn a_refused_browser_sign_in_shows_in_the_dialog_and_add_works_again() {
     assert_eq!(toast_text(&dialog), refusal);
     assert!(!dialog.waiting_for_browser);
     assert!(dialog.can_add);
-    assert_eq!(state.snapshot(0, &base()).sign_in, None);
+    assert!(state.snapshot(0, &base()).sign_ins.is_empty());
 
     let again = add(&mut state, id, form);
     assert!(dialog_of(&again).flatten().unwrap().waiting_for_browser);

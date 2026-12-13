@@ -627,7 +627,7 @@ fn sign_in_again_on_the_page_saves_the_rows_with_the_new_tokens() {
     assert_eq!(saved_account(&session, alice).display_name, "Alice Work");
     assert!(!page(&session).signing_in);
     assert!(
-        session.state.sign_in_dto().is_none(),
+        session.state.sign_ins_dto().is_empty(),
         "the main window shows no sign-in"
     );
 }

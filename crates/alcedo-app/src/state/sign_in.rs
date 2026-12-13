@@ -5,14 +5,19 @@
 //! [`AppState::sign_in_finished`]. The tokens go from that call into the
 //! engine command and nowhere else: no patch, snapshot or effect holds them.
 //!
-//! **One at a time.** GNOME ignores a second sign-in while one runs and lets
-//! the first go on (the add-account dialog's `submitting`, the account page's
-//! `oauth_in_flight`, the offline banner's `oauth_reauth_in_flight`). Here the
-//! second is refused with [`IntentError::SignInRunning`]; the first runs on.
+//! **One per place** ([`SignInPlace`]). GNOME keeps one flag per place (the
+//! add-account dialog's `submitting`, the account page's `oauth_in_flight`,
+//! the offline banner's `oauth_reauth_in_flight`), so a sign-in waiting in
+//! the browser in one place blocks none of the others. A second one in the
+//! same place is not started and the first runs on: the banner's button
+//! does nothing then, as GNOME's; the dialog and the page say "A browser
+//! sign-in is already running".
 //!
 //! **Numbers.** Each sign-in gets the next number. A cancelled one may still
 //! report its end (the stop and the end can cross); an end whose number is
-//! not the running sign-in's changes nothing.
+//! no running sign-in's changes nothing.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use alcedo_core::{AccountDraft, AccountId, AuthMethod, OAuthProvider, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
@@ -23,7 +28,7 @@ use super::{
 };
 use crate::account_drafts::{account_identity, oauth_account_draft, sign_in_again_update};
 use crate::account_validation::validation_text;
-use crate::contract::{PatchKind, SignInDto, SignInProvider, SignInStateDto};
+use crate::contract::{PatchKind, SignInDto, SignInPlace, SignInProvider, SignInStateDto};
 
 /// Why a browser sign-in gave no tokens.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,15 +40,15 @@ pub enum SignInFailure {
     Interrupted,
 }
 
-/// The browser sign-in of the screen. Owned by [`AppState`].
+/// The browser sign-ins of the screen, one per place. Owned by [`AppState`].
 #[derive(Default)]
 pub(super) struct SignIns {
-    /// Number of the last sign-in started.
+    /// Number of the last sign-in started, in any place.
     last: u32,
-    running: Option<Running>,
-    /// What the screen shows: the running sign-in, or how the last one
-    /// ended, until another starts or it is put away.
-    shown: Option<SignInDto>,
+    running: BTreeMap<SignInPlace, Running>,
+    /// What the screen shows of each place: its running sign-in, or how its
+    /// last one ended, until another starts there or it is put away.
+    shown: BTreeMap<SignInPlace, SignInDto>,
 }
 
 struct Running {
@@ -77,11 +82,10 @@ impl AppState {
         result: Result<OAuthTokens, SignInFailure>,
     ) -> Outcome {
         let mut out = Outcome::default();
-        let Some(running) = self
-            .sign_ins
-            .running
-            .take_if(|running| running.id == sign_in)
-        else {
+        let Some(place) = place_of(self, sign_in) else {
+            return out;
+        };
+        let Some(running) = self.sign_ins.running.remove(&place) else {
             return out;
         };
         let (account, ended) = match running.purpose {
@@ -94,7 +98,7 @@ impl AppState {
                     _ => Ok(email),
                 };
                 if adding_account::sign_in_ended(self, sign_in, in_dialog, &mut out) {
-                    show(self, None, &mut out);
+                    show(self, place, None, &mut out);
                     return out;
                 }
                 (None, ended)
@@ -102,7 +106,7 @@ impl AppState {
             // The account page's "Sign in again" ends on its page.
             Purpose::Again(_) if account_page::owns_sign_in(self, sign_in) => {
                 account_page::sign_in_ended(self, sign_in, result, &mut out);
-                show(self, None, &mut out);
+                show(self, place, None, &mut out);
                 preferences::refresh(self, &mut out);
                 return out;
             }
@@ -110,7 +114,7 @@ impl AppState {
             // `OAuthReauthFailed`).
             Purpose::Again(account) => {
                 let Some(ended) = sign_in_again(self, account, result, &mut out) else {
-                    show(self, None, &mut out);
+                    show(self, place, None, &mut out);
                     return out;
                 };
                 if let SignInStateDto::Failed { message } = &ended {
@@ -120,40 +124,42 @@ impl AppState {
                 (Some(account), ended)
             }
         };
-        show(
-            self,
-            Some(SignInDto {
-                account,
-                state: ended,
-            }),
-            &mut out,
-        );
+        let ended = SignInDto {
+            place,
+            account,
+            state: ended,
+        };
+        show(self, place, Some(ended), &mut out);
         out
     }
 
-    pub(super) fn sign_in_dto(&self) -> Option<SignInDto> {
-        self.sign_ins.shown.clone()
+    /// Every place's sign-in on screen, in place order.
+    pub(super) fn sign_ins_dto(&self) -> Vec<SignInDto> {
+        self.sign_ins.shown.values().cloned().collect()
     }
 }
 
 /// `Intent::SignIn`: GNOME's checks before the browser (the address belongs
-/// to this provider and is an address), then the flow.
+/// to this provider and is an address), then the flow, in the add-account
+/// place. One already running there: the main window says so.
 pub(super) fn start(
     state: &mut AppState,
     provider: SignInProvider,
     email: &str,
     name: &str,
     out: &mut Outcome,
-) -> Result<(), IntentError> {
-    refuse_a_second(state)?;
+) {
+    if is_running_at(state, SignInPlace::AddAccount) {
+        notices::say(state, already_running(), out);
+        return;
+    }
     let provider = OAuthProvider::from(provider);
     match new_account_draft(provider, email, name) {
         Ok(draft) => {
-            begin_new_account(state, provider, draft, out)?;
+            begin_new_account(state, provider, draft, out);
         }
         Err(message) => refuse(state, message, out),
     }
-    Ok(())
 }
 
 /// The new account a browser sign-in of `email` with `provider` is for,
@@ -170,32 +176,39 @@ pub(super) fn new_account_draft(
     Ok(draft)
 }
 
-/// Run the browser sign-in that gives `draft` its tokens. Returns its number.
+/// Run the browser sign-in that gives `draft` its tokens, in the
+/// add-account place. Returns its number; `None` when one runs there already
+/// (the caller says so where it shows).
 pub(super) fn begin_new_account(
     state: &mut AppState,
     provider: OAuthProvider,
     draft: AccountDraft,
     out: &mut Outcome,
-) -> Result<u32, IntentError> {
-    refuse_a_second(state)?;
+) -> Option<u32> {
+    if is_running_at(state, SignInPlace::AddAccount) {
+        return None;
+    }
     let email = draft.email.clone();
-    Ok(begin(
+    let purpose = Purpose::NewAccount(Box::new(draft));
+    Some(begin(
         state,
+        SignInPlace::AddAccount,
         provider,
         email,
-        Purpose::NewAccount(Box::new(draft)),
+        purpose,
         out,
     ))
 }
 
-/// `Intent::SignInAgain`: the account's own provider and address. Returns
-/// the sign-in's number.
+/// Sign `account` in again with its own provider and address, in `place`
+/// (the banner or the account page). Returns the sign-in's number; `None`
+/// when one runs in that place already (the caller decides what to say).
 pub(super) fn start_again(
     state: &mut AppState,
+    place: SignInPlace,
     account: AccountId,
     out: &mut Outcome,
-) -> Result<u32, IntentError> {
-    refuse_a_second(state)?;
+) -> Result<Option<u32>, IntentError> {
     let account = state
         .accounts
         .iter()
@@ -205,30 +218,36 @@ pub(super) fn start_again(
         return Err(IntentError::NotBrowserSignIn);
     };
     let (id, email) = (account.id, account.email.clone());
-    Ok(begin(state, provider, email, Purpose::Again(id), out))
+    if is_running_at(state, place) {
+        return Ok(None);
+    }
+    Ok(Some(begin(
+        state,
+        place,
+        provider,
+        email,
+        Purpose::Again(id),
+        out,
+    )))
 }
 
-/// `Intent::CancelSignIn`: stop the running sign-in, or put away how the
-/// last one ended.
-pub(super) fn cancel(state: &mut AppState, out: &mut Outcome) {
-    if let Some(running) = state.sign_ins.running.take() {
+/// `Intent::CancelSignIn`: stop the sign-in running in `place`, or put away
+/// how the last one there ended. The other places' run on.
+pub(super) fn cancel(state: &mut AppState, place: SignInPlace, out: &mut Outcome) {
+    if let Some(running) = state.sign_ins.running.remove(&place) {
+        tracing::info!(sign_in = running.id, ?place, "browser sign-in cancelled");
         out.effects.push(Effect::CancelSignIn {
             sign_in: running.id,
         });
     }
-    show(state, None, out);
+    show(state, place, None, out);
 }
 
-/// Stop the sign-in `sign_in` if it is the one running (the add-account
-/// dialog that started it closed).
+/// Stop the sign-in `sign_in` if it still runs (the add-account dialog or
+/// the account page that started it closed).
 pub(super) fn stop(state: &mut AppState, sign_in: u32, out: &mut Outcome) {
-    if state
-        .sign_ins
-        .running
-        .as_ref()
-        .is_some_and(|running| running.id == sign_in)
-    {
-        cancel(state, out);
+    if let Some(place) = place_of(state, sign_in) {
+        cancel(state, place, out);
     }
 }
 
@@ -236,48 +255,52 @@ pub(super) fn stop(state: &mut AppState, sign_in: u32, out: &mut Outcome) {
 /// listener closes at once, rather than waiting out its five minutes), and
 /// how one ended for it goes from the screen. GNOME lets the flow run on.
 pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mut Outcome) {
-    let running_for_it = state
+    let places: BTreeSet<SignInPlace> = state
         .sign_ins
         .running
-        .as_ref()
-        .is_some_and(|running| matches!(running.purpose, Purpose::Again(id) if id == account));
-    let shown_for_it = state
-        .sign_ins
-        .shown
-        .as_ref()
-        .is_some_and(|shown| shown.account == Some(account));
-    if running_for_it {
-        tracing::info!(account = ?account, "account removed: its sign-in stops");
-        cancel(state, out);
-    } else if shown_for_it {
-        show(state, None, out);
+        .iter()
+        .filter(|(_, running)| matches!(running.purpose, Purpose::Again(id) if id == account))
+        .map(|(place, _)| *place)
+        .chain(
+            state
+                .sign_ins
+                .shown
+                .iter()
+                .filter(|(_, shown)| shown.account == Some(account))
+                .map(|(place, _)| *place),
+        )
+        .collect();
+    for place in places {
+        if state.sign_ins.running.contains_key(&place) {
+            tracing::info!(account = ?account, ?place, "account removed: its sign-in stops");
+        }
+        cancel(state, place, out);
     }
 }
 
-/// Whether a browser sign-in runs.
-pub(super) fn is_running(state: &AppState) -> bool {
-    state.sign_ins.running.is_some()
+/// Whether a browser sign-in runs in `place`.
+pub(super) fn is_running_at(state: &AppState, place: SignInPlace) -> bool {
+    state.sign_ins.running.contains_key(&place)
 }
 
-/// Whether an account the engine knows is signing in again (from the banner
-/// or its page): the banner's button waits.
-pub(super) fn is_signing_in_again(state: &AppState) -> bool {
+/// What a refused second sign-in in one place says.
+pub(super) fn already_running() -> String {
+    tr!("A browser sign-in is already running")
+}
+
+/// The place whose running sign-in is `sign_in`.
+fn place_of(state: &AppState, sign_in: u32) -> Option<SignInPlace> {
     state
         .sign_ins
         .running
-        .as_ref()
-        .is_some_and(|running| matches!(running.purpose, Purpose::Again(_)))
-}
-
-fn refuse_a_second(state: &AppState) -> Result<(), IntentError> {
-    if state.sign_ins.running.is_some() {
-        return Err(IntentError::SignInRunning);
-    }
-    Ok(())
+        .iter()
+        .find(|(_, running)| running.id == sign_in)
+        .map(|(place, _)| *place)
 }
 
 fn begin(
     state: &mut AppState,
+    place: SignInPlace,
     provider: OAuthProvider,
     email: String,
     purpose: Purpose,
@@ -290,17 +313,20 @@ fn begin(
         Purpose::Again(account) => Some(*account),
         Purpose::NewAccount(_) => None,
     };
-    sign_ins.running = Some(Running { id, purpose });
+    sign_ins.running.insert(place, Running { id, purpose });
+    tracing::info!(sign_in = id, ?place, "browser sign-in starts");
     out.effects.push(Effect::StartSignIn {
         sign_in: id,
+        place,
         provider,
         email,
     });
     let waiting = SignInDto {
+        place,
         account,
         state: SignInStateDto::WaitingForBrowser,
     };
-    show(state, Some(waiting), out);
+    show(state, place, Some(waiting), out);
     id
 }
 
@@ -364,18 +390,26 @@ pub(super) fn failure_text(failure: SignInFailure) -> String {
 /// A check before the browser failed: nothing starts, the screen says why.
 fn refuse(state: &mut AppState, message: &str, out: &mut Outcome) {
     let refused = SignInDto {
+        place: SignInPlace::AddAccount,
         account: None,
         state: SignInStateDto::Failed {
             message: validation_text(message),
         },
     };
-    show(state, Some(refused), out);
+    show(state, SignInPlace::AddAccount, Some(refused), out);
 }
 
-fn show(state: &mut AppState, shown: Option<SignInDto>, out: &mut Outcome) {
-    if state.sign_ins.shown == shown {
+/// What `place` shows now; a patch with every place's when it changed.
+fn show(state: &mut AppState, place: SignInPlace, shown: Option<SignInDto>, out: &mut Outcome) {
+    let shown_now = &mut state.sign_ins.shown;
+    if shown_now.get(&place) == shown.as_ref() {
         return;
     }
-    state.sign_ins.shown = shown.clone();
-    out.patch(PatchKind::SignInProgress { sign_in: shown });
+    match shown {
+        Some(shown) => shown_now.insert(place, shown),
+        None => shown_now.remove(&place),
+    };
+    out.patch(PatchKind::SignInProgress {
+        sign_ins: state.sign_ins_dto(),
+    });
 }

@@ -14,7 +14,8 @@
 # server's wrong password, and its photo comes through ALCEDO_E2E_PICK_DIR.
 # account-remove.mjs runs on ALCEDO_MOCK=1: it removes a demo account; nothing signs in.
 # auth-banner.mjs runs on ALCEDO_MOCK=auth-required: its sign-in is the demo's
-# fake flow, and its new password one the mock server takes.
+# fake flow (held for a while through ALCEDO_E2E_SIGN_IN_HOLD), and its new
+# password one the mock server takes.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # Only inside headless.sh's private session: on any other bus the app's helpers
@@ -54,6 +55,10 @@ mkdir -p "$XDG_CONFIG_HOME"
 # dialogs answer from (they cannot be driven). Read only by debug builds on mock data.
 export ALCEDO_E2E_PICK_DIR="$WORK/pick"
 mkdir -p "$ALCEDO_E2E_PICK_DIR"
+# auth-banner.mjs: while this file exists, the demo's fake browser sign-in
+# waits instead of signing in at once (debug builds on mock data only). Not
+# created here: the check makes and deletes it.
+export ALCEDO_E2E_SIGN_IN_HOLD="$WORK/sign-in-hold"
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &
 DRIVER_PID=$!
 trap 'kill $DRIVER_PID $COUNTER_PID 2>/dev/null; rm -rf "$WORK"' EXIT

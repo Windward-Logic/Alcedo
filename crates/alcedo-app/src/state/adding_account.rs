@@ -94,12 +94,15 @@ pub(super) fn submit(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let dialog = dialog_mut(state, id)?;
+    // Add is off while its sign-in runs; a press that still comes says why.
     if dialog.sign_in.is_some() {
-        return Err(IntentError::SignInRunning);
+        toast(dialog, sign_in::already_running());
+        show(state, out);
+        return Ok(());
     }
     dialog.error_field = None;
     match form.provider.browser_sign_in() {
-        Some(provider) => start_sign_in(state, provider, &form, out)?,
+        Some(provider) => start_sign_in(state, provider, &form, out),
         None => match password_draft(&form) {
             Ok(draft) => {
                 tracing::info!("add account: a password account goes to the engine");
@@ -119,20 +122,25 @@ fn start_sign_in(
     provider: OAuthProvider,
     form: &AccountForm,
     out: &mut Outcome,
-) -> Result<(), IntentError> {
+) {
     let draft = match sign_in::new_account_draft(provider, &form.email, &form.name) {
         Ok(draft) => draft,
         Err(message) => {
             refuse(state, message);
-            return Ok(());
+            return;
         }
     };
-    let started = sign_in::begin_new_account(state, provider, draft, out)?;
+    let started = sign_in::begin_new_account(state, provider, draft, out);
     if let Some(dialog) = state.adding_account.dialog.as_mut() {
-        dialog.sign_in = Some(started);
-        toast(dialog, tr!("Opening browser for sign-in…"));
+        match started {
+            Some(started) => {
+                dialog.sign_in = Some(started);
+                toast(dialog, tr!("Opening browser for sign-in…"));
+            }
+            // `Intent::SignIn` runs one in this place without the dialog.
+            None => toast(dialog, sign_in::already_running()),
+        }
     }
-    Ok(())
 }
 
 /// Cancel, Escape or the close button. A dialog already gone (closed by a

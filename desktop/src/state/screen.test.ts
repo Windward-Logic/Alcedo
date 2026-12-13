@@ -100,19 +100,20 @@ describe('applyPatch: toasts and the question', () => {
 });
 
 describe('applyPatch: browser sign-in', () => {
-  it('shows the sign-in while it waits, then how it ended, then nothing', () => {
-    expect(screen.signIn).toBeNull();
-    const waiting = { account: null, state: { kind: 'waiting_for_browser' as const } };
-    const shown = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'SignInProgress', sign_in: waiting } });
-    if (shown.kind !== 'applied') throw new Error(shown.kind);
-    expect(shown.screen.signIn).toEqual(waiting);
-    const failed = { account: null, state: { kind: 'failed' as const, message: 'auth: oauth error: access_denied' } };
-    const ended = applyPatch(shown.screen, { seq: screen.seq + 2, kind: { type: 'SignInProgress', sign_in: failed } });
+  it('shows the sign-in of each place while it waits, then how it ended, then nothing', () => {
+    expect(screen.signIns).toEqual([]);
+    const banner = { place: 'banner' as const, account: 'b', state: { kind: 'waiting_for_browser' as const } };
+    const adding = { place: 'add_account' as const, account: null, state: { kind: 'waiting_for_browser' as const } };
+    const both = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'SignInProgress', sign_ins: [banner, adding] } });
+    if (both.kind !== 'applied') throw new Error(both.kind);
+    expect(both.screen.signIns).toEqual([banner, adding]);
+    const failed = { ...adding, state: { kind: 'failed' as const, message: 'auth: oauth error: access_denied' } };
+    const ended = applyPatch(both.screen, { seq: screen.seq + 2, kind: { type: 'SignInProgress', sign_ins: [banner, failed] } });
     if (ended.kind !== 'applied') throw new Error(ended.kind);
-    expect(ended.screen.signIn).toEqual(failed);
-    const away = applyPatch(ended.screen, { seq: screen.seq + 3, kind: { type: 'SignInProgress', sign_in: null } });
+    expect(ended.screen.signIns).toEqual([banner, failed]);
+    const away = applyPatch(ended.screen, { seq: screen.seq + 3, kind: { type: 'SignInProgress', sign_ins: [] } });
     if (away.kind !== 'applied') throw new Error(away.kind);
-    expect(away.screen.signIn).toBeNull();
+    expect(away.screen.signIns).toEqual([]);
   });
 });
 

@@ -1,10 +1,10 @@
-//! Browser sign-in: one at a time, GNOME's checks before the browser, the
-//! tokens into the engine command only.
+//! Browser sign-in: one per place (more in `sign_in_places.rs`), GNOME's
+//! checks before the browser, the tokens into the engine command only.
 
 use alcedo_core::{AccountId, AuthMethod, OAuthProvider, OAuthTokens, SyncEvent, UiCommand};
 
 use super::*;
-use crate::contract::{SignInDto, SignInProvider, SignInStateDto};
+use crate::contract::{SignInDto, SignInPlace, SignInProvider, SignInStateDto};
 use crate::state::SignInFailure;
 
 const ACCESS: &str = "access-token-text-3c9e";
@@ -57,11 +57,27 @@ fn started(out: &Outcome) -> u32 {
         .expect("a sign-in started")
 }
 
+/// What the last sign-in patch of `out` shows (`Some(None)`: nothing). The
+/// tests here use one place at a time.
 fn shown(out: &Outcome) -> Option<Option<SignInDto>> {
     out.patches.iter().rev().find_map(|patch| match patch {
-        PatchKind::SignInProgress { sign_in } => Some(sign_in.clone()),
+        PatchKind::SignInProgress { sign_ins } => Some(only(sign_ins)),
         _ => None,
     })
+}
+
+fn only(sign_ins: &[SignInDto]) -> Option<SignInDto> {
+    assert!(
+        sign_ins.len() <= 1,
+        "one place at a time here: {sign_ins:?}"
+    );
+    sign_ins.first().cloned()
+}
+
+fn cancel_add_account() -> Intent {
+    Intent::CancelSignIn {
+        place: SignInPlace::AddAccount,
+    }
 }
 
 fn shown_state(out: &Outcome) -> SignInStateDto {
@@ -95,11 +111,12 @@ fn a_new_account_waits_for_the_browser_of_its_provider() {
             if email == "sam@company.example"
     ));
     let waiting = SignInDto {
+        place: SignInPlace::AddAccount,
         account: None,
         state: SignInStateDto::WaitingForBrowser,
     };
     assert_eq!(shown(&out), Some(Some(waiting.clone())));
-    assert_eq!(state.snapshot(0, &base()).sign_in, Some(waiting));
+    assert_eq!(state.snapshot(0, &base()).sign_ins, [waiting]);
     assert!(out.commands.is_empty());
 }
 
@@ -163,26 +180,22 @@ fn an_address_that_is_not_one_is_refused_before_the_browser() {
 }
 
 #[test]
-fn a_second_sign_in_while_one_runs_is_refused_and_the_first_runs_on() {
-    let (fixture, mut state) = state();
+fn a_second_sign_in_in_the_same_place_says_why_and_the_first_runs_on() {
+    let (_, mut state) = state();
     let first = started(&microsoft(&mut state, "sam@company.example"));
 
-    let second = intent(
-        &mut state,
-        Intent::SignIn {
-            provider: SignInProvider::Google,
-            email: "kim@gmail.com".into(),
-            name: String::new(),
-        },
+    let second = sign_in(&mut state, SignInProvider::Google, "kim@gmail.com");
+    assert!(second.effects.is_empty(), "nothing starts");
+    let toasts: Vec<String> = state
+        .snapshot(0, &base())
+        .toasts
+        .into_iter()
+        .map(|toast| toast.text)
+        .collect();
+    assert!(
+        toasts.contains(&"A browser sign-in is already running".to_string()),
+        "{toasts:?}"
     );
-    assert_eq!(second.unwrap_err(), IntentError::SignInRunning);
-    let again = intent(
-        &mut state,
-        Intent::SignInAgain {
-            account: fixture.accounts[0].id,
-        },
-    );
-    assert_eq!(again.unwrap_err(), IntentError::SignInRunning);
 
     let out = state.sign_in_finished(first, Ok(tokens()));
     assert_eq!(added_draft(&out).email, "sam@company.example");
@@ -234,13 +247,13 @@ fn cancel_stops_the_flow_and_its_late_end_changes_nothing() {
     let (_, mut state) = state();
     let id = started(&microsoft(&mut state, "sam@company.example"));
 
-    let out = intent(&mut state, Intent::CancelSignIn).unwrap();
+    let out = intent(&mut state, cancel_add_account()).unwrap();
     assert!(matches!(
         out.effects.as_slice(),
         [Effect::CancelSignIn { sign_in }] if *sign_in == id
     ));
     assert_eq!(shown(&out), Some(None));
-    assert_eq!(state.snapshot(0, &base()).sign_in, None);
+    assert!(state.snapshot(0, &base()).sign_ins.is_empty());
 
     let late = state.sign_in_finished(id, Ok(tokens()));
     assert!(late.commands.is_empty());
@@ -253,10 +266,10 @@ fn cancel_puts_away_how_the_last_sign_in_ended_and_stops_nothing() {
     let id = started(&microsoft(&mut state, "sam@company.example"));
     state.sign_in_finished(id, Err(SignInFailure::Interrupted));
 
-    let out = intent(&mut state, Intent::CancelSignIn).unwrap();
+    let out = intent(&mut state, cancel_add_account()).unwrap();
     assert!(out.effects.is_empty());
     assert_eq!(shown(&out), Some(None));
-    let again = intent(&mut state, Intent::CancelSignIn).unwrap();
+    let again = intent(&mut state, cancel_add_account()).unwrap();
     assert!(again.patches.is_empty());
 }
 
@@ -349,7 +362,7 @@ fn an_account_removed_before_its_sign_in_ends_gets_no_update() {
 
     let out = state.sign_in_finished(id, Ok(tokens()));
     assert!(out.commands.is_empty());
-    assert!(state.sign_in_dto().is_none());
+    assert!(state.sign_ins_dto().is_empty());
 }
 
 /// The sign-in `out` stopped, if it stopped one.
@@ -371,9 +384,10 @@ fn removing_an_account_stops_its_sign_in_and_its_listener() {
 
     assert_eq!(stopped(&out), Some(id), "the flow and its listener stop");
     assert_eq!(shown(&out), Some(None), "nothing waits on screen");
-    // Another sign-in may start at once.
+    // Another sign-in may start in that place at once.
     let other = oauth_account(&fixture, OAuthProvider::Microsoft);
-    assert!(intent(&mut state, Intent::SignInAgain { account: other }).is_ok());
+    let out = intent(&mut state, Intent::SignInAgain { account: other }).unwrap();
+    started(&out);
 }
 
 #[test]
@@ -404,7 +418,7 @@ fn removing_an_account_takes_away_how_its_sign_in_ended() {
             "auth: oauth error: access_denied".into(),
         )),
     );
-    assert!(state.sign_in_dto().is_some());
+    assert!(!state.sign_ins_dto().is_empty());
 
     let out = state.apply_event(SyncEvent::AccountRemoved(account), &base());
 

@@ -170,7 +170,7 @@ fn start_with(fixture: MockFixture, settings: SettingsDto) -> Running {
 /// The demo's sign-in: the fake, and no browser.
 fn demo_sign_in() -> SignInSetup {
     SignInSetup {
-        backend: Arc::new(crate::sign_in::FakeSignIn),
+        backend: Arc::new(crate::sign_in::FakeSignIn::default()),
         opens_browser: false,
     }
 }
