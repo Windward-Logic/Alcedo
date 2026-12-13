@@ -8,9 +8,10 @@ use std::collections::HashMap;
 use alcedo_core::{AccountId, Conversation, Envelope, FolderId};
 use chrono::{DateTime, Utc};
 
-use super::columns::{DELETED, column, decode_sort_column, decode_sort_order};
+use super::columns::{DELETED, column};
 use super::row::conversation_members_ordered;
 use super::sort::{sender_sort_key, subject_sort_key};
+use crate::contract::{SortColumn, SortOrder};
 
 /// What a sortable column compares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,20 +45,21 @@ impl Sort {
         is_ascending: false,
     };
 
-    /// From the two settings, whatever they hold.
-    pub fn saved(column: &str, order: &str) -> Self {
+    /// From the two settings. Trash's Deleted sort is never kept, so it
+    /// reads as Date.
+    pub fn saved(column: SortColumn, order: SortOrder) -> Self {
         Self {
-            column: decode_sort_column(column),
-            is_ascending: decode_sort_order(order) == "ascending",
+            column: column.saved().id(),
+            is_ascending: order == SortOrder::Ascending,
         }
     }
 
     /// The value of the order setting.
-    pub fn order_name(self) -> &'static str {
+    pub fn order(self) -> SortOrder {
         if self.is_ascending {
-            "ascending"
+            SortOrder::Ascending
         } else {
-            "descending"
+            SortOrder::Descending
         }
     }
 

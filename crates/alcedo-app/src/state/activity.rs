@@ -66,7 +66,7 @@ impl AppState {
         let mut entry = ActivityEntry::new(self.utc_now(), category, outcome, title, detail);
         entry.account = account.to_string();
         entry.debug = debug;
-        let limit = clamp_limit(self.settings.activity_log_limit) as usize;
+        let limit = clamp_limit(i32::from(self.settings.activity_log_limit)) as usize;
         self.activity.log.push(entry, limit);
         self.activity.added = self.activity.added.wrapping_add(1);
         self.activity.changed = true;
@@ -264,6 +264,14 @@ pub(super) fn close(state: &mut AppState, out: &mut Outcome) {
     }
 }
 
+/// The most entries the log keeps changed: a lower limit drops the oldest at
+/// once, as in GNOME.
+pub(super) fn limit_changed(state: &mut AppState) {
+    let limit = clamp_limit(i32::from(state.settings.activity_log_limit)) as usize;
+    state.activity.log.trim_to(limit);
+    state.activity.changed = true;
+}
+
 /// Show or hide one kind. A kind that is not one of the filter's bits does
 /// nothing.
 pub(super) fn set_filter(state: &mut AppState, kind: u32, on: bool, out: &mut Outcome) {
@@ -278,7 +286,7 @@ pub(super) fn set_filter(state: &mut AppState, kind: u32, on: bool, out: &mut Ou
     }
     state.settings.activity_log_filter = new_mask;
     state.activity.changed = true;
-    super::intents::save_settings(state, out);
+    super::settings::save(state, out);
 }
 
 /// The Clear button: asks first, as GNOME does.

@@ -14,7 +14,7 @@ use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesDto,
     RemoveAnswer,
 };
-use super::settings::SettingsDto;
+use super::settings::{SettingChange, SettingsDto, SortColumn};
 
 /// A user action from the web front end. Grows per phase.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -263,7 +263,7 @@ pub enum Intent {
     },
     /// A click on a column's header.
     SortBy {
-        column: String,
+        column: SortColumn,
     },
     /// Show, hide, move or resize a column of the view on screen.
     SetColumns {
@@ -285,11 +285,10 @@ pub enum Intent {
     ClosePalette {
         id: u32,
     },
-    SetShowPreview {
-        show: bool,
-    },
-    SetRailVisible {
-        visible: bool,
+    /// A Preferences row or a menu item changed one setting. Checked in
+    /// Rust: a value out of range is refused.
+    SetSetting {
+        change: SettingChange,
     },
     /// Add a search operator, such as `from:`, to the search field.
     InsertSearchOperator {

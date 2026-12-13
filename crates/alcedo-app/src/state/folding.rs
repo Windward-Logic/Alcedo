@@ -11,7 +11,7 @@ use alcedo_core::{
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::deleting::toasts_patch;
-use super::{AppState, Outcome, intents};
+use super::{AppState, Outcome, intents, settings};
 use crate::contract::{LastFolder, PatchKind, ViewKey};
 use crate::folder_bar::find_default_folder;
 use crate::folder_editor::{FolderEditorSubmit, parent_imap};
@@ -92,7 +92,7 @@ pub(super) fn remember_view(state: &mut AppState, out: &mut Outcome) {
     let last = Some(state.last_folder_for(state.view));
     if state.settings.last_folder != last {
         state.settings.last_folder = last;
-        intents::save_settings(state, out);
+        settings::save(state, out);
     }
 }
 
@@ -292,7 +292,8 @@ fn try_restore<Tz: TimeZone>(state: &mut AppState, now: &DateTime<Tz>, out: &mut
     };
     let ids: Vec<AccountId> = state.accounts.iter().map(|account| account.id).collect();
     let saved = LastFolder::Mailbox { account, path };
-    let resolved = resolve_startup_selection(&saved, &ids, &state.folders);
+    let resolved =
+        resolve_startup_selection(&saved, state.settings.last_account, &ids, &state.folders);
     if resolved.pending_restore.is_some() {
         return;
     }
@@ -368,6 +369,11 @@ pub(super) fn account_removed<Tz: TimeZone>(
 ) {
     // The engine will not answer for an account it no longer has.
     engine_failed(state, Some(account), out);
+    // GNOME's `finish_account_removal` forgets the chosen account with it.
+    if state.settings.last_account == Some(account) {
+        state.settings.last_account = None;
+        settings::save(state, out);
+    }
     if state
         .folder_work
         .pending_restore

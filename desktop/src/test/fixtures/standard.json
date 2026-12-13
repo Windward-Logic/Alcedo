@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 29,
+    "seq": 32,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -334,7 +334,7 @@
           "width": 24,
           "min_width": 24,
           "resizable": false,
-          "sortable": false,
+          "sort": null,
           "expand": false
         },
         {
@@ -343,7 +343,7 @@
           "width": 160,
           "min_width": 80,
           "resizable": true,
-          "sortable": true,
+          "sort": "from",
           "expand": false
         },
         {
@@ -352,7 +352,7 @@
           "width": 220,
           "min_width": 120,
           "resizable": false,
-          "sortable": true,
+          "sort": "subject",
           "expand": true
         },
         {
@@ -361,7 +361,7 @@
           "width": 24,
           "min_width": 24,
           "resizable": false,
-          "sortable": false,
+          "sort": null,
           "expand": false
         },
         {
@@ -370,7 +370,7 @@
           "width": 24,
           "min_width": 24,
           "resizable": false,
-          "sortable": false,
+          "sort": null,
           "expand": false
         },
         {
@@ -379,7 +379,7 @@
           "width": 96,
           "min_width": 96,
           "resizable": true,
-          "sortable": true,
+          "sort": "size",
           "expand": false
         },
         {
@@ -388,7 +388,7 @@
           "width": 120,
           "min_width": 96,
           "resizable": true,
-          "sortable": true,
+          "sort": "date",
           "expand": false
         }
       ],
@@ -473,6 +473,7 @@
     "auth_required": [],
     "auth_banner": null,
     "settings": {
+      "version": 1,
       "reading_pane": "bottom",
       "folder_pane_accounts": "stacked",
       "show_message_preview": true,
@@ -480,11 +481,14 @@
       "collapsed_folders": [],
       "collapsed_accounts": [],
       "account_order": [],
+      "collapsed_personal_folders": [],
+      "hidden_accounts": [],
       "folder_pane_width": 240,
       "window_width": 1600,
       "window_height": 900,
       "load_remote_images": false,
       "last_folder": null,
+      "last_account": null,
       "recent_move_folders": [],
       "column_order": [
         "unread",
@@ -514,7 +518,14 @@
       "activity_log_filter": 63,
       "compose_format": "plain",
       "compose_format_by_account": [],
+      "application_font_size": 14,
+      "reader_font_size": 14,
       "editor_font_size": 14,
+      "color_scheme": "system",
+      "accent_color": "default",
+      "close_to_tray": false,
+      "show_verification_codes": true,
+      "cleanup_verification_codes": false,
       "spell_check_inline": true,
       "spell_check_language": "",
       "risky_attachment_extensions": [
@@ -553,7 +564,11 @@
         "gif",
         "webp"
       ],
-      "send_delay_seconds": 0
+      "send_delay_seconds": 0,
+      "request_mdn": false,
+      "collect_outgoing_contacts": true,
+      "insert_tracking_pixel": false,
+      "tracking_pixel_url": ""
     },
     "toasts": [],
     "confirm": null,
@@ -1818,7 +1833,7 @@
   },
   "multi_select": {
     "snapshot": {
-      "seq": 38,
+      "seq": 41,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -2200,7 +2215,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -2209,7 +2224,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -2218,7 +2233,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -2227,7 +2242,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -2236,7 +2251,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -2245,7 +2260,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -2254,7 +2269,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -2312,6 +2327,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -2319,11 +2335,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -2353,7 +2372,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -2392,7 +2418,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -3652,7 +3682,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 56,
+      "seq": 60,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3986,7 +4016,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -3995,7 +4025,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -4004,7 +4034,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -4013,7 +4043,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -4022,7 +4052,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -4031,7 +4061,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -4040,7 +4070,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -4125,6 +4155,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -4132,11 +4163,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -4166,7 +4200,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -4205,7 +4246,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [
         {
@@ -5448,7 +5493,7 @@
   },
   "move_picker": {
     "snapshot": {
-      "seq": 34,
+      "seq": 37,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -5782,7 +5827,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -5791,7 +5836,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -5800,7 +5845,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -5809,7 +5854,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -5818,7 +5863,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -5827,7 +5872,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -5836,7 +5881,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -5921,6 +5966,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -5928,11 +5974,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -5962,7 +6011,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -6001,7 +6057,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -7362,7 +7422,7 @@
   },
   "row_menu": {
     "snapshot": {
-      "seq": 40,
+      "seq": 43,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -7696,7 +7756,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -7705,7 +7765,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -7714,7 +7774,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -7723,7 +7783,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -7732,7 +7792,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -7741,7 +7801,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -7750,7 +7810,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -7835,6 +7895,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -7842,11 +7903,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -7876,7 +7940,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -7915,7 +7986,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -9330,7 +9405,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 40,
+      "seq": 44,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -9664,7 +9739,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -9673,7 +9748,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -9682,7 +9757,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -9691,7 +9766,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -9700,7 +9775,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -9709,7 +9784,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -9718,7 +9793,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -9803,6 +9878,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -9810,11 +9886,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -9844,7 +9923,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -9883,7 +9969,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -11220,7 +11310,7 @@
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 34,
+      "seq": 37,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -11554,7 +11644,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -11563,7 +11653,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -11572,7 +11662,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -11581,7 +11671,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -11590,7 +11680,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -11599,7 +11689,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -11608,7 +11698,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -11693,6 +11783,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -11700,11 +11791,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -11734,7 +11828,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -11773,7 +11874,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -13136,7 +13241,7 @@
   },
   "column_menu": {
     "snapshot": {
-      "seq": 34,
+      "seq": 37,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -13470,7 +13575,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -13479,7 +13584,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -13488,7 +13593,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -13497,7 +13602,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -13506,7 +13611,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -13515,7 +13620,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -13524,7 +13629,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -13609,6 +13714,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -13616,11 +13722,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -13650,7 +13759,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -13689,7 +13805,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -15040,7 +15160,7 @@
   },
   "conversations": {
     "snapshot": {
-      "seq": 38,
+      "seq": 42,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -15374,7 +15494,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -15383,7 +15503,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -15392,7 +15512,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -15401,7 +15521,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -15410,7 +15530,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -15419,7 +15539,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -15428,7 +15548,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -15513,6 +15633,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -15520,11 +15641,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -15554,7 +15678,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -15593,7 +15724,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -16853,7 +16988,7 @@
   },
   "search": {
     "snapshot": {
-      "seq": 44,
+      "seq": 47,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -17164,7 +17299,7 @@
         "view": {
           "kind": "search"
         },
-        "version": 7,
+        "version": 6,
         "total": 3,
         "conversations": false,
         "selection": {
@@ -17187,7 +17322,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -17196,7 +17331,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -17205,7 +17340,7 @@
             "width": 120,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "folder",
             "expand": false
           },
           {
@@ -17214,7 +17349,7 @@
             "width": 120,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "account",
             "expand": false
           },
           {
@@ -17223,7 +17358,7 @@
             "width": 32,
             "min_width": 32,
             "resizable": false,
-            "sortable": true,
+            "sort": "account-chip",
             "expand": false
           },
           {
@@ -17232,7 +17367,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -17241,7 +17376,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -17250,7 +17385,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -17259,7 +17394,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -17268,7 +17403,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -17362,6 +17497,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -17369,11 +17505,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -17403,7 +17542,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -17442,7 +17588,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -17835,7 +17985,7 @@
       "view": {
         "kind": "search"
       },
-      "version": 7,
+      "version": 6,
       "total": 3,
       "start": 0,
       "rows": [
@@ -17922,7 +18072,7 @@
   },
   "main_menu": {
     "snapshot": {
-      "seq": 30,
+      "seq": 33,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -18256,7 +18406,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -18265,7 +18415,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -18274,7 +18424,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -18283,7 +18433,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -18292,7 +18442,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -18301,7 +18451,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -18310,7 +18460,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -18395,6 +18545,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -18402,11 +18553,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -18436,7 +18590,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -18475,7 +18636,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -18802,7 +18967,7 @@
               {
                 "action": "app.add-account",
                 "label": "Add Account…",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -18816,7 +18981,7 @@
               {
                 "action": "app.preferences",
                 "label": "Preferences",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": "Ctrl+,",
                 "submenu": null
@@ -20126,7 +20291,7 @@
   },
   "palette": {
     "snapshot": {
-      "seq": 32,
+      "seq": 35,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -20460,7 +20625,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -20469,7 +20634,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -20478,7 +20643,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -20487,7 +20652,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -20496,7 +20661,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -20505,7 +20670,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -20514,7 +20679,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -20599,6 +20764,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -20606,11 +20772,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -20640,7 +20809,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -20679,7 +20855,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,
@@ -20888,7 +21068,7 @@
               "Ctrl",
               ","
             ],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-go-unified",
@@ -21051,7 +21231,7 @@
             "subtitle": "View",
             "icon": "account",
             "keys": [],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "app.command-palette",
@@ -22391,7 +22571,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 58,
+      "seq": 62,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -22725,7 +22905,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -22734,7 +22914,7 @@
             "width": 160,
             "min_width": 80,
             "resizable": true,
-            "sortable": true,
+            "sort": "from",
             "expand": false
           },
           {
@@ -22743,7 +22923,7 @@
             "width": 220,
             "min_width": 120,
             "resizable": false,
-            "sortable": true,
+            "sort": "subject",
             "expand": true
           },
           {
@@ -22752,7 +22932,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -22761,7 +22941,7 @@
             "width": 24,
             "min_width": 24,
             "resizable": false,
-            "sortable": false,
+            "sort": null,
             "expand": false
           },
           {
@@ -22770,7 +22950,7 @@
             "width": 96,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "size",
             "expand": false
           },
           {
@@ -22779,7 +22959,7 @@
             "width": 120,
             "min_width": 96,
             "resizable": true,
-            "sortable": true,
+            "sort": "date",
             "expand": false
           }
         ],
@@ -22864,6 +23044,7 @@
       "auth_required": [],
       "auth_banner": null,
       "settings": {
+        "version": 1,
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
         "show_message_preview": true,
@@ -22871,11 +23052,14 @@
         "collapsed_folders": [],
         "collapsed_accounts": [],
         "account_order": [],
+        "collapsed_personal_folders": [],
+        "hidden_accounts": [],
         "folder_pane_width": 240,
         "window_width": 1600,
         "window_height": 900,
         "load_remote_images": false,
         "last_folder": null,
+        "last_account": null,
         "recent_move_folders": [],
         "column_order": [
           "unread",
@@ -22905,7 +23089,14 @@
         "activity_log_filter": 63,
         "compose_format": "plain",
         "compose_format_by_account": [],
+        "application_font_size": 14,
+        "reader_font_size": 14,
         "editor_font_size": 14,
+        "color_scheme": "system",
+        "accent_color": "default",
+        "close_to_tray": false,
+        "show_verification_codes": true,
+        "cleanup_verification_codes": false,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -22944,7 +23135,11 @@
           "gif",
           "webp"
         ],
-        "send_delay_seconds": 0
+        "send_delay_seconds": 0,
+        "request_mdn": false,
+        "collect_outgoing_contacts": true,
+        "insert_tracking_pixel": false,
+        "tracking_pixel_url": ""
       },
       "toasts": [],
       "confirm": null,

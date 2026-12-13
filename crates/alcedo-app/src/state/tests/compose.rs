@@ -489,7 +489,7 @@ fn compose_to_someone_adds_them_and_keeps_what_was_written() {
 fn a_new_message_starts_in_the_chosen_format_of_its_account() {
     let start = |general: &str, own: Option<ComposeFormat>| {
         let mut session = Session::inbox();
-        session.state.settings.compose_format = general.into();
+        session.state.settings.compose_format = ComposeFormat::from_gsettings(general).into();
         if let Some(format) = own {
             let entry = [(account(&session, ADA), format)].into();
             session.state.settings.compose_format_by_account = encode_format_overrides(&entry);
@@ -798,7 +798,7 @@ fn the_picker_pages_through_groups_and_people_and_marks_where_a_row_came_from() 
 }
 
 fn in_format(session: &mut Session, general: &str) -> ComposerDto {
-    session.state.settings.compose_format = general.into();
+    session.state.settings.compose_format = ComposeFormat::from_gsettings(general).into();
     compose(session)
 }
 

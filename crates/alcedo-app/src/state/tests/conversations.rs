@@ -344,7 +344,7 @@ fn changing_the_mode_is_saved_and_asks_for_the_list_that_way() {
     assert!(session.ids().contains(&second));
     assert!(out.effects.iter().any(|effect| matches!(
         effect,
-        Effect::SaveSettings { settings } if settings.message_list_mode == "flat"
+        Effect::SaveSettings { settings } if settings.message_list_mode == crate::contract::MessageListMode::Flat
     )));
     assert!(out.commands.iter().any(|command| matches!(
         command,

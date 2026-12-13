@@ -15,6 +15,7 @@ use crate::settings::{
     bind_load_remote_images, bind_message_list_mode, bind_request_mdn, bind_show_message_preview,
     bind_show_verification_codes, bind_strv_as_csv, bind_tracking_pixel_url,
 };
+use alcedo_app::settings_rules::{SEND_DELAY_CHOICES, send_delay_index};
 use alcedo_i18n::{ntr, tr, trs};
 use relm4::Sender;
 use relm4::adw;
@@ -390,23 +391,12 @@ impl PreferencesPageOrder {
     ];
 }
 
-/// Undo-send delay choices, in seconds (0 = off).
-const SEND_DELAY_CHOICES: [u32; 4] = [0, 5, 10, 20];
-
 fn send_delay_label(seconds: u32) -> String {
     if seconds == 0 {
         tr!("Off")
     } else {
         ntr!("{n} second", "{n} seconds", seconds)
     }
-}
-
-/// Index of the closest choice at or below `seconds` (unknown values snap down).
-fn send_delay_index(seconds: u32) -> u32 {
-    SEND_DELAY_CHOICES
-        .iter()
-        .rposition(|&choice| choice <= seconds)
-        .unwrap_or(0) as u32
 }
 
 fn build_send_delay_row() -> adw::ComboRow {

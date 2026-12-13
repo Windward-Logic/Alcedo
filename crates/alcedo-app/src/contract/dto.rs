@@ -4,6 +4,7 @@
 use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SnippetId, SpecialUse};
 use serde::{Deserialize, Serialize};
 
+use super::settings::SortColumn;
 use crate::date_label::DateLabelKind;
 
 /// Which message collection is on screen.
@@ -263,7 +264,9 @@ pub struct ColumnDto {
     pub width: i32,
     pub min_width: i32,
     pub resizable: bool,
-    pub sortable: bool,
+    /// What a click on the header sorts by; `None` for a column that does
+    /// not sort.
+    pub sort: Option<SortColumn>,
     /// Takes the width the others leave.
     pub expand: bool,
 }

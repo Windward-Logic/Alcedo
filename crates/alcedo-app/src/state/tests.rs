@@ -36,6 +36,7 @@ mod search;
 mod selection;
 mod send;
 mod session;
+mod settings;
 mod sign_in;
 mod signing;
 mod windows;
@@ -79,10 +80,16 @@ fn saved(view: ViewKey) -> LastFolder {
 /// A state that knows the fixture's accounts and folders, showing `view`.
 fn state_with(fixture: &MockFixture, view: ViewKey) -> AppState {
     let settings = SettingsDto {
-        message_list_mode: "flat".into(),
+        message_list_mode: crate::contract::MessageListMode::Flat,
         last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };
+    state_from(fixture, settings)
+}
+
+/// A state started from `settings` (as a restart reads them) that knows the
+/// fixture's accounts and folders.
+fn state_from(fixture: &MockFixture, settings: SettingsDto) -> AppState {
     let mut state = AppState::new(config(), settings);
     for account in &fixture.accounts {
         state.apply_event(SyncEvent::AccountAdded(account.clone()), &base());
@@ -781,6 +788,53 @@ fn arrow_keys_open_the_next_and_previous_rows() {
 }
 
 #[test]
+fn a_removed_account_is_no_longer_the_chosen_one() {
+    let (fixture, mut state, _) = inbox_state();
+    let removed = fixture.accounts[0].id;
+    state
+        .apply_intent(
+            Intent::SelectView {
+                view: ViewKey::Everything,
+            },
+            &base(),
+        )
+        .unwrap();
+    assert_eq!(state.settings.last_account, Some(removed));
+
+    let out = state.apply_event(SyncEvent::AccountRemoved(removed), &base());
+
+    assert_eq!(state.settings.last_account, None);
+    assert!(out.effects.iter().any(|effect| matches!(
+        effect,
+        Effect::SaveSettings { settings } if settings.last_account.is_none()
+    )));
+}
+
+#[test]
+fn choosing_a_folder_saves_its_account_with_the_view_once() {
+    let (fixture, mut state, _) = inbox_state();
+    let second = inbox_of(&fixture, 1);
+    let out = state
+        .apply_intent(
+            Intent::SelectView {
+                view: ViewKey::Folder { id: second.id },
+            },
+            &base(),
+        )
+        .unwrap();
+    let saves: Vec<&SettingsDto> = out
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::SaveSettings { settings } => Some(settings.as_ref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(saves.len(), 1);
+    assert_eq!(saves[0].last_account, Some(second.account_id));
+}
+
+#[test]
 fn account_removed_leaves_its_folder() {
     let (fixture, mut state, _) = inbox_state();
     let out = state.apply_event(SyncEvent::AccountRemoved(fixture.accounts[0].id), &base());
@@ -938,19 +992,22 @@ fn list_window_of_200_rows_is_fast_on_a_50000_message_folder() {
     println!("50,000 rows, newest first: window of 200 {took:?}");
 
     // A sort is done once, when it changes; a window of it costs the same.
-    for column in ["from", "subject", "size", "date"] {
+    for column in [
+        crate::contract::SortColumn::From,
+        crate::contract::SortColumn::Subject,
+        crate::contract::SortColumn::Size,
+        crate::contract::SortColumn::Date,
+    ] {
         let started = Instant::now();
-        let intent = Intent::SortBy {
-            column: column.into(),
-        };
+        let intent = Intent::SortBy { column };
         state.apply_intent(intent, &base()).unwrap();
         let sorting = started.elapsed();
         let started = Instant::now();
         let window = state.list_window(view, 25_000, 200, &base());
         let took = started.elapsed();
         assert_eq!(window.rows.len(), 200);
-        assert!(took.as_millis() < budget_ms, "{column}: took {took:?}");
-        println!("sorted by {column}: sort {sorting:?}, window of 200 {took:?}");
+        assert!(took.as_millis() < budget_ms, "{column:?}: took {took:?}");
+        println!("sorted by {column:?}: sort {sorting:?}, window of 200 {took:?}");
     }
 }
 
@@ -984,7 +1041,7 @@ fn account_chip_falls_back_to_initials_of_the_label() {
 /// A fresh state restoring `view` from settings, before any engine event.
 fn restoring(view: ViewKey) -> AppState {
     let settings = SettingsDto {
-        message_list_mode: "flat".into(),
+        message_list_mode: crate::contract::MessageListMode::Flat,
         last_folder: Some(saved(view)),
         ..SettingsDto::default()
     };

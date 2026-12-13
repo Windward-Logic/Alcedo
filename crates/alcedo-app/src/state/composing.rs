@@ -21,7 +21,7 @@ use super::asking::{self, Ask};
 use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
 use super::signing::{self, Signing};
-use super::{AppState, Effect, IntentError, Outcome, intents, notices};
+use super::{AppState, Effect, IntentError, Outcome, notices, settings};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
     strip_cid_images,
@@ -64,9 +64,6 @@ pub(super) struct Composing {
     identities: HashMap<AccountId, Vec<AccountIdentity>>,
     /// Each account's catch-all domains: addresses on them are the user's.
     catch_all: HashMap<AccountId, Vec<String>>,
-    /// The account of the last folder shown, which a new message from
-    /// Everything starts in (GNOME's `last-account`, for this run).
-    last_account: Option<AccountId>,
     last_id: u32,
     /// The accounts' signatures and the snippets, as the engine told them.
     pub(super) signing: Signing,
@@ -1094,13 +1091,13 @@ pub(super) fn switch_format(
         composer.bare_signature = String::new();
     }
     let overrides = format_overrides_after_choice(
-        ComposeFormat::from_gsettings(&state.settings.compose_format),
+        ComposeFormat::from(state.settings.compose_format),
         decode_format_overrides(&state.settings.compose_format_by_account),
         account,
         format,
     );
     state.settings.compose_format_by_account = encode_format_overrides(&overrides);
-    intents::save_settings(state, out);
+    settings::save(state, out);
     patch(state, id, out);
     changed(state, id, out);
 }
@@ -1201,8 +1198,9 @@ pub(super) fn leave(state: &mut AppState, out: &mut Outcome) {
 /// follows the folder's account, as in GNOME.
 pub(super) fn view_chosen(state: &mut AppState, left: ViewKey, out: &mut Outcome) {
     let chosen = account_of(state, state.view);
+    // Saved with the view by the caller (GNOME's `persist_selected_account`).
     if let Some(account) = chosen.or_else(|| account_of(state, left)) {
-        state.composing.last_account = Some(account);
+        state.settings.last_account = Some(account);
     }
     if let Some(account) = chosen
         && state.composing.is_shown()
@@ -1402,15 +1400,16 @@ pub(super) fn known(state: &mut AppState, id: u32) -> Result<&mut Composer, Inte
 /// folder's, else the first.
 fn compose_account(state: &AppState) -> Option<AccountId> {
     account_of(state, state.view)
-        .or(state.composing.last_account)
+        .or(state.settings.last_account)
         .filter(|id| state.accounts.iter().any(|account| account.id == *id))
         .or_else(|| state.ordered_accounts().first().map(|account| account.id))
 }
 
 /// The account chosen last: the shown folder's, else that of the last folder
-/// shown (GNOME's `selected_account`, which Everything keeps).
+/// shown (GNOME's `selected_account`, which Everything keeps), saved as
+/// `last-account` so it outlasts a restart.
 pub(super) fn chosen_account(state: &AppState) -> Option<AccountId> {
-    account_of(state, state.view).or(state.composing.last_account)
+    account_of(state, state.view).or(state.settings.last_account)
 }
 
 /// The account of the folder `view` shows; `None` for Everything and search.
@@ -1432,7 +1431,7 @@ fn account_email(state: &AppState, id: AccountId) -> String {
 
 fn starting_format(state: &AppState, account: AccountId) -> ComposeFormat {
     format_for_account(
-        ComposeFormat::from_gsettings(&state.settings.compose_format),
+        ComposeFormat::from(state.settings.compose_format),
         &decode_format_overrides(&state.settings.compose_format_by_account),
         account,
     )

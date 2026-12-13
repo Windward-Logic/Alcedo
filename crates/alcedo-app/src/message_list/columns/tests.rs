@@ -189,32 +189,6 @@ fn message_list_column_visible_decode() {
 }
 
 #[test]
-fn message_list_sort_column_decode() {
-    for kept in [
-        "date",
-        "from",
-        "subject",
-        "size",
-        "folder",
-        "account",
-        "account-chip",
-    ] {
-        assert_eq!(decode_sort_column(kept), kept);
-    }
-    for other in ["", "flags", "deleted"] {
-        assert_eq!(decode_sort_column(other), "date");
-    }
-}
-
-#[test]
-fn message_list_sort_order_decode() {
-    assert_eq!(decode_sort_order("ascending"), "ascending");
-    assert_eq!(decode_sort_order("descending"), "descending");
-    assert_eq!(decode_sort_order(""), "descending");
-    assert_eq!(decode_sort_order("random"), "descending");
-}
-
-#[test]
 fn expand_column_is_subject_when_visible() {
     let all = ["unread", "from", "subject", "attachments", "star", "date"];
     assert_eq!(preferred_expand_column(&all), Some("subject"));

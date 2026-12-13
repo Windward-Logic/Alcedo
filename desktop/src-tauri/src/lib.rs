@@ -262,7 +262,7 @@ fn start_app(
         engine.has_accounts,
     ) {
         tracing::info!(
-            mode = %settings.message_list_mode,
+            mode = ?settings.message_list_mode,
             has_accounts = engine.has_accounts,
             "first run: list mode chosen"
         );

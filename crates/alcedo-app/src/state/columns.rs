@@ -6,10 +6,12 @@ use std::collections::HashSet;
 
 use alcedo_core::{MessageListMode, SpecialUse, folder_display_name};
 
-use super::intents::save_settings;
 use super::list::ListOrder;
+use super::settings;
 use super::{AppState, IntentError, Outcome};
-use crate::contract::{ColumnChange, ColumnDto, PatchKind, SettingsDto, SortDto, ViewKey};
+use crate::contract::{
+    ColumnChange, ColumnDto, PatchKind, SettingsDto, SortColumn, SortDto, ViewKey,
+};
 use crate::message_list::columns::{self, ColumnScope, ColumnSpec};
 use crate::message_list::order::{Sort, SortKey, SortLabels};
 
@@ -26,7 +28,7 @@ pub(super) struct ListSort {
 impl ListSort {
     pub(super) fn saved(settings: &SettingsDto) -> Self {
         Self {
-            chosen: Sort::saved(&settings.sort_column, &settings.sort_order),
+            chosen: Sort::saved(settings.sort_column, settings.sort_order),
             in_trash: None,
         }
     }
@@ -140,7 +142,9 @@ impl AppState {
                     .unwrap_or(column.default_width),
                 min_width: column.min_width,
                 resizable: column.is_resizable,
-                sortable: column.sort_key.is_some(),
+                sort: column
+                    .sort_key
+                    .and_then(|_| SortColumn::of_column(column.id)),
                 expand: expand == Some(column.id),
             })
             .collect()
@@ -166,15 +170,15 @@ fn patch_status(state: &AppState, out: &mut Outcome) {
     });
 }
 
-/// A click on the header of column `id`.
+/// A click on the header of the column sorting by `column`.
 pub(super) fn sort_by(
     state: &mut AppState,
-    id: &str,
+    column: SortColumn,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let sort = state
         .current_sort()
-        .clicked(id)
+        .clicked(column.id())
         .filter(|sort| state.shown_columns().iter().any(|c| c.id == sort.column))
         .ok_or(IntentError::ColumnNotAllowed)?;
     if state.is_trash_view() {
@@ -184,9 +188,10 @@ pub(super) fn sort_by(
     }
     // GNOME never saves the Deleted sort.
     if sort.key() != Some(SortKey::Deleted) {
-        state.settings.sort_column = columns::decode_sort_column(sort.column).to_string();
-        state.settings.sort_order = sort.order_name().to_string();
-        save_settings(state, out);
+        state.settings.sort_column =
+            SortColumn::of_column(sort.column).map_or(SortColumn::Date, SortColumn::saved);
+        state.settings.sort_order = sort.order();
+        settings::save(state, out);
     }
     reorder(state);
     patch_list(state, out);
@@ -265,7 +270,7 @@ pub(super) fn change(
             columns::set_widths_for(&mut state.settings.column_widths, &scope, &widths);
         }
     }
-    save_settings(state, out);
+    settings::save(state, out);
     patch_list(state, out);
     Ok(())
 }

@@ -6,7 +6,6 @@
 use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode};
 use chrono::{DateTime, TimeZone};
 
-use super::intents::save_settings;
 use super::list::list_kind_matches_view;
 use super::{AppState, IntentError, Outcome, deleting};
 use crate::contract::{PatchKind, ViewKey};
@@ -75,6 +74,7 @@ pub(super) fn folder_appended<Tz: TimeZone>(
 }
 
 /// Group replies into conversations or not, then ask for the list that way.
+/// [`super::settings::set`] saves the choice.
 pub(super) fn set_mode<Tz: TimeZone>(
     state: &mut AppState,
     mode: MessageListMode,
@@ -84,8 +84,7 @@ pub(super) fn set_mode<Tz: TimeZone>(
     if state.list_mode() == mode {
         return;
     }
-    state.settings.message_list_mode = mode.as_str().to_string();
-    save_settings(state, out);
+    state.settings.message_list_mode = mode.into();
     // As in GNOME, nothing stays selected across the change.
     state.selection.clear();
     state.reader = None;

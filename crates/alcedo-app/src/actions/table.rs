@@ -5,8 +5,8 @@ use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
-    ActionIcon, ActionScope, ColumnChange, Intent, PickerMode, ReplyMode, SelectMode, Target,
-    ViewKey,
+    ActionIcon, ActionScope, ColumnChange, Intent, PickerMode, ReplyMode, SelectMode,
+    SettingChange, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -491,8 +491,8 @@ pub const ACTIONS: &[ActionSpec] = &[
         palette: palette(Category::View, ActionIcon::Rail, &["rail"]),
         checked: Some(|context| context.rail_visible),
         intent: |context| {
-            Some(Intent::SetRailVisible {
-                visible: !context.rail_visible,
+            Some(Intent::SetSetting {
+                change: SettingChange::RailVisible(!context.rail_visible),
             })
         },
         ..PLAIN
@@ -504,8 +504,8 @@ pub const ACTIONS: &[ActionSpec] = &[
         palette: palette(Category::View, ActionIcon::View, &["preview"]),
         checked: Some(|context| context.show_preview),
         intent: |context| {
-            Some(Intent::SetShowPreview {
-                show: !context.show_preview,
+            Some(Intent::SetSetting {
+                change: SettingChange::ShowMessagePreview(!context.show_preview),
             })
         },
         ..PLAIN

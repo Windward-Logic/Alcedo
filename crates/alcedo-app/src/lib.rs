@@ -58,6 +58,8 @@ pub mod reply_draft;
 pub mod search_match;
 pub mod search_suggestions;
 pub mod send_rules;
+pub mod settings_file;
+pub mod settings_rules;
 pub mod shortcuts;
 pub mod signature_editor;
 pub mod signature_rules;

@@ -132,7 +132,7 @@ fn a_signature_that_arrives_later_does_not_rewrite_a_message_being_written() {
 fn a_new_html_message_gets_its_signature_in_a_block_of_its_own() {
     let mut session = Session::inbox();
     sign(&mut session, ADA, ComposeFormat::Html, "<p>Alice</p>");
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let message = compose(&mut session);
     assert!(
         message.body.contains("alcedo-signature"),
@@ -210,7 +210,7 @@ fn an_html_swap_keeps_the_text_and_changes_the_block() {
     let mut session = Session::inbox();
     sign(&mut session, ADA, ComposeFormat::Html, "<p>Alice</p>");
     sign(&mut session, BEA, ComposeFormat::Html, "<p>Bea</p>");
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     compose(&mut session);
     let written = format!("<p>Dear Sam</p>{}", open(&session).body);
     type_body(&mut session, &written, BodyFormat::Html);
@@ -228,7 +228,7 @@ fn an_html_body_sent_just_before_a_folder_click_is_kept_with_the_new_signature()
     let mut session = Session::inbox();
     sign(&mut session, ADA, ComposeFormat::Html, "<p>Alice</p>");
     sign(&mut session, BEA, ComposeFormat::Html, "<p>Bea</p>");
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     compose(&mut session);
     let written = format!("<p>Dear Sam, the last words</p>{}", open(&session).body);
     type_body(&mut session, &written, BodyFormat::Html);
@@ -292,7 +292,7 @@ fn a_dash_line_the_user_wrote_is_kept_when_neither_account_has_a_signature() {
 fn a_new_html_message_has_an_empty_line_to_type_in_above_its_signature() {
     let mut session = Session::inbox();
     sign(&mut session, ADA, ComposeFormat::Html, "<p>Alice</p>");
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let body = compose(&mut session).body;
     assert!(body.starts_with("<p style"), "{body}");
     assert!(body.contains("alcedo-signature"), "{body}");
@@ -628,7 +628,7 @@ fn a_hostile_signature_puts_nothing_active_into_a_new_message_a_reply_or_a_forwa
         for kind in 0..3 {
             let mut session = Session::inbox();
             sign(&mut session, ADA, ComposeFormat::Html, HOSTILE);
-            session.state.settings.compose_format = format.into();
+            session.state.settings.compose_format = ComposeFormat::from_gsettings(format).into();
             let id = session.row(0);
             match kind {
                 0 => {
@@ -658,7 +658,7 @@ fn a_hostile_signature_puts_nothing_active_into_a_new_message_a_reply_or_a_forwa
 fn a_hostile_signature_cannot_pass_a_swap_either() {
     let mut session = Session::inbox();
     sign(&mut session, BEA, ComposeFormat::Markdown, HOSTILE);
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     compose(&mut session);
     move_to(&mut session, BEA);
     nothing_active(&open(&session).body);
@@ -690,7 +690,7 @@ fn with_a_picture_signature(session: &mut Session, index: usize, cids: &[&str]) 
 fn the_signatures_pictures_go_with_the_message_and_with_the_signature() {
     let mut session = Session::inbox();
     with_a_picture_signature(&mut session, ADA, &["logo@x"]);
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let out = session.apply(Intent::ComposeNew { to: None });
     let id = open(&session).id;
     assert_eq!(stored_pictures(&out), 1, "the editor can show it");
@@ -715,7 +715,7 @@ fn the_signatures_pictures_go_with_the_message_and_with_the_signature() {
 fn moving_to_another_account_lets_go_of_the_old_signatures_pictures() {
     let mut session = Session::inbox();
     with_a_picture_signature(&mut session, ADA, &["logo@x"]);
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let id = compose(&mut session).id;
     move_to(&mut session, BEA);
     let draft = crate::state::composing::draft_of(&session.state, id, true).unwrap();
@@ -744,7 +744,7 @@ fn pictures_beyond_the_ten_a_message_may_hold_are_left_out_with_a_toast() {
     let cids: Vec<String> = (0..11).map(|n| format!("p{n:02}@x")).collect();
     let names: Vec<&str> = cids.iter().map(String::as_str).collect();
     with_a_picture_signature(&mut session, ADA, &names);
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let id = compose(&mut session).id;
     let draft = crate::state::composing::draft_of(&session.state, id, true).unwrap();
     assert_eq!(draft.inlines.len(), 10);
@@ -848,7 +848,7 @@ fn a_snippet_in_an_html_message_arrives_as_safe_html() {
             ),
         ],
     );
-    session.state.settings.compose_format = "html".into();
+    session.state.settings.compose_format = BodyFormat::Html;
     let id = compose(&mut session).id;
     let menu = open(&session).snippets;
     session.apply(Intent::InsertSnippet {

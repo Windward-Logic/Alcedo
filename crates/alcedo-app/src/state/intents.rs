@@ -2,8 +2,7 @@
 //! of the engine. Each intent is checked against what the screen shows.
 
 use alcedo_core::{
-    AccountId, Folder, FolderId, MessageId, MessageListMode, UiCommand, folder_is_mutable,
-    normalize_sender_email,
+    AccountId, Folder, FolderId, MessageId, UiCommand, folder_is_mutable, normalize_sender_email,
 };
 use chrono::{DateTime, TimeZone};
 
@@ -13,11 +12,13 @@ use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, activity, adding_account, asking, attaching, auth_banner, columns, composing,
     conversations, deleting, folder_editing, folder_menus, folding, identities, moving, overlays,
-    palette, preferences, removing_account, replying, search, sending, sign_in, signature_dialog,
-    signing,
+    palette, preferences, removing_account, replying, search, sending, settings, sign_in,
+    signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
-use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
+use crate::contract::{
+    FolderPath, Intent, MessageListMode, PatchKind, SettingChange, ThemePaintDto, ViewKey,
+};
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
 use crate::reader_body::{CanvasPaint, mailto_address};
@@ -112,7 +113,7 @@ pub(super) fn apply<Tz: TimeZone>(
             switch_view(state, view, &mut out);
             composing::view_chosen(state, left, &mut out);
             state.settings.last_folder = Some(state.last_folder_for(view));
-            save_settings(state, &mut out);
+            settings::save(state, &mut out);
         }
         Intent::Search {
             query,
@@ -230,14 +231,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenPalette => palette::open(state, &mut out),
         Intent::FilterPalette { id, query } => palette::filter(state, id, query, &mut out)?,
         Intent::ClosePalette { id } => palette::close(state, id, &mut out),
-        Intent::SetShowPreview { show } => {
-            state.settings.show_message_preview = show;
-            settings_changed(state, &mut out);
-        }
-        Intent::SetRailVisible { visible } => {
-            state.settings.rail_visible = visible;
-            settings_changed(state, &mut out);
-        }
+        Intent::SetSetting { change } => settings::set(state, change, now, &mut out)?,
         Intent::InsertSearchOperator { token } => {
             search::insert_operator(state, &token, &mut out)?;
         }
@@ -323,9 +317,9 @@ pub(super) fn apply<Tz: TimeZone>(
             } else {
                 MessageListMode::Flat
             };
-            conversations::set_mode(state, mode, now, &mut out);
+            settings::set(state, SettingChange::MessageListMode(mode), now, &mut out)?;
         }
-        Intent::SortBy { column } => columns::sort_by(state, &column, &mut out)?,
+        Intent::SortBy { column } => columns::sort_by(state, column, &mut out)?,
         Intent::SetColumns { change } => columns::change(state, change, &mut out)?,
         Intent::NewFolder { account, parent } => {
             folder_editing::open_create(state, account, parent, &mut out)?;
@@ -406,7 +400,7 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::FolderTree {
                 tree: state.folder_tree_dto(account),
             });
-            save_settings(state, &mut out);
+            settings::save(state, &mut out);
         }
         Intent::ToggleAccount { account } => {
             known_account(state, account)?;
@@ -414,7 +408,7 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::FolderTree {
                 tree: state.folder_tree_dto(account),
             });
-            save_settings(state, &mut out);
+            settings::save(state, &mut out);
         }
     }
     Ok(out)
@@ -596,18 +590,4 @@ fn toggle<T: PartialEq>(items: &mut Vec<T>, item: T) {
         }
         None => items.push(item),
     }
-}
-
-/// Save the settings and show the front end what changed in them.
-fn settings_changed(state: &AppState, out: &mut Outcome) {
-    out.patch(PatchKind::Settings {
-        settings: Box::new(state.settings.clone()),
-    });
-    save_settings(state, out);
-}
-
-pub(super) fn save_settings(state: &AppState, out: &mut Outcome) {
-    out.effects.push(Effect::SaveSettings {
-        settings: Box::new(state.settings.clone()),
-    });
 }

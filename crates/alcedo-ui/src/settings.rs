@@ -508,16 +508,10 @@ pub fn bind_tracking_pixel_url(widget: &impl IsA<glib::Object>) {
 
 /// Effective tracking pixel URL when insert is enabled and URL is HTTPS.
 pub fn effective_tracking_pixel_url() -> Option<String> {
-    if !insert_tracking_pixel() {
-        return None;
-    }
-    let url = tracking_pixel_url();
-    let trimmed = url.trim();
-    if trimmed.starts_with("https://") {
-        Some(trimmed.to_string())
-    } else {
-        None
-    }
+    alcedo_app::settings_rules::effective_tracking_pixel_url(
+        insert_tracking_pixel(),
+        &tracking_pixel_url(),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1167,9 +1161,7 @@ pub fn set_last_folder(folder: &LastFolder) {
 
 const LAST_ACCOUNT_KEY: &str = "last-account";
 
-pub(crate) fn decode_last_account(value: &str) -> Option<AccountId> {
-    Uuid::parse_str(value).ok().map(AccountId)
-}
+pub(crate) use alcedo_app::settings_rules::{decode_account_ids, decode_last_account};
 
 /// Account last shown in the switcher. A missing key (an older installed
 /// schema) reads as none.
@@ -1271,18 +1263,6 @@ fn write_account_ids(key: &str, ids: &[AccountId]) {
 
 pub(crate) fn encode_account_ids(ids: &[AccountId]) -> Vec<String> {
     ids.iter().map(|id| id.0.to_string()).collect()
-}
-
-/// Valid UUIDs in stored order; junk and repeats are dropped.
-pub(crate) fn decode_account_ids(
-    entries: impl IntoIterator<Item = impl AsRef<str>>,
-) -> Vec<AccountId> {
-    let mut seen = HashSet::new();
-    entries
-        .into_iter()
-        .filter_map(|entry| decode_last_account(entry.as_ref()))
-        .filter(|id| seen.insert(*id))
-        .collect()
 }
 
 fn compose_format_overrides() -> HashMap<AccountId, ComposeFormat> {

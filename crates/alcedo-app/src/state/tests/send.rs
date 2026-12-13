@@ -23,7 +23,7 @@ fn open(session: &Session) -> ComposerDto {
     composer(session).expect("a composer")
 }
 
-fn with_delay(seconds: u32) -> Session {
+fn with_delay(seconds: u8) -> Session {
     let mut session = Session::inbox();
     session.state.settings.send_delay_seconds = seconds;
     session

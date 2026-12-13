@@ -1,19 +1,15 @@
 //! Sorting and the list's columns, through intents.
 
 use super::*;
-use crate::contract::ColumnChange;
+use crate::contract::{ColumnChange, SortColumn, SortOrder};
 
 fn intent(state: &mut AppState, intent: Intent) -> Outcome {
     state.apply_intent(intent, &base()).unwrap()
 }
 
 fn sort_by(state: &mut AppState, column: &str) -> Outcome {
-    intent(
-        state,
-        Intent::SortBy {
-            column: column.into(),
-        },
-    )
+    let column = SortColumn::of_column(column).expect("a column that sorts");
+    intent(state, Intent::SortBy { column })
 }
 
 fn set_columns(state: &mut AppState, change: ColumnChange) -> Outcome {
@@ -73,8 +69,8 @@ fn a_header_click_sorts_saves_and_a_second_one_reverses() {
     assert!(is_sorted(&senders(&state)));
     let saved = saved_settings(&out).expect("sort is saved");
     assert_eq!(
-        (saved.sort_column.as_str(), saved.sort_order.as_str()),
-        ("from", "ascending")
+        (saved.sort_column, saved.sort_order),
+        (SortColumn::From, SortOrder::Ascending)
     );
     assert!(
         out.patches
@@ -169,7 +165,7 @@ fn trash_has_its_own_sort_and_leaving_it_restores_the_saved_one() {
     let out = sort_by(&mut state, "deleted");
     assert_eq!(sort_of(&state), ("deleted".to_string(), true));
     assert!(saved_settings(&out).is_none());
-    assert_eq!(state.settings().sort_column, "subject");
+    assert_eq!(state.settings().sort_column, SortColumn::Subject);
 
     intent(
         &mut state,
@@ -204,7 +200,10 @@ fn a_folder_sort_orders_by_name_and_is_saved_as_folder() {
         .collect();
     assert!(labels.first() != labels.last(), "needs two folders");
     assert!(is_sorted(&labels));
-    assert_eq!(saved_settings(&out).unwrap().sort_column, "folder");
+    assert_eq!(
+        saved_settings(&out).unwrap().sort_column,
+        SortColumn::Folder
+    );
 }
 
 #[test]
@@ -265,10 +264,17 @@ fn column_changes_a_user_cannot_make_are_refused() {
             width: 90,
         }),
     );
-    // A hidden column has no header to click, nor has one that does not sort.
-    for column in ["from", "star", "nonsense"] {
-        let column = column.to_string();
-        refused(&mut state, Intent::SortBy { column });
+    // A hidden column has no header to click; a column that does not sort
+    // has no sort to send.
+    refused(
+        &mut state,
+        Intent::SortBy {
+            column: SortColumn::From,
+        },
+    );
+    for column in ["star", "nonsense"] {
+        let sent = serde_json::json!({"type": "SortBy", "column": column});
+        assert!(serde_json::from_value::<Intent>(sent).is_err(), "{column}");
     }
 }
 

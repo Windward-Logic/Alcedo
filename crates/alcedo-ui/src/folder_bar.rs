@@ -107,9 +107,7 @@ pub fn resolve_startup_selection(
     folders: &HashMap<AccountId, Vec<Folder>>,
 ) -> StartupSelection {
     let first_account = account_ids.first().copied();
-    let rail_account = last_account
-        .filter(|id| account_ids.is_empty() || account_ids.contains(id))
-        .or(first_account);
+    let rail_account = alcedo_app::startup_selection::startup_account(last_account, account_ids);
     let account_view = |mail_view: MailView| StartupSelection {
         mail_view,
         selected_account: rail_account,

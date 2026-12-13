@@ -25,6 +25,19 @@ impl Session {
         session
     }
 
+    /// The state started again from `settings`, as a restart reads them.
+    pub fn restarted(fixture: MockFixture, settings: SettingsDto) -> Self {
+        let mut session = Self {
+            state: state_from(&fixture, settings),
+            engine: EngineState::new(fixture),
+            unsent: Vec::new(),
+        };
+        let start = session.state.start();
+        session.unsent.extend(start.commands);
+        session.answer();
+        session
+    }
+
     /// The first account's inbox of the demo data, first row open.
     pub fn inbox() -> Self {
         let fixture = MockFixture::standard(base());

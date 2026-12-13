@@ -13,7 +13,14 @@ use crate::state::SignInFailure;
 const BOTH: &str = "Bob Outlook and Carol Yahoo are offline. Sign in again to reconnect.";
 
 fn session() -> Session {
-    let mut session = Session::new(MockFixture::auth_required(base()), ViewKey::Everything);
+    signed_out(Session::new(
+        MockFixture::auth_required(base()),
+        ViewKey::Everything,
+    ))
+}
+
+/// `session` once the demo engine has said which accounts must sign in.
+fn signed_out(mut session: Session) -> Session {
     for event in session.engine.startup_events() {
         let out = session.state.apply_event(event, &base());
         session.unsent.extend(out.commands);
@@ -103,6 +110,28 @@ fn the_button_acts_on_the_chosen_account_when_it_must_sign_in() {
     // Alice is fine: the button goes back to the first.
     session.apply(Intent::SelectView { view: inbox(0) });
     assert_eq!(button(&session).0, "Sign in to Bob Outlook");
+}
+
+#[test]
+fn the_chosen_account_survives_a_restart() {
+    let mut session = session();
+    session.apply(Intent::SelectView { view: inbox(2) });
+    session.apply(Intent::SelectView {
+        view: ViewKey::Everything,
+    });
+    assert_eq!(button(&session).0, "Fix Carol Yahoo");
+    let saved = session.state.settings().clone();
+    assert_eq!(saved.last_account, Some(account(&session, "Carol Yahoo")));
+
+    // Carol is not the first account: without `last-account` the restarted
+    // banner would act on Bob.
+    let restarted = signed_out(Session::restarted(
+        MockFixture::auth_required(base()),
+        saved,
+    ));
+
+    assert_eq!(restarted.state.view, ViewKey::Everything);
+    assert_eq!(button(&restarted).0, "Fix Carol Yahoo");
 }
 
 #[test]

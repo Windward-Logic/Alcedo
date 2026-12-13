@@ -12,11 +12,13 @@ import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 const configDir = process.env.ALCEDO_DESKTOP_CONFIG_DIR;
-// Settings the run starts from: the reading pane beside the list.
+// Settings the run starts from: the reading pane beside the list, in a
+// window smaller than the 1600x900 screen (a key left out takes the demo's
+// default, which is the screen's size).
 mkdirSync(configDir, { recursive: true });
 writeFileSync(
   join(configDir, 'settings-mock.json'),
-  JSON.stringify({ reading_pane: 'right', folder_pane_accounts: 'stacked' }),
+  JSON.stringify({ reading_pane: 'right', folder_pane_accounts: 'stacked', window_width: 1280, window_height: 800 }),
 );
 
 const header = (id) => `.list-header .col-${id}`;

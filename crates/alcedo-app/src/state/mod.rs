@@ -43,6 +43,7 @@ mod search;
 mod selecting;
 mod selection;
 mod sending;
+mod settings;
 mod sign_in;
 mod signature_dialog;
 mod signing;
@@ -273,6 +274,10 @@ pub enum IntentError {
     UnknownIdentity,
     #[error("that signature dialog is not open")]
     NoSignatureDialog,
+    #[error("setting {key} is out of range")]
+    SettingOutOfRange { key: &'static str },
+    #[error("setting {key} is not a value it may take")]
+    SettingNotValid { key: &'static str },
 }
 
 pub struct AppState {
@@ -342,12 +347,13 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(config: AppConfig, settings: SettingsDto) -> Self {
+    pub fn new(config: AppConfig, mut settings: SettingsDto) -> Self {
         // No account or folder is known yet, so a folder saved by account and
-        // path is waited for.
+        // path is waited for, and its account is the chosen one.
         let last = settings.last_folder.clone();
         let last = last.unwrap_or(LastFolder::Everything);
-        let start = resolve_startup_selection(&last, &[], &HashMap::new());
+        let start = resolve_startup_selection(&last, settings.last_account, &[], &HashMap::new());
+        settings.last_account = start.account;
         Self {
             view: start.view,
             restoring_folder: match start.view {
@@ -414,12 +420,10 @@ impl AppState {
             window_height: height,
             ..self.settings.clone()
         }
-        .clamped();
+        .normalized();
         if resized != self.settings {
             self.settings = resized;
-            out.effects.push(Effect::SaveSettings {
-                settings: Box::new(self.settings.clone()),
-            });
+            settings::save(self, &mut out);
         }
         out
     }
@@ -529,7 +533,7 @@ impl AppState {
     }
 
     fn list_mode(&self) -> MessageListMode {
-        MessageListMode::from_gsettings(&self.settings.message_list_mode)
+        self.settings.message_list_mode.into()
     }
 
     fn select_command(&self, view: ViewKey) -> UiCommand {
@@ -614,7 +618,7 @@ impl AppState {
     /// text size, as GNOME's preview.
     fn preview_look(&self) -> DocumentLook {
         DocumentLook {
-            font_px: self.settings.editor_font_size,
+            font_px: i32::from(self.settings.editor_font_size),
             ..self.look()
         }
     }

@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 
 import type { ColumnDto } from '../bindings/ColumnDto';
+import type { SortColumn } from '../bindings/SortColumn';
 import type { SortDto } from '../bindings/SortDto';
 import { t } from '../i18n/t';
 import { carriesColumn, draggedColumn, dropPlace, startColumnDrag } from '../state/dragColumns';
@@ -21,7 +22,7 @@ const HEADER_ICONS: Partial<Record<string, IconName>> = {
 const BLANK_HEADERS = new Set(['account-chip']);
 
 export interface HeaderActions {
-  onSort(column: string): void;
+  onSort(column: SortColumn): void;
   /** In front of `before`, or to the end with `null`. */
   onMoveColumn(column: string, before: string | null): void;
   onResizeColumn(column: string, width: number): void;
@@ -118,7 +119,7 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ce
               onMouseDown={() => (resized.current = false)}
               onKeyDown={() => (resized.current = false)}
               onClick={() => {
-                if (column.sortable && !resized.current) actions.onSort(column.id);
+                if (column.sort !== null && !resized.current) actions.onSort(column.sort);
               }}
               onDragStart={(event) => {
                 if (resized.current) event.preventDefault();
@@ -134,7 +135,7 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ce
                 if (moved !== column.id) actions.onMoveColumn(moved, dropPlace(movable, moved, column.id));
               }}
             >
-              <button type="button" className="header-button" aria-label={column.label} aria-disabled={!column.sortable}>
+              <button type="button" className="header-button" aria-label={column.label} aria-disabled={column.sort === null}>
                 {icon ? <Icon name={icon} /> : !BLANK_HEADERS.has(column.id) && <span>{column.label}</span>}
                 {isSorted && <Icon name={sort.ascending ? 'chevronUp' : 'chevronDown'} />}
               </button>

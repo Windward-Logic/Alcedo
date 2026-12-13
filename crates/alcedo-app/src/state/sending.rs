@@ -194,7 +194,7 @@ fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
         queued,
         is_released: false,
     });
-    let seconds = state.settings.send_delay_seconds;
+    let seconds = u32::from(state.settings.send_delay_seconds);
     if seconds == 0 {
         release(state, out);
         return;

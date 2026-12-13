@@ -394,6 +394,7 @@ mod tests {
     use chrono::{TimeZone, Utc};
 
     use super::*;
+    use crate::contract::{SortColumn, SortOrder};
     use crate::mock_engine::MockFixture;
 
     /// Messages in conversations of `size`, each one minute apart.
@@ -448,9 +449,9 @@ mod tests {
     #[test]
     fn expanding_and_collapsing_in_place_matches_a_full_regroup() {
         for sort in [
-            Sort::saved("date", "descending"),
-            Sort::saved("date", "ascending"),
-            Sort::saved("from", "ascending"),
+            Sort::saved(SortColumn::Date, SortOrder::Descending),
+            Sort::saved(SortColumn::Date, SortOrder::Ascending),
+            Sort::saved(SortColumn::From, SortOrder::Ascending),
         ] {
             let mut list = ViewList::default();
             list.replace(threaded(60, 4), grouped(sort, HashSet::new()));

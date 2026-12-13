@@ -45,7 +45,9 @@ pub use preferences::{
     SignatureDialogLabels,
 };
 pub use settings::{
-    FolderPaneAccounts, FolderPath, LastFolder, ReadingPane, SettingsDto, first_run_list_mode,
+    AccentColor, ColorScheme, FolderPaneAccounts, FolderPath, LastFolder, MessageListMode,
+    ReadingPane, SETTINGS_VERSION, SettingChange, SettingsDto, SortColumn, SortOrder,
+    first_run_list_mode,
 };
 
 #[cfg(all(test, feature = "ts"))]
