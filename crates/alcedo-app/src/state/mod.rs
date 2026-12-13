@@ -10,6 +10,10 @@
 //!
 //! Extension point: each phase adds `Intent` and `PatchKind` variants and the
 //! `SyncEvent` variants it claims; everything else is logged and dropped.
+//! From Phase 5 on, the address book ([`contacts`]), message rules
+//! ([`rules`]), help and its dialogs ([`help`]) and the Preferences window
+//! ([`preferences`]) each own their intents, their part of the snapshot and
+//! a `refresh` run after every event and intent.
 
 mod account_page;
 mod activity;
@@ -19,6 +23,7 @@ mod attaching;
 mod auth_banner;
 mod columns;
 mod composing;
+mod contacts;
 mod conversations;
 mod deleting;
 mod drafting;
@@ -26,6 +31,7 @@ mod events;
 mod folder_editing;
 mod folder_menus;
 mod folding;
+mod help;
 mod identities;
 mod intents;
 mod list;
@@ -39,6 +45,7 @@ mod removals;
 mod removing_account;
 mod replying;
 mod restoring;
+mod rules;
 mod search;
 mod selecting;
 mod selection;
@@ -76,7 +83,9 @@ use activity::Activity;
 use adding_account::AddingAccount;
 use columns::ListSort;
 use composing::Composing;
+use contacts::ContactsScreen;
 use folding::FolderWork;
+use help::HelpDialogs;
 use list::ViewList;
 use notices::Notices;
 use overlays::Overlays;
@@ -84,6 +93,7 @@ use preferences::Preferences;
 use reader::{LoadedBody, OpenReader};
 use removals::Removals;
 use restoring::Restoring;
+use rules::Rules;
 use search::ActiveSearch;
 use selection::Selection;
 use sending::Sending;
@@ -109,6 +119,8 @@ pub struct AppConfig {
     /// The paid edition is installed, so "Get Pro" is not offered. The public
     /// desktop passes false.
     pub pro_installed: bool,
+    /// The running app's version, as About shows it.
+    pub version: String,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.
@@ -201,6 +213,8 @@ pub enum Effect {
     /// (`crate::avatar_rules`), without blocking; the answer comes back as
     /// [`AppState::avatar_prepared`] with `page` and `pick`.
     PrepareAvatar { page: u32, pick: u32, path: PathBuf },
+    /// Show the help window at `topic`, or move the open one there.
+    OpenHelp { topic: crate::contract::HelpTopic },
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -278,6 +292,18 @@ pub enum IntentError {
     SettingOutOfRange { key: &'static str },
     #[error("setting {key} is not a value it may take")]
     SettingNotValid { key: &'static str },
+    /// The screen that sends this is not built yet (Phase 5 builds them one
+    /// task at a time); nothing on screen can send it.
+    #[error("{what} is not built yet")]
+    NotYet { what: &'static str },
+    #[error("the Contacts pane is not open")]
+    NoContactsPane,
+    #[error("that rules dialog or rule editor is not open")]
+    NoRulesDialog,
+    #[error("no such contact")]
+    UnknownContact,
+    #[error("no such rule")]
+    UnknownRule,
 }
 
 pub struct AppState {
@@ -344,6 +370,11 @@ pub struct AppState {
     sign_ins: SignIns,
     adding_account: AddingAccount,
     preferences: Preferences,
+    /// The Contacts pane and its dialogs (the address book itself is
+    /// `contacts` and `groups`).
+    contacts_screen: ContactsScreen,
+    rules: Rules,
+    help: HelpDialogs,
 }
 
 impl AppState {
@@ -405,6 +436,9 @@ impl AppState {
             sign_ins: SignIns::default(),
             adding_account: AddingAccount::default(),
             preferences: Preferences::default(),
+            contacts_screen: ContactsScreen::default(),
+            rules: Rules::default(),
+            help: HelpDialogs::default(),
         }
     }
 
@@ -465,6 +499,10 @@ impl AppState {
             sign_in: self.sign_in_dto(),
             add_account: self.add_account_dto(),
             preferences: self.preferences_dto().map(Box::new),
+            contacts: self.contacts_dto(),
+            rules: self.rules_dto(),
+            shortcuts: self.shortcuts_dto(),
+            about: self.about_dto(),
         }
     }
 
@@ -500,9 +538,7 @@ impl AppState {
     pub fn apply_event<Tz: TimeZone>(&mut self, event: SyncEvent, now: &DateTime<Tz>) -> Outcome {
         self.take_time(now);
         let mut out = events::apply(self, event, now);
-        auth_banner::refresh(self, &mut out);
-        preferences::refresh(self, &mut out);
-        activity::flush(self, &mut out);
+        self.refresh_areas(&mut out);
         out
     }
 
@@ -513,10 +549,19 @@ impl AppState {
     ) -> Result<Outcome, IntentError> {
         self.take_time(now);
         let mut out = intents::apply(self, intent, now)?;
-        auth_banner::refresh(self, &mut out);
-        preferences::refresh(self, &mut out);
-        activity::flush(self, &mut out);
+        self.refresh_areas(&mut out);
         Ok(out)
+    }
+
+    /// Redraw what depends on many things (the banner, Preferences, the
+    /// Phase 5 areas), sending a patch only for what changed; then the log.
+    fn refresh_areas(&mut self, out: &mut Outcome) {
+        auth_banner::refresh(self, out);
+        preferences::refresh(self, out);
+        contacts::refresh(self, out);
+        rules::refresh(self, out);
+        help::refresh(self, out);
+        activity::flush(self, out);
     }
 
     /// Remember when this call happened and in which time zone, for what the

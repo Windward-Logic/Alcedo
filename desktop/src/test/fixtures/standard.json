@@ -955,7 +955,15 @@
     ],
     "sign_in": null,
     "add_account": null,
-    "preferences": null
+    "preferences": null,
+    "contacts": {
+      "pane": null
+    },
+    "rules": {
+      "dialog": null
+    },
+    "shortcuts": null,
+    "about": null
   },
   "window": {
     "view": {
@@ -2809,7 +2817,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -4646,7 +4662,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -6549,7 +6573,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -8532,7 +8564,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -10437,7 +10477,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -12368,7 +12416,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -14287,7 +14343,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -16115,7 +16179,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -17979,7 +18051,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -19418,7 +19498,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -21698,7 +21786,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {
@@ -23577,7 +23673,15 @@
       ],
       "sign_in": null,
       "add_account": null,
-      "preferences": null
+      "preferences": null,
+      "contacts": {
+        "pane": null
+      },
+      "rules": {
+        "dialog": null
+      },
+      "shortcuts": null,
+      "about": null
     },
     "window": {
       "view": {

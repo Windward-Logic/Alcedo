@@ -1,6 +1,8 @@
 //! The Preferences window (GNOME's `adw::PreferencesDialog`), with only its
 //! Accounts tab so far: the list of accounts and "Add Account", and the
-//! account page pushed over it ([`super::account_page`]).
+//! account page pushed over it ([`super::account_page`]). The window's other
+//! actions ([`PreferencesAction`]: tabs, search, keys, snippets) answer
+//! [`IntentError::NotYet`] until 5.5, 5.7 and 5.15 build them.
 //!
 //! - One window at a time, numbered; "Preferences" again leaves it as it is.
 //! - Leaving a changed account page (back, Escape, the close button) asks
@@ -21,8 +23,8 @@ use sha2::{Digest, Sha256};
 use super::account_page::{self, AccountPage, Leave};
 use super::{AppState, IntentError, Outcome};
 use crate::contract::{
-    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesDto,
-    PreferencesLabels, PreferencesTab, PreferencesTabDto,
+    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesAction,
+    PreferencesDto, PreferencesLabels, PreferencesTab, PreferencesTabDto,
 };
 
 #[derive(Debug, Default)]
@@ -109,6 +111,31 @@ pub(super) fn show_account(
     account_page::open(state, account, out);
     refresh(state, out);
     Ok(())
+}
+
+/// An action in the window `id` other than the account page's.
+pub(super) fn act(
+    state: &mut AppState,
+    id: u32,
+    action: PreferencesAction,
+    _out: &mut Outcome,
+) -> Result<(), IntentError> {
+    window_mut(state, id)?;
+    let what = match action {
+        PreferencesAction::ShowTab { .. }
+        | PreferencesAction::Search { .. }
+        | PreferencesAction::OpenSearchResult { .. } => "this Preferences tab",
+        PreferencesAction::CaptureShortcut { .. }
+        | PreferencesAction::CapturedKey { .. }
+        | PreferencesAction::CancelCapture
+        | PreferencesAction::RestoreShortcuts
+        | PreferencesAction::AnswerQuestion { .. } => "the Keyboard tab",
+        PreferencesAction::OpenSnippet { .. }
+        | PreferencesAction::SaveSnippet { .. }
+        | PreferencesAction::DeleteSnippet { .. }
+        | PreferencesAction::CloseSnippet { .. } => "the Snippets group",
+    };
+    Err(IntentError::NotYet { what })
 }
 
 /// The close button, or Escape on the list.

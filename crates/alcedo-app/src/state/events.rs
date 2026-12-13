@@ -1,6 +1,7 @@
 //! How engine events change the screen. The account, folder, list, body,
-//! remote-image, status, draft-save, send, error, sign-in, identity, envelope-policy and address-book events are
-//! claimed; every other event is logged by name and dropped.
+//! remote-image, status, draft-save, send, error, sign-in, identity,
+//! envelope-policy, address-book and rules events are claimed; every other
+//! event is logged by name and dropped.
 
 use alcedo_core::{
     Account, AccountId, CidInline, FolderId, MessageId, MessageListMode, SyncEvent,
@@ -13,9 +14,9 @@ use chrono::{DateTime, TimeZone};
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
-    AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing,
-    conversations, drafting, folding, identities, notices, overlays, replying, sending, sign_in,
-    signing,
+    AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
+    conversations, drafting, folding, identities, notices, overlays, replying, rules, sending,
+    sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -61,6 +62,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 .find(|known| known.id == account)
                 .map(|known| known.email.clone());
             remove_account(state, account, now, &mut out);
+            rules::account_removed(state, account);
             sign_in::account_removed(state, account, &mut out);
             sending::account_removed(state, account, &mut out);
             composing::accounts_changed(state, &mut out);
@@ -75,11 +77,16 @@ pub(super) fn apply<Tz: TimeZone>(
                 account_page::account_removed(state, &email, &mut out);
             }
         }
-        // Nothing on screen changes: the search field asks when it needs them.
+        // The search field and the recipient fields ask when they need them.
         SyncEvent::ContactsChanged { contacts, groups } => {
-            state.contacts = contacts;
-            state.groups = groups;
+            contacts::contacts_changed(state, contacts, groups);
         }
+        SyncEvent::RulesUpdated {
+            account,
+            rules: list,
+            server_rules,
+            preview,
+        } => rules::rules_updated(state, account, list, server_rules, preview),
         SyncEvent::SentRecipientsChanged { addresses } => state.sent_recipients = addresses,
         SyncEvent::FoldersUpdated { account, folders } => {
             let before: Vec<FolderId> = state

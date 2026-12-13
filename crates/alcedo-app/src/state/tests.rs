@@ -20,11 +20,14 @@ mod attach;
 mod auth_banner;
 mod columns;
 mod compose;
+mod contacts;
 mod conversations;
 mod delete;
 mod drafting;
+mod folder_pane;
 mod folders;
 mod from_addresses;
+mod help;
 mod menus;
 mod moves;
 mod preferences;
@@ -32,6 +35,7 @@ mod questions;
 mod remove_account;
 mod remove_question;
 mod reply;
+mod rules;
 mod search;
 mod selection;
 mod send;
@@ -65,6 +69,7 @@ fn config() -> AppConfig {
         mock: false,
         had_accounts: true,
         pro_installed: false,
+        version: "1.2.3".into(),
     }
 }
 

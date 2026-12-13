@@ -866,3 +866,73 @@ fn the_account_page_dto_has_no_field_for_a_secret() {
         );
     }
 }
+
+// 5.4a seam: the window's own actions. 5.5, 5.7 and 5.15 replace these with
+// the real behaviour.
+
+#[test]
+fn a_preferences_action_for_a_window_not_open_is_refused() {
+    let mut session = session();
+    let action = crate::contract::PreferencesAction::Search {
+        query: "font".into(),
+    };
+    let closed = session.state.apply_intent(
+        Intent::Preferences {
+            id: 1,
+            action: action.clone(),
+        },
+        &base(),
+    );
+    assert!(matches!(closed, Err(IntentError::NoPreferencesWindow)));
+
+    session.apply(Intent::OpenPreferences);
+    let id = prefs(&session).expect("open").id;
+    let stale = session
+        .state
+        .apply_intent(Intent::Preferences { id: id + 1, action }, &base());
+    assert!(matches!(stale, Err(IntentError::NoPreferencesWindow)));
+}
+
+#[test]
+fn preferences_actions_not_built_yet_are_refused_as_such() {
+    use crate::contract::{KeyDto, PreferencesAction, PreferencesTab};
+    let mut session = session();
+    session.apply(Intent::OpenPreferences);
+    let before = prefs(&session).expect("open");
+    for action in [
+        PreferencesAction::ShowTab {
+            tab: PreferencesTab::General,
+        },
+        PreferencesAction::CaptureShortcut {
+            action: "win.mail-reply".into(),
+        },
+        PreferencesAction::CapturedKey {
+            key: KeyDto {
+                key: "r".into(),
+                ctrl: true,
+                shift: false,
+                alt: false,
+            },
+        },
+        PreferencesAction::RestoreShortcuts,
+        PreferencesAction::OpenSnippet { snippet: None },
+    ] {
+        let refused = session.state.apply_intent(
+            Intent::Preferences {
+                id: before.id,
+                action: action.clone(),
+            },
+            &base(),
+        );
+        assert!(
+            matches!(refused, Err(IntentError::NotYet { .. })),
+            "{action:?}: {refused:?}"
+        );
+    }
+    // Only the built tab is listed, so the window looks as before.
+    assert_eq!(prefs(&session), Some(before.clone()));
+    assert_eq!(
+        before.tabs.iter().map(|tab| tab.tab).collect::<Vec<_>>(),
+        [PreferencesTab::Accounts]
+    );
+}

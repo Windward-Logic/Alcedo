@@ -8,9 +8,12 @@
 //! files there differ from a fresh export.
 
 mod accounts;
+mod contacts;
 mod dto;
+mod help;
 mod messages;
 mod preferences;
+mod rules;
 mod settings;
 
 pub use accounts::{
@@ -37,18 +40,18 @@ pub use dto::{
 pub use messages::{
     ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
 };
-pub use preferences::{
-    AccountChipDto, AccountPasswords, AccountRowDto, AccountSettingsChange, AccountSettingsDto,
-    AccountSettingsLabels, FromAddressChange, FromAddressDto, IdentityDialogDto,
-    IdentityDialogLabels, LeaveAnswer, PreferencesDto, PreferencesLabels, PreferencesTab,
-    PreferencesTabDto, RemoveAnswer, SettingsSecurityOptionDto, SignatureDialogDto,
-    SignatureDialogLabels,
-};
 pub use settings::{
     AccentColor, ColorScheme, FolderPaneAccounts, FolderPath, LastFolder, MessageListMode,
     ReadingPane, SETTINGS_VERSION, SettingChange, SettingsDto, SortColumn, SortOrder,
     first_run_list_mode,
 };
+
+// Each Phase 5 area's file exports everything it holds, so a task that adds
+// a type there needs no line here.
+pub use contacts::*;
+pub use help::*;
+pub use preferences::*;
+pub use rules::*;
 
 #[cfg(all(test, feature = "ts"))]
 mod bindings;

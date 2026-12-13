@@ -1,5 +1,6 @@
 // The screen as the front end holds it: the last snapshot with every patch
 // since applied. Pure functions, so the rules are tested without React.
+import type { AboutDialogDto } from '../bindings/AboutDialogDto';
 import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
@@ -8,6 +9,7 @@ import type { AuthBannerDto } from '../bindings/AuthBannerDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
+import type { ContactsDto } from '../bindings/ContactsDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
@@ -17,7 +19,9 @@ import type { PaletteDto } from '../bindings/PaletteDto';
 import type { Patch } from '../bindings/Patch';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { ReaderDto } from '../bindings/ReaderDto';
+import type { RulesDto } from '../bindings/RulesDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
+import type { ShortcutsDialogDto } from '../bindings/ShortcutsDialogDto';
 import type { SignInDto } from '../bindings/SignInDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
@@ -63,6 +67,14 @@ export interface Screen {
   addAccount: AddAccountDto | null;
   /** The Preferences window, while it is open. */
   preferences: PreferencesDto | null;
+  /** The address book's pane and dialogs. */
+  contacts: ContactsDto;
+  /** The Rules dialog and the rule editor. */
+  rules: RulesDto;
+  /** The keyboard shortcuts dialog, while it is open. */
+  shortcuts: ShortcutsDialogDto | null;
+  /** The About dialog, while it is open. */
+  about: AboutDialogDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -102,6 +114,10 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     signIn: snapshot.sign_in,
     addAccount: snapshot.add_account,
     preferences: snapshot.preferences,
+    contacts: snapshot.contacts,
+    rules: snapshot.rules,
+    shortcuts: snapshot.shortcuts,
+    about: snapshot.about,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -183,6 +199,18 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'Preferences':
       next.preferences = kind.preferences;
+      break;
+    case 'Contacts':
+      next.contacts = kind.contacts;
+      break;
+    case 'Rules':
+      next.rules = kind.rules;
+      break;
+    case 'Shortcuts':
+      next.shortcuts = kind.dialog;
+      break;
+    case 'About':
+      next.about = kind.dialog;
       break;
   }
   return { kind: 'applied', screen: next };

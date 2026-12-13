@@ -15,7 +15,7 @@ use super::asking::Question;
 use super::folder_editing::FolderEditor;
 use super::palette::Palette;
 use super::selecting::action_context;
-use super::{AppState, IntentError, Outcome, folder_menus, moving};
+use super::{AppState, IntentError, Outcome, folder_menus, moving, rules};
 use crate::actions::{
     column_menu_dto, forward_menu_dto, main_menu_dto, reply_menu_dto, row_menu_dto,
 };
@@ -185,6 +185,9 @@ pub(super) fn answer_picker<Tz: TimeZone>(
     match picker.mode {
         PickerMode::Move => moving::move_to_folder(state, &messages, folder, now, out),
         PickerMode::Copy => moving::copy_to_folder(state, &messages, folder, out),
+        PickerMode::RunRules | PickerMode::RuleFolder { .. } => {
+            rules::picker_answered(state, picker.mode, folder, out)
+        }
     }
 }
 
@@ -272,6 +275,9 @@ impl AppState {
         let (title, accept_label) = match picker.mode {
             PickerMode::Move => (tr!("Move to Folder"), tr!("Move")),
             PickerMode::Copy => (tr!("Copy to Folder"), tr!("Copy")),
+            PickerMode::RunRules => (tr!("Run Rules"), tr!("Run")),
+            // GNOME's rule editor opens its picker in Move mode.
+            PickerMode::RuleFolder { .. } => (tr!("Move to Folder"), tr!("Move")),
         };
         let filtering = !picker.query.trim().is_empty();
         Some(FolderPickerDto {

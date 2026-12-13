@@ -11,13 +11,14 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, activity, adding_account, asking, attaching, auth_banner, columns, composing,
-    conversations, deleting, folder_editing, folder_menus, folding, identities, moving, notices,
-    overlays, palette, preferences, removing_account, replying, search, sending, settings, sign_in,
-    signature_dialog, signing,
+    contacts, conversations, deleting, folder_editing, folder_menus, folding, help, identities,
+    moving, notices, overlays, palette, preferences, removing_account, replying, rules, search,
+    sending, settings, sign_in, signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
-    FolderPath, Intent, MessageListMode, PatchKind, SettingChange, ThemePaintDto, ViewKey,
+    FolderPath, Intent, MessageListMode, PatchKind, PickerMode, SettingChange, ThemePaintDto,
+    ViewKey,
 };
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
@@ -211,7 +212,12 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::DropOnFolder { folder, id, copy } => {
             moving::drop_on_folder(state, folder, id, copy, now, &mut out)?;
         }
-        Intent::OpenFolderPicker { mode } => overlays::open_picker(state, mode, &mut out),
+        Intent::OpenFolderPicker { mode } => match mode {
+            PickerMode::Move | PickerMode::Copy => overlays::open_picker(state, mode, &mut out),
+            PickerMode::RunRules | PickerMode::RuleFolder { .. } => {
+                rules::open_picker(state, mode, &mut out)?;
+            }
+        },
         Intent::FilterPicker { id, query } => {
             overlays::filter_picker(state, id, query, &mut out)?;
         }
@@ -313,6 +319,26 @@ pub(super) fn apply<Tz: TimeZone>(
             signature_dialog::save(state, dialog, &html, &mut out)?;
         }
         Intent::CloseSignatureDialog { dialog } => signature_dialog::close(state, dialog)?,
+        Intent::Preferences { id, action } => preferences::act(state, id, action, &mut out)?,
+        Intent::Contacts { action } => contacts::act(state, action, &mut out)?,
+        Intent::Rules { action } => rules::act(state, action, &mut out)?,
+        Intent::OpenHelp { topic } => help::open_help(topic, &mut out),
+        Intent::OpenShortcuts => help::open_shortcuts(state),
+        Intent::CloseShortcuts => help::close_shortcuts(state),
+        Intent::OpenAbout => help::open_about(state),
+        Intent::CloseAbout => help::close_about(state),
+        Intent::ChooseAccount { account } => folding::choose_account(state, account, &mut out)?,
+        Intent::ReorderAccount { account, before } => {
+            folding::reorder_account(state, account, before, &mut out)?;
+        }
+        Intent::SetAccountHidden { account, hidden } => {
+            folding::set_account_hidden(state, account, hidden, &mut out)?;
+        }
+        Intent::ToggleHiddenAccounts => folding::toggle_hidden_accounts(state, &mut out)?,
+        Intent::TogglePersonalFolders { account } => {
+            folding::toggle_personal_folders(state, account, &mut out)?;
+        }
+        Intent::SetFolderPaneWidth { width } => folding::set_pane_width(state, width, &mut out)?,
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

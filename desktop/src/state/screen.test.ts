@@ -52,6 +52,32 @@ describe('applyPatch', () => {
     expect(closed.screen.preferences).toBeNull();
   });
 
+  it('takes the Phase 5 areas from the snapshot and from their patches', () => {
+    expect(screen.contacts).toEqual({ pane: null });
+    expect(screen.rules).toEqual({ dialog: null });
+    expect(screen.shortcuts).toBeNull();
+    expect(screen.about).toBeNull();
+    const pane = { id: 1, title: 'Contacts', back: 'Back' };
+    const dialog = { id: 2, account: null, title: 'Message Rules', close: 'Close' };
+    const about = { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' };
+    const kinds = [
+      { type: 'Contacts', contacts: { pane } },
+      { type: 'Rules', rules: { dialog } },
+      { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } },
+      { type: 'About', dialog: about },
+    ] as const;
+    let next = screen;
+    for (const kind of kinds) {
+      const applied = applyPatch(next, { seq: next.seq + 1, kind });
+      if (applied.kind !== 'applied') throw new Error(applied.kind);
+      next = applied.screen;
+    }
+    expect(next.contacts.pane).toEqual(pane);
+    expect(next.rules.dialog).toEqual(dialog);
+    expect(next.shortcuts?.title).toBe('Keyboard Shortcuts');
+    expect(next.about).toEqual(about);
+  });
+
   it('reports a gap and a stale patch', () => {
     expect(applyPatch(screen, { seq: screen.seq + 2, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('gap');
     expect(applyPatch(screen, { seq: screen.seq, kind: { type: 'Toasts', toasts: [] } }).kind).toBe('stale');

@@ -1,0 +1,150 @@
+//! Help, the keyboard shortcuts dialog and About: what opens them and what
+//! they show. The help page is a bundled file opened at a section; the
+//! section is always one of [`HelpTopic`], never free text.
+
+use serde::{Deserialize, Serialize};
+
+/// A section of the bundled help page: GNOME's 18 anchors
+/// (`data/resources/help/index.html`). On the wire, the anchor's id.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum HelpTopic {
+    #[default]
+    Overview,
+    Layout,
+    Accounts,
+    Folders,
+    Search,
+    Reading,
+    Conversations,
+    Compose,
+    Identities,
+    Snippets,
+    Openpgp,
+    Rules,
+    Contacts,
+    Privacy,
+    Notifications,
+    Appearance,
+    Keyboard,
+    Shortcuts,
+}
+
+impl HelpTopic {
+    /// Every topic, in the page's order.
+    pub const ALL: [Self; 18] = [
+        Self::Overview,
+        Self::Layout,
+        Self::Accounts,
+        Self::Folders,
+        Self::Search,
+        Self::Reading,
+        Self::Conversations,
+        Self::Compose,
+        Self::Identities,
+        Self::Snippets,
+        Self::Openpgp,
+        Self::Rules,
+        Self::Contacts,
+        Self::Privacy,
+        Self::Notifications,
+        Self::Appearance,
+        Self::Keyboard,
+        Self::Shortcuts,
+    ];
+
+    /// The anchor's id in the help page, as on the wire.
+    pub fn anchor(self) -> &'static str {
+        match self {
+            Self::Overview => "overview",
+            Self::Layout => "layout",
+            Self::Accounts => "accounts",
+            Self::Folders => "folders",
+            Self::Search => "search",
+            Self::Reading => "reading",
+            Self::Conversations => "conversations",
+            Self::Compose => "compose",
+            Self::Identities => "identities",
+            Self::Snippets => "snippets",
+            Self::Openpgp => "openpgp",
+            Self::Rules => "rules",
+            Self::Contacts => "contacts",
+            Self::Privacy => "privacy",
+            Self::Notifications => "notifications",
+            Self::Appearance => "appearance",
+            Self::Keyboard => "keyboard",
+            Self::Shortcuts => "shortcuts",
+        }
+    }
+}
+
+/// The keyboard shortcuts dialog (GNOME's `adw::ShortcutsDialog`), while it
+/// is open. Its sections come with 5.7.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ShortcutsDialogDto {
+    pub title: String,
+    pub close: String,
+}
+
+/// The About dialog (GNOME's `adw::AboutDialog`), while it is open. Its
+/// licence text comes with 5.11a.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AboutDialogDto {
+    pub title: String,
+    pub name: String,
+    /// The running app's version.
+    pub version: String,
+    pub close: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::HelpTopic;
+
+    const HELP_PAGE: &str = include_str!("../../../../data/resources/help/index.html");
+
+    /// The `id="…"` values of the page's sections (`<section id=…>`).
+    fn section_ids() -> BTreeSet<String> {
+        HELP_PAGE
+            .split("<section")
+            .skip(1)
+            .filter_map(|tag| {
+                let tag = &tag[..tag.find('>')?];
+                let start = tag.find("id=\"")? + 4;
+                let end = start + tag[start..].find('"')?;
+                Some(tag[start..end].to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_topic_is_a_section_of_the_help_page_and_every_section_a_topic() {
+        let topics: BTreeSet<String> = HelpTopic::ALL
+            .iter()
+            .map(|topic| topic.anchor().to_string())
+            .collect();
+        assert_eq!(topics.len(), 18);
+        assert_eq!(topics, section_ids());
+    }
+
+    #[test]
+    fn a_topic_travels_as_its_anchor() {
+        for topic in HelpTopic::ALL {
+            let wire = serde_json::to_value(topic).unwrap();
+            assert_eq!(wire, serde_json::json!(topic.anchor()));
+            assert_eq!(serde_json::from_value::<HelpTopic>(wire).unwrap(), topic);
+        }
+    }
+
+    #[test]
+    fn free_text_is_not_a_topic() {
+        for text in ["", "Overview", "rules#x", "javascript:alert(1)"] {
+            assert!(serde_json::from_value::<HelpTopic>(serde_json::json!(text)).is_err());
+        }
+    }
+}

@@ -71,7 +71,7 @@ msgstr "Mot de passe SMTP"
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:417
+#: crates/alcedo-app/src/state/events.rs:424
 #: crates/alcedo-ui/src/account_settings.rs:1545
 #: crates/alcedo-ui/src/composer.rs:900
 #: crates/alcedo-ui/src/composer.rs:903
@@ -198,7 +198,8 @@ msgid "More forward options"
 msgstr "Plus d’options de transfert"
 
 #: crates/alcedo-app/src/actions/menus.rs:267
-#: crates/alcedo-app/src/state/preferences.rs:254
+#: crates/alcedo-app/src/state/contacts.rs:98
+#: crates/alcedo-app/src/state/preferences.rs:281
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/contacts.rs:178
@@ -256,7 +257,7 @@ msgstr "Aller à"
 
 #: crates/alcedo-app/src/actions/mod.rs:167
 #: crates/alcedo-app/src/actions/table.rs:462
-#: crates/alcedo-app/src/state/composing.rs:172
+#: crates/alcedo-app/src/state/composing.rs:169
 #: crates/alcedo-ui/src/app.rs:205
 #: crates/alcedo-ui/src/app.rs:369
 #: crates/alcedo-ui/src/app.rs:370
@@ -294,7 +295,7 @@ msgid "Select All"
 msgstr "Tout sélectionner"
 
 #: crates/alcedo-app/src/actions/table.rs:210
-#: crates/alcedo-app/src/state/composing.rs:173
+#: crates/alcedo-app/src/state/composing.rs:170
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:105
@@ -321,7 +322,7 @@ msgid "Reply to List"
 msgstr "Répondre à la liste"
 
 #: crates/alcedo-app/src/actions/table.rs:244
-#: crates/alcedo-app/src/state/composing.rs:174
+#: crates/alcedo-app/src/state/composing.rs:171
 #: crates/alcedo-ui/src/commands.rs:156
 #: crates/alcedo-ui/src/commands.rs:168
 #: crates/alcedo-ui/src/mail/reply.rs:129
@@ -472,6 +473,7 @@ msgstr "Boîte de réception unifiée"
 
 #: crates/alcedo-app/src/actions/table.rs:446
 #: crates/alcedo-app/src/state/activity.rs:196
+#: crates/alcedo-app/src/state/contacts.rs:97
 #: crates/alcedo-ui/src/activity_log.rs:201
 #: crates/alcedo-ui/src/app.rs:245
 #: crates/alcedo-ui/src/app.rs:259
@@ -488,7 +490,7 @@ msgid "Contacts"
 msgstr "Contacts"
 
 #: crates/alcedo-app/src/actions/table.rs:453
-#: crates/alcedo-app/src/state/preferences.rs:252
+#: crates/alcedo-app/src/state/preferences.rs:279
 #: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
@@ -534,7 +536,7 @@ msgstr "Afficher la _barre d’applications"
 
 #: crates/alcedo-app/src/actions/table.rs:502
 #: crates/alcedo-ui/src/commands.rs:444
-#: crates/alcedo-ui/src/preferences.rs:122
+#: crates/alcedo-ui/src/preferences.rs:123
 msgid "Show message previews"
 msgstr "Afficher les aperçus des messages"
 
@@ -549,6 +551,7 @@ msgid "Group by _Conversation"
 msgstr "Regrouper par _conversation"
 
 #: crates/alcedo-app/src/actions/table.rs:526
+#: crates/alcedo-app/src/state/rules.rs:193
 #: crates/alcedo-ui/src/commands.rs:456
 #: crates/alcedo-ui/src/rules.rs:66
 #: crates/alcedo-ui/src/rules.rs:123
@@ -574,13 +577,13 @@ msgid "Edit Folder…"
 msgstr "Modifier le dossier…"
 
 #: crates/alcedo-app/src/actions/table.rs:555
-#: crates/alcedo-app/src/state/adding_account.rs:284
-#: crates/alcedo-app/src/state/preferences.rs:259
+#: crates/alcedo-app/src/state/adding_account.rs:290
+#: crates/alcedo-app/src/state/preferences.rs:286
 #: crates/alcedo-ui/src/account_settings.rs:123
 #: crates/alcedo-ui/src/add_account.rs:184
 #: crates/alcedo-ui/src/add_account.rs:197
 #: crates/alcedo-ui/src/commands.rs:492
-#: crates/alcedo-ui/src/folder_bar.rs:1387
+#: crates/alcedo-ui/src/folder_bar.rs:1385
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:486
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:491
 #: crates/alcedo-ui/src/mail/welcome.rs:21
@@ -594,6 +597,7 @@ msgid "Add Account…"
 msgstr "Ajouter un compte…"
 
 #: crates/alcedo-app/src/actions/table.rs:564
+#: crates/alcedo-app/src/state/help.rs:63
 #: crates/alcedo-ui/src/commands.rs:504
 #: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
@@ -615,6 +619,7 @@ msgid "Get Pro"
 msgstr "Passer à Pro"
 
 #: crates/alcedo-app/src/actions/table.rs:592
+#: crates/alcedo-app/src/state/help.rs:70
 #: crates/alcedo-ui/src/commands.rs:528
 #: crates/alcedo-ui/src/menu.rs:450
 msgid "About"
@@ -772,7 +777,7 @@ msgid "“{filename}” didn’t download completely, so it wasn’t saved. Reop
 msgstr "« {filename} » n’a pas été entièrement téléchargé et n’a donc pas été enregistré. Rouvrez le message pour le télécharger à nouveau."
 
 #: crates/alcedo-app/src/auth_banner.rs:104
-#: crates/alcedo-app/src/state/adding_account.rs:307
+#: crates/alcedo-app/src/state/adding_account.rs:313
 msgid "Waiting for browser…"
 msgstr "En attente du navigateur…"
 
@@ -1066,7 +1071,7 @@ msgstr "Modifier le dossier"
 #: crates/alcedo-app/src/folder_editor.rs:227
 #: crates/alcedo-app/src/state/account_page.rs:663
 #: crates/alcedo-app/src/state/identities.rs:217
-#: crates/alcedo-app/src/state/preferences.rs:290
+#: crates/alcedo-app/src/state/preferences.rs:317
 #: crates/alcedo-app/src/state/signature_dialog.rs:252
 #: crates/alcedo-ui/src/account_settings.rs:654
 #: crates/alcedo-ui/src/account_settings.rs:1813
@@ -1221,7 +1226,7 @@ msgstr "Objet"
 #: crates/alcedo-ui/src/message_list/cells.rs:1102
 #: crates/alcedo-ui/src/message_list/column_picker.rs:14
 #: crates/alcedo-ui/src/message_list/columns.rs:569
-#: crates/alcedo-ui/src/preferences.rs:306
+#: crates/alcedo-ui/src/preferences.rs:307
 msgid "Attachments"
 msgstr "Pièces jointes"
 
@@ -1291,8 +1296,8 @@ msgstr "Pastille du compte"
 #: crates/alcedo-app/src/mock_engine/accounts.rs:158
 #: crates/alcedo-app/src/mock_engine/accounts.rs:562
 #: crates/alcedo-sync/src/worker/session.rs:199
-#: crates/alcedo-ui/src/folder_bar.rs:584
-#: crates/alcedo-ui/src/folder_bar.rs:656
+#: crates/alcedo-ui/src/folder_bar.rs:582
+#: crates/alcedo-ui/src/folder_bar.rs:654
 msgid "Syncing…"
 msgstr "Synchronisation…"
 
@@ -1328,18 +1333,18 @@ msgstr "Trop d’images intégrées (10 au maximum)"
 #: crates/alcedo-app/src/mock_engine/compose.rs:341
 #: crates/alcedo-app/src/state/sending.rs:146
 #: crates/alcedo-app/src/state/sending.rs:235
-#: crates/alcedo-app/src/state/sending.rs:350
+#: crates/alcedo-app/src/state/sending.rs:351
 #: crates/alcedo-sync/src/runtime.rs:343
 msgid "Could not queue message for sending"
 msgstr "Impossible de mettre le message en file d’envoi"
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:377
-#: crates/alcedo-sync/src/worker/sent_copy.rs:821
+#: crates/alcedo-sync/src/worker/sent_copy.rs:825
 msgid "Saving to Sent…"
 msgstr "Enregistrement dans Envoyés…"
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:474
-#: crates/alcedo-sync/src/worker/drafts.rs:678
+#: crates/alcedo-sync/src/worker/drafts.rs:698
 msgid "This account has no Drafts folder"
 msgstr "Ce compte n’a pas de dossier Brouillons"
 
@@ -1349,7 +1354,7 @@ msgstr "Code de vérification\n{code}"
 
 #: crates/alcedo-app/src/notifications.rs:110
 #: crates/alcedo-app/src/state/activity.rs:159
-#: crates/alcedo-app/src/state/overlays.rs:274
+#: crates/alcedo-app/src/state/overlays.rs:277
 #: crates/alcedo-ui/src/activity_log.rs:166
 #: crates/alcedo-ui/src/folder_picker.rs:178
 #: crates/alcedo-ui/src/verification_code.rs:51
@@ -1461,7 +1466,7 @@ msgid "Message sent from {email}"
 msgstr "Message envoyé depuis {email}"
 
 #: crates/alcedo-app/src/send_rules.rs:52
-#: crates/alcedo-app/src/state/sending.rs:384
+#: crates/alcedo-app/src/state/sending.rs:385
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:38
 msgid "Message sent"
 msgstr "Message envoyé"
@@ -1504,8 +1509,8 @@ msgstr[0] "{n} octet"
 msgstr[1] "{n} octets"
 
 #: crates/alcedo-app/src/state/account_page.rs:261
-#: crates/alcedo-app/src/state/adding_account.rs:132
-#: crates/alcedo-app/src/state/auth_banner.rs:58
+#: crates/alcedo-app/src/state/adding_account.rs:133
+#: crates/alcedo-app/src/state/auth_banner.rs:61
 #: crates/alcedo-ui/src/account_settings.rs:1306
 #: crates/alcedo-ui/src/add_account.rs:485
 #: crates/alcedo-ui/src/mail/accounts.rs:118
@@ -1559,14 +1564,14 @@ msgid "Account name is only a label inside Alcedo. Email is the mailbox address 
 msgstr "Le nom du compte n’est qu’une étiquette dans Alcedo. L’adresse e-mail est celle de la boîte aux lettres et l’expéditeur par défaut. Votre nom est ce que les gens voient quand vous réagissez. Laissez Pastille vide pour utiliser les initiales du nom du compte."
 
 #: crates/alcedo-app/src/state/account_page.rs:613
-#: crates/alcedo-app/src/state/adding_account.rs:289
+#: crates/alcedo-app/src/state/adding_account.rs:295
 #: crates/alcedo-ui/src/account_settings.rs:425
 #: crates/alcedo-ui/src/add_account.rs:85
 msgid "Account name"
 msgstr "Nom du compte"
 
 #: crates/alcedo-app/src/state/account_page.rs:614
-#: crates/alcedo-app/src/state/adding_account.rs:288
+#: crates/alcedo-app/src/state/adding_account.rs:294
 #: crates/alcedo-app/src/state/identities.rs:214
 #: crates/alcedo-ui/src/account_settings.rs:431
 #: crates/alcedo-ui/src/account_settings.rs:2292
@@ -1635,19 +1640,19 @@ msgstr "Méthode de connexion"
 
 #: crates/alcedo-app/src/state/account_page.rs:629
 #: crates/alcedo-ui/src/account_settings.rs:556
-#: crates/alcedo-ui/src/preferences.rs:288
+#: crates/alcedo-ui/src/preferences.rs:289
 msgid "Incoming mail"
 msgstr "Courrier entrant"
 
 #: crates/alcedo-app/src/state/account_page.rs:630
-#: crates/alcedo-app/src/state/adding_account.rs:300
+#: crates/alcedo-app/src/state/adding_account.rs:306
 #: crates/alcedo-ui/src/account_settings.rs:544
 #: crates/alcedo-ui/src/add_account.rs:113
 msgid "IMAP host"
 msgstr "Serveur IMAP"
 
 #: crates/alcedo-app/src/state/account_page.rs:631
-#: crates/alcedo-app/src/state/adding_account.rs:301
+#: crates/alcedo-app/src/state/adding_account.rs:307
 #: crates/alcedo-ui/src/account_settings.rs:552
 #: crates/alcedo-ui/src/add_account.rs:115
 msgid "IMAP port"
@@ -1655,26 +1660,26 @@ msgstr "Port IMAP"
 
 #: crates/alcedo-app/src/state/account_page.rs:632
 #: crates/alcedo-ui/src/account_settings.rs:593
-#: crates/alcedo-ui/src/preferences.rs:350
+#: crates/alcedo-ui/src/preferences.rs:351
 msgid "Outgoing mail"
 msgstr "Courrier sortant"
 
 #: crates/alcedo-app/src/state/account_page.rs:633
-#: crates/alcedo-app/src/state/adding_account.rs:302
+#: crates/alcedo-app/src/state/adding_account.rs:308
 #: crates/alcedo-ui/src/account_settings.rs:562
 #: crates/alcedo-ui/src/add_account.rs:118
 msgid "SMTP host"
 msgstr "Serveur SMTP"
 
 #: crates/alcedo-app/src/state/account_page.rs:634
-#: crates/alcedo-app/src/state/adding_account.rs:303
+#: crates/alcedo-app/src/state/adding_account.rs:309
 #: crates/alcedo-ui/src/account_settings.rs:570
 #: crates/alcedo-ui/src/add_account.rs:120
 msgid "SMTP port"
 msgstr "Port SMTP"
 
 #: crates/alcedo-app/src/state/account_page.rs:635
-#: crates/alcedo-app/src/state/adding_account.rs:304
+#: crates/alcedo-app/src/state/adding_account.rs:310
 #: crates/alcedo-ui/src/account_settings.rs:575
 #: crates/alcedo-ui/src/add_account.rs:124
 msgid "SMTP security"
@@ -1692,21 +1697,21 @@ msgid "Authentication"
 msgstr "Authentification"
 
 #: crates/alcedo-app/src/state/account_page.rs:653
-#: crates/alcedo-app/src/state/adding_account.rs:294
+#: crates/alcedo-app/src/state/adding_account.rs:300
 #: crates/alcedo-ui/src/account_settings.rs:600
 #: crates/alcedo-ui/src/add_account.rs:92
 msgid "Different SMTP sign-in"
 msgstr "Connexion SMTP distincte"
 
 #: crates/alcedo-app/src/state/account_page.rs:654
-#: crates/alcedo-app/src/state/adding_account.rs:295
+#: crates/alcedo-app/src/state/adding_account.rs:301
 #: crates/alcedo-ui/src/account_settings.rs:601
 #: crates/alcedo-ui/src/add_account.rs:93
 msgid "Use a separate username and password for outgoing mail."
 msgstr "Utiliser un nom d’utilisateur et un mot de passe distincts pour le courrier sortant."
 
 #: crates/alcedo-app/src/state/account_page.rs:657
-#: crates/alcedo-app/src/state/adding_account.rs:296
+#: crates/alcedo-app/src/state/adding_account.rs:302
 #: crates/alcedo-ui/src/account_settings.rs:611
 #: crates/alcedo-ui/src/account_settings.rs:1952
 #: crates/alcedo-ui/src/add_account.rs:98
@@ -1715,7 +1720,7 @@ msgid "SMTP username"
 msgstr "Nom d’utilisateur SMTP"
 
 #: crates/alcedo-app/src/state/account_page.rs:659
-#: crates/alcedo-app/src/state/adding_account.rs:293
+#: crates/alcedo-app/src/state/adding_account.rs:299
 msgid "Show Password"
 msgstr "Afficher le mot de passe"
 
@@ -1804,9 +1809,12 @@ msgid "Activity"
 msgstr "Activité"
 
 #: crates/alcedo-app/src/state/activity.rs:156
-#: crates/alcedo-app/src/state/adding_account.rs:287
+#: crates/alcedo-app/src/state/adding_account.rs:293
+#: crates/alcedo-app/src/state/help.rs:64
+#: crates/alcedo-app/src/state/help.rs:74
 #: crates/alcedo-app/src/state/identities.rs:221
-#: crates/alcedo-app/src/state/preferences.rs:253
+#: crates/alcedo-app/src/state/preferences.rs:280
+#: crates/alcedo-app/src/state/rules.rs:194
 #: crates/alcedo-app/src/state/signature_dialog.rs:253
 #: crates/alcedo-ui/src/activity_log.rs:158
 #: crates/alcedo-ui/src/pgp_banner.rs:183
@@ -1858,12 +1866,12 @@ msgid "Sync"
 msgstr "Synchronisation"
 
 #: crates/alcedo-app/src/state/activity.rs:195
-#: crates/alcedo-app/src/state/preferences.rs:255
-#: crates/alcedo-app/src/state/preferences.rs:263
+#: crates/alcedo-app/src/state/preferences.rs:282
+#: crates/alcedo-app/src/state/preferences.rs:290
 #: crates/alcedo-ui/src/account_settings.rs:117
 #: crates/alcedo-ui/src/account_settings.rs:139
 #: crates/alcedo-ui/src/activity_log.rs:200
-#: crates/alcedo-ui/src/preferences.rs:143
+#: crates/alcedo-ui/src/preferences.rs:144
 msgid "Accounts"
 msgstr "Comptes"
 
@@ -1872,34 +1880,34 @@ msgstr "Comptes"
 msgid "Failures"
 msgstr "Échecs"
 
-#: crates/alcedo-app/src/state/activity.rs:304
+#: crates/alcedo-app/src/state/activity.rs:312
 #: crates/alcedo-ui/src/activity_log.rs:284
 msgid "Activity log copied"
 msgstr "Journal d’activité copié"
 
-#: crates/alcedo-app/src/state/activity.rs:331
+#: crates/alcedo-app/src/state/activity.rs:339
 #: crates/alcedo-ui/src/activity_log.rs:319
 msgid "Activity log saved"
 msgstr "Journal d’activité enregistré"
 
-#: crates/alcedo-app/src/state/activity.rs:332
+#: crates/alcedo-app/src/state/activity.rs:340
 #: crates/alcedo-ui/src/activity_log.rs:312
 #: crates/alcedo-ui/src/activity_log.rs:320
 #: crates/alcedo-ui/src/activity_log.rs:327
 msgid "Could not save activity log"
 msgstr "Impossible d’enregistrer le journal d’activité"
 
-#: crates/alcedo-app/src/state/adding_account.rs:198
-#: crates/alcedo-ui/src/folder_bar.rs:1180
+#: crates/alcedo-app/src/state/adding_account.rs:204
+#: crates/alcedo-ui/src/folder_bar.rs:1178
 msgid "{email} added"
 msgstr "{email} ajouté"
 
-#: crates/alcedo-app/src/state/adding_account.rs:285
+#: crates/alcedo-app/src/state/adding_account.rs:291
 #: crates/alcedo-app/src/state/asking.rs:461
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/identities.rs:215
-#: crates/alcedo-app/src/state/overlays.rs:281
-#: crates/alcedo-app/src/state/preferences.rs:291
+#: crates/alcedo-app/src/state/overlays.rs:287
+#: crates/alcedo-app/src/state/preferences.rs:318
 #: crates/alcedo-app/src/state/removing_account.rs:60
 #: crates/alcedo-app/src/state/signature_dialog.rs:251
 #: crates/alcedo-ui/src/account_settings.rs:1452
@@ -1938,7 +1946,7 @@ msgstr "{email} ajouté"
 msgid "Cancel"
 msgstr "Annuler"
 
-#: crates/alcedo-app/src/state/adding_account.rs:286
+#: crates/alcedo-app/src/state/adding_account.rs:292
 #: crates/alcedo-app/src/state/identities.rs:219
 #: crates/alcedo-ui/src/account_settings.rs:2306
 #: crates/alcedo-ui/src/add_account.rs:179
@@ -1949,27 +1957,27 @@ msgstr "Annuler"
 msgid "Add"
 msgstr "Ajouter"
 
-#: crates/alcedo-app/src/state/adding_account.rs:290
+#: crates/alcedo-app/src/state/adding_account.rs:296
 #: crates/alcedo-ui/src/add_account.rs:103
 msgid "Provider"
 msgstr "Fournisseur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:298
+#: crates/alcedo-app/src/state/adding_account.rs:304
 #: crates/alcedo-ui/src/add_account.rs:145
 msgid "Server Settings"
 msgstr "Paramètres du serveur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:299
+#: crates/alcedo-app/src/state/adding_account.rs:305
 #: crates/alcedo-ui/src/add_account.rs:146
 msgid "Filled in from your email address when Alcedo recognizes it."
 msgstr "Rempli à partir de votre adresse e-mail quand Alcedo la reconnaît."
 
-#: crates/alcedo-app/src/state/adding_account.rs:305
+#: crates/alcedo-app/src/state/adding_account.rs:311
 #: crates/alcedo-ui/src/add_account.rs:160
 msgid "Browser sign-in"
 msgstr "Connexion par le navigateur"
 
-#: crates/alcedo-app/src/state/adding_account.rs:306
+#: crates/alcedo-app/src/state/adding_account.rs:312
 #: crates/alcedo-ui/src/add_account.rs:161
 msgid "Click Add to open your browser and complete sign-in."
 msgstr "Cliquez sur Ajouter pour ouvrir votre navigateur et terminer la connexion."
@@ -2055,7 +2063,7 @@ msgstr "Votre message n’a pas été envoyé."
 
 #: crates/alcedo-app/src/state/asking.rs:426
 #: crates/alcedo-app/src/state/asking.rs:464
-#: crates/alcedo-app/src/state/preferences.rs:292
+#: crates/alcedo-app/src/state/preferences.rs:319
 #: crates/alcedo-ui/src/account_settings.rs:1812
 #: crates/alcedo-ui/src/composer.rs:2519
 #: crates/alcedo-ui/src/mail/drafts.rs:39
@@ -2139,8 +2147,8 @@ msgstr "Cette image est trop volumineuse pour être collée (la limite est {limi
 msgid "Could not paste that image"
 msgstr "Impossible de coller cette image"
 
-#: crates/alcedo-app/src/state/composing.rs:1485
-#: crates/alcedo-app/src/state/composing.rs:1535
+#: crates/alcedo-app/src/state/composing.rs:1490
+#: crates/alcedo-app/src/state/composing.rs:1540
 #: crates/alcedo-ui/src/contacts.rs:805
 #: crates/alcedo-ui/src/recipient_picker.rs:202
 #: crates/alcedo-ui/src/recipient_row.rs:697
@@ -2150,7 +2158,7 @@ msgstr[0] "{n} membre"
 msgstr[1] "{n} membres"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1547
+#: crates/alcedo-app/src/state/composing.rs:1552
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Envoyés"
@@ -2186,7 +2194,7 @@ msgid "Re-attach files: {files}"
 msgstr "Joignez à nouveau les fichiers : {files}"
 
 #: crates/alcedo-app/src/state/drafting.rs:681
-#: crates/alcedo-app/src/state/sending.rs:508
+#: crates/alcedo-app/src/state/sending.rs:509
 msgid "{n} more saved draft is still on this computer; it comes back at the next start"
 msgid_plural "{n} more saved drafts are still on this computer; they come back at the next start"
 msgstr[0] "{n} autre brouillon enregistré reste sur cet ordinateur ; il reviendra au prochain démarrage"
@@ -2199,7 +2207,7 @@ msgstr "Chemin IMAP"
 
 #: crates/alcedo-app/src/state/folder_editing.rs:170
 #: crates/alcedo-ui/src/folder_editor.rs:452
-#: crates/alcedo-ui/src/preferences.rs:254
+#: crates/alcedo-ui/src/preferences.rs:255
 msgid "Messages"
 msgstr "Messages"
 
@@ -2263,38 +2271,56 @@ msgstr "Aucun dossier {name} sur ce compte"
 msgid "Cannot move messages from another account"
 msgstr "Impossible de déplacer des messages depuis un autre compte"
 
-#: crates/alcedo-app/src/state/overlays.rs:273
+#: crates/alcedo-app/src/state/notices.rs:35
+#: crates/alcedo-ui/src/mail/accounts.rs:313
+msgid "Open inbox"
+msgstr "Ouvrir la boîte de réception"
+
+#: crates/alcedo-app/src/state/overlays.rs:276
+#: crates/alcedo-app/src/state/overlays.rs:280
 #: crates/alcedo-ui/src/folder_picker.rs:177
 msgid "Move to Folder"
 msgstr "Déplacer vers un dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:273
+#: crates/alcedo-app/src/state/overlays.rs:276
+#: crates/alcedo-app/src/state/overlays.rs:280
 #: crates/alcedo-ui/src/folder_picker.rs:177
 msgid "Move"
 msgstr "Déplacer"
 
-#: crates/alcedo-app/src/state/overlays.rs:274
+#: crates/alcedo-app/src/state/overlays.rs:277
 #: crates/alcedo-ui/src/folder_picker.rs:178
 msgid "Copy to Folder"
 msgstr "Copier dans un dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:282
+#: crates/alcedo-app/src/state/overlays.rs:278
+#: crates/alcedo-ui/src/folder_picker.rs:179
+#: crates/alcedo-ui/src/rules.rs:94
+msgid "Run Rules"
+msgstr "Appliquer les règles"
+
+#: crates/alcedo-app/src/state/overlays.rs:278
+#: crates/alcedo-ui/src/folder_picker.rs:179
+msgid "Run"
+msgstr "Appliquer"
+
+#: crates/alcedo-app/src/state/overlays.rs:288
 #: crates/alcedo-ui/src/folder_picker.rs:271
 msgid "Filter folders"
 msgstr "Filtrer les dossiers"
 
-#: crates/alcedo-app/src/state/overlays.rs:301
+#: crates/alcedo-app/src/state/overlays.rs:307
 #: crates/alcedo-ui/src/folder_picker.rs:358
 msgid "No matching folders"
 msgstr "Aucun dossier correspondant"
 
-#: crates/alcedo-app/src/state/overlays.rs:303
+#: crates/alcedo-app/src/state/overlays.rs:309
 #: crates/alcedo-ui/src/folder_picker.rs:280
 #: crates/alcedo-ui/src/folder_picker.rs:355
 msgid "No folders"
 msgstr "Aucun dossier"
 
-#: crates/alcedo-app/src/state/overlays.rs:306
+#: crates/alcedo-app/src/state/overlays.rs:312
 #: crates/alcedo-ui/src/folder_picker.rs:359
 msgid "Try a different folder name."
 msgstr "Essayez un autre nom de dossier."
@@ -2319,16 +2345,16 @@ msgstr "Filtrer les commandes"
 msgid "No matching commands"
 msgstr "Aucune commande correspondante"
 
-#: crates/alcedo-app/src/state/preferences.rs:236
+#: crates/alcedo-app/src/state/preferences.rs:263
 #: crates/alcedo-app/src/status_text.rs:57
 #: crates/alcedo-ui/src/account_settings.rs:177
-#: crates/alcedo-ui/src/folder_bar.rs:1167
-#: crates/alcedo-ui/src/folder_bar.rs:1333
+#: crates/alcedo-ui/src/folder_bar.rs:1165
+#: crates/alcedo-ui/src/folder_bar.rs:1331
 #: crates/alcedo-ui/src/folder_bar_accounts.rs:372
 msgid "Sign-in required"
 msgstr "Connexion requise"
 
-#: crates/alcedo-app/src/state/preferences.rs:258
+#: crates/alcedo-app/src/state/preferences.rs:285
 #: crates/alcedo-ui/src/account_settings.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:166
 msgid "Add an email account to send and receive mail."
@@ -2389,12 +2415,12 @@ msgstr "Un message est déjà en cours d’envoi"
 msgid "Sending…"
 msgstr "Envoi…"
 
-#: crates/alcedo-app/src/state/sending.rs:414
+#: crates/alcedo-app/src/state/sending.rs:415
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:176
 msgid "Send failed"
 msgstr "Échec de l’envoi"
 
-#: crates/alcedo-app/src/state/sending.rs:420
+#: crates/alcedo-app/src/state/sending.rs:421
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:189
 msgid "Send failed: {reason}"
 msgstr "Échec de l’envoi : {reason}"
@@ -2495,7 +2521,7 @@ msgid "{email} — {status}. Activity log"
 msgstr "{email} — {status}. Journal d’activité"
 
 #: crates/alcedo-app/src/status_text.rs:207
-#: crates/alcedo-ui/src/preferences.rs:207
+#: crates/alcedo-ui/src/preferences.rs:208
 #: crates/alcedo-ui/src/status_bar.rs:62
 msgid "Activity log"
 msgstr "Journal d’activité"
@@ -2571,7 +2597,7 @@ msgstr "Les pièces jointes font environ {total}. De nombreux serveurs refusent 
 #: crates/alcedo-core/src/commands.rs:466
 #: crates/alcedo-ui/src/compose_snippets.rs:251
 #: crates/alcedo-ui/src/compose_toolbar.rs:755
-#: crates/alcedo-ui/src/preferences.rs:239
+#: crates/alcedo-ui/src/preferences.rs:240
 msgid "Plain text"
 msgstr "Texte brut"
 
@@ -3016,7 +3042,7 @@ msgid "Marking {folder} read…"
 msgstr "Marquage de {folder} comme lu…"
 
 #: crates/alcedo-sync/src/worker/folders.rs:112
-#: crates/alcedo-sync/src/worker/moves.rs:771
+#: crates/alcedo-sync/src/worker/moves.rs:775
 #: crates/alcedo-sync/src/worker/session.rs:699
 #: crates/alcedo-sync/src/worker/watched.rs:342
 msgid "Syncing {folder}…"
@@ -3398,7 +3424,7 @@ msgstr "Nouvel extrait"
 
 #: crates/alcedo-ui/src/compose_snippets.rs:251
 #: crates/alcedo-ui/src/compose_toolbar.rs:755
-#: crates/alcedo-ui/src/preferences.rs:239
+#: crates/alcedo-ui/src/preferences.rs:240
 msgid "Markdown"
 msgstr "Markdown"
 
@@ -3644,7 +3670,7 @@ msgid "Compose Options"
 msgstr "Options de rédaction"
 
 #: crates/alcedo-ui/src/composer.rs:47
-#: crates/alcedo-ui/src/preferences.rs:316
+#: crates/alcedo-ui/src/preferences.rs:317
 msgid "Recipients may be notified when this is read."
 msgstr "Les destinataires peuvent être avertis lorsque ce message est lu."
 
@@ -3843,7 +3869,7 @@ msgid "Notes"
 msgstr "Notes"
 
 #: crates/alcedo-ui/src/contacts.rs:930
-#: crates/alcedo-ui/src/preferences.rs:280
+#: crates/alcedo-ui/src/preferences.rs:281
 msgid "Load remote images"
 msgstr "Charger les images distantes"
 
@@ -3855,62 +3881,62 @@ msgstr "Les messages HTML de cette adresse chargent automatiquement les images d
 msgid "Save to contacts"
 msgstr "Enregistrer dans les contacts"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1135
+#: crates/alcedo-ui/src/folder_bar.rs:1133
 msgid "{n} account"
 msgid_plural "{n} accounts"
 msgstr[0] "{n} compte"
 msgstr[1] "{n} comptes"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1168
+#: crates/alcedo-ui/src/folder_bar.rs:1166
 msgid "{account} needs sign-in"
 msgstr "{account} nécessite une connexion"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1266
-#: crates/alcedo-ui/src/folder_bar.rs:1273
-#: crates/alcedo-ui/src/folder_bar.rs:1427
+#: crates/alcedo-ui/src/folder_bar.rs:1264
+#: crates/alcedo-ui/src/folder_bar.rs:1271
+#: crates/alcedo-ui/src/folder_bar.rs:1425
 msgid "Switch account"
 msgstr "Changer de compte"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1424
+#: crates/alcedo-ui/src/folder_bar.rs:1422
 msgid "Select account"
 msgstr "Sélectionner un compte"
 
-#: crates/alcedo-ui/src/folder_bar.rs:561
+#: crates/alcedo-ui/src/folder_bar.rs:559
 #: crates/alcedo-ui/src/folder_editor.rs:359
 #: crates/alcedo-ui/src/folder_picker.rs:217
 msgid "Collapse folder"
 msgstr "Replier le dossier"
 
-#: crates/alcedo-ui/src/folder_bar.rs:563
+#: crates/alcedo-ui/src/folder_bar.rs:561
 #: crates/alcedo-ui/src/folder_editor.rs:361
 #: crates/alcedo-ui/src/folder_picker.rs:219
 msgid "Expand folder"
 msgstr "Déplier le dossier"
 
-#: crates/alcedo-ui/src/folder_bar.rs:585
-#: crates/alcedo-ui/src/folder_bar.rs:657
+#: crates/alcedo-ui/src/folder_bar.rs:583
+#: crates/alcedo-ui/src/folder_bar.rs:655
 #: crates/alcedo-ui/src/status_bar.rs:41
 #: crates/alcedo-ui/src/status_bar.rs:44
 msgid "Syncing"
 msgstr "Synchronisation"
 
-#: crates/alcedo-ui/src/folder_bar.rs:687
+#: crates/alcedo-ui/src/folder_bar.rs:685
 msgid "Collapse {section}"
 msgstr "Replier {section}"
 
-#: crates/alcedo-ui/src/folder_bar.rs:689
+#: crates/alcedo-ui/src/folder_bar.rs:687
 msgid "Expand {section}"
 msgstr "Déplier {section}"
 
-#: crates/alcedo-ui/src/folder_bar.rs:829
+#: crates/alcedo-ui/src/folder_bar.rs:827
 msgid "Unified inbox across accounts"
 msgstr "Boîte de réception unifiée de tous les comptes"
 
-#: crates/alcedo-ui/src/folder_bar.rs:858
+#: crates/alcedo-ui/src/folder_bar.rs:856
 msgid "Waiting for folders"
 msgstr "En attente des dossiers"
 
-#: crates/alcedo-ui/src/folder_bar.rs:859
+#: crates/alcedo-ui/src/folder_bar.rs:857
 msgid "Waiting for folders…"
 msgstr "En attente des dossiers…"
 
@@ -3961,15 +3987,6 @@ msgstr "Déplier les dossiers"
 msgid "Folders"
 msgstr "Dossiers"
 
-#: crates/alcedo-ui/src/folder_picker.rs:179
-#: crates/alcedo-ui/src/rules.rs:94
-msgid "Run Rules"
-msgstr "Appliquer les règles"
-
-#: crates/alcedo-ui/src/folder_picker.rs:179
-msgid "Run"
-msgstr "Appliquer"
-
 #: crates/alcedo-ui/src/help.rs:244
 msgid "Alcedo Help"
 msgstr "Aide d’Alcedo"
@@ -4009,10 +4026,6 @@ msgstr "Clavier"
 #: crates/alcedo-ui/src/keyboard_prefs.rs:40
 msgid "Select a command to change its shortcut."
 msgstr "Sélectionnez une commande pour modifier son raccourci."
-
-#: crates/alcedo-ui/src/mail/accounts.rs:313
-msgid "Open inbox"
-msgstr "Ouvrir la boîte de réception"
 
 #: crates/alcedo-ui/src/mail/delete.rs:584
 #: crates/alcedo-ui/src/mail/delete.rs:589
@@ -4463,214 +4476,214 @@ msgstr "Utiliser la clé"
 msgid "{email} shared an OpenPGP key via Autocrypt."
 msgstr "{email} a partagé une clé OpenPGP via Autocrypt."
 
-#: crates/alcedo-ui/src/preferences.rs:101
+#: crates/alcedo-ui/src/preferences.rs:102
 msgid "Close to tray"
 msgstr "Fermer dans la zone de notification"
 
-#: crates/alcedo-ui/src/preferences.rs:102
+#: crates/alcedo-ui/src/preferences.rs:103
 msgid "Window hides in the notification area instead of quitting"
 msgstr "La fenêtre se cache dans la zone de notification au lieu de quitter"
 
-#: crates/alcedo-ui/src/preferences.rs:109
+#: crates/alcedo-ui/src/preferences.rs:110
 msgid "Desktop"
 msgstr "Bureau"
 
-#: crates/alcedo-ui/src/preferences.rs:115
+#: crates/alcedo-ui/src/preferences.rs:116
 msgid "Grouping"
 msgstr "Regroupement"
 
-#: crates/alcedo-ui/src/preferences.rs:116
+#: crates/alcedo-ui/src/preferences.rs:117
 msgid "Group replies into conversations, or show one row per message"
 msgstr "Regrouper les réponses en conversations, ou afficher une ligne par message"
 
-#: crates/alcedo-ui/src/preferences.rs:117
+#: crates/alcedo-ui/src/preferences.rs:118
 msgid "Conversations"
 msgstr "Conversations"
 
-#: crates/alcedo-ui/src/preferences.rs:117
+#: crates/alcedo-ui/src/preferences.rs:118
 msgid "One message per row"
 msgstr "Un message par ligne"
 
-#: crates/alcedo-ui/src/preferences.rs:123
+#: crates/alcedo-ui/src/preferences.rs:124
 msgid "A line of the message body under each subject"
 msgstr "Une ligne du corps du message sous chaque objet"
 
-#: crates/alcedo-ui/src/preferences.rs:128
+#: crates/alcedo-ui/src/preferences.rs:129
 msgid "List density"
 msgstr "Densité de la liste"
 
-#: crates/alcedo-ui/src/preferences.rs:129
+#: crates/alcedo-ui/src/preferences.rs:130
 msgid "Spacing in the message list and reading pane"
 msgstr "Espacement dans la liste des messages et le volet de lecture"
 
-#: crates/alcedo-ui/src/preferences.rs:130
+#: crates/alcedo-ui/src/preferences.rs:131
 msgid "Compact"
 msgstr "Compacte"
 
-#: crates/alcedo-ui/src/preferences.rs:130
+#: crates/alcedo-ui/src/preferences.rs:131
 msgid "Comfortable"
 msgstr "Confortable"
 
-#: crates/alcedo-ui/src/preferences.rs:130
+#: crates/alcedo-ui/src/preferences.rs:131
 msgid "Relaxed"
 msgstr "Aérée"
 
-#: crates/alcedo-ui/src/preferences.rs:135
+#: crates/alcedo-ui/src/preferences.rs:136
 msgid "Message list"
 msgstr "Liste des messages"
 
-#: crates/alcedo-ui/src/preferences.rs:144
+#: crates/alcedo-ui/src/preferences.rs:145
 msgid "Show one account at a time, or every account with its folders"
 msgstr "Afficher un compte à la fois, ou tous les comptes avec leurs dossiers"
 
-#: crates/alcedo-ui/src/preferences.rs:145
+#: crates/alcedo-ui/src/preferences.rs:146
 msgid "Account picker"
 msgstr "Sélecteur de compte"
 
-#: crates/alcedo-ui/src/preferences.rs:145
+#: crates/alcedo-ui/src/preferences.rs:146
 msgid "All accounts stacked"
 msgstr "Tous les comptes empilés"
 
-#: crates/alcedo-ui/src/preferences.rs:150
+#: crates/alcedo-ui/src/preferences.rs:151
 msgid "Folder pane"
 msgstr "Volet des dossiers"
 
-#: crates/alcedo-ui/src/preferences.rs:155
+#: crates/alcedo-ui/src/preferences.rs:156
 msgid "Show verification codes"
 msgstr "Afficher les codes de vérification"
 
-#: crates/alcedo-ui/src/preferences.rs:156
+#: crates/alcedo-ui/src/preferences.rs:157
 msgid "When a message includes a sign-in code, show it in the reader so you can copy it"
 msgstr "Quand un message contient un code de connexion, l’afficher dans la lecture pour que vous puissiez le copier"
 
-#: crates/alcedo-ui/src/preferences.rs:163
+#: crates/alcedo-ui/src/preferences.rs:164
 msgid "Clean up after copy"
 msgstr "Nettoyer après la copie"
 
-#: crates/alcedo-ui/src/preferences.rs:164
+#: crates/alcedo-ui/src/preferences.rs:165
 msgid "Move that message to Trash after you copy the code. Undo from the toast."
 msgstr "Déplacer ce message vers la corbeille après avoir copié le code. Annulation possible depuis la notification."
 
-#: crates/alcedo-ui/src/preferences.rs:175
+#: crates/alcedo-ui/src/preferences.rs:176
 msgid "Verification codes"
 msgstr "Codes de vérification"
 
-#: crates/alcedo-ui/src/preferences.rs:183
+#: crates/alcedo-ui/src/preferences.rs:184
 #: crates/alcedo-ui/src/rules.rs:80
 msgid "Message rules"
 msgstr "Règles de messages"
 
-#: crates/alcedo-ui/src/preferences.rs:184
+#: crates/alcedo-ui/src/preferences.rs:185
 msgid "Automatically file, star, or delete mail"
 msgstr "Classer, suivre ou supprimer automatiquement les messages"
 
-#: crates/alcedo-ui/src/preferences.rs:195
+#: crates/alcedo-ui/src/preferences.rs:196
 msgid "Automation"
 msgstr "Automatisation"
 
-#: crates/alcedo-ui/src/preferences.rs:201
+#: crates/alcedo-ui/src/preferences.rs:202
 msgid "Maximum lines"
 msgstr "Nombre maximal de lignes"
 
-#: crates/alcedo-ui/src/preferences.rs:202
+#: crates/alcedo-ui/src/preferences.rs:203
 msgid "Oldest entries are dropped when the log is full"
 msgstr "Les entrées les plus anciennes sont supprimées quand le journal est plein"
 
-#: crates/alcedo-ui/src/preferences.rs:209
+#: crates/alcedo-ui/src/preferences.rs:210
 msgid "Keeps a session history of sends, sync, and other actions. Open it from Idle on the status bar."
 msgstr "Conserve l’historique de la session : envois, synchronisation et autres actions. Ouvrez-le depuis la barre d’état."
 
-#: crates/alcedo-ui/src/preferences.rs:215
+#: crates/alcedo-ui/src/preferences.rs:216
 msgid "General"
 msgstr "Général"
 
-#: crates/alcedo-ui/src/preferences.rs:237
+#: crates/alcedo-ui/src/preferences.rs:238
 msgid "Default format"
 msgstr "Format par défaut"
 
-#: crates/alcedo-ui/src/preferences.rs:238
+#: crates/alcedo-ui/src/preferences.rs:239
 msgid "Used for new messages and replies"
 msgstr "Utilisé pour les nouveaux messages et les réponses"
 
-#: crates/alcedo-ui/src/preferences.rs:246
+#: crates/alcedo-ui/src/preferences.rs:247
 msgid "Typical inline images"
 msgstr "Images intégrées courantes"
 
-#: crates/alcedo-ui/src/preferences.rs:247
+#: crates/alcedo-ui/src/preferences.rs:248
 msgid "Comma-separated extensions most email clients can display, for example png, jpeg"
 msgstr "Extensions séparées par des virgules que la plupart des logiciels de messagerie savent afficher, par exemple png, jpeg"
 
-#: crates/alcedo-ui/src/preferences.rs:265
+#: crates/alcedo-ui/src/preferences.rs:266
 msgid "Composing"
 msgstr "Rédaction"
 
-#: crates/alcedo-ui/src/preferences.rs:282
+#: crates/alcedo-ui/src/preferences.rs:283
 msgid "HTML mail loads remote images automatically. You can still allow a message or sender from the reader."
 msgstr "Les messages HTML chargent automatiquement les images distantes. Vous pouvez toujours autoriser un message ou un expéditeur depuis la lecture."
 
-#: crates/alcedo-ui/src/preferences.rs:294
+#: crates/alcedo-ui/src/preferences.rs:295
 msgid "Risky extensions"
 msgstr "Extensions à risque"
 
-#: crates/alcedo-ui/src/preferences.rs:295
+#: crates/alcedo-ui/src/preferences.rs:296
 msgid "Comma-separated, for example exe, html, svg"
 msgstr "Séparées par des virgules, par exemple exe, html, svg"
 
-#: crates/alcedo-ui/src/preferences.rs:300
+#: crates/alcedo-ui/src/preferences.rs:301
 msgid "Risky MIME types"
 msgstr "Types MIME à risque"
 
-#: crates/alcedo-ui/src/preferences.rs:301
+#: crates/alcedo-ui/src/preferences.rs:302
 msgid "Comma-separated, for example text/html, image/svg+xml"
 msgstr "Séparés par des virgules, par exemple text/html, image/svg+xml"
 
-#: crates/alcedo-ui/src/preferences.rs:308
+#: crates/alcedo-ui/src/preferences.rs:309
 msgid "Risky types stay stored, but opening or saving them asks for confirmation. Edit the lists to match what you want flagged."
 msgstr "Les types à risque restent stockés, mais leur ouverture ou leur enregistrement demande une confirmation. Modifiez les listes selon ce que vous voulez signaler."
 
-#: crates/alcedo-ui/src/preferences.rs:315
+#: crates/alcedo-ui/src/preferences.rs:316
 msgid "Request read receipts"
 msgstr "Demander des accusés de lecture"
 
-#: crates/alcedo-ui/src/preferences.rs:321
+#: crates/alcedo-ui/src/preferences.rs:322
 msgid "Insert tracking pixel"
 msgstr "Insérer un pixel de suivi"
 
-#: crates/alcedo-ui/src/preferences.rs:330
+#: crates/alcedo-ui/src/preferences.rs:331
 msgid "Tracking pixel URL"
 msgstr "URL du pixel de suivi"
 
-#: crates/alcedo-ui/src/preferences.rs:331
+#: crates/alcedo-ui/src/preferences.rs:332
 msgid "Must start with https://"
 msgstr "Doit commencer par https://"
 
-#: crates/alcedo-ui/src/preferences.rs:340
+#: crates/alcedo-ui/src/preferences.rs:341
 msgid "Open tracking"
 msgstr "Suivi des ouvertures"
 
-#: crates/alcedo-ui/src/preferences.rs:341
+#: crates/alcedo-ui/src/preferences.rs:342
 msgid "Know when recipients open your mail. Most people should leave this off."
 msgstr "Savoir quand les destinataires ouvrent vos messages. La plupart des gens devraient laisser cette option désactivée."
 
-#: crates/alcedo-ui/src/preferences.rs:356
+#: crates/alcedo-ui/src/preferences.rs:357
 msgid "Privacy"
 msgstr "Confidentialité"
 
-#: crates/alcedo-ui/src/preferences.rs:398
+#: crates/alcedo-ui/src/preferences.rs:396
 msgid "Off"
 msgstr "Désactivé"
 
-#: crates/alcedo-ui/src/preferences.rs:400
+#: crates/alcedo-ui/src/preferences.rs:398
 msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] "{n} seconde"
 msgstr[1] "{n} secondes"
 
-#: crates/alcedo-ui/src/preferences.rs:420
+#: crates/alcedo-ui/src/preferences.rs:410
 msgid "Undo send"
 msgstr "Annuler l’envoi"
 
-#: crates/alcedo-ui/src/preferences.rs:421
+#: crates/alcedo-ui/src/preferences.rs:411
 msgid "Wait before sending so you can take a message back"
 msgstr "Attendre avant l’envoi pour pouvoir reprendre un message"
 
@@ -5193,43 +5206,43 @@ msgstr "Rechercher dans tous les dossiers"
 msgid "Save search"
 msgstr "Enregistrer la recherche"
 
-#: crates/alcedo-ui/src/settings.rs:1010
+#: crates/alcedo-ui/src/settings.rs:1004
 msgid "Default"
 msgstr "Par défaut"
 
-#: crates/alcedo-ui/src/settings.rs:1011
+#: crates/alcedo-ui/src/settings.rs:1005
 msgid "Blue"
 msgstr "Bleu"
 
-#: crates/alcedo-ui/src/settings.rs:1012
+#: crates/alcedo-ui/src/settings.rs:1006
 msgid "Teal"
 msgstr "Bleu canard"
 
-#: crates/alcedo-ui/src/settings.rs:1013
+#: crates/alcedo-ui/src/settings.rs:1007
 msgid "Green"
 msgstr "Vert"
 
-#: crates/alcedo-ui/src/settings.rs:1014
+#: crates/alcedo-ui/src/settings.rs:1008
 msgid "Yellow"
 msgstr "Jaune"
 
-#: crates/alcedo-ui/src/settings.rs:1015
+#: crates/alcedo-ui/src/settings.rs:1009
 msgid "Orange"
 msgstr "Orange"
 
-#: crates/alcedo-ui/src/settings.rs:1016
+#: crates/alcedo-ui/src/settings.rs:1010
 msgid "Red"
 msgstr "Rouge"
 
-#: crates/alcedo-ui/src/settings.rs:1017
+#: crates/alcedo-ui/src/settings.rs:1011
 msgid "Pink"
 msgstr "Rose"
 
-#: crates/alcedo-ui/src/settings.rs:1018
+#: crates/alcedo-ui/src/settings.rs:1012
 msgid "Purple"
 msgstr "Violet"
 
-#: crates/alcedo-ui/src/settings.rs:1019
+#: crates/alcedo-ui/src/settings.rs:1013
 msgid "Slate"
 msgstr "Ardoise"
 

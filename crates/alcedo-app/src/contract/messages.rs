@@ -4,19 +4,27 @@ use alcedo_core::{AccountId, FolderId, GroupId, IdentityId, MessageId, SnippetId
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
+use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
     ComposerDto, ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto,
     ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
     SignInDto, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
+use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
 use super::preferences::{
-    AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesDto,
-    RemoveAnswer,
+    AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesAction,
+    PreferencesDto, RemoveAnswer,
 };
+use super::rules::{RulesAction, RulesDto};
 use super::settings::{SettingChange, SettingsDto, SortColumn};
 
 /// A user action from the web front end. Grows per phase.
+///
+/// From Phase 5 on, the address book, message rules and the Preferences
+/// window's own actions grow inside their area's action enum
+/// ([`ContactsAction`], [`RulesAction`], [`PreferencesAction`]), so a task
+/// adds no variant here.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "type")]
@@ -569,6 +577,65 @@ pub enum Intent {
     CloseSignatureDialog {
         dialog: u32,
     },
+    /// An action in the Preferences window `id` (its tabs, search, keys and
+    /// snippets).
+    Preferences {
+        id: u32,
+        action: PreferencesAction,
+    },
+    /// An action on the address book: the Contacts pane, its editors and
+    /// the sender popover.
+    Contacts {
+        action: ContactsAction,
+    },
+    /// An action on message rules: the Rules dialog and the rule editor.
+    Rules {
+        action: RulesAction,
+    },
+    /// F1, "Help" or a "?" button: the help window at `topic` (the
+    /// overview when `None`).
+    OpenHelp {
+        topic: Option<HelpTopic>,
+    },
+    /// "Keyboard Shortcuts" (Ctrl+?, main menu).
+    OpenShortcuts,
+    CloseShortcuts,
+    /// "About" (main menu).
+    OpenAbout,
+    CloseAbout,
+    /// The account picker of the folder pane: `account` becomes the current
+    /// one; its default folder opens.
+    ChooseAccount {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// An account header dragged onto another in the stacked folder pane:
+    /// `account` goes in front of `before` (`account-order`).
+    ReorderAccount {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        before: AccountId,
+    },
+    /// "Hide Account" or "Unhide Account" (`hidden-accounts`).
+    SetAccountHidden {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+        hidden: bool,
+    },
+    /// Open or close the "Hidden Accounts (n)" area.
+    ToggleHiddenAccounts,
+    /// Open or close the account's "Folders" group
+    /// (`collapsed-personal-folders`).
+    TogglePersonalFolders {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
+    /// The folder pane's divider, when a drag of it ends. Clamped, not
+    /// refused: passing the edge is normal for a drag.
+    SetFolderPaneWidth {
+        width: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -603,13 +670,22 @@ pub enum ColumnChange {
     },
 }
 
-/// What the folder picker does with the folder chosen.
+/// What the folder picker does with the folder chosen. On the wire the
+/// plain modes are strings (`"move"`), `rule_folder` an object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum PickerMode {
     Move,
     Copy,
+    /// "Run Rules": the Rules dialog's account's rules run on the folder.
+    RunRules,
+    /// The folder of a rule's Move or Copy action: that account's folders
+    /// only, no recent folders, as GNOME's rule editor.
+    RuleFolder {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        account: AccountId,
+    },
 }
 
 /// What a read or star change applies to.
@@ -675,6 +751,14 @@ pub struct Snapshot {
     /// The Preferences window, while it is open. Boxed: the page's labels
     /// make it large, and a snapshot is often held by value.
     pub preferences: Option<Box<PreferencesDto>>,
+    /// The address book's pane and dialogs.
+    pub contacts: ContactsDto,
+    /// The Rules dialog and the rule editor.
+    pub rules: RulesDto,
+    /// The keyboard shortcuts dialog, while it is open.
+    pub shortcuts: Option<ShortcutsDialogDto>,
+    /// The About dialog, while it is open.
+    pub about: Option<AboutDialogDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -779,5 +863,21 @@ pub enum PatchKind {
     /// The Preferences window on screen now, if any.
     Preferences {
         preferences: Option<Box<PreferencesDto>>,
+    },
+    /// The address book's part of the screen now.
+    Contacts {
+        contacts: Box<ContactsDto>,
+    },
+    /// The rules' part of the screen now.
+    Rules {
+        rules: Box<RulesDto>,
+    },
+    /// The keyboard shortcuts dialog on screen now, if any.
+    Shortcuts {
+        dialog: Option<ShortcutsDialogDto>,
+    },
+    /// The About dialog on screen now, if any.
+    About {
+        dialog: Option<AboutDialogDto>,
     },
 }

@@ -370,3 +370,38 @@ describe('the sign-in banner', () => {
     expect(within(section).queryByTitle('Sign-in required')).toBeNull();
   });
 });
+
+describe('the Phase 5 areas', () => {
+  it('puts the Contacts pane in the mail’s place, keeps the mail behind it, and leaves only the app-wide keys', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Contacts', contacts: { pane: { id: 1, title: 'Contacts', back: 'Back' } } });
+    expect(screen.getByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
+    // Still mounted (a message being written keeps its text), not shown.
+    expect(screen.getByRole('grid', { hidden: true })).not.toBeVisible();
+    pressDelete();
+    fireEvent.keyDown(document.body, { key: 'F10' });
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);
+
+    emit({ type: 'Contacts', contacts: { pane: null } });
+    expect(screen.getByRole('grid')).toBeVisible();
+  });
+
+  it('lets no key act while the Rules dialog is open', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Rules', rules: { dialog: { id: 1, account: null, title: 'Message Rules', close: 'Close' } } });
+    expect(screen.getByRole('dialog', { name: 'Message Rules' })).toBeInTheDocument();
+    pressDelete();
+    fireEvent.keyDown(document.body, { key: 'F10' });
+    expect(ipc.intent).not.toHaveBeenCalled();
+  });
+
+  it('lets no key act while the shortcuts dialog or About is open', async () => {
+    const { ipc, emit } = await renderApp();
+    emit({ type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } });
+    pressDelete();
+    emit({ type: 'Shortcuts', dialog: null });
+    emit({ type: 'About', dialog: { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' } });
+    pressDelete();
+    expect(ipc.intent).not.toHaveBeenCalled();
+  });
+});

@@ -208,6 +208,7 @@ fn start_full(
             mock: false,
             had_accounts: true,
             pro_installed: false,
+            version: "0.0.0-test".into(),
         },
         settings,
     );

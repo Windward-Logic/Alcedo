@@ -276,6 +276,7 @@ fn start_app(
             had_accounts: engine.has_accounts,
             // Only the free build exists on the desktop so far; the paid one sets this.
             pro_installed: false,
+            version: env!("CARGO_PKG_VERSION").to_string(),
         },
         settings,
     );

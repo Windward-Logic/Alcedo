@@ -804,6 +804,10 @@ impl<H: Host> Bridge<H> {
                 tracing::info!("quit asked for");
                 self.host.quit();
             }
+            // The help window comes with task 5.8.
+            Effect::OpenHelp { topic } => {
+                tracing::debug!(topic = topic.anchor(), "help window not built yet");
+            }
         }
     }
 

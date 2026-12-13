@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ActionDto } from './bindings/ActionDto';
 import type { Intent } from './bindings/Intent';
+import { AboutDialog } from './components/AboutDialog';
 import { ActivityDialog } from './components/ActivityDialog';
 import { AddAccountDialog } from './components/AddAccountDialog';
 import { AppRail } from './components/AppRail';
@@ -9,6 +10,7 @@ import { AuthBanner } from './components/AuthBanner';
 import { CommandPalette } from './components/CommandPalette';
 import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { ContactsPane, contactsKeyScope } from './components/ContactsPane';
 import { ContextMenu, type Point } from './components/ContextMenu';
 import { FolderEditorDialog } from './components/FolderEditorDialog';
 import { FolderPane } from './components/FolderPane';
@@ -17,7 +19,9 @@ import { MailToolbar, MainMenuButton } from './components/HeaderButtons';
 import { MessageList } from './components/MessageList';
 import { PreferencesDialog } from './components/PreferencesDialog';
 import { Reader } from './components/Reader';
+import { RulesDialog, rulesKeyScope } from './components/RulesDialog';
 import { SearchBar } from './components/SearchBar';
+import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
@@ -41,6 +45,8 @@ export function App() {
 
 const NO_ACTIONS: ActionDto[] = [];
 
+const HIDDEN = { display: 'none' } as const;
+
 /** What opens the menu beside each mail button that has one (GNOME's split
  * buttons). */
 const BUTTON_MENUS: Partial<Record<string, Intent>> = {
@@ -50,12 +56,24 @@ const BUTTON_MENUS: Partial<Record<string, Intent>> = {
 
 type Covering = Pick<
   Screen,
-  'actions' | 'confirm' | 'picker' | 'folderEditor' | 'activity' | 'addAccount' | 'preferences' | 'menu' | 'palette'
+  | 'actions'
+  | 'confirm'
+  | 'picker'
+  | 'folderEditor'
+  | 'activity'
+  | 'addAccount'
+  | 'preferences'
+  | 'menu'
+  | 'palette'
+  | 'contacts'
+  | 'rules'
+  | 'shortcuts'
+  | 'about'
 >;
 
-/** The keys in effect. A question or a dialog takes them all; behind a menu or
- * the palette only those that work anywhere stay, and the ones that close the
- * palette again. */
+/** The keys in effect. A question or a dialog takes them all; behind a menu,
+ * the palette or the Contacts pane only those that work anywhere stay, and
+ * the ones that close the palette again. Each area says how much it takes. */
 function keysInEffect({
   actions,
   confirm,
@@ -66,9 +84,15 @@ function keysInEffect({
   preferences,
   menu,
   palette,
+  contacts,
+  rules,
+  shortcuts,
+  about,
 }: Covering): ActionDto[] {
-  if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount ?? preferences) return NO_ACTIONS;
-  if (!menu && !palette) return actions;
+  if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount ?? preferences ?? shortcuts ?? about) return NO_ACTIONS;
+  const areas = [contactsKeyScope(contacts), rulesKeyScope(rules)];
+  if (areas.includes('all')) return NO_ACTIONS;
+  if (!menu && !palette && !areas.includes('app')) return actions;
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
 }
 
@@ -87,9 +111,25 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   );
   const runAction = useCallback((id: string) => sendAfterBody({ type: 'RunAction', id }), [sendAfterBody]);
   const { actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
+  const { contacts, rules, shortcuts, about } = screen;
   const keys = useMemo(
-    () => keysInEffect({ actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette }),
-    [actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette],
+    () =>
+      keysInEffect({
+        actions,
+        confirm,
+        picker,
+        folderEditor,
+        activity,
+        addAccount,
+        preferences,
+        menu,
+        palette,
+        contacts,
+        rules,
+        shortcuts,
+        about,
+      }),
+    [actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette, contacts, rules, shortcuts, about],
   );
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
@@ -109,6 +149,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           menuButton={screen.list.header.main_menu.map((button) => (
             <MainMenuButton key={button.action} button={button} onRun={runAction} />
           ))}
+          send={send}
           onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
           onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
           onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
@@ -119,7 +160,10 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             send({ type: 'OpenFolderMenu', target });
           }}
         />
-        <main className={'content reading-' + settings.reading_pane}>
+        {/* The Contacts pane takes the mail's place; the mail stays mounted
+            behind it, so a message being written keeps what was typed. */}
+        <ContactsPane screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
+        <main className={'content reading-' + settings.reading_pane} style={contacts.pane ? HIDDEN : undefined}>
           {screen.authBanner && <AuthBanner banner={screen.authBanner} onPress={() => send({ type: 'ReconnectAccount' })} />}
           <SearchBar
             search={screen.list.search}
@@ -191,7 +235,8 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
 
 /** What lies over the window: toasts, the activity log, a question, the
  * folder dialogs, the Preferences window, the add-account dialog (over the
- * Preferences window, as GNOME presents it), the menus and the command
+ * Preferences window, as GNOME presents it), the Rules, shortcuts and About
+ * dialogs, the folder picker (over Rules, for Run), the menus and the command
  * palette. */
 function Overlays({
   screen,
@@ -263,6 +308,9 @@ function Overlays({
         />
       )}
       {addAccount && <AddAccountDialog key={addAccount.id} dialog={addAccount} submit={submit} />}
+      <RulesDialog screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
+      <ShortcutsDialog screen={screen} send={send} />
+      <AboutDialog screen={screen} send={send} />
       {picker && (
         <FolderPickerDialog
           key={picker.id}

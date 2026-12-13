@@ -3,6 +3,7 @@ import { type MouseEvent, type ReactNode, useState } from 'react';
 import type { AccountDto } from '../bindings/AccountDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
+import type { Intent } from '../bindings/Intent';
 import type { MenuTarget } from '../bindings/MenuTarget';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
@@ -30,6 +31,9 @@ interface Props {
   menuButton?: ReactNode;
   /** "Add Account" at the foot of the pane. */
   onAddAccount(): void;
+  /** Sends an intent of the pane's own (the account picker, the account
+   * order, hidden accounts, the "Folders" group, from 5.11a/b). */
+  send?(intent: Intent): void;
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */

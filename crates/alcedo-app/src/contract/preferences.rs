@@ -1,21 +1,72 @@
-//! The Preferences window (only its Accounts tab so far) and the account page
-//! inside it: what they show and what the page sends. No type here holds a
+//! The Preferences window and the account page inside it: what they show
+//! and what the page sends. The window's own actions (other than open,
+//! close and the account page) are one [`PreferencesAction`] inside
+//! `Intent::Preferences`; tasks 5.5, 5.7 and 5.15 grow it here. No type here holds a
 //! password, a token or a photo's bytes: the photo is served by address, and
 //! typed passwords cross from the webview to Rust only, inside
 //! [`FormSecret`], when Save is pressed.
 
-use alcedo_core::{AccountId, IdentityId};
+use alcedo_core::{AccountId, IdentityId, SnippetId};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
-use super::dto::{ConfirmDto, InlineImageDto};
+use super::dto::{ConfirmDto, InlineImageDto, KeyDto};
 
-/// A tab of the Preferences window. Phase 5 adds the others.
+/// A tab of the Preferences window, in GNOME's page order. A tab shows only
+/// once its task lists it in `PreferencesDto::tabs`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum PreferencesTab {
+    General,
+    Appearance,
+    Composing,
+    Privacy,
     Accounts,
+    Contacts,
+    Keyboard,
+}
+
+/// One action in the Preferences window, other than opening and closing it
+/// and the account page (those have intents of their own).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PreferencesAction {
+    /// A tab of the tab bar.
+    ShowTab { tab: PreferencesTab },
+    /// The search field's text.
+    Search { query: String },
+    /// A search result: its tab opens at its row. `result` counts the
+    /// results shown, from the top.
+    OpenSearchResult { result: u32 },
+    /// A Keyboard row: the question that takes the next key for `action`.
+    CaptureShortcut { action: String },
+    /// The key pressed while that question is open, as the browser saw it;
+    /// Rust makes the accelerator (Escape cancels, Backspace goes back to
+    /// the default).
+    CapturedKey { key: KeyDto },
+    /// The question's Cancel.
+    CancelCapture,
+    /// "Restore Defaults" on the Keyboard tab: asks first.
+    RestoreShortcuts,
+    /// The answer to the window's question `question`.
+    AnswerQuestion { question: u32, accept: bool },
+    /// "Add Snippet" (`None`) or a snippet row: the snippet editor.
+    OpenSnippet {
+        #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+        snippet: Option<SnippetId>,
+    },
+    /// Save in the snippet editor `dialog`.
+    SaveSnippet {
+        dialog: u32,
+        name: String,
+        body: String,
+    },
+    /// Delete in the snippet editor `dialog`.
+    DeleteSnippet { dialog: u32 },
+    /// Cancel, Escape or the close button of the snippet editor.
+    CloseSnippet { dialog: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
