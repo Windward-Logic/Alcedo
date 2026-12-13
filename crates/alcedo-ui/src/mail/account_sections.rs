@@ -2,9 +2,10 @@
 
 use std::rc::Rc;
 
+use crate::folder_bar::{order_accounts, reorder_account_ids};
 use crate::folder_bar_accounts::{
-    AccountHeaderActions, AccountSection, HiddenAccounts, focus_account_header, order_accounts,
-    reorder_account_ids, uses_stacked_accounts,
+    AccountHeaderActions, AccountSection, HiddenAccounts, focus_account_header,
+    uses_stacked_accounts,
 };
 use crate::settings::{set_account_order, set_collapsed_accounts, set_hidden_accounts};
 

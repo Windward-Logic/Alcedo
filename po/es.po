@@ -622,8 +622,8 @@ msgstr "Editar carpeta…"
 #: crates/alcedo-ui/src/add_account.rs:197
 #: crates/alcedo-ui/src/commands.rs:492
 #: crates/alcedo-ui/src/folder_bar.rs:1340
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:487
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:492
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:452
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:457
 #: crates/alcedo-ui/src/mail/welcome.rs:21
 #: crates/alcedo-ui/src/rules.rs:183
 msgid "Add Account"
@@ -1178,26 +1178,32 @@ msgstr[1] "Eliminando {n} mensajes…"
 msgid "Code copied. Moved to Trash."
 msgstr "Código copiado. Movido a la papelera."
 
-#: crates/alcedo-app/src/folder_bar.rs:322
+#: crates/alcedo-app/src/folder_bar.rs:410
+msgid "Hidden Accounts ({n})"
+msgid_plural "Hidden Accounts ({n})"
+msgstr[0] "Cuentas ocultas ({n})"
+msgstr[1] "Cuentas ocultas ({n})"
+
+#: crates/alcedo-app/src/folder_bar.rs:425
 msgid "{n} account"
 msgid_plural "{n} accounts"
 msgstr[0] "{n} cuenta"
 msgstr[1] "{n} cuentas"
 
-#: crates/alcedo-app/src/folder_bar.rs:354
+#: crates/alcedo-app/src/folder_bar.rs:457
 #: crates/alcedo-app/src/state/preferences.rs:420
 #: crates/alcedo-app/src/status_text.rs:57
 #: crates/alcedo-ui/src/account_settings.rs:177
 #: crates/alcedo-ui/src/folder_bar.rs:1286
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:373
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:338
 msgid "Sign-in required"
 msgstr "Inicio de sesión necesario"
 
-#: crates/alcedo-app/src/folder_bar.rs:355
+#: crates/alcedo-app/src/folder_bar.rs:458
 msgid "{account} needs sign-in"
 msgstr "{account} necesita iniciar sesión"
 
-#: crates/alcedo-app/src/folder_bar.rs:359
+#: crates/alcedo-app/src/folder_bar.rs:462
 msgid "{n} accounts need sign-in"
 msgstr "{n} cuentas necesitan iniciar sesión"
 
@@ -2193,11 +2199,11 @@ msgstr "Mensaje enviado desde {email}"
 msgid "Message sent"
 msgstr "Mensaje enviado"
 
-#: crates/alcedo-app/src/settings_rules.rs:85
+#: crates/alcedo-app/src/settings_rules.rs:92
 msgid "Off"
 msgstr "Desactivado"
 
-#: crates/alcedo-app/src/settings_rules.rs:87
+#: crates/alcedo-app/src/settings_rules.rs:94
 msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] "{n} segundo"
@@ -3569,21 +3575,21 @@ msgstr "Vista previa del correo en texto sin formato"
 msgid "Signature images were left out because this message already has 10 images."
 msgstr "Se omitieron las imágenes de la firma porque este mensaje ya tiene 10 imágenes."
 
-#: crates/alcedo-app/src/state/view_model.rs:278
+#: crates/alcedo-app/src/state/view_model.rs:271
 #: crates/alcedo-ui/src/status_bar.rs:185
 msgid "Never synced"
 msgstr "Nunca sincronizado"
 
-#: crates/alcedo-app/src/state/view_model.rs:320
-#: crates/alcedo-app/src/state/view_model.rs:322
-#: crates/alcedo-app/src/state/view_model.rs:330
+#: crates/alcedo-app/src/state/view_model.rs:313
+#: crates/alcedo-app/src/state/view_model.rs:315
+#: crates/alcedo-app/src/state/view_model.rs:323
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr "Desconocido"
 
-#: crates/alcedo-app/src/state/view_model.rs:379
+#: crates/alcedo-app/src/state/view_model.rs:372
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -4669,52 +4675,46 @@ msgstr "Esperando las carpetas"
 msgid "Waiting for folders…"
 msgstr "Esperando las carpetas…"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:123
-msgid "Hidden Accounts ({n})"
-msgid_plural "Hidden Accounts ({n})"
-msgstr[0] "Cuentas ocultas ({n})"
-msgstr[1] "Cuentas ocultas ({n})"
-
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:128
-msgid "{email}\nSign-in required"
-msgstr "{email}\nInicio de sesión necesario"
-
 #. TRANSLATORS: screen-reader label; {label} is an account name.
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:136
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:101
 msgid "{label} account"
 msgstr "Cuenta {label}"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:232
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:197
 msgid "Collapse hidden accounts"
 msgstr "Contraer cuentas ocultas"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:234
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:199
 msgid "Show hidden accounts"
 msgstr "Mostrar cuentas ocultas"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:338
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:303
 msgid "Collapse account"
 msgstr "Contraer cuenta"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:340
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:305
 msgid "Expand account"
 msgstr "Expandir cuenta"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:486
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:451
 msgid "Add another email account"
 msgstr "Añadir otra cuenta de correo"
 
-#: crates/alcedo-ui/src/folder_bar_personal.rs:134
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:93
+msgid "{email}\nSign-in required"
+msgstr "{email}\nInicio de sesión necesario"
+
+#: crates/alcedo-ui/src/folder_bar_personal.rs:17
+msgid "Folders"
+msgstr "Carpetas"
+
+#: crates/alcedo-ui/src/folder_bar_personal.rs:72
 msgid "Collapse folders"
 msgstr "Contraer carpetas"
 
-#: crates/alcedo-ui/src/folder_bar_personal.rs:136
+#: crates/alcedo-ui/src/folder_bar_personal.rs:74
 msgid "Expand folders"
 msgstr "Expandir carpetas"
-
-#: crates/alcedo-ui/src/folder_bar_personal.rs:18
-msgid "Folders"
-msgstr "Carpetas"
 
 #: crates/alcedo-ui/src/help.rs:244
 msgid "Alcedo Help"

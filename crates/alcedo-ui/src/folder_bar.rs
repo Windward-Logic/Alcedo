@@ -16,7 +16,7 @@ use relm4::gtk::glib;
 use crate::account_chip::apply_account_chip;
 use crate::extension::MailViewSpec;
 use crate::folder_bar_accounts::{AccountBlock, append_account_sections};
-use crate::folder_bar_personal::{append_grouped_folder_rows, build_grouped_folder_tree};
+use crate::folder_bar_personal::append_grouped_folder_rows;
 use crate::folder_pane_lists::FolderPaneLists;
 use crate::icons;
 

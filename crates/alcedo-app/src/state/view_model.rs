@@ -1,6 +1,6 @@
 //! Turning [`AppState`] into the DTOs the front end draws. Read-only.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use alcedo_core::{
     Account, AccountId, Address, Envelope, Folder, FolderId, MessageListMode, SpecialUse,
@@ -18,7 +18,7 @@ use crate::contract::{
     UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
-use crate::folder_bar::build_folder_tree;
+use crate::folder_bar::{build_folder_tree, order_accounts};
 use crate::size_label::{format_message_size, format_size};
 use crate::status_text::{
     FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder, format_last_sync,
@@ -55,17 +55,10 @@ fn address_dtos(addresses: &[Address]) -> Vec<AddressDto> {
 const ROW_PARTICIPANTS: usize = 3;
 
 impl AppState {
-    /// Accounts in the user's saved order, then the rest in engine order.
+    /// Accounts in the user's saved order, then the rest in engine order
+    /// (GNOME's `order_accounts`).
     pub(super) fn ordered_accounts(&self) -> Vec<&alcedo_core::Account> {
-        let mut ordered: Vec<&alcedo_core::Account> = self
-            .settings
-            .account_order
-            .iter()
-            .filter_map(|id| self.accounts.iter().find(|account| account.id == *id))
-            .collect();
-        let placed: HashSet<_> = ordered.iter().map(|account| account.id).collect();
-        ordered.extend(self.accounts.iter().filter(|a| !placed.contains(&a.id)));
-        ordered
+        order_accounts(&self.accounts, &self.settings.account_order)
     }
 
     pub(super) fn account_dtos(&self) -> Vec<AccountDto> {

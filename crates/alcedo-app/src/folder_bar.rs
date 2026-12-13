@@ -307,6 +307,109 @@ pub fn match_pending_folder_restore(folders: &[Folder], imap_name: &str) -> Fold
     }
 }
 
+/// An account's folder tree split into its system rows and GNOME's "Folders"
+/// group of user-created folders.
+#[derive(Clone, Debug)]
+pub struct GroupedFolderTree {
+    pub system: Vec<FolderTreeEntry>,
+    pub personal: Vec<FolderTreeEntry>,
+    /// Unread across every personal folder, including ones hidden by a per-folder collapse.
+    pub personal_unread: u32,
+}
+
+struct PersonalRoots {
+    names: HashSet<String>,
+    unread: u32,
+}
+
+/// A top-level folder tree is personal when none of its folders has a special-use role.
+/// A namespace parent such as `[Gmail]` that holds Sent, Trash or All Mail stays with the
+/// system rows, and `INBOX/Work` stays nested under Inbox.
+fn find_personal_roots(folders: &[Folder]) -> PersonalRoots {
+    let full_tree = build_folder_tree(folders, &HashSet::new());
+    let mut roots = PersonalRoots {
+        names: HashSet::new(),
+        unread: 0,
+    };
+    for tree in full_tree.chunk_by(|_, next| next.depth > 0) {
+        let all_user_created = tree
+            .iter()
+            .all(|entry| matches!(entry.folder.special, SpecialUse::Other));
+        if !all_user_created {
+            continue;
+        }
+        roots.names.insert(tree[0].folder.imap_name.clone());
+        roots.unread = tree.iter().fold(roots.unread, |sum, entry| {
+            sum.saturating_add(entry.folder.unread)
+        });
+    }
+    roots
+}
+
+/// The folder tree with its user-created top-level trees moved into the
+/// "Folders" group (GNOME `folder_bar_personal.rs`).
+pub fn build_grouped_folder_tree(
+    folders: &[Folder],
+    collapsed: &HashSet<String>,
+) -> GroupedFolderTree {
+    let roots = find_personal_roots(folders);
+    let mut grouped = GroupedFolderTree {
+        system: Vec::new(),
+        personal: Vec::new(),
+        personal_unread: roots.unread,
+    };
+    let mut in_personal_tree = false;
+    for entry in build_folder_tree(folders, collapsed) {
+        if entry.depth == 0 {
+            in_personal_tree = roots.names.contains(&entry.folder.imap_name);
+        }
+        if in_personal_tree {
+            grouped.personal.push(entry);
+        } else {
+            grouped.system.push(entry);
+        }
+    }
+    grouped
+}
+
+/// Saved order first; accounts missing from it follow in their existing order.
+/// Ids of accounts that are gone are passed over.
+pub fn order_accounts<'a>(accounts: &'a [Account], order: &[AccountId]) -> Vec<&'a Account> {
+    let rank: HashMap<AccountId, usize> = order
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (*id, index))
+        .collect();
+    let mut ordered: Vec<(usize, &Account)> = accounts.iter().enumerate().collect();
+    ordered.sort_by_key(|(index, account)| {
+        (rank.get(&account.id).copied().unwrap_or(usize::MAX), *index)
+    });
+    ordered.into_iter().map(|(_, account)| account).collect()
+}
+
+/// Move `dragged` to `target`'s position, so it lands in front of `target`.
+/// `None` when the two are the same or either is not in `ids`.
+pub fn reorder_account_ids(
+    ids: &[AccountId],
+    dragged: AccountId,
+    target: AccountId,
+) -> Option<Vec<AccountId>> {
+    if dragged == target {
+        return None;
+    }
+    let mut ids = ids.to_vec();
+    let from = ids.iter().position(|id| *id == dragged)?;
+    ids.remove(from);
+    let to = ids.iter().position(|id| *id == target)?;
+    ids.insert(to, dragged);
+    Some(ids)
+}
+
+/// The heading of the stacked pane's area of hidden accounts.
+pub fn hidden_accounts_label(count: usize) -> String {
+    ntr!("Hidden Accounts ({n})", "Hidden Accounts ({n})", count)
+}
+
 /// True when hydrate has started and the restore account is not among the loaded set.
 /// An empty list means accounts have not arrived yet — not that the account was deleted.
 pub fn should_abandon_pending_restore(restore_account: AccountId, known_ids: &[AccountId]) -> bool {
@@ -912,5 +1015,156 @@ mod tests {
                 needs_attention: false,
             })
         );
+    }
+
+    // Moved from GNOME's `folder_bar_accounts.rs`.
+
+    #[test]
+    fn order_accounts_follows_saved_order() {
+        let a = sample_account(1, "A");
+        let b = sample_account(2, "B");
+        let c = sample_account(3, "C");
+        let accounts = [a.clone(), b.clone(), c.clone()];
+        let order = [c.id, a.id];
+        let ordered = order_accounts(&accounts, &order);
+        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
+        assert_eq!(ids, vec![c.id, a.id, b.id]);
+    }
+
+    #[test]
+    fn order_accounts_appends_unknown_in_existing_order() {
+        let a = sample_account(1, "A");
+        let b = sample_account(2, "B");
+        let accounts = [a.clone(), b.clone()];
+        let ordered = order_accounts(&accounts, &[]);
+        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
+        assert_eq!(ids, vec![a.id, b.id]);
+    }
+
+    #[test]
+    fn order_accounts_ignores_stale_ids() {
+        let a = sample_account(1, "A");
+        let stale = AccountId(Uuid::from_u128(99));
+        let accounts = [a.clone()];
+        let ordered = order_accounts(&accounts, &[stale, a.id]);
+        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
+        assert_eq!(ids, vec![a.id]);
+    }
+
+    #[test]
+    fn reorder_account_ids_moves_down_and_up() {
+        let a = AccountId(Uuid::from_u128(1));
+        let b = AccountId(Uuid::from_u128(2));
+        let c = AccountId(Uuid::from_u128(3));
+        let ids = [a, b, c];
+        assert_eq!(reorder_account_ids(&ids, c, a), Some(vec![c, a, b]));
+        assert_eq!(reorder_account_ids(&ids, a, c), Some(vec![b, a, c]));
+    }
+
+    #[test]
+    fn reorder_account_ids_same_or_unknown_is_none() {
+        let a = AccountId(Uuid::from_u128(1));
+        let b = AccountId(Uuid::from_u128(2));
+        assert!(reorder_account_ids(&[a, b], a, a).is_none());
+        let missing = AccountId(Uuid::from_u128(9));
+        assert!(reorder_account_ids(&[a, b], missing, a).is_none());
+    }
+
+    #[test]
+    fn hidden_accounts_label_includes_count() {
+        assert_eq!(hidden_accounts_label(2), "Hidden Accounts (2)");
+    }
+
+    // Moved from GNOME's `folder_bar_personal.rs`.
+
+    fn grouped_folder(id: i64, imap_name: &str, special: SpecialUse, unread: u32) -> Folder {
+        let mut folder = named(id, special, imap_name);
+        folder.unread = unread;
+        folder
+    }
+
+    fn entry_names(entries: &[FolderTreeEntry]) -> Vec<&str> {
+        entries
+            .iter()
+            .map(|entry| entry.folder.imap_name.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn user_created_folders_group_apart_from_special_use_folders() {
+        let folders = vec![
+            grouped_folder(1, "INBOX", SpecialUse::Inbox, 0),
+            grouped_folder(2, "Sent", SpecialUse::Sent, 0),
+            grouped_folder(3, "Business", SpecialUse::Other, 0),
+            grouped_folder(4, "Business/Banking", SpecialUse::Other, 0),
+            grouped_folder(5, "Olympia", SpecialUse::Other, 0),
+        ];
+        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
+        assert_eq!(entry_names(&grouped.system), ["INBOX", "Sent"]);
+        assert_eq!(
+            entry_names(&grouped.personal),
+            ["Business", "Business/Banking", "Olympia"]
+        );
+    }
+
+    #[test]
+    fn user_folder_nested_under_inbox_stays_with_inbox() {
+        let folders = vec![
+            grouped_folder(1, "INBOX", SpecialUse::Inbox, 0),
+            grouped_folder(2, "INBOX/Work", SpecialUse::Other, 0),
+        ];
+        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
+        assert_eq!(entry_names(&grouped.system), ["INBOX", "INBOX/Work"]);
+        assert!(grouped.personal.is_empty());
+    }
+
+    #[test]
+    fn namespace_parent_holding_special_folders_stays_system() {
+        let mut gmail = grouped_folder(1, "[Gmail]", SpecialUse::Other, 0);
+        gmail.selectable = false;
+        let folders = vec![
+            gmail,
+            grouped_folder(2, "[Gmail]/Sent Mail", SpecialUse::Sent, 0),
+            grouped_folder(3, "Receipts", SpecialUse::Other, 0),
+        ];
+        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
+        assert_eq!(
+            entry_names(&grouped.system),
+            ["[Gmail]", "[Gmail]/Sent Mail"]
+        );
+        assert_eq!(entry_names(&grouped.personal), ["Receipts"]);
+    }
+
+    #[test]
+    fn per_folder_collapse_applies_inside_the_group() {
+        let folders = vec![
+            grouped_folder(1, "Business", SpecialUse::Other, 0),
+            grouped_folder(2, "Business/Banking", SpecialUse::Other, 0),
+        ];
+        let collapsed: HashSet<String> = ["Business".to_string()].into();
+        let grouped = build_grouped_folder_tree(&folders, &collapsed);
+        assert_eq!(entry_names(&grouped.personal), ["Business"]);
+        assert!(grouped.personal[0].has_children);
+        assert!(!grouped.personal[0].is_expanded);
+    }
+
+    #[test]
+    fn group_unread_counts_folders_hidden_by_per_folder_collapse() {
+        let folders = vec![
+            grouped_folder(1, "Business", SpecialUse::Other, 2),
+            grouped_folder(2, "Business/Banking", SpecialUse::Other, 5),
+            grouped_folder(3, "INBOX", SpecialUse::Inbox, 9),
+        ];
+        let collapsed: HashSet<String> = ["Business".to_string()].into();
+        let grouped = build_grouped_folder_tree(&folders, &collapsed);
+        assert_eq!(grouped.personal_unread, 7);
+    }
+
+    #[test]
+    fn account_without_user_folders_has_no_group() {
+        let folders = vec![grouped_folder(1, "INBOX", SpecialUse::Inbox, 0)];
+        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
+        assert!(grouped.personal.is_empty());
+        assert_eq!(grouped.personal_unread, 0);
     }
 }

@@ -1,82 +1,20 @@
 //! "Folders" group: one collapsible row holding an account's user-created IMAP folders.
 
 use alcedo_i18n::{n_, trm, trs};
-use std::collections::HashSet;
 use std::rc::Rc;
 
-use alcedo_core::{AccountId, Folder, SpecialUse};
+use alcedo_core::{AccountId, SpecialUse};
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
 use crate::folder_bar::{
-    FolderRowCallbacks, FolderTreeEntry, MailView, append_folder_rows, attach_folder_drop_expand,
-    attach_row_click, build_folder_tree, folder_icon_css_class,
+    FolderRowCallbacks, GroupedFolderTree, MailView, append_folder_rows, attach_folder_drop_expand,
+    attach_row_click, folder_icon_css_class,
 };
 use crate::icons;
 
 const ROW_PERSONAL_PREFIX: &str = "alcedo-personal-folders-";
 const GROUP_LABEL: &str = n_!("Folders");
-
-/// An account's folder tree split into system rows and the user-created group.
-pub struct GroupedFolderTree {
-    pub system: Vec<FolderTreeEntry>,
-    pub personal: Vec<FolderTreeEntry>,
-    /// Unread across every personal folder, including ones hidden by a per-folder collapse.
-    pub personal_unread: u32,
-}
-
-struct PersonalRoots {
-    names: HashSet<String>,
-    unread: u32,
-}
-
-/// A top-level folder tree is personal when none of its folders has a special-use role.
-/// A namespace parent such as `[Gmail]` that holds Sent, Trash or All Mail stays with the
-/// system rows, and `INBOX/Work` stays nested under Inbox.
-fn find_personal_roots(folders: &[Folder]) -> PersonalRoots {
-    let full_tree = build_folder_tree(folders, &HashSet::new());
-    let mut roots = PersonalRoots {
-        names: HashSet::new(),
-        unread: 0,
-    };
-    for tree in full_tree.chunk_by(|_, next| next.depth > 0) {
-        let all_user_created = tree
-            .iter()
-            .all(|entry| matches!(entry.folder.special, SpecialUse::Other));
-        if !all_user_created {
-            continue;
-        }
-        roots.names.insert(tree[0].folder.imap_name.clone());
-        roots.unread = tree.iter().fold(roots.unread, |sum, entry| {
-            sum.saturating_add(entry.folder.unread)
-        });
-    }
-    roots
-}
-
-pub fn build_grouped_folder_tree(
-    folders: &[Folder],
-    collapsed: &HashSet<String>,
-) -> GroupedFolderTree {
-    let roots = find_personal_roots(folders);
-    let mut grouped = GroupedFolderTree {
-        system: Vec::new(),
-        personal: Vec::new(),
-        personal_unread: roots.unread,
-    };
-    let mut in_personal_tree = false;
-    for entry in build_folder_tree(folders, collapsed) {
-        if entry.depth == 0 {
-            in_personal_tree = roots.names.contains(&entry.folder.imap_name);
-        }
-        if in_personal_tree {
-            grouped.personal.push(entry);
-        } else {
-            grouped.system.push(entry);
-        }
-    }
-    grouped
-}
 
 pub(crate) fn personal_header_widget_name(account_id: AccountId) -> String {
     format!("{ROW_PERSONAL_PREFIX}{}", account_id.0)
@@ -201,101 +139,10 @@ fn personal_header_row(
 
 #[cfg(test)]
 mod tests {
-    use alcedo_core::FolderId;
     use uuid::Uuid;
 
     use super::*;
     use crate::test_helpers::expands_on_drag_hover;
-
-    fn folder(id: i64, imap_name: &str, special: SpecialUse, unread: u32) -> Folder {
-        Folder {
-            id: FolderId(id),
-            account_id: AccountId(Uuid::from_u128(1)),
-            imap_name: imap_name.to_string(),
-            delimiter: "/".to_string(),
-            special,
-            selectable: true,
-            uidvalidity: None,
-            uidnext: None,
-            highest_modseq: None,
-            unread,
-            total: 0,
-        }
-    }
-
-    fn names(entries: &[FolderTreeEntry]) -> Vec<&str> {
-        entries
-            .iter()
-            .map(|entry| entry.folder.imap_name.as_str())
-            .collect()
-    }
-
-    #[test]
-    fn user_created_folders_group_apart_from_special_use_folders() {
-        let folders = vec![
-            folder(1, "INBOX", SpecialUse::Inbox, 0),
-            folder(2, "Sent", SpecialUse::Sent, 0),
-            folder(3, "Business", SpecialUse::Other, 0),
-            folder(4, "Business/Banking", SpecialUse::Other, 0),
-            folder(5, "Olympia", SpecialUse::Other, 0),
-        ];
-        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
-        assert_eq!(names(&grouped.system), ["INBOX", "Sent"]);
-        assert_eq!(
-            names(&grouped.personal),
-            ["Business", "Business/Banking", "Olympia"]
-        );
-    }
-
-    #[test]
-    fn user_folder_nested_under_inbox_stays_with_inbox() {
-        let folders = vec![
-            folder(1, "INBOX", SpecialUse::Inbox, 0),
-            folder(2, "INBOX/Work", SpecialUse::Other, 0),
-        ];
-        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
-        assert_eq!(names(&grouped.system), ["INBOX", "INBOX/Work"]);
-        assert!(grouped.personal.is_empty());
-    }
-
-    #[test]
-    fn namespace_parent_holding_special_folders_stays_system() {
-        let mut gmail = folder(1, "[Gmail]", SpecialUse::Other, 0);
-        gmail.selectable = false;
-        let folders = vec![
-            gmail,
-            folder(2, "[Gmail]/Sent Mail", SpecialUse::Sent, 0),
-            folder(3, "Receipts", SpecialUse::Other, 0),
-        ];
-        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
-        assert_eq!(names(&grouped.system), ["[Gmail]", "[Gmail]/Sent Mail"]);
-        assert_eq!(names(&grouped.personal), ["Receipts"]);
-    }
-
-    #[test]
-    fn per_folder_collapse_applies_inside_the_group() {
-        let folders = vec![
-            folder(1, "Business", SpecialUse::Other, 0),
-            folder(2, "Business/Banking", SpecialUse::Other, 0),
-        ];
-        let collapsed: HashSet<String> = ["Business".to_string()].into();
-        let grouped = build_grouped_folder_tree(&folders, &collapsed);
-        assert_eq!(names(&grouped.personal), ["Business"]);
-        assert!(grouped.personal[0].has_children);
-        assert!(!grouped.personal[0].is_expanded);
-    }
-
-    #[test]
-    fn group_unread_counts_folders_hidden_by_per_folder_collapse() {
-        let folders = vec![
-            folder(1, "Business", SpecialUse::Other, 2),
-            folder(2, "Business/Banking", SpecialUse::Other, 5),
-            folder(3, "INBOX", SpecialUse::Inbox, 9),
-        ];
-        let collapsed: HashSet<String> = ["Business".to_string()].into();
-        let grouped = build_grouped_folder_tree(&folders, &collapsed);
-        assert_eq!(grouped.personal_unread, 7);
-    }
 
     fn noop_callbacks() -> FolderRowCallbacks {
         FolderRowCallbacks {
@@ -318,13 +165,5 @@ mod tests {
             assert!(expands_on_drag_hover(&collapsed));
             assert!(!expands_on_drag_hover(&expanded));
         });
-    }
-
-    #[test]
-    fn account_without_user_folders_has_no_group() {
-        let folders = vec![folder(1, "INBOX", SpecialUse::Inbox, 0)];
-        let grouped = build_grouped_folder_tree(&folders, &HashSet::new());
-        assert!(grouped.personal.is_empty());
-        assert_eq!(grouped.personal_unread, 0);
     }
 }

@@ -17,6 +17,13 @@ pub const WINDOW_HEIGHT: RangeInclusive<u32> = 480..=16_384;
 /// `folder-pane-width`: GNOME's `clamp_folder_pane_width` (the schema's
 /// description says "Clamped to 180–560").
 pub const FOLDER_PANE_WIDTH: RangeInclusive<u32> = 180..=560;
+/// A folder pane width as GNOME keeps it: clamped into [`FOLDER_PANE_WIDTH`]
+/// (`clamp_folder_pane_width`). A drag past the edge stops there.
+pub fn clamp_folder_pane_width(width: i64) -> u32 {
+    let (min, max) = (*FOLDER_PANE_WIDTH.start(), *FOLDER_PANE_WIDTH.end());
+    // In range, so the cast cannot lose anything.
+    width.clamp(i64::from(min), i64::from(max)) as u32
+}
 /// `application-font-size`, `reader-font-size`, `editor-font-size`.
 pub const FONT_SIZE: RangeInclusive<u8> = 10..=24;
 /// `send-delay-seconds`; 0 sends at once.
@@ -211,6 +218,14 @@ mod tests {
         assert!(!is_valid_tracking_pixel_url("https://a.example/\u{7}"));
         let long = format!("https://a.example/{}", "x".repeat(MAX_TRACKING_PIXEL_URL));
         assert!(!is_valid_tracking_pixel_url(&long));
+    }
+
+    #[test]
+    fn a_folder_pane_width_is_clamped_to_gnomes_range() {
+        assert_eq!(clamp_folder_pane_width(-40), 180);
+        assert_eq!(clamp_folder_pane_width(0), 180);
+        assert_eq!(clamp_folder_pane_width(240), 240);
+        assert_eq!(clamp_folder_pane_width(9999), 560);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Stacked account sections in the folder pane (Betterbird-style layout).
 
-use alcedo_i18n::{ntr, tr, trf, trs};
-use std::collections::{HashMap, HashSet};
+use alcedo_i18n::{tr, trf, trs};
+use std::collections::HashSet;
 use std::rc::Rc;
 
 use alcedo_core::{Account, AccountId, Folder};
@@ -14,9 +14,9 @@ use relm4::gtk::glib;
 use crate::account_chip::apply_account_chip;
 use crate::folder_bar::{
     FolderRowCallbacks, MailView, attach_drop_expand_when, attach_row_click,
-    attach_secondary_click, waiting_row,
+    attach_secondary_click, build_grouped_folder_tree, hidden_accounts_label, waiting_row,
 };
-use crate::folder_bar_personal::{append_grouped_folder_rows, build_grouped_folder_tree};
+use crate::folder_bar_personal::append_grouped_folder_rows;
 use crate::icons;
 use crate::overflow_tooltip::install_overflow_tooltip;
 use crate::settings::FolderPaneAccounts;
@@ -78,37 +78,6 @@ pub(crate) fn uses_stacked_accounts(mode: FolderPaneAccounts, account_count: usi
     alcedo_app::folder_bar::uses_stacked_accounts(mode.shared(), account_count)
 }
 
-/// Saved order first; accounts missing from it follow in their existing order.
-pub(crate) fn order_accounts<'a>(accounts: &'a [Account], order: &[AccountId]) -> Vec<&'a Account> {
-    let rank: HashMap<AccountId, usize> = order
-        .iter()
-        .enumerate()
-        .map(|(index, id)| (*id, index))
-        .collect();
-    let mut ordered: Vec<(usize, &Account)> = accounts.iter().enumerate().collect();
-    ordered.sort_by_key(|(index, account)| {
-        (rank.get(&account.id).copied().unwrap_or(usize::MAX), *index)
-    });
-    ordered.into_iter().map(|(_, account)| account).collect()
-}
-
-/// Move `dragged` to `target`'s position.
-pub(crate) fn reorder_account_ids(
-    ids: &[AccountId],
-    dragged: AccountId,
-    target: AccountId,
-) -> Option<Vec<AccountId>> {
-    if dragged == target {
-        return None;
-    }
-    let mut ids = ids.to_vec();
-    let from = ids.iter().position(|id| *id == dragged)?;
-    ids.remove(from);
-    let to = ids.iter().position(|id| *id == target)?;
-    ids.insert(to, dragged);
-    Some(ids)
-}
-
 pub(crate) fn account_header_widget_name(account_id: AccountId) -> String {
     format!("{ROW_ACCOUNT_PREFIX}{}", account_id.0)
 }
@@ -117,10 +86,6 @@ pub(crate) fn is_account_pane_row(widget_name: &str) -> bool {
     widget_name.starts_with(ROW_ACCOUNT_PREFIX)
         || widget_name == ROW_ADD_ACCOUNT
         || widget_name == ROW_HIDDEN_ACCOUNTS
-}
-
-pub(crate) fn hidden_accounts_label(count: usize) -> String {
-    ntr!("Hidden Accounts ({n})", "Hidden Accounts ({n})", count)
 }
 
 pub(crate) fn account_header_tooltip(email: &str, needs_sign_in: bool) -> String {
@@ -572,57 +537,6 @@ mod tests {
     }
 
     #[test]
-    fn order_accounts_follows_saved_order() {
-        let a = sample_account(1, "A", "#111111");
-        let b = sample_account(2, "B", "#222222");
-        let c = sample_account(3, "C", "#333333");
-        let accounts = [a.clone(), b.clone(), c.clone()];
-        let order = [c.id, a.id];
-        let ordered = order_accounts(&accounts, &order);
-        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
-        assert_eq!(ids, vec![c.id, a.id, b.id]);
-    }
-
-    #[test]
-    fn order_accounts_appends_unknown_in_existing_order() {
-        let a = sample_account(1, "A", "");
-        let b = sample_account(2, "B", "");
-        let accounts = [a.clone(), b.clone()];
-        let ordered = order_accounts(&accounts, &[]);
-        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
-        assert_eq!(ids, vec![a.id, b.id]);
-    }
-
-    #[test]
-    fn order_accounts_ignores_stale_ids() {
-        let a = sample_account(1, "A", "");
-        let stale = AccountId(Uuid::from_u128(99));
-        let accounts = [a.clone()];
-        let ordered = order_accounts(&accounts, &[stale, a.id]);
-        let ids: Vec<AccountId> = ordered.iter().map(|account| account.id).collect();
-        assert_eq!(ids, vec![a.id]);
-    }
-
-    #[test]
-    fn reorder_account_ids_moves_down_and_up() {
-        let a = AccountId(Uuid::from_u128(1));
-        let b = AccountId(Uuid::from_u128(2));
-        let c = AccountId(Uuid::from_u128(3));
-        let ids = [a, b, c];
-        assert_eq!(reorder_account_ids(&ids, c, a), Some(vec![c, a, b]));
-        assert_eq!(reorder_account_ids(&ids, a, c), Some(vec![b, a, c]));
-    }
-
-    #[test]
-    fn reorder_account_ids_same_or_unknown_is_none() {
-        let a = AccountId(Uuid::from_u128(1));
-        let b = AccountId(Uuid::from_u128(2));
-        assert!(reorder_account_ids(&[a, b], a, a).is_none());
-        let missing = AccountId(Uuid::from_u128(9));
-        assert!(reorder_account_ids(&[a, b], missing, a).is_none());
-    }
-
-    #[test]
     fn header_key_toggles_rules() {
         assert!(header_key_toggles(gdk::Key::Return, true));
         assert!(header_key_toggles(gdk::Key::space, false));
@@ -654,11 +568,6 @@ mod tests {
         assert!(is_account_pane_row(ROW_ADD_ACCOUNT));
         assert!(is_account_pane_row(ROW_HIDDEN_ACCOUNTS));
         assert!(!is_account_pane_row("alcedo-folder-1"));
-    }
-
-    #[test]
-    fn hidden_accounts_label_includes_count() {
-        assert_eq!(hidden_accounts_label(2), "Hidden Accounts (2)");
     }
 
     /// Row widget names of a stacked block with no visible accounts and one hidden account.

@@ -1570,9 +1570,10 @@ pub fn set_message_list_column_widths_for(
     write_scoped_column_payload("message-list-column-widths", scope, &payload);
 }
 
-pub const FOLDER_PANE_MIN: i32 = 180;
+// The range is shared with the desktop app (`settings_rules::FOLDER_PANE_WIDTH`).
+pub const FOLDER_PANE_MIN: i32 = *alcedo_app::settings_rules::FOLDER_PANE_WIDTH.start() as i32;
 pub const FOLDER_PANE_DEFAULT: i32 = 240;
-pub const FOLDER_PANE_MAX: i32 = 560;
+pub const FOLDER_PANE_MAX: i32 = *alcedo_app::settings_rules::FOLDER_PANE_WIDTH.end() as i32;
 
 pub const MESSAGE_LIST_USER_COLUMNS: &[&str] = &[
     "unread",
@@ -1604,7 +1605,8 @@ pub const MESSAGE_LIST_RESIZABLE_COLUMNS: &[&str] =
     &["from", "folder", "account", "size", "date", "deleted"];
 
 pub fn clamp_folder_pane_width(width: i32) -> i32 {
-    width.clamp(FOLDER_PANE_MIN, FOLDER_PANE_MAX)
+    // In range, so it fits an `i32`.
+    alcedo_app::settings_rules::clamp_folder_pane_width(width.into()) as i32
 }
 
 pub fn folder_pane_width() -> i32 {
