@@ -310,11 +310,12 @@ impl MailModel {
 
     pub(super) fn mock_raw_message(&self, id: MessageId) -> Option<Vec<u8>> {
         let envelope = self.envelope_for(id)?;
-        let body = self
+        let text = self
             .bodies
             .get(&id)
             .cloned()
             .unwrap_or_else(|| "Mock message body.".to_string());
+        let html = self.html_bodies.get(&id).cloned();
         let from = envelope
             .from
             .first()
@@ -333,14 +334,31 @@ impl MailModel {
             .collect::<Vec<_>>()
             .join(", ");
         let mut headers = format!(
-            "From: {from}\r\nTo: {to}\r\nSubject: {}\r\nDate: {}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n",
+            "From: {from}\r\nTo: {to}\r\nSubject: {}\r\nDate: {}\r\nMIME-Version: 1.0\r\n",
             envelope.subject,
             envelope.date.to_rfc2822(),
         );
         if !cc.is_empty() {
             headers.push_str(&format!("Cc: {cc}\r\n"));
         }
-        Some(format!("{headers}\r\n{body}").into_bytes())
+
+        let cache = self.cid_cache.borrow();
+        let inline_images: Vec<_> = self
+            .inline_cid_sha
+            .get(&id)
+            .into_iter()
+            .flatten()
+            .filter_map(|(cid, sha256)| {
+                let (bytes, mime) = cache.get(sha256)?;
+                Some(crate::mock::RawInline { cid, mime, bytes })
+            })
+            .collect();
+        Some(crate::mock::mock_raw_message(
+            &headers,
+            &text,
+            html.as_deref(),
+            &inline_images,
+        ))
     }
 
     pub(super) fn request_raw_message(
@@ -740,27 +758,6 @@ pub(super) fn body_cache(seed: HashMap<MessageId, String>) -> BodyCache {
         cache.insert(id, body);
     }
     cache
-}
-
-pub(super) fn mock_html_bodies(
-    mock: bool,
-    bodies: &HashMap<MessageId, String>,
-) -> HashMap<MessageId, String> {
-    if !mock {
-        return HashMap::new();
-    }
-
-    bodies
-        .iter()
-        .map(|(id, body)| {
-            (
-                *id,
-                format!(
-                    "<p>{body}</p><script>alert('xss')</script><img src=\"https://example.com/pixel.png\" alt=\"remote\">"
-                ),
-            )
-        })
-        .collect()
 }
 
 pub(super) fn reader_body_is_ready(text: Option<&String>, html: Option<&String>) -> bool {
