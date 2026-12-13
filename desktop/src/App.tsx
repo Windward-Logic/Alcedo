@@ -31,17 +31,22 @@ import { useRefuseStrayDrops } from './state/dragMessages';
 import type { Screen } from './state/screen';
 import { useShortcuts } from './state/shortcuts';
 import { useScreen } from './state/useScreen';
-import { watchTheme } from './theme';
+import { ThemeContext, useAppearance, watchSystemTheme } from './theme';
 import { watchWindowFrame } from './windowFrame';
 
 export function App() {
   const ipc = useIpc();
   const screen = useScreen(ipc);
-  useEffect(() => watchTheme((paint) => sendIntent(ipc, { type: 'SetTheme', paint })), [ipc]);
+  useEffect(() => watchSystemTheme((dark) => sendIntent(ipc, { type: 'SetTheme', system_dark: dark })), [ipc]);
   useEffect(() => watchWindowFrame(ipc), [ipc]);
+  useAppearance(screen?.appearance);
   const send = useCallback((intent: Intent) => sendIntent(ipc, intent), [ipc]);
   if (!screen) return <div className="starting">{t('Loading…')}</div>;
-  return <MainWindow screen={screen} send={send} />;
+  return (
+    <ThemeContext.Provider value={screen.appearance.theme}>
+      <MainWindow screen={screen} send={send} />
+    </ThemeContext.Provider>
+  );
 }
 
 const NO_ACTIONS: ActionDto[] = [];
@@ -185,6 +190,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               list={screen.list}
               showPreview={settings.show_message_preview}
               density={settings.list_density}
+              fontPx={screen.appearance.application_font_px}
               onSelect={(id, mode) => send({ type: 'Select', ids: [id], mode })}
               onRunAction={runAction}
               onSetSeen={(id, seen) => send({ type: 'SetSeen', target: { kind: 'message', id }, seen })}

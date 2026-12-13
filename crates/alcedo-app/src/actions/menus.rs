@@ -113,6 +113,10 @@ const VIEW_MENU: &[Section] = &[
         Action("app.toggle-preview"),
         Action("app.message-list-mode"),
     ]),
+    section(&[
+        Action("app.reading-pane-right"),
+        Action("app.reading-pane-bottom"),
+    ]),
 ];
 
 const MAIN_MENU: &[Section] = &[

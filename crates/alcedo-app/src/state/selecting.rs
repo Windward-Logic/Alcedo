@@ -288,6 +288,8 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
         show_preview: state.settings.show_message_preview,
         grouped: state.list_mode() == MessageListMode::Conversation,
         rail_visible: state.settings.rail_visible,
+        color_scheme: Some(state.settings.color_scheme),
+        reading_pane: Some(state.settings.reading_pane),
         is_main_menu_open: state.overlays.is_main_menu_open(),
         is_palette_open: state.overlays.is_palette_open(),
         pro_installed: state.config.pro_installed,

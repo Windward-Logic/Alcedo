@@ -1,8 +1,13 @@
 /* Colours follow libadwaita's light and dark palettes, so the window sits
-   beside GNOME apps. theme.ts reads --view-bg, --view-fg and --link for the
-   mail canvas. */
+   beside GNOME apps. The theme is the root's data-theme, which Rust resolves
+   from the color-scheme setting (theme.ts applies it); the accent variables
+   and the root text size are set from Rust's values on the root too, and the
+   ones here are Default's, for before the first snapshot. The mail canvas
+   (--view-bg, --view-fg) has the same colours in Rust (appearance.rs, which
+   tests that they agree). Text sizes are rem, so the application font size
+   scales them: calc(13 * var(--text-px)) is 13px at the default 14. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --window-bg: #fafafb;
   --window-fg: rgba(0, 0, 6, 0.8);
   --view-bg: #ffffff;
@@ -15,10 +20,10 @@
   --accent: #3584e4;
   --accent-fg: #ffffff;
   --accent-soft: rgba(53, 132, 228, 0.16);
-  --selected-row: #dbe8f8;
+  --selected-row: #dbe9fa;
   --badge-bg: rgba(53, 132, 228, 0.22);
-  --badge-fg: #1c5aa8;
-  --link: #1c71d8;
+  --badge-fg: #0461be;
+  --link: #0461be;
   --warning-bg: #fdf0d5;
   --warning-border: #f6d28b;
   --banner-bg: #d5d5d6;
@@ -32,38 +37,39 @@
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
+  /* A fourteenth of the root's text size, worked out where it is used. */
+  --text-px: calc(1rem / 14);
   color: var(--window-fg);
   /* See-through: on Linux the window's bottom corners show the desktop when
      #root is rounded (see windowFrame.ts). */
   background: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --window-bg: #222226;
-    --window-fg: #ffffff;
-    --view-bg: #1d1d20;
-    --view-fg: #ffffff;
-    --sidebar-bg: #2e2e32;
-    --rail-bg: #28282c;
-    --header-bg: #2a2a2e;
-    --border: rgba(255, 255, 255, 0.12);
-    --dim-fg: rgba(255, 255, 255, 0.55);
-    --accent-soft: rgba(120, 174, 237, 0.2);
-    --selected-row: #26384f;
-    --badge-bg: rgba(120, 174, 237, 0.25);
-    --badge-fg: #a8cbf4;
-    --link: #78aeed;
-    --warning-bg: #4d4020;
-    --warning-border: #7a6224;
-    --banner-bg: #3b3b3f;
-    --banner-button-bg: rgba(255, 255, 255, 0.1);
-    --banner-button-hover: rgba(255, 255, 255, 0.15);
-    --destructive-fg: #ff7b63;
-    --destructive-soft: rgba(255, 123, 99, 0.16);
-    --warning-fg: #ffa348;
-    --star: #ffffff;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --window-bg: #222226;
+  --window-fg: #ffffff;
+  --view-bg: #1d1d20;
+  --view-fg: #ffffff;
+  --sidebar-bg: #2e2e32;
+  --rail-bg: #28282c;
+  --header-bg: #2a2a2e;
+  --border: rgba(255, 255, 255, 0.12);
+  --dim-fg: rgba(255, 255, 255, 0.55);
+  --accent-soft: rgba(129, 208, 255, 0.2);
+  --selected-row: #233751;
+  --badge-bg: rgba(129, 208, 255, 0.25);
+  --badge-fg: #81d0ff;
+  --link: #81d0ff;
+  --warning-bg: #4d4020;
+  --warning-border: #7a6224;
+  --banner-bg: #3b3b3f;
+  --banner-button-bg: rgba(255, 255, 255, 0.1);
+  --banner-button-hover: rgba(255, 255, 255, 0.15);
+  --destructive-fg: #ff7b63;
+  --destructive-soft: rgba(255, 123, 99, 0.16);
+  --warning-fg: #ffa348;
+  --star: #ffffff;
 }
 
 * {
@@ -301,7 +307,7 @@ button:disabled {
   height: 20px;
   border-radius: 50%;
   color: #fff;
-  font-size: 8px;
+  font-size: calc(8 * var(--text-px));
   font-weight: 700;
 }
 
@@ -371,7 +377,7 @@ button:disabled {
   border-radius: 10px;
   background: var(--badge-bg);
   color: var(--badge-fg);
-  font-size: 11px;
+  font-size: calc(11 * var(--text-px));
   font-weight: 700;
   text-align: center;
 }
@@ -487,7 +493,7 @@ button:disabled {
   background: var(--header-bg);
   border-bottom: 1px solid var(--border);
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   font-weight: 700;
   user-select: none;
 }
@@ -714,7 +720,7 @@ button:disabled {
 }
 
 .unread-count {
-  font-size: 11px;
+  font-size: calc(11 * var(--text-px));
   line-height: 1;
 }
 
@@ -743,12 +749,12 @@ button:disabled {
 .cell.col-deleted {
   text-align: right;
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   font-weight: 400;
 }
 
 .list-header .cell {
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   font-weight: 700;
 }
 
@@ -773,7 +779,7 @@ button:disabled {
 
 .reader-placeholder {
   color: var(--fg);
-  font-size: 22px;
+  font-size: calc(22 * var(--text-px));
   font-weight: 700;
 }
 
@@ -793,7 +799,7 @@ button:disabled {
 
 .reader-subject {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   font-weight: 700;
 }
 
@@ -803,7 +809,7 @@ button:disabled {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 4px;
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
 }
 
 .address-label {
@@ -826,7 +832,7 @@ button:disabled {
   color: var(--dim-fg);
   margin-left: auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
   text-align: right;
 }
 
@@ -861,12 +867,12 @@ button:disabled {
 
 .attachment-name {
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
 }
 
 .attachment-detail {
   color: var(--dim-fg);
-  font-size: 11px;
+  font-size: calc(11 * var(--text-px));
 }
 
 .mail-body {
@@ -903,7 +909,7 @@ button:disabled {
   border-top: 1px solid var(--border);
   background: var(--window-bg);
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .status-folder {
@@ -1028,7 +1034,7 @@ button:disabled {
 
 .dialog h2 {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: calc(18 * var(--text-px));
 }
 
 .dialog p {
@@ -1066,7 +1072,7 @@ button:disabled {
   overflow-wrap: anywhere;
   user-select: text;
   font-family: monospace;
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .folder.drop-target {
@@ -1105,7 +1111,7 @@ button:disabled {
 .menu-title {
   padding: 4px 12px;
   color: var(--dim-fg);
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
   font-weight: 700;
 }
 
@@ -1167,7 +1173,7 @@ button:disabled {
 .menu-shortcut {
   margin-left: 24px;
   color: var(--dim-fg);
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
 }
 
 /* The command palette: a field over the commands it finds. */
@@ -1245,7 +1251,7 @@ button:disabled {
 
 .palette-subtitle {
   color: var(--dim-fg);
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
 }
 
 .palette-keys {
@@ -1260,13 +1266,13 @@ button:disabled {
   border-radius: 5px;
   color: var(--dim-fg);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   text-align: center;
 }
 
 .palette-empty {
   margin: auto;
-  font-size: 18px;
+  font-size: calc(18 * var(--text-px));
   font-weight: 700;
 }
 
@@ -1291,7 +1297,7 @@ button:disabled {
 .picker-header h2 {
   flex: 1;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   text-align: center;
 }
 
@@ -1404,7 +1410,7 @@ button:disabled {
 .folder-details dt,
 .location-label {
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .name-field input {
@@ -1566,7 +1572,7 @@ button:disabled {
 }
 
 .suggestion-subtitle {
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   color: var(--dim-fg);
 }
 
@@ -1646,7 +1652,7 @@ button:disabled {
 .activity-header h2 {
   flex: 1;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   text-align: center;
 }
 
@@ -1716,14 +1722,14 @@ button.activity-row-head:hover {
 .activity-row-detail {
   overflow: hidden;
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .activity-row-time {
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1741,7 +1747,7 @@ button.activity-row-head:hover {
   margin: 0;
   padding: 0 14px 12px 42px;
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -1759,7 +1765,7 @@ button.activity-row-head:hover {
 
 .activity-empty h3 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: calc(22 * var(--text-px));
 }
 
 .activity-empty p {
@@ -1782,7 +1788,7 @@ button.activity-row-head:hover {
 .selection-count {
   margin-right: 8px;
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .sel-button {
@@ -1855,14 +1861,14 @@ button.activity-row-head:hover {
 
 .composer-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
 .composer-status {
   margin: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: calc(11 * var(--text-px));
   color: var(--muted, inherit);
   opacity: 0.75;
   text-overflow: ellipsis;
@@ -1898,7 +1904,7 @@ button.activity-row-head:hover {
 }
 
 .composer-toggle {
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
   font-weight: 700;
 }
 
@@ -1935,7 +1941,7 @@ button.activity-row-head:hover {
 .composer-label {
   flex: none;
   width: 58px;
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
   font-weight: 700;
   color: var(--dim-fg);
 }
@@ -2137,7 +2143,7 @@ button.activity-row-head:hover {
   min-width: 28px;
   min-height: 28px;
   padding: 0 6px;
-  font-size: 13px;
+  font-size: calc(13 * var(--text-px));
   font-weight: 700;
 }
 
@@ -2242,7 +2248,7 @@ button.activity-row-head:hover {
   padding: 2px 4px 2px 8px;
   border-radius: 999px;
   background: var(--border);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .composer-attachment.is-risky {
@@ -2443,7 +2449,7 @@ button.activity-row-head:hover {
   left: 0;
   right: 0;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   text-align: center;
   pointer-events: none;
 }
@@ -2550,7 +2556,7 @@ button.activity-row-head:hover {
 .entry-row.filled .entry-title,
 .entry-row:focus-within .entry-title {
   top: 9px;
-  font-size: 11px;
+  font-size: calc(11 * var(--text-px));
 }
 
 .entry-row input,
@@ -2597,7 +2603,7 @@ button.activity-row-head:hover {
 
 .row-detail {
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .row-button {
@@ -2744,7 +2750,7 @@ button.activity-row-head:hover {
   right: 60px;
   margin: 0;
   overflow: hidden;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2788,7 +2794,7 @@ button.activity-row-head:hover {
 
 .prefs-group-title {
   margin: 0 0 12px;
-  font-size: 15px;
+  font-size: calc(15 * var(--text-px));
   font-weight: 700;
 }
 
@@ -2850,7 +2856,7 @@ button.activity-row-head:hover {
 .account-hero-name {
   max-width: 25em;
   overflow: hidden;
-  font-size: 26px;
+  font-size: calc(26 * var(--text-px));
   font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3050,7 +3056,7 @@ button.activity-row-head:hover {
   flex-direction: column;
   gap: 4px;
   color: var(--dim-fg);
-  font-size: 12px;
+  font-size: calc(12 * var(--text-px));
 }
 
 .color-custom input {

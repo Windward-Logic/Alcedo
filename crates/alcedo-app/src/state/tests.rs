@@ -7,15 +7,14 @@ use alcedo_core::{
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::*;
-use crate::contract::{
-    Intent, LastFolder, PatchKind, SelectMode, Target, ThemePaintDto, ToggleState, ViewKey,
-};
+use crate::contract::{Intent, LastFolder, PatchKind, SelectMode, Target, ToggleState, ViewKey};
 use crate::folder_bar::find_default_folder;
 use crate::mock_engine::MockFixture;
 use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 
 mod activity;
 mod add_account;
+mod appearance;
 mod attach;
 mod auth_banner;
 mod columns;
@@ -553,42 +552,6 @@ fn attachments_in_body_show_as_chips_and_mark_the_row() {
     assert_eq!(reader.attachments[0].name, "contract.pdf");
     assert_eq!(reader.attachments[0].size_label, "48.2\u{a0}kB");
     assert!(state.list.find(open).unwrap().has_attachments);
-}
-
-#[test]
-fn theme_change_remakes_the_document_and_rejects_bad_colours() {
-    let (_, mut state, _) = inbox_state();
-    let open = state.open_id().unwrap();
-    state.apply_event(body_ready(open, "<p>x</p>"), &base());
-    let dark = ThemePaintDto {
-        dark: true,
-        canvas: "#1E1E1E".into(),
-        text: "#ffffff".into(),
-        link: "#78aeed".into(),
-    };
-    let out = state
-        .apply_intent(
-            Intent::SetTheme {
-                paint: dark.clone(),
-            },
-            &base(),
-        )
-        .unwrap();
-    assert!(
-        stored_documents(&out)[0]
-            .html
-            .contains("color-scheme: dark")
-    );
-    let bad = ThemePaintDto {
-        canvas: "red;} body{background:url(https://x)".into(),
-        ..dark
-    };
-    assert_eq!(
-        state
-            .apply_intent(Intent::SetTheme { paint: bad }, &base())
-            .unwrap_err(),
-        IntentError::InvalidColour { field: "canvas" }
-    );
 }
 
 #[test]

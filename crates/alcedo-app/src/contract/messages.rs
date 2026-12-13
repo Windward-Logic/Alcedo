@@ -4,6 +4,7 @@ use alcedo_core::{AccountId, FolderId, GroupId, IdentityId, MessageId, SnippetId
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
+use super::appearance::AppearanceDto;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
@@ -415,8 +416,10 @@ pub enum Intent {
     OpenLink {
         url: String,
     },
+    /// Whether the system asks for dark colours, now and on each change. Rust
+    /// answers `color-scheme: system` with it.
     SetTheme {
-        paint: ThemePaintDto,
+        system_dark: bool,
     },
     ToggleFolder {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
@@ -705,17 +708,6 @@ pub enum Target {
     },
 }
 
-/// Colours the front end computed from its theme, for the mail canvas.
-/// Checked as `#rrggbb` before use: they end up inside CSS.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-pub struct ThemePaintDto {
-    pub dark: bool,
-    pub canvas: String,
-    pub text: String,
-    pub link: String,
-}
-
 /// Everything the front end needs to draw the window from nothing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -734,6 +726,8 @@ pub struct Snapshot {
     /// The sign-in banner, while an account must sign in again.
     pub auth_banner: Option<AuthBannerDto>,
     pub settings: Box<SettingsDto>,
+    /// The look every window applies. Boxed, as the other large parts.
+    pub appearance: Box<AppearanceDto>,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
     /// The message being written in the main window, if there is one.
@@ -818,6 +812,10 @@ pub enum PatchKind {
     /// The preferences changed.
     Settings {
         settings: Box<SettingsDto>,
+    },
+    /// The look changed (theme, accent, application text size).
+    Appearance {
+        appearance: Box<AppearanceDto>,
     },
     /// The command palette on screen now, if any.
     Palette {

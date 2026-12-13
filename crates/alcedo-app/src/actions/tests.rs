@@ -184,6 +184,8 @@ fn view_submenu_marks_the_switches_that_are_on() {
             ("app.toggle-rail", true),
             ("app.toggle-preview", false),
             ("app.message-list-mode", true),
+            ("app.reading-pane-right", true),
+            ("app.reading-pane-bottom", false),
         ]
     );
 }

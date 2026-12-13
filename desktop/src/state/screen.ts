@@ -6,6 +6,7 @@ import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
 import type { AddAccountDto } from '../bindings/AddAccountDto';
+import type { AppearanceDto } from '../bindings/AppearanceDto';
 import type { AuthBannerDto } from '../bindings/AuthBannerDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
@@ -43,6 +44,8 @@ export interface Screen {
   authRequired: AuthNoticeDto[];
   authBanner: AuthBannerDto | null;
   settings: SettingsDto;
+  /** The look every window applies (theme, accent, text size). */
+  appearance: AppearanceDto;
   /** The key bindings and their actions; fixed for the run. */
   actions: ActionDto[];
   toasts: ToastDto[];
@@ -105,6 +108,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     authRequired: snapshot.auth_required,
     authBanner: snapshot.auth_banner,
     settings: snapshot.settings,
+    appearance: snapshot.appearance,
     actions: snapshot.actions,
     toasts: snapshot.toasts,
     confirm: snapshot.confirm,
@@ -169,6 +173,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'Settings':
       next.settings = kind.settings;
+      break;
+    case 'Appearance':
+      next.appearance = kind.appearance;
       break;
     case 'Palette':
       next.palette = kind.palette;

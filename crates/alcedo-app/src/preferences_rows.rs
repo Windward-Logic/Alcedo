@@ -492,7 +492,7 @@ fn swatches(current: AccentColor) -> RowControlDto {
             .map(|&accent| SwatchDto {
                 label: accent_label(accent),
                 tooltip: accent_label(accent),
-                color: accent_hex(accent).to_string(),
+                color: accent_hex(accent),
                 is_default: accent == AccentColor::Default,
                 change: SettingChange::AccentColor(accent),
             })

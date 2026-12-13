@@ -10,7 +10,7 @@
 use alcedo_core::{ComposeFormat, parse_type_list};
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, Effect, IntentError, Outcome, activity, conversations};
+use super::{AppState, Effect, IntentError, Outcome, activity, appearance, conversations};
 use crate::compose_rules::{decode_format_overrides, encode_format_overrides};
 use crate::contract::{PatchKind, SettingChange};
 use crate::settings_rules::{
@@ -27,10 +27,11 @@ pub(super) fn set<Tz: TimeZone>(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     check(&change)?;
-    let before = state.settings.clone();
+    let before = appearance::Before::take(state);
     write(state, change, now, out);
-    if state.settings != before {
+    if !before.has_settings(&state.settings) {
         send(state, out);
+        appearance::follow(state, &before, now, out);
         save(state, out);
     }
     Ok(())

@@ -30,12 +30,17 @@ interface Props extends RowActions, HeaderActions {
   list: ListMeta;
   showPreview: boolean;
   density: ListDensity;
+  /** The application text size in pixels (Rust's appearance). */
+  fontPx?: number;
 }
 
-export function rowHeight(showPreview: boolean, density: ListDensity): number {
+/** A row's height in pixels. The sizes are for GNOME's 14-pixel text; a
+ * larger or smaller application text size scales them, as a GTK row grows
+ * with its text. */
+export function rowHeight(showPreview: boolean, density: ListDensity, fontPx = 14): number {
   const twoLine = density === 'compact' ? 48 : 64;
   const oneLine = density === 'compact' ? 28 : 36;
-  return showPreview ? twoLine : oneLine;
+  return Math.round(((showPreview ? twoLine : oneLine) * fontPx) / 14);
 }
 
 /** The width the rows have; unbounded until the list is laid out. */
@@ -71,6 +76,7 @@ export function MessageList({
   list,
   showPreview,
   density,
+  fontPx = 14,
   onSort,
   onMoveColumn,
   onResizeColumn,
@@ -83,7 +89,7 @@ export function MessageList({
   const headerRef = useRef<HTMLDivElement>(null);
   const width = useWidth(scrollRef);
   const { layout, previewWidth } = useColumnLayout(list.columns, width);
-  const height = rowHeight(showPreview, density);
+  const height = rowHeight(showPreview, density, fontPx);
   // TanStack Virtual hands out fresh functions each render by design.
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({

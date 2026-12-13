@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from
 
 import { type EditorEvent, type EditorKey, EditorChannel } from '../editor/editorChannel';
 import { t } from '../i18n/t';
-import { useDarkScheme } from '../theme';
+import { useTheme } from '../theme';
 
 /**
  * Exactly these sandbox flags. Scripts: the editor's own file (its policy
@@ -52,7 +52,8 @@ function fire(promise: Promise<unknown>): void {
 export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtml, onKey, onImage }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<EditorChannel | null>(null);
-  const dark = useDarkScheme();
+  // The window's theme as Rust resolved it, not the system's.
+  const dark = useTheme() === 'dark';
   /** The frame's policy blocks scripts from outside it, so its colours, text
    * size and spell checking go as calls, on every load of the page and on
    * every change. */

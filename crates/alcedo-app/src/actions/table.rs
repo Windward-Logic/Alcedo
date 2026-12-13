@@ -5,8 +5,8 @@ use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
-    ActionIcon, ActionScope, ColumnChange, ContactsAction, Intent, PickerMode, ReplyMode,
-    RulesAction, SelectMode, SettingChange, Target, ViewKey,
+    ActionIcon, ActionScope, ColorScheme, ColumnChange, ContactsAction, Intent, PickerMode,
+    ReadingPane, ReplyMode, RulesAction, SelectMode, SettingChange, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -123,6 +123,18 @@ fn reply_in_window(context: &ActionContext, mode: ReplyMode) -> Option<Intent> {
 }
 
 /// For actions whose feature has not arrived yet: listed, never enabled.
+fn set_color_scheme(scheme: ColorScheme) -> Option<Intent> {
+    Some(Intent::SetSetting {
+        change: SettingChange::ColorScheme(scheme),
+    })
+}
+
+fn set_reading_pane(pane: ReadingPane) -> Option<Intent> {
+    Some(Intent::SetSetting {
+        change: SettingChange::ReadingPane(pane),
+    })
+}
+
 fn not_yet(_: &ActionContext) -> bool {
     false
 }
@@ -629,26 +641,43 @@ pub const ACTIONS: &[ActionSpec] = &[
         intent: |context| (!context.is_main_menu_open).then_some(Intent::OpenMainMenu),
         ..PLAIN
     },
-    // The theme row of the main menu. Light and Dark come with the
-    // preferences in Phase 5; the window follows the system until then.
+    // The theme row of the main menu (GNOME's `theme_switcher.rs`): the
+    // `color-scheme` setting, as the Appearance tab's row.
     ActionSpec {
         id: "app.theme-system",
         label: || trs!("System"),
-        checked: Some(|_| true),
+        checked: Some(|context| context.scheme() == ColorScheme::System),
+        intent: |_| set_color_scheme(ColorScheme::System),
         ..PLAIN
     },
     ActionSpec {
         id: "app.theme-light",
         label: || trs!("Light"),
-        checked: Some(|_| false),
-        enabled_when: not_yet,
+        checked: Some(|context| context.scheme() == ColorScheme::Light),
+        intent: |_| set_color_scheme(ColorScheme::Light),
         ..PLAIN
     },
     ActionSpec {
         id: "app.theme-dark",
         label: || trs!("Dark"),
-        checked: Some(|_| false),
-        enabled_when: not_yet,
+        checked: Some(|context| context.scheme() == ColorScheme::Dark),
+        intent: |_| set_color_scheme(ColorScheme::Dark),
+        ..PLAIN
+    },
+    // GNOME's View Options menu (`message_list/pane.rs:651-675`): where the
+    // reader sits.
+    ActionSpec {
+        id: "app.reading-pane-right",
+        label: || trs!("Reading Pane on the Right"),
+        checked: Some(|context| context.pane() == ReadingPane::Right),
+        intent: |_| set_reading_pane(ReadingPane::Right),
+        ..PLAIN
+    },
+    ActionSpec {
+        id: "app.reading-pane-bottom",
+        label: || trs!("Reading Pane Below"),
+        checked: Some(|context| context.pane() == ReadingPane::Bottom),
+        intent: |_| set_reading_pane(ReadingPane::Bottom),
         ..PLAIN
     },
     // The list's own keys.

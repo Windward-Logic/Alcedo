@@ -10,19 +10,19 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    account_page, account_picker, activity, adding_account, asking, attaching, auth_banner,
-    columns, composing, contacts, conversations, deleting, folder_editing, folder_menus, folding,
-    help, identities, moving, notices, overlays, palette, preferences, removing_account, replying,
-    rules, search, sending, settings, sign_in, signature_dialog, signing,
+    account_page, account_picker, activity, adding_account, appearance, asking, attaching,
+    auth_banner, columns, composing, contacts, conversations, deleting, folder_editing,
+    folder_menus, folding, help, identities, moving, notices, overlays, palette, preferences,
+    removing_account, replying, rules, search, sending, settings, sign_in, signature_dialog,
+    signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
-    FolderPath, Intent, MessageListMode, PatchKind, PickerMode, SettingChange, ThemePaintDto,
-    ViewKey,
+    FolderPath, Intent, MessageListMode, PatchKind, PickerMode, SettingChange, ViewKey,
 };
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
-use crate::reader_body::{CanvasPaint, mailto_address};
+use crate::reader_body::mailto_address;
 use composing::{Place, WindowTitle};
 use replying::Reply;
 
@@ -415,9 +415,8 @@ pub(super) fn apply<Tz: TimeZone>(
             state.refresh_document(now, &mut out);
         }
         Intent::OpenLink { url } => open_link(state, &url, &mut out)?,
-        Intent::SetTheme { paint } => {
-            state.paint = canvas_paint(paint)?;
-            state.refresh_document(now, &mut out);
+        Intent::SetTheme { system_dark } => {
+            appearance::set_system_dark(state, system_dark, now, &mut out);
         }
         Intent::ToggleFolder { account, path } => {
             let known = state
@@ -586,29 +585,6 @@ pub(super) fn parse_link(url: &str) -> Result<Link, IntentError> {
             scheme: other.to_string(),
         }),
     }
-}
-
-fn is_hex_colour(value: &str) -> bool {
-    value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
-}
-
-/// Theme colours go into the mail document's CSS, so only `#rrggbb` passes.
-fn canvas_paint(paint: ThemePaintDto) -> Result<CanvasPaint, IntentError> {
-    for (field, value) in [
-        ("canvas", &paint.canvas),
-        ("text", &paint.text),
-        ("link", &paint.link),
-    ] {
-        if !is_hex_colour(value) {
-            return Err(IntentError::InvalidColour { field });
-        }
-    }
-    Ok(CanvasPaint {
-        scheme: if paint.dark { "dark" } else { "light" },
-        canvas: paint.canvas.to_ascii_lowercase(),
-        text: paint.text.to_ascii_lowercase(),
-        link: paint.link.to_ascii_lowercase(),
-    })
 }
 
 fn known_account(state: &AppState, account: AccountId) -> Result<(), IntentError> {

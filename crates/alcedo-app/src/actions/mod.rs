@@ -18,7 +18,10 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{AccountId, FolderId, MessageId};
 use alcedo_i18n::trs;
 
-use crate::contract::{ActionDto, ActionIcon, ActionScope, Intent, KeyDto, SearchScope, ViewKey};
+use crate::contract::{
+    ActionDto, ActionIcon, ActionScope, ColorScheme, Intent, KeyDto, ReadingPane, SearchScope,
+    ViewKey,
+};
 use crate::folder_menu::FolderMenuKind;
 use crate::search_suggestions::SEARCH_OPERATORS;
 use crate::shortcuts::{decode_overrides, parse_accelerator};
@@ -107,12 +110,26 @@ pub struct ActionContext {
     /// The list groups replies into conversations.
     pub grouped: bool,
     pub rail_visible: bool,
+    /// The `color-scheme` and `reading-pane` settings; `None` reads as their
+    /// defaults (System, Right), for contexts built without settings.
+    pub color_scheme: Option<ColorScheme>,
+    pub reading_pane: Option<ReadingPane>,
     pub is_main_menu_open: bool,
     pub is_palette_open: bool,
     /// The paid edition is installed: its own menus replace "Get Pro".
     pub pro_installed: bool,
     /// The user's own keys.
     pub overrides: Overrides,
+}
+
+impl ActionContext {
+    fn scheme(&self) -> ColorScheme {
+        self.color_scheme.unwrap_or(ColorScheme::System)
+    }
+
+    fn pane(&self) -> ReadingPane {
+        self.reading_pane.unwrap_or(ReadingPane::Right)
+    }
 }
 
 /// The user's own keys, by the id GNOME saves them under.

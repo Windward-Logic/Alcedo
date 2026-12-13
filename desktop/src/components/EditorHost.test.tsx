@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { createRef } from 'react';
 
+import { ThemeContext } from '../theme';
 import { EDITOR_FRAME_SANDBOX, EditorHost, type EditorHandle } from './EditorHost';
 
 const SRC = 'alcedo-mail://localhost/compose/4';
@@ -85,6 +86,31 @@ describe('EditorHost', () => {
       ['setFontSize', 20],
       ['setSpellCheck', false],
     ]);
+  });
+
+  it("takes the window's theme from Rust, not from the system", () => {
+    // The system says dark; Rust said light, then dark.
+    const system = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+    const inTheme = (theme: 'light' | 'dark') => (
+      <ThemeContext.Provider value={theme}>
+        <EditorHost src={SRC} fontPx={14} />
+      </ThemeContext.Provider>
+    );
+    const { container, rerender } = render(inTheme('light'));
+    const frame = frameWindowOf(container);
+    const posted = vi.spyOn(frame, 'postMessage').mockImplementation(() => undefined);
+    const themes = () =>
+      posted.mock.calls
+        .map(([message]) => message as { name: string; args: unknown[] })
+        .filter((message) => message.name === 'setTheme')
+        .map((message) => message.args[0]);
+    post({ type: 'ready' }, frame);
+    expect(themes().length).toBeGreaterThan(0);
+    expect(new Set(themes())).toEqual(new Set([false]));
+    posted.mockClear();
+    rerender(inTheme('dark'));
+    expect(themes()).toEqual([true]);
+    system.mockRestore();
   });
 
   it('passes on the keys the page acts on, and no other', () => {

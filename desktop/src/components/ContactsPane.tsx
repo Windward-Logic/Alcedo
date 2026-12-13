@@ -29,8 +29,10 @@ interface Props {
   runAction(id: string): void;
 }
 
-/** A row's height: libadwaita's action row with a subtitle. */
-const ROW_HEIGHT = 56;
+/** A row's height: libadwaita's action row with a subtitle, 56 pixels at
+ * 14-pixel text; it grows with the application text size (the stylesheet's
+ * `4rem`). */
+const rowHeight = (fontPx: number) => 4 * fontPx;
 
 /** How much of the keyboard the address book takes: the pane leaves the
  * app-wide keys working, as a menu does; a question, the sender popover and
@@ -103,7 +105,7 @@ export function ContactsPane({ screen, runAction }: Props) {
         <GroupEditor key={`${groupEditor.id}-${groupEditor.revision}`} editor={groupEditor} send={send} />
       ) : (
         <>
-          <ContactList key={pane.id} pane={pane} act={act} />
+          <ContactList key={pane.id} pane={pane} act={act} fontPx={screen.appearance.application_font_px} />
           {selection && (
             <div className="contacts-selection-bar" role="toolbar">
               <button
@@ -140,7 +142,15 @@ export function ContactsPane({ screen, runAction }: Props) {
   );
 }
 
-function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: ContactsAction): void }) {
+function ContactList({
+  pane,
+  act,
+  fontPx,
+}: {
+  pane: ContactsPaneDto;
+  act(action: ContactsAction): void;
+  fontPx: number;
+}) {
   const { labels } = pane;
   const [query, setQuery] = useState(pane.query);
   const body = useRef<HTMLDivElement>(null);
@@ -154,7 +164,7 @@ function ContactList({ pane, act }: { pane: ContactsPaneDto; act(action: Contact
   const virtualizer = useVirtualizer({
     count: pane.rows.length,
     getScrollElement: () => body.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight(fontPx),
     overscan: 6,
     scrollMargin: listTop,
   });

@@ -50,6 +50,14 @@ describe('MessageList', () => {
     expect(screen.queryByRole('button', { name: 'Select All' })).toBeNull();
   });
 
+  it("keeps GNOME's row heights at 14 pixels and scales them with the application text", () => {
+    expect(rowHeight(true, 'comfortable')).toBe(64);
+    expect(rowHeight(false, 'compact', 14)).toBe(28);
+    expect(rowHeight(true, 'compact', 18)).toBe(62);
+    expect(rowHeight(true, 'relaxed', 24)).toBe(110);
+    expect(rowHeight(false, 'comfortable', 10)).toBe(26);
+  });
+
   it('asks Rust only for the rows on screen plus a margin, even for a huge list', async () => {
     const nothing = { count: 0, focus: null, placeholder: null, bar: null };
     const list: ListMeta = { ...standardScreen.snapshot.list, total: 50_000, selection: nothing };

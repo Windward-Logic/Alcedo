@@ -1150,6 +1150,24 @@ pub(super) fn show_preview(
     Ok(())
 }
 
+/// Render every shown Markdown preview again, in the look now in effect
+/// (GNOME's `apply_font_size` reloads its preview).
+pub(super) fn refresh_previews(state: &mut AppState, out: &mut Outcome) {
+    let shown: Vec<u32> = state
+        .composing
+        .composer
+        .iter()
+        .chain(state.composing.windows.values())
+        .filter(|composer| composer.preview_url.is_some())
+        .map(|composer| composer.id)
+        .collect();
+    for id in shown {
+        if let Err(error) = show_preview(state, id, true, out) {
+            tracing::warn!(composer = id, ?error, "preview not rendered again");
+        }
+    }
+}
+
 /// The preview's address changes with what it shows, so the frame loads it
 /// afresh.
 fn preview_key(id: u32, html: &str) -> String {

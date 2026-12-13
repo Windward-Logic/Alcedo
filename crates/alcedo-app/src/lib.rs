@@ -19,6 +19,7 @@ pub mod account_settings_form;
 pub mod account_validation;
 pub mod actions;
 pub mod activity_log;
+pub mod appearance;
 pub mod attachment_reader;
 pub mod attachment_save;
 pub mod attachments_temp;

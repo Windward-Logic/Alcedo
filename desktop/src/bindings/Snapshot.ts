@@ -5,6 +5,7 @@ import type { AccountPickerDto } from "./AccountPickerDto";
 import type { ActionDto } from "./ActionDto";
 import type { ActivityDto } from "./ActivityDto";
 import type { AddAccountDto } from "./AddAccountDto";
+import type { AppearanceDto } from "./AppearanceDto";
 import type { AuthBannerDto } from "./AuthBannerDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ComposerDto } from "./ComposerDto";
@@ -38,7 +39,11 @@ seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, un
 /**
  * The sign-in banner, while an account must sign in again.
  */
-auth_banner: AuthBannerDto | null, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
+auth_banner: AuthBannerDto | null, settings: SettingsDto, 
+/**
+ * The look every window applies. Boxed, as the other large parts.
+ */
+appearance: AppearanceDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
 /**
  * The message being written in the main window, if there is one.
  */

@@ -19,6 +19,7 @@ mod account_page;
 mod account_picker;
 mod activity;
 mod adding_account;
+mod appearance;
 mod asking;
 mod attaching;
 mod auth_banner;
@@ -74,11 +75,11 @@ use alcedo_core::{
 use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
 
 use crate::actions::{Overrides, action_dtos};
+use crate::appearance::canvas_paint;
 use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::open_read::{OpenCause, marks_read};
 use crate::pending_delete::adjacent_after_removed;
-use crate::reader_body::CanvasPaint;
 use crate::startup_selection::resolve_startup_selection;
 use activity::Activity;
 use adding_account::AddingAccount;
@@ -102,9 +103,6 @@ use sign_in::SignIns;
 
 /// Most rows one `list_window` call returns.
 pub const MAX_WINDOW_ROWS: usize = 500;
-
-/// Reader text size; the GNOME app's `reader-font-size` default.
-const DEFAULT_FONT_PX: i32 = 14;
 
 /// Facts about the host the state needs but cannot work out itself.
 #[derive(Clone, Debug)]
@@ -254,8 +252,6 @@ pub enum IntentError {
     LinkSchemeRefused { scheme: String },
     #[error("not a valid link")]
     InvalidLink,
-    #[error("theme colour {field} is not #rrggbb")]
-    InvalidColour { field: &'static str },
     #[error("no sender address of the open message given")]
     NoSenderAddress,
     #[error("no such action")]
@@ -339,7 +335,9 @@ pub struct AppState {
     remote_senders: HashSet<String>,
     /// Messages whose remote images the user loaded this session.
     remote_allowed: HashSet<MessageId>,
-    paint: CanvasPaint,
+    /// The system asks for dark colours (the page's answer; `color-scheme:
+    /// system` follows it).
+    system_dark: bool,
     sync_status: Option<String>,
     last_sync: Option<DateTime<Utc>>,
     auth_required: HashMap<AccountId, String>,
@@ -414,12 +412,7 @@ impl AppState {
             left_search: false,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
-            paint: CanvasPaint {
-                scheme: "light",
-                canvas: "#ffffff".into(),
-                text: "#1e1e1e".into(),
-                link: "#1c71d8".into(),
-            },
+            system_dark: false,
             sync_status: None,
             last_sync: None,
             auth_required: HashMap::new(),
@@ -490,6 +483,7 @@ impl AppState {
             auth_required: self.auth_dtos(),
             auth_banner: self.auth_banner_dto(),
             settings: Box::new(self.settings.clone()),
+            appearance: Box::new(appearance::appearance(self)),
             toasts: self.toasts(),
             confirm: self.confirm_dto(),
             picker: self.picker_dto(),
@@ -678,9 +672,9 @@ impl AppState {
 
     fn look(&self) -> DocumentLook {
         DocumentLook {
-            paint: self.paint.clone(),
+            paint: canvas_paint(&self.settings, self.system_dark),
             density: self.settings.list_density,
-            font_px: DEFAULT_FONT_PX,
+            font_px: i32::from(self.settings.reader_font_size),
         }
     }
 

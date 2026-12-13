@@ -8,6 +8,7 @@
 //! files there differ from a fresh export.
 
 mod accounts;
+mod appearance;
 mod contacts;
 mod dto;
 mod folder_pane;
@@ -22,6 +23,7 @@ pub use accounts::{
     DialogToastDto, FormSecret, MailProviderChoice, ProviderOptionDto, SecurityOptionDto,
     SmtpSecurityChoice,
 };
+pub use appearance::{AccentPaintDto, AppearanceDto, ThemeName};
 pub use dto::{
     AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
     ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AttachmentDto, AuthBannerButtonDto,
@@ -39,7 +41,7 @@ pub use dto::{
     ToggleState, UnreadDto, ViewKey,
 };
 pub use messages::{
-    ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target, ThemePaintDto,
+    ColumnChange, Intent, Patch, PatchKind, PickerMode, SelectMode, Snapshot, Target,
 };
 pub use settings::{
     AccentColor, ColorScheme, FolderPaneAccounts, FolderPath, LastFolder, MessageListMode,
