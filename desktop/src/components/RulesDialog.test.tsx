@@ -6,8 +6,10 @@ import { fromSnapshot } from "../state/screen";
 import { fakeDataTransfer } from "../test/fakeDataTransfer";
 import {
   RULE_ROWS,
+  replaceQuestion,
   ruleRow,
   rulesDialog as dialog,
+  serverRules,
 } from "../test/rulesFixture";
 import { standardScreen } from "../test/screenFixture";
 import { RulesDialog, rulesKeyScope } from "./RulesDialog";
@@ -313,5 +315,91 @@ describe("RulesDialog", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Bedingung hinzufügen.",
     );
+  });
+
+  describe("server rules", () => {
+    const foreign = (over: Partial<RulesDialogDto> = {}) =>
+      dialog({
+        banner: "Dieses Konto hat bereits Serverfilter.",
+        use_server: "Stattdessen den Server verwenden …",
+        server: serverRules(),
+        ...over,
+      });
+
+    it("shows the banner, Use server and the server's filters read-only", () => {
+      const { actions } = renderDialog(foreign());
+      expect(
+        screen.getByText("Dieses Konto hat bereits Serverfilter."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Auf dem Server" }),
+      ).toBeInTheDocument();
+      const list = screen.getByRole("list", { name: "Serverregeln" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
+        "Belege & <b>Quittungen</b>",
+        "Verteiler",
+        "Andere Serverfilter",
+      ]);
+      // A filter's name is text, never markup.
+      expect(within(list).queryByText("Quittungen")).toBeNull();
+      expect(
+        within(list).getByText("2 weitere Filter, die Alcedo nicht anzeigen kann"),
+      ).toBeInTheDocument();
+      // Nothing in it can be switched, dragged or selected.
+      expect(within(list).queryByRole("switch")).toBeNull();
+      expect(within(list).queryByRole("option")).toBeNull();
+      fireEvent.click(items[0]!);
+      expect(actions()).toEqual([]);
+      // The account's own rules are still listed below.
+      expect(
+        screen.getAllByRole("option").map((row) => row.getAttribute("aria-label")),
+      ).toEqual(["Rechnungen", "Warnungen", "Anhänge"]);
+    });
+
+    it("Use server instead sends the action that asks first", () => {
+      const { actions } = renderDialog(foreign());
+      fireEvent.click(
+        screen.getByRole("button", { name: "Stattdessen den Server verwenden …" }),
+      );
+      expect(actions()).toEqual([{ kind: "use_server", dialog: 4 }]);
+    });
+
+    it("no button and no group when Rust sends none", () => {
+      renderDialog(dialog());
+      expect(
+        screen.queryByRole("button", { name: "Stattdessen den Server verwenden …" }),
+      ).toBeNull();
+      expect(screen.queryByRole("list", { name: "Serverregeln" })).toBeNull();
+    });
+
+    it("Replace server filters? has Cancel focused; Enter there cancels", () => {
+      const { actions } = renderDialog(foreign({ question: replaceQuestion }));
+      const question = screen.getByRole("alertdialog", {
+        name: "Serverfilter ersetzen?",
+      });
+      const cancel = within(question).getByRole("button", { name: "Abbrechen" });
+      expect(cancel).toHaveFocus();
+      expect(
+        within(question).getByRole("button", { name: "Ersetzen" }),
+      ).toHaveClass("destructive");
+      fireEvent.click(cancel);
+      fireEvent.click(within(question).getByRole("button", { name: "Ersetzen" }));
+      expect(actions()).toEqual([
+        { kind: "answer_question", dialog: 4, question: 3, accept: false },
+        { kind: "answer_question", dialog: 4, question: 3, accept: true },
+      ]);
+    });
+
+    it("with no rule here, 'None on this computer' replaces the list and the empty page", () => {
+      renderDialog(
+        foreign({ rows: [], empty: null, none_here: "Keine auf diesem Computer" }),
+      );
+      expect(screen.getByText("Keine auf diesem Computer")).toBeInTheDocument();
+      expect(
+        screen.queryByRole("listbox", { name: "Nachrichtenregeln" }),
+      ).toBeNull();
+      expect(screen.queryByRole("heading", { level: 3, name: /Keine Nachrichtenregeln/ })).toBeNull();
+    });
   });
 });

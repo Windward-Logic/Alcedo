@@ -22,8 +22,8 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    AccountId, FolderId, MessageId, MessageRule, RuleId, RulePlan, SpecialUse, SyncEvent,
-    plan_rules,
+    AccountId, FolderId, MessageId, MessageRule, RuleId, RulePlan, SERVER_RULES_UNSUPPORTED,
+    SpecialUse, SyncEvent, plan_rules,
 };
 use alcedo_i18n::{ntr, tr};
 
@@ -284,10 +284,7 @@ impl EngineState {
             return Vec::new();
         }
         let Some(script) = self.fixture.server_scripts.get_mut(&account) else {
-            return vec![error(
-                Some(account),
-                "this account cannot run rules on the server",
-            )];
+            return vec![error(Some(account), SERVER_RULES_UNSUPPORTED)];
         };
         *script = MockServerScript::Alcedo;
         vec![self.rules_settled(account)]

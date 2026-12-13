@@ -49,7 +49,55 @@
   margin-right: auto;
 }
 
+.rules-banner-box {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
 .rules-dialog .rules-banner {
+  margin: 0;
+  color: var(--dim-fg);
+}
+
+/* GNOME's flat "Use server instead…" button: bold text, a background only
+ * on hover. */
+.rules-use-server {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.rules-use-server:hover,
+.rules-use-server:focus-visible {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+/* "On the server": a preferences group (title, description, boxed list). */
+.rules-server {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+}
+
+.rules-server .prefs-group-title {
+  margin-bottom: 6px;
+}
+
+.rule-row.rule-row-server {
+  padding-left: 14px;
+}
+
+.rules-server-info {
+  display: grid;
+  flex: none;
+  place-items: center;
+  margin-left: auto;
+}
+
+.rules-dialog .rules-none-here {
   flex: none;
   margin: 0;
   color: var(--dim-fg);

@@ -6,6 +6,7 @@ use super::mailbox_sync::emit_folder_envelopes;
 use super::moves::{copy_message_to_folder, move_messages_batch, move_messages_to_folder_batch};
 use super::*;
 use crate::server_rules::ServerRulesBackend;
+use alcedo_core::SERVER_RULES_UNSUPPORTED;
 use alcedo_i18n::ntr;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -194,9 +195,7 @@ pub(super) async fn adopt_server_rules(
     server_rules: &mut ServerRulesSession,
 ) -> Result<()> {
     let Some(backend) = server_rules.backend.clone() else {
-        return Err(Error::Other(
-            "this account cannot run rules on the server".to_string(),
-        ));
+        return Err(Error::Other(SERVER_RULES_UNSUPPORTED.to_string()));
     };
     publish_server_rules(account, store, backend.as_ref()).await?;
     refresh_rule_executions(store, account.id, Some(backend.as_ref())).await?;

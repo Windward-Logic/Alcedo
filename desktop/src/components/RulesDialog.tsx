@@ -3,7 +3,9 @@
 // toolbar (Add, Edit, Delete, Move Up/Down, Run). Rust gives every word, says
 // what is enabled, and keeps the rules and their order; the page holds only
 // which row is selected. The rule editor (`RuleEditor`) is drawn over it, or
-// alone for "Create Rule…"; 5.14 draws the server rules.
+// alone for "Create Rule…". While another mail program's filters run on the
+// server, "Use server instead…" and the read-only "On the server" group show
+// above the account's own rules.
 import { type DragEvent, type KeyboardEvent, useRef, useState } from "react";
 
 import type { Intent } from "../bindings/Intent";
@@ -11,6 +13,7 @@ import type { RuleRowDto } from "../bindings/RuleRowDto";
 import type { RulesAction } from "../bindings/RulesAction";
 import type { RulesDialogDto } from "../bindings/RulesDialogDto";
 import type { RulesDto } from "../bindings/RulesDto";
+import type { ServerRulesDto } from "../bindings/ServerRulesDto";
 import type { Screen } from "../state/screen";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
@@ -176,8 +179,27 @@ function RulesDialogView({
               />
             </div>
           )}
-          {dialog.banner && <p className="rules-banner">{dialog.banner}</p>}
-          {dialog.empty ? (
+          {(dialog.banner || dialog.use_server) && (
+            <div className="rules-banner-box">
+              {dialog.banner && (
+                <p className="rules-banner">{dialog.banner}</p>
+              )}
+              {dialog.use_server && (
+                <button
+                  type="button"
+                  className="flat rules-use-server"
+                  onClick={() => act({ kind: "use_server", dialog: id })}
+                >
+                  {dialog.use_server}
+                </button>
+              )}
+            </div>
+          )}
+          {dialog.server && <ServerRules server={dialog.server} />}
+          {dialog.none_here && (
+            <p className="rules-none-here">{dialog.none_here}</p>
+          )}
+          {dialog.none_here ? null : dialog.empty ? (
             <div className="rules-empty">
               <span className="rules-empty-icon" aria-hidden="true">
                 <Icon name="rules" />
@@ -315,7 +337,8 @@ function RulesDialogView({
         </div>
         <DialogToast toast={dialog.toast} />
       </div>
-      {/* GNOME's "Delete rule?" is its own dialog over the rules. */}
+      {/* GNOME's "Delete rule?" and "Replace server filters?" are their own
+          dialogs over the rules, with Cancel focused. */}
       {dialog.question && (
         <ConfirmDialog
           key={dialog.question.id}
@@ -332,6 +355,49 @@ function RulesDialogView({
         />
       )}
     </div>
+  );
+}
+
+/** GNOME's "On the server" group: the server's own filters, read-only (no
+ * switch, no handle, nothing to select). Names are text, never markup. */
+function ServerRules({ server }: { server: ServerRulesDto }) {
+  return (
+    <section className="rules-server" aria-labelledby="rules-server-title">
+      <h3 className="prefs-group-title" id="rules-server-title">
+        {server.title}
+      </h3>
+      <p className="prefs-group-detail">{server.description}</p>
+      <div className="boxed-list" role="list" aria-label={server.list_label}>
+        {server.rows.map((row, index) => (
+          <div
+            key={index}
+            className="rule-row rule-row-server"
+            role="listitem"
+            aria-label={row.name}
+          >
+            <span className="row-text">
+              <span className="row-title">{row.name}</span>
+              <span className="row-detail">{row.summary}</span>
+            </span>
+          </div>
+        ))}
+        {server.other && (
+          <div
+            className="rule-row rule-row-server"
+            role="listitem"
+            aria-label={server.other.title}
+          >
+            <span className="row-text">
+              <span className="row-title">{server.other.title}</span>
+              <span className="row-detail">{server.other.detail}</span>
+            </span>
+            <span className="rules-server-info" aria-hidden="true">
+              <Icon name="bulb" />
+            </span>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

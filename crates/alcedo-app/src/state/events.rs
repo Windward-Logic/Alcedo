@@ -272,6 +272,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 out.patch(toasts_patch(state));
             }
             contacts::engine_refused(state, account, &message, &mut out);
+            rules::engine_refused(state, account, &message);
             engine_error(state, account, &message, &mut out);
         }
         SyncEvent::MessageDeleteFailed { ids, reason } => {

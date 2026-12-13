@@ -5,6 +5,7 @@ import type { RuleRowDto } from "./RuleRowDto";
 import type { RulesAccountsDto } from "./RulesAccountsDto";
 import type { RulesEmptyDto } from "./RulesEmptyDto";
 import type { RulesToolbarDto } from "./RulesToolbarDto";
+import type { ServerRulesDto } from "./ServerRulesDto";
 
 /**
  * GNOME's Rules dialog (640×620).
@@ -31,6 +32,21 @@ accounts: RulesAccountsDto | null,
  */
 banner: string, 
 /**
+ * "Use server instead…", while another mail program's filters run on
+ * the account's server.
+ */
+use_server: string | null, 
+/**
+ * "On the server": the server's own filters, read-only. Boxed: the
+ * snapshot holds every area inline.
+ */
+server: ServerRulesDto | null, 
+/**
+ * "None on this computer", when the account has no rule of its own but
+ * the server's filters are shown (in place of the empty page).
+ */
+none_here: string | null, 
+/**
  * The list's name for screen readers.
  */
 list_label: string, 
@@ -43,7 +59,7 @@ rows: Array<RuleRowDto>,
  */
 empty: RulesEmptyDto | null, toolbar: RulesToolbarDto, 
 /**
- * "Delete rule?", while it is asked.
+ * "Delete rule?" or "Replace server filters?", while it is asked.
  */
 question: ConfirmDto | null, 
 /**

@@ -16,6 +16,12 @@
 //!   line and the folder's list it sends again.
 //! - `validate_rule` (`alcedo-core`) runs before every upsert; the engine
 //!   never runs it. A refusal shows in the dialog's toast.
+//! - While another mail program's filters run on the server, the dialog
+//!   shows them read-only and offers "Use server instead…", which asks
+//!   "Replace server filters?" first and then sends `AdoptServerRules`. Its
+//!   answer is the account's next `RulesUpdated`, or the engine's refusal,
+//!   which shows in the dialog's toast; nothing waits for either. The other
+//!   program's script name is never shown or logged.
 //! - The folder picker's `RunRules` and `RuleFolder` modes are opened and
 //!   answered here; the rule editor (Add, Edit, "Create Rule…") is in
 //!   [`editor`].
@@ -29,8 +35,8 @@ mod editor;
 use std::collections::HashMap;
 
 use alcedo_core::{
-    AccountId, Folder, FolderId, MessageRule, RuleId, ServerRulesPreview, ServerRulesStatus,
-    UiCommand, validate_rule,
+    AccountId, Folder, FolderId, MessageRule, RuleId, SERVER_RULES_UNSUPPORTED, ServerRulesPreview,
+    ServerRulesStatus, UiCommand, server_rule_summary, validate_rule,
 };
 use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, TimeZone};
@@ -39,11 +45,12 @@ use super::{AppState, IntentError, Outcome, overlays};
 use crate::contract::{
     ConfirmDto, DialogToastDto, PatchKind, PickerMode, RuleRowDto, RulesAccountDto,
     RulesAccountsDto, RulesAction, RulesDialogDto, RulesDto, RulesEmptyAction, RulesEmptyDto,
-    RulesToolbarDto, ViewKey,
+    RulesToolbarDto, ServerOtherFiltersDto, ServerRuleRowDto, ServerRulesDto, ViewKey,
 };
 use crate::rule_rules::{
-    banner_message, enabled_rule_ids, ids_moved_down, ids_moved_up, list_subtitle,
-    reorder_ids_insert_before, reorder_rules,
+    adopt_refusal, banner_message, enabled_rule_ids, ids_moved_down, ids_moved_up, list_subtitle,
+    offers_server_adoption, other_server_filters_detail, reorder_ids_insert_before, reorder_rules,
+    server_cannot_run_rules, shown_server_preview, shows_rules_empty_page,
 };
 
 #[derive(Debug, Default)]
@@ -65,18 +72,29 @@ pub(super) struct Rules {
 struct Dialog {
     id: u32,
     account: Option<AccountId>,
-    /// "Delete rule?", while it is asked.
-    question: Option<DeleteQuestion>,
+    /// "Delete rule?" or "Replace server filters?", while it is asked.
+    question: Option<Question>,
     /// Number of the last question asked in this dialog.
     last_question: u32,
     toast: Option<DialogToastDto>,
 }
 
-/// "Delete rule?" about `rule`.
+/// The dialog's question, numbered so that a late answer to an earlier one
+/// does nothing.
 #[derive(Debug, Clone, Copy)]
-struct DeleteQuestion {
-    id: u32,
-    rule: RuleId,
+enum Question {
+    /// "Delete rule?" about `rule`.
+    Delete { id: u32, rule: RuleId },
+    /// "Replace server filters?" for `account`.
+    ReplaceServer { id: u32, account: AccountId },
+}
+
+impl Question {
+    fn id(self) -> u32 {
+        match self {
+            Self::Delete { id, .. } | Self::ReplaceServer { id, .. } => id,
+        }
+    }
 }
 
 /// One account's rules, as its `RulesUpdated` said.
@@ -84,13 +102,8 @@ struct DeleteQuestion {
 pub(super) struct AccountRules {
     pub(super) rules: Vec<MessageRule>,
     pub(super) server: ServerRulesStatus,
-    #[allow(dead_code, reason = "5.14 draws the server's preview from it")]
     pub(super) preview: Option<ServerRulesPreview>,
 }
-
-const NOT_YET: IntentError = IntentError::NotYet {
-    what: "this rules action",
-};
 
 pub(super) fn act<Tz: TimeZone>(
     state: &mut AppState,
@@ -155,7 +168,7 @@ pub(super) fn act<Tz: TimeZone>(
         }
         RulesAction::SaveRule { editor } => editor::save(state, editor, now, out),
         RulesAction::CloseRule { editor } => editor::close(state, editor),
-        RulesAction::UseServer { .. } => Err(NOT_YET),
+        RulesAction::UseServer { dialog } => ask_to_use_server(state, dialog),
     }
 }
 
@@ -302,19 +315,47 @@ fn show_toast(state: &mut AppState, text: String) {
 fn ask_to_delete(state: &mut AppState, dialog: u32, rule: RuleId) -> Result<(), IntentError> {
     let account = shown_account(state, dialog)?;
     listed_ids(state, account, &[rule])?;
-    let open = dialog_mut(state, dialog)?;
-    open.last_question = open.last_question.wrapping_add(1);
-    open.question = Some(DeleteQuestion {
-        id: open.last_question,
-        rule,
-    });
+    ask(state, dialog, |id| Question::Delete { id, rule })?;
     tracing::info!(dialog, "rules: asking before a delete");
     Ok(())
 }
 
-/// The answer to "Delete rule?". Delete sends the engine the delete; the row
-/// goes with the engine's next list. An answer to a question no longer asked
-/// does nothing.
+/// Ask the dialog's next question.
+fn ask(
+    state: &mut AppState,
+    dialog: u32,
+    question: impl FnOnce(u32) -> Question,
+) -> Result<(), IntentError> {
+    let open = dialog_mut(state, dialog)?;
+    open.last_question = open.last_question.wrapping_add(1);
+    open.question = Some(question(open.last_question));
+    Ok(())
+}
+
+/// "Use server instead…": GNOME asks "Replace server filters?" first. An
+/// account whose server cannot take Alcedo's rules is refused with a
+/// message (GNOME offers the button only while another program's filters
+/// are there).
+fn ask_to_use_server(state: &mut AppState, dialog: u32) -> Result<(), IntentError> {
+    let account = shown_account(state, dialog)?;
+    if let Some(refusal) = adopt_refusal(server_status(state, account)) {
+        tracing::info!(
+            dialog,
+            "rules: use server refused, the server cannot take them"
+        );
+        show_toast(state, refusal.to_string());
+        return Ok(());
+    }
+    ask(state, dialog, |id| Question::ReplaceServer { id, account })?;
+    tracing::info!(dialog, "rules: asking before using the server");
+    Ok(())
+}
+
+/// The answer to the dialog's question. Delete sends the engine the delete;
+/// the row goes with the engine's next list. Replace sends
+/// `AdoptServerRules` when the account still has another program's filters;
+/// its answer is the next `RulesUpdated` (or a refusal), and nothing waits
+/// for it. Cancel, or an answer to a question no longer asked, does nothing.
 fn answer_question(
     state: &mut AppState,
     dialog: u32,
@@ -323,16 +364,55 @@ fn answer_question(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let open = dialog_mut(state, dialog)?;
-    let Some(asked) = open.question.filter(|asked| asked.id == question) else {
+    let Some(asked) = open.question.filter(|asked| asked.id() == question) else {
         return Ok(());
     };
     open.question = None;
-    if accept {
-        tracing::info!(dialog, "rules: delete sent");
-        out.commands
-            .push(UiCommand::DeleteMessageRule { id: asked.rule });
+    if !accept {
+        tracing::info!(dialog, "rules: question cancelled");
+        return Ok(());
+    }
+    match asked {
+        Question::Delete { rule, .. } => {
+            tracing::info!(dialog, "rules: delete sent");
+            out.commands.push(UiCommand::DeleteMessageRule { id: rule });
+        }
+        Question::ReplaceServer { account, .. } => {
+            if let Some(refusal) = adopt_refusal(server_status(state, account)) {
+                tracing::info!(
+                    dialog,
+                    "rules: use server refused, the server cannot take them"
+                );
+                show_toast(state, refusal.to_string());
+                return Ok(());
+            }
+            tracing::info!(dialog, "rules: use server sent");
+            out.commands.push(UiCommand::AdoptServerRules(account));
+        }
     }
     Ok(())
+}
+
+/// What the engine last said about the account's server.
+fn server_status(state: &AppState, account: AccountId) -> &ServerRulesStatus {
+    state
+        .rules
+        .accounts
+        .get(&account)
+        .map_or(&ServerRulesStatus::Unknown, |kept| &kept.server)
+}
+
+/// An engine error. The engine's refusal of `AdoptServerRules` for the
+/// account the dialog shows is the answer to "Use server instead…": it shows
+/// in the dialog too (the main window's error toast still shows it, as for
+/// any engine error). Other errors say nothing about rules.
+pub(super) fn engine_refused(state: &mut AppState, account: Option<AccountId>, message: &str) {
+    let shown = state.rules.dialog.as_ref().and_then(|open| open.account);
+    if message != SERVER_RULES_UNSUPPORTED || account.is_none() || account != shown {
+        return;
+    }
+    tracing::info!("rules: the engine refused to use the server");
+    show_toast(state, server_cannot_run_rules().to_string());
 }
 
 /// A new order from Move Up, Move Down or a drop: shown at once, then sent.
@@ -389,7 +469,8 @@ fn dialog_account(state: &AppState) -> Option<AccountId> {
 
 /// An account's rules from the engine. They replace what this window showed
 /// (its switches and reorders included). A question about a rule that is
-/// gone is dropped.
+/// gone, or "Replace server filters?" once the other program's filters are
+/// no longer there, is dropped.
 pub(super) fn rules_updated(
     state: &mut AppState,
     account: AccountId,
@@ -416,12 +497,15 @@ fn drop_stale_question(state: &mut AppState) {
     let Some(asked) = open.question else {
         return;
     };
-    let still_there = open.account.is_some_and(|account| {
-        account_rules(state, account)
-            .iter()
-            .any(|r| r.id == asked.rule)
-    });
-    if !still_there && let Some(open) = state.rules.dialog.as_mut() {
+    let still_asked = match asked {
+        Question::Delete { rule, .. } => open
+            .account
+            .is_some_and(|account| account_rules(state, account).iter().any(|r| r.id == rule)),
+        Question::ReplaceServer { account, .. } => {
+            open.account == Some(account) && offers_server_adoption(server_status(state, account))
+        }
+    };
+    if !still_asked && let Some(open) = state.rules.dialog.as_mut() {
         open.question = None;
     }
 }
@@ -542,6 +626,9 @@ impl AppState {
             .map(|account| self.account_folders(account))
             .unwrap_or_default();
         let has_account = dialog.account.is_some();
+        let preview = kept.and_then(|kept| shown_server_preview(kept.preview.as_ref()));
+        let server_group = preview.map(|preview| Box::new(server_group(preview, folders)));
+        let has_server_group = server_group.is_some();
         RulesDialogDto {
             id: dialog.id,
             account: dialog.account,
@@ -563,13 +650,16 @@ impl AppState {
             } else {
                 String::new()
             },
+            use_server: (has_account && offers_server_adoption(server))
+                .then(|| tr!("Use server instead…")),
+            none_here: (has_account && rules.is_empty() && server_group.is_some())
+                .then(|| tr!("None on this computer")),
+            server: server_group,
             list_label: tr!("Message rules"),
             rows: rule_rows(rules, folders, server),
-            empty: empty_page(has_account, rules),
+            empty: empty_page(has_account, rules, has_server_group),
             toolbar: toolbar(has_account, rules),
-            question: dialog
-                .question
-                .and_then(|asked| delete_question(asked, rules)),
+            question: dialog.question.and_then(|asked| question_dto(asked, rules)),
             toast: dialog.toast.clone(),
         }
     }
@@ -597,8 +687,34 @@ fn rule_rows(
         .collect()
 }
 
-/// What shows instead of the list: no account yet, or no rule yet.
-fn empty_page(has_account: bool, rules: &[MessageRule]) -> Option<RulesEmptyDto> {
+/// GNOME's "On the server" group, from the engine's preview.
+fn server_group(preview: &ServerRulesPreview, folders: &[Folder]) -> ServerRulesDto {
+    ServerRulesDto {
+        title: tr!("On the server"),
+        description: tr!("Already running on this account. Alcedo cannot edit them here."),
+        list_label: tr!("Server rules"),
+        rows: preview
+            .rules
+            .iter()
+            .map(|filter| ServerRuleRowDto {
+                name: filter.name.clone(),
+                summary: server_rule_summary(filter, folders),
+            })
+            .collect(),
+        other: (preview.unsupported_count > 0).then(|| ServerOtherFiltersDto {
+            title: tr!("Other server filters"),
+            detail: other_server_filters_detail(preview.unsupported_count),
+        }),
+    }
+}
+
+/// What shows instead of the list: no account yet, or no rule yet and no
+/// server filter shown (with server filters, "None on this computer").
+fn empty_page(
+    has_account: bool,
+    rules: &[MessageRule],
+    has_server_group: bool,
+) -> Option<RulesEmptyDto> {
     if !has_account {
         return Some(RulesEmptyDto {
             title: tr!("Message Rules"),
@@ -608,7 +724,7 @@ fn empty_page(has_account: bool, rules: &[MessageRule]) -> Option<RulesEmptyDto>
             enabled: true,
         });
     }
-    rules.is_empty().then(|| RulesEmptyDto {
+    shows_rules_empty_page(!rules.is_empty(), has_server_group).then(|| RulesEmptyDto {
         title: tr!("No message rules"),
         description: tr!("Rules file, star, or delete mail automatically when it arrives."),
         button: tr!("Add Rule"),
@@ -633,11 +749,31 @@ fn toolbar(has_account: bool, rules: &[MessageRule]) -> RulesToolbarDto {
     }
 }
 
-/// "Delete rule?", while its rule is still listed.
-fn delete_question(asked: DeleteQuestion, rules: &[MessageRule]) -> Option<ConfirmDto> {
-    let rule = rules.iter().find(|rule| rule.id == asked.rule)?;
+/// The question asked: "Delete rule?" while its rule is still listed, or
+/// GNOME's "Replace server filters?" (Cancel first, Replace destructive).
+fn question_dto(asked: Question, rules: &[MessageRule]) -> Option<ConfirmDto> {
+    match asked {
+        Question::Delete { id, rule } => delete_question(id, rule, rules),
+        Question::ReplaceServer { id, .. } => Some(ConfirmDto {
+            id,
+            title: tr!("Replace server filters?"),
+            body: tr!(
+                "Alcedo will turn on its own server rules. Existing server filters stay on the server but will not run."
+            ),
+            accept_label: tr!("Replace"),
+            cancel_label: tr!("Cancel"),
+            other_label: None,
+            date: None,
+            detail: None,
+            is_destructive: true,
+        }),
+    }
+}
+
+fn delete_question(id: u32, rule: RuleId, rules: &[MessageRule]) -> Option<ConfirmDto> {
+    let rule = rules.iter().find(|known| known.id == rule)?;
     Some(ConfirmDto {
-        id: asked.id,
+        id,
         title: tr!("Delete rule?"),
         body: trf!(
             "“{name}” will no longer apply to incoming mail.",

@@ -4,6 +4,7 @@
 import type { RuleRowDto } from '../bindings/RuleRowDto';
 import type { RuleEditorDto } from '../bindings/RuleEditorDto';
 import type { RulesDialogDto } from '../bindings/RulesDialogDto';
+import type { ServerRulesDto } from '../bindings/ServerRulesDto';
 
 export const ruleRow = (id: string, name: string, over: Partial<RuleRowDto> = {}): RuleRowDto => ({
   id,
@@ -36,6 +37,9 @@ export const rulesDialog = (over: Partial<RulesDialogDto> = {}): RulesDialogDto 
     ],
   },
   banner: 'Diese Regeln laufen auf diesem Rechner.',
+  use_server: null,
+  server: null,
+  none_here: null,
   list_label: 'Nachrichtenregeln',
   rows: RULE_ROWS,
   empty: null,
@@ -123,3 +127,29 @@ export const ruleEditor = (over: Partial<RuleEditorDto> = {}): RuleEditorDto => 
   toast: null,
   ...over,
 });
+
+/** "On the server" as Rust sends it for another program's script, in German. */
+export const serverRules = (over: Partial<ServerRulesDto> = {}): ServerRulesDto => ({
+  title: 'Auf dem Server',
+  description: 'Läuft bereits für dieses Konto. Alcedo kann sie hier nicht bearbeiten.',
+  list_label: 'Serverregeln',
+  rows: [
+    { name: 'Belege & <b>Quittungen</b>', summary: 'Betreff enthält Beleg → Projekte/Arbeit' },
+    { name: 'Verteiler', summary: 'Von enthält lists. → Als gelesen markieren' },
+  ],
+  other: { title: 'Andere Serverfilter', detail: '2 weitere Filter, die Alcedo nicht anzeigen kann' },
+  ...over,
+});
+
+/** GNOME's "Replace server filters?", in German. */
+export const replaceQuestion = {
+  id: 3,
+  title: 'Serverfilter ersetzen?',
+  body: 'Alcedo schaltet seine eigenen Serverregeln ein.',
+  accept_label: 'Ersetzen',
+  cancel_label: 'Abbrechen',
+  other_label: null,
+  date: null,
+  detail: null,
+  is_destructive: true,
+};

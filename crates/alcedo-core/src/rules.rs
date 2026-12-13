@@ -44,6 +44,11 @@ pub enum RuleExecution {
     Server,
 }
 
+/// The engine's refusal of `AdoptServerRules` for an account whose server
+/// cannot run rules (`alcedo-sync` `worker/rules.rs`); the screens read it to
+/// tell that refusal from other errors. Not translated: an engine error text.
+pub const SERVER_RULES_UNSUPPORTED: &str = "this account cannot run rules on the server";
+
 /// Whether the account's server runs Alcedo's rules.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ServerRulesStatus {

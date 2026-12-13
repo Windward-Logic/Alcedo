@@ -1,7 +1,7 @@
 //! The rules' seam (5.4a): the Rules dialog opens on GNOME's account and
 //! closes, the engine's `RulesUpdated` is kept per account and forgotten with
 //! the account. 5.12 to 5.14 grow this file; the rule editor's tests (5.13)
-//! are in `rules/editor.rs`.
+//! are in `rules/editor.rs`, the server rules' (5.14) in `rules/server.rs`.
 
 use alcedo_core::{AccountId, MessageRule, RuleId, ServerRulesStatus};
 
@@ -9,6 +9,7 @@ use super::session::Session;
 use super::*;
 
 mod editor;
+mod server;
 use crate::contract::{PickerMode, RuleRowDto, RulesAction, RulesDialogDto, RulesEmptyAction};
 
 fn rules(action: RulesAction) -> Intent {
@@ -150,18 +151,6 @@ fn a_removed_accounts_rules_are_forgotten_and_the_dialog_moves_on() {
         patch,
         PatchKind::Rules { rules } if rules.dialog.as_ref().and_then(|d| d.account) == Some(bob)
     )));
-}
-
-#[test]
-fn use_server_is_still_refused_until_5_14_builds_it() {
-    let (_, mut state, _) = inbox_state();
-    let shown = open(&mut state, None);
-    let refused = state.apply_intent(rules(RulesAction::UseServer { dialog: shown.id }), &base());
-    assert!(
-        matches!(refused, Err(IntentError::NotYet { .. })),
-        "{refused:?}"
-    );
-    assert_eq!(dialog(&state), Some(shown));
 }
 
 #[test]

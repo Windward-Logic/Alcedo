@@ -1,13 +1,16 @@
 //! The Rules dialog's own rules, shared with GNOME's dialog (`alcedo-ui`
 //! `rules.rs` and `mail/rules.rs` call these): the order after a drag or a
 //! Move Up/Down, the order shown before the engine answers, a row's summary,
-//! the line above the list, and the rules a Run sends. Pure: rule matching
-//! itself stays in `alcedo-core`.
+//! the line above the list, the rules a Run sends, and what the dialog shows
+//! of the server's own filters. Pure: rule matching itself stays in
+//! `alcedo-core`.
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{Folder, MessageRule, RuleExecution, RuleId, ServerRulesStatus, rule_summary};
-use alcedo_i18n::trs;
+use alcedo_core::{
+    Folder, MessageRule, RuleExecution, RuleId, ServerRulesPreview, ServerRulesStatus, rule_summary,
+};
+use alcedo_i18n::{ntr, trs};
 
 /// A row dragged onto another: `dragged` goes in front of `target` (GNOME's
 /// drop). False when they are the same rule or `dragged` is not listed; the
@@ -91,6 +94,58 @@ pub fn banner_message(server_rules: &ServerRulesStatus) -> &'static str {
             trs!("These rules run on this computer when Alcedo checks the Inbox.")
         }
     }
+}
+
+/// Whether the dialog offers "Use server instead…": only while another mail
+/// program's filters run on the server (GNOME's button).
+pub fn offers_server_adoption(server_rules: &ServerRulesStatus) -> bool {
+    matches!(server_rules, ServerRulesStatus::ForeignActive { .. })
+}
+
+/// Why Alcedo's rules cannot be put on this account's server, or `None` when
+/// they can (another program's filters are there now). `Ready` is refused
+/// too: Alcedo's rules already run there, so there is nothing to replace.
+pub fn adopt_refusal(server_rules: &ServerRulesStatus) -> Option<&'static str> {
+    match server_rules {
+        ServerRulesStatus::ForeignActive { .. } => None,
+        ServerRulesStatus::Ready => Some(trs!(
+            "These rules run on the server, including when Alcedo is closed."
+        )),
+        ServerRulesStatus::Unavailable | ServerRulesStatus::Unknown => {
+            Some(server_cannot_run_rules())
+        }
+    }
+}
+
+/// The words for an account whose server cannot run Alcedo's rules: the
+/// refusal of "Use server instead…", from Rust or from the engine.
+pub fn server_cannot_run_rules() -> &'static str {
+    trs!("This account cannot run rules on the server.")
+}
+
+/// The server's filters the dialog shows under "On the server": a preview
+/// with filters Alcedo can show or filters it cannot (GNOME shows the group
+/// whatever the status; the engine sends a preview only for another
+/// program's script).
+pub fn shown_server_preview(preview: Option<&ServerRulesPreview>) -> Option<&ServerRulesPreview> {
+    preview.filter(|preview| !preview.rules.is_empty() || preview.unsupported_count > 0)
+}
+
+/// The "Other server filters" row's second line: how many filters Alcedo
+/// cannot show.
+pub fn other_server_filters_detail(count: u32) -> String {
+    ntr!(
+        "{n} more filter Alcedo can’t display",
+        "{n} more filters Alcedo can’t display",
+        count
+    )
+}
+
+/// What shows when the account has no rule of its own: GNOME's "No message
+/// rules" page when the server shows nothing either; with the server's
+/// filters above, only "None on this computer".
+pub fn shows_rules_empty_page(has_rules: bool, shows_server_preview: bool) -> bool {
+    !has_rules && !shows_server_preview
 }
 
 /// A row's second line: the first condition and the first action, and where
@@ -266,6 +321,93 @@ mod tests {
             banner_message(&foreign),
             "This account already has server filters. Alcedo rules run on this computer."
         );
+    }
+
+    fn foreign() -> ServerRulesStatus {
+        ServerRulesStatus::ForeignActive {
+            name: "roundcube".into(),
+        }
+    }
+
+    fn preview(filters: usize, unsupported: u32) -> ServerRulesPreview {
+        let filter = alcedo_core::ServerRuleView {
+            name: "Receipts".into(),
+            match_mode: RuleMatchMode::All,
+            stop_processing: false,
+            conditions: Vec::new(),
+            actions: vec![alcedo_core::ServerRuleAction::Star],
+        };
+        ServerRulesPreview {
+            script_name: "roundcube".into(),
+            fingerprint: "f".into(),
+            rules: vec![filter; filters],
+            unsupported_count: unsupported,
+        }
+    }
+
+    #[test]
+    fn the_banner_never_names_the_other_programs_script() {
+        let named = ServerRulesStatus::ForeignActive {
+            name: "secret-script".into(),
+        };
+        assert!(!banner_message(&named).contains("secret-script"));
+    }
+
+    #[test]
+    fn only_another_programs_filters_offer_to_use_the_server_instead() {
+        assert!(offers_server_adoption(&foreign()));
+        for status in [
+            ServerRulesStatus::Unknown,
+            ServerRulesStatus::Unavailable,
+            ServerRulesStatus::Ready,
+        ] {
+            assert!(!offers_server_adoption(&status), "{status:?}");
+        }
+    }
+
+    #[test]
+    fn an_account_whose_server_cannot_run_rules_refuses_adoption_with_a_reason() {
+        let cannot = "This account cannot run rules on the server.";
+        assert_eq!(adopt_refusal(&ServerRulesStatus::Unavailable), Some(cannot));
+        assert_eq!(adopt_refusal(&ServerRulesStatus::Unknown), Some(cannot));
+        assert_eq!(
+            adopt_refusal(&ServerRulesStatus::Ready),
+            Some("These rules run on the server, including when Alcedo is closed.")
+        );
+        assert_eq!(adopt_refusal(&foreign()), None);
+    }
+
+    #[test]
+    fn the_server_group_shows_only_a_preview_with_something_in_it() {
+        assert!(shown_server_preview(None).is_none());
+        assert!(shown_server_preview(Some(&preview(0, 0))).is_none());
+        let shown = preview(3, 0);
+        assert_eq!(shown_server_preview(Some(&shown)), Some(&shown));
+        let hidden_only = preview(0, 2);
+        assert_eq!(shown_server_preview(Some(&hidden_only)), Some(&hidden_only));
+    }
+
+    #[test]
+    fn the_filters_alcedo_cannot_show_are_counted_in_singular_and_plural() {
+        assert_eq!(
+            other_server_filters_detail(1),
+            "1 more filter Alcedo can’t display"
+        );
+        assert_eq!(
+            other_server_filters_detail(2),
+            "2 more filters Alcedo can’t display"
+        );
+    }
+
+    #[test]
+    fn with_no_rule_the_empty_page_shows_only_when_the_server_shows_nothing() {
+        assert!(shows_rules_empty_page(false, false));
+        assert!(
+            !shows_rules_empty_page(false, true),
+            "None on this computer"
+        );
+        assert!(!shows_rules_empty_page(true, false));
+        assert!(!shows_rules_empty_page(true, true));
     }
 
     #[test]

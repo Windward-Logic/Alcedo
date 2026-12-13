@@ -1,6 +1,6 @@
 //! Message rules list dialog.
 
-use alcedo_i18n::{ntr, tr, trf};
+use alcedo_i18n::{tr, trf};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -17,7 +17,10 @@ use relm4::gtk::gdk;
 use relm4::gtk::glib;
 
 use alcedo_app::rule_editor_rules::new_rule_for_account;
-use alcedo_app::rule_rules::{banner_message, list_subtitle, reorder_ids_insert_before};
+use alcedo_app::rule_rules::{
+    banner_message, list_subtitle, offers_server_adoption, other_server_filters_detail,
+    reorder_ids_insert_before, shown_server_preview, shows_rules_empty_page,
+};
 
 use crate::folder_picker::{FolderPickerMode, FolderPickerSpec, open_folder_picker};
 use crate::help::{self, TOPIC_RULES};
@@ -247,7 +250,7 @@ pub fn refresh_rules_dialog(
     let banner_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
     banner_box.append(&banner_label);
 
-    if matches!(spec.server_rules, ServerRulesStatus::ForeignActive { .. }) {
+    if offers_server_adoption(&spec.server_rules) {
         let adopt_btn = gtk::Button::builder()
             .label(tr!("Use server instead…"))
             .css_classes(["flat"])
@@ -281,12 +284,9 @@ pub fn refresh_rules_dialog(
     }
     handle.content_host.append(&banner_box);
 
-    let show_server = spec
-        .preview
-        .as_ref()
-        .is_some_and(|p| !p.rules.is_empty() || p.unsupported_count > 0);
-    if show_server {
-        let preview = spec.preview.as_ref().expect("preview checked");
+    let shown_preview = shown_server_preview(spec.preview.as_ref());
+    let show_server = shown_preview.is_some();
+    if let Some(preview) = shown_preview {
         let server_group = adw::PreferencesGroup::builder()
             .title(tr!("On the server"))
             .description(tr!(
@@ -308,12 +308,7 @@ pub fn refresh_rules_dialog(
             server_list.append(&server_rule_row(rule, folders));
         }
         if preview.unsupported_count > 0 {
-            let n = preview.unsupported_count;
-            let subtitle = ntr!(
-                "{n} more filter Alcedo can’t display",
-                "{n} more filters Alcedo can’t display",
-                n
-            );
+            let subtitle = other_server_filters_detail(preview.unsupported_count);
             let remainder = adw::ActionRow::builder()
                 .title(tr!("Other server filters"))
                 .subtitle(&subtitle)
@@ -346,7 +341,7 @@ pub fn refresh_rules_dialog(
         handle.content_host.append(&none_label);
     }
 
-    if local_empty && !show_server {
+    if shows_rules_empty_page(!local_empty, show_server) {
         let add_rule = suggested_cta(&tr!("Add Rule"));
         let sender_empty = sender.clone();
         let parent_empty = parent.clone();

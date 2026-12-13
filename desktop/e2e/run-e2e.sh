@@ -16,6 +16,8 @@
 # auth-banner.mjs runs on ALCEDO_MOCK=auth-required: its sign-in is the demo's
 # fake flow (held for a while through ALCEDO_E2E_SIGN_IN_HOLD), and its new
 # password one the mock server takes.
+# server-rules.mjs runs on ALCEDO_MOCK=server-rules: Alice's server has another
+# program's filters, and Replace puts the demo's rules there.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # Only inside headless.sh's private session: on any other bus the app's helpers

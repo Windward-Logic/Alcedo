@@ -320,6 +320,15 @@ pub struct RulesDialogDto {
     pub accounts: Option<RulesAccountsDto>,
     /// Where the account's rules run; empty while there is no account.
     pub banner: String,
+    /// "Use server instead…", while another mail program's filters run on
+    /// the account's server.
+    pub use_server: Option<String>,
+    /// "On the server": the server's own filters, read-only. Boxed: the
+    /// snapshot holds every area inline.
+    pub server: Option<Box<ServerRulesDto>>,
+    /// "None on this computer", when the account has no rule of its own but
+    /// the server's filters are shown (in place of the empty page).
+    pub none_here: Option<String>,
     /// The list's name for screen readers.
     pub list_label: String,
     /// The account's rules, in the order they run.
@@ -327,10 +336,45 @@ pub struct RulesDialogDto {
     /// What shows instead of the list when there is no rule or no account.
     pub empty: Option<RulesEmptyDto>,
     pub toolbar: RulesToolbarDto,
-    /// "Delete rule?", while it is asked.
+    /// "Delete rule?" or "Replace server filters?", while it is asked.
     pub question: Option<ConfirmDto>,
     /// A refusal, shown for a few seconds in the dialog.
     pub toast: Option<DialogToastDto>,
+}
+
+/// GNOME's "On the server" group: what another mail program's script on
+/// the server does, as far as Alcedo can read it. Nothing here can be
+/// changed or selected.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ServerRulesDto {
+    pub title: String,
+    pub description: String,
+    /// The list's name for screen readers.
+    pub list_label: String,
+    /// The filters Alcedo can show, in the script's order.
+    pub rows: Vec<ServerRuleRowDto>,
+    /// "Other server filters", when the script has filters Alcedo cannot
+    /// show.
+    pub other: Option<ServerOtherFiltersDto>,
+}
+
+/// One server filter: its name as the script gives it (shown as text,
+/// never as markup) and its first condition and action.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ServerRuleRowDto {
+    pub name: String,
+    pub summary: String,
+}
+
+/// The row counting the filters Alcedo cannot show.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ServerOtherFiltersDto {
+    pub title: String,
+    /// "{n} more filters Alcedo can’t display".
+    pub detail: String,
 }
 
 /// GNOME's "Account" combo row.
