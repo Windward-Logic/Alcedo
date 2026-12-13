@@ -116,10 +116,12 @@ export function AccountSettingsPage({ page, question, removeQuestion, send, send
     const typedPort = portOf(value);
     edit(field === 'imapPort' ? { field: 'imap_port', port: typedPort } : { field: 'smtp_port', port: typedPort });
   };
+  // GNOME's `subpage_is_dirty`: neither the placeholder nor an emptied field is a new password.
+  const isNewPassword = (value: string) => value !== '' && value !== labels.password_mask;
   const password = (field: 'password' | 'smtpPassword') => (value: string) => {
-    const was = typed[field] !== labels.password_mask;
+    const was = isNewPassword(typed[field]);
     type(field, value);
-    const changed = value !== labels.password_mask;
+    const changed = isNewPassword(value);
     if (changed === was) return;
     edit(field === 'password' ? { field: 'password_changed', changed } : { field: 'smtp_password_changed', changed });
   };

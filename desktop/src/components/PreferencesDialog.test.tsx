@@ -178,6 +178,21 @@ describe('AccountSettingsPage', () => {
     expect(JSON.stringify(sent)).not.toContain('new');
   });
 
+  it('counts an emptied password field as no change, as GNOME does', async () => {
+    const { sent } = renderPrefs(preferences({ page: accountPage() }));
+    const field = screen.getByLabelText('Password');
+    await userEvent.clear(field);
+    await settle();
+    expect(sent).toEqual([]);
+    await userEvent.type(field, 'x');
+    await userEvent.clear(field);
+    await settle();
+    expect(sent).toEqual([
+      { type: 'EditAccountSettings', page: 4, change: { field: 'password_changed', changed: true } },
+      { type: 'EditAccountSettings', page: 4, change: { field: 'password_changed', changed: false } },
+    ]);
+  });
+
   it('sends the typed password with Save, only when it was changed', async () => {
     const { sent, redraw } = renderPrefs(preferences({ page: accountPage() }));
     await userEvent.clear(screen.getByLabelText('Password'));
