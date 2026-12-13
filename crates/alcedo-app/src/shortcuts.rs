@@ -48,11 +48,31 @@ pub fn accel_in_use<'a>(
     if trigger.is_empty() {
         return None;
     }
+    // Compared as keys, not as text: GTK names a pressed key `<Control>r`
+    // where the defaults say `<Primary>r`. Text no browser key matches is
+    // compared as written.
+    let wanted = parse_accelerator(trigger);
+    let is_trigger = |effective: &str| match (&wanted, parse_accelerator(effective)) {
+        (Some(wanted), Some(effective)) => same_key(wanted, &effective),
+        _ => effective.trim() == trigger,
+    };
     commands
         .into_iter()
         .filter(|(id, _)| *id != except_id)
-        .find(|(id, default)| overrides.get(*id).map_or(*default, String::as_str) == trigger)
+        .find(|(id, default)| is_trigger(overrides.get(*id).map_or(*default, String::as_str)))
         .map(|(id, _)| id)
+}
+
+/// Whether `a` and `b` are pressed the same way: a letter's case does not
+/// matter, and Shift does not for a symbol some keyboards need it for (`#`,
+/// `?`). The front end's key handling matches a press to a key by the same
+/// rule (`state/shortcuts.ts` `matches`).
+pub fn same_key(a: &KeyDto, b: &KeyDto) -> bool {
+    let is_symbol = a.key.chars().count() == 1 && a.key.to_lowercase() == a.key.to_uppercase();
+    a.key.to_lowercase() == b.key.to_lowercase()
+        && a.ctrl == b.ctrl
+        && a.alt == b.alt
+        && (is_symbol || a.shift == b.shift)
 }
 
 /// A GNOME accelerator in the web's terms: modifiers plus the value a browser
@@ -227,6 +247,28 @@ mod tests {
         let owner = |trigger| accel_in_use(trigger, "win.mail-select-all", COMMANDS, &moved);
         assert_eq!(owner("<Primary>j"), Some("win.mail-reply"));
         assert_eq!(owner("<Primary>r"), None, "the default is free again");
+    }
+
+    /// GTK 4 names the key a person presses `<Control>r` (and Shift+Ctrl+?
+    /// `<Shift><Control>question`), while the defaults say `<Primary>r` and
+    /// `<Primary>question`: the same keys.
+    #[test]
+    fn a_key_is_in_use_however_gtk_spells_it() {
+        let none = HashMap::new();
+        let commands = [
+            ("win.mail-select-all", "<Primary>a"),
+            ("win.mail-reply", "<Primary>r"),
+            ("win.mail-mark-read", "<Shift>i"),
+            ("app.keyboard-shortcuts", "<Primary>question"),
+        ];
+        let owner = |trigger| accel_in_use(trigger, "win.mail-select-all", commands, &none);
+        assert_eq!(owner("<Control>r"), Some("win.mail-reply"));
+        assert_eq!(owner("<Shift>I"), Some("win.mail-mark-read"));
+        assert_eq!(
+            owner("<Shift><Control>question"),
+            Some("app.keyboard-shortcuts")
+        );
+        assert_eq!(owner("<Control><Shift>r"), None, "Shift makes another key");
     }
 
     #[test]
