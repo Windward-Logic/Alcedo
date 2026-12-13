@@ -59,12 +59,13 @@ pub fn bounded_query(query: &str) -> String {
 }
 
 /// The items that match `query`, in the order given. Empty text matches
-/// nothing (the tabs show instead).
+/// nothing (the tabs show instead), nor does text that folds to none.
 pub fn search<'a>(items: &'a [SearchItem], query: &str) -> Vec<&'a SearchItem> {
-    if query.is_empty() {
+    let wanted = comparable(&bounded_query(query));
+    // Accent marks alone fold to no text, which every row holds.
+    if wanted.is_empty() {
         return Vec::new();
     }
-    let wanted = comparable(&bounded_query(query));
     let holds = |text: &str| comparable(text).contains(&wanted);
     items
         .iter()
@@ -127,6 +128,15 @@ mod tests {
         let items = [item("Group", "Row", None)];
         assert!(found(&items, "").is_empty());
         assert!(found(&items, "zzz").is_empty());
+    }
+
+    /// Review finding: a query of accent marks alone folds to no text,
+    /// which every row "contains".
+    #[test]
+    fn a_query_of_accent_marks_alone_finds_nothing() {
+        let items = [item("Group", "Row", None), item("Other", "Second", None)];
+        assert!(found(&items, "\u{301}").is_empty());
+        assert!(found(&items, "\u{301}\u{308}").is_empty());
     }
 
     #[test]
