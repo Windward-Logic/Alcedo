@@ -122,7 +122,7 @@ impl EngineState {
         events
     }
 
-    fn add_copy(&mut self, mut copy: alcedo_core::Envelope, dest: FolderId) {
+    pub(super) fn add_copy(&mut self, mut copy: alcedo_core::Envelope, dest: FolderId) {
         let original = copy.id;
         let last = self.fixture.envelopes.iter().map(|e| e.id.0).max();
         copy.id = MessageId(last.unwrap_or_default() + 1);

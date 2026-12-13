@@ -66,7 +66,9 @@ fn startup_announces_every_account_before_any_folder() {
             .iter()
             .all(|e| matches!(e, SyncEvent::UnreadCounts { .. }))
     );
-    // Then the address book, the snippets and the people written to.
+    // Then the address book, the snippets and the people written to; last,
+    // each account's rules, as its worker sends them once connected.
+    let (address_book, rules) = address_book.split_at(3);
     assert!(matches!(
         address_book,
         [
@@ -75,6 +77,21 @@ fn startup_announces_every_account_before_any_folder() {
             SyncEvent::SentRecipientsChanged { addresses },
         ] if !contacts.is_empty() && !snippets.is_empty() && !addresses.is_empty()
     ));
+    let ruled: Vec<AccountId> = rules
+        .iter()
+        .map(|event| match event {
+            SyncEvent::RulesUpdated { account, .. } => *account,
+            other => panic!("expected the rules last, got {other:?}"),
+        })
+        .collect();
+    let accounts: Vec<AccountId> = events[..accounts]
+        .iter()
+        .map(|event| match event {
+            SyncEvent::AccountAdded(account) => account.id,
+            _ => unreachable!(),
+        })
+        .collect();
+    assert_eq!(ruled, accounts);
 }
 
 #[test]
@@ -355,7 +372,7 @@ fn other_commands_are_ignored() {
     let account = state.fixture.accounts[0].id;
     assert!(
         state
-            .handle(UiCommand::AdoptServerRules(account))
+            .handle(UiCommand::PgpRefreshState { account })
             .is_empty()
     );
 }
@@ -501,9 +518,11 @@ fn a_sync_in_conversation_mode_sends_the_messages_then_the_grouped_list() {
 
 mod accounts;
 mod compose;
+mod contacts;
 mod delete;
 mod folders;
 mod moves;
+mod rules;
 
 fn search(
     state: &mut EngineState,

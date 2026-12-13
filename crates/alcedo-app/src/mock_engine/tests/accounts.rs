@@ -136,6 +136,7 @@ fn shape(events: &[SyncEvent]) -> Vec<String> {
             SyncEvent::AuthRequired { .. } => "auth-required".into(),
             SyncEvent::Error { .. } => "error".into(),
             SyncEvent::SmtpEnvelopePolicy { .. } => "policy".into(),
+            SyncEvent::RulesUpdated { .. } => "rules".into(),
             SyncEvent::Status { text, .. } => format!("status {text}"),
             other => format!("{other:?}"),
         })
@@ -166,14 +167,15 @@ fn needs_sign_in(state: &EngineState, account: AccountId) -> bool {
         .contains_key(&account)
 }
 
-/// The events of a worker that connects and finds its folders (four
-/// accounts' unread counts once one was added).
+/// The events of a worker that connects and finds its folders and the
+/// account's rules (four accounts' unread counts once one was added).
 fn connected(counts: usize) -> Vec<String> {
     let mut shape: Vec<String> = [
         "status Syncing…",
         "status Connecting…",
         "status Listing folders…",
         "folders",
+        "rules",
         "status Syncing Inbox…",
         "list",
     ]

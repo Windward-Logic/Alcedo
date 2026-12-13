@@ -244,13 +244,24 @@ impl EngineState {
         }
     }
 
-    /// The address book, as the engine sends it at start and after changes.
+    /// The address book, as the engine sends it at start and after changes,
+    /// in the store's order (`alcedo-store/src/contacts.rs:54-60`, 118-120):
+    /// contacts by name, then email; groups system first, then by name
+    /// (`COLLATE NOCASE` folds only ASCII letters).
     pub(super) fn contacts_changed(&mut self) -> SyncEvent {
+        let (contacts, groups) = self.address_book();
+        contacts.sort_by_cached_key(|contact| {
+            (
+                contact.display_name.to_ascii_lowercase(),
+                contact.email.to_ascii_lowercase(),
+            )
+        });
+        groups.sort_by_cached_key(|group| (!group.is_system, group.name.to_ascii_lowercase()));
         let (contacts, groups) = self.address_book().clone();
         SyncEvent::ContactsChanged { contacts, groups }
     }
 
-    fn address_book(&mut self) -> &mut (Vec<Contact>, Vec<ContactGroup>) {
+    pub(super) fn address_book(&mut self) -> &mut (Vec<Contact>, Vec<ContactGroup>) {
         let now = (self.clock)();
         self.compose
             .address_book

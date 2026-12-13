@@ -260,7 +260,7 @@ impl EngineState {
         then_idle(account, events)
     }
 
-    fn account_folders(&self, account: AccountId) -> Vec<Folder> {
+    pub(super) fn account_folders(&self, account: AccountId) -> Vec<Folder> {
         self.fixture
             .folders
             .iter()

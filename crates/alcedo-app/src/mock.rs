@@ -5,10 +5,12 @@ use std::collections::{HashMap, HashSet};
 use alcedo_core::{
     Account, AccountId, AccountIdentity, AccountSignature, Address, AuthMethod, ComposeFormat,
     Contact, ContactGroup, ContactId, ContactStatus, Envelope, Folder, FolderId, GroupId,
-    IdentityId, MessageId, OAuthProvider, Snippet, SnippetId, SpecialUse, SyncEvent, ThreadId,
-    UNAPPROVED_GROUP_ID,
+    IdentityId, MessageId, MessageRule, OAuthProvider, RuleAction, RuleCondition, RuleExecution,
+    RuleField, RuleId, RuleMatchMode, RuleOp, ServerRuleAction, ServerRuleView, ServerRulesPreview,
+    ServerRulesStatus, Snippet, SnippetId, SpecialUse, SyncEvent, ThreadId, UNAPPROVED_GROUP_ID,
+    default_stop_processing, rule_can_run_on_server,
 };
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, TimeZone, Utc};
 use uuid::Uuid;
 
 use crate::mock_rich::{MockBody, rich_standard_mails};
@@ -119,9 +121,12 @@ impl MockData {
     }
 }
 
-/// Subject of the demo mail that [`MockData::add_conversation_replies`]
-/// answers.
-/// The demo address book: two approved contacts and one still suggested.
+/// The demo address book, in the store's order (by name): two approved
+/// contacts in "Family", one still suggested (in Unapproved) and one blocked.
+/// A blocked contact is in no group, as the store leaves it
+/// (`alcedo-store/src/contacts.rs`, `block_contact`). Alice's demo account
+/// never wrote to the blocked address, so no list of people written to holds
+/// it either.
 pub fn mock_contacts(now: DateTime<Utc>) -> (Vec<Contact>, Vec<ContactGroup>) {
     let family = GroupId(3);
     let contact = |id, email: &str, name: &str, status| Contact {
@@ -132,10 +137,11 @@ pub fn mock_contacts(now: DateTime<Utc>) -> (Vec<Contact>, Vec<ContactGroup>) {
         organization: String::new(),
         notes: String::new(),
         status,
-        group_ids: vec![match status {
-            ContactStatus::Approved => family,
-            _ => UNAPPROVED_GROUP_ID,
-        }],
+        group_ids: match status {
+            ContactStatus::Approved => vec![family],
+            ContactStatus::Suggested => vec![UNAPPROVED_GROUP_ID],
+            ContactStatus::Blocked => Vec::new(),
+        },
         created_at: now,
         updated_at: now,
         last_used_at: None,
@@ -144,6 +150,12 @@ pub fn mock_contacts(now: DateTime<Utc>) -> (Vec<Contact>, Vec<ContactGroup>) {
         contact(2, "alice@example.com", "Alice", ContactStatus::Approved),
         contact(4, "bob@example.com", "Bob", ContactStatus::Suggested),
         contact(5, "carol@example.com", "Carol", ContactStatus::Approved),
+        contact(
+            BLOCKED_CONTACT_ID.0,
+            BLOCKED_CONTACT_EMAIL,
+            BLOCKED_CONTACT_NAME,
+            ContactStatus::Blocked,
+        ),
     ];
     let group = |id, name: &str, is_system, member_ids: &[u32]| ContactGroup {
         id,
@@ -246,6 +258,11 @@ pub fn mock_compose_events(accounts: &[Account]) -> Vec<SyncEvent> {
 /// refuses the stored sign-in (both apps read it).
 pub const AUTH_REQUIRED_MODE: &str = "auth-required";
 
+/// The `ALCEDO_MOCK` value that starts the demo with a first account whose
+/// server runs another program's filters (both apps read it; see
+/// [`mock_server_scripts`]).
+pub const SERVER_RULES_MODE: &str = "server-rules";
+
 /// Which demo start the GNOME app shows. The desktop has more kinds of mock
 /// (large, hostile, …) and reads the same values in its own engine choice.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -255,16 +272,27 @@ pub enum MockVariant {
     Standard,
     /// [`AUTH_REQUIRED_MODE`]: see [`mock_sign_in_refusals`].
     AuthRequired,
+    /// [`SERVER_RULES_MODE`]: see [`mock_server_scripts`].
+    ServerRules,
 }
 
 impl MockVariant {
     /// From the value of `ALCEDO_MOCK`. Values this enum does not know give
     /// the standard demo.
     pub fn from_mock_value(value: &str) -> Self {
-        if value == AUTH_REQUIRED_MODE {
-            Self::AuthRequired
-        } else {
-            Self::Standard
+        match value {
+            AUTH_REQUIRED_MODE => Self::AuthRequired,
+            SERVER_RULES_MODE => Self::ServerRules,
+            _ => Self::Standard,
+        }
+    }
+
+    /// The server scripts this demo start has (only [`Self::ServerRules`]
+    /// has any).
+    pub fn server_scripts(self, accounts: &[Account]) -> HashMap<AccountId, MockServerScript> {
+        match self {
+            Self::ServerRules => mock_server_scripts(accounts),
+            Self::Standard | Self::AuthRequired => HashMap::new(),
         }
     }
 }
@@ -318,13 +346,26 @@ pub const SIGN_IN_REQUIRED_STATUS: &str = "Sign-in required";
 
 /// The start-up events of the GNOME demo in `variant`: the compose events,
 /// then, in [`MockVariant::AuthRequired`], each refused account's
-/// `AuthRequired` and status.
+/// `AuthRequired` and status; then the rules of every account that signed in
+/// (a worker sends them once it is connected, `worker/session.rs:692-694`, so
+/// an account waiting for sign-in sends none).
 pub fn mock_startup_events(accounts: &[Account], variant: MockVariant) -> Vec<SyncEvent> {
     let mut events = mock_compose_events(accounts);
+    let mut refused = HashSet::new();
     if variant == MockVariant::AuthRequired {
         for (account, message) in mock_sign_in_refusals(accounts) {
             events.extend(sign_in_refused_events(account, &message));
+            refused.insert(account);
         }
+    }
+    let mut rules = mock_rules(accounts);
+    let scripts = variant.server_scripts(accounts);
+    let folders = mock_folders(accounts);
+    for account in accounts.iter().filter(|a| !refused.contains(&a.id)) {
+        let script = scripts.get(&account.id);
+        let account_folders = folders.get(&account.id).map_or(&[][..], Vec::as_slice);
+        refresh_rule_executions(&mut rules, account.id, script, account_folders);
+        events.push(rules_updated_event(account.id, &rules, script));
     }
     events
 }
@@ -396,6 +437,215 @@ pub fn mock_sent_recipients<'a>(
     recipients
 }
 
+/// The blocked contact of the demo address book ([`mock_contacts`]). Ids 6
+/// and 7 are [`mock_extra_contacts`].
+pub const BLOCKED_CONTACT_ID: ContactId = ContactId(8);
+pub const BLOCKED_CONTACT_NAME: &str = "Daily Deals";
+pub const BLOCKED_CONTACT_EMAIL: &str = "deals@offers.example";
+
+/// When the demo rules were made: fixed, so every call gives the same rules
+/// (the store lists rules by position, then by this).
+fn mock_rules_created_at() -> DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 1, 5, 9, 0, 0)
+        .single()
+        .expect("a valid fixed time")
+}
+
+/// The first demo account's message rules, in list order: two on, one off;
+/// the other accounts have none (the empty state). "Invoices" moves the one
+/// invoice in Alice's Inbox to Projects/Work and "Security alerts" stars the
+/// alert, so running the rules on that Inbox changes two messages. The last
+/// rule tests for an attachment, which no mail server can, so it stays on
+/// this computer when the server takes the others ([`rule_can_run_on_server`]).
+pub fn mock_rules(accounts: &[Account]) -> Vec<MessageRule> {
+    let Some(alice) = accounts.first() else {
+        return Vec::new();
+    };
+    let created_at = mock_rules_created_at();
+    let rule =
+        |position: i32, name: &str, enabled: bool, condition: RuleCondition, action: RuleAction| {
+            let actions = vec![action];
+            MessageRule {
+                id: RuleId(mock_uuid(&format!("rule-{name}"))),
+                account_id: alice.id,
+                name: name.to_string(),
+                enabled,
+                position,
+                match_mode: RuleMatchMode::All,
+                stop_processing: default_stop_processing(&actions),
+                conditions: vec![condition],
+                actions,
+                execution: RuleExecution::Client,
+                created_at,
+                updated_at: created_at,
+            }
+        };
+    let subject_contains = |value: &str| RuleCondition {
+        field: RuleField::Subject,
+        op: RuleOp::Contains,
+        value: value.to_string(),
+    };
+    vec![
+        rule(
+            0,
+            "Invoices",
+            true,
+            subject_contains("invoice"),
+            RuleAction::MoveToFolder(projects_work_folder_id(0)),
+        ),
+        rule(
+            1,
+            "Security alerts",
+            true,
+            subject_contains("security alert"),
+            RuleAction::Star,
+        ),
+        rule(
+            2,
+            "Keep attachments",
+            false,
+            RuleCondition {
+                field: RuleField::HasAttachment,
+                op: RuleOp::Contains,
+                value: String::new(),
+            },
+            RuleAction::CopyToFolder(projects_home_folder_id(0)),
+        ),
+    ]
+}
+
+/// What a demo account's mail server holds for filters. An account with
+/// none cannot run rules on the server at all (no back end, as every account
+/// of the public build: `ServerRulesStatus::Unavailable`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MockServerScript {
+    /// A filter script Alcedo did not write is active
+    /// (`ServerRulesStatus::ForeignActive`), with what Alcedo can show of it.
+    Foreign(ServerRulesPreview),
+    /// Alcedo's own rules are on the server (`ServerRulesStatus::Ready`).
+    Alcedo,
+}
+
+impl MockServerScript {
+    /// What the engine's probe reports for this script
+    /// (`alcedo-sync/src/worker/rules.rs:48-54`); `None` is an account with no
+    /// back end.
+    pub fn status(script: Option<&Self>) -> ServerRulesStatus {
+        match script {
+            None => ServerRulesStatus::Unavailable,
+            Some(Self::Foreign(preview)) => ServerRulesStatus::ForeignActive {
+                name: preview.script_name.clone(),
+            },
+            Some(Self::Alcedo) => ServerRulesStatus::Ready,
+        }
+    }
+}
+
+/// The server scripts of [`SERVER_RULES_MODE`]: the first account's server
+/// runs a script of another mail program, three filters Alcedo can show and
+/// two it cannot. The other accounts cannot run rules on the server.
+pub fn mock_server_scripts(accounts: &[Account]) -> HashMap<AccountId, MockServerScript> {
+    let Some(alice) = accounts.first() else {
+        return HashMap::new();
+    };
+    let view = |name: &str, field, op, value: &str, action| ServerRuleView {
+        name: name.to_string(),
+        match_mode: RuleMatchMode::All,
+        stop_processing: false,
+        conditions: vec![RuleCondition {
+            field,
+            op,
+            value: value.to_string(),
+        }],
+        actions: vec![action],
+    };
+    let preview = ServerRulesPreview {
+        script_name: "roundcube".to_string(),
+        fingerprint: "mock-roundcube-1".to_string(),
+        rules: vec![
+            view(
+                "Receipts",
+                RuleField::Subject,
+                RuleOp::Contains,
+                "receipt",
+                ServerRuleAction::MoveToFolder {
+                    imap_name: "Projects/Work".to_string(),
+                    folder_id: Some(projects_work_folder_id(0)),
+                },
+            ),
+            view(
+                "Mailing lists",
+                RuleField::From,
+                RuleOp::Contains,
+                "lists.",
+                ServerRuleAction::MarkRead,
+            ),
+            view(
+                "Old shop",
+                RuleField::From,
+                RuleOp::Is,
+                "news@shop.example",
+                ServerRuleAction::MoveToTrash,
+            ),
+        ],
+        unsupported_count: 2,
+    };
+    HashMap::from([(alice.id, MockServerScript::Foreign(preview))])
+}
+
+/// Set each of `account`'s rules to run where the engine would put it after a
+/// change (`refresh_rule_executions`, `worker/rules.rs:59-79`): on the server
+/// when Alcedo's rules are there and the rule can run on it with the
+/// account's `folders` (the back end's default `can_publish`), else in Alcedo.
+pub fn refresh_rule_executions(
+    rules: &mut [MessageRule],
+    account: AccountId,
+    script: Option<&MockServerScript>,
+    folders: &[Folder],
+) {
+    let ready = matches!(script, Some(MockServerScript::Alcedo));
+    for rule in rules.iter_mut().filter(|rule| rule.account_id == account) {
+        rule.execution = if ready && rule_can_run_on_server(rule, folders) {
+            RuleExecution::Server
+        } else {
+            RuleExecution::Client
+        };
+    }
+}
+
+/// The `RulesUpdated` an account worker sends (`emit_rules`,
+/// `worker/rules.rs:101-128`): the account's rules as the store lists them
+/// (by position, then by when made), the server's status, and the preview of
+/// a foreign script only while that script is active.
+pub fn rules_updated_event(
+    account: AccountId,
+    rules: &[MessageRule],
+    script: Option<&MockServerScript>,
+) -> SyncEvent {
+    let mut listed: Vec<MessageRule> = rules
+        .iter()
+        .filter(|rule| rule.account_id == account)
+        .cloned()
+        .collect();
+    listed.sort_by(|a, b| {
+        a.position
+            .cmp(&b.position)
+            .then_with(|| a.created_at.cmp(&b.created_at))
+    });
+    let preview = match script {
+        Some(MockServerScript::Foreign(preview)) => Some(preview.clone()),
+        _ => None,
+    };
+    SyncEvent::RulesUpdated {
+        account,
+        rules: listed,
+        server_rules: MockServerScript::status(script),
+        preview,
+    }
+}
+
+/// Subject of the demo mail that [`MockData::add_conversation_replies`]
+/// answers.
 pub(crate) const CONVERSATION_SUBJECT: &str = "Team lunch on Friday?";
 
 fn inbox_folder_id(account_index: usize) -> FolderId {
@@ -980,15 +1230,37 @@ mod tests {
         }
     }
 
+    /// The account of each `RulesUpdated` in `events`, in order.
+    fn ruled_accounts(events: &[SyncEvent]) -> Vec<AccountId> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                SyncEvent::RulesUpdated { account, .. } => Some(*account),
+                _ => None,
+            })
+            .collect()
+    }
+
     #[test]
-    fn the_gnome_auth_required_start_adds_the_refusals_after_the_compose_events() {
+    fn the_gnome_demo_start_sends_every_accounts_rules_after_the_compose_events() {
         let accounts = mock_accounts();
+        let compose = mock_compose_events(&accounts).len();
+
         let standard = mock_startup_events(&accounts, MockVariant::Standard);
+
+        assert_eq!(standard.len(), compose + accounts.len());
+        let ids: Vec<AccountId> = accounts.iter().map(|account| account.id).collect();
+        assert_eq!(ruled_accounts(&standard[compose..]), ids);
+    }
+
+    #[test]
+    fn the_gnome_auth_required_start_adds_the_refusals_and_only_the_signed_in_rules() {
+        let accounts = mock_accounts();
+        let compose = mock_compose_events(&accounts).len();
 
         let auth_required = mock_startup_events(&accounts, MockVariant::AuthRequired);
 
-        assert_eq!(standard.len(), mock_compose_events(&accounts).len());
-        let added = &auth_required[standard.len()..];
+        let added = &auth_required[compose..];
         assert!(matches!(
             added,
             [
@@ -996,11 +1268,230 @@ mod tests {
                 SyncEvent::Status { text: bob_status, .. },
                 SyncEvent::AuthRequired { account: carol, .. },
                 SyncEvent::Status { text: carol_status, .. },
+                SyncEvent::RulesUpdated { account: alice, .. },
             ] if *bob == accounts[1].id
                 && *carol == accounts[2].id
+                && *alice == accounts[0].id
                 && bob_status == SIGN_IN_REQUIRED_STATUS
                 && carol_status == SIGN_IN_REQUIRED_STATUS
         ));
+    }
+
+    #[test]
+    fn alice_has_three_demo_rules_one_off_and_the_other_accounts_none() {
+        let accounts = mock_accounts();
+        let rules = mock_rules(&accounts);
+
+        assert!(rules.iter().all(|rule| rule.account_id == accounts[0].id));
+        let names: Vec<(&str, bool)> = rules
+            .iter()
+            .map(|rule| (rule.name.as_str(), rule.enabled))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("Invoices", true),
+                ("Security alerts", true),
+                ("Keep attachments", false)
+            ]
+        );
+        let positions: Vec<i32> = rules.iter().map(|rule| rule.position).collect();
+        assert_eq!(positions, [0, 1, 2]);
+        let ids: HashSet<RuleId> = rules.iter().map(|rule| rule.id).collect();
+        assert_eq!(ids.len(), 3, "ids are unique");
+        assert_eq!(mock_rules(&accounts), rules, "the same every time");
+    }
+
+    #[test]
+    fn every_demo_rule_passes_the_editors_check_and_names_folders_alice_has() {
+        let accounts = mock_accounts();
+        let folders = mock_folders(&accounts);
+        let alice: HashSet<FolderId> = folders[&accounts[0].id].iter().map(|f| f.id).collect();
+
+        for rule in mock_rules(&accounts) {
+            assert_eq!(alcedo_core::validate_rule(&rule), Ok(()), "{}", rule.name);
+            for action in &rule.actions {
+                if let RuleAction::MoveToFolder(id) | RuleAction::CopyToFolder(id) = action {
+                    assert!(alice.contains(id), "{} names folder {}", rule.name, id.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn running_alices_rules_on_her_inbox_moves_the_invoice_and_stars_the_alert() {
+        let mock = MockData::new();
+        let inbox = inbox_folder_id(0);
+        let mail: Vec<Envelope> = mock
+            .envelopes
+            .iter()
+            .filter(|envelope| envelope.folder_id == inbox)
+            .cloned()
+            .collect();
+
+        let plans = alcedo_core::plan_rules(&mock_rules(&mock.accounts), &mail, None);
+
+        let subject = |id: MessageId| {
+            mail.iter()
+                .find(|envelope| envelope.id == id)
+                .map(|envelope| envelope.subject.clone())
+                .unwrap()
+        };
+        let planned: Vec<(String, Option<FolderId>, Option<bool>)> = plans
+            .iter()
+            .map(|plan| (subject(plan.message_id), plan.moves, plan.flagged))
+            .collect();
+        assert_eq!(
+            planned,
+            [
+                (
+                    "Invoice #1042 attached".to_string(),
+                    Some(projects_work_folder_id(0)),
+                    None
+                ),
+                ("Security alert: new sign-in".to_string(), None, Some(true)),
+            ]
+        );
+        assert!(
+            plans.iter().all(|plan| plan.copies.is_empty()),
+            "the copy rule is off"
+        );
+    }
+
+    #[test]
+    fn only_the_server_rules_demo_has_a_server_script_and_only_on_alice() {
+        let accounts = mock_accounts();
+        assert_eq!(
+            MockVariant::from_mock_value(SERVER_RULES_MODE),
+            MockVariant::ServerRules
+        );
+        assert!(MockVariant::Standard.server_scripts(&accounts).is_empty());
+        assert!(
+            MockVariant::AuthRequired
+                .server_scripts(&accounts)
+                .is_empty()
+        );
+
+        let scripts = MockVariant::ServerRules.server_scripts(&accounts);
+
+        assert_eq!(scripts.len(), 1);
+        let Some(MockServerScript::Foreign(preview)) = scripts.get(&accounts[0].id) else {
+            panic!("Alice's server runs another program's filters");
+        };
+        assert_eq!(preview.rules.len(), 3);
+        assert_eq!(preview.unsupported_count, 2);
+    }
+
+    #[test]
+    fn a_rules_update_lists_by_position_and_shows_the_preview_only_while_foreign() {
+        let accounts = mock_accounts();
+        let alice = accounts[0].id;
+        let mut rules = mock_rules(&accounts);
+        rules.reverse();
+        let scripts = mock_server_scripts(&accounts);
+        let foreign = scripts.get(&alice);
+
+        let SyncEvent::RulesUpdated {
+            rules: listed,
+            server_rules,
+            preview,
+            ..
+        } = rules_updated_event(alice, &rules, foreign)
+        else {
+            unreachable!()
+        };
+        let positions: Vec<i32> = listed.iter().map(|rule| rule.position).collect();
+        assert_eq!(positions, [0, 1, 2]);
+        assert_eq!(
+            server_rules,
+            ServerRulesStatus::ForeignActive {
+                name: "roundcube".into()
+            }
+        );
+        assert_eq!(preview.map(|p| p.rules.len()), Some(3));
+
+        let SyncEvent::RulesUpdated {
+            server_rules,
+            preview,
+            ..
+        } = rules_updated_event(alice, &rules, Some(&MockServerScript::Alcedo))
+        else {
+            unreachable!()
+        };
+        assert_eq!(server_rules, ServerRulesStatus::Ready);
+        assert_eq!(preview, None);
+
+        let SyncEvent::RulesUpdated {
+            rules: none,
+            server_rules,
+            ..
+        } = rules_updated_event(accounts[1].id, &rules, None)
+        else {
+            unreachable!()
+        };
+        assert!(none.is_empty(), "Bob has no rules");
+        assert_eq!(server_rules, ServerRulesStatus::Unavailable);
+    }
+
+    #[test]
+    fn with_alcedos_rules_on_the_server_only_the_attachment_rule_stays_here() {
+        let accounts = mock_accounts();
+        let folders = mock_folders(&accounts);
+        let alice = accounts[0].id;
+        let mut rules = mock_rules(&accounts);
+
+        refresh_rule_executions(
+            &mut rules,
+            alice,
+            Some(&MockServerScript::Alcedo),
+            &folders[&alice],
+        );
+        let runs: Vec<RuleExecution> = rules.iter().map(|rule| rule.execution).collect();
+        assert_eq!(
+            runs,
+            [
+                RuleExecution::Server,
+                RuleExecution::Server,
+                RuleExecution::Client
+            ]
+        );
+
+        let foreign = mock_server_scripts(&accounts);
+        refresh_rule_executions(&mut rules, alice, foreign.get(&alice), &folders[&alice]);
+        assert!(
+            rules
+                .iter()
+                .all(|rule| rule.execution == RuleExecution::Client)
+        );
+    }
+
+    #[test]
+    fn the_blocked_demo_contact_is_in_no_group_and_nobody_wrote_to_it() {
+        let (contacts, groups) = mock_contacts(Utc::now());
+        let blocked: Vec<&Contact> = contacts
+            .iter()
+            .filter(|contact| contact.status == ContactStatus::Blocked)
+            .collect();
+        assert_eq!(blocked.len(), 1);
+        assert_eq!(blocked[0].id, BLOCKED_CONTACT_ID);
+        assert!(blocked[0].group_ids.is_empty());
+        assert!(
+            groups
+                .iter()
+                .all(|group| !group.member_ids.contains(&BLOCKED_CONTACT_ID))
+        );
+
+        let mock = MockData::new();
+        let written_to = mock_sent_recipients(
+            &mock.envelopes,
+            mock.folders.values().flatten(),
+            &mock.accounts,
+        );
+        assert!(
+            written_to
+                .iter()
+                .all(|address| !address.email.eq_ignore_ascii_case(BLOCKED_CONTACT_EMAIL))
+        );
     }
 
     #[test]

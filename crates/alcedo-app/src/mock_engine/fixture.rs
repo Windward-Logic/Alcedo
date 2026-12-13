@@ -4,12 +4,17 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, SpecialUse};
+use alcedo_core::{
+    Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, MessageRule, SpecialUse,
+};
 use chrono::{DateTime, Duration, Utc};
 
 use super::accounts::MockAccountState;
 use super::compose::MockCompose;
-use crate::mock::{MockData, mock_accounts, mock_folders, mock_sign_in_refusals, mock_thread_id};
+use crate::mock::{
+    MockData, MockServerScript, mock_accounts, mock_folders, mock_rules, mock_server_scripts,
+    mock_sign_in_refusals, mock_thread_id,
+};
 use crate::mock_rich::{
     MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
 };
@@ -40,6 +45,11 @@ pub struct MockFixture {
     pub compose: MockCompose,
     /// Sign-in state, envelope policies and catch-all domains of the accounts.
     pub account_state: MockAccountState,
+    /// Every account's message rules, as the store's one table holds them.
+    pub rules: Vec<MessageRule>,
+    /// What each account's server holds for filters; an account with no
+    /// entry cannot run rules on the server.
+    pub server_scripts: HashMap<AccountId, MockServerScript>,
 }
 
 impl MockFixture {
@@ -74,6 +84,7 @@ impl MockFixture {
             })
             .collect();
         let compose = MockCompose::demo(&data.accounts);
+        let rules = mock_rules(&data.accounts);
         let mut fixture = Self {
             accounts: data.accounts,
             folders,
@@ -85,6 +96,8 @@ impl MockFixture {
             refuse_sync: false,
             compose,
             account_state: MockAccountState::default(),
+            rules,
+            server_scripts: HashMap::new(),
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
@@ -100,6 +113,15 @@ impl MockFixture {
         fixture.account_state.needs_sign_in = mock_sign_in_refusals(&fixture.accounts)
             .into_iter()
             .collect();
+        fixture
+    }
+
+    /// [`Self::standard`] whose first account's server runs another mail
+    /// program's filters (`ALCEDO_MOCK=server-rules`; see
+    /// [`mock_server_scripts`]).
+    pub fn server_rules(base: DateTime<Utc>) -> Self {
+        let mut fixture = Self::standard(base);
+        fixture.server_scripts = mock_server_scripts(&fixture.accounts);
         fixture
     }
 
@@ -167,6 +189,8 @@ impl MockFixture {
             refuse_sync: false,
             compose,
             account_state: MockAccountState::default(),
+            rules: Vec::new(),
+            server_scripts: HashMap::new(),
         };
         fixture.recount_folders();
         fixture
@@ -205,6 +229,8 @@ impl MockFixture {
             refuse_sync: false,
             compose,
             account_state: MockAccountState::default(),
+            rules: Vec::new(),
+            server_scripts: HashMap::new(),
         };
         fixture.recount_folders();
         fixture

@@ -1,7 +1,7 @@
 //! Which mail engine runs, and starting it: the real `SyncRuntime` on the
 //! user's mail store, or the `MockEngine` on fixture data (`ALCEDO_MOCK`).
 
-use alcedo_app::mock::AUTH_REQUIRED_MODE;
+use alcedo_app::mock::{AUTH_REQUIRED_MODE, SERVER_RULES_MODE};
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
 use alcedo_core::{SyncEvent, UiCommand};
 use alcedo_store::{StoreError, StoreHandle};
@@ -40,11 +40,14 @@ pub enum MockKind {
     /// Demo data whose server refuses the stored sign-in of two accounts
     /// (the Microsoft one and the password one), for the sign-in banner.
     AuthRequired,
+    /// Demo data whose first account's server runs another mail program's
+    /// filters, for the server-rules screens.
+    ServerRules,
 }
 
 impl EngineChoice {
     /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`, `send-error`,
-    /// `draft-error` or `auth-required`) and, for `hostile`,
+    /// `draft-error`, `auth-required` or `server-rules`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -59,6 +62,7 @@ impl EngineChoice {
             "send-error" => MockKind::SendError,
             "draft-error" => MockKind::DraftError,
             AUTH_REQUIRED_MODE => MockKind::AuthRequired,
+            SERVER_RULES_MODE => MockKind::ServerRules,
             "1" | "" | "standard" => MockKind::Standard,
             other => {
                 tracing::warn!(
@@ -163,6 +167,7 @@ fn fixture(kind: &MockKind) -> MockFixture {
             fixture
         }
         MockKind::AuthRequired => MockFixture::auth_required(now),
+        MockKind::ServerRules => MockFixture::server_rules(now),
         MockKind::Large => MockFixture::large(LARGE_FIXTURE_MESSAGES, now),
         MockKind::Hostile { tracker: None } => MockFixture::hostile(now),
         MockKind::Hostile {
@@ -232,6 +237,10 @@ mod tests {
             EngineChoice::Mock(MockKind::AuthRequired)
         );
         assert_eq!(
+            EngineChoice::from_env(Some("server-rules"), None),
+            EngineChoice::Mock(MockKind::ServerRules)
+        );
+        assert_eq!(
             EngineChoice::from_env(Some("hostile"), Some("http://127.0.0.1:18080")),
             EngineChoice::Mock(MockKind::Hostile {
                 tracker: Some("http://127.0.0.1:18080".into())
@@ -268,6 +277,14 @@ mod tests {
                 .needs_sign_in
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn only_the_server_rules_kind_has_a_server_script_and_only_for_the_first_account() {
+        let server_rules = fixture(&MockKind::ServerRules);
+        let scripted: Vec<_> = server_rules.server_scripts.keys().copied().collect();
+        assert_eq!(scripted, [server_rules.accounts[0].id]);
+        assert!(fixture(&MockKind::Standard).server_scripts.is_empty());
     }
 
     #[test]

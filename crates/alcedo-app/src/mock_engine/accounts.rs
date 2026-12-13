@@ -152,7 +152,7 @@ impl EngineState {
 
     /// A worker's first connect (`worker/session.rs:198-230`, 665-710):
     /// "Syncing…" and "Connecting…"; then either the refused sign-in, or the
-    /// folders and the inbox, the unread counts and idle.
+    /// folders, the account's rules, the inbox, the unread counts and idle.
     fn connect(&mut self, account: AccountId) -> Vec<SyncEvent> {
         let mut events = vec![
             status(account, tr!("Syncing…")),
@@ -165,6 +165,9 @@ impl EngineState {
         events.push(status(account, tr!("Listing folders…")));
         self.list_new_account_folders(account);
         events.extend(self.folder_list(account));
+        // A new worker asks the server about rules once, before the Inbox
+        // sync (`worker/session.rs:692-694`).
+        events.push(self.rules_settled(account));
         if let Some(inbox) = self.special_folder(account, &SpecialUse::Inbox) {
             events.push(status(account, "Syncing Inbox…".into()));
             events.extend(self.restored_list(inbox));
@@ -328,6 +331,7 @@ impl EngineState {
         state.needs_sign_in.remove(&id);
         state.envelope_policies.remove(&id);
         state.catch_all_domains.remove(&id);
+        self.forget_rules_of(id);
         let mut events = self.drop_queued_sends_of(id);
         events.push(SyncEvent::AccountRemoved(id));
         events
@@ -518,7 +522,7 @@ impl EngineState {
     /// connect again, which fails (`worker/session.rs:133-172`, 218-240); the
     /// command is dropped when the worker is replaced. Only the commands that
     /// go to a worker and would otherwise report the account idle (which
-    /// clears the sign-in banner), plus the signature and From-address
+    /// clears the sign-in banner), plus the signature, From-address and rule
     /// commands, are held here. Not modelled: flags, moves, deletes and sends
     /// for such an account still answer as if it were signed in.
     pub(super) fn parked_account(&self, command: &alcedo_core::UiCommand) -> Option<AccountId> {
@@ -535,7 +539,12 @@ impl EngineState {
             C::UpsertIdentity(identity) => Some(identity.account_id),
             C::DeleteIdentity { id } => self.identity_owner(*id),
             C::SaveImapDraft(draft) => Some(draft.account_id),
-            C::DeleteImapDraft { account, .. } => Some(*account),
+            C::DeleteImapDraft { account, .. }
+            | C::ReorderMessageRules { account, .. }
+            | C::RunMessageRules { account, .. }
+            | C::AdoptServerRules(account) => Some(*account),
+            C::UpsertMessageRule(rule) => Some(rule.account_id),
+            C::DeleteMessageRule { id } => self.rule_owner(*id),
             _ => None,
         }?;
         self.fixture

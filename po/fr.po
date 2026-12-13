@@ -1294,7 +1294,7 @@ msgid "Account chip"
 msgstr "Pastille du compte"
 
 #: crates/alcedo-app/src/mock_engine/accounts.rs:158
-#: crates/alcedo-app/src/mock_engine/accounts.rs:562
+#: crates/alcedo-app/src/mock_engine/accounts.rs:571
 #: crates/alcedo-sync/src/worker/session.rs:199
 #: crates/alcedo-ui/src/folder_bar.rs:582
 #: crates/alcedo-ui/src/folder_bar.rs:654
@@ -1302,7 +1302,7 @@ msgid "Syncing…"
 msgstr "Synchronisation…"
 
 #: crates/alcedo-app/src/mock_engine/accounts.rs:159
-#: crates/alcedo-app/src/mock_engine/accounts.rs:563
+#: crates/alcedo-app/src/mock_engine/accounts.rs:572
 #: crates/alcedo-sync/src/worker/session.rs:676
 msgid "Connecting…"
 msgstr "Connexion…"
@@ -1312,12 +1312,12 @@ msgstr "Connexion…"
 msgid "Listing folders…"
 msgstr "Liste des dossiers…"
 
-#: crates/alcedo-app/src/mock_engine/accounts.rs:252
+#: crates/alcedo-app/src/mock_engine/accounts.rs:255
 #: crates/alcedo-sync/src/runtime.rs:1295
 msgid "Another account already uses this email"
 msgstr "Un autre compte utilise déjà cette adresse"
 
-#: crates/alcedo-app/src/mock_engine/accounts.rs:267
+#: crates/alcedo-app/src/mock_engine/accounts.rs:270
 #: crates/alcedo-sync/src/runtime.rs:1310
 msgid "This address is already a From address on this account"
 msgstr "Cette adresse est déjà une adresse d’expédition de ce compte"
@@ -1330,7 +1330,7 @@ msgstr "Cette adresse est déjà une adresse d’expédition de ce compte"
 msgid "Too many inline images (max 10)"
 msgstr "Trop d’images intégrées (10 au maximum)"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:341
+#: crates/alcedo-app/src/mock_engine/compose.rs:352
 #: crates/alcedo-app/src/state/sending.rs:146
 #: crates/alcedo-app/src/state/sending.rs:235
 #: crates/alcedo-app/src/state/sending.rs:351
@@ -1338,15 +1338,45 @@ msgstr "Trop d’images intégrées (10 au maximum)"
 msgid "Could not queue message for sending"
 msgstr "Impossible de mettre le message en file d’envoi"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:377
+#: crates/alcedo-app/src/mock_engine/compose.rs:388
 #: crates/alcedo-sync/src/worker/sent_copy.rs:825
 msgid "Saving to Sent…"
 msgstr "Enregistrement dans Envoyés…"
 
-#: crates/alcedo-app/src/mock_engine/compose.rs:474
+#: crates/alcedo-app/src/mock_engine/compose.rs:485
 #: crates/alcedo-sync/src/worker/drafts.rs:698
 msgid "This account has no Drafts folder"
 msgstr "Ce compte n’a pas de dossier Brouillons"
+
+#: crates/alcedo-app/src/mock_engine/contacts.rs:73
+#: crates/alcedo-sync/src/runtime.rs:368
+msgid "Cannot delete the Unapproved group"
+msgstr "Impossible de supprimer le groupe Non approuvés"
+
+#: crates/alcedo-app/src/mock_engine/rules.rs:225
+#: crates/alcedo-sync/src/worker/rules.rs:383
+msgid "Ran rules: {n} message updated."
+msgid_plural "Ran rules: {n} messages updated."
+msgstr[0] "Règles appliquées : {n} message mis à jour."
+msgstr[1] "Règles appliquées : {n} messages mis à jour."
+
+#: crates/alcedo-app/src/mock_engine/rules.rs:254
+#: crates/alcedo-sync/src/runtime.rs:940
+#: crates/alcedo-sync/src/runtime.rs:964
+#: crates/alcedo-sync/src/worker/folders.rs:42
+#: crates/alcedo-sync/src/worker/folders.rs:144
+#: crates/alcedo-sync/src/worker/folders.rs:236
+#: crates/alcedo-sync/src/worker/moves.rs:81
+#: crates/alcedo-ui/src/mail/list_actions.rs:439
+msgid "Folder not found"
+msgstr "Dossier introuvable"
+
+#: crates/alcedo-app/src/mock_engine/rules.rs:257
+#: crates/alcedo-app/src/state/moving.rs:180
+#: crates/alcedo-sync/src/worker/moves.rs:86
+#: crates/alcedo-ui/src/mail/list_actions.rs:444
+msgid "Folder cannot hold messages"
+msgstr "Ce dossier ne peut pas contenir de messages"
 
 #: crates/alcedo-app/src/notifications.rs:101
 msgid "Verification code\n{code}"
@@ -2248,12 +2278,6 @@ msgstr "Adresse d’expédition"
 msgid "Cannot copy messages to another account"
 msgstr "Impossible de copier des messages vers un autre compte"
 
-#: crates/alcedo-app/src/state/moving.rs:180
-#: crates/alcedo-sync/src/worker/moves.rs:86
-#: crates/alcedo-ui/src/mail/list_actions.rs:444
-msgid "Folder cannot hold messages"
-msgstr "Ce dossier ne peut pas contenir de messages"
-
 #: crates/alcedo-app/src/state/moving.rs:35
 #: crates/alcedo-core/src/folder_ops.rs:19
 #: crates/alcedo-ui/src/mail/list_actions.rs:160
@@ -2999,10 +3023,6 @@ msgstr "Message introuvable"
 msgid "Couldn't find messages to delete"
 msgstr "Impossible de trouver les messages à supprimer"
 
-#: crates/alcedo-sync/src/runtime.rs:368
-msgid "Cannot delete the Unapproved group"
-msgstr "Impossible de supprimer le groupe Non approuvés"
-
 #: crates/alcedo-sync/src/runtime.rs:931
 msgid "Mail account is not connected"
 msgstr "Le compte de messagerie n’est pas connecté"
@@ -3013,16 +3033,6 @@ msgstr "Le compte de messagerie n’est pas connecté"
 #: crates/alcedo-sync/src/worker/folders.rs:243
 msgid "This folder cannot be modified"
 msgstr "Ce dossier ne peut pas être modifié"
-
-#: crates/alcedo-sync/src/runtime.rs:940
-#: crates/alcedo-sync/src/runtime.rs:964
-#: crates/alcedo-sync/src/worker/folders.rs:42
-#: crates/alcedo-sync/src/worker/folders.rs:144
-#: crates/alcedo-sync/src/worker/folders.rs:236
-#: crates/alcedo-sync/src/worker/moves.rs:81
-#: crates/alcedo-ui/src/mail/list_actions.rs:439
-msgid "Folder not found"
-msgstr "Dossier introuvable"
 
 #: crates/alcedo-sync/src/unsubscribe.rs:13
 msgid "Could not unsubscribe. Try the link in the message."
@@ -3100,12 +3110,6 @@ msgstr "Aucune boîte de réception sur ce compte"
 #: crates/alcedo-sync/src/worker/moves.rs:24
 msgid "No {folder} folder on this account"
 msgstr "Aucun dossier {folder} sur ce compte"
-
-#: crates/alcedo-sync/src/worker/rules.rs:383
-msgid "Ran rules: {n} message updated."
-msgid_plural "Ran rules: {n} messages updated."
-msgstr[0] "Règles appliquées : {n} message mis à jour."
-msgstr[1] "Règles appliquées : {n} messages mis à jour."
 
 #: crates/alcedo-sync/src/worker/search_import.rs:73
 msgid "This account isn't connected"

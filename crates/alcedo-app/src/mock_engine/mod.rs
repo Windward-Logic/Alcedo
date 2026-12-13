@@ -3,9 +3,10 @@
 //! against it with no network, database or keyring.
 //!
 //! Only the commands the desktop screen sends so far are answered (reading,
-//! flags, delete and undo, move and copy, folder operations, search, and
-//! writing mail: send, drafts, snippets, queued sends; see `compose.rs`); every
-//! other command is ignored (logged at debug level).
+//! flags, delete and undo, move and copy, folder operations, search, writing
+//! mail: send, drafts, snippets, queued sends, see `compose.rs`; contacts and
+//! groups, `contacts.rs`; message rules, `rules.rs`); every other command is
+//! ignored (logged at debug level).
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
@@ -14,18 +15,22 @@
 //! account workers that send them a little later in the real engine. In
 //! between it follows the real order: per account its folders, signature,
 //! From addresses and catch-all domains; then the queued sends left by an
-//! earlier run, the address book, the snippets and the people written to. The
+//! earlier run, the address book, the snippets and the people written to;
+//! last, each connected account's rules (a worker's first word once it has
+//! signed in, so after the engine's own start-up events). The
 //! rules live in [`EngineState`], which takes a command and returns the events
 //! to send, so they are tested without a runtime. `MockEngine::start` only
 //! moves commands and events between the channels and that state.
 
 mod accounts;
 mod compose;
+mod contacts;
 mod delete;
 mod fixture;
 mod folders;
 mod moves;
 mod queued_sends;
+mod rules;
 mod search;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -107,7 +112,8 @@ impl EngineState {
     /// some), its signature, its From addresses and its catch-all domains, as
     /// the real engine does; then the unread counts of every account; the
     /// sends queued before the last stop (when there are any); the address
-    /// book; the snippets; and the people written to.
+    /// book; the snippets; the people written to; and each signed-in
+    /// account's rules.
     pub(crate) fn startup_events(&mut self) -> Vec<SyncEvent> {
         let mut events: Vec<SyncEvent> = self
             .fixture
@@ -128,6 +134,7 @@ impl EngineState {
         events.push(self.contacts_changed());
         events.push(self.snippets_changed());
         events.push(self.sent_recipients_changed());
+        events.extend(self.startup_rules());
         events
     }
 
@@ -177,8 +184,7 @@ impl EngineState {
             }
             UiCommand::SelectUnifiedInbox { mode } => {
                 self.list_mode = mode;
-                let list = self.sorted(|envelope| self.is_in_inbox(envelope));
-                vec![list_event(list, mode, EnvelopeListKind::UnifiedInbox)]
+                vec![self.unified_inbox_list()]
             }
             UiCommand::Search {
                 query,
@@ -253,6 +259,25 @@ impl EngineState {
             } => self.delete_imap_draft(account, folder, uid, &message_id),
             UiCommand::UpsertSnippet(snippet) => self.upsert_snippet(snippet),
             UiCommand::DeleteSnippet(id) => self.delete_snippet(id),
+            UiCommand::UpsertContact(draft) => self.upsert_contact(draft),
+            UiCommand::DeleteContacts(ids) => self.delete_contacts(&ids),
+            UiCommand::UpsertGroup(draft) => self.upsert_group(draft),
+            UiCommand::DeleteGroup(id) => self.delete_group(id),
+            UiCommand::PromoteContact(id) => self.promote_contact(id),
+            UiCommand::BlockContact { id } => self.block_contact(id),
+            UiCommand::AllowSender {
+                email,
+                display_name,
+            } => self.allow_sender(&email, &display_name),
+            UiCommand::UpsertMessageRule(rule) => self.upsert_rule(rule),
+            UiCommand::DeleteMessageRule { id } => self.delete_rule(id),
+            UiCommand::ReorderMessageRules { account, ids } => self.reorder_rules(account, &ids),
+            UiCommand::RunMessageRules {
+                account,
+                folder,
+                rule_ids,
+            } => self.run_rules(account, folder, rule_ids),
+            UiCommand::AdoptServerRules(account) => self.adopt_server_rules(account),
             // The real engine ignores it too.
             UiCommand::Compose(_) => Vec::new(),
             other => {
@@ -280,6 +305,14 @@ impl EngineState {
                 .then_with(|| b.id.0.cmp(&a.id.0))
         });
         list
+    }
+
+    /// The unified inbox in the list mode last asked for, as the engine sends
+    /// it after a change to the address book (`refresh_virtual_inboxes`,
+    /// `aggregator.rs:65-71`).
+    fn unified_inbox_list(&self) -> SyncEvent {
+        let list = self.sorted(|envelope| self.is_in_inbox(envelope));
+        list_event(list, self.list_mode, EnvelopeListKind::UnifiedInbox)
     }
 
     fn is_in_inbox(&self, envelope: &Envelope) -> bool {
