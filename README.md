@@ -161,6 +161,8 @@ Run the full 3-pane shell with fake mail and no network:
 ALCEDO_MOCK=1 cargo run -p alcedo
 ```
 
+The mock accounts (Alice Gmail, Bob Outlook, Carol Yahoo) hold short plain-text emails plus a few HTML messages with a text alternative: a newsletter, an order receipt, a product announcement with an inline `cid:` image, a reservation confirmation and a personal email. They live in `crates/alcedo-ui/src/mock/` and load nothing remote.
+
 ## Dragging messages
 
 Drag the list handle onto a folder to **move**. Hold **Ctrl** while dragging, or **right-click-drag** the handle, to **copy** (`UID COPY`).

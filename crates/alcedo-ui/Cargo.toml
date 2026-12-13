@@ -16,6 +16,7 @@ alcedo-html = { workspace = true }
 alcedo-i18n = { workspace = true }
 alcedo-oauth = { workspace = true }
 alcedo-widgets = { workspace = true }
+base64 = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
 directories = { workspace = true }

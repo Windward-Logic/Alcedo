@@ -309,27 +309,33 @@ impl Component for AppModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let (accounts, folders, envelopes, source_envelopes, bodies) = if init.mock {
-            let mock = MockData::new();
-            let source_envelopes = mock.envelopes.clone();
-            (
-                mock.accounts,
-                mock.folders,
-                mock.envelopes,
-                source_envelopes,
-                mock.bodies,
-            )
-        } else {
-            (
-                Vec::new(),
-                HashMap::new(),
-                Vec::new(),
-                Vec::new(),
-                HashMap::new(),
-            )
-        };
-
         let cid_cache = alcedo_widgets::new_cid_cache();
+        let (accounts, folders, envelopes, source_envelopes, bodies, html_bodies, inline_cid_sha) =
+            if init.mock {
+                let mock = MockData::new();
+                mock.fill_cid_cache(&cid_cache);
+                let source_envelopes = mock.envelopes.clone();
+                (
+                    mock.accounts,
+                    mock.folders,
+                    mock.envelopes,
+                    source_envelopes,
+                    mock.bodies,
+                    mock.html_bodies,
+                    mock.inline_cid_sha,
+                )
+            } else {
+                (
+                    Vec::new(),
+                    HashMap::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    HashMap::new(),
+                    HashMap::new(),
+                    HashMap::new(),
+                )
+            };
+
         let mut attachments_by_id = HashMap::new();
         if init.mock {
             mock_seed_meeting_invite(&envelopes, &mut attachments_by_id, &cid_cache);
@@ -410,6 +416,8 @@ impl Component for AppModel {
                 envelopes: envelopes.clone(),
                 source_envelopes: source_envelopes.clone(),
                 bodies: bodies.clone(),
+                html_bodies: html_bodies.clone(),
+                inline_cid_sha: inline_cid_sha.clone(),
                 app_sender: sender.input_sender().clone(),
                 activity: activity.clone(),
             })
