@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::scripted_server::{Reply, scripted_client, scripted_client_with};
-use alcedo_core::{FolderId, is_auth_failure, looks_like_network_failure};
+use alcedo_core::{FolderId, SpecialUse, is_auth_failure, looks_like_network_failure};
 
 /// Outlook answers every command this way while its back end is down.
 const OUTLOOK_DOWN: &str = "BAD User is authenticated but not connected.";
@@ -278,4 +278,66 @@ async fn an_expunge_answer_naming_the_removed_messages_is_done() {
     .await;
 
     client.uid_delete_set("4:5").await.expect("delete");
+}
+
+#[tokio::test]
+async fn a_refused_folder_list_is_an_error_not_no_folders() {
+    let mut client = scripted_client(vec![("LIST", Reply::Tagged(OUTLOOK_DOWN.into()))]).await;
+
+    let result = client.list_folders().await;
+
+    // An empty list reads as "every folder was deleted on the server".
+    let err = result.expect_err("a refused LIST is not an empty folder list");
+    assert_eq!(err.to_string(), "imap: LIST: server answered BAD");
+}
+
+#[tokio::test]
+async fn a_folder_list_cut_off_by_a_clean_close_is_a_lost_connection() {
+    let mut client = scripted_client(vec![(
+        "LIST",
+        Reply::cut_off(&["LIST (\\HasNoChildren) \"/\" INBOX"]),
+    )])
+    .await;
+
+    let err = client
+        .list_folders()
+        .await
+        .expect_err("half a folder list is not the folder list");
+
+    assert_eq!(err.to_string(), "imap: LIST: connection lost");
+}
+
+#[tokio::test]
+async fn a_whole_folder_list_keeps_every_folder() {
+    let mut client = scripted_client(vec![(
+        "LIST \"\" *",
+        Reply::answer(
+            &[
+                "LIST (\\HasNoChildren) \"/\" INBOX",
+                "LIST (\\HasNoChildren \\Sent) \"/\" \"Sent Items\"",
+                "LIST (\\Noselect \\HasChildren) \"/\" Archive",
+                "LIST () \"/\" {12}\r\nArchive/2026",
+                "3 EXISTS",
+            ],
+            "OK LIST completed",
+        ),
+    )])
+    .await;
+
+    let folders = client.list_folders().await.expect("list");
+
+    let names: Vec<(&str, &SpecialUse, bool)> = folders
+        .iter()
+        .map(|f| (f.imap_name.as_str(), &f.special, f.selectable))
+        .collect();
+    assert_eq!(
+        names,
+        vec![
+            ("INBOX", &SpecialUse::Inbox, true),
+            ("Sent Items", &SpecialUse::Sent, true),
+            ("Archive", &SpecialUse::Other, false),
+            ("Archive/2026", &SpecialUse::Other, true),
+        ]
+    );
+    assert!(folders.iter().all(|f| f.delimiter == "/"));
 }

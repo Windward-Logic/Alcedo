@@ -4,10 +4,9 @@ use alcedo_core::{Error, Result, SpecialUse};
 use async_imap::{
     self, Client, Session,
     imap_proto::{self, MailboxDatum, Response, Status},
-    types::{Capabilities, Name, NameAttribute},
+    types::{Capabilities, NameAttribute},
 };
 use chrono::NaiveDate;
-use futures::StreamExt;
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
 
@@ -283,15 +282,27 @@ impl ImapClient {
         &mut self.session
     }
 
-    /// `LIST "" "*"` with SPECIAL-USE / XLIST attribute mapping.
+    /// `LIST "" *` with SPECIAL-USE / XLIST attribute mapping.
+    ///
+    /// Read to its tagged status ([`crate::answer`]): the caller deletes
+    /// every local folder the list does not name, with its mail, so a refused
+    /// or cut-off LIST must be an error, never a short list. async-imap's
+    /// `list` drops the status.
     pub async fn list_folders(&mut self) -> Result<Vec<ListedFolder>> {
-        let list = self.session.list(None, Some("*")).await;
-        let mut stream = list.imap_ctx(|| "LIST failed".to_string())?;
+        debug!("wire: LIST");
         let mut folders = Vec::new();
-        while let Some(item) = stream.next().await {
-            let name = item.imap_ctx(|| "LIST response".to_string())?;
-            folders.push(name_to_folder(&name));
-        }
+        let status = run_and_read(&mut self.session, "LIST \"\" *", "LIST", |response| {
+            if let Response::MailboxData(MailboxDatum::List {
+                name_attributes,
+                delimiter,
+                name,
+            }) = response.parsed
+            {
+                folders.push(listed_folder(name_attributes, delimiter.as_deref(), name));
+            }
+        })
+        .await?;
+        status.map_err(|refusal| refusal.into_error("LIST"))?;
         apply_trash_name_fallback(&mut folders);
         Ok(folders)
     }
@@ -855,12 +866,17 @@ fn parse_capabilities(caps: &Capabilities) -> ImapServerCaps {
     parsed
 }
 
-fn name_to_folder(name: &Name) -> ListedFolder {
-    let delimiter = name.delimiter().unwrap_or("/").to_string();
-    let imap_name = name.name().to_string();
+/// One `* LIST` line as a folder.
+fn listed_folder(
+    attributes: &[NameAttribute<'_>],
+    delimiter: Option<&str>,
+    name: &str,
+) -> ListedFolder {
+    let delimiter = delimiter.unwrap_or("/").to_string();
+    let imap_name = name.to_string();
     ListedFolder {
-        selectable: !name.attributes().contains(&NameAttribute::NoSelect),
-        special: map_special_use(name.attributes(), &imap_name, &delimiter),
+        selectable: !attributes.contains(&NameAttribute::NoSelect),
+        special: map_special_use(attributes, &imap_name, &delimiter),
         imap_name,
         delimiter,
     }
