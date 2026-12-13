@@ -568,6 +568,10 @@ pub struct SignatureDialogDto {
     /// Grows each time Rust has pictures for the editor to put in at its caret.
     pub inline_request: u32,
     pub inline_images: Vec<InlineImageDto>,
+    /// The most bytes of a picture pasted into the editor. Rust checks it
+    /// again; the page only keeps a bigger one off the wire.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub max_pasted_image_bytes: u64,
     pub toast: Option<DialogToastDto>,
     pub labels: SignatureDialogLabels,
 }

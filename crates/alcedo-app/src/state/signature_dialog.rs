@@ -14,15 +14,15 @@
 
 use std::path::PathBuf;
 
-use alcedo_core::{AccountId, UiCommand};
+use alcedo_core::{AccountId, ComposeInline, UiCommand};
 use alcedo_i18n::tr;
 
 use super::account_page::{self, AccountPage};
-use super::attaching::{inline_dto, unread_text};
-use super::{AppState, Effect, IntentError, Outcome, composing};
+use super::attaching::{inline_dto, paste_error_text, unread_text};
+use super::{AppState, Effect, IntentError, Outcome, composing, preferences};
 use crate::attachment_reader::FileRead;
 use crate::compose_attachments::inline_image_client_warning;
-use crate::compose_parts::inline_of;
+use crate::compose_parts::{MAX_PASTED_IMAGE_BYTES, PasteError, inline_of, pasted_image};
 use crate::contract::{DialogToastDto, InlineImageDto, SignatureDialogDto, SignatureDialogLabels};
 use crate::signature_editor::SignatureDraft;
 
@@ -163,19 +163,69 @@ pub(super) fn pictures_read(
     files: Vec<FileRead>,
     out: &mut Outcome,
 ) {
-    let lists = state.attachment_lists();
-    let Ok(open) = dialog_mut(state, dialog) else {
-        return;
-    };
     let mut pictures = Vec::new();
+    let mut refusals = Vec::new();
     for file in files {
         match file {
             Ok(file) => match inline_of(file.name, file.bytes) {
                 Ok(picture) => pictures.push(picture),
-                Err(_) => open.say(tr!("Could not read file")),
+                Err(_) => refusals.push(tr!("Could not read file")),
             },
-            Err(failed) => open.say(unread_text(&failed)),
+            Err(failed) => refusals.push(unread_text(&failed)),
         }
+    }
+    take_pictures(state, dialog, pictures, refusals, out);
+}
+
+/// A picture pasted into the editor: the composer's raw-body path, with the
+/// same size bound and the same check of what the bytes are
+/// ([`pasted_image`]). The dialog's toast says why a picture is refused.
+pub(super) fn picture_pasted(
+    state: &mut AppState,
+    dialog: u32,
+    bytes: Vec<u8>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    dialog_mut(state, dialog)?;
+    match pasted_image(bytes) {
+        Ok(picture) => take_pictures(state, dialog, vec![picture], Vec::new(), out),
+        Err(why) => take_pictures(state, dialog, Vec::new(), vec![paste_error_text(why)], out),
+    }
+    Ok(())
+}
+
+/// The page found a clipboard picture over the limit and did not send it.
+pub(super) fn paste_too_large(
+    state: &mut AppState,
+    dialog: u32,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    dialog_mut(state, dialog)?;
+    take_pictures(
+        state,
+        dialog,
+        Vec::new(),
+        vec![paste_error_text(PasteError::TooLarge)],
+        out,
+    );
+    Ok(())
+}
+
+/// Put `pictures` in the dialog (at most ten in a signature), say each of
+/// `refusals` in its toast, and send the dialog again.
+fn take_pictures(
+    state: &mut AppState,
+    dialog: u32,
+    pictures: Vec<ComposeInline>,
+    refusals: Vec<String>,
+    out: &mut Outcome,
+) {
+    let lists = state.attachment_lists();
+    let Ok(open) = dialog_mut(state, dialog) else {
+        return;
+    };
+    for refusal in refusals {
+        open.say(refusal);
     }
     let (accepted, left_out) = open.draft.add_pictures(pictures);
     if left_out {
@@ -187,19 +237,20 @@ pub(super) fn pictures_read(
     {
         open.say(warning);
     }
-    if accepted.is_empty() {
-        return;
+    if !accepted.is_empty() {
+        tracing::info!(
+            dialog,
+            pictures = accepted.len(),
+            "signature pictures ready"
+        );
+        open.inline_request = open.inline_request.wrapping_add(1);
+        open.inline_batch = accepted.iter().map(inline_dto).collect();
+        out.effects.push(Effect::StoreInlineImages {
+            images: accepted.iter().map(composing::cid_inline).collect(),
+        });
     }
-    tracing::info!(
-        dialog,
-        pictures = accepted.len(),
-        "signature pictures ready"
-    );
-    open.inline_request = open.inline_request.wrapping_add(1);
-    open.inline_batch = accepted.iter().map(inline_dto).collect();
-    out.effects.push(Effect::StoreInlineImages {
-        images: accepted.iter().map(composing::cid_inline).collect(),
-    });
+    // A paste is no intent, so nothing else sends the dialog again.
+    preferences::refresh(state, out);
 }
 
 /// Cancel, Escape or the close button.
@@ -245,6 +296,7 @@ impl AppState {
             preview: dialog.draft.plain_preview(),
             inline_request: dialog.inline_request,
             inline_images: dialog.inline_batch.clone(),
+            max_pasted_image_bytes: MAX_PASTED_IMAGE_BYTES as u64,
             toast: dialog.toast.clone(),
             labels: SignatureDialogLabels {
                 title: tr!("Signature"),

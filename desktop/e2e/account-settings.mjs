@@ -9,7 +9,7 @@
 // password is changed: a password the mock server refuses brings the
 // sign-in notice, a good one takes it away, and the field shows the saved
 // password's placeholder again after each save. A From address is added and
-// a signature written in the shared editor frame, with a picture. Each change is checked
+// a signature written in the shared editor frame, with a picture inserted and one pasted (and two pastes refused). Each change is checked
 // where the app shows it after the engine answered. "Account Settings…" in
 // the folder pane opens the page again; a new message from Carol's Inbox
 // then offers the new From address and carries the new signature.
@@ -239,6 +239,33 @@ try {
   } finally {
     rmSync(LOGO, { force: true });
   }
+  // A picture pasted into the editor takes the composer's road: raw bytes to
+  // Rust, which checks them. WebKitWebDriver has no way to put a picture on the
+  // clipboard, so the paste event is made in the frame (a DataTransfer holding
+  // a File), which runs the frame's own paste handler and everything after it.
+  const pasteInEditor = (script) =>
+    inEditor(`(() => {
+      const box = document.getElementById('editor');
+      box.focus();
+      const data = new DataTransfer();
+      data.items.add(${script});
+      box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+  const imagesInEditor = () => inEditor(`document.querySelectorAll('#editor img').length`);
+  const dialogToast = () => value(`document.querySelector('.signature-dialog .dialog-toast')?.textContent ?? null`);
+  if ((await imagesInEditor()) !== 1) throw new Error('the editor starts with the one picture');
+  await pasteInEditor(
+    `new File([Uint8Array.from(atob('${PNG_BASE64}'), (c) => c.charCodeAt(0))], 'clip.png', { type: 'image/png' })`,
+  );
+  await waitUntil('the pasted picture in the editor', async () => (await imagesInEditor()) === 2);
+  // What is no picture is refused by Rust, whatever the page calls it.
+  await pasteInEditor(`new File(['<svg onload=alert(1)>'], 'clip.png', { type: 'image/png' })`);
+  await waitUntil('the refusal of a paste that is no picture', async () => (await dialogToast()) === 'Could not paste that image');
+  // One over the limit is refused by the page, and Rust tells the person.
+  await pasteInEditor(`new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' })`);
+  await waitUntil('the refusal of a paste that is too big', async () => /too large to paste/.test((await dialogToast()) ?? ''));
+  if ((await imagesInEditor()) !== 2) throw new Error('a refused picture went in');
   await app.click(await element('.signature-dialog .pill.suggested'));
   await waitUntil('the dialog gone', async () => !(await value(`Boolean(document.querySelector('.signature-dialog'))`)));
   await waitUntil('the signature row', async () => (await signatureRow()) === 'carol at home');

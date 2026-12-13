@@ -28,6 +28,7 @@ const signatureDialog = (over: Partial<SignatureDialogDto> = {}): SignatureDialo
   preview: 'Hi,\n-- \ncarol',
   inline_request: 0,
   inline_images: [],
+  max_pasted_image_bytes: 10485760,
   toast: null,
   labels: {
     title: 'Signature',

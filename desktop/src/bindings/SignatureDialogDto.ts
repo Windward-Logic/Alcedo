@@ -32,4 +32,9 @@ preview: string,
 /**
  * Grows each time Rust has pictures for the editor to put in at its caret.
  */
-inline_request: number, inline_images: Array<InlineImageDto>, toast: DialogToastDto | null, labels: SignatureDialogLabels, };
+inline_request: number, inline_images: Array<InlineImageDto>, 
+/**
+ * The most bytes of a picture pasted into the editor. Rust checks it
+ * again; the page only keeps a bigger one off the wire.
+ */
+max_pasted_image_bytes: number, toast: DialogToastDto | null, labels: SignatureDialogLabels, };

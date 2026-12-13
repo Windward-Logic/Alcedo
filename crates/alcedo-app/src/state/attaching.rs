@@ -71,6 +71,9 @@ pub(super) fn paste_too_large(
     id: u32,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
+    if signature_dialog::owns(state, id) {
+        return signature_dialog::paste_too_large(state, id, out);
+    }
     composing::known(state, id)?;
     notices::say_about(state, id, paste_error_text(PasteError::TooLarge), out);
     Ok(())
@@ -147,6 +150,13 @@ impl AppState {
     /// A picture from the clipboard, as the page sent it: raw bytes, nothing
     /// said about them is believed.
     pub fn paste_image(&mut self, composer: u32, bytes: Vec<u8>) -> Result<Outcome, IntentError> {
+        // The signature dialog's number is no message's; its editor takes the
+        // picture by the same road.
+        if signature_dialog::owns(self, composer) {
+            let mut out = Outcome::default();
+            signature_dialog::picture_pasted(self, composer, bytes, &mut out)?;
+            return Ok(out);
+        }
         let format = composing::known(self, composer)?.format;
         let mut out = Outcome::default();
         match pasted_image(bytes) {
@@ -346,7 +356,7 @@ pub(super) fn unread_text(failed: &FailedRead) -> String {
     }
 }
 
-fn paste_error_text(why: PasteError) -> String {
+pub(super) fn paste_error_text(why: PasteError) -> String {
     match why {
         PasteError::TooLarge => trf!(
             "That image is too large to paste (the limit is {limit})",

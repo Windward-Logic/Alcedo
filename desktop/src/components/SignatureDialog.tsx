@@ -75,6 +75,14 @@ export function SignatureDialog({ dialog, fontPx, spellCheck, send }: Props) {
     send({ type: 'TypeSignature', dialog: id, html });
   };
 
+  /** A picture pasted into the editor goes to Rust as raw bytes, as the
+   * composer's does; a bigger one is only reported. Rust checks both again. */
+  const pasteImage = async (image: Blob) => {
+    if (image.size > dialog.max_pasted_image_bytes) return send({ type: 'PastedImageTooLarge', id });
+    const bytes = new Uint8Array(await image.arrayBuffer());
+    await ipc.attachPasted(id, bytes).catch((error: unknown) => console.debug('paste refused', error));
+  };
+
   const close = () => send({ type: 'CloseSignatureDialog', dialog: id });
   const save = async () => {
     let html = source;
@@ -202,6 +210,7 @@ export function SignatureDialog({ dialog, fontPx, spellCheck, send }: Props) {
                 onReady={onReady}
                 onHtml={onHtml}
                 onKey={onEditorKey}
+                onImage={(image) => void pasteImage(image)}
               />
             )}
           </div>

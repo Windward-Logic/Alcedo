@@ -730,6 +730,142 @@ fn a_file_that_is_not_a_picture_is_refused_in_the_dialog() {
     assert_eq!(dialog.inline_request, 0);
 }
 
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n pixels";
+
+/// The signature dialog of Carol's page, open.
+fn open_carols_dialog(session: &mut Session) -> SignatureDialogDto {
+    let account = carol(session);
+    open_page(session, account);
+    open_signature(session);
+    signature_dialog(session)
+}
+
+fn dialog_patch(out: &Outcome) -> Option<SignatureDialogDto> {
+    out.patches.iter().find_map(|kind| match kind {
+        PatchKind::Preferences {
+            preferences: Some(preferences),
+        } => preferences.page.as_ref()?.signature_dialog.clone(),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_picture_pasted_into_the_signature_dialog_goes_in_at_the_caret() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+
+    let out = session.state.paste_image(dialog, PNG.to_vec()).unwrap();
+
+    let stored = out
+        .effects
+        .iter()
+        .any(|effect| matches!(effect, Effect::StoreInlineImages { images } if images.len() == 1 && images[0].bytes == PNG));
+    assert!(stored, "the editor can show the picture");
+    let shown = dialog_patch(&out).expect("the dialog is sent again at once");
+    assert_eq!(shown.inline_request, 1);
+    assert_eq!(shown.inline_images.len(), 1);
+    assert_eq!(shown.inline_images[0].name, "image.png");
+    assert!(shown.toast.is_none());
+}
+
+#[test]
+fn a_pasted_signature_picture_is_kept_when_the_signature_is_saved() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    session.state.paste_image(dialog, PNG.to_vec()).unwrap();
+    let shown = signature_dialog(&session).inline_images[0].clone();
+
+    let html = format!(r#"<p>carol</p><img src="cid:{}">"#, shown.content_id);
+    let saved = upserted_signature(&save_signature(&mut session, &html));
+    assert_eq!(saved.inlines.len(), 1);
+    assert_eq!(saved.inlines[0].bytes, PNG);
+}
+
+#[test]
+fn a_signature_picture_over_the_limit_is_refused_with_the_size_in_the_dialogs_toast() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    let mut huge = PNG.to_vec();
+    huge.resize(crate::compose_parts::MAX_PASTED_IMAGE_BYTES + 1, 0);
+
+    let out = session.state.paste_image(dialog, huge).unwrap();
+
+    assert!(
+        !out.effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::StoreInlineImages { .. }))
+    );
+    let shown = dialog_patch(&out).expect("the toast is sent at once");
+    let text = shown.toast.expect("a toast").text;
+    assert!(
+        text.contains("too large to paste") && text.contains("10"),
+        "{text}"
+    );
+    assert_eq!(shown.inline_request, 0);
+    assert!(shown.inline_images.is_empty());
+}
+
+#[test]
+fn the_page_can_report_a_signature_picture_it_did_not_send_because_it_was_too_big() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    session.apply(Intent::PastedImageTooLarge { id: dialog });
+    let toast = signature_dialog(&session).toast.expect("a toast").text;
+    assert!(toast.contains("too large to paste"), "{toast}");
+}
+
+#[test]
+fn pasted_bytes_that_are_not_a_picture_are_refused_in_the_signature_dialog() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    session
+        .state
+        .paste_image(dialog, b"<svg onload=alert(1)>".to_vec())
+        .unwrap();
+    let shown = signature_dialog(&session);
+    assert_eq!(
+        shown.toast.map(|t| t.text).as_deref(),
+        Some("Could not paste that image")
+    );
+    assert!(shown.inline_images.is_empty());
+}
+
+#[test]
+fn a_paste_for_a_closed_signature_dialog_is_refused() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    session.apply(Intent::CloseSignatureDialog { dialog });
+    assert!(session.state.paste_image(dialog, PNG.to_vec()).is_err());
+}
+
+#[test]
+fn a_signature_takes_ten_pasted_pictures_and_says_so_for_the_eleventh() {
+    let mut session = session();
+    let dialog = open_carols_dialog(&mut session).id;
+    // Each picture differs, so each is its own; the page puts each in the
+    // editor, which is what counts them.
+    let mut html = String::from("<p>carol</p>");
+    for n in 0..10u8 {
+        let mut picture = PNG.to_vec();
+        picture.push(n);
+        session.state.paste_image(dialog, picture).unwrap();
+        let shown = signature_dialog(&session).inline_images[0].clone();
+        html.push_str(&format!(r#"<img src="cid:{}">"#, shown.content_id));
+        session.apply(Intent::TypeSignature {
+            dialog,
+            html: html.clone(),
+        });
+    }
+    let mut eleventh = PNG.to_vec();
+    eleventh.push(99);
+    session.state.paste_image(dialog, eleventh).unwrap();
+    let shown = signature_dialog(&session);
+    assert_eq!(
+        shown.toast.map(|t| t.text).as_deref(),
+        Some("Too many inline images (max 10)")
+    );
+}
+
 #[test]
 fn cancel_sends_nothing_and_leaving_the_page_closes_the_dialogs() {
     let mut session = session();
