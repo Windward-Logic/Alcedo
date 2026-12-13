@@ -33,6 +33,10 @@ async function renderPopOut() {
     </IpcContext>,
   );
   await screen.findByRole('textbox', { name: 'Subject' });
+  // The composer mounted when the snapshot arrived, outside act: let its
+  // mount effects run now, or the first one can run at the test's first
+  // keystroke and drop the body typed (seen with a cold cache after npm ci).
+  await act(async () => {});
   let seq = standardScreen.snapshot.seq;
   const emit = (kind: PatchKind) => act(() => fake.emit({ seq: ++seq, kind }));
   fake.ipc.intent.mockClear();
