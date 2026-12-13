@@ -127,6 +127,28 @@ pub(super) async fn appended_copy_internaldate(
     }
 }
 
+/// Delete older server copies of a draft that was just appended again. The
+/// new copy is saved and the composer told: a refused delete keeps the older
+/// copy on the server, as when a server ignored the delete before. Only a
+/// lost connection or a sign-in failure stops the save.
+pub(super) async fn delete_replaced_draft_copies(
+    state: &mut WorkerImapState,
+    stale: &[u32],
+) -> Result<()> {
+    for chunk_set in format_uid_set_chunks(stale, 250) {
+        match state.client_mut().uid_delete_set(&chunk_set).await {
+            Ok(()) => {}
+            Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => {
+                return Err(err);
+            }
+            Err(err) => {
+                warn!(uid_set = %chunk_set, error = %err, "older draft copies not deleted after APPEND");
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn draft_uid_confirmed_absent(
     state: &mut WorkerImapState,
     stored: &alcedo_store::StoredMessage,
@@ -948,11 +970,7 @@ pub(super) async fn save_imap_draft(
         save_detail,
     });
 
-    if !stale.is_empty() {
-        for chunk_set in format_uid_set_chunks(&stale, 250) {
-            state.client_mut().uid_delete_set(&chunk_set).await?;
-        }
-    }
+    delete_replaced_draft_copies(state, &stale).await?;
 
     emit_folder_envelopes(store, drafts.id, events).await?;
     sync_selected_mailbox(state, account, drafts, store, events, server_rules, false).await?;

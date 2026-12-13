@@ -11,7 +11,7 @@ use futures::{Stream, StreamExt};
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
 
-use crate::answer::run_and_read;
+use crate::answer::{Refusal, run_and_read};
 use crate::tls::{self, ImapTransport};
 use crate::xoauth2::Xoauth2Authenticator;
 
@@ -426,17 +426,40 @@ impl ImapClient {
         Ok(self.uid_search(&format!("UID {uid}")).await?.contains(&uid))
     }
 
-    /// `UID STORE` and drain the responses (every STORE here is `.SILENT`).
-    async fn store(&mut self, uid_set: &str, query: &str) -> async_imap::error::Result<()> {
-        let mut stream = self.session.uid_store(uid_set, query).await?;
-        while stream.next().await.is_some() {}
-        Ok(())
+    /// `UID STORE`, read to its tagged status ([`crate::answer`]): a refusal
+    /// is not "done". async-imap's `uid_store` drops the status, so a flag
+    /// change, a `\Deleted` before an EXPUNGE or the un-flagging that spares
+    /// other mail read as done when the server refused them. Every STORE here
+    /// is `.SILENT`; FETCH lines for flags changed elsewhere are skipped.
+    async fn store(
+        &mut self,
+        uid_set: &str,
+        query: &str,
+    ) -> Result<std::result::Result<(), Refusal>> {
+        debug!(uid_set, query, "wire: UID STORE");
+        let command = format!("UID STORE {uid_set} {query}");
+        run_and_read(&mut self.session, &command, "UID STORE", |_| {}).await
+    }
+
+    /// [`Self::store`], with a refusal as an error.
+    async fn store_or_fail(&mut self, uid_set: &str, query: &str) -> Result<()> {
+        let status = self.store(uid_set, query).await?;
+        status.map_err(|refusal| refusal.into_error("UID STORE"))
+    }
+
+    /// [`Self::store`] on a set that may name no message (`1:*` of an empty
+    /// folder): `false` when the server says it named none.
+    async fn store_if_any(&mut self, uid_set: &str, query: &str) -> Result<bool> {
+        match self.store(uid_set, query).await? {
+            Ok(()) => Ok(true),
+            Err(refusal) if refusal.says_no_match() => Ok(false),
+            Err(refusal) => Err(refusal.into_error("UID STORE")),
+        }
     }
 
     async fn store_each(&mut self, uid_set: &str, queries: &[String]) -> Result<()> {
         for query in queries {
-            let result = self.store(uid_set, query).await;
-            result.imap_ctx(|| format!("UID STORE {uid_set}"))?;
+            self.store_or_fail(uid_set, query).await?;
         }
         Ok(())
     }
@@ -470,19 +493,15 @@ impl ImapClient {
 
     /// Mark every message in the selected mailbox as `\Seen`.
     pub async fn uid_store_seen_all(&mut self) -> Result<()> {
-        match self.uid_store_flags_set("1:*", Some(true), None).await {
-            Err(Error::Imap(message)) if imap_empty_set_error(&message) => Ok(()),
-            other => other,
+        for query in flag_store_queries(Some(true), None) {
+            self.store_if_any("1:*", &query).await?;
         }
+        Ok(())
     }
 
     /// Flag `uid_set` `\Deleted`. `false` when the set matched no message.
     async fn flag_deleted(&mut self, uid_set: &str) -> Result<bool> {
-        match self.store(uid_set, DELETED_ADD).await {
-            Ok(()) => Ok(true),
-            Err(err) if imap_empty_set_error(&err.to_string()) => Ok(false),
-            Err(err) => Err(Error::Imap(format!("UID STORE {uid_set} \\Deleted: {err}"))),
-        }
+        self.store_if_any(uid_set, DELETED_ADD).await
     }
 
     /// Flag every message `\Deleted` and expunge the mailbox.
@@ -535,13 +554,13 @@ impl ImapClient {
             Vec::new()
         });
         let bystander_sets = format_uid_set_chunks(&bystanders, UID_CHUNK);
+        // A refused un-flag stops here: the EXPUNGE would delete that mail.
         for set in &bystander_sets {
-            let result = self.store(set, DELETED_REMOVE).await;
-            result.imap_ctx(|| format!("UID STORE {set} -\\Deleted"))?;
+            self.store_or_fail(set, DELETED_REMOVE).await?;
         }
         drain_expunge(self.session.expunge().await, || "EXPUNGE".to_string()).await?;
         for set in &bystander_sets {
-            if let Err(err) = self.store(set, DELETED_ADD).await {
+            if let Err(err) = self.store_or_fail(set, DELETED_ADD).await {
                 warn!(
                     chunk_set = %set,
                     error = %err,

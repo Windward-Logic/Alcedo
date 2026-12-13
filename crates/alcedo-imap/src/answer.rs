@@ -1,10 +1,10 @@
 //! One command's answer, read up to its own tagged status line.
 //!
-//! async-imap's `uid_search`, `fetch` and `uid_fetch` stop at the tagged line
+//! async-imap's `uid_search`, `fetch`, `uid_fetch` and `uid_store` stop at the tagged line
 //! and drop it, so a server's `NO` or `BAD` comes back as success with
 //! whatever arrived first (usually nothing), and so does a connection that
-//! ends part way. Callers read that as "no such message" or "nothing
-//! changed". Those commands are sent with `run_command` and their answer is
+//! ends part way. Callers read that as "no such message", "nothing
+//! changed" or "done". Those commands are sent with `run_command` and their answer is
 //! read here instead.
 
 use alcedo_core::{Error, Result};
@@ -19,16 +19,20 @@ use crate::tls::ImapTransport;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Refusal {
     status: &'static str,
+    says_no_match: bool,
 }
 
 impl Refusal {
-    fn new(status: &Status) -> Self {
+    fn new(status: &Status, information: Option<&str>) -> Self {
         let status = match status {
             Status::No => "NO",
             Status::Bad => "BAD",
             _ => "an unexpected status",
         };
-        Self { status }
+        Self {
+            says_no_match: status == "NO" && information.is_some_and(says_no_message_matched),
+            status,
+        }
     }
 
     /// `{command}: server answered NO`. Servers echo arguments back (a
@@ -39,6 +43,19 @@ impl Refusal {
     pub(crate) fn into_error(self, command: &str) -> Error {
         Error::Imap(format!("{command}: server answered {}", self.status))
     }
+
+    /// A `NO` whose words say the set named no message ("No matching
+    /// messages"), which a `STORE` or `EXPUNGE` of `1:*` on an empty folder
+    /// can get. Only those commands may read it as "nothing to do"; a `BAD`
+    /// never means that.
+    pub(crate) fn says_no_match(self) -> bool {
+        self.says_no_match
+    }
+}
+
+fn says_no_message_matched(information: &str) -> bool {
+    let lower = information.to_ascii_lowercase();
+    lower.contains("no matching") || lower.contains("no messages")
 }
 
 /// One response that is not the awaited tagged line.
@@ -127,7 +144,7 @@ fn tagged_status(
         information,
         "wire: server refused a command"
     );
-    Err(Refusal::new(status))
+    Err(Refusal::new(status, information))
 }
 
 #[cfg(test)]
@@ -136,11 +153,20 @@ mod tests {
 
     #[test]
     fn a_refusal_names_the_command_and_status_only() {
-        let refusal = Refusal::new(&Status::Bad);
+        let refusal = Refusal::new(&Status::Bad, Some("Unknown argument <a@b.c>"));
 
         assert_eq!(
             refusal.into_error("UID SEARCH").to_string(),
             "imap: UID SEARCH: server answered BAD"
         );
+    }
+
+    #[test]
+    fn only_a_no_that_says_the_set_was_empty_reads_as_empty() {
+        assert!(Refusal::new(&Status::No, Some("No matching messages")).says_no_match());
+        assert!(Refusal::new(&Status::No, Some("No messages")).says_no_match());
+        assert!(!Refusal::new(&Status::No, Some("Permission denied")).says_no_match());
+        assert!(!Refusal::new(&Status::No, None).says_no_match());
+        assert!(!Refusal::new(&Status::Bad, Some("No messages")).says_no_match());
     }
 }

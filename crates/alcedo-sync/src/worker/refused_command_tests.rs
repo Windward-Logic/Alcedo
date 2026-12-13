@@ -148,3 +148,291 @@ async fn a_lost_connection_before_the_date_of_a_draft_append_still_stops_the_sav
     let err = date.expect_err("a lost connection is not an unknown date");
     assert!(session::is_recoverable_disconnect(&err), "{err}");
 }
+
+fn select_answer(exists: u32) -> Reply {
+    Reply::Answer {
+        untagged: vec![
+            format!("{exists} EXISTS"),
+            "OK [UIDVALIDITY 1] UIDs valid".to_string(),
+            "OK [UIDNEXT 9] Predicted next UID".to_string(),
+        ],
+        tagged: "OK [READ-WRITE] Select completed".to_string(),
+    }
+}
+
+/// A Trash folder holding two messages (UIDs 3 and 4).
+async fn add_trash(fixture: &CopyFixture) -> FolderId {
+    let trash = Folder {
+        account_id: fixture.account.id,
+        uidvalidity: Some(1),
+        ..test_support::folder_named(0, SpecialUse::Trash, "Trash", true)
+    };
+    let stored = fixture
+        .store
+        .replace_folders_with_mode(
+            fixture.account.id,
+            &[trash],
+            Some(alcedo_store::FolderReplaceMode::SelectRefresh),
+        )
+        .await
+        .expect("trash");
+    let id = stored[0].id;
+    let envelopes = [
+        test_support::copy_envelope(&fixture.account, id, 3, 0),
+        test_support::copy_envelope(&fixture.account, id, 4, 0),
+    ];
+    fixture
+        .store
+        .upsert_envelopes(&envelopes, None)
+        .await
+        .expect("trash mail");
+    id
+}
+
+async fn live_count(fixture: &CopyFixture, id: FolderId) -> u32 {
+    fixture
+        .store
+        .folder_live_count(id)
+        .await
+        .expect("live count")
+}
+
+#[tokio::test]
+async fn a_refused_read_mark_is_not_shown_done() {
+    // A shared folder the user may read but not change.
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            (
+                "UID STORE",
+                Reply::Tagged("NO [NOPERM] Permission denied".into()),
+            ),
+            (
+                "UID FETCH",
+                Reply::answer(&["2 FETCH (UID 8 FLAGS ())"], "OK done"),
+            ),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::flags::set_flag(
+        &mut state,
+        &fixture.account,
+        fixture.lookalike,
+        Some(true),
+        None,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "read mark reported done");
+    assert!(!fixture.is_seen(fixture.lookalike).await, "shown read");
+}
+
+#[tokio::test]
+async fn a_refused_read_mark_whose_check_is_refused_too_hides_nothing() {
+    // Outlook with its back end down refuses the STORE and the FETCH that
+    // checks the message; an unknown answer is not "the message is gone".
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            ("UID STORE", Reply::Tagged(OUTLOOK_DOWN.into())),
+            ("UID FETCH", Reply::Tagged(OUTLOOK_DOWN.into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::flags::set_flag(
+        &mut state,
+        &fixture.account,
+        fixture.lookalike,
+        Some(true),
+        None,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "read mark reported done");
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "row hidden"
+    );
+}
+
+#[tokio::test]
+async fn a_refused_mark_folder_read_is_not_shown_done() {
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            ("UID STORE", Reply::Tagged(OUTLOOK_DOWN.into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::flags::mark_folder_read(
+        &mut state,
+        &fixture.account,
+        fixture.all_mail,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "mark folder read reported done");
+    assert!(!fixture.is_seen(fixture.copy).await, "shown read");
+}
+
+#[tokio::test]
+async fn a_delete_whose_deleted_flag_was_refused_leaves_the_message_listed() {
+    // No Trash folder: the delete removes the message from the mailbox.
+    let fixture = CopyFixture::new().await;
+    let (mut state, log) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            (
+                "UID STORE",
+                Reply::Tagged("NO [NOPERM] Permission denied".into()),
+            ),
+            ("UID SEARCH", Reply::answer(&["SEARCH"], "OK done")),
+            ("EXPUNGE", Reply::Tagged("OK Expunge completed".into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::delete::delete_message(
+        &mut state,
+        &fixture.account,
+        fixture.lookalike,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(
+        result.is_err(),
+        "delete reported done: {:?}",
+        log.commands()
+    );
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "row hidden"
+    );
+}
+
+#[tokio::test]
+async fn a_draft_batch_delete_whose_deleted_flag_was_refused_leaves_the_drafts_listed() {
+    let fixture = CopyFixture::new().await;
+    let drafts = folder(&fixture, fixture.all_mail).await;
+    let locator = |id, uid, hdr: &str| alcedo_store::MessageLocator {
+        id,
+        account_id: fixture.account.id,
+        folder_id: fixture.all_mail,
+        uid,
+        message_id_hdr: Some(hdr.to_string()),
+    };
+    let messages = vec![
+        locator(fixture.copy, 7, test_support::COPY_MESSAGE_ID),
+        locator(fixture.lookalike, 8, "<lookalike@example.com>"),
+    ];
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            (
+                "UID SEARCH HEADER Message-ID \"<hello",
+                Reply::answer(&["SEARCH 7"], "OK done"),
+            ),
+            (
+                "UID SEARCH HEADER Message-ID \"<lookalike",
+                Reply::answer(&["SEARCH 8"], "OK done"),
+            ),
+            ("UID SEARCH UID", Reply::answer(&["SEARCH 7 8"], "OK done")),
+            ("UID SEARCH", Reply::answer(&["SEARCH"], "OK done")),
+            ("UID STORE", Reply::Tagged(OUTLOOK_DOWN.into())),
+            ("EXPUNGE", Reply::Tagged("OK Expunge completed".into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::delete::delete_draft_messages_batch(
+        &mut state,
+        &fixture.account,
+        &drafts,
+        messages,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "delete reported done");
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "rows hidden"
+    );
+}
+
+#[tokio::test]
+async fn a_refused_empty_trash_is_not_done() {
+    let fixture = CopyFixture::new().await;
+    let trash = add_trash(&fixture).await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![
+            ("SELECT", select_answer(2)),
+            ("UID STORE", Reply::Tagged(OUTLOOK_DOWN.into())),
+            ("EXPUNGE", Reply::Tagged("OK Expunge completed".into())),
+        ],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result =
+        super::folders::empty_folder(&mut state, &fixture.account, trash, &fixture.store, &events)
+            .await;
+
+    assert!(result.is_err(), "Empty Trash reported done");
+    assert_eq!(live_count(&fixture, trash).await, 2, "Trash shown empty");
+}
+
+#[tokio::test]
+async fn a_refused_clean_up_after_a_draft_append_keeps_the_save() {
+    // The new copy is saved and the composer told; the older copy stays on
+    // the server, as when the server ignored the delete before.
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![("UID STORE", Reply::Tagged(OUTLOOK_DOWN.into()))],
+    )
+    .await;
+
+    let result = super::drafts::delete_replaced_draft_copies(&mut state, &[40, 41]).await;
+
+    assert!(result.is_ok(), "{result:?}");
+}
+
+#[tokio::test]
+async fn a_lost_connection_in_the_clean_up_after_a_draft_append_still_stops() {
+    let (mut state, _) =
+        state_with(ImapServerCaps::default(), vec![("UID STORE", Reply::Close)]).await;
+
+    let result = super::drafts::delete_replaced_draft_copies(&mut state, &[40, 41]).await;
+
+    let err = result.expect_err("a lost connection is not a kept copy");
+    assert!(session::is_recoverable_disconnect(&err), "{err}");
+}
