@@ -96,13 +96,19 @@ pub fn send_delay_label(seconds: u32) -> String {
 }
 
 /// The tracking pixel's address, only when inserting it is on and the
-/// address is HTTPS.
+/// address is a well-formed HTTPS one with a host. The engine refuses to send
+/// anything else, so a malformed address is left out here, not sent into a
+/// failing send.
 pub fn effective_tracking_pixel_url(insert: bool, url: &str) -> Option<String> {
     if !insert {
         return None;
     }
     let trimmed = url.trim();
-    trimmed.starts_with("https://").then(|| trimmed.to_string())
+    if !trimmed.starts_with("https://") {
+        return None;
+    }
+    let parsed = url::Url::parse(trimmed).ok()?;
+    (parsed.scheme() == "https" && parsed.host_str().is_some()).then(|| trimmed.to_string())
 }
 
 /// Empty (the system language) or a dictionary name such as `en_US`:
@@ -197,6 +203,17 @@ mod tests {
             None
         );
         assert_eq!(effective_tracking_pixel_url(true, ""), None);
+    }
+
+    #[test]
+    fn a_malformed_tracking_pixel_url_is_never_used() {
+        for bad in [
+            "https://",
+            "https://exa mple.com/p.gif",
+            "https://[::1/p.gif",
+        ] {
+            assert_eq!(effective_tracking_pixel_url(true, bad), None, "{bad}");
+        }
     }
 
     #[test]
