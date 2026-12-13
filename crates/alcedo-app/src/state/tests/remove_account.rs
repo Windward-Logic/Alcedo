@@ -52,6 +52,13 @@ fn write(session: &mut Session, subject: &str, text: &str) -> u32 {
     id
 }
 
+/// A message written, then popped out into a window of its own.
+fn write_in_window(session: &mut Session, subject: &str, text: &str) -> u32 {
+    let id = write(session, subject, text);
+    session.apply(Intent::PopOut { id });
+    id
+}
+
 fn list_accounts(session: &Session) -> Vec<AccountId> {
     session
         .state
@@ -537,31 +544,122 @@ fn undo_of_a_delete_over_two_accounts_brings_back_the_others_mail_only() {
     assert_eq!(undeleted, [alices]);
 }
 
+/// Remove every account, Alice's last.
+fn remove_all_but_alice_then_alice(session: &mut Session) -> Outcome {
+    let (alice, bob, carol) = (
+        account(session, ALICE),
+        account(session, BOB),
+        account(session, 2),
+    );
+    remove(session, bob);
+    remove(session, carol);
+    remove(session, alice)
+}
+
 #[test]
-fn removing_the_last_account_during_the_delay_sends_nothing_and_says_so() {
-    // Known loss, as before this task (then at the delay's end): with no
-    // account left the message cannot be kept (3.9's rule closes it; GNOME
-    // keeps it open on the removed account), and its file went when it was
-    // queued.
+fn removing_the_last_account_during_the_delay_keeps_the_message_open_and_written_down() {
+    // GNOME keeps the message: its send fails (at the delay's end there) and
+    // it comes back on the account it was written for. Here it fails at once,
+    // as for any removed account, since its queued copy went with the account.
     let mut session = Session::inbox();
     let (id, token) = hold_send(&mut session);
-    let (alice, bob, carol) = (
-        account(&session, ALICE),
-        account(&session, BOB),
-        account(&session, 2),
-    );
-    remove(&mut session, bob);
-    remove(&mut session, carol);
+    let alice = account(&session, ALICE);
 
-    let out = remove(&mut session, alice);
+    let out = remove_all_but_alice_then_alice(&mut session);
 
     assert!(
         session
             .toast_texts()
             .contains(&"Send failed: Could not queue message for sending".to_string())
     );
-    assert!(composer(&session).is_none());
-    assert!(!writes_file(&out, id));
+    let back = open(&session);
+    assert_eq!(back.id, id);
+    assert_eq!(back.subject, "Lunch");
+    assert!(back.is_shown);
+    assert_eq!(back.account, alice, "on the account it was written for");
+    assert!(writes_file(&out, id), "written down at once");
     assert_eq!(session.engine.queued_send_count(), 0);
     assert!(session.state.send_delay_elapsed(token).commands.is_empty());
+}
+
+#[test]
+fn messages_being_written_stay_open_when_the_last_account_goes() {
+    let mut session = Session::inbox();
+    let alice = account(&session, ALICE);
+    let other = write_in_window(&mut session, "Notes", "Keep these");
+    let id = write(&mut session, "Plan", "Last words");
+
+    let out = remove_all_but_alice_then_alice(&mut session);
+
+    let inline = open(&session);
+    assert_eq!(inline.id, id);
+    assert_eq!(inline.subject, "Plan");
+    assert!(inline.body.starts_with("Last words"), "{:?}", inline.body);
+    assert_eq!(inline.account, alice);
+    assert!(inline.from_choices.is_empty(), "no account to send from");
+    let [window] = session.windows().try_into().expect("its window stays");
+    assert_eq!((window.id, window.subject.as_str()), (other, "Notes"));
+    assert!(!clears_file(&out, id) && !clears_file(&out, other));
+}
+
+#[test]
+fn a_message_with_no_account_left_is_kept_in_its_file_and_not_sent() {
+    let mut session = Session::inbox();
+    let id = write(&mut session, "Plan", "Last words");
+    remove_all_but_alice_then_alice(&mut session);
+    session.apply(Intent::ComposerBody {
+        id,
+        body: "Last words, and more".into(),
+        format: BodyFormat::Plain,
+    });
+
+    let local = session.state.autosave_local(id);
+    assert!(writes_file(&local, id), "its file keeps it");
+    assert_eq!(
+        saves_to_drafts(&session.state.autosave_imap(id)),
+        0,
+        "no Drafts folder"
+    );
+
+    session.apply(Intent::RecipientAdd {
+        id,
+        field: crate::contract::RecipientField::To,
+        text: "pat@example.com".into(),
+    });
+    let sent = session.apply(Intent::Send { id });
+    assert!(sent.commands.is_empty(), "{:?}", sent.commands);
+    assert!(
+        !sent
+            .effects
+            .iter()
+            .any(|e| matches!(e, Effect::HoldSend { .. }))
+    );
+    assert!(
+        session
+            .toast_texts()
+            .contains(&"Could not queue message for sending".to_string()),
+        "{:?}",
+        session.toast_texts()
+    );
+    assert!(open(&session).is_shown);
+}
+
+#[test]
+fn a_message_with_no_account_left_moves_to_the_next_account_added() {
+    let mut session = Session::inbox();
+    let mut ada = session.state.accounts[ALICE].clone();
+    let id = write(&mut session, "Plan", "Last words");
+    remove_all_but_alice_then_alice(&mut session);
+
+    ada.id = AccountId(uuid::Uuid::from_u128(0xada));
+    ada.email = "ada@mail.example".into();
+    session
+        .state
+        .apply_event(alcedo_core::SyncEvent::AccountAdded(ada.clone()), &base());
+
+    let moved = open(&session);
+    assert_eq!(moved.id, id);
+    assert_eq!(moved.account, ada.id);
+    assert!(moved.body.starts_with("Last words"), "{:?}", moved.body);
+    assert!(!moved.from_choices.is_empty());
 }

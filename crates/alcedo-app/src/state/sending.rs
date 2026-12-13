@@ -135,11 +135,16 @@ fn refusal(state: &AppState, composer: &Composer) -> Option<String> {
     if composer.reads_pending > 0 {
         return Some(tr!("Still attaching files. Try again in a moment."));
     }
-    let account_email = state
+    let Some(account_email) = state
         .accounts
         .iter()
         .find(|account| account.id == composer.account)
-        .map(|account| account.email.as_str())?;
+        .map(|account| account.email.as_str())
+    else {
+        // Its account was removed (the last one): there is nothing to send
+        // with. GNOME's engine gives these words at the delay's end.
+        return Some(tr!("Could not queue message for sending"));
+    };
     let (identities, _) = composing::own_addresses(state, composer.account);
     if resolve_compose_from_text(&composer.from, account_email, identities).is_err() {
         return Some(tr!("Email is invalid"));

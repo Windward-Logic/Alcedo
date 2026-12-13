@@ -710,7 +710,7 @@ pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<Co
 }
 
 /// [`draft_of`] for a message that is not the one on screen (one held before
-/// sending). `None` when its account is no longer known.
+/// sending). A message whose account is gone keeps its From text as typed.
 pub(super) fn draft_from(
     state: &AppState,
     composer: &Composer,
@@ -719,14 +719,17 @@ pub(super) fn draft_from(
     let account = state
         .accounts
         .iter()
-        .find(|account| account.id == composer.account)?;
+        .find(|account| account.id == composer.account);
     let identities = state
         .composing
         .identities
         .get(&composer.account)
         .map(Vec::as_slice)
         .unwrap_or(&[]);
-    let (identity_id, custom_from) = composer.identity_for_from(account, identities);
+    let (identity_id, custom_from) = match account {
+        Some(account) => composer.identity_for_from(account, identities),
+        None => composer.typed_from(),
+    };
     let strings = |field: &Recipients| -> Vec<String> {
         let typed = field.pending.trim();
         field
@@ -837,6 +840,12 @@ impl Composer {
         self.shown = true;
         self.focus = ComposerFocus::Body;
         self.focus_request += 1;
+    }
+
+    /// The From field as typed, for a message whose account is gone.
+    fn typed_from(&self) -> (Option<alcedo_core::IdentityId>, Option<String>) {
+        let text = self.from.trim();
+        (None, (!text.is_empty()).then(|| text.to_string()))
     }
 
     /// What the From field holds, as the engine names it: one of the account's
@@ -1298,7 +1307,10 @@ pub(super) fn open_prepared(
 }
 
 /// Accounts were added, changed or removed. A message whose account went away
-/// moves to another; with none left it cannot be kept.
+/// moves to another. With none left it stays, open, on the account it was
+/// written for (GNOME's `refresh_all_composer_from`): its file is kept, it
+/// cannot be sent or saved to a Drafts folder, and it moves to the next
+/// account added.
 pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
     let accounts = &state.accounts;
     state
@@ -1321,16 +1333,18 @@ pub(super) fn accounts_changed(state: &mut AppState, out: &mut Outcome) {
         })
         .map(|composer| composer.id)
         .collect();
-    for id in orphans {
-        match compose_account(state) {
-            Some(next) => retarget(state, id, next, out),
-            None => {
-                // With no account left the message cannot be kept or sent.
-                if let Some((_, Was::Window)) = state.composing.take(id) {
-                    close_window(state, id, out);
-                }
-            }
+    let Some(next) = compose_account(state) else {
+        if !orphans.is_empty() {
+            tracing::info!(
+                messages = orphans.len(),
+                "no account left: the messages being written stay open"
+            );
         }
+        patch_every(state, out);
+        return;
+    };
+    for id in orphans {
+        retarget(state, id, next, out);
     }
     patch_every(state, out);
 }
@@ -1560,11 +1574,13 @@ impl AppState {
             .collect()
     }
 
+    /// A message whose account is gone (the last one was removed) is drawn
+    /// too, with no From choices.
     fn composer_dto_of(&self, composer: &Composer) -> Option<ComposerDto> {
         let account = self
             .accounts
             .iter()
-            .find(|account| account.id == composer.account)?;
+            .find(|account| account.id == composer.account);
         let lists = self.attachment_lists();
         let identities = self
             .composing
@@ -1589,10 +1605,12 @@ impl AppState {
                 .collect(),
             account: composer.account,
             from: composer.from.clone(),
-            from_choices: from_choices(identities)
-                .iter()
-                .map(|choice| from_label(choice, account, identities))
-                .collect(),
+            from_choices: account.map_or_else(Vec::new, |account| {
+                from_choices(identities)
+                    .iter()
+                    .map(|choice| from_label(choice, account, identities))
+                    .collect()
+            }),
             to: composer.to.dto(),
             cc: composer.cc.dto(),
             bcc: composer.bcc.dto(),

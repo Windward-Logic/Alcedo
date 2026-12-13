@@ -352,7 +352,7 @@ fn identities_fill_the_from_list_and_a_chosen_address_is_kept() {
 }
 
 #[test]
-fn removing_the_composers_account_moves_it_and_the_last_one_closes_it() {
+fn removing_the_composers_account_moves_it_and_the_last_one_leaves_it_open() {
     let mut session = Session::inbox();
     compose(&mut session);
     subject(&mut session, "Plan");
@@ -370,7 +370,10 @@ fn removing_the_composers_account_moves_it_and_the_last_one_closes_it() {
             .state
             .apply_event(SyncEvent::AccountRemoved(*id), &base());
     }
-    assert!(composer(&session).is_none());
+    // GNOME keeps the message on the account it was on.
+    let kept = open(&session);
+    assert_eq!(kept.account, ids[ids.len() - 1]);
+    assert_eq!(kept.subject, "Plan");
 }
 
 #[test]

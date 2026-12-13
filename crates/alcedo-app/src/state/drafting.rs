@@ -136,8 +136,17 @@ impl AppState {
     }
 
     /// The long pause ended: save the message in its account's Drafts folder.
+    /// A message whose account is gone has none; its file keeps it.
     pub fn autosave_imap(&mut self, composer: u32) -> Outcome {
         let mut out = Outcome::default();
+        let has_account = self.composing.get(composer).is_some_and(|open| {
+            self.accounts
+                .iter()
+                .any(|account| account.id == open.account)
+        });
+        if !has_account {
+            return out;
+        }
         let Some(open) = composer_of(self, composer) else {
             return out;
         };
