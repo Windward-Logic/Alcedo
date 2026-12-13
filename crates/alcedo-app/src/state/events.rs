@@ -37,7 +37,6 @@ pub(super) fn apply<Tz: TimeZone>(
             identities: list,
         } => {
             composing::identities_updated(state, account, list, &mut out);
-            identities::identities_updated(state, account);
         }
         SyncEvent::SmtpEnvelopePolicy { account, policy } => {
             identities::policy_updated(state, account, policy);
@@ -398,7 +397,7 @@ fn engine_error(
         .and_then(|id| state.accounts.iter().find(|a| a.id == id))
         .map(|a| a.email.clone());
     let toast = sync_error_toast(email.as_deref(), message);
-    account_page::engine_refused(state, account, &toast);
+    account_page::engine_refused(state, account, message, &toast);
     let title = redact_url_userinfo(message);
     state.record_sync_failure(account, &title, message);
     let elapsed = state.utc_now() - state.started_at.unwrap_or_else(|| state.utc_now());

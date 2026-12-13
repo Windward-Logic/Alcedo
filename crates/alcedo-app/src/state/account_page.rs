@@ -6,7 +6,9 @@
 //!   and sends `UiCommand::UpdateAccount`. A refusal marks its row and says
 //!   why in the window's toast. The engine's `AccountUpdated` puts the page
 //!   back to the saved account (GNOME's `mark_account_saved`), passwords
-//!   back to the placeholder; its `Error` for the account ends the wait.
+//!   back to the placeholder. Only an `Error` the account update can end
+//!   with ([`crate::account_refusals`]) ends the wait; a background sync's
+//!   error shows as usual and the wait stays.
 //! - "Sign in again" is 4.4's browser sign-in. As in GNOME, the account then
 //!   gets the page's rows as they are plus the new tokens.
 //! - The photo: the system's file dialog, then the owner reads and crops the
@@ -17,7 +19,6 @@
 //!   update, as GNOME does. Its dialogs and the signature dialog
 //!   ([`super::signature_dialog`]) sit over the page and go with it.
 
-use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use alcedo_core::{Account, AccountId, OAuthTokens, UiCommand};
@@ -28,6 +29,7 @@ use super::preferences::{self, Window};
 use super::sign_in::{self, SignInFailure};
 use super::signature_dialog::{self, SignatureDialog};
 use super::{AppState, Effect, IntentError, Outcome, composing, notices};
+use crate::account_refusals::{is_account_update_refusal, is_identity_refusal};
 use crate::account_settings_form::{
     AccountSettingsForm, SAVED_PASSWORD_MASK, TypedPasswords, settings_field_for_message,
 };
@@ -58,9 +60,8 @@ pub(super) struct AccountPage {
     revision: u32,
     resets: u32,
     error_field: Option<AccountFormField>,
-    /// A save went to the engine and its answer has not come: the number it
-    /// was sent under.
-    saving: Option<u32>,
+    /// A save went to the engine and its answer has not come.
+    saving: bool,
     /// Where to go once the engine has saved the account.
     leave_after_save: Option<Leave>,
     /// The "Sign in again" this page started, while it runs.
@@ -74,32 +75,10 @@ pub(super) struct AccountPage {
     /// Number of the last "From address" dialog opened on this page.
     pub(super) last_dialog: u32,
     pub(super) identity_dialog: Option<IdentityDialog>,
-    /// From-address changes sent to the engine whose answers have not come,
-    /// by the number each was sent under. The engine answers in order, so a
-    /// refusal belongs to whichever of these and the save was sent first.
-    pub(super) awaiting_identity: VecDeque<u32>,
-    /// Numbers what this page sends that the engine answers.
-    last_sent: u32,
     pub(super) signature: Option<SignatureDialog>,
 }
 
 impl AccountPage {
-    fn next_sent(&mut self) -> u32 {
-        self.last_sent = self.last_sent.wrapping_add(1);
-        self.last_sent
-    }
-
-    /// A save goes to the engine.
-    fn start_saving(&mut self) {
-        self.saving = Some(self.next_sent());
-    }
-
-    /// A From-address change goes to the engine.
-    pub(super) fn await_identity(&mut self) {
-        let sent = self.next_sent();
-        self.awaiting_identity.push_back(sent);
-    }
-
     /// Rust wrote over rows the page holds as typed: they give way.
     pub(super) fn bump_revision(&mut self) {
         self.revision = self.revision.wrapping_add(1);
@@ -132,7 +111,7 @@ pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) 
         revision: 0,
         resets: 0,
         error_field: None,
-        saving: None,
+        saving: false,
         leave_after_save: None,
         sign_in: None,
         photo_pick: 0,
@@ -140,8 +119,6 @@ pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) 
         from_rows,
         last_dialog: 0,
         identity_dialog: None,
-        awaiting_identity: VecDeque::new(),
-        last_sent: 0,
         signature: None,
     });
     out.commands
@@ -328,7 +305,7 @@ pub(super) fn sign_in_ended(
         return;
     }
     tracing::info!(account = ?page.account, "account signed in again from its page");
-    page.start_saving();
+    page.saving = true;
     out.commands.push(UiCommand::UpdateAccount {
         id: page.account,
         update,
@@ -357,7 +334,7 @@ pub(super) fn account_updated(state: &mut AppState, account: &Account, out: &mut
     page.revision = page.revision.wrapping_add(1);
     page.resets = page.resets.wrapping_add(1);
     page.error_field = None;
-    page.saving = None;
+    page.saving = false;
     if let Some(leave) = page.leave_after_save.take() {
         preferences::go(state, leave, out);
     }
@@ -382,28 +359,35 @@ pub(super) fn account_removed(state: &mut AppState, email: &str, out: &mut Outco
     }
 }
 
-/// The engine refused something for `account`. While its page waits for a
-/// save, the wait ends there and the window says why: the main window's
-/// toast is under the Preferences window.
-pub(super) fn engine_refused(state: &mut AppState, account: Option<AccountId>, toast: &str) {
+/// The engine sent `message` (shown as `toast`) for `account`. When it is
+/// the refusal of what the account's open page sent, by its text
+/// ([`crate::account_refusals`]), the window says why: the main window's
+/// toast is under the Preferences window. A refused Save ends its wait and
+/// leaves nothing to do once saved. Anything else (a background sync of the
+/// account) is not the page's.
+pub(super) fn engine_refused(
+    state: &mut AppState,
+    account: Option<AccountId>,
+    message: &str,
+    toast: &str,
+) {
     let Some(account) = account else {
         return;
     };
     let Some(page) = page_of_account(state, account) else {
         return;
     };
-    let is_identity_first = page
-        .awaiting_identity
-        .front()
-        .is_some_and(|identity| page.saving.is_none_or(|save| *identity < save));
-    if is_identity_first {
-        // GNOME's dialog is gone already: the window says why.
-        page.awaiting_identity.pop_front();
-    } else if page.saving.take().is_some() {
+    if page.saving && is_account_update_refusal(message) {
+        tracing::info!(
+            page = page.id,
+            "account settings: the engine refused the save"
+        );
+        page.saving = false;
         page.leave_after_save = None;
-    } else {
+    } else if !is_identity_refusal(message) {
         return;
     }
+    // GNOME's From-address dialog is gone already: the window says why.
     preferences::toast(state, toast.to_string());
 }
 
@@ -441,7 +425,7 @@ fn send_update(
         return;
     }
     tracing::info!(account = ?page.account, "account settings: saving");
-    page.start_saving();
+    page.saving = true;
     page.leave_after_save = leave;
     // GNOME sends the group's policy and domains first, then the account.
     out.commands

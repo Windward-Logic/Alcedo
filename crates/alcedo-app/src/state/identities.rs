@@ -129,9 +129,7 @@ pub(super) fn save(
         }
         Ok(identity) => {
             tracing::info!(page, dialog, account = ?account_id, "from address: saving");
-            let open = account_page::page_mut(state, page)?;
-            open.identity_dialog = None;
-            open.await_identity();
+            account_page::page_mut(state, page)?.identity_dialog = None;
             out.commands.push(UiCommand::UpsertIdentity(identity));
         }
     }
@@ -154,18 +152,9 @@ pub(super) fn delete(
         return Err(IntentError::UnknownIdentity);
     }
     tracing::info!(page, account = ?account, "from address: deleting");
-    account_page::page_mut(state, page)?.await_identity();
     out.commands
         .push(UiCommand::DeleteIdentity { id: identity });
     Ok(())
-}
-
-/// The engine sent the From addresses of `account`: an add or change the
-/// page waited for has been saved.
-pub(super) fn identities_updated(state: &mut AppState, account: AccountId) {
-    if let Some(page) = account_page::page_of_account(state, account) {
-        page.awaiting_identity.pop_front();
-    }
 }
 
 /// The engine said the envelope policy of `account`.

@@ -797,7 +797,7 @@ fn the_policy_answer_does_not_take_back_typed_rows() {
 }
 
 #[test]
-fn a_refusal_belongs_to_what_was_sent_first() {
+fn a_refusal_belongs_to_what_its_text_answers() {
     let mut session = session();
     let account = carol(&session);
     open_page(&mut session, account);
@@ -808,27 +808,89 @@ fn a_refusal_belongs_to_what_was_sent_first() {
     );
     save(&mut session);
     add_address(&mut session, "", "carol.work@yahoo.com");
-
-    // The engine refuses the save, then takes the address.
     let refusal = |message: &str| SyncEvent::Error {
         account: Some(account),
         message: message.into(),
     };
-    session.state.apply_event(refusal("save refused"), &base());
+
+    // A From-address refusal (the store's) is the dialog's, said in the
+    // window; the Save still waits.
+    session
+        .state
+        .apply_event(refusal("store: identity email already exists"), &base());
     assert_eq!(
         toast(&session).as_deref(),
-        Some("carol@yahoo.com: save refused")
+        Some("carol@yahoo.com: store: identity email already exists")
     );
+    // The account update's refusal is the Save's.
     session
-        .unsent
-        .retain(|command| matches!(command, UiCommand::UpsertIdentity(_)));
-    session.answer();
-    assert_eq!(emails(&session), ["carol.work@yahoo.com"]);
+        .state
+        .apply_event(refusal("Another account already uses this email"), &base());
+    assert_eq!(
+        toast(&session).as_deref(),
+        Some("carol@yahoo.com: Another account already uses this email")
+    );
 
-    // Nothing waits any more: a later error is not the page's.
-    session.state.apply_event(refusal("sync broke"), &base());
+    // Nothing waits any more: a later store error is not the page's.
+    session
+        .state
+        .apply_event(refusal("store: sync broke"), &base());
     assert_ne!(
         toast(&session).as_deref(),
-        Some("carol@yahoo.com: sync broke")
+        Some("carol@yahoo.com: store: sync broke")
+    );
+}
+
+#[test]
+fn a_delete_the_engine_does_not_answer_blocks_nothing() {
+    // The engine only logs a delete of an address it cannot find
+    // (`alcedo-sync/src/runtime.rs:735`); a later refusal of a Save is the
+    // Save's, and the Save's "leave" ends with it.
+    let mut session = session();
+    let account = alice(&session);
+    open_page(&mut session, account);
+    session.answer();
+    let club = page(&session).from_addresses[1].identity;
+    let id = page(&session).id;
+    session.apply(Intent::DeleteIdentity {
+        page: id,
+        identity: club,
+    });
+    session.unsent.clear(); // never answered
+
+    // Save and leave, with an address another account has: refused.
+    session.apply(Intent::EditAccountSettings {
+        page: id,
+        change: AccountSettingsChange::Email {
+            value: "carol@yahoo.com".into(),
+        },
+    });
+    session.apply(Intent::LeaveAccountPage { page: id });
+    session.apply(Intent::AnswerLeaveAccountPage {
+        page: id,
+        answer: crate::contract::LeaveAnswer::Save,
+        passwords: AccountPasswords::default(),
+    });
+    session.answer();
+    assert_eq!(
+        toast(&session).as_deref(),
+        Some("alice@gmail.com: Another account already uses this email")
+    );
+
+    // A later save of the account (from elsewhere) does not take the page
+    // away: the refused Save's leave is over.
+    let saved = session
+        .state
+        .accounts
+        .iter()
+        .find(|known| known.id == account)
+        .cloned()
+        .unwrap();
+    session
+        .state
+        .apply_event(SyncEvent::AccountUpdated(saved), &base());
+    assert!(
+        prefs(&session).and_then(|prefs| prefs.page).is_some(),
+        "the page stays"
     );
 }

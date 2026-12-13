@@ -556,6 +556,54 @@ fn save_in_the_question_leaves_once_the_engine_saved() {
 }
 
 #[test]
+fn a_sync_error_during_a_save_keeps_the_leave() {
+    let mut session = session();
+    let carol = carol(&session);
+    let page = open_page(&mut session, carol);
+    edit(
+        &mut session,
+        AccountSettingsChange::DisplayName {
+            value: "Carol B".into(),
+        },
+    );
+    let window = prefs(&session).unwrap().id;
+    session.apply(Intent::ClosePreferences { id: window });
+    session.apply(Intent::AnswerLeaveAccountPage {
+        page: page.id,
+        answer: LeaveAnswer::Save,
+        passwords: AccountPasswords::default(),
+    });
+
+    // A background sync of the account fails before the engine answers.
+    session.state.apply_event(
+        SyncEvent::Error {
+            account: Some(carol),
+            message: "imap: NO [UNAVAILABLE] Folder sync failed".into(),
+        },
+        &base(),
+    );
+    assert!(
+        session
+            .toast_texts()
+            .iter()
+            .any(|text| text.contains("Folder sync failed")),
+        "it shows as usual"
+    );
+    assert_ne!(
+        toast(&session).as_deref(),
+        Some("carol@yahoo.com: imap: NO [UNAVAILABLE] Folder sync failed"),
+        "not as the Save's refusal"
+    );
+
+    session.answer();
+    assert!(
+        prefs(&session).is_none(),
+        "the Save still closes the window"
+    );
+    assert_eq!(saved_account(&session, carol).display_name, "Carol B");
+}
+
+#[test]
 fn a_removed_account_takes_its_page_with_it() {
     let mut session = session();
     let carol = carol(&session);
