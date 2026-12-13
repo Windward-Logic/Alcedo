@@ -20,6 +20,7 @@ function renderPane(overrides: Partial<Parameters<typeof FolderPane>[0]> = {}) {
     onDropMessage: vi.fn(),
     onOpenMenu: vi.fn(),
     onAddAccount: vi.fn(),
+    onChooseAccount: vi.fn(),
     ...overrides,
   };
   render(<FolderPane {...props} />);
@@ -135,5 +136,89 @@ describe('FolderPane', () => {
     const props = renderPane();
     await userEvent.click(screen.getByRole('button', { name: 'Add Account' }));
     expect(props.onAddAccount).toHaveBeenCalledOnce();
+  });
+
+  describe('with the account switcher (picker layout)', () => {
+    const [alice, bob] = snapshot.accounts as [(typeof snapshot.accounts)[0], (typeof snapshot.accounts)[0]];
+    const picker = { current: bob.id, caption: { text: '3 accounts', needs_attention: false } };
+    const unread = [
+      { account: alice.id, inbox: 4, total: 9 },
+      { account: bob.id, inbox: 7, total: 9 },
+    ];
+    const switcherButton = () => screen.getByRole('button', { name: 'Switch account' });
+
+    it("shows only the current account's folders, with no account headings and no footer", () => {
+      renderPane({ picker, unread });
+      const bobTree = snapshot.folder_trees.find((t) => t.account === bob.id)!;
+      const aliceOnly = snapshot.folder_trees
+        .find((t) => t.account === alice.id)!
+        .nodes.filter((n) => !bobTree.nodes.some((b) => b.name === n.name));
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(bobTree.nodes.length);
+      for (const node of aliceOnly) expect(screen.queryByText(node.name)).toBeNull();
+      // "Add Account" is in the popover only.
+      expect(screen.queryByRole('button', { name: 'Add Account' })).toBeNull();
+    });
+
+    it('shows the current account, its caption and its Inbox count on the button', () => {
+      renderPane({ picker, unread });
+      const button = switcherButton();
+      expect(within(button).getByText(bob.label)).toBeInTheDocument();
+      expect(within(button).getByText('3 accounts')).toBeInTheDocument();
+      expect(within(button).getByLabelText('7 unread')).toBeInTheDocument();
+      expect(button).toHaveAttribute('title', bob.email);
+    });
+
+    it('draws a caption that needs attention, with the warning mark', () => {
+      renderPane({
+        picker: { current: bob.id, caption: { text: 'Sign-in required', needs_attention: true } },
+        needsSignIn: [bob.id],
+        unread,
+      });
+      const button = switcherButton();
+      expect(within(button).getByText('Sign-in required')).toHaveClass('attention');
+      expect(button).toHaveAttribute('title', 'Sign-in required');
+    });
+
+    it('lists every account in the popover with a check on the current one, and chooses one', async () => {
+      const props = renderPane({ picker, unread, needsSignIn: [alice.id] });
+      await userEvent.click(switcherButton());
+      const rows = screen.getAllByRole('menuitemradio');
+      expect(rows).toHaveLength(snapshot.accounts.length);
+      expect(rows.map((row) => row.getAttribute('aria-checked'))).toEqual(
+        snapshot.accounts.map((account) => String(account.id === bob.id)),
+      );
+      expect(within(rows[0]!).getByText('Sign-in required')).toBeInTheDocument();
+      expect(within(rows[0]!).getByLabelText('4 unread')).toBeInTheDocument();
+      await userEvent.click(rows[0]!);
+      expect(props.onChooseAccount).toHaveBeenCalledExactlyOnceWith(alice.id);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('opens Add Account from the popover, and Escape closes the popover and keeps the focus', async () => {
+      const props = renderPane({ picker, unread });
+      await userEvent.click(switcherButton());
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Add Account' }));
+      expect(props.onAddAccount).toHaveBeenCalledOnce();
+
+      await userEvent.click(switcherButton());
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(switcherButton()).toHaveFocus();
+      expect(props.onChooseAccount).not.toHaveBeenCalled();
+    });
+
+    it('asks to choose an account when none is current', () => {
+      renderPane({ picker: { current: null, caption: null } });
+      expect(within(switcherButton()).getByText('Select account')).toBeInTheDocument();
+      expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    });
+
+    it('does not fold the current account away', () => {
+      const trees = snapshot.folder_trees.map((tree) => ({ ...tree, collapsed: true }));
+      renderPane({ picker, trees });
+      expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+    });
   });
 });

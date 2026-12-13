@@ -148,6 +148,8 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             accounts={screen.accounts}
             needsSignIn={screen.authRequired.map((notice) => notice.account)}
             trees={screen.folderTrees}
+            picker={screen.accountPicker}
+            unread={screen.unread}
             view={screen.view}
             width={settings.folder_pane_width}
             menuButton={screen.list.header.main_menu.map((button) => (
@@ -157,6 +159,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
             onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
             onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
+            onChooseAccount={(account) => sendAfterBody({ type: 'ChooseAccount', account })}
             onAddAccount={() => runAction('app.add-account')}
             onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
             onOpenMenu={(target, at) => {

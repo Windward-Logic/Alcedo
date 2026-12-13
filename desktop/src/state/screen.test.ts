@@ -60,14 +60,25 @@ describe('applyPatch', () => {
     expect(screen.rules).toEqual({ dialog: null, editor: null });
     expect(screen.shortcuts).toBeNull();
     expect(screen.about).toBeNull();
+    expect(screen.accountPicker).toBeNull();
     const pane = contactsPane();
     const dialog = rulesDialog({ id: 2 });
-    const about = { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' };
+    const about = {
+      title: 'About',
+      name: 'Alcedo',
+      version: '1.2.3',
+      close: 'Close',
+      legal: 'Legal',
+      back: 'Back',
+      license: 'GPL-3.0-or-later',
+      license_url: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    };
     const kinds = [
       { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },
       { type: 'Rules', rules: { dialog, editor: null } },
       { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } },
       { type: 'About', dialog: about },
+      { type: 'AccountPicker', picker: { current: 'a', caption: null } },
     ] as const;
     let next = screen;
     for (const kind of kinds) {
@@ -79,6 +90,7 @@ describe('applyPatch', () => {
     expect(next.rules.dialog).toEqual(dialog);
     expect(next.shortcuts?.title).toBe('Keyboard Shortcuts');
     expect(next.about).toEqual(about);
+    expect(next.accountPicker).toEqual({ current: 'a', caption: null });
   });
 
   it('reports a gap and a stale patch', () => {

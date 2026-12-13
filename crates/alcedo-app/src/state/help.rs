@@ -11,6 +11,10 @@ use alcedo_i18n::tr;
 use super::{AppState, Effect, Outcome};
 use crate::contract::{AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto};
 
+/// What GNOME's About says (`.license("GPL-3.0-or-later")`).
+const LICENSE: &str = "GPL-3.0-or-later";
+const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
+
 #[derive(Debug, Default)]
 pub(super) struct HelpDialogs {
     shortcuts_open: bool,
@@ -72,6 +76,10 @@ impl AppState {
             name: "Alcedo".to_string(),
             version: self.config.version.clone(),
             close: tr!("Close"),
+            legal: tr!("Legal"),
+            back: tr!("Back"),
+            license: LICENSE.to_string(),
+            license_url: LICENSE_URL.to_string(),
         })
     }
 }

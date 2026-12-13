@@ -34,6 +34,10 @@ pub(super) struct FolderWork {
     date_delete: Option<DateDelete>,
     /// A folder just created, to open once it is listed: account and path.
     created: Option<(AccountId, String)>,
+    /// An account chosen in the picker whose folders have not arrived: its
+    /// default folder opens when they do. Any view the person chooses first
+    /// ends the wait.
+    pub(super) pending_account: Option<AccountId>,
 }
 
 impl FolderWork {
@@ -51,6 +55,7 @@ impl FolderWork {
     /// The user chose a view; the saved one is no longer wanted.
     pub(super) fn end_restore(&mut self) {
         self.pending_restore = None;
+        self.pending_account = None;
     }
 }
 
@@ -322,6 +327,7 @@ pub(super) fn folders_updated<Tz: TimeZone>(
     out: &mut Outcome,
 ) {
     try_restore(state, now, out);
+    super::account_picker::folders_arrived(state, account, out);
     let listed = state.folders.get(&account);
     let listed = listed.map(Vec::as_slice).unwrap_or(&[]);
     let created = state
@@ -386,21 +392,11 @@ pub(super) fn account_removed<Tz: TimeZone>(
     }
 }
 
-/// The folder pane's account actions (picker mode, account order, hidden
-/// accounts, the "Folders" group, the divider) answer this until 5.11a/b
-/// build them.
+/// The folder pane's account actions (account order, hidden accounts, the
+/// "Folders" group, the divider) answer this until 5.11b builds them.
 const PANE_NOT_YET: IntentError = IntentError::NotYet {
     what: "this folder pane action",
 };
-
-/// The account picker: `account` becomes the current account.
-pub(super) fn choose_account(
-    _state: &mut AppState,
-    _account: AccountId,
-    _out: &mut Outcome,
-) -> Result<(), IntentError> {
-    Err(PANE_NOT_YET)
-}
 
 /// An account header dropped in front of `before`.
 pub(super) fn reorder_account(

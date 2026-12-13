@@ -1,0 +1,75 @@
+/* GNOME's About dialog: 360 px wide, the icon with a soft shadow, the name in
+   the title size, the version as a pill and one boxed row. */
+
+.dialog.about-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: 100%;
+  min-height: 200px;
+  padding: 0;
+  background: var(--window-bg);
+  overflow: hidden;
+}
+
+.about-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 12px 12px;
+}
+
+.about-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.about-icon {
+  margin-bottom: 12px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
+}
+
+.dialog .about-name {
+  margin: 0 0 12px;
+  font-size: 1.8571rem;
+  font-weight: 800;
+}
+
+.about-version {
+  margin-bottom: 24px;
+  padding: 3px 18px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--badge-fg);
+  font-weight: 700;
+}
+
+.about-rows {
+  align-self: stretch;
+}
+
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.8571rem 1rem;
+  border-radius: 12px;
+  text-align: left;
+}
+
+.about-row:hover {
+  background: var(--banner-button-bg);
+}
+
+.about-legal {
+  padding: 12px 18px 24px;
+  text-align: left;
+  user-select: text;
+}
+
+.about-legal a {
+  color: var(--link);
+}

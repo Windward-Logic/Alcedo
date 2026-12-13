@@ -6,7 +6,19 @@ import { standardScreen } from '../test/screenFixture';
 import { AboutDialog } from './AboutDialog';
 
 const closed = fromSnapshot(standardScreen.snapshot);
-const open = { ...closed, about: { title: 'Info', name: 'Alcedo', version: '1.2.3', close: 'Schließen' } };
+const open = {
+  ...closed,
+  about: {
+    title: 'Info',
+    name: 'Alcedo',
+    version: '1.2.3',
+    close: 'Schließen',
+    legal: 'Rechtliches',
+    back: 'Zurück',
+    license: 'GPL-3.0-or-later',
+    license_url: 'https://www.gnu.org/licenses/gpl-3.0.html',
+  },
+};
 
 describe('AboutDialog', () => {
   it('draws nothing while closed', () => {
@@ -19,6 +31,30 @@ describe('AboutDialog', () => {
     render(<AboutDialog screen={open} send={send} />);
     expect(screen.getByText('1.2.3')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+    expect(send.mock.calls).toEqual([[{ type: 'CloseAbout' }]]);
+  });
+
+  it('opens the licence page, and its link goes out as OpenLink, not as a page change', () => {
+    const send = vi.fn();
+    render(<AboutDialog screen={open} send={send} />);
+    fireEvent.click(screen.getByRole('button', { name: /Rechtliches/ }));
+    const link = screen.getByRole('link', { name: 'GPL-3.0-or-later' });
+    const allowed = fireEvent.click(link);
+    expect(allowed).toBe(false);
+    expect(send.mock.calls).toEqual([[{ type: 'OpenLink', url: 'https://www.gnu.org/licenses/gpl-3.0.html' }]]);
+  });
+
+  it('goes back from the licence page on Escape or Back, and closes from the first page on Escape', () => {
+    const send = vi.fn();
+    render(<AboutDialog screen={open} send={send} />);
+    fireEvent.click(screen.getByRole('button', { name: /Rechtliches/ }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Rechtliches/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(screen.queryByRole('link')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(send.mock.calls).toEqual([[{ type: 'CloseAbout' }]]);
   });
 });

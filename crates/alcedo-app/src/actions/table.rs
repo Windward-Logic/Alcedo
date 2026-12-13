@@ -610,7 +610,7 @@ pub const ACTIONS: &[ActionSpec] = &[
         id: "app.about",
         label: || trs!("About"),
         palette: palette(Category::View, ActionIcon::About, &[]),
-        enabled_when: not_yet,
+        intent: |_| Some(Intent::OpenAbout),
         ..PLAIN
     },
     ActionSpec {

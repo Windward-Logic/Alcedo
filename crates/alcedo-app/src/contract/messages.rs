@@ -11,6 +11,7 @@ use super::dto::{
     ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
     SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
+use super::folder_pane::AccountPickerDto;
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
 use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesAction,
@@ -762,6 +763,8 @@ pub struct Snapshot {
     pub shortcuts: Option<ShortcutsDialogDto>,
     /// The About dialog, while it is open.
     pub about: Option<AboutDialogDto>,
+    /// The account switcher, in the picker layout; `None` in the stacked one.
+    pub account_picker: Option<AccountPickerDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -883,5 +886,9 @@ pub enum PatchKind {
     /// The About dialog on screen now, if any.
     About {
         dialog: Option<AboutDialogDto>,
+    },
+    /// The account switcher on screen now; `None` once the pane is stacked.
+    AccountPicker {
+        picker: Option<AccountPickerDto>,
     },
 }

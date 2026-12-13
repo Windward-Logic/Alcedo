@@ -88,8 +88,8 @@ pub struct ShortcutsDialogDto {
     pub close: String,
 }
 
-/// The About dialog (GNOME's `adw::AboutDialog`), while it is open. Its
-/// licence text comes with 5.11a.
+/// The About dialog (GNOME's `adw::AboutDialog`), while it is open: the main
+/// page (icon, name, version, a "Legal" row) and the Legal page it opens.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AboutDialogDto {
@@ -98,6 +98,16 @@ pub struct AboutDialogDto {
     /// The running app's version.
     pub version: String,
     pub close: String,
+    /// The row that opens the Legal page, and that page's title.
+    pub legal: String,
+    /// The Legal page's "back" button.
+    pub back: String,
+    /// The licence's SPDX name, as GNOME's Legal page shows it (never
+    /// translated).
+    pub license: String,
+    /// Where the licence text is read. The page sends it as `OpenLink`, so
+    /// the one link policy decides; About has no way to open anything else.
+    pub license_url: String,
 }
 
 #[cfg(test)]

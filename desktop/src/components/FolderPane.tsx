@@ -1,15 +1,18 @@
 import { type MouseEvent, type ReactNode, useState } from 'react';
 
 import type { AccountDto } from '../bindings/AccountDto';
+import type { AccountPickerDto } from '../bindings/AccountPickerDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { Intent } from '../bindings/Intent';
 import type { MenuTarget } from '../bindings/MenuTarget';
+import type { UnreadDto } from '../bindings/UnreadDto';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
 import { carriesMessage, draggedMessage } from '../state/dragMessages';
 import { sameView } from '../state/screen';
 import { AccountChip } from './AccountChip';
+import { AccountSwitcher } from './AccountSwitcher';
 import type { Point } from './ContextMenu';
 import { Icon } from './Icon';
 
@@ -18,6 +21,11 @@ interface Props {
   /** The accounts that must sign in again; each is marked, as in GNOME. */
   needsSignIn?: string[];
   trees: FolderTreeDto[];
+  /** The account switcher when Rust says the pane uses it (picker layout):
+   * then only the current account's folders show. Null: stacked. */
+  picker?: AccountPickerDto | null;
+  /** Inbox counts, for the switcher. */
+  unread?: UnreadDto[];
   view: ViewKey;
   width: number;
   onSelect(view: ViewKey): void;
@@ -31,6 +39,8 @@ interface Props {
   menuButton?: ReactNode;
   /** "Add Account" at the foot of the pane. */
   onAddAccount(): void;
+  /** An account was chosen in the switcher. */
+  onChooseAccount?(account: string): void;
   /** Sends an intent of the pane's own (the account picker, the account
    * order, hidden accounts, the "Folders" group, from 5.11a/b). */
   send?(intent: Intent): void;
@@ -41,6 +51,8 @@ export function FolderPane({
   accounts,
   needsSignIn = [],
   trees,
+  picker = null,
+  unread = [],
   view,
   width,
   onSelect,
@@ -50,6 +62,7 @@ export function FolderPane({
   onOpenMenu,
   menuButton,
   onAddAccount,
+  onChooseAccount,
 }: Props) {
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
   const everything: ViewKey = { kind: 'everything' };
@@ -59,12 +72,34 @@ export function FolderPane({
     event.stopPropagation();
     onOpenMenu(target, { x: event.clientX, y: event.clientY });
   };
+  const rows = (tree: FolderTreeDto) =>
+    tree.nodes.map((node) => (
+      <FolderRow
+        key={node.id}
+        node={node}
+        selected={view.kind === 'folder' && view.id === node.id}
+        onSelect={() => onSelect({ kind: 'folder', id: node.id })}
+        onToggle={() => onToggleFolder(tree.account, node.path)}
+        onDropMessage={(id, copy) => onDropMessage(node.id, id, copy)}
+        onContextMenu={menuFor({ kind: 'view', view: { kind: 'folder', id: node.id } })}
+      />
+    ));
   return (
     <aside className="folder-pane" style={{ width }} aria-label={t('Folders')}>
       <header className="pane-title">
         {menuButton}
         <span>{t('Alcedo')}</span>
       </header>
+      {picker && (
+        <AccountSwitcher
+          picker={picker}
+          accounts={accounts}
+          unread={unread}
+          needsSignIn={needsSignIn}
+          onChoose={(account) => onChooseAccount?.(account)}
+          onAddAccount={onAddAccount}
+        />
+      )}
       <div className="folder-scroll" onContextMenu={menuFor({ kind: 'pane' })}>
         <button
           type="button"
@@ -76,55 +111,50 @@ export function FolderPane({
           <Icon name="everything" />
           <span>{t('Everything')}</span>
         </button>
-        {accounts.map((account) => {
-          const tree = treeOf.get(account.id);
-          if (!tree) return null;
-          return (
-            <section key={account.id} className="account" aria-label={account.label}>
-              <button
-                type="button"
-                className="account-header"
-                aria-expanded={!tree.collapsed}
-                onClick={() => onToggleAccount(account.id)}
-                onContextMenu={menuFor({ kind: 'account', account: account.id })}
-              >
-                <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
-                <AccountChip
-                  chip={{ text: account.avatar_text, accent: account.accent, photo_url: account.photo_url }}
-                  size={20}
-                />
-                <span className="account-label">{account.label}</span>
-                {needsSignIn.includes(account.id) && (
-                  <span className="account-warning" title={t('Sign-in required')}>
-                    <Icon name="warning" />
-                  </span>
-                )}
-              </button>
-              {!tree.collapsed && (
-                <ul className="folder-tree">
-                  {tree.nodes.map((node) => (
-                    <FolderRow
-                      key={node.id}
-                      node={node}
-                      selected={view.kind === 'folder' && view.id === node.id}
-                      onSelect={() => onSelect({ kind: 'folder', id: node.id })}
-                      onToggle={() => onToggleFolder(account.id, node.path)}
-                      onDropMessage={(id, copy) => onDropMessage(node.id, id, copy)}
-                      onContextMenu={menuFor({ kind: 'view', view: { kind: 'folder', id: node.id } })}
+        {picker
+          ? (() => {
+              // One account's folders, with no heading and never folded away.
+              const tree = picker.current ? treeOf.get(picker.current) : undefined;
+              return tree ? <ul className="folder-tree picked">{rows(tree)}</ul> : null;
+            })()
+          : accounts.map((account) => {
+              const tree = treeOf.get(account.id);
+              if (!tree) return null;
+              return (
+                <section key={account.id} className="account" aria-label={account.label}>
+                  <button
+                    type="button"
+                    className="account-header"
+                    aria-expanded={!tree.collapsed}
+                    onClick={() => onToggleAccount(account.id)}
+                    onContextMenu={menuFor({ kind: 'account', account: account.id })}
+                  >
+                    <Icon name={tree.collapsed ? 'chevronRight' : 'chevronDown'} />
+                    <AccountChip
+                      chip={{ text: account.avatar_text, accent: account.accent, photo_url: account.photo_url }}
+                      size={20}
                     />
-                  ))}
-                </ul>
-              )}
-            </section>
-          );
-        })}
+                    <span className="account-label">{account.label}</span>
+                    {needsSignIn.includes(account.id) && (
+                      <span className="account-warning" title={t('Sign-in required')}>
+                        <Icon name="warning" />
+                      </span>
+                    )}
+                  </button>
+                  {!tree.collapsed && <ul className="folder-tree">{rows(tree)}</ul>}
+                </section>
+              );
+            })}
       </div>
-      <footer className="pane-footer">
-        <button type="button" className="add-account" onClick={onAddAccount}>
-          <Icon name="add" />
-          <span>{t('Add Account')}</span>
-        </button>
-      </footer>
+      {/* In the picker layout "Add Account" is in the switcher's popover. */}
+      {!picker && (
+        <footer className="pane-footer">
+          <button type="button" className="add-account" onClick={onAddAccount}>
+            <Icon name="add" />
+            <span>{t('Add Account')}</span>
+          </button>
+        </footer>
+      )}
     </aside>
   );
 }

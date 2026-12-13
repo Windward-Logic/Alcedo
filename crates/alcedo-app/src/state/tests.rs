@@ -939,7 +939,7 @@ fn sign_in_notice_shows_until_the_account_syncs_again() {
         &base(),
     );
     assert!(
-        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }, PatchKind::Toasts { toasts }, PatchKind::AuthBanner { banner: Some(_) }]
+        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }, PatchKind::Toasts { toasts }, PatchKind::AuthBanner { banner: Some(_) }, PatchKind::AccountPicker { picker: Some(_) }]
             if notices.len() == 1 && toasts[0].text.ends_with("is offline — reconnect required"))
     );
     let out = state.apply_event(

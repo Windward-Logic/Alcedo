@@ -10,6 +10,7 @@
 mod accounts;
 mod contacts;
 mod dto;
+mod folder_pane;
 mod help;
 mod messages;
 mod preferences;
@@ -49,6 +50,7 @@ pub use settings::{
 // Each Phase 5 area's file exports everything it holds, so a task that adds
 // a type there needs no line here.
 pub use contacts::*;
+pub use folder_pane::*;
 pub use help::*;
 pub use preferences::*;
 pub use rules::*;

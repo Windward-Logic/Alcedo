@@ -10,10 +10,10 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    account_page, activity, adding_account, asking, attaching, auth_banner, columns, composing,
-    contacts, conversations, deleting, folder_editing, folder_menus, folding, help, identities,
-    moving, notices, overlays, palette, preferences, removing_account, replying, rules, search,
-    sending, settings, sign_in, signature_dialog, signing,
+    account_page, account_picker, activity, adding_account, asking, attaching, auth_banner,
+    columns, composing, contacts, conversations, deleting, folder_editing, folder_menus, folding,
+    help, identities, moving, notices, overlays, palette, preferences, removing_account, replying,
+    rules, search, sending, settings, sign_in, signature_dialog, signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
@@ -327,7 +327,9 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::CloseShortcuts => help::close_shortcuts(state),
         Intent::OpenAbout => help::open_about(state),
         Intent::CloseAbout => help::close_about(state),
-        Intent::ChooseAccount { account } => folding::choose_account(state, account, &mut out)?,
+        Intent::ChooseAccount { account } => {
+            account_picker::choose(state, account, &mut out)?;
+        }
         Intent::ReorderAccount { account, before } => {
             folding::reorder_account(state, account, before, &mut out)?;
         }

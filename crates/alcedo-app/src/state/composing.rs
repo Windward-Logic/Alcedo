@@ -1202,9 +1202,14 @@ pub(super) fn view_chosen(state: &mut AppState, left: ViewKey, out: &mut Outcome
     if let Some(account) = chosen.or_else(|| account_of(state, left)) {
         state.settings.last_account = Some(account);
     }
-    if let Some(account) = chosen
-        && state.composing.is_shown()
-    {
+    if let Some(account) = chosen {
+        account_chosen(state, account, out);
+    }
+}
+
+/// A composer on screen follows the account the person chose.
+pub(super) fn account_chosen(state: &mut AppState, account: AccountId, out: &mut Outcome) {
+    if state.composing.is_shown() {
         follow_account(state, account, out);
         patch_inline(state, out);
     }

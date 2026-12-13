@@ -16,6 +16,7 @@
 //! a `refresh` run after every event and intent.
 
 mod account_page;
+mod account_picker;
 mod activity;
 mod adding_account;
 mod asking;
@@ -374,6 +375,8 @@ pub struct AppState {
     contacts_screen: ContactsScreen,
     rules: Rules,
     help: HelpDialogs,
+    /// The account switcher as last sent.
+    shown_picker: account_picker::ShownPicker,
 }
 
 impl AppState {
@@ -384,7 +387,7 @@ impl AppState {
         let last = last.unwrap_or(LastFolder::Everything);
         let start = resolve_startup_selection(&last, settings.last_account, &[], &HashMap::new());
         settings.last_account = start.account;
-        Self {
+        let mut state = Self {
             view: start.view,
             restoring_folder: match start.view {
                 ViewKey::Folder { id } => Some(id),
@@ -438,7 +441,11 @@ impl AppState {
             contacts_screen: ContactsScreen::default(),
             rules: Rules::default(),
             help: HelpDialogs::default(),
-        }
+            shown_picker: account_picker::ShownPicker::default(),
+        };
+        // What the first snapshot holds is not news to send.
+        state.shown_picker.0 = state.account_picker_dto();
+        state
     }
 
     pub fn settings(&self) -> &SettingsDto {
@@ -502,6 +509,7 @@ impl AppState {
             rules: self.rules_dto(),
             shortcuts: self.shortcuts_dto(),
             about: self.about_dto(),
+            account_picker: self.account_picker_dto(),
         }
     }
 
@@ -560,6 +568,7 @@ impl AppState {
         contacts::refresh(self, out);
         rules::refresh(self, out);
         help::refresh(self, out);
+        account_picker::refresh(self, out);
         activity::flush(self, out);
     }
 

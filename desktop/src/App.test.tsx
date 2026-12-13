@@ -77,6 +77,17 @@ const fixtureSettings = standardScreen.snapshot.settings;
 
 const pressDelete = () => fireEvent.keyDown(document.body, { key: 'Delete' });
 
+const ABOUT = {
+  title: 'About',
+  name: 'Alcedo',
+  version: '1.2.3',
+  close: 'Close',
+  legal: 'Legal',
+  back: 'Back',
+  license: 'GPL-3.0-or-later',
+  license_url: 'https://www.gnu.org/licenses/gpl-3.0.html',
+};
+
 describe('App', () => {
   it('runs the delete action from its key', async () => {
     const { ipc } = await renderApp();
@@ -404,7 +415,7 @@ describe('the Phase 5 areas', () => {
     emit({ type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } });
     pressDelete();
     emit({ type: 'Shortcuts', dialog: null });
-    emit({ type: 'About', dialog: { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' } });
+    emit({ type: 'About', dialog: ABOUT });
     pressDelete();
     expect(ipc.intent).not.toHaveBeenCalled();
   });

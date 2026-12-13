@@ -1,6 +1,7 @@
 // The screen as the front end holds it: the last snapshot with every patch
 // since applied. Pure functions, so the rules are tested without React.
 import type { AboutDialogDto } from '../bindings/AboutDialogDto';
+import type { AccountPickerDto } from '../bindings/AccountPickerDto';
 import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
@@ -76,6 +77,8 @@ export interface Screen {
   shortcuts: ShortcutsDialogDto | null;
   /** The About dialog, while it is open. */
   about: AboutDialogDto | null;
+  /** The folder pane's account switcher; null when the pane stacks its accounts. */
+  accountPicker: AccountPickerDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -119,6 +122,8 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     rules: snapshot.rules,
     shortcuts: snapshot.shortcuts,
     about: snapshot.about,
+    // A recording from before the slot existed has none.
+    accountPicker: snapshot.account_picker ?? null,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -212,6 +217,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'About':
       next.about = kind.dialog;
+      break;
+    case 'AccountPicker':
+      next.accountPicker = kind.picker;
       break;
   }
   return { kind: 'applied', screen: next };

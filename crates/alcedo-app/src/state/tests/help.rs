@@ -85,3 +85,29 @@ fn about_shows_the_apps_name_and_version() {
     );
     assert!(state.snapshot(0, &base()).about.is_none());
 }
+
+#[test]
+fn the_about_action_opens_the_dialog_and_its_licence_link_goes_through_the_link_policy() {
+    let (_, mut state, _) = inbox_state();
+
+    run(&mut state, "app.about");
+    let about = state.snapshot(0, &base()).about.expect("About is open");
+    assert_eq!(about.license, "GPL-3.0-or-later");
+
+    let opened = state
+        .apply_intent(
+            Intent::OpenLink {
+                url: about.license_url.clone(),
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(
+        opened.effects.iter().any(
+            |effect| matches!(effect, Effect::OpenExternal { url } if *url == about.license_url)
+        ),
+        "{:?}",
+        opened.effects
+    );
+    assert!(about.license_url.starts_with("https://"));
+}

@@ -227,6 +227,7 @@ msgstr "Altre opzioni di inoltro"
 
 #: crates/alcedo-app/src/actions/menus.rs:267
 #: crates/alcedo-app/src/state/contacts.rs:946
+#: crates/alcedo-app/src/state/help.rs:80
 #: crates/alcedo-app/src/state/preferences.rs:438
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/account_settings.rs:739
@@ -634,7 +635,7 @@ msgid "Add Account…"
 msgstr "Aggiungi account…"
 
 #: crates/alcedo-app/src/actions/table.rs:583
-#: crates/alcedo-app/src/state/help.rs:63
+#: crates/alcedo-app/src/state/help.rs:67
 #: crates/alcedo-ui/src/commands.rs:504
 #: crates/alcedo-ui/src/menu.rs:443
 msgid "Keyboard Shortcuts"
@@ -659,7 +660,7 @@ msgid "Get Pro"
 msgstr "Passa a Pro"
 
 #: crates/alcedo-app/src/actions/table.rs:611
-#: crates/alcedo-app/src/state/help.rs:70
+#: crates/alcedo-app/src/state/help.rs:74
 #: crates/alcedo-ui/src/commands.rs:528
 #: crates/alcedo-ui/src/menu.rs:450
 msgid "About"
@@ -2510,8 +2511,8 @@ msgstr "Attività"
 
 #: crates/alcedo-app/src/state/activity.rs:156
 #: crates/alcedo-app/src/state/adding_account.rs:301
-#: crates/alcedo-app/src/state/help.rs:64
-#: crates/alcedo-app/src/state/help.rs:74
+#: crates/alcedo-app/src/state/help.rs:68
+#: crates/alcedo-app/src/state/help.rs:78
 #: crates/alcedo-app/src/state/identities.rs:210
 #: crates/alcedo-app/src/state/preferences.rs:437
 #: crates/alcedo-app/src/state/rules.rs:549
@@ -2844,8 +2845,8 @@ msgstr "Quell’immagine è troppo grande per essere incollata (il limite è {li
 msgid "Could not paste that image"
 msgstr "Impossibile incollare quell’immagine"
 
-#: crates/alcedo-app/src/state/composing.rs:1490
-#: crates/alcedo-app/src/state/composing.rs:1540
+#: crates/alcedo-app/src/state/composing.rs:1495
+#: crates/alcedo-app/src/state/composing.rs:1545
 #: crates/alcedo-app/src/state/contacts.rs:981
 #: crates/alcedo-ui/src/contacts.rs:776
 #: crates/alcedo-ui/src/recipient_picker.rs:202
@@ -2856,7 +2857,7 @@ msgstr[0] "{n} membro"
 msgstr[1] "{n} membri"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1552
+#: crates/alcedo-app/src/state/composing.rs:1557
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Inviati"
@@ -3094,6 +3095,10 @@ msgstr "{unread} non letti, {total} in totale"
 #: crates/alcedo-ui/src/folder_editor.rs:465
 msgid "Location"
 msgstr "Posizione"
+
+#: crates/alcedo-app/src/state/help.rs:79
+msgid "Legal"
+msgstr "Note legali"
 
 #: crates/alcedo-app/src/state/identities.rs:187
 #: crates/alcedo-ui/src/account_settings.rs:2203
