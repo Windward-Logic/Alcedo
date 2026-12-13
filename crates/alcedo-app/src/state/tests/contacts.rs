@@ -519,6 +519,38 @@ fn a_new_contact_is_saved_with_its_bare_address_and_the_editor_then_edits_it() {
     assert!(titles(&session.state).contains(&"Dora".to_string()));
 }
 
+/// Review finding: a second press of Save (Enter twice) before the answer
+/// sent the new contact twice; the store refused the second with its raw
+/// words in a toast. Save stays on (nothing is held), but the same draft is
+/// not sent again.
+#[test]
+fn a_second_save_before_the_answer_sends_nothing() {
+    let mut session = Session::inbox();
+    session.apply(contacts(ContactsAction::Open));
+    session.apply(contacts(ContactsAction::OpenContact { contact: None }));
+    let id = editor(&session.state).id;
+    session.apply(contacts(ContactsAction::EditContact {
+        editor: id,
+        change: ContactEditorChange::Email {
+            value: "dora@example.org".into(),
+        },
+    }));
+    assert!(
+        upserted(&session.apply(contacts(ContactsAction::SaveContact { editor: id }))).is_some()
+    );
+
+    let again = session.apply(contacts(ContactsAction::SaveContact { editor: id }));
+    assert!(upserted(&again).is_none(), "nothing sent twice");
+    session.answer();
+
+    let toasts = session.toast_texts();
+    assert!(toasts.contains(&"Contact saved".to_string()), "{toasts:?}");
+    assert!(
+        !toasts.iter().any(|text| text.contains("already exists")),
+        "{toasts:?}"
+    );
+}
+
 #[test]
 fn a_taken_address_is_refused_on_the_editor_before_anything_is_sent() {
     let mut state = pane_state();

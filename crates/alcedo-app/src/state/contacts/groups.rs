@@ -152,6 +152,18 @@ pub(super) fn save(
         name: name.clone(),
         member_ids,
     };
+    // A second press before the answer has nothing new to send; sent again,
+    // a new group would be refused as a taken name.
+    let already_sent = state
+        .contacts_screen
+        .awaited_group
+        .as_ref()
+        .is_some_and(|awaited| {
+            awaited.editor == editor && awaited.group == group && awaited.name == name
+        });
+    if already_sent {
+        return Ok(());
+    }
     state.contacts_screen.awaited_group = Some(AwaitedGroup {
         group,
         name,

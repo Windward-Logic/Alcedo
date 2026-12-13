@@ -413,6 +413,16 @@ fn save(state: &mut AppState, editor: u32, out: &mut Outcome) -> Result<(), Inte
         draft.status = current.status;
         draft.group_ids.clone_from(&current.group_ids);
     }
+    // A second press before the answer (Enter twice) has nothing new to
+    // send; sent again, a new contact would be refused as a duplicate.
+    let already_sent = state
+        .contacts_screen
+        .awaited
+        .as_ref()
+        .is_some_and(|awaited| awaited.editor == Some(editor) && awaited.draft == draft);
+    if already_sent {
+        return Ok(());
+    }
     state.contacts_screen.awaited = Some(AwaitedSave {
         draft: draft.clone(),
         editor: Some(editor),

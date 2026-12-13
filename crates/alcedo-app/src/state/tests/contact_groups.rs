@@ -228,6 +228,25 @@ fn add_group_saves_a_valid_name_and_the_editor_then_edits_the_stored_group() {
     assert_eq!(editor.name, "Friends");
 }
 
+/// Review finding: a second Save before the answer sent the new group
+/// twice; the store refused the second as a taken name.
+#[test]
+fn a_second_group_save_before_the_answer_sends_nothing() {
+    let mut session = open_pane();
+    act(&mut session, ContactsAction::OpenGroup { group: None });
+    type_name(&mut session, "Friends");
+    assert!(upserted_group(&save_group(&mut session)).is_some());
+
+    assert!(
+        upserted_group(&save_group(&mut session)).is_none(),
+        "nothing sent twice"
+    );
+    session.answer();
+
+    assert!(has_toast(&session, "Group saved"));
+    assert_eq!(group_editor(&session).message, None);
+}
+
 #[test]
 fn renaming_a_group_keeps_its_members_as_the_book_has_them_now() {
     let mut session = open_pane();
