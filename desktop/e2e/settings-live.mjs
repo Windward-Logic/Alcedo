@@ -185,6 +185,19 @@ try {
   await showTab('Appearance');
   await app.click(await byXpath('Dark', `//*[contains(@class,"prefs-toggles")]//button[.="Dark"]`));
   await waitUntil('the window to turn dark', async () => (await look()).theme === 'dark');
+  // The chosen segment stands out lighter than its group in dark, as in
+  // libadwaita, instead of sinking to the darker view colour.
+  const lift = await value(`(() => {
+    const grey = (colour, under) => {
+      const [r, g, b, a = 1] = colour.match(/[\\d.]+/g).map(Number);
+      return ((r + g + b) / 3) * a + under * (1 - a);
+    };
+    const group = document.querySelector('.prefs-toggles');
+    const chosen = group.querySelector('button[aria-pressed="true"]');
+    const groupGrey = grey(getComputedStyle(group).backgroundColor, 40);
+    return grey(getComputedStyle(chosen).backgroundColor, groupGrey) - groupGrey;
+  })()`);
+  expect('the chosen Dark segment lighter than its group', lift > 20, true);
   await clickOn(`${PREFS} .prefs-swatch[aria-label="Green"]`);
   await waitUntil('the green accent', async () => (await look()).accent === '#3a944a');
   await stepTo('Application', 18);

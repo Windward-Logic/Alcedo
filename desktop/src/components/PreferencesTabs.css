@@ -90,6 +90,12 @@
   box-shadow: 0 1px 2px rgba(0, 0, 6, 0.2);
 }
 
+/* In dark the view colour is darker than the group around it, so the chosen
+   segment would sink. libadwaita lifts it instead: a fifth of white. */
+:root[data-theme='dark'] .prefs-toggles button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.2);
+}
+
 .prefs-swatches {
   display: flex;
   flex-wrap: wrap;
