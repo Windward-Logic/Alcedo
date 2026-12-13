@@ -702,7 +702,8 @@ impl AppState {
 
     /// Where a photo is served: an account's saved one, or (`pending`) the
     /// one on its open page. The address names the bytes, so the picture is
-    /// fetched again only when it changed.
+    /// fetched again only when it changed, and carries the run's key, without
+    /// which nothing is served (review finding 6).
     pub(super) fn photo_url(
         &self,
         account: AccountId,
@@ -716,9 +717,17 @@ impl AppState {
         let version: String = digest[..8].iter().map(|b| format!("{b:02x}")).collect();
         let which = if pending { "/pending" } else { "" };
         Some(format!(
-            "{}/avatar/{}{which}?v={version}",
-            self.config.mail_origin, account.0
+            "{}/avatar/{}{which}?v={version}&k={}",
+            self.config.mail_origin,
+            account.0,
+            self.config.avatar_key.as_str()
         ))
+    }
+
+    /// The key every photo address carries; the protocol serves none
+    /// without it.
+    pub fn avatar_key(&self) -> &crate::avatar_key::AvatarKey {
+        &self.config.avatar_key
     }
 
     /// The photo the address `/avatar/<account>` (or, `pending`, the open

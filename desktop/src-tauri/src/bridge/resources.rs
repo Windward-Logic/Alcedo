@@ -2,6 +2,7 @@
 //! mail documents and inline images. Owned by the bridge task only. Chip
 //! photos are not cached here: [`Served`] reads them from the state.
 
+use alcedo_app::avatar_key::AvatarKey;
 use alcedo_app::mail_document::PreparedDocument;
 use alcedo_app::state::AppState;
 use alcedo_core::byte_lru::{ByteLru, ByteWeight};
@@ -95,6 +96,10 @@ impl ResourceStore for Served<'_> {
 
     fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]> {
         self.state.avatar_image(account, pending)
+    }
+
+    fn avatar_key(&self) -> &AvatarKey {
+        self.state.avatar_key()
     }
 }
 

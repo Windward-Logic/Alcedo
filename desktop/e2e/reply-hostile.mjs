@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const CONTROL_SUBJECT = 'Control: one remote image';
-const HOSTILE_COUNT = 10;
+/** The ten hostile cases and the mail naming the account's photo. */
+const HOSTILE_COUNT = 11;
 const ARROW_DOWN = '';
 const CONTROL = '';
 const RELEASE = '';

@@ -24,6 +24,7 @@ pub mod attachment_reader;
 pub mod attachment_save;
 pub mod attachments_temp;
 pub mod auth_banner;
+pub mod avatar_key;
 pub mod avatar_rules;
 pub mod command_rank;
 pub mod compose_attachments;

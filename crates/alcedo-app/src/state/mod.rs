@@ -123,6 +123,8 @@ pub struct AppConfig {
     pub pro_installed: bool,
     /// The running app's version, as About shows it.
     pub version: String,
+    /// This run's key on chip photo addresses (`/avatar/…?k=`).
+    pub avatar_key: crate::avatar_key::AvatarKey,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.

@@ -796,6 +796,60 @@ fn a_picked_photo_is_read_off_the_task_then_shown_and_saved() {
     );
 }
 
+/// The pick a photo choice started.
+fn pick_of(out: &Outcome) -> u32 {
+    out.effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::PrepareAvatar { pick, .. } => Some(*pick),
+            _ => None,
+        })
+        .expect("the picture is read")
+}
+
+/// Every photo address on screen, as the page gets it (review finding 6).
+fn photo_addresses(session: &Session) -> Vec<String> {
+    let json = serde_json::to_string(&session.state.snapshot(0, &base())).unwrap();
+    json.split('"')
+        .filter(|text| text.contains("/avatar/"))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn every_photo_address_carries_the_run_key() {
+    let mut session = session();
+    let carol = carol(&session);
+    let page = open_page(&mut session, carol);
+    let out = session
+        .state
+        .set_avatar_from_path(page.id, "/home/someone/photo.png".into());
+    session
+        .state
+        .avatar_prepared(page.id, pick_of(&out), Ok(vec![9, 8, 7]));
+    save(&mut session, AccountPasswords::default());
+    session.answer();
+    // A new pick on the open page: the pending photo, the saved one in the
+    // folder pane and in the Preferences list all show at once.
+    let out = session
+        .state
+        .set_avatar_from_path(page.id, "/home/someone/other.png".into());
+    session
+        .state
+        .avatar_prepared(page.id, pick_of(&out), Ok(vec![1, 2, 3]));
+
+    let addresses = photo_addresses(&session);
+    assert!(
+        addresses.iter().any(|url| url.contains("/pending?"))
+            && addresses.iter().any(|url| !url.contains("/pending?")),
+        "both photos on screen: {addresses:?}"
+    );
+    let key = format!("&k={AVATAR_KEY}");
+    for url in &addresses {
+        assert!(url.ends_with(&key), "{url}");
+    }
+}
+
 #[test]
 fn only_the_latest_pick_is_taken() {
     let mut session = session();

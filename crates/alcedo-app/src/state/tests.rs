@@ -67,6 +67,9 @@ fn base() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 9, 9, 12, 0, 0).unwrap()
 }
 
+/// The avatar key of the test runs.
+const AVATAR_KEY: &str = "5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e";
+
 fn config() -> AppConfig {
     AppConfig {
         mail_origin: "alcedo-mail://localhost".into(),
@@ -74,6 +77,7 @@ fn config() -> AppConfig {
         had_accounts: true,
         pro_installed: false,
         version: "1.2.3".into(),
+        avatar_key: crate::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
     }
 }
 

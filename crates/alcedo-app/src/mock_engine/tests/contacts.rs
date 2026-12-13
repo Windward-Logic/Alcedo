@@ -492,6 +492,7 @@ fn app_on_the_demo() -> AppState {
         had_accounts: true,
         pro_installed: false,
         version: "1.2.3".into(),
+        avatar_key: crate::avatar_key::AvatarKey::from_bytes([7; 16]),
     };
     let mut app = AppState::new(config, SettingsDto::default());
     let events = contacts_engine().startup_events();

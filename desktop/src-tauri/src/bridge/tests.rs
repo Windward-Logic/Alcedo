@@ -28,6 +28,8 @@ mod sign_in;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
+/// The avatar key of the test runs: what every photo address carries.
+const AVATAR_KEY: &str = "5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e";
 const WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
@@ -209,6 +211,7 @@ fn start_full(
             had_accounts: true,
             pro_installed: false,
             version: "0.0.0-test".into(),
+            avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
         },
         settings,
     );

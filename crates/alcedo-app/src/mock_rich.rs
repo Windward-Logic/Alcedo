@@ -4,7 +4,9 @@
 //! same mail. The hostile set stays out of the standard fixtures: it is for
 //! tests of the sanitiser and the mail sandbox.
 
-use alcedo_core::{Account, Address, BodyAttachment, CidInline, Envelope, FolderId, MessageId};
+use alcedo_core::{
+    Account, AccountId, Address, BodyAttachment, CidInline, Envelope, FolderId, MessageId,
+};
 use chrono::{DateTime, Duration, Utc};
 use sha2::{Digest, Sha256};
 
@@ -327,6 +329,46 @@ pub fn remote_image_control_mail(origin: &str) -> MockMail {
     }
 }
 
+/// Subject of [`account_photo_probe_mail`].
+pub const ACCOUNT_PHOTO_PROBE_SUBJECT: &str = "Hostile: account-photo";
+
+/// A mail that names the account's chip photo on the mail origin, in every
+/// form a mail can write it (review finding 6). The address has no run key,
+/// so nothing may load. Older than every hostile mail, newer than the
+/// control mail. `account` is the photo's owner.
+pub fn account_photo_probe_mail(account: AccountId) -> MockMail {
+    let id = account.0;
+    let html = format!(
+        "<p>Pictures that name the account's photo.</p>\
+         <img src=\"/avatar/{id}\" width=\"64\" height=\"64\" alt=\"\">\
+         <img src=\"/avatar/{id}/pending\" width=\"64\" height=\"64\" alt=\"\">\
+         <img src=\"../avatar/{id}?v=1\" width=\"64\" height=\"64\" alt=\"\">\
+         <img src=\"alcedo-mail://localhost/avatar/{id}\" width=\"64\" height=\"64\" alt=\"\">\
+         <img src=\"http://alcedo-mail.localhost/avatar/{id}\" width=\"64\" height=\"64\" alt=\"\">"
+    );
+    MockMail {
+        subject: ACCOUNT_PHOTO_PROBE_SUBJECT.to_string(),
+        from: Address {
+            name: Some("Mallory".to_string()),
+            email: "mallory@hostile.invalid".to_string(),
+        },
+        snippet: "account-photo".to_string(),
+        age: Duration::minutes(HOSTILE_CASES.len() as i64 * 5),
+        has_attachments: false,
+        body: MockBody {
+            html,
+            text: "Plain-text version of account-photo.".to_string(),
+            ..MockBody::default()
+        },
+    }
+}
+
+/// A picture the hostile account uses as its chip photo, so the probe above
+/// has something to find.
+pub fn hostile_account_photo() -> Vec<u8> {
+    INLINE_PNG.to_vec()
+}
+
 /// The hostile set as mails, newest first, one per case.
 pub fn hostile_mails() -> Vec<MockMail> {
     HOSTILE_CASES
@@ -415,6 +457,20 @@ mod tests {
                 .contains("https://127.0.0.1:18443/control.png")
         );
         assert!(hostile_mails().iter().all(|mail| mail.age < control.age));
+    }
+
+    #[test]
+    fn the_photo_probe_comes_between_the_hostile_mails_and_the_control() {
+        let probe = account_photo_probe_mail(AccountId(uuid::Uuid::nil()));
+        let control = remote_image_control_mail("https://127.0.0.1:18443/");
+        assert!(hostile_mails().iter().all(|mail| mail.age < probe.age));
+        assert!(probe.age < control.age);
+        assert!(
+            probe
+                .body
+                .html
+                .contains(&format!("/avatar/{}", uuid::Uuid::nil()))
+        );
     }
 
     #[test]

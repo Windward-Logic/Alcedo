@@ -1,7 +1,10 @@
 //! The `alcedo-mail` scheme: serves prepared mail documents and their inline
 //! images to the reader's sandboxed frame, and account chip photos to the
 //! app's own page (`/avatar/<account>`, and `/avatar/<account>/pending` for
-//! the one picked on an account page and not saved yet).
+//! the one picked on an account page and not saved yet). A photo needs the
+//! run's key (`k=`): a mail on the same origin can name the address, never
+//! the key (review finding 6). The help page has a route of its own
+//! ([`crate::help_page`]).
 //!
 //! [`build_response`] is pure: it reads only the [`ResourceStore`] it is given
 //! (never the file system), so every header is unit-tested. The headers are
@@ -9,6 +12,7 @@
 //! no script runs even if one slips through, and no remote loads unless the
 //! document was prepared with remote images allowed.
 
+use alcedo_app::avatar_key::AvatarKey;
 use alcedo_app::mail_document::{PREVIEW_PATH_PREFIX, PreparedDocument};
 use alcedo_core::{AccountId, MessageId};
 use tauri::http::{Response, StatusCode, header};
@@ -30,6 +34,8 @@ pub trait ResourceStore {
     fn preview(&self, composer: u32, key: &str) -> Option<&PreparedDocument>;
     /// The chip photo of `account`, or (`pending`) the one on its open page.
     fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]>;
+    /// The run's key, which a photo's address must carry.
+    fn avatar_key(&self) -> &AvatarKey;
 }
 
 /// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
@@ -52,15 +58,20 @@ pub fn build_response(
         return preview_response(id, query, store, frame_ancestors);
     }
     if let Some(rest) = path.strip_prefix("/avatar/") {
-        return avatar_response(rest, store);
+        return avatar_response(rest, query, store);
     }
     not_found()
 }
 
 /// `<account>` or `<account>/pending`, the account id in its one written
-/// form (lower case, with hyphens). The `?v=` that names the photo's bytes is
-/// only for the webview's cache and is not read.
-fn avatar_response(rest: &str, store: &impl ResourceStore) -> Response<Vec<u8>> {
+/// form (lower case, with hyphens), with the run's key in `k=`. The `?v=`
+/// that names the photo's bytes is only for the webview's cache and is not
+/// read.
+fn avatar_response(rest: &str, query: &str, store: &impl ResourceStore) -> Response<Vec<u8>> {
+    if !carries_key(query, store.avatar_key()) {
+        tracing::debug!("photo asked for without the run's key");
+        return not_found();
+    }
     let (id, pending) = match rest.strip_suffix("/pending") {
         Some(id) => (id, true),
         None => (rest, false),
@@ -72,6 +83,15 @@ fn avatar_response(rest: &str, store: &impl ResourceStore) -> Response<Vec<u8>> 
         return not_found();
     };
     raster_response(bytes)
+}
+
+/// `k=` is the run's key. Compared in constant time, so the time an answer
+/// takes says nothing about how much of a guess was right.
+fn carries_key(query: &str, key: &AvatarKey) -> bool {
+    query_value(query, "k").is_some_and(|given| {
+        aws_lc_rs::constant_time::verify_slices_are_equal(given.as_bytes(), key.as_str().as_bytes())
+            .is_ok()
+    })
 }
 
 fn parse_account_id(text: &str) -> Option<AccountId> {
@@ -210,6 +230,10 @@ mod tests {
     const KEY: &str = "0123456789abcdef0123456789abcdef";
     const PNG: &[u8] = b"\x89PNG\r\n\x1a\nrest";
     const ANCESTORS: &str = "tauri://localhost http://tauri.localhost";
+    /// The run's avatar key in these tests.
+    const RUN_KEY: &str = "fedcba9876543210fedcba9876543210";
+    static AVATAR_KEY: std::sync::LazyLock<AvatarKey> =
+        std::sync::LazyLock::new(|| AvatarKey::from_hex(RUN_KEY).unwrap());
 
     #[derive(Default)]
     struct Store {
@@ -231,6 +255,9 @@ mod tests {
         }
         fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]> {
             self.avatars.get(&(account, pending)).map(Vec::as_slice)
+        }
+        fn avatar_key(&self) -> &AvatarKey {
+            &AVATAR_KEY
         }
     }
 
@@ -420,7 +447,11 @@ mod tests {
     #[test]
     fn an_accounts_photo_is_served_as_a_picture() {
         let store = with_photo(false, PNG);
-        let response = build_response(&format!("/avatar/{ACCOUNT}?v=0123"), &store, ANCESTORS);
+        let response = build_response(
+            &format!("/avatar/{ACCOUNT}?v=0123&k={RUN_KEY}"),
+            &store,
+            ANCESTORS,
+        );
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "image/png");
         assert_eq!(
@@ -428,7 +459,11 @@ mod tests {
             "nosniff"
         );
         assert_eq!(response.body(), PNG);
-        let pending = build_response(&format!("/avatar/{ACCOUNT}/pending"), &store, ANCESTORS);
+        let pending = build_response(
+            &format!("/avatar/{ACCOUNT}/pending?k={RUN_KEY}"),
+            &store,
+            ANCESTORS,
+        );
         assert_eq!(
             pending.status(),
             StatusCode::NOT_FOUND,
@@ -439,7 +474,11 @@ mod tests {
     #[test]
     fn the_photo_picked_on_a_page_is_served_under_pending() {
         let store = with_photo(true, PNG);
-        let response = build_response(&format!("/avatar/{ACCOUNT}/pending?v=1"), &store, ANCESTORS);
+        let response = build_response(
+            &format!("/avatar/{ACCOUNT}/pending?v=1&k={RUN_KEY}"),
+            &store,
+            ANCESTORS,
+        );
         assert_eq!(response.status(), StatusCode::OK);
     }
 
@@ -455,15 +494,97 @@ mod tests {
             "/avatar/../msg/1",
             "/avatar/",
         ] {
-            let response = build_response(path, &store, ANCESTORS);
+            let response = build_response(&format!("{path}?k={RUN_KEY}"), &store, ANCESTORS);
             assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+        }
+    }
+
+    /// Review finding 6: a mail can name `/avatar/<id>`, so the address
+    /// alone must serve nothing; only the run's key opens it.
+    #[test]
+    fn an_avatar_without_the_run_key_is_not_served() {
+        for pending in [false, true] {
+            let store = with_photo(pending, PNG);
+            let which = if pending { "/pending" } else { "" };
+            for query in [
+                "",
+                "?v=0123",
+                "?k=",
+                "?k=0123456789abcdef0123456789abcdef",
+                "?v=0123&k=0123456789abcdef0123456789abcdef",
+                // Near misses of the run's key: one character off, cut
+                // short, grown, in capitals.
+                "?k=fedcba9876543210fedcba9876543211",
+                "?k=fedcba9876543210fedcba987654321",
+                "?k=fedcba9876543210fedcba98765432100",
+                "?k=FEDCBA9876543210FEDCBA9876543210",
+            ] {
+                let path = format!("/avatar/{ACCOUNT}{which}{query}");
+                let response = build_response(&path, &store, ANCESTORS);
+                assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+                assert!(response.body().is_empty(), "{path}");
+            }
+        }
+    }
+
+    /// A hostile mail names the account's photo in every form it can; the
+    /// sanitiser keeps some of them. Each address it keeps, resolved as the
+    /// mail frame resolves it, is served nothing; the same path with the
+    /// run's key is (so the paths are real ones).
+    #[test]
+    fn a_hostile_mail_naming_the_photo_loads_nothing() {
+        use alcedo_app::list_density::ListDensity;
+        use alcedo_app::mail_document::{DocumentLook, MailBody, prepare_mail_document};
+        use alcedo_app::mock_rich::account_photo_probe_mail;
+        use alcedo_app::reader_body::CanvasPaint;
+
+        let account = AccountId(uuid::Uuid::parse_str(ACCOUNT).unwrap());
+        let mail = account_photo_probe_mail(account);
+        let look = DocumentLook {
+            paint: CanvasPaint {
+                scheme: "light",
+                canvas: "#ffffff".into(),
+                text: "#1e1e1e".into(),
+                link: "#1c71d8".into(),
+            },
+            density: ListDensity::Comfortable,
+            font_px: 14,
+        };
+        let body = MailBody::new(mail.body.html.clone(), mail.body.text.clone(), &[]);
+        let document = prepare_mail_document(&body, false, &look).html;
+        let frame = tauri::Url::parse(&format!("{}/msg/1?k={KEY}", mail_origin())).unwrap();
+        let kept: Vec<tauri::Url> = document
+            .split("src=\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .filter(|src| src.contains("avatar"))
+            .filter_map(|src| frame.join(&src.replace("&amp;", "&")).ok())
+            .filter(|url| url.as_str().starts_with(mail_origin()))
+            .collect();
+        assert!(
+            !kept.is_empty(),
+            "the sanitiser keeps a photo address: {document}"
+        );
+
+        let mut store = with_photo(false, PNG);
+        store.avatars.insert((account, true), PNG.to_vec());
+        for url in kept {
+            let path = match url.query() {
+                Some(query) => format!("{}?{query}", url.path()),
+                None => url.path().to_string(),
+            };
+            let response = build_response(&path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+            let keyed = format!("{}?k={RUN_KEY}", url.path());
+            let response = build_response(&keyed, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::OK, "{keyed}");
         }
     }
 
     #[test]
     fn a_photo_that_is_not_a_picture_is_never_served() {
         let store = with_photo(false, b"<svg onload=alert(1)>");
-        let response = build_response(&format!("/avatar/{ACCOUNT}"), &store, ANCESTORS);
+        let response = build_response(&format!("/avatar/{ACCOUNT}?k={RUN_KEY}"), &store, ANCESTORS);
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

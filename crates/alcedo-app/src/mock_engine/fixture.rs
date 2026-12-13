@@ -16,7 +16,8 @@ use crate::mock::{
     mock_sign_in_refusals, mock_thread_id,
 };
 use crate::mock_rich::{
-    MockBody, MockMail, hostile_mails, hostile_mails_reaching, remote_image_control_mail,
+    MockBody, MockMail, account_photo_probe_mail, hostile_account_photo, hostile_mails,
+    hostile_mails_reaching, remote_image_control_mail,
 };
 
 /// Outside the ranges [`mock_folders`] uses.
@@ -155,10 +156,20 @@ impl MockFixture {
     /// end-to-end test can count the requests that get through (none should),
     /// plus a control mail whose one remote image reaches `origin` only after
     /// "Load remote images".
+    ///
+    /// The account has a chip photo, and a mail between the hostile ones and
+    /// the control names it on the mail origin: the test checks it does not
+    /// load there, while the app's own chip shows it (review finding 6).
     pub fn hostile_reaching(base: DateTime<Utc>, origin: &str) -> Self {
+        let owner = mock_accounts()[0].id;
         let mut mails = hostile_mails_reaching(origin);
+        mails.push(account_photo_probe_mail(owner));
         mails.push(remote_image_control_mail(origin));
-        Self::from_hostile_mails(base, mails)
+        let mut fixture = Self::from_hostile_mails(base, mails);
+        for account in fixture.accounts.iter_mut().filter(|a| a.id == owner) {
+            account.avatar_image = hostile_account_photo();
+        }
+        fixture
     }
 
     fn from_hostile_mails(base: DateTime<Utc>, mails: Vec<MockMail>) -> Self {

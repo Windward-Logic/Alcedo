@@ -1,14 +1,19 @@
 // Opens every hostile mock mail in the real app with remote images blocked
 // and checks that nothing reached the request counter, no dialog opened and
-// the window did not navigate. Then, as a positive control, loads the remote
-// image of the control mail and checks the counter does see that request.
+// the window did not navigate. One of them names the account's chip photo on
+// the mail origin (review finding 6): none of its pictures may load in the
+// mail frame, while the app's own chip shows the photo. Then, as a positive
+// control, loads the remote image of the control mail and checks the counter
+// does see that request.
 // Run with run-hostile.sh.
 import { readFileSync } from 'node:fs';
 
 import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const CONTROL_SUBJECT = 'Control: one remote image';
-const HOSTILE_COUNT = 10;
+const PHOTO_SUBJECT = 'Hostile: account-photo';
+/** The ten hostile cases and the photo probe. */
+const HOSTILE_COUNT = 11;
 const ARROW_DOWN = '';
 const [application, counterLog] = process.argv.slice(2);
 
@@ -22,8 +27,22 @@ const readerState = () =>
            const subject = document.querySelector('.reader-subject')?.textContent ?? null;
            return frame ? { subject, src: frame.src } : null;`);
 
+/** The pictures in the open mail's frame, read inside the frame. */
+async function framePictures() {
+  await app.frame(await app.find('css selector', 'iframe.mail-frame'));
+  try {
+    return await app.run(`return [...document.images].map((image) => ({
+      src: image.getAttribute('src'),
+      loaded: image.complete && image.naturalWidth > 0,
+    }))`);
+  } finally {
+    await app.topFrame();
+  }
+}
+
 const failures = [];
 const opened = [];
+let photoProbe = null;
 try {
   await waitUntil('the first mail', readerState, 20_000);
   const startUrl = await app.url();
@@ -44,6 +63,7 @@ try {
     // Let the frame load everything it is going to try to load.
     await pause(1500);
     opened.push(state.subject);
+    console.log(`opened: ${state.subject}`);
     if (await app.alertOpen()) failures.push(`dialog opened on ${state.subject}`);
     if (state.subject === CONTROL_SUBJECT) break;
     previous = state;
@@ -54,6 +74,11 @@ try {
   if (opened.at(-1) !== CONTROL_SUBJECT) failures.push('never reached the control mail');
   const blockedHits = hits();
   if (blockedHits.length > 0) failures.push(`requests with images blocked: ${blockedHits.join(', ')}`);
+  // Positive control: the app's own chip, whose address carries the run's
+  // key, does show the account's photo.
+  const chip = await app.run(`const image = document.querySelector('img.avatar-photo');
+    return image ? { keyed: /[?&]k=[0-9a-f]{32}$/.test(image.getAttribute('src')), loaded: image.complete && image.naturalWidth > 0 } : null;`);
+  if (!chip?.keyed || !chip.loaded) failures.push(`positive control: the account chip's photo ${JSON.stringify(chip)}`);
   const url = await app.url();
   if (url !== startUrl) failures.push(`window navigated to ${url}`);
   const windows = (await app.windows()).length;
@@ -72,7 +97,17 @@ try {
     () => [],
   );
   if (controlHits.length === 0) failures.push('positive control: the counter saw no request after loading images');
-  console.log(JSON.stringify({ opened, blockedHits: blockedHits.length, controlHits, windows, url }, null, 2));
+
+  // Last, as reading inside a frame leaves the list's arrow keys dead: the
+  // mail that names the account's photo loads none of its pictures.
+  await app.click(await app.find('xpath', `//*[contains(@class, 'row')][.//*[normalize-space()='${PHOTO_SUBJECT}']]`));
+  await waitUntil('the photo probe mail', async () => (await readerState())?.subject === PHOTO_SUBJECT);
+  await pause(1500);
+  photoProbe = await framePictures();
+  if (!photoProbe || photoProbe.length === 0) failures.push('the photo probe mail showed no picture to check');
+  else if (photoProbe.some((picture) => picture.loaded))
+    failures.push(`the mail loaded the account's photo: ${JSON.stringify(photoProbe.filter((p) => p.loaded))}`);
+  console.log(JSON.stringify({ opened, blockedHits: blockedHits.length, controlHits, windows, url, photoProbe, chip }, null, 2));
 } finally {
   await app.close();
 }
@@ -80,4 +115,4 @@ if (failures.length > 0) {
   console.error('FAILED:\n- ' + failures.join('\n- '));
   process.exit(1);
 }
-console.log(`PASSED: ${HOSTILE_COUNT} hostile mails, 0 requests; control request seen.`);
+console.log(`PASSED: ${HOSTILE_COUNT} hostile mails, 0 requests, no photo in the mail; chip photo and control request seen.`);

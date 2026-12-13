@@ -31,6 +31,7 @@ pub mod webview_policy;
 mod window_frame;
 mod windows;
 
+use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
 use alcedo_app::contract::SettingsDto;
 use alcedo_app::state::{AppConfig, AppState};
 use alcedo_i18n::{tr, trf};
@@ -102,6 +103,12 @@ pub fn run() {
             std::process::exit(1);
         }
     };
+    // Never a fixed key: without random bits the photos would be open to
+    // any mail (review finding 6), so the run stops here.
+    let Some(avatar_key) = new_avatar_key() else {
+        tracing::error!("the system gave no random bits; Alcedo cannot start");
+        std::process::exit(1);
+    };
     let context = tauri::generate_context!();
     let trusted = TrustedOrigins::new(
         app_origin(),
@@ -124,6 +131,7 @@ pub fn run() {
                 sign_in,
                 &runtime_handle,
                 trusted,
+                avatar_key,
             )?;
             Ok(())
         })
@@ -250,6 +258,7 @@ fn start_app(
     sign_in: sign_in::SignInSetup,
     runtime: &tokio::runtime::Handle,
     trusted: TrustedOrigins,
+    avatar_key: AvatarKey,
 ) -> tauri::Result<()> {
     let settings_path = settings_store::settings_path(mock);
     let defaults = if mock {
@@ -279,6 +288,7 @@ fn start_app(
             // Only the free build exists on the desktop so far; the paid one sets this.
             pro_installed: false,
             version: env!("CARGO_PKG_VERSION").to_string(),
+            avatar_key,
         },
         settings,
     );
@@ -332,6 +342,14 @@ fn open_main_window(
         }
     });
     Ok(())
+}
+
+/// This run's key on chip photo addresses: 128 bits from the system's
+/// random source (aws-lc-rs), or none when it has none.
+fn new_avatar_key() -> Option<AvatarKey> {
+    let mut bytes = [0u8; AVATAR_KEY_HEX_LEN / 2];
+    aws_lc_rs::rand::fill(&mut bytes).ok()?;
+    Some(AvatarKey::from_bytes(bytes))
 }
 
 /// A native error dialog, shown before any window; the app quits after it.
