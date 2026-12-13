@@ -362,3 +362,120 @@ fn no_banner_and_no_patch_when_every_account_is_fine() {
     assert!(out.patches.is_empty());
     assert!(out.effects.is_empty());
 }
+
+/// The Preferences window with the page of `account`, as the folder pane's
+/// "Account Settings…" opens it.
+fn open_page_of(session: &mut Session, account: AccountId) {
+    session.apply(Intent::OpenFolderMenu {
+        target: crate::contract::MenuTarget::Account { account },
+    });
+    session.apply(Intent::RunAction {
+        id: crate::folder_menu::FOLDER_ACCOUNT_SETTINGS.into(),
+    });
+}
+
+fn open_page(session: &Session) -> Option<crate::contract::AccountSettingsDto> {
+    session.state.snapshot(0, &base()).preferences?.page
+}
+
+#[test]
+fn fix_opens_its_accounts_page_over_another_page() {
+    let mut session = session();
+    let (alice, carol) = (
+        account(&session, "Alice Gmail"),
+        account(&session, "Carol Yahoo"),
+    );
+    session.apply(Intent::SelectView { view: inbox(2) });
+    open_page_of(&mut session, alice);
+    assert_eq!(open_page(&session).unwrap().account, alice);
+
+    press(&mut session);
+
+    let page = open_page(&session).expect("an account page");
+    assert_eq!(page.account, carol, "Fix Carol shows Carol's page");
+    assert_eq!(
+        page.sign_in_focus, 1,
+        "and her password asks for the keyboard"
+    );
+}
+
+#[test]
+fn fix_over_a_changed_page_asks_first_then_opens_its_account() {
+    let mut session = session();
+    let (alice, carol) = (
+        account(&session, "Alice Gmail"),
+        account(&session, "Carol Yahoo"),
+    );
+    session.apply(Intent::SelectView { view: inbox(2) });
+    open_page_of(&mut session, alice);
+    let alices = open_page(&session).unwrap().id;
+    session.apply(Intent::EditAccountSettings {
+        page: alices,
+        change: AccountSettingsChange::DisplayName {
+            value: "Alice Work".into(),
+        },
+    });
+
+    press(&mut session);
+    let prefs = session.state.snapshot(0, &base()).preferences.unwrap();
+    assert!(prefs.question.is_some(), "Save changes to Alice? first");
+    assert_eq!(prefs.page.unwrap().account, alice);
+
+    // Save: once the engine saved Alice, Carol's page opens at the password.
+    session.apply(Intent::AnswerLeaveAccountPage {
+        page: alices,
+        answer: crate::contract::LeaveAnswer::Save,
+        passwords: AccountPasswords::default(),
+    });
+    assert_eq!(open_page(&session).unwrap().account, alice, "until saved");
+    session.answer();
+    let page = open_page(&session).expect("an account page");
+    assert_eq!(page.account, carol);
+    assert_eq!(page.sign_in_focus, 1);
+    let saved = session
+        .state
+        .accounts
+        .iter()
+        .find(|a| a.id == alice)
+        .unwrap();
+    assert_eq!(saved.display_name, "Alice Work");
+}
+
+#[test]
+fn fix_over_a_changed_page_can_discard_or_stay() {
+    let mut session = session();
+    let (alice, carol) = (
+        account(&session, "Alice Gmail"),
+        account(&session, "Carol Yahoo"),
+    );
+    session.apply(Intent::SelectView { view: inbox(2) });
+    open_page_of(&mut session, alice);
+    let alices = open_page(&session).unwrap().id;
+    session.apply(Intent::EditAccountSettings {
+        page: alices,
+        change: AccountSettingsChange::DisplayName {
+            value: "Alice Work".into(),
+        },
+    });
+    let answer = |session: &mut Session, answer| {
+        press(session);
+        session.apply(Intent::AnswerLeaveAccountPage {
+            page: alices,
+            answer,
+            passwords: AccountPasswords::default(),
+        })
+    };
+
+    answer(&mut session, crate::contract::LeaveAnswer::Cancel);
+    assert_eq!(open_page(&session).unwrap().account, alice);
+
+    let out = answer(&mut session, crate::contract::LeaveAnswer::Discard);
+    assert!(
+        out.commands
+            .iter()
+            .all(|c| !matches!(c, UiCommand::UpdateAccount { .. }))
+    );
+    let page = open_page(&session).expect("an account page");
+    assert_eq!(page.account, carol);
+    assert_eq!(page.sign_in_focus, 1);
+}

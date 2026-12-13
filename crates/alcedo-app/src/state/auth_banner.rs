@@ -10,7 +10,8 @@
 //!   from the add-account dialog or an account page is not the banner's and
 //!   blocks nothing here. How it failed is a toast.
 //! - A password account opens its page in the Preferences window, at the
-//!   password, where Save sends the new one.
+//!   password, where Save sends the new one; another account's page open
+//!   then goes first (asking when it holds changes).
 //! - The banner goes when the engine saves the account (`AccountUpdated`, as
 //!   GNOME) or the account syncs again. A save the server still refuses
 //!   brings it back.
@@ -23,9 +24,7 @@
 use alcedo_core::AuthMethod;
 use alcedo_i18n::tr;
 
-use super::{
-    AppState, IntentError, Outcome, account_page, composing, notices, preferences, sign_in,
-};
+use super::{AppState, IntentError, Outcome, composing, notices, preferences, sign_in};
 use crate::auth_banner::{Banner, Offline, OfflineAccount, SignInStep, keyring_locked};
 use crate::contract::{AuthBannerButtonDto, AuthBannerDto, PatchKind, SignInPlace};
 
@@ -51,8 +50,7 @@ pub(super) fn press(state: &mut AppState, out: &mut Outcome) -> Result<(), Inten
     match button.step {
         SignInStep::Password => {
             tracing::info!(account = ?button.account, "sign-in banner: the account's page, at its password");
-            preferences::open_account(state, button.account, out)?;
-            account_page::focus_password(state, button.account);
+            preferences::open_account_at_password(state, button.account, out)?;
         }
         SignInStep::Browser => {
             // GNOME's `oauth_reauth_in_flight`: a press while the banner's own

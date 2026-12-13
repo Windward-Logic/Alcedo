@@ -50,6 +50,9 @@ pub(super) enum Leave {
     Back,
     /// The whole window.
     Close,
+    /// The sign-in banner's "Fix …" for another account: that account's
+    /// page, at its password.
+    FixPassword(AccountId),
 }
 
 #[derive(Debug)]

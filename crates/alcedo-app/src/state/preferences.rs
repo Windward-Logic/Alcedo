@@ -87,8 +87,42 @@ pub(super) fn open_account(
     let has_page = window(state).is_some_and(|window| window.page.is_some());
     // The window covers the folder pane, so a page is open only when the
     // person came back here some other way; it stays (it may hold changes).
+    // The banner, which the window does not cover, uses
+    // [`open_account_at_password`].
     if !has_page {
         account_page::open(state, account, out);
+    }
+    refresh(state, out);
+    Ok(())
+}
+
+/// The sign-in banner's "Fix …" for the password account `account`: the
+/// window, with that account's page, its password asking for the keyboard
+/// (GNOME's `focus_open_account_password`). Another account's page open
+/// beside the banner goes first, asking "Save changes to …?" when it holds
+/// changes (GNOME's window is modal, so it never meets this).
+pub(super) fn open_account_at_password(
+    state: &mut AppState,
+    account: AccountId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if !state.accounts.iter().any(|known| known.id == account) {
+        return Err(IntentError::UnknownAccount);
+    }
+    open(state, out);
+    let open_page = window(state)
+        .and_then(|window| window.page.as_ref())
+        .map(|page| page.account);
+    match open_page {
+        Some(other) if other != account => {
+            tracing::info!(account = ?account, "sign-in banner: leaving another account's page first");
+            leave(state, Leave::FixPassword(account), out);
+        }
+        Some(_) => account_page::focus_password(state, account),
+        None => {
+            account_page::open(state, account, out);
+            account_page::focus_password(state, account);
+        }
     }
     refresh(state, out);
     Ok(())
@@ -176,12 +210,20 @@ pub(super) fn ask(state: &mut AppState, question: Question) -> bool {
     true
 }
 
-/// Leave the page, or close the window, without asking.
+/// Leave the page, or close the window, without asking; for the banner's
+/// "Fix …", open that account's page at its password.
 pub(super) fn go(state: &mut AppState, leave: Leave, out: &mut Outcome) {
     account_page::close(state, out);
-    if leave == Leave::Close {
-        tracing::info!("preferences closed");
-        state.preferences.window = None;
+    match leave {
+        Leave::Back => {}
+        Leave::Close => {
+            tracing::info!("preferences closed");
+            state.preferences.window = None;
+        }
+        Leave::FixPassword(account) => {
+            account_page::open(state, account, out);
+            account_page::focus_password(state, account);
+        }
     }
 }
 

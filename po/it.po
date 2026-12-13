@@ -60,7 +60,7 @@ msgid "SMTP app password"
 msgstr "Password per app SMTP"
 
 #: crates/alcedo-app/src/account_form.rs:253
-#: crates/alcedo-app/src/state/account_page.rs:660
+#: crates/alcedo-app/src/state/account_page.rs:663
 #: crates/alcedo-ui/src/account_settings.rs:615
 #: crates/alcedo-ui/src/account_settings.rs:1953
 #: crates/alcedo-ui/src/add_account.rs:100
@@ -225,7 +225,7 @@ msgstr "Altre opzioni di inoltro"
 
 #: crates/alcedo-app/src/actions/menus.rs:267
 #: crates/alcedo-app/src/state/contacts.rs:98
-#: crates/alcedo-app/src/state/preferences.rs:281
+#: crates/alcedo-app/src/state/preferences.rs:323
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/account_settings.rs:739
 #: crates/alcedo-ui/src/contacts.rs:178
@@ -455,7 +455,7 @@ msgstr "Archivio"
 #: crates/alcedo-app/src/folder_text.rs:73
 #: crates/alcedo-app/src/folder_text.rs:90
 #: crates/alcedo-app/src/notifications.rs:118
-#: crates/alcedo-app/src/state/account_page.rs:679
+#: crates/alcedo-app/src/state/account_page.rs:682
 #: crates/alcedo-ui/src/account_settings.rs:2207
 #: crates/alcedo-ui/src/commands.rs:300
 #: crates/alcedo-ui/src/compose_snippets.rs:74
@@ -516,7 +516,7 @@ msgid "Contacts"
 msgstr "Contatti"
 
 #: crates/alcedo-app/src/actions/table.rs:453
-#: crates/alcedo-app/src/state/preferences.rs:279
+#: crates/alcedo-app/src/state/preferences.rs:321
 #: crates/alcedo-ui/src/commands.rs:384
 #: crates/alcedo-ui/src/menu.rs:440
 msgid "Preferences"
@@ -604,7 +604,7 @@ msgstr "Modifica cartella…"
 
 #: crates/alcedo-app/src/actions/table.rs:555
 #: crates/alcedo-app/src/state/adding_account.rs:298
-#: crates/alcedo-app/src/state/preferences.rs:286
+#: crates/alcedo-app/src/state/preferences.rs:328
 #: crates/alcedo-ui/src/account_settings.rs:123
 #: crates/alcedo-ui/src/add_account.rs:184
 #: crates/alcedo-ui/src/add_account.rs:197
@@ -1095,9 +1095,9 @@ msgid "Edit Folder"
 msgstr "Modifica cartella"
 
 #: crates/alcedo-app/src/folder_editor.rs:227
-#: crates/alcedo-app/src/state/account_page.rs:665
+#: crates/alcedo-app/src/state/account_page.rs:668
 #: crates/alcedo-app/src/state/identities.rs:206
-#: crates/alcedo-app/src/state/preferences.rs:317
+#: crates/alcedo-app/src/state/preferences.rs:359
 #: crates/alcedo-app/src/state/signature_dialog.rs:252
 #: crates/alcedo-ui/src/account_settings.rs:654
 #: crates/alcedo-ui/src/account_settings.rs:1813
@@ -1543,17 +1543,17 @@ msgid_plural "{n} bytes"
 msgstr[0] "{n} byte"
 msgstr[1] "{n} byte"
 
-#: crates/alcedo-app/src/state/account_page.rs:255
+#: crates/alcedo-app/src/state/account_page.rs:258
 #: crates/alcedo-app/src/state/adding_account.rs:138
-#: crates/alcedo-app/src/state/auth_banner.rs:65
+#: crates/alcedo-app/src/state/auth_banner.rs:63
 #: crates/alcedo-ui/src/account_settings.rs:1306
 #: crates/alcedo-ui/src/add_account.rs:485
 #: crates/alcedo-ui/src/mail/accounts.rs:118
 msgid "Opening browser for sign-in…"
 msgstr "Apertura del browser per l’accesso…"
 
-#: crates/alcedo-app/src/state/account_page.rs:322
-#: crates/alcedo-app/src/state/account_page.rs:329
+#: crates/alcedo-app/src/state/account_page.rs:325
+#: crates/alcedo-app/src/state/account_page.rs:332
 #: crates/alcedo-ui/src/mail/accounts.rs:68
 #: crates/alcedo-ui/src/mail/accounts.rs:72
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:142
@@ -1561,9 +1561,9 @@ msgstr "Apertura del browser per l’accesso…"
 msgid "Account saved"
 msgstr "Account salvato"
 
-#: crates/alcedo-app/src/state/account_page.rs:351
-#: crates/alcedo-app/src/state/account_page.rs:356
-#: crates/alcedo-app/src/state/account_page.rs:358
+#: crates/alcedo-app/src/state/account_page.rs:354
+#: crates/alcedo-app/src/state/account_page.rs:359
+#: crates/alcedo-app/src/state/account_page.rs:361
 #: crates/alcedo-ui/src/mail/accounts.rs:160
 #: crates/alcedo-ui/src/mail/accounts.rs:163
 #: crates/alcedo-ui/src/mail/accounts.rs:168
@@ -1573,39 +1573,39 @@ msgstr "Account salvato"
 msgid "Account removed"
 msgstr "Account rimosso"
 
-#: crates/alcedo-app/src/state/account_page.rs:599
+#: crates/alcedo-app/src/state/account_page.rs:602
 #: crates/alcedo-ui/src/account_settings.rs:484
 msgid "Google (browser sign-in)"
 msgstr "Google (accesso dal browser)"
 
-#: crates/alcedo-app/src/state/account_page.rs:602
+#: crates/alcedo-app/src/state/account_page.rs:605
 #: crates/alcedo-ui/src/account_settings.rs:487
 msgid "Microsoft (browser sign-in)"
 msgstr "Microsoft (accesso dal browser)"
 
-#: crates/alcedo-app/src/state/account_page.rs:603
+#: crates/alcedo-app/src/state/account_page.rs:606
 #: crates/alcedo-ui/src/account_settings.rs:488
 msgid "Username and password (already saved)"
 msgstr "Nome utente e password (già salvati)"
 
-#: crates/alcedo-app/src/state/account_page.rs:611
+#: crates/alcedo-app/src/state/account_page.rs:614
 #: crates/alcedo-ui/src/account_settings.rs:497
 msgid "Identity"
 msgstr "Identità"
 
-#: crates/alcedo-app/src/state/account_page.rs:612
+#: crates/alcedo-app/src/state/account_page.rs:615
 #: crates/alcedo-ui/src/account_settings.rs:499
 msgid "Account name is only a label inside Alcedo. Email is the mailbox address and the default From. Your name is what people see when you react. Leave Chip blank to use initials from the account name."
 msgstr "Il nome dell’account è solo un’etichetta in Alcedo. L’email è l’indirizzo della casella e il mittente predefinito. Il suo nome è ciò che gli altri vedono quando reagisce. Lasci vuota la Sigla per usare le iniziali del nome dell’account."
 
-#: crates/alcedo-app/src/state/account_page.rs:615
+#: crates/alcedo-app/src/state/account_page.rs:618
 #: crates/alcedo-app/src/state/adding_account.rs:303
 #: crates/alcedo-ui/src/account_settings.rs:425
 #: crates/alcedo-ui/src/add_account.rs:85
 msgid "Account name"
 msgstr "Nome dell’account"
 
-#: crates/alcedo-app/src/state/account_page.rs:616
+#: crates/alcedo-app/src/state/account_page.rs:619
 #: crates/alcedo-app/src/state/adding_account.rs:302
 #: crates/alcedo-app/src/state/identities.rs:203
 #: crates/alcedo-ui/src/account_settings.rs:431
@@ -1616,136 +1616,136 @@ msgstr "Nome dell’account"
 msgid "Email"
 msgstr "Email"
 
-#: crates/alcedo-app/src/state/account_page.rs:617
+#: crates/alcedo-app/src/state/account_page.rs:620
 #: crates/alcedo-ui/src/account_settings.rs:437
 msgid "Your name"
 msgstr "Il suo nome"
 
-#: crates/alcedo-app/src/state/account_page.rs:618
+#: crates/alcedo-app/src/state/account_page.rs:621
 #: crates/alcedo-ui/src/account_settings.rs:443
 #: crates/alcedo-ui/src/message_list/cells.rs:926
 msgid "Chip"
 msgstr "Sigla"
 
-#: crates/alcedo-app/src/state/account_page.rs:619
+#: crates/alcedo-app/src/state/account_page.rs:622
 #: crates/alcedo-ui/src/account_settings.rs:455
 msgid "Background"
 msgstr "Sfondo"
 
-#: crates/alcedo-app/src/state/account_page.rs:620
+#: crates/alcedo-app/src/state/account_page.rs:623
 #: crates/alcedo-ui/src/account_settings.rs:456
 msgid "Color behind the chip initials"
 msgstr "Colore dietro le iniziali della sigla"
 
-#: crates/alcedo-app/src/state/account_page.rs:621
+#: crates/alcedo-app/src/state/account_page.rs:624
 #: crates/alcedo-ui/src/account_settings.rs:449
 msgid "Chip color"
 msgstr "Colore della sigla"
 
-#: crates/alcedo-app/src/state/account_page.rs:622
+#: crates/alcedo-app/src/state/account_page.rs:625
 msgid "Custom color"
 msgstr "Colore personalizzato"
 
-#: crates/alcedo-app/src/state/account_page.rs:623
+#: crates/alcedo-app/src/state/account_page.rs:626
 #: crates/alcedo-ui/src/account_settings.rs:463
 msgid "Photo"
 msgstr "Foto"
 
-#: crates/alcedo-app/src/state/account_page.rs:625
+#: crates/alcedo-app/src/state/account_page.rs:628
 #: crates/alcedo-app/src/state/signature_dialog.rs:234
 #: crates/alcedo-ui/src/account_settings.rs:2056
 #: crates/alcedo-ui/src/account_settings.rs:2163
 msgid "None"
 msgstr "Nessuna"
 
-#: crates/alcedo-app/src/state/account_page.rs:627
+#: crates/alcedo-app/src/state/account_page.rs:630
 #: crates/alcedo-ui/src/account_settings.rs:2059
 msgid "Cropped to a circle"
 msgstr "Ritagliata a cerchio"
 
-#: crates/alcedo-app/src/state/account_page.rs:629
+#: crates/alcedo-app/src/state/account_page.rs:632
 #: crates/alcedo-ui/src/account_settings.rs:468
 msgid "Remove photo"
 msgstr "Rimuovi foto"
 
-#: crates/alcedo-app/src/state/account_page.rs:630
+#: crates/alcedo-app/src/state/account_page.rs:633
 #: crates/alcedo-ui/src/account_settings.rs:491
 msgid "Sign-in method"
 msgstr "Metodo di accesso"
 
-#: crates/alcedo-app/src/state/account_page.rs:631
+#: crates/alcedo-app/src/state/account_page.rs:634
 #: crates/alcedo-ui/src/account_settings.rs:556
 #: crates/alcedo-ui/src/preferences.rs:289
 msgid "Incoming mail"
 msgstr "Posta in arrivo"
 
-#: crates/alcedo-app/src/state/account_page.rs:632
+#: crates/alcedo-app/src/state/account_page.rs:635
 #: crates/alcedo-app/src/state/adding_account.rs:314
 #: crates/alcedo-ui/src/account_settings.rs:544
 #: crates/alcedo-ui/src/add_account.rs:113
 msgid "IMAP host"
 msgstr "Server IMAP"
 
-#: crates/alcedo-app/src/state/account_page.rs:633
+#: crates/alcedo-app/src/state/account_page.rs:636
 #: crates/alcedo-app/src/state/adding_account.rs:315
 #: crates/alcedo-ui/src/account_settings.rs:552
 #: crates/alcedo-ui/src/add_account.rs:115
 msgid "IMAP port"
 msgstr "Porta IMAP"
 
-#: crates/alcedo-app/src/state/account_page.rs:634
+#: crates/alcedo-app/src/state/account_page.rs:637
 #: crates/alcedo-ui/src/account_settings.rs:593
 #: crates/alcedo-ui/src/preferences.rs:351
 msgid "Outgoing mail"
 msgstr "Posta in uscita"
 
-#: crates/alcedo-app/src/state/account_page.rs:635
+#: crates/alcedo-app/src/state/account_page.rs:638
 #: crates/alcedo-app/src/state/adding_account.rs:316
 #: crates/alcedo-ui/src/account_settings.rs:562
 #: crates/alcedo-ui/src/add_account.rs:118
 msgid "SMTP host"
 msgstr "Server SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:636
+#: crates/alcedo-app/src/state/account_page.rs:639
 #: crates/alcedo-app/src/state/adding_account.rs:317
 #: crates/alcedo-ui/src/account_settings.rs:570
 #: crates/alcedo-ui/src/add_account.rs:120
 msgid "SMTP port"
 msgstr "Porta SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:637
+#: crates/alcedo-app/src/state/account_page.rs:640
 #: crates/alcedo-app/src/state/adding_account.rs:318
 #: crates/alcedo-ui/src/account_settings.rs:575
 #: crates/alcedo-ui/src/add_account.rs:124
 msgid "SMTP security"
 msgstr "Sicurezza SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:638
+#: crates/alcedo-app/src/state/account_page.rs:641
 #: crates/alcedo-ui/src/account_settings.rs:576
 msgid "SSL/TLS (port 465) or STARTTLS (port 587). Unencrypted SMTP is not supported."
 msgstr "SSL/TLS (porta 465) o STARTTLS (porta 587). SMTP non cifrato non è supportato."
 
-#: crates/alcedo-app/src/state/account_page.rs:653
+#: crates/alcedo-app/src/state/account_page.rs:656
 #: crates/alcedo-ui/src/account_settings.rs:628
 #: crates/alcedo-ui/src/account_settings.rs:634
 msgid "Authentication"
 msgstr "Autenticazione"
 
-#: crates/alcedo-app/src/state/account_page.rs:655
+#: crates/alcedo-app/src/state/account_page.rs:658
 #: crates/alcedo-app/src/state/adding_account.rs:308
 #: crates/alcedo-ui/src/account_settings.rs:600
 #: crates/alcedo-ui/src/add_account.rs:92
 msgid "Different SMTP sign-in"
 msgstr "Accesso SMTP diverso"
 
-#: crates/alcedo-app/src/state/account_page.rs:656
+#: crates/alcedo-app/src/state/account_page.rs:659
 #: crates/alcedo-app/src/state/adding_account.rs:309
 #: crates/alcedo-ui/src/account_settings.rs:601
 #: crates/alcedo-ui/src/add_account.rs:93
 msgid "Use a separate username and password for outgoing mail."
 msgstr "Usa nome utente e password separati per la posta in uscita."
 
-#: crates/alcedo-app/src/state/account_page.rs:659
+#: crates/alcedo-app/src/state/account_page.rs:662
 #: crates/alcedo-app/src/state/adding_account.rs:310
 #: crates/alcedo-ui/src/account_settings.rs:611
 #: crates/alcedo-ui/src/account_settings.rs:1952
@@ -1754,65 +1754,65 @@ msgstr "Usa nome utente e password separati per la posta in uscita."
 msgid "SMTP username"
 msgstr "Nome utente SMTP"
 
-#: crates/alcedo-app/src/state/account_page.rs:661
+#: crates/alcedo-app/src/state/account_page.rs:664
 #: crates/alcedo-app/src/state/adding_account.rs:307
 msgid "Show Password"
 msgstr "Mostra password"
 
-#: crates/alcedo-app/src/state/account_page.rs:663
+#: crates/alcedo-app/src/state/account_page.rs:666
 #: crates/alcedo-ui/src/account_settings.rs:619
 msgid "Sign in again"
 msgstr "Accedi di nuovo"
 
-#: crates/alcedo-app/src/state/account_page.rs:664
+#: crates/alcedo-app/src/state/account_page.rs:667
 #: crates/alcedo-ui/src/account_settings.rs:620
 msgid "Opens the browser to refresh this account."
 msgstr "Apre il browser per aggiornare questo account."
 
-#: crates/alcedo-app/src/state/account_page.rs:666
+#: crates/alcedo-app/src/state/account_page.rs:669
 #: crates/alcedo-app/src/state/signature_dialog.rs:250
 #: crates/alcedo-ui/src/account_settings.rs:512
 #: crates/alcedo-ui/src/signature_dialog.rs:293
 msgid "Signature"
 msgstr "Firma"
 
-#: crates/alcedo-app/src/state/account_page.rs:667
+#: crates/alcedo-app/src/state/account_page.rs:670
 #: crates/alcedo-ui/src/account_settings.rs:518
 msgid "Edit"
 msgstr "Modifica"
 
-#: crates/alcedo-app/src/state/account_page.rs:668
+#: crates/alcedo-app/src/state/account_page.rs:671
 #: crates/alcedo-ui/src/account_settings.rs:525
 #: crates/alcedo-ui/src/composer.rs:942
 msgid "From addresses"
 msgstr "Indirizzi mittente"
 
-#: crates/alcedo-app/src/state/account_page.rs:670
+#: crates/alcedo-app/src/state/account_page.rs:673
 #: crates/alcedo-ui/src/account_settings.rs:530
 msgid "Send from the saved address itself"
 msgstr "Invia dall’indirizzo salvato stesso"
 
-#: crates/alcedo-app/src/state/account_page.rs:671
+#: crates/alcedo-app/src/state/account_page.rs:674
 #: crates/alcedo-ui/src/account_settings.rs:531
 msgid "When you send from a saved address on this account’s domain, the mail server also treats that address as the sender, and failed-delivery notices come back to it. Turn off if your provider rejects those messages. Press Save to apply."
 msgstr "Quando invia da un indirizzo salvato sul dominio di questo account, il server tratta quell’indirizzo anche come mittente e gli avvisi di mancata consegna tornano a esso. Disattivi l’opzione se il suo provider rifiuta questi messaggi. Prema Salva per applicare."
 
-#: crates/alcedo-app/src/state/account_page.rs:674
+#: crates/alcedo-app/src/state/account_page.rs:677
 #: crates/alcedo-ui/src/account_settings.rs:2235
 msgid "Catch-all domains (comma separated)"
 msgstr "Domini catch-all (separati da virgole)"
 
-#: crates/alcedo-app/src/state/account_page.rs:675
+#: crates/alcedo-app/src/state/account_page.rs:678
 #: crates/alcedo-ui/src/account_settings.rs:2238
 msgid "Every address on these domains is yours. Replies use the address the mail was sent to."
 msgstr "Ogni indirizzo di questi domini è suo. Le risposte usano l’indirizzo a cui è stata inviata la posta."
 
-#: crates/alcedo-app/src/state/account_page.rs:678
+#: crates/alcedo-app/src/state/account_page.rs:681
 #: crates/alcedo-ui/src/account_settings.rs:535
 msgid "Add Address"
 msgstr "Aggiungi indirizzo"
 
-#: crates/alcedo-app/src/state/account_page.rs:680
+#: crates/alcedo-app/src/state/account_page.rs:683
 #: crates/alcedo-ui/src/account_settings.rs:713
 msgid "Remove Account"
 msgstr "Rimuovi account"
@@ -1848,7 +1848,7 @@ msgstr "Attività"
 #: crates/alcedo-app/src/state/help.rs:64
 #: crates/alcedo-app/src/state/help.rs:74
 #: crates/alcedo-app/src/state/identities.rs:210
-#: crates/alcedo-app/src/state/preferences.rs:280
+#: crates/alcedo-app/src/state/preferences.rs:322
 #: crates/alcedo-app/src/state/rules.rs:194
 #: crates/alcedo-app/src/state/signature_dialog.rs:253
 #: crates/alcedo-ui/src/activity_log.rs:158
@@ -1901,8 +1901,8 @@ msgid "Sync"
 msgstr "Sincronizzazione"
 
 #: crates/alcedo-app/src/state/activity.rs:195
-#: crates/alcedo-app/src/state/preferences.rs:282
-#: crates/alcedo-app/src/state/preferences.rs:290
+#: crates/alcedo-app/src/state/preferences.rs:324
+#: crates/alcedo-app/src/state/preferences.rs:332
 #: crates/alcedo-ui/src/account_settings.rs:117
 #: crates/alcedo-ui/src/account_settings.rs:139
 #: crates/alcedo-ui/src/activity_log.rs:200
@@ -1942,7 +1942,7 @@ msgstr "{email} aggiunto"
 #: crates/alcedo-app/src/state/folder_editing.rs:208
 #: crates/alcedo-app/src/state/identities.rs:204
 #: crates/alcedo-app/src/state/overlays.rs:287
-#: crates/alcedo-app/src/state/preferences.rs:318
+#: crates/alcedo-app/src/state/preferences.rs:360
 #: crates/alcedo-app/src/state/removing_account.rs:60
 #: crates/alcedo-app/src/state/signature_dialog.rs:251
 #: crates/alcedo-ui/src/account_settings.rs:1452
@@ -2098,7 +2098,7 @@ msgstr "Il messaggio non è stato inviato."
 
 #: crates/alcedo-app/src/state/asking.rs:426
 #: crates/alcedo-app/src/state/asking.rs:464
-#: crates/alcedo-app/src/state/preferences.rs:319
+#: crates/alcedo-app/src/state/preferences.rs:361
 #: crates/alcedo-ui/src/account_settings.rs:1812
 #: crates/alcedo-ui/src/composer.rs:2519
 #: crates/alcedo-ui/src/mail/drafts.rs:39
@@ -2374,7 +2374,7 @@ msgstr "Filtra comandi"
 msgid "No matching commands"
 msgstr "Nessun comando corrispondente"
 
-#: crates/alcedo-app/src/state/preferences.rs:263
+#: crates/alcedo-app/src/state/preferences.rs:305
 #: crates/alcedo-app/src/status_text.rs:57
 #: crates/alcedo-ui/src/account_settings.rs:177
 #: crates/alcedo-ui/src/folder_bar.rs:1165
@@ -2383,7 +2383,7 @@ msgstr "Nessun comando corrispondente"
 msgid "Sign-in required"
 msgstr "Accesso richiesto"
 
-#: crates/alcedo-app/src/state/preferences.rs:285
+#: crates/alcedo-app/src/state/preferences.rs:327
 #: crates/alcedo-ui/src/account_settings.rs:118
 #: crates/alcedo-ui/src/account_settings.rs:166
 msgid "Add an email account to send and receive mail."
