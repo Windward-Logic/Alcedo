@@ -1382,8 +1382,9 @@ pub(super) async fn apply_folder_uid_deletes_with_plan(
             && removed == 0
             && still_present.len() == chunk_uids.len()
         {
+            debug!(%dest_imap_name, "UID MOVE to Trash left all messages in the source folder");
             errors.push(format!(
-                "UID MOVE {chunk_set} to {dest_imap_name} left all messages in the source folder"
+                "UID MOVE {chunk_set} left all messages in the source folder"
             ));
             continue;
         }

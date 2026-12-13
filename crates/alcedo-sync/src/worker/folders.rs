@@ -595,11 +595,23 @@ mod tests {
     #[test]
     fn rename_failure_name_gone_detects_missing_mailbox() {
         assert!(rename_failure_name_gone(&Error::Imap(
-            "RENAME Projects/Work Archive/Work: NO [NONEXISTENT] Unknown Mailbox".to_string()
+            "RENAME: NO [NONEXISTENT] Unknown Mailbox".to_string()
         )));
         assert!(!rename_failure_name_gone(&Error::Imap(
-            "RENAME Projects Archive: NO [ALREADYEXISTS]".to_string()
+            "RENAME: NO [ALREADYEXISTS]".to_string()
         )));
+    }
+
+    /// The text `alcedo-imap` builds from Dovecot's answer once the folder
+    /// name is replaced (a copy of the one its `error_texts` test pins).
+    #[test]
+    fn rename_failure_name_gone_reads_the_text_without_the_folder_name() {
+        let gone = "RENAME: no response: code: None, \
+                    info: Some(\"[NONEXISTENT] Mailbox doesn't exist: <folder>\")";
+        assert!(rename_failure_name_gone(&Error::Imap(gone.to_string())));
+        let exists = "RENAME: no response: code: None, \
+                      info: Some(\"[ALREADYEXISTS] Mailbox exists: <folder>\")";
+        assert!(!rename_failure_name_gone(&Error::Imap(exists.to_string())));
     }
 
     #[test]

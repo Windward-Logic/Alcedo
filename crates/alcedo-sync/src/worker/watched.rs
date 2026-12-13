@@ -142,9 +142,10 @@ pub(super) fn watched_status_action(
 
 pub(super) async fn fetch_watched_status(
     client: &mut ImapClient,
-    imap_name: &str,
+    folder: &Folder,
     condstore: bool,
 ) -> Result<Option<MailboxStatus>> {
+    let imap_name = folder.imap_name.as_str();
     match with_imap_timeout(
         IMAP_COMMAND_TIMEOUT,
         client.status_mailbox(imap_name, condstore),
@@ -163,14 +164,14 @@ pub(super) async fn fetch_watched_status(
                 Ok(status) => Ok(Some(status)),
                 Err(err) if is_recoverable_disconnect(&err) || is_auth_failure(&err) => Err(err),
                 Err(err) => {
-                    warn!(error = %err, "STATUS failed; skipping mailbox");
+                    warn!(error = %err, folder = folder.id.0, "STATUS failed; skipping mailbox");
                     debug!(mailbox = %imap_name, "STATUS failed for");
                     Ok(None)
                 }
             }
         }
         Err(err) => {
-            warn!(error = %err, "STATUS failed; skipping mailbox");
+            warn!(error = %err, folder = folder.id.0, "STATUS failed; skipping mailbox");
             debug!(mailbox = %imap_name, "STATUS failed for");
             Ok(None)
         }
@@ -241,12 +242,11 @@ pub(super) async fn poll_watched_folders_batch(
         let Some(folder) = folders.iter().find(|folder| folder.id == id).cloned() else {
             continue;
         };
-        let status =
-            match fetch_watched_status(state.client_mut(), &folder.imap_name, condstore).await {
-                Ok(Some(status)) => status,
-                Ok(None) => continue,
-                Err(err) => return Err(err),
-            };
+        let status = match fetch_watched_status(state.client_mut(), &folder, condstore).await {
+            Ok(Some(status)) => status,
+            Ok(None) => continue,
+            Err(err) => return Err(err),
+        };
         match watched_status_action(&folder, &status, condstore) {
             WatchedStatusAction::Sync => {
                 if sync_target.is_none() {

@@ -505,10 +505,14 @@ pub(super) async fn apply_folder_uid_moves(
             if let Some(move_err) = move_err {
                 errors.push(move_err.to_string());
             }
+            debug!(
+                %dest_imap_name,
+                source = %folder.imap_name,
+                "UID MOVE left messages in the source folder"
+            );
             errors.push(format!(
-                "UID MOVE {chunk_set} to {dest_imap_name} left {} message(s) in {}",
-                stuck.len(),
-                folder.imap_name
+                "UID MOVE {chunk_set} left {} message(s) in the source folder",
+                stuck.len()
             ));
             break;
         }
