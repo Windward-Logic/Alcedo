@@ -1,6 +1,7 @@
 //! Account add, edit, removal, re-auth, PGP and identity glue.
 
 use super::*;
+use alcedo_app::auth_banner::{Offline, OfflineAccount, SignInStep, keyring_locked};
 use alcedo_i18n::{tr, trs};
 
 impl MailModel {
@@ -521,75 +522,47 @@ impl MailModel {
         self.paint_auth_banner();
     }
 
-    pub(super) fn primary_broken_account_id(&self) -> Option<AccountId> {
-        if let Some(selected) = self.selected_account
-            && self.auth_required.contains_key(&selected)
-        {
-            return Some(selected);
-        }
-        self.accounts
-            .iter()
-            .find(|account| self.auth_required.contains_key(&account.id))
-            .map(|account| account.id)
-    }
-
-    pub(super) fn offline_account_names(&self) -> Vec<String> {
+    /// The accounts that must sign in again, in the folder pane's order.
+    fn offline_accounts(&self) -> Vec<OfflineAccount<'_>> {
         self.accounts
             .iter()
             .filter(|account| self.auth_required.contains_key(&account.id))
-            .map(|account| account.label().to_string())
+            .map(|account| OfflineAccount {
+                id: account.id,
+                label: account.label(),
+                step: match account.auth {
+                    AuthMethod::OAuth2 { .. } => SignInStep::Browser,
+                    AuthMethod::Password => SignInStep::Password,
+                },
+            })
             .collect()
     }
 
-    fn offline_keyring_is_locked(&self) -> bool {
-        !self.auth_required.is_empty()
-            && self
-                .auth_required
-                .values()
-                .all(|message| is_keyring_auth_message(message))
+    /// What the banner is drawn from; the rules are `alcedo_app::auth_banner`'s.
+    fn offline<'a>(&self, accounts: &'a [OfflineAccount<'a>]) -> Offline<'a> {
+        Offline {
+            accounts,
+            notices: self.auth_required.len(),
+            keyring_locked: keyring_locked(self.auth_required.values().map(String::as_str)),
+            selected: self.selected_account,
+            signing_in: self.oauth_reauth_in_flight,
+        }
     }
 
-    fn offline_banner_title_text(&self, keyring_locked: bool) -> String {
-        let names = self.offline_account_names();
-        if names.is_empty() {
-            return unnamed_offline_banner_title(self.auth_required.len(), keyring_locked);
-        }
-        offline_banner_title(&names, keyring_locked)
-    }
-
-    /// Banner button text for the account it will act on, or `None` when
-    /// nothing the person can click would help (the keyring must be unlocked).
-    fn sign_in_banner_button_label(&self, keyring_locked: bool) -> Option<String> {
-        if keyring_locked {
-            return None;
-        }
-        let account = self
-            .primary_broken_account_id()
-            .and_then(|id| self.accounts.iter().find(|account| account.id == id))?;
-        if self.oauth_reauth_in_flight {
-            return Some(tr!("Waiting for browser…"));
-        }
-        let step = match account.auth {
-            AuthMethod::OAuth2 { .. } => SignInStep::Browser,
-            AuthMethod::Password => SignInStep::Password,
-        };
-        Some(sign_in_button_label(
-            step,
-            self.offline_account_names().len(),
-            account.label(),
-        ))
+    pub(super) fn primary_broken_account_id(&self) -> Option<AccountId> {
+        let accounts = self.offline_accounts();
+        self.offline(&accounts).target().map(|account| account.id)
     }
 
     fn paint_auth_banner(&self) {
-        if self.auth_required.is_empty() {
+        let accounts = self.offline_accounts();
+        let Some(banner) = self.offline(&accounts).banner() else {
             self.auth_banner.set_revealed(false);
             return;
-        }
-        let keyring_locked = self.offline_keyring_is_locked();
+        };
+        self.auth_banner.set_title(&banner.title);
         self.auth_banner
-            .set_title(&self.offline_banner_title_text(keyring_locked));
-        self.auth_banner
-            .set_button_label(self.sign_in_banner_button_label(keyring_locked).as_deref());
+            .set_button_label(banner.button.map(|button| button.label).as_deref());
         self.auth_banner.set_revealed(true);
     }
 

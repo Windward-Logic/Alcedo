@@ -1407,6 +1407,12 @@ fn compose_account(state: &AppState) -> Option<AccountId> {
         .or_else(|| state.ordered_accounts().first().map(|account| account.id))
 }
 
+/// The account chosen last: the shown folder's, else that of the last folder
+/// shown (GNOME's `selected_account`, which Everything keeps).
+pub(super) fn chosen_account(state: &AppState) -> Option<AccountId> {
+    account_of(state, state.view).or(state.composing.last_account)
+}
+
 /// The account of the folder `view` shows; `None` for Everything and search.
 pub(super) fn account_of(state: &AppState, view: ViewKey) -> Option<AccountId> {
     match view {

@@ -89,6 +89,7 @@ export function accountPage(overrides: Partial<AccountSettingsDto> = {}): Accoun
     password_changed: false,
     smtp_password_changed: false,
     signing_in: false,
+    sign_in_focus: 0,
     can_save: false,
     error_field: null,
     signature: 'None',

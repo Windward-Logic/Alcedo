@@ -5,6 +5,7 @@ import type { Intent } from './bindings/Intent';
 import { ActivityDialog } from './components/ActivityDialog';
 import { AddAccountDialog } from './components/AddAccountDialog';
 import { AppRail } from './components/AppRail';
+import { AuthBanner } from './components/AuthBanner';
 import { CommandPalette } from './components/CommandPalette';
 import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -101,6 +102,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         )}
         <FolderPane
           accounts={screen.accounts}
+          needsSignIn={screen.authRequired.map((notice) => notice.account)}
           trees={screen.folderTrees}
           view={screen.view}
           width={settings.folder_pane_width}
@@ -118,6 +120,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
           }}
         />
         <main className={'content reading-' + settings.reading_pane}>
+          {screen.authBanner && <AuthBanner banner={screen.authBanner} onPress={() => send({ type: 'ReconnectAccount' })} />}
           <SearchBar
             search={screen.list.search}
             view={screen.view}
@@ -125,11 +128,6 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             selectOnFocus={screen.searchSelectAll}
             send={send}
           />
-          {screen.authRequired.map((notice) => (
-            <div key={notice.account} className="banner warning" role="alert">
-              {t('{account}: {message}', { account: notice.account_label, message: notice.message })}
-            </div>
-          ))}
           <div className="panes">
             <MessageList
               list={screen.list}

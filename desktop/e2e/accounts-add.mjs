@@ -87,8 +87,9 @@ try {
   await waitUntil('the refused login toast', async () =>
     (await toasts()).includes('ada@mail.example is offline — reconnect required'),
   );
-  await waitUntil('the sign-in notice', async () =>
-    (await value(`[...document.querySelectorAll('.banner.warning')].map((b) => b.textContent).join('|')`)).startsWith('Ada:'),
+  await waitUntil('the sign-in banner', async () =>
+    (await value(`document.querySelector('.auth-banner .auth-banner-title')?.textContent ?? ''`)) ===
+    'Ada is offline. Sign in again to reconnect.',
   );
   // GNOME lists her in the folder pane too, with no folders.
   await waitUntil('Ada in the folder pane', async () => (await accounts()).includes('Ada'));

@@ -63,7 +63,7 @@ function renderPrefs(dto: PreferencesDto) {
   );
   const view = render(show(dto));
   const redraw = (next: PreferencesDto) => view.rerender(show(next));
-  return { sent, afterBody, redraw };
+  return { sent, afterBody, redraw, unmount: view.unmount };
 }
 
 const removeQuestion = {
@@ -131,6 +131,35 @@ describe('AccountSettingsPage', () => {
     expect(screen.getByLabelText('IMAP port')).toHaveValue('993');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Sign in again/ })).toBeNull();
+  });
+
+  it('gives the password the keyboard, its text selected, when the sign-in banner asks', async () => {
+    const { redraw } = renderPrefs(preferences({ page: accountPage({ sign_in_focus: 1 }) }));
+    const input = screen.getByLabelText<HTMLInputElement>('Password');
+    expect(input).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, MASK.length]);
+
+    await userEvent.click(screen.getByLabelText('Account name'));
+    redraw(preferences({ page: accountPage({ sign_in_focus: 1, revision: 1 }) }));
+    expect(input).not.toHaveFocus();
+    redraw(preferences({ page: accountPage({ sign_in_focus: 2, revision: 1 }) }));
+    expect(input).toHaveFocus();
+  });
+
+  it('gives the keyboard back to where it was when the window opened at the password closes', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    const view = renderPrefs(preferences({ page: accountPage({ sign_in_focus: 1 }) }));
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+    view.unmount();
+    expect(opener).toHaveFocus();
+    opener.remove();
+  });
+
+  it('leaves the keyboard where it is on a page the banner did not open', () => {
+    renderPrefs(preferences({ page: accountPage() }));
+    expect(screen.getByLabelText('Password')).not.toHaveFocus();
   });
 
   it('tells Rust each row as typed, and only whether the password changed', async () => {

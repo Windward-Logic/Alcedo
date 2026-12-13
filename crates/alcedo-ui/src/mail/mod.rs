@@ -17,11 +17,11 @@ use alcedo_core::{
     ServerRulesPreview, ServerRulesStatus, Snippet, SnippetId, SpecialUse, SyncEvent, ThreadId,
     UiCommand, collect_outgoing_into, descendant_imap_names, effective_mailbox_delimiter,
     encrypted_reaction_block, ensure_scope_in_query, expand_snippet_placeholders,
-    folder_is_mutable, group_envelopes, group_reactions, is_keyring_auth_message,
-    is_single_reaction_emoji, join_mailbox_path, looks_like_network_failure, mime_from_for_draft,
-    nested_imap_names, normalize_sender_email, parse_address_token, parse_search_query,
-    query_has_folder_operator, reaction_block_reason, reaction_bodies, reaction_from_display_name,
-    reaction_reader_body, rename_imap_map, should_load_remote_images, should_toast_sync_failure,
+    folder_is_mutable, group_envelopes, group_reactions, is_single_reaction_emoji,
+    join_mailbox_path, looks_like_network_failure, mime_from_for_draft, nested_imap_names,
+    normalize_sender_email, parse_address_token, parse_search_query, query_has_folder_operator,
+    reaction_block_reason, reaction_bodies, reaction_from_display_name, reaction_reader_body,
+    rename_imap_map, should_load_remote_images, should_toast_sync_failure,
 };
 use alcedo_html::{cid_map_key, rewrite_cids, signature_inlines_for_body};
 use alcedo_widgets::CidCache;
@@ -47,9 +47,6 @@ use crate::activity_log::{self, ActivityLog, ActivityOutcome};
 use crate::add_account::build_add_account_dialog;
 use crate::address_popover::show_address_popover;
 use crate::app::present_main_window;
-use crate::auth_banner::{
-    SignInStep, offline_banner_title, sign_in_button_label, unnamed_offline_banner_title,
-};
 use crate::browser_sign_in::{BrowserSignIn, SignInStart};
 use crate::command_palette::{CommandPaletteSpec, PaletteActivation, open_command_palette};
 use crate::compose_draft_store::{

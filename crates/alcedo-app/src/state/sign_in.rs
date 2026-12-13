@@ -17,7 +17,10 @@
 use alcedo_core::{AccountDraft, AccountId, AuthMethod, OAuthProvider, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
 
-use super::{AppState, Effect, IntentError, Outcome, account_page, adding_account, preferences};
+use super::{
+    AppState, Effect, IntentError, Outcome, account_page, adding_account, auth_banner, notices,
+    preferences,
+};
 use crate::account_drafts::{account_identity, oauth_account_draft, sign_in_again_update};
 use crate::account_validation::validation_text;
 use crate::contract::{PatchKind, SignInDto, SignInProvider, SignInStateDto};
@@ -63,6 +66,16 @@ impl AppState {
         sign_in: u32,
         result: Result<OAuthTokens, SignInFailure>,
     ) -> Outcome {
+        let mut out = self.sign_in_ended(sign_in, result);
+        auth_banner::refresh(self, &mut out);
+        out
+    }
+
+    fn sign_in_ended(
+        &mut self,
+        sign_in: u32,
+        result: Result<OAuthTokens, SignInFailure>,
+    ) -> Outcome {
         let mut out = Outcome::default();
         let Some(running) = self
             .sign_ins
@@ -93,11 +106,17 @@ impl AppState {
                 preferences::refresh(self, &mut out);
                 return out;
             }
+            // The sign-in banner's: how it failed is a toast (GNOME's
+            // `OAuthReauthFailed`).
             Purpose::Again(account) => {
                 let Some(ended) = sign_in_again(self, account, result, &mut out) else {
                     show(self, None, &mut out);
                     return out;
                 };
+                if let SignInStateDto::Failed { message } = &ended {
+                    tracing::info!(account = ?account, "sign-in banner: signing in again failed");
+                    notices::say(self, message.clone(), &mut out);
+                }
                 (Some(account), ended)
             }
         };
@@ -233,6 +252,21 @@ pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mu
     } else if shown_for_it {
         show(state, None, out);
     }
+}
+
+/// Whether a browser sign-in runs.
+pub(super) fn is_running(state: &AppState) -> bool {
+    state.sign_ins.running.is_some()
+}
+
+/// Whether an account the engine knows is signing in again (from the banner
+/// or its page): the banner's button waits.
+pub(super) fn is_signing_in_again(state: &AppState) -> bool {
+    state
+        .sign_ins
+        .running
+        .as_ref()
+        .is_some_and(|running| matches!(running.purpose, Purpose::Again(_)))
 }
 
 fn refuse_a_second(state: &AppState) -> Result<(), IntentError> {

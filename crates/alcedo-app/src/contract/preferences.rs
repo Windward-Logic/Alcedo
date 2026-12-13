@@ -132,6 +132,9 @@ pub struct AccountSettingsDto {
     pub smtp_password_changed: bool,
     /// "Sign in again" is waiting for the browser.
     pub signing_in: bool,
+    /// Grows each time the password should take the keyboard (the sign-in
+    /// banner's button for a password account).
+    pub sign_in_focus: u32,
     pub can_save: bool,
     /// The row the last Save refusal marked.
     pub error_field: Option<AccountFormField>,

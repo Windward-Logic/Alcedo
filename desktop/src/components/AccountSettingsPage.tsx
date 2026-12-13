@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { AccountPasswords } from '../bindings/AccountPasswords';
 import type { AccountSettingsChange } from '../bindings/AccountSettingsChange';
@@ -93,6 +93,17 @@ function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
 export function AccountSettingsPage({ page, question, removeQuestion, send, sendAfterBody, fontPx, spellCheck }: Props) {
   const [typed, setTyped] = useTyped(page);
   const { id, labels } = page;
+  const passwordInput = useRef<HTMLInputElement>(null);
+  // The sign-in banner's button: the password takes the keyboard, its text
+  // selected so typing replaces it, and the page scrolls to it (GNOME's
+  // grab_focus on the row).
+  useEffect(() => {
+    const element = passwordInput.current;
+    if (page.sign_in_focus === 0 || !element) return;
+    element.focus();
+    element.select();
+    element.scrollIntoView?.({ block: 'center' });
+  }, [page.sign_in_focus]);
   const edit = (change: AccountSettingsChange) => send({ type: 'EditAccountSettings', page: id, change });
   const marked = (field: AccountSettingsDto['error_field']) => page.error_field === field;
   const type = (field: keyof Typed, value: string) => setTyped((now) => ({ ...now, [field]: value }));
@@ -256,6 +267,7 @@ export function AccountSettingsPage({ page, question, removeQuestion, send, send
                 peekLabel={labels.show_password}
                 value={typed.password}
                 error={false}
+                inputRef={passwordInput}
                 onChange={password('password')}
               />
               {page.split_credentials && (

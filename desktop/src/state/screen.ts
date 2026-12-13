@@ -4,6 +4,7 @@ import type { AccountDto } from '../bindings/AccountDto';
 import type { ActionDto } from '../bindings/ActionDto';
 import type { ActivityDto } from '../bindings/ActivityDto';
 import type { AddAccountDto } from '../bindings/AddAccountDto';
+import type { AuthBannerDto } from '../bindings/AuthBannerDto';
 import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
@@ -35,6 +36,7 @@ export interface Screen {
   reader: ReaderDto | null;
   status: StatusDto;
   authRequired: AuthNoticeDto[];
+  authBanner: AuthBannerDto | null;
   settings: SettingsDto;
   /** The key bindings and their actions; fixed for the run. */
   actions: ActionDto[];
@@ -85,6 +87,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     reader: snapshot.reader,
     status: snapshot.status,
     authRequired: snapshot.auth_required,
+    authBanner: snapshot.auth_banner,
     settings: snapshot.settings,
     actions: snapshot.actions,
     toasts: snapshot.toasts,
@@ -134,6 +137,9 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
       break;
     case 'AuthRequired':
       next.authRequired = kind.notices;
+      break;
+    case 'AuthBanner':
+      next.authBanner = kind.banner;
       break;
     case 'FocusSearch':
       next.searchFocus = screen.searchFocus + 1;

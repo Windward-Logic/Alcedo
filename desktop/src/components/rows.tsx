@@ -83,7 +83,14 @@ export function EntryRow({
   );
 }
 
-export function PasswordRow(props: { title: string; peekLabel: string; value: string; error: boolean; onChange(value: string): void }) {
+export function PasswordRow(props: {
+  title: string;
+  peekLabel: string;
+  value: string;
+  error: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onChange(value: string): void;
+}) {
   const [peek, setPeek] = useState(false);
   const peekButton = (
     <button

@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
@@ -29,13 +29,18 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
   const close = () => send({ type: 'ClosePreferences', id });
   const back = () => page && send({ type: 'LeaveAccountPage', page: page.id });
 
+  // Where the keyboard was before the window opened, read while it first
+  // draws: a page opened with it may take the keyboard before this window's
+  // own effect runs (the sign-in banner's password).
+  const [before] = useState(() => document.activeElement);
   useEffect(() => {
-    const before = document.activeElement;
-    box.current?.querySelector<HTMLElement>('.prefs-body button, .prefs-body input')?.focus();
+    if (!box.current?.contains(document.activeElement)) {
+      box.current?.querySelector<HTMLElement>('.prefs-body button, .prefs-body input')?.focus();
+    }
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
-  }, []);
+  }, [before]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     // A question over the page, or an open list, handles its own keys.

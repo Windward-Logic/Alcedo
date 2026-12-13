@@ -17,6 +17,7 @@ use crate::mock_rich::{NEWSLETTER_IMAGE_URL, rich_standard_mails};
 mod activity;
 mod add_account;
 mod attach;
+mod auth_banner;
 mod columns;
 mod compose;
 mod conversations;
@@ -876,7 +877,7 @@ fn sign_in_notice_shows_until_the_account_syncs_again() {
         &base(),
     );
     assert!(
-        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }, PatchKind::Toasts { toasts }]
+        matches!(&out.patches[..], [PatchKind::AuthRequired { notices }, PatchKind::Toasts { toasts }, PatchKind::AuthBanner { banner: Some(_) }]
             if notices.len() == 1 && toasts[0].text.ends_with("is offline — reconnect required"))
     );
     let out = state.apply_event(
@@ -890,6 +891,11 @@ fn sign_in_notice_shows_until_the_account_syncs_again() {
         out.patches
             .iter()
             .any(|p| matches!(p, PatchKind::AuthRequired { notices } if notices.is_empty()))
+    );
+    assert!(
+        out.patches
+            .iter()
+            .any(|p| matches!(p, PatchKind::AuthBanner { banner: None }))
     );
     assert_eq!(state.status_dto().last_sync_text, "Last sync just now");
 }

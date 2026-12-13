@@ -14,6 +14,8 @@ import { Icon } from './Icon';
 
 interface Props {
   accounts: AccountDto[];
+  /** The accounts that must sign in again; each is marked, as in GNOME. */
+  needsSignIn?: string[];
   trees: FolderTreeDto[];
   view: ViewKey;
   width: number;
@@ -33,6 +35,7 @@ interface Props {
 /** "Everything", then each account with its folder tree (stacked layout). */
 export function FolderPane({
   accounts,
+  needsSignIn = [],
   trees,
   view,
   width,
@@ -87,6 +90,11 @@ export function FolderPane({
                   size={20}
                 />
                 <span className="account-label">{account.label}</span>
+                {needsSignIn.includes(account.id) && (
+                  <span className="account-warning" title={t('Sign-in required')}>
+                    <Icon name="warning" />
+                  </span>
+                )}
               </button>
               {!tree.collapsed && (
                 <ul className="folder-tree">

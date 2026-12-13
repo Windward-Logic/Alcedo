@@ -11,9 +11,10 @@ use super::asking::Ask;
 use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
-    account_page, activity, adding_account, asking, attaching, columns, composing, conversations,
-    deleting, folder_editing, folder_menus, folding, identities, moving, overlays, palette,
-    preferences, removing_account, replying, search, sending, sign_in, signature_dialog, signing,
+    account_page, activity, adding_account, asking, attaching, auth_banner, columns, composing,
+    conversations, deleting, folder_editing, folder_menus, folding, identities, moving, overlays,
+    palette, preferences, removing_account, replying, search, sending, sign_in, signature_dialog,
+    signing,
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{FolderPath, Intent, PatchKind, ThemePaintDto, ViewKey};
@@ -253,6 +254,7 @@ pub(super) fn apply<Tz: TimeZone>(
             let started = sign_in::start_again(state, account, &mut out)?;
             account_page::sign_in_started(state, account, started);
         }
+        Intent::ReconnectAccount => auth_banner::press(state, &mut out)?,
         Intent::CancelSignIn => sign_in::cancel(state, &mut out),
         Intent::OpenAddAccount => adding_account::open(state, &mut out),
         Intent::EditAddAccount { id, change } => {

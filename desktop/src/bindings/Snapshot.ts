@@ -3,6 +3,7 @@ import type { AccountDto } from "./AccountDto";
 import type { ActionDto } from "./ActionDto";
 import type { ActivityDto } from "./ActivityDto";
 import type { AddAccountDto } from "./AddAccountDto";
+import type { AuthBannerDto } from "./AuthBannerDto";
 import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
@@ -28,7 +29,11 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, 
+/**
+ * The sign-in banner, while an account must sign in again.
+ */
+auth_banner: AuthBannerDto | null, settings: SettingsDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
 /**
  * The message being written in the main window, if there is one.
  */

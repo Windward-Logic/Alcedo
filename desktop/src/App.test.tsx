@@ -325,3 +325,48 @@ describe('the header, the main menu and the palette', () => {
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
   });
 });
+
+describe('the sign-in banner', () => {
+  const banner = {
+    title: 'Bob Outlook and Carol Yahoo are offline. Sign in again to reconnect.',
+    button: { label: 'Sign in to Bob Outlook', is_waiting: false },
+  };
+  const bob = standardScreen.snapshot.accounts[1]!;
+  const notice = { account: bob.id, account_label: bob.label, message: 'Sign in again' };
+
+  it('names the accounts, and its button asks Rust to reconnect the one it names', async () => {
+    const { ipc, emit } = await renderApp();
+    expect(screen.queryByRole('alert')).toBeNull();
+    emit({ type: 'AuthBanner', banner });
+
+    const shown = screen.getByRole('alert');
+    expect(shown).toHaveTextContent(banner.title);
+    await userEvent.click(within(shown).getByRole('button', { name: 'Sign in to Bob Outlook' }));
+    expect(ipc.intent).toHaveBeenCalledWith({ type: 'ReconnectAccount' });
+  });
+
+  it('waits while the browser sign-in runs, and goes when Rust takes it down', async () => {
+    const { emit } = await renderApp();
+    emit({ type: 'AuthBanner', banner: { ...banner, button: { label: 'Waiting for browser…', is_waiting: true } } });
+    expect(screen.getByRole('button', { name: 'Waiting for browser…' })).toBeDisabled();
+
+    emit({ type: 'AuthBanner', banner: null });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('has no button when the keyring must be unlocked', async () => {
+    const { emit } = await renderApp();
+    emit({ type: 'AuthBanner', banner: { title: 'Bob Outlook is offline because the keyring is locked.', button: null } });
+    expect(within(screen.getByRole('alert')).queryByRole('button')).toBeNull();
+  });
+
+  it('marks the account in the folder pane until it signs in', async () => {
+    const { emit } = await renderApp();
+    emit({ type: 'AuthRequired', notices: [notice] });
+    const section = screen.getByRole('region', { name: bob.label });
+    expect(within(section).getByTitle('Sign-in required')).toBeInTheDocument();
+
+    emit({ type: 'AuthRequired', notices: [] });
+    expect(within(section).queryByTitle('Sign-in required')).toBeNull();
+  });
+});

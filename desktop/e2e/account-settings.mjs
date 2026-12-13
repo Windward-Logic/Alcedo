@@ -76,7 +76,7 @@ try {
     await waitUntil('the page saved', async () => !(await saveEnabled()));
   };
   const heroName = () => value(`document.querySelector('${PREFS} .account-hero-name')?.textContent ?? null`);
-  const banners = () => value(`[...document.querySelectorAll('.banner.warning')].map((b) => b.textContent).join('|')`);
+  const banner = () => value(`document.querySelector('.auth-banner .auth-banner-title')?.textContent ?? ''`);
   // A menu item's label (the shortcut is beside it in the same button).
   const menuItem = (label) => `//button[@role="menuitem"][.//*[contains(@class,"menu-label")][.="${label}"]]`;
   const paneChip = (label) => `.account[aria-label="${label}"] .account-header .avatar`;
@@ -149,11 +149,13 @@ try {
   // again. The field shows the placeholder again after the save.
   await retype('Password', 'wrong-password');
   await save();
-  await waitUntil('the sign-in notice', async () => (await banners()).startsWith('carol home:'));
+  await waitUntil('the sign-in banner', async () =>
+    (await banner()) === 'carol home is offline. Sign in again to reconnect.',
+  );
   await waitUntil('the placeholder again', async () => (await fieldValue('Password')) === MASK);
   await retype('Password', 'good-password');
   await save();
-  await waitUntil('the notice gone', async () => !(await banners()).includes('carol home'));
+  await waitUntil('the banner gone', async () => (await banner()) === '');
   await waitUntil('the placeholder again', async () => (await fieldValue('Password')) === MASK);
 
   // 5. A From address: "Add Address" opens GNOME's dialog; the address the

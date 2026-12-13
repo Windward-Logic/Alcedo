@@ -471,6 +471,7 @@
       "sync_tip": "Activity log"
     },
     "auth_required": [],
+    "auth_banner": null,
     "settings": {
       "reading_pane": "bottom",
       "folder_pane_accounts": "stacked",
@@ -2309,6 +2310,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -4121,6 +4123,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -5916,6 +5919,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -7829,6 +7833,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -9796,6 +9801,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -11685,6 +11691,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -13600,6 +13607,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -15503,6 +15511,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -17351,6 +17360,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -18383,6 +18393,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -20586,6 +20597,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",
@@ -22850,6 +22862,7 @@
         "sync_tip": "Activity log"
       },
       "auth_required": [],
+      "auth_banner": null,
       "settings": {
         "reading_pane": "bottom",
         "folder_pane_accounts": "stacked",

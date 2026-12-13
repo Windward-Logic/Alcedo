@@ -1,0 +1,335 @@
+//! The sign-in banner on the auth-required demo (Bob Outlook signs in with
+//! Microsoft, Carol Yahoo with a password; Alice is fine): what it says, the
+//! account its button acts on, what the button does for each, and when it
+//! goes.
+
+use alcedo_core::{AccountId, OAuthTokens, UiCommand};
+
+use super::session::Session;
+use super::*;
+use crate::contract::{AccountPasswords, AccountSettingsChange, AuthBannerDto, FormSecret};
+use crate::state::SignInFailure;
+
+const BOTH: &str = "Bob Outlook and Carol Yahoo are offline. Sign in again to reconnect.";
+
+fn session() -> Session {
+    let mut session = Session::new(MockFixture::auth_required(base()), ViewKey::Everything);
+    for event in session.engine.startup_events() {
+        let out = session.state.apply_event(event, &base());
+        session.unsent.extend(out.commands);
+    }
+    session.answer();
+    session
+}
+
+fn account(session: &Session, label: &str) -> AccountId {
+    session
+        .state
+        .accounts
+        .iter()
+        .find(|account| account.label() == label)
+        .expect("a demo account")
+        .id
+}
+
+fn banner(session: &Session) -> Option<AuthBannerDto> {
+    session.state.snapshot(0, &base()).auth_banner
+}
+
+fn button(session: &Session) -> (String, bool) {
+    let button = banner(session).expect("a banner").button.expect("a button");
+    (button.label, button.is_waiting)
+}
+
+fn press(session: &mut Session) -> Outcome {
+    session.apply(Intent::ReconnectAccount)
+}
+
+fn started(out: &Outcome) -> Option<u32> {
+    out.effects.iter().find_map(|effect| match effect {
+        Effect::StartSignIn { sign_in, .. } => Some(*sign_in),
+        _ => None,
+    })
+}
+
+fn tokens() -> OAuthTokens {
+    OAuthTokens {
+        access_token: "access-7f1c".into(),
+        refresh_token: Some("refresh-2b9d".into()),
+        expires_in: Some(3600),
+        sign_in_name: None,
+    }
+}
+
+/// The inbox of the demo's account at `index` (Alice, Bob, Carol).
+fn inbox(index: usize) -> ViewKey {
+    let fixture = MockFixture::auth_required(base());
+    ViewKey::Folder {
+        id: inbox_of(&fixture, index).id,
+    }
+}
+
+/// The sign-in ends with `result`; the engine answers what it sends.
+fn finish(
+    session: &mut Session,
+    sign_in: u32,
+    result: Result<OAuthTokens, SignInFailure>,
+) -> Outcome {
+    let out = session.state.sign_in_finished(sign_in, result);
+    session.unsent.extend(out.commands.iter().cloned());
+    out
+}
+
+#[test]
+fn one_banner_names_both_accounts_and_its_button_the_first() {
+    let session = session();
+    let shown = banner(&session).expect("a banner");
+    assert_eq!(shown.title, BOTH);
+    assert_eq!(button(&session), ("Sign in to Bob Outlook".into(), false));
+}
+
+#[test]
+fn the_button_acts_on_the_chosen_account_when_it_must_sign_in() {
+    let mut session = session();
+    session.apply(Intent::SelectView { view: inbox(2) });
+    assert_eq!(button(&session).0, "Fix Carol Yahoo");
+
+    // GNOME keeps the chosen account on Everything.
+    session.apply(Intent::SelectView {
+        view: ViewKey::Everything,
+    });
+    assert_eq!(button(&session).0, "Fix Carol Yahoo");
+
+    // Alice is fine: the button goes back to the first.
+    session.apply(Intent::SelectView { view: inbox(0) });
+    assert_eq!(button(&session).0, "Sign in to Bob Outlook");
+}
+
+#[test]
+fn a_save_with_no_new_password_brings_the_banner_back() {
+    let mut session = session();
+    let carol = account(&session, "Carol Yahoo");
+    session.apply(Intent::SelectView { view: inbox(2) });
+    press(&mut session);
+    let page = session
+        .state
+        .snapshot(0, &base())
+        .preferences
+        .unwrap()
+        .page
+        .unwrap();
+    session.apply(Intent::EditAccountSettings {
+        page: page.id,
+        change: AccountSettingsChange::DisplayName {
+            value: "Carol Home".into(),
+        },
+    });
+    session.apply(Intent::SaveAccountSettings {
+        page: page.id,
+        passwords: AccountPasswords {
+            password: None,
+            smtp_password: None,
+        },
+    });
+    session.answer();
+
+    assert_eq!(
+        session
+            .state
+            .accounts
+            .iter()
+            .find(|a| a.id == carol)
+            .unwrap()
+            .label(),
+        "Carol Home"
+    );
+    assert_eq!(
+        banner(&session).unwrap().title,
+        "Bob Outlook and Carol Home are offline. Sign in again to reconnect."
+    );
+}
+
+#[test]
+fn a_browser_account_signs_in_again_and_its_tokens_go_to_the_engine() {
+    let mut session = session();
+    let bob = account(&session, "Bob Outlook");
+
+    let out = press(&mut session);
+
+    let sign_in = started(&out).expect("the browser sign-in starts");
+    assert!(
+        out.effects
+            .iter()
+            .any(|e| matches!(e, Effect::StartSignIn { email, .. } if email.starts_with("bob")))
+    );
+    assert!(
+        session
+            .toast_texts()
+            .contains(&"Opening browser for sign-in…".to_string())
+    );
+    assert_eq!(button(&session), ("Waiting for browser…".into(), true));
+    assert!(
+        out.patches
+            .iter()
+            .any(|p| matches!(p, PatchKind::AuthBanner { .. }))
+    );
+
+    let ended = finish(&mut session, sign_in, Ok(tokens()));
+    assert!(ended.commands.iter().any(
+        |c| matches!(c, UiCommand::UpdateAccount { id, update } if *id == bob && update.oauth_tokens.is_some())
+    ));
+    session.answer();
+
+    let shown = banner(&session).expect("Carol still must sign in");
+    assert_eq!(
+        shown.title,
+        "Carol Yahoo is offline. Sign in again to reconnect."
+    );
+    assert_eq!(button(&session), ("Update password".into(), false));
+}
+
+#[test]
+fn pressing_while_the_browser_sign_in_runs_does_nothing() {
+    let mut session = session();
+    press(&mut session);
+
+    let again = press(&mut session);
+
+    assert_eq!(started(&again), None);
+    assert!(again.patches.is_empty(), "{:?}", again.patches);
+}
+
+#[test]
+fn a_failed_browser_sign_in_says_why_and_the_banner_stays() {
+    let mut session = session();
+    let sign_in = started(&press(&mut session)).unwrap();
+
+    let out = finish(
+        &mut session,
+        sign_in,
+        Err(SignInFailure::Refused("auth: access denied".into())),
+    );
+
+    assert!(out.commands.is_empty());
+    assert!(
+        session
+            .toast_texts()
+            .contains(&"auth: access denied".to_string()),
+        "{:?}",
+        session.toast_texts()
+    );
+    assert_eq!(banner(&session).unwrap().title, BOTH);
+    assert_eq!(button(&session), ("Sign in to Bob Outlook".into(), false));
+}
+
+#[test]
+fn a_password_account_opens_its_page_at_the_password_and_saving_a_new_one_clears_it() {
+    let mut session = session();
+    let carol = account(&session, "Carol Yahoo");
+    session.apply(Intent::SelectView { view: inbox(2) });
+
+    press(&mut session);
+
+    let prefs = session
+        .state
+        .snapshot(0, &base())
+        .preferences
+        .expect("Preferences open");
+    let page = prefs.page.expect("an account page");
+    assert_eq!(page.account, carol);
+    assert_eq!(page.sign_in_focus, 1, "the password asks for the keyboard");
+
+    // Pressed again, the page stays and its password asks again.
+    press(&mut session);
+    let page = session
+        .state
+        .snapshot(0, &base())
+        .preferences
+        .unwrap()
+        .page
+        .unwrap();
+    assert_eq!(page.sign_in_focus, 2);
+
+    session.apply(Intent::EditAccountSettings {
+        page: page.id,
+        change: AccountSettingsChange::PasswordChanged { changed: true },
+    });
+    session.apply(Intent::SaveAccountSettings {
+        page: page.id,
+        passwords: AccountPasswords {
+            password: Some(FormSecret::new("good-password")),
+            smtp_password: None,
+        },
+    });
+    session.answer();
+
+    let shown = banner(&session).expect("Bob still must sign in");
+    assert_eq!(
+        shown.title,
+        "Bob Outlook is offline. Sign in again to reconnect."
+    );
+    assert_eq!(button(&session).0, "Sign in");
+}
+
+#[test]
+fn the_banner_goes_when_the_engine_saves_the_account_and_comes_back_when_it_is_refused_again() {
+    let mut session = session();
+    let carol = account(&session, "Carol Yahoo");
+    let saved = session
+        .state
+        .accounts
+        .iter()
+        .find(|a| a.id == carol)
+        .unwrap()
+        .clone();
+
+    let out = session
+        .state
+        .apply_event(alcedo_core::SyncEvent::AccountUpdated(saved), &base());
+
+    assert!(out.patches.iter().any(|p| matches!(p, PatchKind::AuthRequired { notices } if notices.iter().all(|n| n.account != carol))));
+    assert_eq!(
+        banner(&session).unwrap().title,
+        "Bob Outlook is offline. Sign in again to reconnect."
+    );
+
+    session.state.apply_event(
+        alcedo_core::SyncEvent::AuthRequired {
+            account: carol,
+            message: "The server refused the password".into(),
+        },
+        &base(),
+    );
+    assert_eq!(banner(&session).unwrap().title, BOTH);
+}
+
+#[test]
+fn a_locked_keyring_offers_no_button_and_pressing_does_nothing() {
+    let mut session = session();
+    for label in ["Bob Outlook", "Carol Yahoo"] {
+        let id = account(&session, label);
+        session.state.apply_event(
+            alcedo_core::SyncEvent::AuthRequired {
+                account: id,
+                message: "Could not read the password: the keyring is locked".into(),
+            },
+            &base(),
+        );
+    }
+    let shown = banner(&session).unwrap();
+    assert!(shown.title.contains("keyring is locked"), "{}", shown.title);
+    assert_eq!(shown.button, None);
+
+    let out = press(&mut session);
+    assert_eq!(started(&out), None);
+    assert!(session.state.snapshot(0, &base()).preferences.is_none());
+}
+
+#[test]
+fn no_banner_and_no_patch_when_every_account_is_fine() {
+    let mut session = Session::new(MockFixture::standard(base()), ViewKey::Everything);
+    assert_eq!(banner(&session), None);
+    let out = press(&mut session);
+    assert!(out.patches.is_empty());
+    assert!(out.effects.is_empty());
+}

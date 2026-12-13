@@ -5,10 +5,10 @@ use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
 use super::dto::{
-    AccountDto, ActionDto, ActivityDto, AuthNoticeDto, BodyFormat, ComposerChange, ComposerDto,
-    ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto,
-    MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope, SignInDto,
-    SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
+    AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
+    ComposerDto, ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto,
+    ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
+    SignInDto, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesDto,
@@ -428,6 +428,9 @@ pub enum Intent {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         account: AccountId,
     },
+    /// The sign-in banner's button: the account it names signs in again in
+    /// the browser, or its page opens at the password.
+    ReconnectAccount,
     /// Stop the running sign-in (its local listener closes), or put away how
     /// the last one ended.
     CancelSignIn,
@@ -644,6 +647,8 @@ pub struct Snapshot {
     pub reader: Option<ReaderDto>,
     pub status: StatusDto,
     pub auth_required: Vec<AuthNoticeDto>,
+    /// The sign-in banner, while an account must sign in again.
+    pub auth_banner: Option<AuthBannerDto>,
     pub settings: SettingsDto,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
@@ -706,6 +711,9 @@ pub enum PatchKind {
     },
     AuthRequired {
         notices: Vec<AuthNoticeDto>,
+    },
+    AuthBanner {
+        banner: Option<AuthBannerDto>,
     },
     /// The keyboard goes to the search field, with its text selected or with
     /// the cursor at the end.

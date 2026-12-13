@@ -4,8 +4,8 @@
 //! password or token in any patch, reply or log line.
 
 use alcedo_app::contract::{
-    AccountDto, AccountPasswords, AccountSettingsChange, AccountSettingsDto, FormSecret, Intent,
-    MenuTarget, PatchKind,
+    AccountDto, AccountPasswords, AccountSettingsChange, AccountSettingsDto, AuthBannerDto,
+    FormSecret, Intent, MenuTarget, PatchKind,
 };
 use alcedo_app::mock_engine::{MockFixture, REFUSED_LOGIN_PASSWORD};
 use alcedo_core::AccountId;
@@ -230,6 +230,71 @@ async fn sign_in_again_on_the_page_runs_the_fake_flow_and_saves_the_rows() {
         "the demo opens no browser"
     );
     assert!(recorded.opened.is_empty());
+}
+
+fn banner_of(kind: &PatchKind) -> Option<Option<AuthBannerDto>> {
+    match kind {
+        PatchKind::AuthBanner { banner } => Some(banner.clone()),
+        _ => None,
+    }
+}
+
+/// The sign-in banner on the auth-required demo: its button signs Bob in
+/// again through the fake flow (no browser), then opens Carol's page at the
+/// password, whose Save clears the banner.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sign_in_banner_reconnects_both_accounts_through_the_fake_flow_and_the_page() {
+    let mut app = start(MockFixture::auth_required(base()));
+    let bob = account(&app, "bob@outlook.com");
+    let carol = account(&app, "carol@yahoo.com");
+    let mut seen = Vec::new();
+    app.collect_until(&mut seen, |kind| {
+        banner_of(kind)
+            .flatten()
+            .filter(|banner| banner.title.starts_with("Bob Outlook and Carol Yahoo"))
+    })
+    .await;
+
+    app.bridge.intent(Intent::ReconnectAccount).await.unwrap();
+    app.collect_until(&mut seen, |kind| match kind {
+        PatchKind::AuthRequired { notices } if notices.iter().all(|n| n.account != bob) => Some(()),
+        _ => None,
+    })
+    .await;
+    let only_carol = app
+        .collect_until(&mut seen, |kind| {
+            banner_of(kind)
+                .flatten()
+                .filter(|banner| banner.title.starts_with("Carol Yahoo is"))
+        })
+        .await;
+    let button = only_carol.button.expect("a button");
+    assert_eq!(button.label, "Update password");
+
+    app.bridge.intent(Intent::ReconnectAccount).await.unwrap();
+    let page = app
+        .collect_until(&mut seen, |kind| {
+            page_of(kind).filter(|page| page.account == carol && page.sign_in_focus == 1)
+        })
+        .await;
+    app.edit_page(
+        page.id,
+        AccountSettingsChange::PasswordChanged { changed: true },
+    )
+    .await;
+    app.save_page(&mut seen, page.id, password(PASSWORD)).await;
+    app.collect_until(&mut seen, |kind| banner_of(kind).filter(Option::is_none))
+        .await;
+
+    let recorded = app.recorded.lock().unwrap();
+    assert!(
+        recorded.sign_in_pages.is_empty(),
+        "the demo opens no browser"
+    );
+    assert!(recorded.opened.is_empty());
+    for text in &seen {
+        assert!(!text.contains(PASSWORD), "the webview was sent it: {text}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -48,6 +48,9 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         SyncEvent::AccountUpdated(account) => {
             let saved = account.clone();
+            // Saved with a new password or new tokens: GNOME takes the
+            // sign-in notice down at once. A refusal brings it back.
+            sign_in_settled(state, saved.id, &mut out);
             account_known(state, account, &mut out);
             account_page::account_updated(state, &saved, &mut out);
         }
@@ -360,11 +363,7 @@ fn account_status<Tz: TimeZone>(
     let settled = is_settled_status(&text);
     if settled {
         state.network_error_toasted.remove(&Some(account));
-        if state.auth_required.remove(&account).is_some() {
-            out.patch(PatchKind::AuthRequired {
-                notices: state.auth_dtos(),
-            });
-        }
+        sign_in_settled(state, account, out);
     }
     state.record_account_status(account, &text);
     if !state.status_follows(account) {
@@ -419,6 +418,15 @@ fn sign_in_lost(state: &mut AppState, account: AccountId, message: &str, out: &m
     let toast = auth_required_toast(&email, message);
     state.record_sync_failure(Some(account), &toast, message);
     notices::say(state, toast, out);
+}
+
+/// `account` no longer has to sign in again: its notice goes.
+fn sign_in_settled(state: &mut AppState, account: AccountId, out: &mut Outcome) {
+    if state.auth_required.remove(&account).is_some() {
+        out.patch(PatchKind::AuthRequired {
+            notices: state.auth_dtos(),
+        });
+    }
 }
 
 /// A menu or dialog open on the folders must show what is there now.

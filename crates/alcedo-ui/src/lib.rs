@@ -16,7 +16,6 @@ pub mod app;
 pub mod appearance;
 pub(crate) use alcedo_app::attachment_save;
 pub(crate) mod attachment_thumbnail;
-pub mod auth_banner;
 pub(crate) mod blocking_io;
 pub mod browser_sign_in;
 pub mod calendar_clock;

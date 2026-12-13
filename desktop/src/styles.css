@@ -21,6 +21,9 @@
   --link: #1c71d8;
   --warning-bg: #fdf0d5;
   --warning-border: #f6d28b;
+  --banner-bg: #d5d5d6;
+  --banner-button-bg: rgba(0, 0, 6, 0.08);
+  --banner-button-hover: rgba(0, 0, 6, 0.12);
   --destructive-fg: #c01c28;
   --star: #1e1e1e;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
@@ -49,6 +52,9 @@
     --link: #78aeed;
     --warning-bg: #4d4020;
     --warning-border: #7a6224;
+    --banner-bg: #3b3b3f;
+    --banner-button-bg: rgba(255, 255, 255, 0.1);
+    --banner-button-hover: rgba(255, 255, 255, 0.15);
     --destructive-fg: #ff7b63;
     --star: #ffffff;
   }
@@ -905,8 +911,40 @@ button:disabled {
   flex: 1;
 }
 
-.content > .banner {
-  margin: 8px;
+/* GNOME's adw::Banner over the mail: the width of the window, its title in
+   the middle, the button at the end. */
+.auth-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  min-height: 46px;
+  padding: 6px 6px 6px 12px;
+  background: var(--banner-bg);
+  font-weight: 700;
+}
+
+.auth-banner-title {
+  flex: 1 1 14em;
+  text-align: center;
+}
+
+.auth-banner button {
+  padding: 5px 17px;
+  border-radius: 6px;
+  background: var(--banner-button-bg);
+}
+
+.auth-banner button:hover:not(:disabled) {
+  background: var(--banner-button-hover);
+}
+
+/* As the account row's mark in Preferences (.row-warning). */
+.account-warning {
+  display: grid;
+  margin-left: auto;
+  color: #9c6e03;
 }
 
 /* Toasts: over the bottom of the window, above the status bar. */

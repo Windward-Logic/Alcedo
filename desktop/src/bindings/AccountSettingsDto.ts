@@ -50,7 +50,12 @@ password_changed: boolean, smtp_password_changed: boolean,
 /**
  * "Sign in again" is waiting for the browser.
  */
-signing_in: boolean, can_save: boolean, 
+signing_in: boolean, 
+/**
+ * Grows each time the password should take the keyboard (the sign-in
+ * banner's button for a password account).
+ */
+sign_in_focus: number, can_save: boolean, 
 /**
  * The row the last Save refusal marked.
  */

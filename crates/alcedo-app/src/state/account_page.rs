@@ -66,6 +66,8 @@ pub(super) struct AccountPage {
     sign_in: Option<u32>,
     /// Number of the last photo picked; the read of an earlier one is dropped.
     photo_pick: u32,
+    /// See [`AccountSettingsDto::sign_in_focus`].
+    sign_in_focus: u32,
     /// The From addresses group's switch and catch-all row.
     pub(super) from_rows: FromAddressRows,
     /// Number of the last "From address" dialog opened on this page.
@@ -133,6 +135,7 @@ pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) 
         leave_after_save: None,
         sign_in: None,
         photo_pick: 0,
+        sign_in_focus: 0,
         from_rows,
         last_dialog: 0,
         identity_dialog: None,
@@ -256,6 +259,14 @@ pub(super) fn sign_in_started(state: &mut AppState, account: AccountId, sign_in:
     };
     page.sign_in = Some(sign_in);
     preferences::toast(state, tr!("Opening browser for sign-in…"));
+}
+
+/// The password of `account`'s page takes the keyboard, when that page is
+/// open (GNOME's `focus_open_account_password`).
+pub(super) fn focus_password(state: &mut AppState, account: AccountId) {
+    if let Some(page) = page_of_account(state, account) {
+        page.sign_in_focus = page.sign_in_focus.wrapping_add(1);
+    }
 }
 
 pub(super) fn owns_sign_in(state: &AppState, sign_in: u32) -> bool {
@@ -565,6 +576,7 @@ impl AppState {
             password_changed: form.password_changed(),
             smtp_password_changed: form.smtp_password_changed(),
             signing_in: page.sign_in.is_some(),
+            sign_in_focus: page.sign_in_focus,
             can_save: page.sign_in.is_none() && page.is_changed(account),
             error_field: page.error_field,
             signature: signature_dialog::row_summary(self, account.id),

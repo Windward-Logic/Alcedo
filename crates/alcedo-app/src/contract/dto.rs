@@ -429,8 +429,7 @@ pub struct StatusDto {
     pub sync_tip: String,
 }
 
-/// An account that needs signing in again (shown as a banner; signing in is
-/// a later phase).
+/// An account that needs signing in again: the folder pane marks it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AuthNoticeDto {
@@ -438,6 +437,26 @@ pub struct AuthNoticeDto {
     pub account: AccountId,
     pub account_label: String,
     pub message: String,
+}
+
+/// The sign-in banner above the mail (GNOME's offline banner): one for every
+/// account that must sign in again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AuthBannerDto {
+    pub title: String,
+    /// `None` when nothing the person can press would help (the keyring
+    /// must be unlocked).
+    pub button: Option<AuthBannerButtonDto>,
+}
+
+/// The banner's one button; it sends `Intent::ReconnectAccount`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AuthBannerButtonDto {
+    pub label: String,
+    /// A browser sign-in runs: the label says so and a press does nothing.
+    pub is_waiting: bool,
 }
 
 /// One set of keys of an action, for the key handler. An action with different

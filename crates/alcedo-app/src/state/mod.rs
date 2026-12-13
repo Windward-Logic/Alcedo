@@ -16,6 +16,7 @@ mod activity;
 mod adding_account;
 mod asking;
 mod attaching;
+mod auth_banner;
 mod columns;
 mod composing;
 mod conversations;
@@ -311,6 +312,7 @@ pub struct AppState {
     sync_status: Option<String>,
     last_sync: Option<DateTime<Utc>>,
     auth_required: HashMap<AccountId, String>,
+    auth_banner: auth_banner::ShownBanner,
     /// The folder restored from settings, until the engine shows it exists.
     /// Stored by id, which a later start (a new database, another mock
     /// fixture, a folder deleted elsewhere) may no longer know.
@@ -382,6 +384,7 @@ impl AppState {
             sync_status: None,
             last_sync: None,
             auth_required: HashMap::new(),
+            auth_banner: auth_banner::ShownBanner::default(),
             search: None,
             search_text_revision: 0,
             notices: Notices::default(),
@@ -441,6 +444,7 @@ impl AppState {
             reader: self.reader_dto(now),
             status: self.status_dto(),
             auth_required: self.auth_dtos(),
+            auth_banner: self.auth_banner_dto(),
             settings: self.settings.clone(),
             toasts: self.toasts(),
             confirm: self.confirm_dto(),
@@ -492,6 +496,7 @@ impl AppState {
     pub fn apply_event<Tz: TimeZone>(&mut self, event: SyncEvent, now: &DateTime<Tz>) -> Outcome {
         self.take_time(now);
         let mut out = events::apply(self, event, now);
+        auth_banner::refresh(self, &mut out);
         preferences::refresh(self, &mut out);
         activity::flush(self, &mut out);
         out
@@ -504,6 +509,7 @@ impl AppState {
     ) -> Result<Outcome, IntentError> {
         self.take_time(now);
         let mut out = intents::apply(self, intent, now)?;
+        auth_banner::refresh(self, &mut out);
         preferences::refresh(self, &mut out);
         activity::flush(self, &mut out);
         Ok(out)
