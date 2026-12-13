@@ -1186,6 +1186,10 @@ msgstr "Connexion requise"
 msgid "{account} needs sign-in"
 msgstr "{account} nécessite une connexion"
 
+#: crates/alcedo-app/src/folder_bar.rs:359
+msgid "{n} accounts need sign-in"
+msgstr "{n} comptes nécessitent une connexion"
+
 #: crates/alcedo-app/src/folder_editor.rs:140
 #: crates/alcedo-ui/src/folder_editor.rs:117
 msgid "Account root"
