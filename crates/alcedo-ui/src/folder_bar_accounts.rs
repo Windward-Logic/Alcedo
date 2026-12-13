@@ -72,9 +72,10 @@ pub struct AccountHeaderActions {
     pub on_toggle_hidden_area: Rc<dyn Fn()>,
 }
 
-/// Stacked only pays off with two or more accounts; one account uses the picker.
+/// Stacked only pays off with two or more accounts (the rule is shared with
+/// the desktop app).
 pub(crate) fn uses_stacked_accounts(mode: FolderPaneAccounts, account_count: usize) -> bool {
-    mode == FolderPaneAccounts::Stacked && account_count >= 2
+    alcedo_app::folder_bar::uses_stacked_accounts(mode.shared(), account_count)
 }
 
 /// Saved order first; accounts missing from it follow in their existing order.
@@ -568,14 +569,6 @@ mod tests {
             unread: 0,
             total: 0,
         }
-    }
-
-    #[test]
-    fn uses_stacked_accounts_needs_two_accounts() {
-        assert!(!uses_stacked_accounts(FolderPaneAccounts::Picker, 5));
-        assert!(!uses_stacked_accounts(FolderPaneAccounts::Stacked, 0));
-        assert!(!uses_stacked_accounts(FolderPaneAccounts::Stacked, 1));
-        assert!(uses_stacked_accounts(FolderPaneAccounts::Stacked, 2));
     }
 
     #[test]

@@ -620,9 +620,9 @@ msgstr "Modifica cartella…"
 #: crates/alcedo-ui/src/add_account.rs:184
 #: crates/alcedo-ui/src/add_account.rs:197
 #: crates/alcedo-ui/src/commands.rs:492
-#: crates/alcedo-ui/src/folder_bar.rs:1385
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:486
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:491
+#: crates/alcedo-ui/src/folder_bar.rs:1340
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:487
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:492
 #: crates/alcedo-ui/src/mail/welcome.rs:21
 #: crates/alcedo-ui/src/rules.rs:180
 msgid "Add Account"
@@ -1166,6 +1166,25 @@ msgstr[1] "Eliminazione di {n} messaggi…"
 #: crates/alcedo-ui/src/mail/delete.rs:843
 msgid "Code copied. Moved to Trash."
 msgstr "Codice copiato. Spostato nel cestino."
+
+#: crates/alcedo-app/src/folder_bar.rs:322
+msgid "{n} account"
+msgid_plural "{n} accounts"
+msgstr[0] "{n} account"
+msgstr[1] "{n} account"
+
+#: crates/alcedo-app/src/folder_bar.rs:354
+#: crates/alcedo-app/src/state/preferences.rs:420
+#: crates/alcedo-app/src/status_text.rs:57
+#: crates/alcedo-ui/src/account_settings.rs:177
+#: crates/alcedo-ui/src/folder_bar.rs:1286
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:373
+msgid "Sign-in required"
+msgstr "Accesso richiesto"
+
+#: crates/alcedo-app/src/folder_bar.rs:355
+msgid "{account} needs sign-in"
+msgstr "{account} richiede l’accesso"
 
 #: crates/alcedo-app/src/folder_editor.rs:140
 #: crates/alcedo-ui/src/folder_editor.rs:117
@@ -1851,52 +1870,52 @@ msgid "Desktop"
 msgstr "Desktop"
 
 #: crates/alcedo-app/src/preferences_rows.rs:506
-#: crates/alcedo-ui/src/settings.rs:1004
+#: crates/alcedo-ui/src/settings.rs:1012
 msgid "Default"
 msgstr "Predefinito"
 
 #: crates/alcedo-app/src/preferences_rows.rs:507
-#: crates/alcedo-ui/src/settings.rs:1005
+#: crates/alcedo-ui/src/settings.rs:1013
 msgid "Blue"
 msgstr "Blu"
 
 #: crates/alcedo-app/src/preferences_rows.rs:508
-#: crates/alcedo-ui/src/settings.rs:1006
+#: crates/alcedo-ui/src/settings.rs:1014
 msgid "Teal"
 msgstr "Verde acqua"
 
 #: crates/alcedo-app/src/preferences_rows.rs:509
-#: crates/alcedo-ui/src/settings.rs:1007
+#: crates/alcedo-ui/src/settings.rs:1015
 msgid "Green"
 msgstr "Verde"
 
 #: crates/alcedo-app/src/preferences_rows.rs:510
-#: crates/alcedo-ui/src/settings.rs:1008
+#: crates/alcedo-ui/src/settings.rs:1016
 msgid "Yellow"
 msgstr "Giallo"
 
 #: crates/alcedo-app/src/preferences_rows.rs:511
-#: crates/alcedo-ui/src/settings.rs:1009
+#: crates/alcedo-ui/src/settings.rs:1017
 msgid "Orange"
 msgstr "Arancione"
 
 #: crates/alcedo-app/src/preferences_rows.rs:512
-#: crates/alcedo-ui/src/settings.rs:1010
+#: crates/alcedo-ui/src/settings.rs:1018
 msgid "Red"
 msgstr "Rosso"
 
 #: crates/alcedo-app/src/preferences_rows.rs:513
-#: crates/alcedo-ui/src/settings.rs:1011
+#: crates/alcedo-ui/src/settings.rs:1019
 msgid "Pink"
 msgstr "Rosa"
 
 #: crates/alcedo-app/src/preferences_rows.rs:514
-#: crates/alcedo-ui/src/settings.rs:1012
+#: crates/alcedo-ui/src/settings.rs:1020
 msgid "Purple"
 msgstr "Viola"
 
 #: crates/alcedo-app/src/preferences_rows.rs:515
-#: crates/alcedo-ui/src/settings.rs:1013
+#: crates/alcedo-ui/src/settings.rs:1021
 msgid "Slate"
 msgstr "Ardesia"
 
@@ -2565,7 +2584,7 @@ msgid "Could not save activity log"
 msgstr "Impossibile salvare il registro attività"
 
 #: crates/alcedo-app/src/state/adding_account.rs:212
-#: crates/alcedo-ui/src/folder_bar.rs:1178
+#: crates/alcedo-ui/src/folder_bar.rs:1133
 msgid "{email} added"
 msgstr "{email} aggiunto"
 
@@ -3218,15 +3237,6 @@ msgstr "Privacy"
 #: crates/alcedo-ui/src/keyboard_prefs.rs:24
 msgid "Keyboard"
 msgstr "Tastiera"
-
-#: crates/alcedo-app/src/state/preferences.rs:420
-#: crates/alcedo-app/src/status_text.rs:57
-#: crates/alcedo-ui/src/account_settings.rs:177
-#: crates/alcedo-ui/src/folder_bar.rs:1165
-#: crates/alcedo-ui/src/folder_bar.rs:1331
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:372
-msgid "Sign-in required"
-msgstr "Accesso richiesto"
 
 #: crates/alcedo-app/src/state/preferences.rs:442
 #: crates/alcedo-ui/src/account_settings.rs:118
@@ -4533,23 +4543,13 @@ msgstr "Account di invio"
 msgid "Choose a From address"
 msgstr "Scelga un indirizzo mittente"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1133
-msgid "{n} account"
-msgid_plural "{n} accounts"
-msgstr[0] "{n} account"
-msgstr[1] "{n} account"
-
-#: crates/alcedo-ui/src/folder_bar.rs:1166
-msgid "{account} needs sign-in"
-msgstr "{account} richiede l’accesso"
-
-#: crates/alcedo-ui/src/folder_bar.rs:1264
-#: crates/alcedo-ui/src/folder_bar.rs:1271
-#: crates/alcedo-ui/src/folder_bar.rs:1425
+#: crates/alcedo-ui/src/folder_bar.rs:1219
+#: crates/alcedo-ui/src/folder_bar.rs:1226
+#: crates/alcedo-ui/src/folder_bar.rs:1380
 msgid "Switch account"
 msgstr "Cambia account"
 
-#: crates/alcedo-ui/src/folder_bar.rs:1422
+#: crates/alcedo-ui/src/folder_bar.rs:1377
 msgid "Select account"
 msgstr "Seleziona account"
 
@@ -4592,38 +4592,38 @@ msgstr "In attesa delle cartelle"
 msgid "Waiting for folders…"
 msgstr "In attesa delle cartelle…"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:122
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:123
 msgid "Hidden Accounts ({n})"
 msgid_plural "Hidden Accounts ({n})"
 msgstr[0] "Account nascosti ({n})"
 msgstr[1] "Account nascosti ({n})"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:127
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:128
 msgid "{email}\nSign-in required"
 msgstr "{email}\nAccesso richiesto"
 
 #. TRANSLATORS: screen-reader label; {label} is an account name.
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:135
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:136
 msgid "{label} account"
 msgstr "Account {label}"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:231
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:232
 msgid "Collapse hidden accounts"
 msgstr "Comprimi account nascosti"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:233
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:234
 msgid "Show hidden accounts"
 msgstr "Mostra account nascosti"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:337
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:338
 msgid "Collapse account"
 msgstr "Comprimi account"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:339
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:340
 msgid "Expand account"
 msgstr "Espandi account"
 
-#: crates/alcedo-ui/src/folder_bar_accounts.rs:485
+#: crates/alcedo-ui/src/folder_bar_accounts.rs:486
 msgid "Add another email account"
 msgstr "Aggiungi un altro account email"
 

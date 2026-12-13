@@ -579,6 +579,14 @@ impl FolderPaneAccounts {
         }
     }
 
+    /// The same choice as the shared rules name it.
+    pub(crate) fn shared(self) -> alcedo_app::contract::FolderPaneAccounts {
+        match self {
+            Self::Picker => alcedo_app::contract::FolderPaneAccounts::Picker,
+            Self::Stacked => alcedo_app::contract::FolderPaneAccounts::Stacked,
+        }
+    }
+
     pub fn dropdown_index(self) -> u32 {
         match self {
             Self::Picker => 0,

@@ -3,7 +3,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{AccountId, ExtensionListId, Folder, FolderId, SpecialUse, folder_display_name};
+use alcedo_core::{
+    Account, AccountId, ExtensionListId, Folder, FolderId, SpecialUse, folder_display_name,
+};
+use alcedo_i18n::{ntr, tr, trf};
+
+use crate::contract::FolderPaneAccounts;
 
 use crate::extension_views::{MailViewSpec, ViewSection};
 
@@ -306,6 +311,56 @@ pub fn match_pending_folder_restore(folders: &[Folder], imap_name: &str) -> Fold
 /// An empty list means accounts have not arrived yet — not that the account was deleted.
 pub fn should_abandon_pending_restore(restore_account: AccountId, known_ids: &[AccountId]) -> bool {
     !known_ids.is_empty() && !known_ids.contains(&restore_account)
+}
+
+/// Stacked only pays off with two or more accounts; one account uses the picker.
+pub fn uses_stacked_accounts(mode: FolderPaneAccounts, account_count: usize) -> bool {
+    mode == FolderPaneAccounts::Stacked && account_count >= 2
+}
+
+pub fn account_switcher_caption(account_count: usize) -> Option<String> {
+    (account_count >= 2).then(|| ntr!("{n} account", "{n} accounts", account_count))
+}
+
+/// Second line on the account picker button.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SwitcherCaption {
+    pub text: String,
+    /// True when an account needs the person to sign in, so the line is colored.
+    pub needs_attention: bool,
+}
+
+/// Caption for the picker button. A broken account wins over the plain count,
+/// whether or not it is the selected one, so the problem is visible without
+/// opening the picker.
+pub fn account_switcher_status(
+    accounts: &[Account],
+    selected: Option<AccountId>,
+    auth_required: &HashMap<AccountId, String>,
+) -> Option<SwitcherCaption> {
+    let broken: Vec<&Account> = accounts
+        .iter()
+        .filter(|account| auth_required.contains_key(&account.id))
+        .collect();
+    let attention = |text: String| SwitcherCaption {
+        text,
+        needs_attention: true,
+    };
+    match broken.as_slice() {
+        [] => account_switcher_caption(accounts.len()).map(|text| SwitcherCaption {
+            text,
+            needs_attention: false,
+        }),
+        [only] if selected == Some(only.id) => Some(attention(tr!("Sign-in required"))),
+        [only] => Some(attention(trf!(
+            "{account} needs sign-in",
+            account = only.label()
+        ))),
+        several => Some(attention(format!(
+            "{} accounts need sign-in",
+            several.len()
+        ))),
+    }
 }
 
 #[cfg(test)]
@@ -741,5 +796,121 @@ mod tests {
         let tree = build_folder_tree(&folders, &HashSet::new());
         let names: Vec<&str> = tree.iter().map(|e| e.folder.imap_name.as_str()).collect();
         assert_eq!(names, ["INBOX", "Sent"]);
+    }
+
+    #[test]
+    fn uses_stacked_accounts_needs_two_accounts() {
+        assert!(!uses_stacked_accounts(FolderPaneAccounts::Picker, 5));
+        assert!(!uses_stacked_accounts(FolderPaneAccounts::Stacked, 0));
+        assert!(!uses_stacked_accounts(FolderPaneAccounts::Stacked, 1));
+        assert!(uses_stacked_accounts(FolderPaneAccounts::Stacked, 2));
+    }
+
+    #[test]
+    fn account_switcher_caption_hidden_for_zero_or_one() {
+        assert_eq!(account_switcher_caption(0), None);
+        assert_eq!(account_switcher_caption(1), None);
+    }
+
+    #[test]
+    fn account_switcher_caption_shows_plural_count() {
+        assert_eq!(account_switcher_caption(2).as_deref(), Some("2 accounts"));
+        assert_eq!(account_switcher_caption(12).as_deref(), Some("12 accounts"));
+    }
+
+    fn sample_account(id: u128, display_name: &str) -> Account {
+        Account {
+            id: AccountId(Uuid::from_u128(id)),
+            email: format!("user{id}@example.com"),
+            username: String::new(),
+            split_credentials: false,
+            smtp_username: String::new(),
+            display_name: display_name.to_string(),
+            sender_name: String::new(),
+            imap_host: String::new(),
+            imap_port: 993,
+            smtp_host: String::new(),
+            smtp_port: 465,
+            smtp_starttls: false,
+            auth: alcedo_core::AuthMethod::Password,
+            accent_color: String::new(),
+            avatar_text: String::new(),
+            avatar_image: Vec::new(),
+        }
+    }
+
+    fn offline(accounts: &[&Account]) -> HashMap<AccountId, String> {
+        accounts
+            .iter()
+            .map(|account| (account.id, "auth".to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn switcher_status_selected_broken_account_says_sign_in_required() {
+        let gmail = sample_account(1, "Gmail");
+        let status = account_switcher_status(
+            std::slice::from_ref(&gmail),
+            Some(gmail.id),
+            &offline(&[&gmail]),
+        );
+        assert_eq!(
+            status,
+            Some(SwitcherCaption {
+                text: "Sign-in required".to_string(),
+                needs_attention: true,
+            })
+        );
+    }
+
+    #[test]
+    fn switcher_status_names_a_broken_account_that_is_not_selected() {
+        let work = sample_account(1, "Work");
+        let gmail = sample_account(2, "Gmail");
+        let status = account_switcher_status(
+            &[work.clone(), gmail.clone()],
+            Some(work.id),
+            &offline(&[&gmail]),
+        );
+        assert_eq!(
+            status,
+            Some(SwitcherCaption {
+                text: "Gmail needs sign-in".to_string(),
+                needs_attention: true,
+            })
+        );
+    }
+
+    #[test]
+    fn switcher_status_counts_several_broken_accounts() {
+        let work = sample_account(1, "Work");
+        let gmail = sample_account(2, "Gmail");
+        let status = account_switcher_status(
+            &[work.clone(), gmail.clone()],
+            Some(work.id),
+            &offline(&[&work, &gmail]),
+        );
+        assert_eq!(
+            status,
+            Some(SwitcherCaption {
+                text: "2 accounts need sign-in".to_string(),
+                needs_attention: true,
+            })
+        );
+    }
+
+    #[test]
+    fn switcher_status_falls_back_to_the_plain_count_without_problems() {
+        let work = sample_account(1, "Work");
+        let gmail = sample_account(2, "Gmail");
+        let status =
+            account_switcher_status(&[work.clone(), gmail], Some(work.id), &HashMap::new());
+        assert_eq!(
+            status,
+            Some(SwitcherCaption {
+                text: "2 accounts".to_string(),
+                needs_attention: false,
+            })
+        );
     }
 }
