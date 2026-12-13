@@ -22,14 +22,15 @@ import { Icon } from './Icon';
 const TOAST_MS = 5000;
 
 /** Sends one intent after the other, so Add cannot overtake what was typed
- * just before it. */
-export function useInOrder(submit: (intent: Intent) => Promise<void>): (intent: Intent) => void {
+ * just before it. The promise settles once Rust has taken this one. */
+export function useInOrder(submit: (intent: Intent) => Promise<void>): (intent: Intent) => Promise<void> {
   const last = useRef(Promise.resolve());
   return useCallback(
     (intent: Intent) => {
       last.current = last.current
         .then(() => submit(intent))
         .catch((error: unknown) => console.debug('intent refused', intent.type, error));
+      return last.current;
     },
     [submit],
   );
@@ -49,7 +50,9 @@ export function EntryRow({
   inputRef,
   inputType = 'text',
   trailing,
+  tooltip,
   onChange,
+  onCommit,
 }: {
   title: string;
   value: string;
@@ -59,11 +62,16 @@ export function EntryRow({
   inputRef?: RefObject<HTMLInputElement | null>;
   inputType?: 'text' | 'password';
   trailing?: ReactNode;
+  /** Shown when the pointer rests on the row. */
+  tooltip?: string;
   onChange(value: string): void;
+  /** Enter, or the field left (GNOME's entry row "activate" and focus out). */
+  onCommit?(): void;
 }) {
   return (
     <div
       className={'entry-row' + (value === '' ? '' : ' filled') + (error ? ' error' : '') + (disabled ? ' disabled' : '')}
+      title={tooltip}
     >
       <label>
         <span className="entry-title">{title}</span>
@@ -76,6 +84,13 @@ export function EntryRow({
           aria-invalid={error || undefined}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
+          onKeyDown={
+            onCommit &&
+            ((event) => {
+              if (event.key === 'Enter') onCommit();
+            })
+          }
+          onBlur={onCommit}
         />
       </label>
       {trailing}
@@ -145,20 +160,31 @@ export function SwitchRow({
   title,
   detail,
   on,
+  disabled = false,
   onToggle,
 }: {
   title: string;
   detail: string;
   on: boolean;
+  /** Greyed out and not pressable, as an insensitive GTK row. */
+  disabled?: boolean;
   onToggle(on: boolean): void;
 }) {
   return (
-    <div className="plain-row">
+    <div className={'plain-row' + (disabled ? ' disabled' : '')}>
       <span className="row-text">
         <span className="row-title">{title}</span>
         <span className="row-detail">{detail}</span>
       </span>
-      <button type="button" className="switch" role="switch" aria-checked={on} aria-label={title} onClick={() => onToggle(!on)}>
+      <button
+        type="button"
+        className="switch"
+        role="switch"
+        aria-checked={on}
+        aria-label={title}
+        disabled={disabled}
+        onClick={() => onToggle(!on)}
+      >
         <span className="switch-knob" />
       </button>
     </div>

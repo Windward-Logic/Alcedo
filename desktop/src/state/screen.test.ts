@@ -37,9 +37,10 @@ describe('applyPatch', () => {
     expect(screen.preferences).toBeNull();
     const preferences = {
       id: 1,
-      labels: { title: 'Preferences', close: 'Close', back: 'Back', accounts: 'Accounts', accounts_detail: null, add_account: 'Add Account' },
+      labels: { title: 'Preferences', close: 'Close', back: 'Back', accounts: 'Accounts', accounts_detail: null, add_account: 'Add Account', help: 'Help' },
       tabs: [{ tab: 'accounts' as const, label: 'Accounts' }],
       tab: 'accounts' as const,
+      groups: [],
       accounts: [],
       page: null,
       question: null,

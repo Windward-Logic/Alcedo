@@ -114,9 +114,11 @@ export function preferences(overrides: Partial<PreferencesDto> = {}): Preference
       accounts: 'Accounts',
       accounts_detail: null,
       add_account: 'Add Account',
+      help: 'Help',
     },
     tabs: [{ tab: 'accounts', label: 'Accounts' }],
     tab: 'accounts',
+    groups: [],
     accounts: [
       {
         account: CAROL,

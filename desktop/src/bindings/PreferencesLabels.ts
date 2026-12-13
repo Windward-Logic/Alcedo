@@ -4,4 +4,8 @@ export type PreferencesLabels = { title: string, close: string, back: string, ac
 /**
  * Under "Accounts" while there is none.
  */
-accounts_detail: string | null, add_account: string, };
+accounts_detail: string | null, add_account: string, 
+/**
+ * The "?" on a group header (tooltip and name).
+ */
+help: string, };

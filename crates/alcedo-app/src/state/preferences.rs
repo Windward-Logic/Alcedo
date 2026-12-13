@@ -1,8 +1,16 @@
-//! The Preferences window (GNOME's `adw::PreferencesDialog`), with only its
-//! Accounts tab so far: the list of accounts and "Add Account", and the
-//! account page pushed over it ([`super::account_page`]). The window's other
-//! actions ([`PreferencesAction`]: tabs, search, keys, snippets) answer
-//! [`IntentError::NotYet`] until 5.5, 5.7 and 5.15 build them.
+//! The Preferences window (GNOME's `adw::PreferencesDialog`): its tabs, the
+//! rows of each ([`crate::preferences_rows`]), the Accounts tab's list of
+//! accounts and "Add Account", and the account page pushed over it
+//! ([`super::account_page`]). Search, keys and snippets
+//! ([`PreferencesAction`]) answer [`IntentError::NotYet`] until 5.7 and 5.15
+//! build them.
+//!
+//! - The window opens on the tab it last showed (GNOME builds its dialog
+//!   once, so it keeps its page), General the first time; "Account
+//!   Settings…" and the sign-in banner open it on Accounts.
+//! - A row's change is checked as `SetSetting` is; a refused one is said in
+//!   the window's toast, and a comma list that changed says "{setting}
+//!   saved", as GNOME's `save_strv_csv` does.
 //!
 //! - One window at a time, numbered; "Preferences" again leaves it as it is.
 //! - Leaving a changed account page (back, Escape, the close button) asks
@@ -17,15 +25,28 @@
 //! goes out only when what it shows changed.
 
 use alcedo_core::{AccountId, compose_status::unsaved_account_heading};
-use alcedo_i18n::{tr, trm};
+use alcedo_i18n::{tr, trf, trm};
+use chrono::{DateTime, TimeZone};
 use sha2::{Digest, Sha256};
 
 use super::account_page::{self, AccountPage, Leave};
-use super::{AppState, IntentError, Outcome};
+use super::{AppState, IntentError, Outcome, settings};
 use crate::contract::{
     AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesAction,
-    PreferencesDto, PreferencesLabels, PreferencesTab, PreferencesTabDto,
+    PreferencesDto, PreferencesLabels, PreferencesTab, PreferencesTabDto, SettingChange,
 };
+use crate::preferences_rows::{self, is_type_list, row_of, row_title};
+
+/// The tabs the window shows, in GNOME's page order. Keyboard comes with
+/// its task (5.7).
+const TABS: [PreferencesTab; 6] = [
+    PreferencesTab::General,
+    PreferencesTab::Appearance,
+    PreferencesTab::Composing,
+    PreferencesTab::Privacy,
+    PreferencesTab::Accounts,
+    PreferencesTab::Contacts,
+];
 
 #[derive(Debug, Default)]
 pub(super) struct Preferences {
@@ -36,6 +57,9 @@ pub(super) struct Preferences {
     /// Number of the last question asked.
     last_question: u32,
     pub(super) window: Option<Window>,
+    /// The tab shown, kept while the window is closed; none before the first
+    /// opening (General).
+    tab: Option<PreferencesTab>,
     /// The window as last sent.
     shown: Option<PreferencesDto>,
 }
@@ -84,6 +108,7 @@ pub(super) fn open_account(
         return Err(IntentError::UnknownAccount);
     }
     open(state, out);
+    state.preferences.tab = Some(PreferencesTab::Accounts);
     let has_page = window(state).is_some_and(|window| window.page.is_some());
     // The window covers the folder pane, so a page is open only when the
     // person came back here some other way; it stays (it may hold changes).
@@ -110,6 +135,7 @@ pub(super) fn open_account_at_password(
         return Err(IntentError::UnknownAccount);
     }
     open(state, out);
+    state.preferences.tab = Some(PreferencesTab::Accounts);
     let open_page = window(state)
         .and_then(|window| window.page.as_ref())
         .map(|page| page.account);
@@ -148,17 +174,20 @@ pub(super) fn show_account(
 }
 
 /// An action in the window `id` other than the account page's.
-pub(super) fn act(
+pub(super) fn act<Tz: TimeZone>(
     state: &mut AppState,
     id: u32,
     action: PreferencesAction,
-    _out: &mut Outcome,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
     window_mut(state, id)?;
     let what = match action {
-        PreferencesAction::ShowTab { .. }
-        | PreferencesAction::Search { .. }
-        | PreferencesAction::OpenSearchResult { .. } => "this Preferences tab",
+        PreferencesAction::ShowTab { tab } => return show_tab(state, tab, out),
+        PreferencesAction::Set { change } => return set(state, change, now, out),
+        PreferencesAction::Search { .. } | PreferencesAction::OpenSearchResult { .. } => {
+            "the Preferences search"
+        }
         PreferencesAction::CaptureShortcut { .. }
         | PreferencesAction::CapturedKey { .. }
         | PreferencesAction::CancelCapture
@@ -170,6 +199,74 @@ pub(super) fn act(
         | PreferencesAction::CloseSnippet { .. } => "the Snippets group",
     };
     Err(IntentError::NotYet { what })
+}
+
+/// A tab of the tab bar. The bar is hidden while an account page is open
+/// (libadwaita's subpage covers it), so a press then changes nothing.
+fn show_tab(
+    state: &mut AppState,
+    tab: PreferencesTab,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if !TABS.contains(&tab) {
+        return Err(IntentError::NotYet {
+            what: "the Keyboard tab",
+        });
+    }
+    if window(state).is_some_and(|window| window.page.is_some()) {
+        return Ok(());
+    }
+    tracing::debug!(tab = ?tab, "preferences: tab shown");
+    state.preferences.tab = Some(tab);
+    refresh(state, out);
+    Ok(())
+}
+
+/// A row's change: checked and kept as `SetSetting` does. A refusal is said
+/// in the window and is not an error of the page; a comma list that changed
+/// says "{setting} saved".
+fn set<Tz: TimeZone>(
+    state: &mut AppState,
+    change: SettingChange,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let row = row_of(&change);
+    let before = state.settings.clone();
+    match settings::set(state, change, now, out) {
+        Ok(()) => {
+            if let Some(row) = row.filter(|row| is_type_list(*row))
+                && state.settings != before
+            {
+                // TRANSLATORS: toast; {setting} is the name of a preference.
+                toast(state, trf!("{setting} saved", setting = row_title(row)));
+            }
+        }
+        Err(
+            refused @ (IntentError::SettingOutOfRange { .. } | IntentError::SettingNotValid { .. }),
+        ) => {
+            tracing::info!(row = ?row, "preferences: a change was refused");
+            let setting = row.map(row_title).unwrap_or_default();
+            toast(
+                state,
+                match refused {
+                    IntentError::SettingOutOfRange { .. } => {
+                        trf!(
+                            "{setting} was not saved: the value is out of range",
+                            setting = setting
+                        )
+                    }
+                    _ => trf!(
+                        "{setting} was not saved: the text is too long or has characters that are not allowed",
+                        setting = setting
+                    ),
+                },
+            );
+        }
+        Err(other) => return Err(other),
+    }
+    refresh(state, out);
+    Ok(())
 }
 
 /// The close button, or Escape on the list.
@@ -264,6 +361,19 @@ pub(super) fn is_open(state: &AppState) -> bool {
     state.preferences.window.is_some()
 }
 
+/// GNOME's page titles.
+fn tab_label(tab: PreferencesTab) -> String {
+    match tab {
+        PreferencesTab::General => tr!("General"),
+        PreferencesTab::Appearance => tr!("Appearance"),
+        PreferencesTab::Composing => tr!("Composing"),
+        PreferencesTab::Privacy => tr!("Privacy"),
+        PreferencesTab::Accounts => tr!("Accounts"),
+        PreferencesTab::Contacts => tr!("Contacts"),
+        PreferencesTab::Keyboard => tr!("Keyboard"),
+    }
+}
+
 fn window(state: &AppState) -> Option<&Window> {
     state.preferences.window.as_ref()
 }
@@ -293,6 +403,11 @@ pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
 impl AppState {
     pub(super) fn preferences_dto(&self) -> Option<PreferencesDto> {
         let window = self.preferences.window.as_ref()?;
+        let tab = if window.page.is_some() {
+            PreferencesTab::Accounts
+        } else {
+            self.preferences.tab.unwrap_or(PreferencesTab::General)
+        };
         let accounts: Vec<AccountRowDto> = self
             .ordered_accounts()
             .into_iter()
@@ -326,12 +441,17 @@ impl AppState {
                     .is_empty()
                     .then(|| tr!("Add an email account to send and receive mail.")),
                 add_account: tr!("Add Account"),
+                help: tr!("Help"),
             },
-            tabs: vec![PreferencesTabDto {
-                tab: PreferencesTab::Accounts,
-                label: tr!("Accounts"),
-            }],
-            tab: PreferencesTab::Accounts,
+            tabs: TABS
+                .iter()
+                .map(|&tab| PreferencesTabDto {
+                    tab,
+                    label: tab_label(tab),
+                })
+                .collect(),
+            tab,
+            groups: preferences_rows::groups(tab, &self.settings),
             accounts,
             page: window
                 .page

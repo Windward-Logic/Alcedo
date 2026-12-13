@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
 use super::dto::{ConfirmDto, InlineImageDto, KeyDto};
+use super::help::HelpTopic;
+use super::settings::SettingChange;
 
 /// A tab of the Preferences window, in GNOME's page order. A tab shows only
 /// once its task lists it in `PreferencesDto::tabs`.
@@ -35,6 +37,9 @@ pub enum PreferencesTab {
 pub enum PreferencesAction {
     /// A tab of the tab bar.
     ShowTab { tab: PreferencesTab },
+    /// A row's control changed its setting. Rust checks it as
+    /// `Intent::SetSetting` does, and says in the window why it refused one.
+    Set { change: SettingChange },
     /// The search field's text.
     Search { query: String },
     /// A search result: its tab opens at its row. `result` counts the
@@ -87,6 +92,9 @@ pub struct PreferencesDto {
     /// libadwaita preferences dialog with one page.
     pub tabs: Vec<PreferencesTabDto>,
     pub tab: PreferencesTab,
+    /// The shown tab's groups, top to bottom; empty on Accounts, which has
+    /// its own list.
+    pub groups: Vec<PreferencesGroupDto>,
     /// The Accounts tab's list.
     pub accounts: Vec<AccountRowDto>,
     /// The account page, when one is open over the list.
@@ -109,6 +117,128 @@ pub struct PreferencesLabels {
     /// Under "Accounts" while there is none.
     pub accounts_detail: Option<String>,
     pub add_account: String,
+    /// The "?" on a group header (tooltip and name).
+    pub help: String,
+}
+
+/// A row of a Preferences tab other than Accounts (GNOME's rows, notes §4).
+/// The page has one control per id, so a new id does not compile there
+/// until it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum PreferencesRowId {
+    CloseToTray,
+    MessageListMode,
+    ShowMessagePreview,
+    ListDensity,
+    FolderPaneAccounts,
+    ShowVerificationCodes,
+    CleanupVerificationCodes,
+    MessageRules,
+    ActivityLogLimit,
+    ColorScheme,
+    AccentColor,
+    ApplicationFontSize,
+    ReaderFontSize,
+    EditorFontSize,
+    ComposeFormat,
+    SendDelay,
+    TypicalInlineImages,
+    LoadRemoteImages,
+    RiskyExtensions,
+    RiskyMimeTypes,
+    RequestMdn,
+    OpenTracking,
+    InsertTrackingPixel,
+    TrackingPixelUrl,
+    OpenContacts,
+    CollectOutgoingContacts,
+}
+
+/// A group of rows under a title, as libadwaita's preferences group.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PreferencesGroupDto {
+    pub title: String,
+    /// A line under the title.
+    pub description: Option<String>,
+    /// The help section the group's "?" opens; no "?" when none.
+    pub help: Option<HelpTopic>,
+    pub rows: Vec<PreferencesRowDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct PreferencesRowDto {
+    pub id: PreferencesRowId,
+    pub title: String,
+    pub subtitle: Option<String>,
+    /// Shown when the pointer rests on the row (the list rows' example).
+    pub tooltip: Option<String>,
+    /// False while the row it depends on is off (GNOME's insensitive row).
+    pub enabled: bool,
+    pub control: RowControlDto,
+}
+
+/// What a row holds, with the value it shows now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RowControlDto {
+    /// A switch row.
+    Switch { on: bool },
+    /// A combo row: the chosen option's label beside the title, the
+    /// options in a list.
+    Choice {
+        selected: u32,
+        options: Vec<ChoiceOptionDto>,
+    },
+    /// Buttons side by side, one pressed (the color scheme).
+    Toggles {
+        selected: u32,
+        options: Vec<ChoiceOptionDto>,
+    },
+    /// Round colour buttons, one chosen (the accent).
+    Swatches {
+        selected: u32,
+        swatches: Vec<SwatchDto>,
+    },
+    /// A spin row: `value` from `min` to `max`, − and + step by `step`.
+    Number {
+        value: u32,
+        min: u32,
+        max: u32,
+        step: u32,
+    },
+    /// An entry row holding `text`, saved as typed.
+    Text { text: String },
+    /// A row that opens something else (an arrow at its end).
+    Link,
+    /// A row that unfolds the rows under it.
+    Expander { rows: Vec<PreferencesRowDto> },
+}
+
+/// One choice of a combo row or toggle buttons, with the change it makes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ChoiceOptionDto {
+    pub label: String,
+    pub change: SettingChange,
+}
+
+/// One accent colour button.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SwatchDto {
+    /// The colour's name, for screen readers.
+    pub label: String,
+    pub tooltip: String,
+    /// `#rrggbb`.
+    pub color: String,
+    /// The system accent: marked with a gear, as GNOME draws it.
+    pub is_default: bool,
+    pub change: SettingChange,
 }
 
 /// An account chip: letters on a colour, or a photo.

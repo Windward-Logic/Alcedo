@@ -2,7 +2,7 @@
 // run-e2e.sh account-settings.mjs). No sign-in is started here: the page's
 // "Sign in again" is covered by the bridge tests on the demo's fake flow.
 //
-// Preferences opens from the main menu on its Accounts list; Carol's page
+// Preferences opens from the main menu; its Accounts tab lists the accounts; Carol's page
 // opens from it. Her account is renamed, her chip gets another colour and
 // a photo (a picture this check writes into the folder the debug build's
 // file dialog answers from, ALCEDO_E2E_PICK_DIR, and deletes again), and her
@@ -83,11 +83,16 @@ try {
 
   await waitUntil('the folders', async () => (await accounts()).length === 3, 30_000);
 
-  // Preferences from the main menu: the Accounts list, with no tab bar.
+  // Preferences from the main menu, then its Accounts tab: the Accounts list.
   await app.click(await element('button[aria-label="Main Menu"]'));
   await app.click(
     await waitUntil('Preferences in the main menu', () =>
       app.find('xpath', menuItem('Preferences')).catch(() => null),
+    ),
+  );
+  await app.click(
+    await waitUntil('the Accounts tab', () =>
+      app.find('xpath', `//*[contains(@class,"prefs-tabs")]//button[.//span[.="Accounts"]]`).catch(() => null),
     ),
   );
   await waitUntil('the Accounts list', async () =>

@@ -317,7 +317,9 @@ pub(super) fn apply<Tz: TimeZone>(
             signature_dialog::save(state, dialog, &html, &mut out)?;
         }
         Intent::CloseSignatureDialog { dialog } => signature_dialog::close(state, dialog)?,
-        Intent::Preferences { id, action } => preferences::act(state, id, action, &mut out)?,
+        Intent::Preferences { id, action } => {
+            preferences::act(state, id, action, now, &mut out)?;
+        }
         Intent::Contacts { action } => contacts::act(state, action, now, &mut out)?,
         Intent::Rules { action } => rules::act(state, action, &mut out)?,
         Intent::OpenHelp { topic } => help::open_help(topic, &mut out),

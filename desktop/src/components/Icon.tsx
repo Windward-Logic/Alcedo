@@ -30,6 +30,11 @@ const PATHS = {
   newWindow: 'M9 2.5h4.5V7M13.5 2.5L8 8M11 9v4.5H2.5V5H7',
   signature: 'M2.5 13.5h11M4 11l1-3 6-6 2 2-6 6z',
   snippet: 'M3 2.5h7v11H3zM5 5.5h3M5 8h3M12.5 2.5L11 7h2.5L12 11.5',
+  // The Preferences tabs (GNOME's page icons).
+  tools: 'M3 13l5.5-5.5M10.5 2.5a3 3 0 0 0-2.3 4.3L3 12l1 1 5.2-5.2a3 3 0 0 0 4.3-2.3l-1.8 1-1.4-1.4 1-1.8zM3 3l2.5 2.5M2.5 4.5l2-2 2.5 2.5-2 2zM10 10l3 3',
+  appearance: 'M2.5 3.5h11v8h-11zM5 13.5h6M6 9.5l3.5-4 1 1-3.5 4z',
+  lock: 'M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5M8 10v1.5',
+  addressBook: 'M3.5 2.5h9v11h-9zM2.5 5h2M2.5 8h2M2.5 11h2M9 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM10.5 8v1a1 1 0 0 0 1.5-.8',
   // The commands' icons, by the names Rust gives them (`ActionIcon`).
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
   newMessage: 'M7.5 3h-5v10.5H13v-5M6 10l.5-2.5 6-6 2 2-6 6z',

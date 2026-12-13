@@ -1,0 +1,165 @@
+/* The Preferences tabs: GNOME's narrow view switcher bar at the window's foot,
+ * group headers with a "?", and the rows only Preferences has (toggle
+ * buttons, accent swatches, spin rows with a subtitle, the expander). Sizes
+ * in rem (1rem is the application font size), colours from the variables. */
+
+.prefs-tabs {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  padding: 0.25rem 1rem 0.3rem;
+}
+
+.prefs-tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.3rem 0.25rem 0.25rem;
+  border-radius: 0.6rem;
+  font-size: 0.79rem;
+  font-weight: 700;
+}
+
+.prefs-tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prefs-tab:hover {
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.prefs-tab[aria-selected='true'] {
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.prefs-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.2rem;
+  margin: 0 0 0.45rem;
+}
+
+.prefs-group-header .prefs-group-title {
+  margin: 0;
+}
+
+.prefs-group-help {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+}
+
+.plain-row.disabled .row-text {
+  opacity: 0.5;
+}
+
+.plain-row .switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.prefs-toggles {
+  display: flex;
+  flex: none;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border-radius: 0.65rem;
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.prefs-toggles button {
+  min-width: 4.6rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.45rem;
+  font-weight: 700;
+}
+
+.prefs-toggles button:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.prefs-toggles button[aria-pressed='true'] {
+  background: var(--view-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 6, 0.2);
+}
+
+.prefs-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.85rem;
+}
+
+.prefs-swatch {
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-radius: 50%;
+}
+
+.prefs-swatch:hover {
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.prefs-swatch > span {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+}
+
+.prefs-swatch.default > span {
+  background: rgba(127, 127, 127, 0.25);
+}
+
+.prefs-swatch[aria-checked='true'] > span {
+  box-shadow:
+    0 0 0 2px var(--view-bg),
+    0 0 0 4px var(--accent);
+}
+
+.prefs-spin-row .row-text {
+  flex: 1;
+}
+
+.prefs-spin-row input {
+  width: 3.5rem;
+  margin-right: 0.3rem;
+  padding: 0;
+  text-align: right;
+}
+
+.prefs-step {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.prefs-step:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.prefs-expander-rows {
+  background: rgba(127, 127, 127, 0.04);
+}
+
+.prefs-expander-rows > * {
+  border-top: 1px solid var(--border);
+}
+
+.prefs-expander:last-child .prefs-expander-rows > :last-child {
+  border-radius: 0 0 0.85rem 0.85rem;
+}
+
+.prefs-expander .expander-row .row-text {
+  flex: 1;
+}

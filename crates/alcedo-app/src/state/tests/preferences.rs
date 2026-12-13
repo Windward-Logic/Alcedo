@@ -114,13 +114,20 @@ fn with_password(text: &str) -> AccountPasswords {
 // The window
 
 #[test]
-fn preferences_opens_on_the_accounts_tab_with_every_account() {
+fn the_accounts_tab_lists_every_account() {
     let mut session = session();
     session.apply(Intent::RunAction {
         id: "app.preferences".into(),
     });
-    let prefs = prefs(&session).expect("the window opened");
-    assert_eq!(prefs.tabs.len(), 1, "only Accounts so far");
+    let id = prefs(&session).expect("the window opened").id;
+    session.apply(Intent::Preferences {
+        id,
+        action: crate::contract::PreferencesAction::ShowTab {
+            tab: crate::contract::PreferencesTab::Accounts,
+        },
+    });
+    let prefs = prefs(&session).expect("the window is open");
+    assert!(prefs.groups.is_empty(), "Accounts draws its own list");
     let titles: Vec<_> = prefs
         .accounts
         .iter()
@@ -949,7 +956,10 @@ fn preferences_actions_not_built_yet_are_refused_as_such() {
     let before = prefs(&session).expect("open");
     for action in [
         PreferencesAction::ShowTab {
-            tab: PreferencesTab::General,
+            tab: PreferencesTab::Keyboard,
+        },
+        PreferencesAction::Search {
+            query: "font".into(),
         },
         PreferencesAction::CaptureShortcut {
             action: "win.mail-reply".into(),
@@ -977,10 +987,12 @@ fn preferences_actions_not_built_yet_are_refused_as_such() {
             "{action:?}: {refused:?}"
         );
     }
-    // Only the built tab is listed, so the window looks as before.
+    // Keyboard is not listed until its task, and the window is unchanged.
     assert_eq!(prefs(&session), Some(before.clone()));
-    assert_eq!(
-        before.tabs.iter().map(|tab| tab.tab).collect::<Vec<_>>(),
-        [PreferencesTab::Accounts]
+    assert!(
+        !before
+            .tabs
+            .iter()
+            .any(|tab| tab.tab == PreferencesTab::Keyboard)
     );
 }

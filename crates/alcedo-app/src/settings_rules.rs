@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
 use alcedo_core::AccountId;
+use alcedo_i18n::{ntr, tr};
 use uuid::Uuid;
 
 /// `window-width`: the desktop app's own limits (GNOME never reads the key).
@@ -75,6 +76,16 @@ pub fn send_delay_index(seconds: u32) -> u32 {
         .iter()
         .rposition(|&choice| choice <= seconds)
         .unwrap_or(0) as u32
+}
+
+/// The Undo send row's words for a choice: "Off", or "{n} seconds". GNOME's
+/// `send_delay_label` (`preferences.rs`), which calls this one.
+pub fn send_delay_label(seconds: u32) -> String {
+    if seconds == 0 {
+        tr!("Off")
+    } else {
+        ntr!("{n} second", "{n} seconds", seconds)
+    }
 }
 
 /// The tracking pixel's address, only when inserting it is on and the
@@ -157,6 +168,13 @@ mod tests {
         assert_eq!(send_delay_index(15), 2);
         assert_eq!(send_delay_index(20), 3);
         assert_eq!(send_delay_index(60), 3);
+    }
+
+    #[test]
+    fn send_delay_choices_have_words() {
+        assert_eq!(send_delay_label(0), "Off");
+        assert_eq!(send_delay_label(5), "5 seconds");
+        assert_eq!(send_delay_label(10), "10 seconds");
     }
 
     #[test]

@@ -5,6 +5,7 @@ import type { PreferencesDto } from '../bindings/PreferencesDto';
 import { AccountChip } from './AccountChip';
 import { AccountSettingsPage } from './AccountSettingsPage';
 import { Icon } from './Icon';
+import { PreferencesGroups, PreferencesTabBar } from './PreferencesTabs';
 import { DialogToast, useInOrder } from './rows';
 
 interface Props {
@@ -19,13 +20,14 @@ interface Props {
   spellCheck: boolean;
 }
 
-/** GNOME's Preferences dialog with its Accounts page, and the account page
- * pushed over it. With one page there is no tab bar, as libadwaita shows
- * none for a single page. Give it the window's id as `key`. */
+/** GNOME's Preferences dialog: its tabs (the bar at its foot, as GNOME's
+ * narrow dialog shows it), the rows Rust lists for the shown tab, the
+ * Accounts list, and the account page pushed over it (which hides the bar,
+ * as a libadwaita subpage covers it). Give it the window's id as `key`. */
 export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, spellCheck }: Props) {
   const send = useInOrder(submit);
   const box = useRef<HTMLDivElement>(null);
-  const { id, labels, page } = preferences;
+  const { id, labels, page, tab, tabs } = preferences;
   const close = () => send({ type: 'ClosePreferences', id });
   const back = () => page && send({ type: 'LeaveAccountPage', page: page.id });
 
@@ -91,10 +93,19 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
               fontPx={fontPx}
               spellCheck={spellCheck}
             />
-          ) : (
+          ) : tab === 'accounts' ? (
             <AccountsTab preferences={preferences} send={send} />
+          ) : (
+            <PreferencesGroups key={tab} preferences={preferences} send={send} />
           )}
         </div>
+        {!page && tabs.length > 1 && (
+          <PreferencesTabBar
+            tabs={tabs}
+            current={tab}
+            onShow={(shown) => void send({ type: 'Preferences', id, action: { kind: 'show_tab', tab: shown } })}
+          />
+        )}
         <DialogToast toast={preferences.toast} />
       </div>
     </div>
@@ -102,7 +113,7 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
 }
 
 /** The list of accounts and "Add Account", as GNOME's Accounts page. */
-function AccountsTab({ preferences, send }: { preferences: PreferencesDto; send(intent: Intent): void }) {
+function AccountsTab({ preferences, send }: { preferences: PreferencesDto; send(intent: Intent): unknown }) {
   const { id, labels, accounts } = preferences;
   return (
     <div className="prefs-page">

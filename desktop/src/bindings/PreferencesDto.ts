@@ -3,6 +3,7 @@ import type { AccountRowDto } from "./AccountRowDto";
 import type { AccountSettingsDto } from "./AccountSettingsDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { DialogToastDto } from "./DialogToastDto";
+import type { PreferencesGroupDto } from "./PreferencesGroupDto";
 import type { PreferencesLabels } from "./PreferencesLabels";
 import type { PreferencesTab } from "./PreferencesTab";
 import type { PreferencesTabDto } from "./PreferencesTabDto";
@@ -20,6 +21,11 @@ id: number, labels: PreferencesLabels,
  * libadwaita preferences dialog with one page.
  */
 tabs: Array<PreferencesTabDto>, tab: PreferencesTab, 
+/**
+ * The shown tab's groups, top to bottom; empty on Accounts, which has
+ * its own list.
+ */
+groups: Array<PreferencesGroupDto>, 
 /**
  * The Accounts tab's list.
  */
