@@ -7,6 +7,7 @@ import { AccountSettingsPage } from './AccountSettingsPage';
 import { Icon } from './Icon';
 import { PreferencesGroups, PreferencesTabBar } from './PreferencesTabs';
 import { DialogToast, useInOrder } from './rows';
+import { SnippetEditor } from './SnippetEditor';
 
 interface Props {
   preferences: PreferencesDto;
@@ -107,6 +108,9 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
           />
         )}
         <DialogToast toast={preferences.toast} />
+        {preferences.snippet_dialog && (
+          <SnippetEditor key={preferences.snippet_dialog.id} window={id} dialog={preferences.snippet_dialog} send={send} />
+        )}
       </div>
     </div>
   );

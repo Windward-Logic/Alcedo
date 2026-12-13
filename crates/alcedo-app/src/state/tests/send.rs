@@ -1120,16 +1120,29 @@ fn an_http_tracking_url_is_never_inserted() {
     // The address alone does nothing while the switch is off.
     set(&mut session, url("https://track.example/p.gif"));
     let (queued, sent) = send_now(&mut session, "pat@example.com");
-    assert_eq!((queued.tracking_pixel_url, sent.tracking_pixel_url), (None, None));
+    assert_eq!(
+        (queued.tracking_pixel_url, sent.tracking_pixel_url),
+        (None, None)
+    );
 
     set(&mut session, SettingChange::InsertTrackingPixel(true));
     let (queued, sent) = send_now(&mut session, "pat@example.com");
-    assert_eq!(queued.tracking_pixel_url.as_deref(), Some("https://track.example/p.gif"));
-    assert_eq!(sent.tracking_pixel_url.as_deref(), Some("https://track.example/p.gif"));
+    assert_eq!(
+        queued.tracking_pixel_url.as_deref(),
+        Some("https://track.example/p.gif")
+    );
+    assert_eq!(
+        sent.tracking_pixel_url.as_deref(),
+        Some("https://track.example/p.gif")
+    );
 
     // Plain http, no host and a space in the host are left out, and the
     // message still goes.
-    for bad in ["http://track.example/p.gif", "https://", "https://a b.example/p.gif"] {
+    for bad in [
+        "http://track.example/p.gif",
+        "https://",
+        "https://a b.example/p.gif",
+    ] {
         set(&mut session, url(bad));
         let (queued, sent) = send_now(&mut session, "pat@example.com");
         assert_eq!(queued.tracking_pixel_url, None, "{bad}");
@@ -1151,7 +1164,10 @@ fn outgoing_addresses_are_not_collected_when_off() {
     set(&mut session, SettingChange::CollectOutgoingContacts(false));
     let (queued, sent) = send_now(&mut session, "stranger@example.org");
     assert!(!queued.collect_outgoing_contacts && !sent.collect_outgoing_contacts);
-    assert!(!known(&session, "stranger@example.org"), "not added while off");
+    assert!(
+        !known(&session, "stranger@example.org"),
+        "not added while off"
+    );
 
     set(&mut session, SettingChange::CollectOutgoingContacts(true));
     let (queued, sent) = send_now(&mut session, "newcomer@example.org");
@@ -1171,9 +1187,14 @@ fn a_setting_changed_during_the_delay_does_not_change_the_message() {
 
     set(&mut session, SettingChange::RequestMdn(true));
     set(&mut session, SettingChange::CollectOutgoingContacts(false));
-    let sent = sends(&delay_over(&mut session, token)).pop().expect("a send");
+    let sent = sends(&delay_over(&mut session, token))
+        .pop()
+        .expect("a send");
 
     assert_eq!(sent.request_mdn, queued.request_mdn);
-    assert_eq!(sent.collect_outgoing_contacts, queued.collect_outgoing_contacts);
+    assert_eq!(
+        sent.collect_outgoing_contacts,
+        queued.collect_outgoing_contacts
+    );
     assert_eq!(sent.tracking_pixel_url, queued.tracking_pixel_url);
 }

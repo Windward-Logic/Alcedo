@@ -103,6 +103,11 @@ snippet_request: number,
  */
 snippet_text: string, 
 /**
+ * The notice under the header while read receipts or the tracking pixel
+ * are on (GNOME's banner), already in the user's language.
+ */
+disclosure: string | null, 
+/**
  * Grows each time the person closes the composer's own window: the page
  * then does what its Discard button does.
  */

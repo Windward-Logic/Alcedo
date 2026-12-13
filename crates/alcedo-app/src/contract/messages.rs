@@ -474,6 +474,9 @@ pub enum Intent {
     /// "Preferences" (main menu, Ctrl+,): open the Preferences window on its
     /// Accounts tab, or leave it as it is when open.
     OpenPreferences,
+    /// "Manage snippets…" in the composer's snippet menu: Preferences on the
+    /// Composing tab, where the Snippets group is.
+    ManageSnippets,
     /// The window's close button or Escape on the list. A changed account
     /// page asks first.
     ClosePreferences {

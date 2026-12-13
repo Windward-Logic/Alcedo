@@ -16,6 +16,7 @@ use alcedo_core::{
 use alcedo_i18n::tr;
 
 use super::composing::{self, Composer};
+use super::snippets_prefs;
 use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::compose_attachments::referenced_inline_cids_in_text;
 use crate::contract::SnippetDto;
@@ -45,6 +46,11 @@ impl Signing {
                 name: snippet.name.clone(),
             })
             .collect()
+    }
+
+    /// Every snippet, in the engine's order.
+    pub(super) fn all(&self) -> &[Snippet] {
+        &self.snippets
     }
 
     pub(super) fn offers_search(&self) -> bool {
@@ -79,6 +85,7 @@ pub(super) fn accounts_changed(state: &mut AppState) {
 pub(super) fn snippets_updated(state: &mut AppState, snippets: Vec<Snippet>, out: &mut Outcome) {
     state.composing.signing.snippets = snippets;
     composing::patch_every(state, out);
+    snippets_prefs::snippets_changed(state, out);
 }
 
 /// Put the signature of the account of the message `id` into it, in place of

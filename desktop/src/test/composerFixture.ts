@@ -34,6 +34,7 @@ export const draftComposer: ComposerDto = {
   offers_snippet_search: false,
   snippet_request: 0,
   snippet_text: '',
+  disclosure: null,
   close_request: 0,
   confirm: null,
 };

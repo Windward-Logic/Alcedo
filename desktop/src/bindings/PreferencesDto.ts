@@ -7,6 +7,8 @@ import type { PreferencesGroupDto } from "./PreferencesGroupDto";
 import type { PreferencesLabels } from "./PreferencesLabels";
 import type { PreferencesTab } from "./PreferencesTab";
 import type { PreferencesTabDto } from "./PreferencesTabDto";
+import type { SnippetDialogDto } from "./SnippetDialogDto";
+import type { SnippetsGroupDto } from "./SnippetsGroupDto";
 
 /**
  * The Preferences window, while it is open.
@@ -26,6 +28,15 @@ tabs: Array<PreferencesTabDto>, tab: PreferencesTab,
  * its own list.
  */
 groups: Array<PreferencesGroupDto>, 
+/**
+ * The Snippets group, drawn under the Composing tab's groups; none on
+ * the other tabs.
+ */
+snippets: SnippetsGroupDto | null, 
+/**
+ * The snippet editor, while it is open over the tab.
+ */
+snippet_dialog: SnippetDialogDto | null, 
 /**
  * The Accounts tab's list.
  */

@@ -13,6 +13,7 @@ import { ComposerBody } from './ComposerBody';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
 import { useFileDrop } from '../state/useFileDrop';
+import './Composer.css';
 
 /** The pause after which the body goes to Rust, as GNOME saves its drafts. */
 export const BODY_PAUSE_MS = 200;
@@ -265,6 +266,11 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           {t('Send')}
         </button>
       </header>
+      {composer.disclosure && (
+        <p className="composer-disclosure" role="status">
+          {composer.disclosure}
+        </p>
+      )}
       <div className="composer-fields">
         <label className="composer-field composer-account">
           <span className="composer-label">{t('Account')}</span>
@@ -295,7 +301,16 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
         composer={composer}
         fontPx={fontPx}
         spellCheck={spellCheck}
-        channel={{ body, type, flush, takeBody, send, onEscape: discard, onSend: sendMessage }}
+        channel={{
+          body,
+          type,
+          flush,
+          takeBody,
+          send,
+          manageSnippets: place === 'inline' ? () => void send({ type: 'ManageSnippets' }) : undefined,
+          onEscape: discard,
+          onSend: sendMessage,
+        }}
       />
     </section>
   );

@@ -1,9 +1,9 @@
 //! The Preferences window (GNOME's `adw::PreferencesDialog`): its tabs, the
 //! rows of each ([`crate::preferences_rows`]), the Accounts tab's list of
 //! accounts and "Add Account", and the account page pushed over it
-//! ([`super::account_page`]). Search, keys and snippets
-//! ([`PreferencesAction`]) answer [`IntentError::NotYet`] until 5.7 and 5.15
-//! build them.
+//! ([`super::account_page`]), and the Snippets group of the Composing tab
+//! ([`super::snippets_prefs`]). Search and keys ([`PreferencesAction`])
+//! answer [`IntentError::NotYet`] until 5.7 builds them.
 //!
 //! - The window opens on the tab it last showed (GNOME builds its dialog
 //!   once, so it keeps its page), General the first time; "Account
@@ -30,6 +30,7 @@ use chrono::{DateTime, TimeZone};
 use sha2::{Digest, Sha256};
 
 use super::account_page::{self, AccountPage, Leave};
+use super::snippets_prefs::{self, SnippetDialog};
 use super::{AppState, IntentError, Outcome, settings};
 use crate::contract::{
     AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesAction,
@@ -56,6 +57,8 @@ pub(super) struct Preferences {
     pub(super) last_page: u32,
     /// Number of the last question asked.
     last_question: u32,
+    /// Number of the last snippet editor opened, across windows.
+    pub(super) last_snippet_dialog: u32,
     pub(super) window: Option<Window>,
     /// The tab shown, kept while the window is closed; none before the first
     /// opening (General).
@@ -66,11 +69,13 @@ pub(super) struct Preferences {
 
 #[derive(Debug)]
 pub(super) struct Window {
-    id: u32,
+    pub(super) id: u32,
     pub(super) page: Option<AccountPage>,
     /// The question over the page, by its number.
     pub(super) question: Option<(u32, Question)>,
     toast: Option<DialogToastDto>,
+    /// The snippet editor over the Composing tab ([`super::snippets_prefs`]).
+    pub(super) snippet_dialog: Option<SnippetDialog>,
 }
 
 /// A question over the account page.
@@ -93,8 +98,17 @@ pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
             page: None,
             question: None,
             toast: None,
+            snippet_dialog: None,
         });
     }
+    refresh(state, out);
+}
+
+/// The window, on `tab` (GNOME's composer opens Preferences on Composing).
+/// An account page that is open keeps the window as it is.
+pub(super) fn open_on_tab(state: &mut AppState, tab: PreferencesTab, out: &mut Outcome) {
+    open(state, out);
+    state.preferences.tab = Some(tab);
     refresh(state, out);
 }
 
@@ -183,6 +197,21 @@ pub(super) fn act<Tz: TimeZone>(
 ) -> Result<(), IntentError> {
     window_mut(state, id)?;
     let what = match action {
+        PreferencesAction::OpenSnippet { snippet } => {
+            return snippets_prefs::open(state, id, snippet, out);
+        }
+        PreferencesAction::SaveSnippet {
+            dialog,
+            name,
+            format,
+            body,
+        } => return snippets_prefs::save(state, id, dialog, name, format, body, out),
+        PreferencesAction::DeleteSnippet { snippet } => {
+            return snippets_prefs::delete(state, id, snippet, out);
+        }
+        PreferencesAction::CloseSnippet { dialog } => {
+            return snippets_prefs::close(state, id, dialog, out);
+        }
         PreferencesAction::ShowTab { tab } => return show_tab(state, tab, out),
         PreferencesAction::Set { change } => return set(state, change, now, out),
         PreferencesAction::Search { .. } | PreferencesAction::OpenSearchResult { .. } => {
@@ -193,10 +222,6 @@ pub(super) fn act<Tz: TimeZone>(
         | PreferencesAction::CancelCapture
         | PreferencesAction::RestoreShortcuts
         | PreferencesAction::AnswerQuestion { .. } => "the Keyboard tab",
-        PreferencesAction::OpenSnippet { .. }
-        | PreferencesAction::SaveSnippet { .. }
-        | PreferencesAction::DeleteSnippet { .. }
-        | PreferencesAction::CloseSnippet { .. } => "the Snippets group",
     };
     Err(IntentError::NotYet { what })
 }
@@ -378,7 +403,7 @@ fn window(state: &AppState) -> Option<&Window> {
     state.preferences.window.as_ref()
 }
 
-fn window_mut(state: &mut AppState, id: u32) -> Result<&mut Window, IntentError> {
+pub(super) fn window_mut(state: &mut AppState, id: u32) -> Result<&mut Window, IntentError> {
     state
         .preferences
         .window
@@ -452,6 +477,15 @@ impl AppState {
                 .collect(),
             tab,
             groups: preferences_rows::groups(tab, &self.settings),
+            snippets: if window.page.is_none() {
+                self.snippets_group_dto(tab)
+            } else {
+                None
+            },
+            snippet_dialog: window
+                .snippet_dialog
+                .as_ref()
+                .map(|open| self.snippet_dialog_dto(open)),
             accounts,
             page: window
                 .page

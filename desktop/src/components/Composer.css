@@ -1,0 +1,11 @@
+/* The notice under the composer's header while read receipts or the tracking
+ * pixel are on: libadwaita's banner, the accent colour with centred text. */
+
+.composer-disclosure {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+  text-align: center;
+}

@@ -44,7 +44,6 @@ use crate::recipient_row::{ContactBook, RecipientField};
 use crate::settings;
 use uuid::Uuid;
 
-
 /// Parsed `mailto:` launch parameters.
 #[derive(Clone, Debug, Default)]
 pub struct MailtoPrefill {

@@ -18,7 +18,8 @@ use super::{
 };
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
-    FolderPath, Intent, MessageListMode, PatchKind, PickerMode, SettingChange, ViewKey,
+    FolderPath, Intent, MessageListMode, PatchKind, PickerMode, PreferencesTab, SettingChange,
+    ViewKey,
 };
 use crate::link_check::link_key;
 use crate::move_rules::SpecialMove;
@@ -267,6 +268,9 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::AddAccount { id, form } => adding_account::submit(state, id, form, &mut out)?,
         Intent::CloseAddAccount { id } => adding_account::close(state, id, &mut out),
         Intent::OpenPreferences => preferences::open(state, &mut out),
+        Intent::ManageSnippets => {
+            preferences::open_on_tab(state, PreferencesTab::Composing, &mut out)
+        }
         Intent::ClosePreferences { id } => preferences::close(state, id, &mut out)?,
         Intent::OpenAccountSettings { account } => {
             preferences::open_account(state, account, &mut out)?;

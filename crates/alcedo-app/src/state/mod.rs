@@ -57,6 +57,7 @@ mod settings;
 mod sign_in;
 mod signature_dialog;
 mod signing;
+mod snippets_prefs;
 mod view_model;
 
 #[cfg(test)]
@@ -271,6 +272,8 @@ pub enum IntentError {
     UnknownGroup,
     #[error("no such snippet")]
     UnknownSnippet,
+    #[error("that snippet editor is not open")]
+    NoSnippetDialog,
     #[error("this account does not sign in in the browser")]
     NotBrowserSignIn,
     #[error("that add-account dialog is not open")]

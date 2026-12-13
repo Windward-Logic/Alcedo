@@ -29,6 +29,9 @@ export interface BodyChannel {
   /** The body as typed, with nothing left waiting to be sent. */
   takeBody(): string;
   send(intent: Intent): void;
+  /** "Manage snippets…"; absent where Preferences cannot show (a message's
+   * own window). */
+  manageSnippets?(): void;
   /** Escape pressed in the editor frame. */
   onEscape(): void;
   /** Ctrl+Enter pressed in the editor frame. */
@@ -67,7 +70,7 @@ function pastedPicture(clipboard: DataTransfer | null): File | null {
 export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   const ipc = useIpc();
   const { id, format, body_revision: bodyRevision } = composer;
-  const { body, type, flush, takeBody, send } = channel;
+  const { body, type, flush, takeBody, send, manageSnippets } = channel;
   const editor = useRef<EditorHandle>(null);
   const text = useRef<HTMLTextAreaElement>(null);
   const isEditorReady = useRef(false);
@@ -353,6 +356,7 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         onFormat={chooseFormat}
         onToggleSignature={toggleSignature}
         onSnippet={(snippet) => send({ type: 'InsertSnippet', id, snippet })}
+        onManageSnippets={manageSnippets}
       >
         <AttachmentChips
           attachments={composer.attachments}

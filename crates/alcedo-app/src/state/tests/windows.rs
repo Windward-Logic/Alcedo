@@ -533,12 +533,18 @@ fn the_notice_follows_the_two_switches_in_the_message_and_in_a_window() {
     let out = change(&mut session, SettingChange::RequestMdn(true));
     assert!(main_composer_patched(&out) && window_patches(&out) == [in_window]);
     assert_eq!(notice_inline(&session).as_deref(), Some(RECEIPT));
-    assert_eq!(notice_in_window(&session, in_window).as_deref(), Some(RECEIPT));
+    assert_eq!(
+        notice_in_window(&session, in_window).as_deref(),
+        Some(RECEIPT)
+    );
 
     change(&mut session, SettingChange::InsertTrackingPixel(true));
     let both = format!("{RECEIPT} {PIXEL}");
     assert_eq!(notice_inline(&session).as_deref(), Some(both.as_str()));
-    assert_eq!(notice_in_window(&session, in_window).as_deref(), Some(both.as_str()));
+    assert_eq!(
+        notice_in_window(&session, in_window).as_deref(),
+        Some(both.as_str())
+    );
 
     change(&mut session, SettingChange::RequestMdn(false));
     assert_eq!(notice_inline(&session).as_deref(), Some(PIXEL));

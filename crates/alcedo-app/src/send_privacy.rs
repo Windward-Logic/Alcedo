@@ -54,7 +54,9 @@ impl SendOptions {
     /// Put these on `draft`, in place of what it holds.
     pub fn apply(&self, draft: &mut ComposeDraft) {
         draft.request_mdn = self.request_mdn;
-        draft.tracking_pixel_url.clone_from(&self.tracking_pixel_url);
+        draft
+            .tracking_pixel_url
+            .clone_from(&self.tracking_pixel_url);
         draft.collect_outgoing_contacts = self.collect_outgoing_contacts;
     }
 }
@@ -110,16 +112,24 @@ mod tests {
 
     #[test]
     fn the_options_follow_the_settings() {
-        let on = SendOptions::from_settings(&settings(true, true, "https://t.example/p.gif", false));
+        let on =
+            SendOptions::from_settings(&settings(true, true, "https://t.example/p.gif", false));
         assert!(on.request_mdn);
-        assert_eq!(on.tracking_pixel_url.as_deref(), Some("https://t.example/p.gif"));
+        assert_eq!(
+            on.tracking_pixel_url.as_deref(),
+            Some("https://t.example/p.gif")
+        );
         assert!(!on.collect_outgoing_contacts);
     }
 
     #[test]
     fn a_debug_line_never_holds_the_tracking_address() {
-        let options =
-            SendOptions::from_settings(&settings(false, true, "https://secret.example/p.gif", true));
+        let options = SendOptions::from_settings(&settings(
+            false,
+            true,
+            "https://secret.example/p.gif",
+            true,
+        ));
         assert!(!format!("{options:?}").contains("secret"));
     }
 }

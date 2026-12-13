@@ -16,6 +16,7 @@ import type { RowControlDto } from '../bindings/RowControlDto';
 import type { SettingChange } from '../bindings/SettingChange';
 import { Icon, type IconName } from './Icon';
 import { ChoiceRow, EntryRow, SwitchRow } from './rows';
+import { SnippetsGroup } from './SnippetsGroup';
 import './PreferencesTabs.css';
 
 type Send = (intent: Intent) => Promise<void>;
@@ -128,6 +129,14 @@ export function PreferencesGroups({ preferences, send }: { preferences: Preferen
       {groups.map((group) => (
         <Group key={group.title} group={group} helpLabel={labels.help} send={send} change={change} />
       ))}
+      {preferences.snippets && (
+        <SnippetsGroup
+          group={preferences.snippets}
+          window={id}
+          send={send}
+          help={<GroupHelp topic={preferences.snippets.help} label={labels.help} send={send} />}
+        />
+      )}
     </div>
   );
 }

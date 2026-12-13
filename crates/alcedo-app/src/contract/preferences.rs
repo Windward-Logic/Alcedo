@@ -10,7 +10,7 @@ use alcedo_core::{AccountId, IdentityId, SnippetId};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
-use super::dto::{ConfirmDto, InlineImageDto, KeyDto};
+use super::dto::{BodyFormat, ConfirmDto, InlineImageDto, KeyDto};
 use super::help::HelpTopic;
 use super::settings::SettingChange;
 
@@ -66,10 +66,14 @@ pub enum PreferencesAction {
     SaveSnippet {
         dialog: u32,
         name: String,
+        format: BodyFormat,
         body: String,
     },
-    /// Delete in the snippet editor `dialog`.
-    DeleteSnippet { dialog: u32 },
+    /// The trash button on a snippet's row. GNOME's editor has no Delete.
+    DeleteSnippet {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        snippet: SnippetId,
+    },
     /// Cancel, Escape or the close button of the snippet editor.
     CloseSnippet { dialog: u32 },
 }
@@ -95,6 +99,11 @@ pub struct PreferencesDto {
     /// The shown tab's groups, top to bottom; empty on Accounts, which has
     /// its own list.
     pub groups: Vec<PreferencesGroupDto>,
+    /// The Snippets group, drawn under the Composing tab's groups; none on
+    /// the other tabs.
+    pub snippets: Option<SnippetsGroupDto>,
+    /// The snippet editor, while it is open over the tab.
+    pub snippet_dialog: Option<SnippetDialogDto>,
     /// The Accounts tab's list.
     pub accounts: Vec<AccountRowDto>,
     /// The account page, when one is open over the list.
@@ -119,6 +128,70 @@ pub struct PreferencesLabels {
     pub add_account: String,
     /// The "?" on a group header (tooltip and name).
     pub help: String,
+}
+
+/// GNOME's Snippets group on the Composing tab: Add Snippet and one row per
+/// snippet, in the order the compose menu lists them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetsGroupDto {
+    pub title: String,
+    pub description: String,
+    /// The group's "?".
+    pub help: HelpTopic,
+    pub add_label: String,
+    /// The trash button's name and tooltip.
+    pub delete_label: String,
+    pub rows: Vec<SnippetRowDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetRowDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub snippet: SnippetId,
+    pub name: String,
+    /// The snippet's format, as GNOME's row shows it.
+    pub format_label: String,
+}
+
+/// GNOME's snippet editor dialog: a new snippet or one being changed. The
+/// page keeps what is typed until Save.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetDialogDto {
+    /// Grows with each editor opened; the page keeps what is typed per id.
+    pub id: u32,
+    /// What the fields start with.
+    pub name: String,
+    pub format: BodyFormat,
+    pub body: String,
+    /// Why the last Save was refused, shown under the fields.
+    pub error: Option<String>,
+    pub labels: SnippetDialogLabels,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetDialogLabels {
+    /// "New snippet" or "Edit snippet".
+    pub title: String,
+    pub name: String,
+    pub format: String,
+    /// The Format row's choices, in GNOME's order.
+    pub formats: Vec<SnippetFormatDto>,
+    /// The text box's name for screen readers.
+    pub body: String,
+    pub cancel: String,
+    pub save: String,
+    pub close: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SnippetFormatDto {
+    pub format: BodyFormat,
+    pub label: String,
 }
 
 /// A row of a Preferences tab other than Accounts (GNOME's rows, notes §4).

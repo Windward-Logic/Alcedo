@@ -1,0 +1,59 @@
+/* GNOME's snippet editor: 520 wide, a Name row, a Format row and a text box
+ * (at least 220 high) on the dialog's own background. Sizes in rem, colours
+ * from the variables. */
+
+.dialog.snippet-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 32.5rem;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  background: var(--window-bg);
+  text-align: left;
+  overflow: hidden;
+}
+
+.snippet-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.1rem;
+  overflow: auto;
+}
+
+.snippet-body {
+  min-height: 13.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--view-bg);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.snippet-error {
+  margin: 0;
+  color: var(--destructive-fg);
+  font-size: 0.9rem;
+}
+
+/* The Snippets group's rows: the row opens the editor, the trash button at
+ * its end deletes (GNOME's `edit-delete-symbolic` flat button). */
+.snippet-row {
+  display: flex;
+  align-items: center;
+  padding-right: 0.6rem;
+}
+
+.snippet-row > .action-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.snippet-add {
+  justify-content: center;
+  font-weight: 700;
+}

@@ -47,6 +47,15 @@ describe('Composer', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('shows the notice Rust gives while read receipts or tracking are on, and none otherwise', () => {
+    const { update } = renderComposer();
+    expect(screen.queryByText(/notified|tracking image/)).toBeNull();
+    update({ ...draft, disclosure: 'Recipients may be notified when this is read.' });
+    expect(screen.getByRole('status')).toHaveTextContent('Recipients may be notified when this is read.');
+    update({ ...draft, disclosure: null });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('shows where the message is saved under the title, and nothing while it is not', () => {
     const { update } = renderComposer();
     expect(screen.queryByRole('status')).toBeNull();
@@ -692,6 +701,22 @@ describe('Composer', () => {
       await settle();
       expect(sent).toEqual([{ type: 'InsertSnippet', id: 1, snippet: 's0' }]);
       expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('sends ManageSnippets from the menu, and offers it only in the main window', async () => {
+      const { sent } = renderComposer({ ...draft, snippets: snippets(2) });
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Manage snippets…' }));
+      await settle();
+      expect(sent).toEqual([{ type: 'ManageSnippets' }]);
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('has no Manage snippets… in a message’s own window, which cannot show Preferences', () => {
+      renderComposer({ ...draft, snippets: snippets(2) }, fakeIpc(), 'window');
+      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
+      expect(screen.getByRole('menuitem', { name: 'Thanks' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Manage snippets…' })).toBeNull();
     });
 
     it('says when there are no snippets', () => {

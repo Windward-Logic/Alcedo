@@ -3,6 +3,7 @@
 
 use alcedo_core::{ComposeFormat, Contact, Snippet, expand_snippet_placeholders};
 use alcedo_html::{convert_compose_format, sanitize_compose_html};
+use alcedo_i18n::tr;
 
 use crate::compose_attachments::strip_cid_images;
 
@@ -19,6 +20,20 @@ pub fn in_menu_order(snippets: &[Snippet]) -> Vec<&Snippet> {
 /// Whether the menu offers a search box for this many snippets.
 pub fn offers_search(count: usize) -> bool {
     count > SEARCH_AFTER
+}
+
+/// Why `snippet` may not be kept, or `None`: the name is 1 to 80 characters
+/// and the text not too long (core's rule), and no other snippet has the
+/// same name, ignoring surrounding spaces and ASCII case (the store's rule).
+pub fn refusal(snippet: &Snippet, others: &[Snippet]) -> Option<String> {
+    if let Err(text) = snippet.validate() {
+        return Some(text.to_string());
+    }
+    let name = snippet.name.trim();
+    others
+        .iter()
+        .any(|other| other.id != snippet.id && other.name.trim().eq_ignore_ascii_case(name))
+        .then(|| tr!("A snippet with this name already exists"))
 }
 
 /// The text to put into a message written in `format`: the placeholders

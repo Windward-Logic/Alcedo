@@ -10,7 +10,9 @@
 use alcedo_core::{ComposeFormat, parse_type_list};
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, Effect, IntentError, Outcome, activity, appearance, composing, conversations};
+use super::{
+    AppState, Effect, IntentError, Outcome, activity, appearance, composing, conversations,
+};
 use crate::compose_rules::{decode_format_overrides, encode_format_overrides};
 use crate::contract::{PatchKind, SettingChange};
 use crate::settings_rules::{

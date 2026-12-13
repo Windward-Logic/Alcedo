@@ -42,6 +42,9 @@ interface Props {
   onFormat(format: BodyFormat): void;
   onToggleSignature(): void;
   onSnippet(id: string): void;
+  /** "Manage snippets…": Preferences on the Composing tab. Absent in a
+   * message's own window, which cannot show it. */
+  onManageSnippets?(): void;
   /** Shown at the end of the row, as GNOME shows the attached files. */
   children?: ReactNode;
 }
@@ -173,7 +176,17 @@ function MenuItem({ label, onChoose }: { label: string; onChoose(): void }) {
 
 /** The snippets to choose from; a search box narrows them when there are
  * many (GNOME's rule: Rust says when). */
-function SnippetList({ snippets, offersSearch, onChoose }: { snippets: SnippetDto[]; offersSearch: boolean; onChoose(id: string): void }) {
+function SnippetList({
+  snippets,
+  offersSearch,
+  onChoose,
+  onManage,
+}: {
+  snippets: SnippetDto[];
+  offersSearch: boolean;
+  onChoose(id: string): void;
+  onManage?(): void;
+}) {
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
   const shown = needle === '' ? snippets : snippets.filter((snippet) => snippet.name.toLowerCase().includes(needle));
@@ -200,11 +213,7 @@ function SnippetList({ snippets, offersSearch, onChoose }: { snippets: SnippetDt
       {shown.map((snippet) => (
         <MenuItem key={snippet.id} label={snippet.name} onChoose={() => onChoose(snippet.id)} />
       ))}
-      <li role="none">
-        <button type="button" role="menuitem" disabled title={t('Coming soon')} onMouseDown={keepFocus}>
-          {t('Manage snippets…')}
-        </button>
-      </li>
+      {onManage && <MenuItem label={t('Manage snippets…')} onChoose={onManage} />}
     </>
   );
 }
@@ -289,6 +298,7 @@ export function ComposeToolbar({
   onFormat,
   onToggleSignature,
   onSnippet,
+  onManageSnippets,
   children,
 }: Props) {
   const isHtml = format === 'html';
@@ -326,6 +336,13 @@ export function ComposeToolbar({
               close();
               onSnippet(id);
             }}
+            onManage={
+              onManageSnippets &&
+              (() => {
+                close();
+                onManageSnippets();
+              })
+            }
           />
         )}
       </ToolMenu>

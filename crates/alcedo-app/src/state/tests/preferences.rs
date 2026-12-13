@@ -973,7 +973,6 @@ fn preferences_actions_not_built_yet_are_refused_as_such() {
             },
         },
         PreferencesAction::RestoreShortcuts,
-        PreferencesAction::OpenSnippet { snippet: None },
     ] {
         let refused = session.state.apply_intent(
             Intent::Preferences {
