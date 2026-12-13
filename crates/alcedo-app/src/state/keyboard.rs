@@ -20,7 +20,7 @@ use alcedo_i18n::{tr, trf};
 use super::preferences::{self, Question};
 use super::{AppState, IntentError, Outcome, settings};
 use crate::actions::{
-    ACTIONS, Overrides, action_dtos, is_default_key, key_owner, remappable_label,
+    ACTIONS, Overrides, action_dtos, default_key, is_default_key, key_owner, remappable_label,
 };
 use crate::contract::{ConfirmDto, KeyPressDto, KeyboardTabDto, PatchKind, ShortcutCaptureDto};
 use crate::shortcuts::{Capture, capture_of, decode_overrides, encode_overrides};
@@ -72,6 +72,21 @@ pub(super) fn captured(state: &mut AppState, press: &KeyPressDto, out: &mut Outc
         Capture::Ignore => return,
         Capture::Cancel => {}
         Capture::RestoreDefault => {
+            // The default may have gone to another command since: as for a
+            // new key, say which, and keep waiting.
+            let taken = default_key(capturing.action)
+                .and_then(|default| key_owner(default, capturing.action, &overrides));
+            if let Some(owner) = taken {
+                tracing::debug!(action = capturing.action, "keyboard: the default is taken");
+                set_capture(
+                    state,
+                    Capturing {
+                        conflict: Some(owner),
+                        ..capturing
+                    },
+                );
+                return;
+            }
             if overrides.remove(capturing.action).is_some() {
                 tracing::info!(
                     action = capturing.action,

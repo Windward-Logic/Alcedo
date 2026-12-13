@@ -57,6 +57,13 @@ pub fn remappable_label(id: &str) -> Option<&'static str> {
         .map(|key| (key.action.label)())
 }
 
+/// The changeable key `id`'s own default key, if it has one.
+pub fn default_key(id: &str) -> Option<&'static str> {
+    remappable()
+        .find(|key| key.id == id)
+        .and_then(|key| key.binding.keys.first().copied())
+}
+
 /// Whether `accelerator` is the changeable key `id`'s own default.
 pub fn is_default_key(id: &str, accelerator: &str) -> bool {
     let Some(pressed) = parse_accelerator(accelerator) else {

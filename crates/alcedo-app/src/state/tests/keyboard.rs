@@ -277,6 +277,33 @@ fn a_moved_key_frees_its_old_one() {
     );
 }
 
+/// Review finding: Backspace put the command's own key back without asking
+/// whether another command had taken that key since, so two commands ended
+/// up on one key and the page ran only the first.
+#[test]
+fn backspace_is_refused_while_another_command_has_the_default_key() {
+    let mut session = opened();
+    set_key(&mut session, "win.mail-reply", press("j", true, false));
+    set_key(&mut session, "win.mail-select-all", press("r", true, false));
+
+    let out = set_key(
+        &mut session,
+        "win.mail-reply",
+        press("Backspace", false, false),
+    );
+    assert!(saved_overrides(&out).is_none(), "nothing saved");
+    let capture = keyboard_tab(&mut session).capture.expect("still waiting");
+    assert_eq!(
+        capture.conflict.as_deref(),
+        Some("That shortcut is already used by Select All.")
+    );
+    assert_eq!(
+        tab_row(&mut session, "win.mail-reply").keys.join("+"),
+        "Ctrl+J",
+        "Reply keeps its key"
+    );
+}
+
 #[test]
 fn a_modifier_alone_keeps_the_question_waiting() {
     let mut session = opened();
