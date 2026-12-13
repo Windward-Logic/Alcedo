@@ -14,6 +14,9 @@
 //    mock server refuses; no send delay, so the window closes and comes back
 //    at once): the message comes back in a window of its own, as it was.
 //
+// 6. Type in a window and press Send at once: the message that comes back
+//    from a failed send holds every word typed.
+//
 // The user's own drafts folder is checked to be untouched.
 import { readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -164,6 +167,26 @@ try {
     await app.request('POST', '/window', { handle: main });
   }
   if (await h.isComposing()) failures.push('the failed message took the main window');
+
+  // 6. Type in the window and press Send at once, before the body's pause is
+  // over: the send fails again (the same recipient), and the message that comes
+  // back holds every word, so Rust had the whole text when it was sent.
+  const second = (await app.windows()).filter((handle) => handle !== main);
+  if (second.length === 1) {
+    await app.request('POST', '/window', { handle: second[0] });
+    await waitUntil('the message in its window', () => h.isComposing(), 15_000);
+    await app.type(await h.element('textarea[aria-label="Message body"]'), `${START}Be there at noon sharp.${NEWLINE}`);
+    await h.clickOn('.composer-send');
+    const wanted = `pat@fail.example|Plan|Be there at noon sharp.\n${SIGNATURE}`;
+    const whole = await waitUntil('the message back with all that was typed', async () => {
+      const handles = (await app.windows()).filter((handle) => handle !== main && handle !== second[0]);
+      if (handles.length !== 1) return null;
+      await app.request('POST', '/window', { handle: handles[0] });
+      const shown = await h.written();
+      return shown === wanted ? shown : null;
+    }, 20_000).catch(() => null);
+    if (whole === null) failures.push('the text typed just before Send was not all in the message that came back');
+  }
 } finally {
   await app.close();
 }
