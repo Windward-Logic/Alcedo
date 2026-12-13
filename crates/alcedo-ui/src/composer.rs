@@ -1,6 +1,6 @@
 //! Compose view (P4 + P9 disclosure).
 
-use alcedo_i18n::{n_, tr, trf, trm, trs};
+use alcedo_i18n::{tr, trf, trs};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -44,8 +44,6 @@ use crate::recipient_row::{ContactBook, RecipientField};
 use crate::settings;
 use uuid::Uuid;
 
-const MDN_DISCLOSURE: &str = n_!("Recipients may be notified when this is read.");
-const PIXEL_DISCLOSURE: &str = n_!("A tracking image will be inserted.");
 
 /// Parsed `mailto:` launch parameters.
 #[derive(Clone, Debug, Default)]
@@ -2095,12 +2093,7 @@ pub fn refresh_disclosure_banner(banner: &adw::Banner) {
     let mdn_on = settings::request_mdn();
     let pixel_on = settings::insert_tracking_pixel();
 
-    let title = match (mdn_on, pixel_on) {
-        (true, true) => format!("{} {}", trm!(MDN_DISCLOSURE), trm!(PIXEL_DISCLOSURE)),
-        (true, false) => trm!(MDN_DISCLOSURE).to_string(),
-        (false, true) => trm!(PIXEL_DISCLOSURE).to_string(),
-        (false, false) => String::new(),
-    };
+    let title = alcedo_app::send_privacy::disclosure(mdn_on, pixel_on).unwrap_or_default();
 
     banner.set_title(&title);
     banner.set_revealed(!title.is_empty());

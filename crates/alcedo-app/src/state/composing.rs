@@ -44,6 +44,7 @@ use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
 use crate::recipient_picker::{PickerItem, PickerKind, picker_items};
 use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
 use crate::search_suggestions::split_matches;
+use crate::send_privacy::{self, SendOptions};
 use crate::signature_rules::{signed_body, visible_text};
 
 /// Longest text taken from a recipient field to look suggestions up for, in
@@ -743,6 +744,7 @@ pub(super) fn draft_from(
             Vec::new()
         }
     };
+    let options = SendOptions::from_settings(&state.settings);
     Some(ComposeDraft {
         account_id: composer.account,
         to: strings(&composer.to),
@@ -751,8 +753,8 @@ pub(super) fn draft_from(
         subject: composer.subject.clone(),
         body_text: composer.body.clone(),
         format: composer.format,
-        request_mdn: false,
-        tracking_pixel_url: None,
+        request_mdn: options.request_mdn,
+        tracking_pixel_url: options.tracking_pixel_url,
         attachments: composer
             .parts
             .attachments()
@@ -774,7 +776,7 @@ pub(super) fn draft_from(
                 bytes: bytes(&picture.bytes),
             })
             .collect(),
-        collect_outgoing_contacts: true,
+        collect_outgoing_contacts: options.collect_outgoing_contacts,
         in_reply_to: composer
             .threading
             .as_ref()
@@ -1670,6 +1672,10 @@ impl AppState {
             offers_snippet_search: self.composing.signing.offers_search(),
             snippet_request: composer.snippet_request,
             snippet_text: composer.snippet_text.clone(),
+            disclosure: send_privacy::disclosure(
+                self.settings.request_mdn,
+                self.settings.insert_tracking_pixel,
+            ),
             close_request: composer.close_request,
             confirm: self.window_confirm_dto(composer.id),
         })

@@ -499,3 +499,50 @@ fn a_warning_about_a_windows_attachment_shows_in_that_window() {
     let warning = session.toasts().pop().expect("a warning");
     assert_eq!(warning.window, Some(id));
 }
+
+// --- the notice while read receipts or the tracking pixel are on (5.15) ---
+
+fn notice_in_window(session: &Session, id: u32) -> Option<String> {
+    session
+        .state
+        .snapshot(0, &base())
+        .windows
+        .into_iter()
+        .find(|window| window.id == id)
+        .and_then(|window| window.disclosure)
+}
+
+fn change(session: &mut Session, change: crate::contract::SettingChange) -> Outcome {
+    session.apply(Intent::SetSetting { change })
+}
+
+#[test]
+fn the_notice_follows_the_two_switches_in_the_message_and_in_a_window() {
+    use crate::contract::SettingChange;
+    const RECEIPT: &str = "Recipients may be notified when this is read.";
+    const PIXEL: &str = "A tracking image will be inserted.";
+    let mut session = Session::inbox();
+    let in_window = write_in_window(&mut session, "sam@example.com", "Dinner", "Eight.");
+    // A message in the main window too, beside the one in its own window.
+    write(&mut session, "kim@example.com", "Coffee", "Nine.");
+    let notice_inline = |session: &Session| composer(session).and_then(|c| c.disclosure);
+
+    assert_eq!(notice_inline(&session), None);
+    assert_eq!(notice_in_window(&session, in_window), None);
+
+    let out = change(&mut session, SettingChange::RequestMdn(true));
+    assert!(main_composer_patched(&out) && window_patches(&out) == [in_window]);
+    assert_eq!(notice_inline(&session).as_deref(), Some(RECEIPT));
+    assert_eq!(notice_in_window(&session, in_window).as_deref(), Some(RECEIPT));
+
+    change(&mut session, SettingChange::InsertTrackingPixel(true));
+    let both = format!("{RECEIPT} {PIXEL}");
+    assert_eq!(notice_inline(&session).as_deref(), Some(both.as_str()));
+    assert_eq!(notice_in_window(&session, in_window).as_deref(), Some(both.as_str()));
+
+    change(&mut session, SettingChange::RequestMdn(false));
+    assert_eq!(notice_inline(&session).as_deref(), Some(PIXEL));
+    change(&mut session, SettingChange::InsertTrackingPixel(false));
+    assert_eq!(notice_inline(&session), None);
+    assert_eq!(notice_in_window(&session, in_window), None);
+}

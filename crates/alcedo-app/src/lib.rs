@@ -64,6 +64,7 @@ pub mod rule_editor_rules;
 pub mod rule_rules;
 pub mod search_match;
 pub mod search_suggestions;
+pub mod send_privacy;
 pub mod send_rules;
 pub mod settings_file;
 pub mod settings_rules;

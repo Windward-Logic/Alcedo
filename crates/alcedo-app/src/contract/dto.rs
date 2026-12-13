@@ -774,6 +774,9 @@ pub struct ComposerDto {
     /// The text of the latest request, in the message's format (HTML is made
     /// safe).
     pub snippet_text: String,
+    /// The notice under the header while read receipts or the tracking pixel
+    /// are on (GNOME's banner), already in the user's language.
+    pub disclosure: Option<String>,
     /// Grows each time the person closes the composer's own window: the page
     /// then does what its Discard button does.
     pub close_request: u32,

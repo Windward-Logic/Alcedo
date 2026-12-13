@@ -10,7 +10,7 @@
 use alcedo_core::{ComposeFormat, parse_type_list};
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, Effect, IntentError, Outcome, activity, appearance, conversations};
+use super::{AppState, Effect, IntentError, Outcome, activity, appearance, composing, conversations};
 use crate::compose_rules::{decode_format_overrides, encode_format_overrides};
 use crate::contract::{PatchKind, SettingChange};
 use crate::settings_rules::{
@@ -130,9 +130,16 @@ fn write<Tz: TimeZone>(
             settings.compose_format_by_account = encode_format_overrides(&overrides);
         }
         Change::SendDelaySeconds(seconds) => settings.send_delay_seconds = seconds,
-        Change::RequestMdn(on) => settings.request_mdn = on,
+        Change::RequestMdn(on) => {
+            settings.request_mdn = on;
+            // Every open message shows the notice, in its own window too.
+            composing::patch_every(state, out);
+        }
         Change::CollectOutgoingContacts(on) => settings.collect_outgoing_contacts = on,
-        Change::InsertTrackingPixel(on) => settings.insert_tracking_pixel = on,
+        Change::InsertTrackingPixel(on) => {
+            settings.insert_tracking_pixel = on;
+            composing::patch_every(state, out);
+        }
         Change::TrackingPixelUrl(url) => settings.tracking_pixel_url = url,
         Change::FolderPaneAccounts(accounts) => settings.folder_pane_accounts = accounts,
         Change::RailVisible(on) => settings.rail_visible = on,

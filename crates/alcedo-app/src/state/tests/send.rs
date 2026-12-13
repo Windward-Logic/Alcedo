@@ -1066,3 +1066,114 @@ fn the_end_of_a_taken_back_delay_does_not_send_the_next_message_early() {
     assert!(send_toast(&session).is_some_and(|toast| toast.undo));
     assert_eq!(sends(&delay_over(&mut session, second)).len(), 1);
 }
+
+// --- what a send takes from the settings (5.15) ---
+
+fn set(session: &mut Session, change: crate::contract::SettingChange) {
+    session.apply(Intent::SetSetting { change });
+}
+
+/// The copy of the message the engine keeps for a crash.
+fn queued_copy(out: &Outcome) -> ComposeDraft {
+    out.commands
+        .iter()
+        .find_map(|command| match command {
+            UiCommand::PersistQueuedSend { draft, .. } => Some(draft.clone()),
+            _ => None,
+        })
+        .expect("a queued copy")
+}
+
+/// Send a message to `to` now and return the copy kept for a crash and the
+/// copy the engine was given.
+fn send_now(session: &mut Session, to: &str) -> (ComposeDraft, ComposeDraft) {
+    let id = write(session, to, "Hello", "Some words.");
+    let out = press_send(session, id);
+    let sent = sends(&out).pop().expect("a send");
+    // The engine's answer, so the next message is not held back by this one.
+    session.answer();
+    (queued_copy(&out), sent)
+}
+
+#[test]
+fn a_sent_message_asks_for_a_receipt_only_when_set() {
+    use crate::contract::SettingChange;
+    let mut session = with_delay(0);
+    let (queued, sent) = send_now(&mut session, "pat@example.com");
+    assert!(!queued.request_mdn && !sent.request_mdn, "off by default");
+
+    set(&mut session, SettingChange::RequestMdn(true));
+    let (queued, sent) = send_now(&mut session, "pat@example.com");
+    assert!(queued.request_mdn && sent.request_mdn);
+
+    set(&mut session, SettingChange::RequestMdn(false));
+    let (queued, sent) = send_now(&mut session, "pat@example.com");
+    assert!(!queued.request_mdn && !sent.request_mdn);
+}
+
+#[test]
+fn an_http_tracking_url_is_never_inserted() {
+    use crate::contract::SettingChange;
+    let mut session = with_delay(0);
+    let url = |text: &str| SettingChange::TrackingPixelUrl(text.into());
+
+    // The address alone does nothing while the switch is off.
+    set(&mut session, url("https://track.example/p.gif"));
+    let (queued, sent) = send_now(&mut session, "pat@example.com");
+    assert_eq!((queued.tracking_pixel_url, sent.tracking_pixel_url), (None, None));
+
+    set(&mut session, SettingChange::InsertTrackingPixel(true));
+    let (queued, sent) = send_now(&mut session, "pat@example.com");
+    assert_eq!(queued.tracking_pixel_url.as_deref(), Some("https://track.example/p.gif"));
+    assert_eq!(sent.tracking_pixel_url.as_deref(), Some("https://track.example/p.gif"));
+
+    // Plain http, no host and a space in the host are left out, and the
+    // message still goes.
+    for bad in ["http://track.example/p.gif", "https://", "https://a b.example/p.gif"] {
+        set(&mut session, url(bad));
+        let (queued, sent) = send_now(&mut session, "pat@example.com");
+        assert_eq!(queued.tracking_pixel_url, None, "{bad}");
+        assert_eq!(sent.tracking_pixel_url, None, "{bad}");
+    }
+}
+
+#[test]
+fn outgoing_addresses_are_not_collected_when_off() {
+    use crate::contract::SettingChange;
+    let known = |session: &Session, email: &str| {
+        session
+            .state
+            .contacts
+            .iter()
+            .any(|contact| contact.email == email)
+    };
+    let mut session = with_delay(0);
+    set(&mut session, SettingChange::CollectOutgoingContacts(false));
+    let (queued, sent) = send_now(&mut session, "stranger@example.org");
+    assert!(!queued.collect_outgoing_contacts && !sent.collect_outgoing_contacts);
+    assert!(!known(&session, "stranger@example.org"), "not added while off");
+
+    set(&mut session, SettingChange::CollectOutgoingContacts(true));
+    let (queued, sent) = send_now(&mut session, "newcomer@example.org");
+    assert!(queued.collect_outgoing_contacts && sent.collect_outgoing_contacts);
+    assert!(known(&session, "newcomer@example.org"), "added while on");
+}
+
+#[test]
+fn a_setting_changed_during_the_delay_does_not_change_the_message() {
+    use crate::contract::SettingChange;
+    let mut session = with_delay(5);
+    let id = write(&mut session, "pat@example.com", "Hello", "Some words.");
+    let out = press_send(&mut session, id);
+    let (token, _) = hold(&out).expect("a delay");
+    let queued = queued_copy(&out);
+    assert!(!queued.request_mdn);
+
+    set(&mut session, SettingChange::RequestMdn(true));
+    set(&mut session, SettingChange::CollectOutgoingContacts(false));
+    let sent = sends(&delay_over(&mut session, token)).pop().expect("a send");
+
+    assert_eq!(sent.request_mdn, queued.request_mdn);
+    assert_eq!(sent.collect_outgoing_contacts, queued.collect_outgoing_contacts);
+    assert_eq!(sent.tracking_pixel_url, queued.tracking_pixel_url);
+}

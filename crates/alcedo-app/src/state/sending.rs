@@ -37,6 +37,7 @@ use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
 use crate::draft_rules::RecoveryChoice;
+use crate::send_privacy::SendOptions;
 use crate::send_rules::{
     UnsentDraftRestore, new_queued_send_id, pre_send_question,
     send_from_mismatches_selected_account, sent_toast_title, unsent_draft_restore,
@@ -66,6 +67,10 @@ struct Outgoing {
     queued: QueuedSendId,
     /// Handed to the engine: the delay is over and Undo is not offered.
     is_released: bool,
+    /// What the settings said when Send was pressed. The queued copy and the
+    /// copy sent when the delay is over both carry these, so a setting
+    /// changed during the delay cannot make them differ.
+    options: SendOptions,
 }
 
 /// The questions before a send that were answered "send" already.
@@ -193,6 +198,7 @@ fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
         was,
         queued,
         is_released: false,
+        options: SendOptions::from_settings(&state.settings),
     });
     let seconds = u32::from(state.settings.send_delay_seconds);
     if seconds == 0 {
@@ -225,11 +231,11 @@ impl AppState {
 
 /// Hand the held message to the engine.
 fn release(state: &mut AppState, out: &mut Outcome) {
-    let draft = state
-        .sending
-        .current
-        .as_ref()
-        .and_then(|outgoing| composing::draft_from(state, &outgoing.composer, true));
+    let draft = state.sending.current.as_ref().and_then(|outgoing| {
+        let mut draft = composing::draft_from(state, &outgoing.composer, true)?;
+        outgoing.options.apply(&mut draft);
+        Some(draft)
+    });
     let Some(draft) = draft else {
         // Its account went away during the delay.
         return failed(state, &tr!("Could not queue message for sending"), out);
