@@ -61,7 +61,10 @@ fn a_theme_change_reloads_open_help_at_its_last_topic() {
     open_help_at(&mut state, HelpTopic::Overview);
     open_help_at(&mut state, HelpTopic::Rules);
     let dark = set_scheme(&mut state, ColorScheme::Dark);
-    assert_eq!(help_effects(&dark), [(true, HelpTopic::Rules, ThemeName::Dark)]);
+    assert_eq!(
+        help_effects(&dark),
+        [(true, HelpTopic::Rules, ThemeName::Dark)]
+    );
     // The same theme again, or a setting that leaves it: nothing.
     assert!(help_effects(&set_scheme(&mut state, ColorScheme::Dark)).is_empty());
     let light = set_scheme(&mut state, ColorScheme::Light);
@@ -88,7 +91,10 @@ fn a_system_switch_reloads_help_only_while_the_theme_follows_the_system() {
     let back = state
         .apply_intent(Intent::SetTheme { system_dark: false }, &base())
         .unwrap();
-    assert!(help_effects(&back).is_empty(), "Dark is set, whatever the system says");
+    assert!(
+        help_effects(&back).is_empty(),
+        "Dark is set, whatever the system says"
+    );
 }
 
 #[test]
