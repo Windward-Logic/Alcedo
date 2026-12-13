@@ -556,3 +556,108 @@ async fn a_folder_list_cut_off_keeps_the_folders_it_did_not_reach() {
         "mail dropped"
     );
 }
+
+/// One `sync_folders` round against a server that answers `LIST` with `lines`
+/// and `OK`.
+async fn sync_folders_answered(fixture: &CopyFixture, lines: &[&str]) -> Result<Folder> {
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![("LIST", Reply::answer(lines, "OK LIST completed"))],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+    super::mailbox_sync::sync_folders(
+        state.client_mut(),
+        &fixture.account,
+        &fixture.store,
+        &events,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_folder_list_without_inbox_keeps_every_local_folder_and_its_mail() {
+    // Every IMAP server lists INBOX (RFC 3501 5.1), so a list without it is a
+    // bad answer, not "the other folders are gone".
+    let fixture = CopyFixture::new().await;
+
+    let result = sync_folders_answered(&fixture, &["LIST () \"/\" Archive"]).await;
+
+    assert!(result.is_err(), "a LIST without INBOX synced");
+    let folders = fixture.store.list_folders(fixture.account.id).await;
+    let names: Vec<String> = folders
+        .expect("folders")
+        .into_iter()
+        .map(|f| f.imap_name)
+        .collect();
+    assert_eq!(
+        names,
+        ["INBOX", "[Gmail]/All Mail"],
+        "local folders changed"
+    );
+    assert_eq!(
+        live_count(&fixture, fixture.inbox).await,
+        1,
+        "inbox mail dropped"
+    );
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "mail dropped"
+    );
+}
+
+#[tokio::test]
+async fn a_folder_list_naming_inbox_in_another_case_syncs() {
+    // INBOX is case-insensitive (RFC 3501 5.1).
+    let fixture = CopyFixture::new().await;
+
+    let inbox = sync_folders_answered(
+        &fixture,
+        &["LIST () \"/\" Inbox", "LIST () \"/\" \"[Gmail]/All Mail\""],
+    )
+    .await
+    .expect("sync");
+
+    assert_eq!(inbox.special, SpecialUse::Inbox);
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "mail dropped"
+    );
+}
+
+#[tokio::test]
+async fn the_sync_after_a_folder_list_without_inbox_works_normally() {
+    let fixture = CopyFixture::new().await;
+    let _ = sync_folders_answered(&fixture, &["LIST () \"/\" Archive"]).await;
+
+    let inbox = sync_folders_answered(
+        &fixture,
+        &[
+            "LIST () \"/\" INBOX",
+            "LIST () \"/\" \"[Gmail]/All Mail\"",
+            "LIST () \"/\" Archive",
+        ],
+    )
+    .await
+    .expect("next sync");
+
+    assert_eq!(inbox.id, fixture.inbox, "inbox replaced");
+    let folders = fixture.store.list_folders(fixture.account.id).await;
+    assert_eq!(
+        folders.expect("folders").len(),
+        3,
+        "listed folder not added"
+    );
+    assert_eq!(
+        live_count(&fixture, fixture.inbox).await,
+        1,
+        "inbox mail dropped"
+    );
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "mail dropped"
+    );
+}

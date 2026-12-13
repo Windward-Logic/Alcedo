@@ -105,6 +105,16 @@ pub(super) async fn sync_folders(
     // An error stops here, before the snapshot below deletes every local
     // folder the list did not name.
     let listed = client.list_folders().await?;
+    // Every server lists INBOX (RFC 3501 5.1). A list without it is a bad
+    // answer, and the snapshot below would delete every folder it left out.
+    if !names_inbox(&listed) {
+        warn!(
+            account = ?account.id,
+            listed = listed.len(),
+            "LIST named no INBOX; local folders kept this round"
+        );
+        return Err(Error::Imap("LIST: answer named no INBOX".to_string()));
+    }
     let folders: Vec<Folder> = listed
         .into_iter()
         .map(|lf| Folder {
@@ -136,6 +146,13 @@ pub(super) async fn sync_folders(
         .into_iter()
         .find(|f| matches!(&f.special, SpecialUse::Inbox))
         .ok_or_else(|| Error::Imap("INBOX folder not found".to_string()))
+}
+
+/// Whether a folder list names INBOX, in any case (RFC 3501 5.1).
+fn names_inbox(listed: &[alcedo_imap::ListedFolder]) -> bool {
+    listed
+        .iter()
+        .any(|folder| folder.imap_name.eq_ignore_ascii_case("INBOX"))
 }
 
 /// Envelope data for post-sync Inbox auto-apply (caller runs rules).
