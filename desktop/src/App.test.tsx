@@ -10,6 +10,7 @@ import type { PaletteDto } from './bindings/PaletteDto';
 import type { PatchKind } from './bindings/PatchKind';
 import { IpcContext } from './ipc/context';
 import { draftComposer } from './test/composerFixture';
+import { contactsPane } from './test/contactsFixture';
 import { fakeIpc } from './test/fakeIpc';
 import { accountPage, preferences } from './test/preferencesFixture';
 import { standardScreen } from './test/screenFixture';
@@ -374,15 +375,17 @@ describe('the sign-in banner', () => {
 describe('the Phase 5 areas', () => {
   it('puts the Contacts pane in the mail’s place, keeps the mail behind it, and leaves only the app-wide keys', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Contacts', contacts: { pane: { id: 1, title: 'Contacts', back: 'Back' } } });
-    expect(screen.getByRole('heading', { name: 'Contacts' })).toBeInTheDocument();
+    emit({ type: 'Contacts', contacts: { pane: contactsPane(), sender: null, add_sender: null } });
+    expect(screen.getByRole('heading', { name: 'Kontakte', level: 2 })).toBeInTheDocument();
+    // GNOME's pane covers the folders too.
+    expect(screen.getByRole('complementary', { name: 'Folders', hidden: true })).not.toBeVisible();
     // Still mounted (a message being written keeps its text), not shown.
     expect(screen.getByRole('grid', { hidden: true })).not.toBeVisible();
     pressDelete();
     fireEvent.keyDown(document.body, { key: 'F10' });
     expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.main-menu' }]]);
 
-    emit({ type: 'Contacts', contacts: { pane: null } });
+    emit({ type: 'Contacts', contacts: { pane: null, sender: null, add_sender: null } });
     expect(screen.getByRole('grid')).toBeVisible();
   });
 

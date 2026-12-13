@@ -32,6 +32,7 @@ pub(super) fn apply<Tz: TimeZone>(
     now: &DateTime<Tz>,
 ) -> Result<Outcome, IntentError> {
     let mut out = Outcome::default();
+    let shows_mail = contacts::shows_mail(&intent);
     match intent {
         Intent::ComposeNew { to } => composing::compose(state, to.as_deref(), &mut out),
         Intent::Reply { id, mode } => {
@@ -317,7 +318,7 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::CloseSignatureDialog { dialog } => signature_dialog::close(state, dialog)?,
         Intent::Preferences { id, action } => preferences::act(state, id, action, &mut out)?,
-        Intent::Contacts { action } => contacts::act(state, action, &mut out)?,
+        Intent::Contacts { action } => contacts::act(state, action, now, &mut out)?,
         Intent::Rules { action } => rules::act(state, action, &mut out)?,
         Intent::OpenHelp { topic } => help::open_help(topic, &mut out),
         Intent::OpenShortcuts => help::open_shortcuts(state),
@@ -439,6 +440,9 @@ pub(super) fn apply<Tz: TimeZone>(
             });
             settings::save(state, &mut out);
         }
+    }
+    if shows_mail {
+        contacts::mail_shown(state);
     }
     Ok(out)
 }

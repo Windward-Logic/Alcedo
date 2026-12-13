@@ -1,0 +1,190 @@
+/* GNOME's Contacts pane: a header bar, then a page of boxed lists that
+   scrolls as one; the contact editor is a narrower page in its place.
+   Sizes in rem (the root is the app's font size); colours from the
+   window's variables, except libadwaita's avatar colours below, which are
+   the same in light and dark. */
+
+.contacts-pane {
+  min-width: 0;
+}
+
+.contacts-header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 46px;
+  padding: 6px;
+}
+
+.contacts-header h2 {
+  position: absolute;
+  left: 120px;
+  right: 120px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.0714rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.contacts-header-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.contacts-select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+.contacts-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.contacts-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 17px 24px;
+}
+
+/* Over the shared search field's width and centring: GNOME's is as wide as
+   the lists. */
+.search-field.contacts-search {
+  max-width: none;
+  margin: 0;
+}
+
+.contacts-list {
+  position: relative;
+}
+
+/* The rows are placed by the virtual list; each draws its own corners and
+   rule, since the first one drawn is not always the list's first. */
+.contacts-list > .contact-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+}
+
+.contacts-list > .contact-row.first {
+  border-top: none;
+  border-radius: 12px 12px 0 0;
+}
+
+.contacts-list > .contact-row.last {
+  border-radius: 0 0 12px 12px;
+}
+
+.contacts-list > .contact-row.first.last {
+  border-radius: 12px;
+}
+
+.contact-open {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px 12px 6px 14px;
+  border-radius: inherit;
+  text-align: left;
+}
+
+.contact-open:hover {
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.contact-open .row-title,
+.contact-open .row-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-delete {
+  margin-right: 12px;
+}
+
+.contacts-groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(var(--avatar-top), var(--avatar-bottom));
+  color: var(--avatar-fg);
+  font-size: 0.8571rem;
+  font-weight: 700;
+}
+
+/* libadwaita's fourteen avatar colours (Rust picks one from the name). */
+.contact-avatar[data-colour='1'] { --avatar-fg: #cfe1f5; --avatar-top: #83b6ec; --avatar-bottom: #337fdc; }
+.contact-avatar[data-colour='2'] { --avatar-fg: #caeaf2; --avatar-top: #7ad9f1; --avatar-bottom: #0f9ac8; }
+.contact-avatar[data-colour='3'] { --avatar-fg: #cef8d8; --avatar-top: #8de6b1; --avatar-bottom: #29ae74; }
+.contact-avatar[data-colour='4'] { --avatar-fg: #e6f9d7; --avatar-top: #b5e98a; --avatar-bottom: #6ab85b; }
+.contact-avatar[data-colour='5'] { --avatar-fg: #f9f4e1; --avatar-top: #f8e359; --avatar-bottom: #d29d09; }
+.contact-avatar[data-colour='6'] { --avatar-fg: #ffead1; --avatar-top: #ffcb62; --avatar-bottom: #d68400; }
+.contact-avatar[data-colour='7'] { --avatar-fg: #ffe5c5; --avatar-top: #ffa95a; --avatar-bottom: #ed5b00; }
+.contact-avatar[data-colour='8'] { --avatar-fg: #f8d2ce; --avatar-top: #f78773; --avatar-bottom: #e62d42; }
+.contact-avatar[data-colour='9'] { --avatar-fg: #fac7de; --avatar-top: #e973ab; --avatar-bottom: #e33b6a; }
+.contact-avatar[data-colour='10'] { --avatar-fg: #e7c2e8; --avatar-top: #cb78d4; --avatar-bottom: #9945b5; }
+.contact-avatar[data-colour='11'] { --avatar-fg: #d5d2f5; --avatar-top: #9e91e8; --avatar-bottom: #7a59ca; }
+.contact-avatar[data-colour='12'] { --avatar-fg: #f2eade; --avatar-top: #e3cf9c; --avatar-bottom: #b08952; }
+.contact-avatar[data-colour='13'] { --avatar-fg: #e5d6ca; --avatar-top: #be916d; --avatar-bottom: #785336; }
+.contact-avatar[data-colour='14'] { --avatar-fg: #d8d7d3; --avatar-top: #c0bfbc; --avatar-bottom: #6e6d71; }
+
+/* The editor: GNOME's clamped preferences page. */
+.contact-editor {
+  width: 100%;
+  max-width: 577px;
+  margin: 0 auto;
+  padding-top: 24px;
+  gap: 22px;
+}
+
+.contact-editor-message {
+  margin: -10px 0 0;
+  color: var(--destructive-fg);
+}
+
+.contact-switch-off .switch {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* GNOME's "Delete contact": a thin pill card, plain words. */
+.button-row.contact-delete-row {
+  min-height: 26px;
+  border-radius: 999px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  font-weight: 400;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 6, 0.03),
+    0 1px 3px 1px rgba(0, 0, 6, 0.07);
+}

@@ -11,6 +11,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ContactsPane, contactsKeyScope } from './components/ContactsPane';
+import { AddSenderDialog } from './components/SenderPopover';
 import { ContextMenu, type Point } from './components/ContextMenu';
 import { FolderEditorDialog } from './components/FolderEditorDialog';
 import { FolderPane } from './components/FolderPane';
@@ -46,6 +47,7 @@ export function App() {
 const NO_ACTIONS: ActionDto[] = [];
 
 const HIDDEN = { display: 'none' } as const;
+const CONTENTS = { display: 'contents' } as const;
 
 /** What opens the menu beside each mail button that has one (GNOME's split
  * buttons). */
@@ -138,28 +140,31 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
     <div className="window">
       <div className="window-body">
         {settings.rail_visible && (
-          <AppRail canCompose={canCompose} onCompose={() => runAction('app.compose')} />
+          <AppRail canCompose={canCompose} contactsOpen={contacts.pane !== null} onRun={runAction} />
         )}
-        <FolderPane
-          accounts={screen.accounts}
-          needsSignIn={screen.authRequired.map((notice) => notice.account)}
-          trees={screen.folderTrees}
-          view={screen.view}
-          width={settings.folder_pane_width}
-          menuButton={screen.list.header.main_menu.map((button) => (
-            <MainMenuButton key={button.action} button={button} onRun={runAction} />
-          ))}
-          send={send}
-          onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
-          onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
-          onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
-          onAddAccount={() => runAction('app.add-account')}
-          onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
-          onOpenMenu={(target, at) => {
-            setMenuAt(at);
-            send({ type: 'OpenFolderMenu', target });
-          }}
-        />
+        {/* GNOME's Contacts pane covers the folders too. */}
+        <div style={contacts.pane ? HIDDEN : CONTENTS}>
+          <FolderPane
+            accounts={screen.accounts}
+            needsSignIn={screen.authRequired.map((notice) => notice.account)}
+            trees={screen.folderTrees}
+            view={screen.view}
+            width={settings.folder_pane_width}
+            menuButton={screen.list.header.main_menu.map((button) => (
+              <MainMenuButton key={button.action} button={button} onRun={runAction} />
+            ))}
+            send={send}
+            onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
+            onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
+            onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
+            onAddAccount={() => runAction('app.add-account')}
+            onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
+            onOpenMenu={(target, at) => {
+              setMenuAt(at);
+              send({ type: 'OpenFolderMenu', target });
+            }}
+          />
+        </div>
         {/* The Contacts pane takes the mail's place; the mail stays mounted
             behind it, so a message being written keeps what was typed. */}
         <ContactsPane screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
@@ -211,6 +216,8 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                   />}
                 onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
                 onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
+                senderPopover={contacts.sender}
+                send={send}
               />
             )}
             {composer && (
@@ -308,6 +315,9 @@ function Overlays({
         />
       )}
       {addAccount && <AddAccountDialog key={addAccount.id} dialog={addAccount} submit={submit} />}
+      {screen.contacts.add_sender && (
+        <AddSenderDialog key={screen.contacts.add_sender.id} dialog={screen.contacts.add_sender} send={send} />
+      )}
       <RulesDialog screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
       <ShortcutsDialog screen={screen} send={send} />
       <AboutDialog screen={screen} send={send} />

@@ -957,7 +957,9 @@
     "add_account": null,
     "preferences": null,
     "contacts": {
-      "pane": null
+      "pane": null,
+      "sender": null,
+      "add_sender": null
     },
     "rules": {
       "dialog": null
@@ -2819,7 +2821,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -4664,7 +4668,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -6575,7 +6581,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -8566,7 +8574,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -10479,7 +10489,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -12418,7 +12430,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -14345,7 +14359,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -16181,7 +16197,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -18053,7 +18071,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -19500,7 +19520,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -21788,7 +21810,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null
@@ -23675,7 +23699,9 @@
       "add_account": null,
       "preferences": null,
       "contacts": {
-        "pane": null
+        "pane": null,
+        "sender": null,
+        "add_sender": null
       },
       "rules": {
         "dialog": null

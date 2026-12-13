@@ -1,14 +1,14 @@
 //! Contacts canvas and preferences helpers.
 
-use alcedo_i18n::{ntr, tr, trf, trs};
+use alcedo_i18n::{ntr, tr, trs};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
 
 use alcedo_core::{
     Address, Contact, ContactDraft, ContactGroup, ContactId, ContactStatus, GroupDraft, GroupId,
-    UNAPPROVED_GROUP_ID, UiCommand, normalize_sender_email, parse_address_token,
-    promote_contact_in_memory, remove_contacts_in_memory,
+    UNAPPROVED_GROUP_ID, UiCommand, normalize_sender_email, promote_contact_in_memory,
+    remove_contacts_in_memory,
 };
 use relm4::Sender;
 use relm4::adw;
@@ -16,6 +16,11 @@ use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::glib;
 use relm4::prelude::*;
+
+use alcedo_app::contact_rules::{
+    ContactFilter, ContactSearch, GroupNames, contact_subtitle, contact_title,
+    delete_contacts_heading, editor_address, matches_filter,
+};
 
 use crate::activity_log::{self, ActivityLog, ActivityOutcome};
 use crate::help::{self, TOPIC_CONTACTS};
@@ -62,15 +67,6 @@ impl ContactsOutput {
             Self::ComposeMailto(address) => AppMsg::ComposeMailto(address),
         }
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ContactFilter {
-    All,
-    Approved,
-    Unapproved,
-    Blocked,
-    Group(GroupId),
 }
 
 /// Contacts canvas on the main content stack (list, search, groups).
@@ -491,11 +487,13 @@ pub fn refresh_contact_rows(
     update_filter_model(&canvas.filter, book);
     canvas.syncing.set(false);
 
+    let search = ContactSearch::new(&query, &book.groups);
+    let group_names = GroupNames::new(&book.groups);
     let contacts: Vec<_> = book
         .contacts
         .iter()
         .filter(|c| matches_filter(c, filter))
-        .filter(|c| contact_matches_search(c, &query, book))
+        .filter(|c| search.matches(c))
         .collect();
 
     *canvas.visible_ids.borrow_mut() = contacts.iter().map(|c| c.id).collect();
@@ -516,7 +514,7 @@ pub fn refresh_contact_rows(
     for contact in contacts {
         let is_selected = canvas.selected.borrow().contains(&contact.id);
         let ContactListRow { row, check, trash } =
-            contact_list_row(contact, book, selecting, is_selected);
+            contact_list_row(contact, &group_names, selecting, is_selected);
         let contact = contact.clone();
         let nav = ContactNav {
             view: nav.view.clone(),
@@ -664,31 +662,12 @@ struct ContactListRow {
 
 fn contact_list_row(
     contact: &Contact,
-    book: &ContactBook,
+    group_names: &GroupNames,
     selecting: bool,
     is_selected: bool,
 ) -> ContactListRow {
-    let title = if contact.display_name.is_empty() {
-        contact.email.clone()
-    } else {
-        contact.display_name.clone()
-    };
-    let group_names: Vec<_> = book
-        .groups
-        .iter()
-        .filter(|g| !g.is_system && contact.group_ids.contains(&g.id))
-        .map(|g| g.name.as_str())
-        .collect();
-    let mut subtitle = contact.email.clone();
-    if !group_names.is_empty() {
-        subtitle.push_str(", ");
-        subtitle.push_str(&group_names.join(", "));
-    }
-    if contact.status == ContactStatus::Suggested {
-        subtitle = trf!("Unapproved, {details}", details = subtitle);
-    } else if contact.status == ContactStatus::Blocked {
-        subtitle = trf!("Blocked, {details}", details = subtitle);
-    }
+    let title = contact_title(contact).to_string();
+    let subtitle = contact_subtitle(contact, group_names);
     let row = adw::ActionRow::builder()
         .use_markup(false)
         .title(&title)
@@ -725,14 +704,6 @@ fn contact_list_row(
         trash = Some(btn);
     }
     ContactListRow { row, check, trash }
-}
-
-fn delete_contacts_heading(n: usize) -> String {
-    if n == 1 {
-        tr!("Delete contact?")
-    } else {
-        ntr!("Delete {n} contact?", "Delete {n} contacts?", n)
-    }
 }
 
 fn confirm_delete_contacts(parent: &gtk::Widget, n: usize, on_ok: impl FnOnce() + 'static) {
@@ -847,31 +818,6 @@ fn update_filter_model(filter: &adw::ComboRow, book: &ContactBook) {
     let model = gtk::StringList::new(&refs);
     filter.set_model(Some(&model));
     filter.set_selected(selected.min((labels.len() as u32).saturating_sub(1)));
-}
-
-fn matches_filter(contact: &Contact, filter: ContactFilter) -> bool {
-    match filter {
-        ContactFilter::All => true,
-        ContactFilter::Approved => contact.status == ContactStatus::Approved,
-        ContactFilter::Unapproved => contact.status == ContactStatus::Suggested,
-        ContactFilter::Blocked => contact.status == ContactStatus::Blocked,
-        ContactFilter::Group(id) => contact.group_ids.contains(&id),
-    }
-}
-
-fn contact_matches_search(contact: &Contact, query: &str, book: &ContactBook) -> bool {
-    if query.is_empty() {
-        return true;
-    }
-    if contact.email.to_lowercase().contains(query)
-        || contact.display_name.to_lowercase().contains(query)
-        || contact.nickname.to_lowercase().contains(query)
-    {
-        return true;
-    }
-    book.groups
-        .iter()
-        .any(|g| contact.group_ids.contains(&g.id) && g.name.to_lowercase().contains(query))
 }
 
 fn push_contact_editor(
@@ -993,7 +939,7 @@ fn push_contact_editor(
             draft.borrow_mut().nickname = nickname_row.text().to_string();
             draft.borrow_mut().organization = org_row.text().to_string();
             draft.borrow_mut().notes = notes_row.text().to_string();
-            let valid = parse_address_token(&email_row.text()).is_some();
+            let valid = editor_address(&email_row.text()).is_some();
             save_row.set_sensitive(valid);
             if !valid {
                 email_row.add_css_class("error");
@@ -1587,12 +1533,6 @@ impl ContactsModel {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn delete_contacts_heading_single_and_multi() {
-        assert_eq!(delete_contacts_heading(1), "Delete contact?");
-        assert_eq!(delete_contacts_heading(3), "Delete 3 contacts?");
-    }
 
     #[test]
     fn group_name_with_ampersand_is_shown_verbatim() {

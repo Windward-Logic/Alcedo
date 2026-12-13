@@ -1,0 +1,67 @@
+/* GNOME's address popover: a small card under the chip with a column of
+   buttons. Colours from the window's variables, sizes in rem. */
+
+.popover-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.sender-popover {
+  position: fixed;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: max-content;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+
+.sender-popover h3 {
+  margin: 0;
+  font-size: 1.0714rem;
+  overflow-wrap: anywhere;
+}
+
+.sender-email {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: -6px;
+  color: var(--dim-fg);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+
+.sender-email span {
+  flex: 1;
+  padding-top: 8px;
+}
+
+.popover-button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.15);
+  font-weight: 700;
+}
+
+.popover-button:hover {
+  background: rgba(127, 127, 127, 0.24);
+}
+
+.add-sender-dialog .boxed-list {
+  margin: 4px 0 20px;
+  text-align: left;
+}
+
+button.address-chip {
+  cursor: pointer;
+}

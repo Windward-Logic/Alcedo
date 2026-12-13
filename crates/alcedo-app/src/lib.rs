@@ -29,6 +29,7 @@ pub mod compose_draft_store;
 pub mod compose_edits;
 pub mod compose_parts;
 pub mod compose_rules;
+pub mod contact_rules;
 pub mod contract;
 pub mod date_label;
 pub mod delete_text;

@@ -1,9 +1,16 @@
 import { t } from '../i18n/t';
 import { Icon } from './Icon';
 
-/** Far-left strip. Mail is the only screen in this phase. */
-export function AppRail({ canCompose, onCompose }: { canCompose: boolean; onCompose(): void }) {
-  const comingSoon = t('Coming soon');
+/** Far-left strip: Compose, then the two spaces, Mail and Contacts. */
+export function AppRail({
+  canCompose,
+  contactsOpen,
+  onRun,
+}: {
+  canCompose: boolean;
+  contactsOpen: boolean;
+  onRun(action: string): void;
+}) {
   return (
     <nav className="rail" aria-label={t('Sections')}>
       <button
@@ -12,14 +19,28 @@ export function AppRail({ canCompose, onCompose }: { canCompose: boolean; onComp
         disabled={!canCompose}
         title={t('Compose')}
         aria-label={t('Compose')}
-        onClick={onCompose}
+        onClick={() => onRun('app.compose')}
       >
         <Icon name="compose" />
       </button>
-      <button type="button" className="rail-button active" aria-current="page" aria-label={t('Mail')}>
+      <button
+        type="button"
+        className={'rail-button' + (contactsOpen ? '' : ' active')}
+        aria-current={contactsOpen ? undefined : 'page'}
+        aria-label={t('Mail')}
+        title={t('Mail')}
+        onClick={() => onRun('app.show-mail')}
+      >
         <Icon name="mail" />
       </button>
-      <button type="button" className="rail-button" disabled title={comingSoon} aria-label={t('Contacts')}>
+      <button
+        type="button"
+        className={'rail-button' + (contactsOpen ? ' active' : '')}
+        aria-current={contactsOpen ? 'page' : undefined}
+        aria-label={t('Contacts')}
+        title={t('Contacts')}
+        onClick={() => onRun('app.contacts')}
+      >
         <Icon name="contacts" />
       </button>
     </nav>

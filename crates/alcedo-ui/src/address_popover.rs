@@ -3,6 +3,7 @@
 use alcedo_i18n::{tr, trs};
 use std::rc::Rc;
 
+use alcedo_app::contact_rules::find_by_email;
 use alcedo_core::{Address, ContactDraft, ContactStatus};
 use relm4::Sender;
 use relm4::adw;
@@ -101,10 +102,7 @@ pub fn show_address_popover(
     sender: Sender<AppMsg>,
     on_address_action: Rc<dyn Fn(usize, String)>,
 ) {
-    let existing = book
-        .contacts
-        .iter()
-        .find(|c| c.email.eq_ignore_ascii_case(&addr.email));
+    let existing = find_by_email(&book.contacts, &addr.email);
 
     let popover = gtk::Popover::builder().autohide(true).build();
     popover.set_parent(anchor);

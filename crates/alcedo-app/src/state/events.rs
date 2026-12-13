@@ -78,7 +78,7 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         // The search field and the recipient fields ask when they need them.
         SyncEvent::ContactsChanged { contacts, groups } => {
-            contacts::contacts_changed(state, contacts, groups);
+            contacts::contacts_changed(state, contacts, groups, &mut out);
         }
         SyncEvent::RulesUpdated {
             account,
@@ -271,6 +271,7 @@ pub(super) fn apply<Tz: TimeZone>(
             if state.removals.move_failed(account) {
                 out.patch(toasts_patch(state));
             }
+            contacts::engine_refused(state, account, &message, &mut out);
             engine_error(state, account, &message, &mut out);
         }
         SyncEvent::MessageDeleteFailed { ids, reason } => {

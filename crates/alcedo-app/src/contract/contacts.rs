@@ -94,16 +94,38 @@ pub enum ContactsAction {
     SelectAll,
     /// The selection bar's Delete: one question for all.
     DeleteSelected,
-    /// The sender popover's "View contact": the pane at that contact.
+    /// An address of the open message was clicked: its popover (GNOME's
+    /// `show_address_popover`). Only the message's own addresses open one.
+    OpenSender {
+        email: String,
+    },
+    /// The popover closed (Escape, a click elsewhere, or one of its buttons).
+    CloseSender,
+    /// The popover's copy button: the address goes on the clipboard.
+    CopySenderEmail,
+    /// The sender popover's "View contact": the pane at that contact. Also
+    /// "Add to Contacts" for an address stored as Unapproved or Blocked,
+    /// which opens that contact rather than adding it twice.
     ViewSender {
         email: String,
     },
-    /// The sender popover's "Add to Contacts" (the add dialog).
+    /// The sender popover's "Add to Contacts": the add dialog, with the name
+    /// the message gives.
     AddSender {
         email: String,
+    },
+    /// The add dialog's Add, with the name as typed.
+    SaveSender {
+        dialog: u32,
         name: String,
     },
-    /// The "Load remote images" switch, in the popover or the editor.
+    /// The add dialog's Cancel or Escape.
+    CloseAddSender {
+        dialog: u32,
+    },
+    /// "Always load remote images" / "Stop loading remote images" in the
+    /// popover, or the editor's "Load remote images" switch. Only the
+    /// popover's address or the editor's own.
     SetSenderRemoteImages {
         email: String,
         allow: bool,
@@ -142,8 +164,16 @@ pub enum ContactEditorChange {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ContactsDto {
+    // Boxed, as the Snapshot's other big parts: a test fixture holds a
+    // dozen Snapshots, and the debug stack overflowed reading them inline.
     /// The Contacts pane, while it is open in place of the mail.
-    pub pane: Option<ContactsPaneDto>,
+    pub pane: Option<Box<ContactsPaneDto>>,
+    /// The popover of an address in the reader.
+    #[serde(default)]
+    pub sender: Option<Box<SenderPopoverDto>>,
+    /// "Add contact" from that popover.
+    #[serde(default)]
+    pub add_sender: Option<Box<AddSenderDto>>,
 }
 
 /// The Contacts pane (GNOME's `ContentPane::Contacts`).
@@ -155,4 +185,158 @@ pub struct ContactsPaneDto {
     pub title: String,
     /// The Back button's name.
     pub back: String,
+    pub labels: ContactsPaneLabels,
+    /// The search field's text.
+    pub query: String,
+    /// The "Show" filter's choices, in GNOME's order.
+    pub filters: Vec<ContactFilterOptionDto>,
+    /// Index of the chosen filter in `filters`.
+    pub filter: u32,
+    /// The contacts the search and the filter show, in the book's order.
+    pub rows: Vec<ContactRowDto>,
+    /// The list's line when it is empty.
+    pub empty: Option<String>,
+    pub groups: Vec<GroupRowDto>,
+    /// The contact editor pushed over the list.
+    pub editor: Option<ContactEditorDto>,
+    /// "Delete contact?", while it is asked.
+    pub question: Option<crate::contract::ConfirmDto>,
+}
+
+/// The pane's fixed words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactsPaneLabels {
+    pub help: String,
+    pub select: String,
+    pub select_tooltip: String,
+    pub search: String,
+    pub show: String,
+    pub contacts: String,
+    pub groups: String,
+    pub add: String,
+    pub add_contact: String,
+    pub add_group: String,
+    /// A row's trash button.
+    pub delete_contact: String,
+}
+
+/// One choice of the "Show" filter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactFilterOptionDto {
+    pub label: String,
+    pub filter: ContactFilterChoice,
+}
+
+/// One contact in the list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactRowDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: ContactId,
+    /// The name, or the address.
+    pub title: String,
+    /// The address and groups, "Unapproved," or "Blocked," first.
+    pub subtitle: String,
+    /// The avatar's letters and colour (1 to 14, libadwaita's).
+    pub initials: String,
+    pub colour: u8,
+}
+
+/// One group in the Groups list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct GroupRowDto {
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub id: GroupId,
+    pub name: String,
+    /// "{n} members".
+    pub subtitle: String,
+}
+
+/// The contact editor (GNOME's `push_contact_editor`). The page keeps what
+/// is typed and sends each change; `values` are where it starts, and change
+/// only with `revision` (after a save, to what was stored).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactEditorDto {
+    pub id: u32,
+    pub revision: u32,
+    pub labels: ContactEditorLabels,
+    pub values: ContactEditorValues,
+    /// The Email field does not hold an address: it is marked, Save is off.
+    pub email_error: bool,
+    /// Save is on: something changed and the address parses.
+    pub can_save: bool,
+    /// The stored contact (Delete is shown), or `None` for a new one.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub contact: Option<ContactId>,
+    /// Why the last Save was refused.
+    pub message: Option<String>,
+    /// The "Load remote images" switch, for the address typed.
+    pub remote_images: bool,
+    /// The switch works only for an address.
+    pub remote_images_enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactEditorLabels {
+    pub name: String,
+    pub email: String,
+    pub nickname: String,
+    pub organization: String,
+    pub notes: String,
+    pub remote_images: String,
+    pub remote_images_detail: String,
+    pub save: String,
+    pub delete: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ContactEditorValues {
+    pub name: String,
+    pub email: String,
+    pub nickname: String,
+    pub organization: String,
+    pub notes: String,
+}
+
+/// The popover of an address in the reader (GNOME's `show_address_popover`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SenderPopoverDto {
+    pub id: u32,
+    /// The name, or the address.
+    pub heading: String,
+    pub email: String,
+    pub copy: String,
+    pub send: String,
+    /// "Always load remote images" or "Stop loading remote images".
+    pub remote_images: String,
+    /// What the remote-images button sets.
+    pub allow_remote_images: bool,
+    /// "View contact" or "Add to Contacts".
+    pub contact: String,
+    /// The contact button opens a stored contact (`ViewSender`) rather than
+    /// the add dialog (`AddSender`).
+    pub opens_contact: bool,
+}
+
+/// "Add contact" from the sender popover (GNOME's `prompt_add_contact`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct AddSenderDto {
+    pub id: u32,
+    pub title: String,
+    pub name_label: String,
+    pub email_label: String,
+    /// The name the message gives, where typing starts.
+    pub name: String,
+    /// Shown, not editable.
+    pub email: String,
+    pub cancel: String,
+    pub add: String,
 }

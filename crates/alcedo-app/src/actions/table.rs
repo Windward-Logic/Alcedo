@@ -5,8 +5,8 @@ use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
-    ActionIcon, ActionScope, ColumnChange, Intent, PickerMode, ReplyMode, SelectMode,
-    SettingChange, Target, ViewKey,
+    ActionIcon, ActionScope, ColumnChange, ContactsAction, Intent, PickerMode, ReplyMode,
+    SelectMode, SettingChange, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -434,18 +434,27 @@ pub const ACTIONS: &[ActionSpec] = &[
         },
         ..PLAIN
     },
-    // Mail is the only space until Contacts arrives.
+    // The two spaces: Mail shows the mail again (Back), Contacts its pane.
     ActionSpec {
         id: "app.show-mail",
         label: || trs!("Mail"),
         palette: palette(Category::GoTo, ActionIcon::Mail, &[]),
+        intent: |_| {
+            Some(Intent::Contacts {
+                action: ContactsAction::Close,
+            })
+        },
         ..PLAIN
     },
     ActionSpec {
         id: "app.contacts",
         label: || trs!("Contacts"),
         palette: palette(Category::GoTo, ActionIcon::Contacts, &[]),
-        enabled_when: not_yet,
+        intent: |_| {
+            Some(Intent::Contacts {
+                action: ContactsAction::Open,
+            })
+        },
         ..PLAIN
     },
     ActionSpec {

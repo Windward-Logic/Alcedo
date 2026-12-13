@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { draftComposer } from '../test/composerFixture';
+import { contactsPane } from '../test/contactsFixture';
 import { standardScreen } from '../test/screenFixture';
 import { applyPatch, fromSnapshot } from './screen';
 
@@ -53,15 +54,15 @@ describe('applyPatch', () => {
   });
 
   it('takes the Phase 5 areas from the snapshot and from their patches', () => {
-    expect(screen.contacts).toEqual({ pane: null });
+    expect(screen.contacts).toEqual({ pane: null, sender: null, add_sender: null });
     expect(screen.rules).toEqual({ dialog: null });
     expect(screen.shortcuts).toBeNull();
     expect(screen.about).toBeNull();
-    const pane = { id: 1, title: 'Contacts', back: 'Back' };
+    const pane = contactsPane();
     const dialog = { id: 2, account: null, title: 'Message Rules', close: 'Close' };
     const about = { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' };
     const kinds = [
-      { type: 'Contacts', contacts: { pane } },
+      { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },
       { type: 'Rules', rules: { dialog } },
       { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } },
       { type: 'About', dialog: about },
