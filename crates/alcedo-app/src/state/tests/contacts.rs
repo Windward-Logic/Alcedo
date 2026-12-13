@@ -551,6 +551,24 @@ fn a_second_save_before_the_answer_sends_nothing() {
     );
 }
 
+/// The other side of the rule above: after an engine error the save may
+/// have failed, so pressing Save again sends it again.
+#[test]
+fn after_an_engine_error_the_same_save_is_sent_again() {
+    let mut state = pane_state();
+    act(&mut state, ContactsAction::OpenContact { contact: None });
+    type_in(
+        &mut state,
+        ContactEditorChange::Email {
+            value: "new@example.com".into(),
+        },
+    );
+    assert!(upserted(&save(&mut state)).is_some());
+    state.apply_event(refused("store: database is locked"), &base());
+
+    assert!(upserted(&save(&mut state)).is_some(), "sent again");
+}
+
 #[test]
 fn a_taken_address_is_refused_on_the_editor_before_anything_is_sent() {
     let mut state = pane_state();

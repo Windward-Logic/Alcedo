@@ -132,6 +132,9 @@ struct AwaitedSave {
     draft: ContactDraft,
     /// The editor that saved it; `None` for the popover's dialog.
     editor: Option<u32>,
+    /// An engine error came since it was sent: it may have failed, so the
+    /// same draft may be sent again (the wait itself goes on).
+    may_resend: bool,
 }
 
 impl AwaitedSave {
@@ -419,13 +422,16 @@ fn save(state: &mut AppState, editor: u32, out: &mut Outcome) -> Result<(), Inte
         .contacts_screen
         .awaited
         .as_ref()
-        .is_some_and(|awaited| awaited.editor == Some(editor) && awaited.draft == draft);
+        .is_some_and(|awaited| {
+            awaited.editor == Some(editor) && awaited.draft == draft && !awaited.may_resend
+        });
     if already_sent {
         return Ok(());
     }
     state.contacts_screen.awaited = Some(AwaitedSave {
         draft: draft.clone(),
         editor: Some(editor),
+        may_resend: false,
     });
     tracing::info!(editor, stored = contact.is_some(), "contact save sent");
     out.commands.push(UiCommand::UpsertContact(draft));
@@ -646,6 +652,7 @@ fn save_sender(
     state.contacts_screen.awaited = Some(AwaitedSave {
         draft: draft.clone(),
         editor: None,
+        may_resend: false,
     });
     tracing::info!("contact save sent from the reader");
     out.commands.push(UiCommand::UpsertContact(draft));
@@ -818,6 +825,9 @@ pub(super) fn engine_refused(
             Some(open) => open.message = Some(already_in_contacts()),
             None => notices::say(state, already_in_contacts(), out),
         }
+    }
+    if let Some(awaited) = state.contacts_screen.awaited.as_mut() {
+        awaited.may_resend = true;
     }
     groups::refused(state, message, out);
     state.contacts_screen.awaited_promote = None;

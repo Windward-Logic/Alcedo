@@ -52,6 +52,8 @@ pub(super) struct AwaitedGroup {
     /// The name as sent (trimmed).
     name: String,
     editor: u32,
+    /// An engine error came since it was sent: the same save may go again.
+    may_resend: bool,
 }
 
 fn editor_of(state: &mut AppState, editor: u32) -> Result<&mut GroupEditor, IntentError> {
@@ -159,7 +161,10 @@ pub(super) fn save(
         .awaited_group
         .as_ref()
         .is_some_and(|awaited| {
-            awaited.editor == editor && awaited.group == group && awaited.name == name
+            awaited.editor == editor
+                && awaited.group == group
+                && awaited.name == name
+                && !awaited.may_resend
         });
     if already_sent {
         return Ok(());
@@ -168,6 +173,7 @@ pub(super) fn save(
         group,
         name,
         editor,
+        may_resend: false,
     });
     tracing::info!(editor, stored = group.is_some(), "group save sent");
     out.commands.push(UiCommand::UpsertGroup(draft));
@@ -265,6 +271,9 @@ fn settle_save(state: &mut AppState, out: &mut Outcome) {
 pub(super) fn refused(state: &mut AppState, message: &str, out: &mut Outcome) {
     state.contacts_screen.awaited_group_delete = None;
     let Some(reason) = group_refusal(message) else {
+        if let Some(awaited) = state.contacts_screen.awaited_group.as_mut() {
+            awaited.may_resend = true;
+        }
         return;
     };
     let Some(awaited) = state.contacts_screen.awaited_group.take() else {

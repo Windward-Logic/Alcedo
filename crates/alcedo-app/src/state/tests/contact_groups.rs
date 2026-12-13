@@ -247,6 +247,23 @@ fn a_second_group_save_before_the_answer_sends_nothing() {
     assert_eq!(group_editor(&session).message, None);
 }
 
+/// After an engine error the save may have failed: Save sends it again.
+#[test]
+fn after_an_engine_error_the_same_group_save_is_sent_again() {
+    let mut session = open_pane();
+    act(&mut session, ContactsAction::OpenGroup { group: None });
+    type_name(&mut session, "Friends");
+    assert!(upserted_group(&save_group(&mut session)).is_some());
+    session
+        .state
+        .apply_event(engine_error("store: database is locked"), &base());
+
+    assert!(
+        upserted_group(&save_group(&mut session)).is_some(),
+        "sent again"
+    );
+}
+
 #[test]
 fn renaming_a_group_keeps_its_members_as_the_book_has_them_now() {
     let mut session = open_pane();
