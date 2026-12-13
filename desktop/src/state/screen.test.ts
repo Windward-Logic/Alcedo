@@ -57,7 +57,7 @@ describe('applyPatch', () => {
 
   it('takes the Phase 5 areas from the snapshot and from their patches', () => {
     expect(screen.contacts).toEqual({ pane: null, sender: null, add_sender: null });
-    expect(screen.rules).toEqual({ dialog: null });
+    expect(screen.rules).toEqual({ dialog: null, editor: null });
     expect(screen.shortcuts).toBeNull();
     expect(screen.about).toBeNull();
     const pane = contactsPane();
@@ -65,7 +65,7 @@ describe('applyPatch', () => {
     const about = { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' };
     const kinds = [
       { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },
-      { type: 'Rules', rules: { dialog } },
+      { type: 'Rules', rules: { dialog, editor: null } },
       { type: 'Shortcuts', dialog: { title: 'Keyboard Shortcuts', close: 'Close' } },
       { type: 'About', dialog: about },
     ] as const;

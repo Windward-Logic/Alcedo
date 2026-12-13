@@ -14,7 +14,8 @@ reorder: string,
  */
 show_add: boolean, 
 /**
- * Whether Add and Edit open the editor (5.13 builds it).
+ * Add needs an account; Edit an account and, on the page, a selected
+ * row.
  */
 can_add: boolean, can_edit: boolean, 
 /**

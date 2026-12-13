@@ -1,19 +1,22 @@
 //! New / Edit message rule dialog.
 
-use alcedo_i18n::{tr, trs};
+use alcedo_i18n::tr;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use alcedo_app::rule_editor_rules::{
+    action_at, action_kind_index, action_labels, field_at, field_index, field_labels,
+    is_folder_action_index, match_mode_at, match_row_index, op_at, op_index, op_labels,
+};
 use alcedo_core::{
-    Folder, FolderId, MessageRule, RuleAction, RuleCondition, RuleField, RuleMatchMode, RuleOp,
+    Folder, FolderId, MessageRule, RuleAction, RuleCondition, RuleField, RuleOp,
     default_stop_processing, validate_rule,
 };
 use chrono::Utc;
 use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk;
-use uuid::Uuid;
 
 use crate::folder_bar::folder_display_name;
 use crate::folder_picker::{FolderPickerMode, FolderPickerSpec, open_folder_picker};
@@ -25,105 +28,6 @@ pub struct RuleEditorSpec {
     pub folders: Vec<Folder>,
     pub is_new: bool,
     pub show_run_checkbox: bool,
-}
-
-const FIELDS: [RuleField; 6] = [
-    RuleField::From,
-    RuleField::To,
-    RuleField::Cc,
-    RuleField::Recipient,
-    RuleField::Subject,
-    RuleField::HasAttachment,
-];
-
-const OPS: [RuleOp; 6] = [
-    RuleOp::Contains,
-    RuleOp::NotContains,
-    RuleOp::Is,
-    RuleOp::IsNot,
-    RuleOp::StartsWith,
-    RuleOp::EndsWith,
-];
-
-fn field_index(field: RuleField) -> u32 {
-    FIELDS.iter().position(|f| *f == field).unwrap_or(0) as u32
-}
-
-fn op_index(op: RuleOp) -> u32 {
-    OPS.iter().position(|o| *o == op).unwrap_or(0) as u32
-}
-
-fn field_at(index: u32) -> RuleField {
-    FIELDS
-        .get(index as usize)
-        .copied()
-        .unwrap_or(RuleField::From)
-}
-
-fn op_at(index: u32) -> RuleOp {
-    OPS.get(index as usize).copied().unwrap_or(RuleOp::Contains)
-}
-
-fn field_labels() -> Vec<&'static str> {
-    vec![
-        trs!("From"),
-        trs!("To"),
-        trs!("Cc"),
-        trs!("Recipient"),
-        trs!("Subject"),
-        trs!("Has attachment"),
-    ]
-}
-
-fn op_labels() -> Vec<&'static str> {
-    vec![
-        trs!("contains"),
-        trs!("does not contain"),
-        trs!("is"),
-        trs!("is not"),
-        trs!("starts with"),
-        trs!("ends with"),
-    ]
-}
-
-fn action_labels() -> Vec<&'static str> {
-    vec![
-        trs!("Move to folder"),
-        trs!("Copy to folder"),
-        trs!("Mark as read"),
-        trs!("Mark as unread"),
-        trs!("Star"),
-        trs!("Unstar"),
-        trs!("Move to Trash"),
-    ]
-}
-
-fn action_kind_index(action: &RuleAction) -> u32 {
-    match action {
-        RuleAction::MoveToFolder(_) => 0,
-        RuleAction::CopyToFolder(_) => 1,
-        RuleAction::MarkRead => 2,
-        RuleAction::MarkUnread => 3,
-        RuleAction::Star => 4,
-        RuleAction::Unstar => 5,
-        RuleAction::MoveToTrash => 6,
-    }
-}
-
-fn action_at(index: u32, folder_id: FolderId) -> RuleAction {
-    match index {
-        0 => RuleAction::MoveToFolder(folder_id),
-        1 => RuleAction::CopyToFolder(folder_id),
-        2 => RuleAction::MarkRead,
-        3 => RuleAction::MarkUnread,
-        4 => RuleAction::Star,
-        5 => RuleAction::Unstar,
-        _ => RuleAction::MoveToTrash,
-    }
-}
-
-fn folder_action_index(index: u32) -> bool {
-    index == 0 || index == 1
 }
 
 struct ConditionRow {
@@ -174,7 +78,7 @@ pub fn open_rule_editor(
             None::<&gtk::Expression>,
             "string",
         ))
-        .selected(match_row_index(&rule.match_mode))
+        .selected(match_row_index(rule.match_mode))
         .build();
 
     let (conditions_group, conditions_list, add_condition_btn) =
@@ -294,7 +198,7 @@ pub fn open_rule_editor(
                 .iter()
                 .map(|row| {
                     let idx = row.action_combo.selected();
-                    if folder_action_index(idx) {
+                    if is_folder_action_index(idx) {
                         action_at(idx, *row.folder_id.borrow())
                     } else {
                         action_at(idx, FolderId(0))
@@ -430,7 +334,7 @@ pub fn open_rule_editor(
             .iter()
             .map(|row| {
                 let idx = row.action_combo.selected();
-                if folder_action_index(idx) {
+                if is_folder_action_index(idx) {
                     action_at(idx, *row.folder_id.borrow())
                 } else {
                     action_at(idx, FolderId(0))
@@ -502,21 +406,6 @@ fn clause_group(title: &str, add_tooltip: &str) -> (adw::PreferencesGroup, gtk::
     group.add(&list);
 
     (group, list, add_btn)
-}
-
-fn match_row_index(mode: &RuleMatchMode) -> u32 {
-    match mode {
-        RuleMatchMode::All => 0,
-        RuleMatchMode::Any => 1,
-    }
-}
-
-fn match_mode_at(index: u32) -> RuleMatchMode {
-    if index == 1 {
-        RuleMatchMode::Any
-    } else {
-        RuleMatchMode::All
-    }
 }
 
 fn sync_condition_row_visibility(row: &ConditionRow) {
@@ -623,7 +512,7 @@ fn build_condition_row(
 
 fn sync_action_row_visibility(row: &ActionRow, folders: &[Folder]) {
     let idx = row.action_combo.selected();
-    let needs_folder = folder_action_index(idx);
+    let needs_folder = is_folder_action_index(idx);
     row.folder_btn.set_visible(needs_folder);
     if needs_folder {
         let folder_id = *row.folder_id.borrow();
@@ -758,23 +647,4 @@ fn build_action_row(
     });
 
     row
-}
-
-/// Build a blank rule for the selected account.
-pub fn new_rule_for_account(account_id: alcedo_core::AccountId) -> MessageRule {
-    let now = Utc::now();
-    MessageRule {
-        id: alcedo_core::RuleId(Uuid::new_v4()),
-        account_id,
-        name: String::new(),
-        enabled: true,
-        position: -1,
-        match_mode: RuleMatchMode::All,
-        stop_processing: default_stop_processing(&[]),
-        conditions: Vec::new(),
-        actions: Vec::new(),
-        execution: alcedo_core::RuleExecution::Client,
-        created_at: now,
-        updated_at: now,
-    }
 }

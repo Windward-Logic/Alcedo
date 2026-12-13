@@ -365,7 +365,13 @@ pub const ACTIONS: &[ActionSpec] = &[
         id: "win.mail-create-rule",
         label: || trs!("Create Rule…"),
         palette: palette(Category::Mail, ActionIcon::Rules, &["rule"]),
-        enabled_when: not_yet,
+        // GNOME: one message selected.
+        enabled_when: |context| context.only_selected.is_some(),
+        intent: |_| {
+            Some(Intent::Rules {
+                action: RulesAction::CreateFromMessage,
+            })
+        },
         ..PLAIN
     },
     ActionSpec {

@@ -2,7 +2,8 @@
 // picker, where the rules run, the rules with an on/off switch, and the
 // toolbar (Add, Edit, Delete, Move Up/Down, Run). Rust gives every word, says
 // what is enabled, and keeps the rules and their order; the page holds only
-// which row is selected. 5.13 draws the rule editor, 5.14 the server rules.
+// which row is selected. The rule editor (`RuleEditor`) is drawn over it, or
+// alone for "Create Rule…"; 5.14 draws the server rules.
 import { type DragEvent, type KeyboardEvent, useRef, useState } from "react";
 
 import type { Intent } from "../bindings/Intent";
@@ -13,6 +14,7 @@ import type { RulesDto } from "../bindings/RulesDto";
 import type { Screen } from "../state/screen";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
+import { RuleEditor } from "./RuleEditor";
 import { ChoiceRow, DialogToast } from "./rows";
 import "./RulesDialog.css";
 
@@ -27,16 +29,23 @@ interface Props {
 /** The type a dragged rule travels as, so nothing else dropped on a row counts. */
 const RULE_DRAG_TYPE = "application/x-alcedo-rule";
 
-/** How much of the keyboard the rules take: a dialog takes it all. */
+/** How much of the keyboard the rules take: the dialog or the editor takes
+ * it all. */
 export function rulesKeyScope(rules: RulesDto): "all" | "none" {
-  return rules.dialog ? "all" : "none";
+  return rules.dialog || rules.editor ? "all" : "none";
 }
 
-/** Draws nothing while no rules dialog is open. */
+/** Draws nothing while neither the dialog nor the editor is open. */
 export function RulesDialog({ screen, send }: Props) {
-  const dialog = screen.rules.dialog;
-  if (!dialog) return null;
-  return <RulesDialogView key={dialog.id} dialog={dialog} send={send} />;
+  const { dialog, editor } = screen.rules;
+  return (
+    <>
+      {dialog && (
+        <RulesDialogView key={dialog.id} dialog={dialog} send={send} />
+      )}
+      {editor && <RuleEditor key={editor.id} editor={editor} />}
+    </>
+  );
 }
 
 function RulesDialogView({

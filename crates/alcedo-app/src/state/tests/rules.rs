@@ -1,12 +1,14 @@
 //! The rules' seam (5.4a): the Rules dialog opens on GNOME's account and
 //! closes, the engine's `RulesUpdated` is kept per account and forgotten with
-//! the account, the two new picker modes are refused until built, and every
-//! other action is refused as such. 5.12 to 5.14 grow this file.
+//! the account. 5.12 to 5.14 grow this file; the rule editor's tests (5.13)
+//! are in `rules/editor.rs`.
 
 use alcedo_core::{AccountId, MessageRule, RuleId, ServerRulesStatus};
 
 use super::session::Session;
 use super::*;
+
+mod editor;
 use crate::contract::{PickerMode, RuleRowDto, RulesAction, RulesDialogDto, RulesEmptyAction};
 
 fn rules(action: RulesAction) -> Intent {
@@ -151,30 +153,19 @@ fn a_removed_accounts_rules_are_forgotten_and_the_dialog_moves_on() {
 }
 
 #[test]
-fn the_editor_actions_are_refused_until_5_13_builds_the_editor() {
+fn use_server_is_still_refused_until_5_14_builds_it() {
     let (_, mut state, _) = inbox_state();
     let shown = open(&mut state, None);
-    let rule = RuleId(uuid::Uuid::from_u128(7));
-    for action in [
-        RulesAction::Add { dialog: shown.id },
-        RulesAction::Edit {
-            dialog: shown.id,
-            rule,
-        },
-        RulesAction::UseServer { dialog: shown.id },
-        RulesAction::CreateFromMessage,
-    ] {
-        let refused = state.apply_intent(rules(action.clone()), &base());
-        assert!(
-            matches!(refused, Err(IntentError::NotYet { .. })),
-            "{action:?}: {refused:?}"
-        );
-    }
+    let refused = state.apply_intent(rules(RulesAction::UseServer { dialog: shown.id }), &base());
+    assert!(
+        matches!(refused, Err(IntentError::NotYet { .. })),
+        "{refused:?}"
+    );
     assert_eq!(dialog(&state), Some(shown));
 }
 
 #[test]
-fn the_run_picker_needs_an_open_dialog_and_the_rule_folder_picker_waits_for_5_13() {
+fn the_run_picker_needs_an_open_dialog_and_the_rule_folder_picker_a_row() {
     let (fixture, mut state, _) = inbox_state();
     let refused = state.apply_intent(
         Intent::OpenFolderPicker {
@@ -183,11 +174,12 @@ fn the_run_picker_needs_an_open_dialog_and_the_rule_folder_picker_waits_for_5_13
         &base(),
     );
     assert!(matches!(refused, Err(IntentError::NoRulesDialog)));
+    // A rule's folder is asked for by an editor row, which names the row.
     let folder = PickerMode::RuleFolder {
         account: fixture.accounts[0].id,
     };
     let refused = state.apply_intent(Intent::OpenFolderPicker { mode: folder }, &base());
-    assert!(matches!(refused, Err(IntentError::NotYet { .. })));
+    assert!(matches!(refused, Err(IntentError::UnknownAction)));
     assert!(state.picker_dto().is_none());
 }
 
@@ -315,10 +307,7 @@ fn the_dialog_lists_alices_rules_with_summary_switch_and_where_they_run() {
     assert!(shown.empty.is_none());
     assert!(shown.toolbar.can_run);
     assert!(shown.toolbar.show_add);
-    assert!(
-        !shown.toolbar.can_add && !shown.toolbar.can_edit,
-        "the editor is 5.13's"
-    );
+    assert!(shown.toolbar.can_add && shown.toolbar.can_edit);
     let accounts = shown.accounts.expect("three accounts: a picker");
     assert_eq!(accounts.title, "Account");
     assert_eq!(accounts.options.len(), 3);
@@ -343,7 +332,7 @@ fn an_account_without_rules_shows_the_empty_page_and_cannot_run() {
     assert_eq!(empty.title, "No message rules");
     assert_eq!(empty.button, "Add Rule");
     assert_eq!(empty.action, RulesEmptyAction::AddRule);
-    assert!(!empty.enabled, "Add Rule opens the editor, which is 5.13's");
+    assert!(empty.enabled, "Add Rule opens the editor");
     assert!(!shown.toolbar.can_run);
 }
 

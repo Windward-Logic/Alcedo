@@ -1,8 +1,8 @@
 //! Message rules dialog and server-rule commands.
 
 use super::*;
+use alcedo_app::rule_editor_rules::rule_from_message;
 use alcedo_app::rule_rules::reorder_rules;
-use alcedo_i18n::trf;
 
 impl MailModel {
     pub(super) fn update_rules(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
@@ -137,34 +137,8 @@ impl MailModel {
             return;
         };
         let account_id = envelope.account_id;
-        let from = envelope.from.first().cloned();
-        let display_name = from
-            .as_ref()
-            .and_then(|addr| addr.name.as_deref())
-            .filter(|name| !name.is_empty())
-            .or_else(|| from.as_ref().map(|addr| addr.email.as_str()))
-            .unwrap_or("sender")
-            .to_string();
-        let email = from.map(|addr| addr.email).unwrap_or_default();
         let run_folder = Some(envelope.folder_id);
-        let rule = MessageRule {
-            id: RuleId(uuid::Uuid::new_v4()),
-            account_id,
-            name: trf!("Mail from {sender}", sender = display_name),
-            enabled: true,
-            position: -1,
-            match_mode: RuleMatchMode::All,
-            stop_processing: true,
-            conditions: vec![RuleCondition {
-                field: RuleField::From,
-                op: RuleOp::Is,
-                value: email,
-            }],
-            actions: vec![RuleAction::MoveToFolder(FolderId(0))],
-            execution: alcedo_core::RuleExecution::Client,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-        };
+        let rule = rule_from_message(&envelope, RuleId(uuid::Uuid::new_v4()), Utc::now());
         let account_email = self.account_email(account_id);
         let folders = self.folders.get(&account_id).cloned().unwrap_or_default();
         let sender_input = sender.input_sender().clone();

@@ -392,7 +392,7 @@ describe('the Phase 5 areas', () => {
 
   it('lets no key act while the Rules dialog is open', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Rules', rules: { dialog: rulesDialog({ id: 1, title: 'Message Rules' }) } });
+    emit({ type: 'Rules', rules: { dialog: rulesDialog({ id: 1, title: 'Message Rules' }), editor: null } });
     expect(screen.getByRole('dialog', { name: 'Message Rules' })).toBeInTheDocument();
     pressDelete();
     fireEvent.keyDown(document.body, { key: 'F10' });

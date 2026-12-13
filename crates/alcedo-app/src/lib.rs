@@ -59,6 +59,7 @@ pub mod recipient_autocomplete;
 pub mod recipient_picker;
 pub mod recipients;
 pub mod reply_draft;
+pub mod rule_editor_rules;
 pub mod rule_rules;
 pub mod search_match;
 pub mod search_suggestions;

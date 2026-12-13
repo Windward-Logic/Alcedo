@@ -1,0 +1,165 @@
+/* GNOME's rule editor: an adw::Dialog 720×640 with a header bar (Cancel,
+ * title, Save), then 18 px around a column, 12 px apart: the account and
+ * name, Match, the conditions and the actions (each a titled group with a
+ * round + and its rows: GTK drop-downs, an entry or a folder button, a
+ * round −) and the switches. Sizes in rem (1rem is the app's 14 px); colours
+ * from the app's variables only. */
+
+.dialog.rule-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 720px;
+  height: 640px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  background: var(--window-bg);
+  text-align: left;
+  overflow: hidden;
+}
+
+.rule-editor .dialog-header {
+  flex: none;
+  height: 46px;
+}
+
+.rule-editor-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+.rule-editor-body > .boxed-list {
+  flex: none;
+}
+
+.rule-editor .choice-button .row-title {
+  margin-right: auto;
+}
+
+.rule-clauses {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rule-clauses-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+}
+
+.rule-clauses-header h3 {
+  margin: 0;
+  font-size: 1.07rem;
+  font-weight: 700;
+}
+
+/* GNOME's list box: 10 px above and below, 12 px at the sides. */
+.rule-clause {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px;
+}
+
+.rule-clauses-header + .rule-clause {
+  margin-top: 10px;
+}
+
+.rule-clause:last-child {
+  margin-bottom: 10px;
+}
+
+/* A GTK drop-down: a flat grey button with its arrow at the end. */
+.rule-drop {
+  flex: none;
+  height: 34px;
+  padding: 0 32px 0 10px;
+  border: none;
+  border-radius: 6px;
+  background-color: rgba(127, 127, 127, 0.1);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  appearance: none;
+}
+
+.rule-drop:hover {
+  background-color: rgba(127, 127, 127, 0.18);
+}
+
+.rule-field {
+  width: 160px;
+}
+
+.rule-op {
+  width: 150px;
+}
+
+.rule-action-kind {
+  width: 180px;
+}
+
+.rule-value {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.1);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.rule-value:focus {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.rule-folder {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.1);
+  font-weight: 700;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-folder:hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.rule-folder-slot {
+  flex: 1;
+}
+
+.rule-remove {
+  flex: none;
+}
+
+/* GNOME's + and − here are round. */
+.rule-editor .flat-round {
+  border-radius: 50%;
+}

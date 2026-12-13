@@ -962,7 +962,8 @@
       "add_sender": null
     },
     "rules": {
-      "dialog": null
+      "dialog": null,
+      "editor": null
     },
     "shortcuts": null,
     "about": null
@@ -2826,7 +2827,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -3702,7 +3704,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 60,
+      "seq": 59,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -4278,6 +4280,7 @@
           "text": "Moved to Trash.",
           "undo": true,
           "undo_label": "Undo",
+          "action_label": null,
           "timeout_ms": 8000,
           "window": null
         }
@@ -4673,7 +4676,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -6586,7 +6590,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -8153,7 +8158,7 @@
               {
                 "action": "win.mail-create-rule",
                 "label": "Create Rule…",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -8579,7 +8584,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -9455,7 +9461,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 44,
+      "seq": 43,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -10494,7 +10500,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -12435,7 +12442,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -14364,7 +14372,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -16202,7 +16211,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -18076,7 +18086,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -18795,7 +18806,7 @@
               {
                 "action": "app.contacts",
                 "label": "Contacts",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -18934,7 +18945,7 @@
                       {
                         "action": "win.mail-create-rule",
                         "label": "Create Rule…",
-                        "enabled": false,
+                        "enabled": true,
                         "checked": null,
                         "shortcut": null,
                         "submenu": null
@@ -19089,7 +19100,7 @@
               {
                 "action": "win.mail-message-rules",
                 "label": "Rules",
-                "enabled": false,
+                "enabled": true,
                 "checked": null,
                 "shortcut": null,
                 "submenu": null
@@ -19525,7 +19536,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -21010,7 +21022,7 @@
             "subtitle": "Mail",
             "icon": "rules",
             "keys": [],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-delete",
@@ -21159,7 +21171,7 @@
             "subtitle": "Go to",
             "icon": "contacts",
             "keys": [],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "app.show-mail",
@@ -21389,7 +21401,7 @@
             "subtitle": "View",
             "icon": "rules",
             "keys": [],
-            "enabled": false
+            "enabled": true
           },
           {
             "action": "win.mail-new-folder",
@@ -21815,7 +21827,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null
@@ -22691,7 +22704,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 62,
+      "seq": 61,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -23704,7 +23717,8 @@
         "add_sender": null
       },
       "rules": {
-        "dialog": null
+        "dialog": null,
+        "editor": null
       },
       "shortcuts": null,
       "about": null

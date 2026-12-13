@@ -7,10 +7,14 @@
 //! Rule matching stays in `alcedo-core`; the page only draws and sends. No
 //! type here is logged: rule values hold addresses and folder names.
 
-use alcedo_core::{AccountId, RuleId};
+use alcedo_core::{AccountId, FolderId, RuleAction, RuleField, RuleId, RuleMatchMode, RuleOp};
 use serde::{Deserialize, Serialize};
 
 use super::{ConfirmDto, DialogToastDto};
+use crate::rule_editor_rules::{
+    FIELDS, OPS, action_at, action_kind_index, field_index, is_folder_action_index, match_mode_at,
+    match_row_index, op_index,
+};
 
 /// One action on the rules dialog or the rule editor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,12 +198,109 @@ pub enum RuleActionChoice {
     MoveToTrash,
 }
 
+impl RuleMatchChoice {
+    /// In the editor's order.
+    pub const ALL: [Self; 2] = [Self::All, Self::Any];
+}
+
+impl From<RuleMatchMode> for RuleMatchChoice {
+    fn from(mode: RuleMatchMode) -> Self {
+        Self::ALL[match_row_index(mode) as usize]
+    }
+}
+
+impl From<RuleMatchChoice> for RuleMatchMode {
+    fn from(choice: RuleMatchChoice) -> Self {
+        match_mode_at(choice as u32)
+    }
+}
+
+impl RuleFieldChoice {
+    /// In the editor's order ([`FIELDS`]).
+    pub const ALL: [Self; 6] = [
+        Self::From,
+        Self::To,
+        Self::Cc,
+        Self::Recipient,
+        Self::Subject,
+        Self::HasAttachment,
+    ];
+}
+
+impl From<RuleField> for RuleFieldChoice {
+    fn from(field: RuleField) -> Self {
+        Self::ALL[field_index(field) as usize]
+    }
+}
+
+impl From<RuleFieldChoice> for RuleField {
+    fn from(choice: RuleFieldChoice) -> Self {
+        FIELDS[choice as usize]
+    }
+}
+
+impl RuleOpChoice {
+    /// In the editor's order ([`OPS`]).
+    pub const ALL: [Self; 6] = [
+        Self::Contains,
+        Self::NotContains,
+        Self::Is,
+        Self::IsNot,
+        Self::StartsWith,
+        Self::EndsWith,
+    ];
+}
+
+impl From<RuleOp> for RuleOpChoice {
+    fn from(op: RuleOp) -> Self {
+        Self::ALL[op_index(op) as usize]
+    }
+}
+
+impl From<RuleOpChoice> for RuleOp {
+    fn from(choice: RuleOpChoice) -> Self {
+        OPS[choice as usize]
+    }
+}
+
+impl RuleActionChoice {
+    /// In the editor's order (`rule_editor_rules::action_labels`).
+    pub const ALL: [Self; 7] = [
+        Self::MoveToFolder,
+        Self::CopyToFolder,
+        Self::MarkRead,
+        Self::MarkUnread,
+        Self::Star,
+        Self::Unstar,
+        Self::MoveToTrash,
+    ];
+
+    /// The type of `action`.
+    pub fn of(action: &RuleAction) -> Self {
+        Self::ALL[action_kind_index(action) as usize]
+    }
+
+    /// The action of this type; `folder` is used by Move and Copy only.
+    pub fn with_folder(self, folder: FolderId) -> RuleAction {
+        action_at(self as u32, folder)
+    }
+
+    /// Move and Copy take a folder.
+    pub fn takes_folder(self) -> bool {
+        is_folder_action_index(self as u32)
+    }
+}
+
 /// The rules' part of the screen. Empty while none of it is shown.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct RulesDto {
     /// The Rules dialog, while it is open.
     pub dialog: Option<RulesDialogDto>,
+    /// The rule editor, while it is open: over the dialog (Add, Edit), or on
+    /// its own ("Create Rule…" from a message). Boxed: the snapshot holds
+    /// every area inline, and this one is large.
+    pub editor: Option<Box<RuleEditorDto>>,
 }
 
 /// GNOME's Rules dialog (640×620).
@@ -304,9 +405,153 @@ pub struct RulesToolbarDto {
     pub reorder: String,
     /// Add is shown only when there is an account (GNOME hides it).
     pub show_add: bool,
-    /// Whether Add and Edit open the editor (5.13 builds it).
+    /// Add needs an account; Edit an account and, on the page, a selected
+    /// row.
     pub can_add: bool,
     pub can_edit: bool,
     /// Run needs a rule switched on.
     pub can_run: bool,
+}
+
+/// GNOME's rule editor (720×640): Cancel, the title and Save; the account,
+/// the name, Match, the conditions, the actions and the switches. The page
+/// keeps the name and the values as typed and sends each change.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleEditorDto {
+    /// Grows with each opening.
+    pub id: u32,
+    /// "New Rule" or "Edit Rule".
+    pub title: String,
+    pub cancel: String,
+    pub save: String,
+    /// `validate_rule` passes on what the editor holds now.
+    pub can_save: bool,
+    /// Why Save is off: `validate_rule`'s words, while it refuses.
+    pub problem: Option<String>,
+    /// The account row's title and the account's address.
+    pub account_title: String,
+    pub account: String,
+    pub name_title: String,
+    /// The name when the editor opened.
+    pub name: String,
+    pub match_title: String,
+    pub match_mode: RuleMatchChoice,
+    pub match_options: Vec<RuleMatchOptionDto>,
+    pub conditions: Vec<RuleConditionRowDto>,
+    pub field_options: Vec<RuleFieldOptionDto>,
+    pub op_options: Vec<RuleOpOptionDto>,
+    pub actions: Vec<RuleActionRowDto>,
+    pub action_options: Vec<RuleActionOptionDto>,
+    pub labels: RuleEditorLabelsDto,
+    /// "Stop after this rule".
+    pub stop_after: bool,
+    /// "Also apply to messages in this folder", offered only for a rule made
+    /// from a message.
+    pub also_apply: Option<bool>,
+    /// The longest name or value Rust takes, in characters.
+    pub max_chars: u32,
+    /// A refusal of Save, shown for a few seconds in the editor.
+    pub toast: Option<DialogToastDto>,
+}
+
+/// One condition row. `key` stays with the row while rows above it go.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleConditionRowDto {
+    pub key: u32,
+    pub field: RuleFieldChoice,
+    pub op: RuleOpChoice,
+    /// The value when the row was made.
+    pub value: String,
+    /// "Has attachment" hides the operator and the value.
+    pub shows_value: bool,
+}
+
+/// One action row. `folder` is the folder button's words, for Move and Copy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleActionRowDto {
+    pub key: u32,
+    pub kind: RuleActionChoice,
+    pub folder: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleMatchOptionDto {
+    pub value: RuleMatchChoice,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleFieldOptionDto {
+    pub value: RuleFieldChoice,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleOpOptionDto {
+    pub value: RuleOpChoice,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleActionOptionDto {
+    pub value: RuleActionChoice,
+    pub label: String,
+}
+
+/// The editor's other words.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleEditorLabelsDto {
+    pub conditions: String,
+    pub add_condition: String,
+    pub actions: String,
+    pub add_action: String,
+    /// The drop-downs' and the value's names (GNOME's tooltips).
+    pub field: String,
+    pub operator: String,
+    pub value: String,
+    pub action: String,
+    pub folder: String,
+    pub remove: String,
+    pub stop_title: String,
+    pub stop_detail: String,
+    pub also_apply: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rule_editor_rules::{ACTION_KINDS, field_at, op_at};
+
+    #[test]
+    fn each_choice_lists_in_the_editors_order_and_maps_both_ways() {
+        for (index, choice) in RuleFieldChoice::ALL.into_iter().enumerate() {
+            let field = field_at(index as u32);
+            assert_eq!(RuleField::from(choice), field);
+            assert_eq!(RuleFieldChoice::from(field), choice);
+        }
+        for (index, choice) in RuleOpChoice::ALL.into_iter().enumerate() {
+            let op = op_at(index as u32);
+            assert_eq!(RuleOp::from(choice), op);
+            assert_eq!(RuleOpChoice::from(op), choice);
+        }
+        for choice in RuleMatchChoice::ALL {
+            assert_eq!(RuleMatchChoice::from(RuleMatchMode::from(choice)), choice);
+        }
+        assert_eq!(RuleActionChoice::ALL.len(), ACTION_KINDS as usize);
+        let folder = FolderId(4);
+        for choice in RuleActionChoice::ALL {
+            let action = choice.with_folder(folder);
+            assert_eq!(RuleActionChoice::of(&action), choice);
+            let kept = matches!(action, RuleAction::MoveToFolder(id) | RuleAction::CopyToFolder(id) if id == folder);
+            assert_eq!(kept, choice.takes_folder(), "{choice:?}");
+        }
+    }
 }

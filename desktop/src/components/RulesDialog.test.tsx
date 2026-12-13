@@ -15,7 +15,7 @@ import { RulesDialog, rulesKeyScope } from "./RulesDialog";
 const closed = fromSnapshot(standardScreen.snapshot);
 const withDialog = (shown: RulesDialogDto) => ({
   ...closed,
-  rules: { dialog: shown },
+  rules: { dialog: shown, editor: null },
 });
 
 function renderDialog(shown: RulesDialogDto = dialog()) {
@@ -116,11 +116,13 @@ describe("RulesDialog", () => {
     fireEvent.click(screen.getByText("Rechnungen"));
     expect(tool("Nach oben")).toBeDisabled();
     expect(tool("Nach unten")).toBeEnabled();
-    expect(tool("Regel bearbeiten")).toBeDisabled();
+    expect(tool("Regel bearbeiten")).toBeEnabled();
+    fireEvent.click(tool("Regel bearbeiten"));
     fireEvent.click(tool("Nach unten"));
     fireEvent.click(tool("Regel löschen"));
     fireEvent.click(tool("Regeln ausführen"));
     expect(actions()).toEqual([
+      { kind: "edit", dialog: 4, rule: "r1" },
       { kind: "move_down", dialog: 4, rule: "r1" },
       { kind: "delete", dialog: 4, rule: "r1" },
       { kind: "run", dialog: 4 },
@@ -192,11 +194,29 @@ describe("RulesDialog", () => {
     ]);
   });
 
-  it("Add and Edit stay disabled until Rust says the editor exists", () => {
-    renderDialog();
+  it("Add and Edit stay disabled while Rust says no", () => {
+    renderDialog(
+      dialog({
+        toolbar: { ...dialog().toolbar, can_add: false, can_edit: false },
+      }),
+    );
     expect(tool("Regel hinzufügen")).toBeDisabled();
     fireEvent.click(screen.getByText("Warnungen"));
     expect(tool("Regel bearbeiten")).toBeDisabled();
+  });
+
+  it("Add opens a new rule; a double click and Enter edit a row", () => {
+    const { actions } = renderDialog();
+    fireEvent.click(tool("Regel hinzufügen"));
+    fireEvent.click(screen.getByText("Warnungen"));
+    fireEvent.doubleClick(screen.getByText("Warnungen"));
+    const list = screen.getByRole("listbox", { name: "Nachrichtenregeln" });
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(actions()).toEqual([
+      { kind: "add", dialog: 4 },
+      { kind: "edit", dialog: 4, rule: "r2" },
+      { kind: "edit", dialog: 4, rule: "r2" },
+    ]);
   });
 
   it("the account row sends the account chosen", () => {

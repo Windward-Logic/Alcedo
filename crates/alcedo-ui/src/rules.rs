@@ -16,13 +16,14 @@ use relm4::gtk;
 use relm4::gtk::gdk;
 use relm4::gtk::glib;
 
+use alcedo_app::rule_editor_rules::new_rule_for_account;
 use alcedo_app::rule_rules::{banner_message, list_subtitle, reorder_ids_insert_before};
 
 use crate::folder_picker::{FolderPickerMode, FolderPickerSpec, open_folder_picker};
 use crate::help::{self, TOPIC_RULES};
 use crate::icons::{self, RULES_SYMBOLIC, TOOLBAR_PIXEL_SIZE};
 use crate::mail::MailMsg;
-use crate::rule_editor::{RuleEditorSpec, new_rule_for_account, open_rule_editor};
+use crate::rule_editor::{RuleEditorSpec, open_rule_editor};
 
 const RULE_DRAG_PREFIX: &str = "alcedo-rule:";
 
@@ -698,7 +699,7 @@ fn open_new_rule_editor(
         .map(|a| a.email.clone())
         .unwrap_or_default();
     let account_folders = folders.get(&account_id).cloned().unwrap_or_default();
-    let rule = new_rule_for_account(account_id);
+    let rule = new_rule_for_account(account_id, RuleId(uuid::Uuid::new_v4()), chrono::Utc::now());
     open_rule_editor(
         parent,
         RuleEditorSpec {

@@ -17,13 +17,14 @@
 //! - `validate_rule` (`alcedo-core`) runs before every upsert; the engine
 //!   never runs it. A refusal shows in the dialog's toast.
 //! - The folder picker's `RunRules` and `RuleFolder` modes are opened and
-//!   answered here. Add, Edit and the editor answer
-//!   [`IntentError::NotYet`] until 5.13 builds the editor; the dialog shows
-//!   their buttons disabled until then.
+//!   answered here; the rule editor (Add, Edit, "Create Rule…") is in
+//!   [`editor`].
 //!
 //! The dialog is redrawn after every event and intent ([`refresh`]); a patch
 //! goes out only when what it shows changed. Logs name dialogs, counts and
 //! ids, never a rule's name, values or folders.
+
+mod editor;
 
 use std::collections::HashMap;
 
@@ -32,6 +33,7 @@ use alcedo_core::{
     UiCommand, validate_rule,
 };
 use alcedo_i18n::{tr, trf};
+use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome, overlays};
 use crate::contract::{
@@ -44,15 +46,14 @@ use crate::rule_rules::{
     reorder_ids_insert_before, reorder_rules,
 };
 
-/// Whether Add and Edit open the rule editor. 5.13 builds it and removes
-/// this; until then their buttons show disabled.
-const EDITOR_BUILT: bool = false;
-
 #[derive(Debug, Default)]
 pub(super) struct Rules {
     /// Number of the last dialog opened.
     last: u32,
     dialog: Option<Dialog>,
+    /// Number of the last rule editor opened.
+    last_editor: u32,
+    editor: Option<editor::Editor>,
     /// What the engine last sent for each account, with this window's
     /// switches and reorders on top until the engine's next list.
     pub(super) accounts: HashMap<AccountId, AccountRules>,
@@ -91,11 +92,13 @@ const NOT_YET: IntentError = IntentError::NotYet {
     what: "this rules action",
 };
 
-pub(super) fn act(
+pub(super) fn act<Tz: TimeZone>(
     state: &mut AppState,
     action: RulesAction,
+    now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
+    let now = now.to_utc();
     match action {
         RulesAction::Open { account } => open(state, account),
         RulesAction::Close { dialog } => close(state, dialog),
@@ -139,15 +142,33 @@ pub(super) fn act(
             open_run_picker(state, out);
             Ok(())
         }
-        RulesAction::Add { .. }
-        | RulesAction::Edit { .. }
-        | RulesAction::UseServer { .. }
-        | RulesAction::CreateFromMessage
-        | RulesAction::EditRule { .. }
-        | RulesAction::ChooseRuleFolder { .. }
-        | RulesAction::SaveRule { .. }
-        | RulesAction::CloseRule { .. } => Err(NOT_YET),
+        RulesAction::Add { dialog } => {
+            let account = shown_account(state, dialog)?;
+            editor::open_new(state, account, now);
+            Ok(())
+        }
+        RulesAction::Edit { dialog, rule } => edit_rule(state, dialog, rule),
+        RulesAction::CreateFromMessage => editor::open_from_message(state, now),
+        RulesAction::EditRule { editor, change } => editor::edit(state, editor, change),
+        RulesAction::ChooseRuleFolder { editor, action } => {
+            editor::choose_folder(state, editor, action, out)
+        }
+        RulesAction::SaveRule { editor } => editor::save(state, editor, now, out),
+        RulesAction::CloseRule { editor } => editor::close(state, editor),
+        RulesAction::UseServer { .. } => Err(NOT_YET),
     }
+}
+
+/// "Edit": the editor on the rule as the dialog lists it.
+fn edit_rule(state: &mut AppState, dialog: u32, rule: RuleId) -> Result<(), IntentError> {
+    let account = shown_account(state, dialog)?;
+    let listed = account_rules(state, account)
+        .iter()
+        .find(|known| known.id == rule)
+        .cloned()
+        .ok_or(IntentError::UnknownRule)?;
+    editor::open_existing(state, listed);
+    Ok(())
 }
 
 fn open(state: &mut AppState, account: Option<AccountId>) -> Result<(), IntentError> {
@@ -409,6 +430,7 @@ fn drop_stale_question(state: &mut AppState) {
 /// moves to the account it would open on now.
 pub(super) fn account_removed(state: &mut AppState, account: AccountId) {
     state.rules.accounts.remove(&account);
+    editor::account_removed(state, account);
     let shows_it = state
         .rules
         .dialog
@@ -423,8 +445,9 @@ pub(super) fn account_removed(state: &mut AppState, account: AccountId) {
     }
 }
 
-/// `OpenFolderPicker` in a rules mode: Run on the open dialog's account; a
-/// rule's folder waits for the editor (5.13).
+/// `OpenFolderPicker` in a rules mode: Run on the open dialog's account. A
+/// rule's folder is asked for by its editor row
+/// ([`RulesAction::ChooseRuleFolder`]), which says which row it is for.
 pub(super) fn open_picker(
     state: &mut AppState,
     mode: PickerMode,
@@ -438,7 +461,9 @@ pub(super) fn open_picker(
             open_run_picker(state, out);
             Ok(())
         }
-        PickerMode::RuleFolder { .. } | PickerMode::Move | PickerMode::Copy => Err(NOT_YET),
+        PickerMode::RuleFolder { .. } | PickerMode::Move | PickerMode::Copy => {
+            Err(IntentError::UnknownAction)
+        }
     }
 }
 
@@ -476,7 +501,8 @@ pub(super) fn picker_answered(
             });
             Ok(())
         }
-        PickerMode::RuleFolder { .. } | PickerMode::Move | PickerMode::Copy => Err(NOT_YET),
+        PickerMode::RuleFolder { .. } => editor::folder_chosen(state, account, folder),
+        PickerMode::Move | PickerMode::Copy => Err(IntentError::UnknownAction),
     }
 }
 
@@ -500,6 +526,7 @@ impl AppState {
                 .dialog
                 .as_ref()
                 .map(|dialog| self.dialog_dto(dialog)),
+            editor: editor::dto(self).map(Box::new),
         }
     }
 
@@ -586,7 +613,7 @@ fn empty_page(has_account: bool, rules: &[MessageRule]) -> Option<RulesEmptyDto>
         description: tr!("Rules file, star, or delete mail automatically when it arrives."),
         button: tr!("Add Rule"),
         action: RulesEmptyAction::AddRule,
-        enabled: EDITOR_BUILT,
+        enabled: true,
     })
 }
 
@@ -600,8 +627,8 @@ fn toolbar(has_account: bool, rules: &[MessageRule]) -> RulesToolbarDto {
         run: tr!("Run Rules"),
         reorder: tr!("Reorder rule"),
         show_add: has_account,
-        can_add: has_account && EDITOR_BUILT,
-        can_edit: EDITOR_BUILT,
+        can_add: has_account,
+        can_edit: has_account,
         can_run: rules.iter().any(|rule| rule.enabled),
     }
 }
