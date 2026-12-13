@@ -1,13 +1,13 @@
 //! Message rules list dialog.
 
-use alcedo_i18n::{ntr, tr, trf, trs};
+use alcedo_i18n::{ntr, tr, trf};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use alcedo_core::{
-    Account, AccountId, Folder, FolderId, MessageRule, RuleExecution, RuleId, ServerRuleView,
-    ServerRulesPreview, ServerRulesStatus, rule_summary, server_rule_summary,
+    Account, AccountId, Folder, FolderId, MessageRule, RuleId, ServerRuleView, ServerRulesPreview,
+    ServerRulesStatus, server_rule_summary,
 };
 use relm4::Sender;
 use relm4::adw;
@@ -15,6 +15,8 @@ use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::gdk;
 use relm4::gtk::glib;
+
+use alcedo_app::rule_rules::{banner_message, list_subtitle, reorder_ids_insert_before};
 
 use crate::folder_picker::{FolderPickerMode, FolderPickerSpec, open_folder_picker};
 use crate::help::{self, TOPIC_RULES};
@@ -835,57 +837,6 @@ fn expand_account_combo(row: &adw::ComboRow) {
     }
 }
 
-fn banner_message(server_rules: &ServerRulesStatus) -> &'static str {
-    match server_rules {
-        ServerRulesStatus::Ready => {
-            trs!("These rules run on the server, including when Alcedo is closed.")
-        }
-        ServerRulesStatus::ForeignActive { .. } => {
-            trs!("This account already has server filters. Alcedo rules run on this computer.")
-        }
-        ServerRulesStatus::Unavailable | ServerRulesStatus::Unknown => {
-            trs!("These rules run on this computer when Alcedo checks the Inbox.")
-        }
-    }
-}
-
-fn list_subtitle(
-    rule: &MessageRule,
-    folders: &[Folder],
-    server_rules: &ServerRulesStatus,
-    rules: &[MessageRule],
-) -> String {
-    let base = rule_summary(rule, folders);
-    let has_server = rules.iter().any(|r| r.execution == RuleExecution::Server);
-    let has_client = rules.iter().any(|r| r.execution == RuleExecution::Client);
-    let mixed = has_server && has_client;
-    let show_suffix = matches!(server_rules, ServerRulesStatus::Ready) || mixed;
-    if !show_suffix {
-        return base;
-    }
-    let suffix = if rule.execution == RuleExecution::Server {
-        trs!(" · On the server")
-    } else {
-        trs!(" · On this computer")
-    };
-    format!("{base}{suffix}")
-}
-
-fn reorder_ids_insert_before(ids: &mut Vec<RuleId>, dragged: RuleId, target: RuleId) -> bool {
-    if dragged == target {
-        return false;
-    }
-    let Some(from) = ids.iter().position(|id| *id == dragged) else {
-        return false;
-    };
-    ids.remove(from);
-    let Some(to) = ids.iter().position(|id| *id == target) else {
-        return false;
-    };
-    ids.insert(to, dragged);
-    true
-}
-
 fn apply_local_rule_order(
     listbox: &gtk::ListBox,
     current_rules: &Rc<RefCell<Vec<MessageRule>>>,
@@ -1110,68 +1061,6 @@ fn server_rule_row(rule: &ServerRuleView, folders: &[Folder]) -> gtk::ListBoxRow
 mod tests {
     use super::*;
     use uuid::Uuid;
-
-    fn rule_id(n: u8) -> RuleId {
-        RuleId(Uuid::from_bytes([n; 16]))
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_moves_later_item_before_first() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let c = rule_id(3);
-        let mut ids = vec![a, b, c];
-        assert!(reorder_ids_insert_before(&mut ids, c, a));
-        assert_eq!(ids, vec![c, a, b]);
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_moves_first_before_last() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let c = rule_id(3);
-        let mut ids = vec![a, b, c];
-        assert!(reorder_ids_insert_before(&mut ids, a, c));
-        assert_eq!(ids, vec![b, a, c]);
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_adjacent_identity() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let mut ids = vec![a, b];
-        let before = ids.clone();
-        assert!(reorder_ids_insert_before(&mut ids, a, b));
-        assert_eq!(ids, before);
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_rejects_self() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let mut ids = vec![a, b];
-        assert!(!reorder_ids_insert_before(&mut ids, a, a));
-        assert_eq!(ids, vec![a, b]);
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_rejects_missing_id() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let missing = rule_id(9);
-        let mut ids = vec![a, b];
-        assert!(!reorder_ids_insert_before(&mut ids, missing, a));
-        assert_eq!(ids, vec![a, b]);
-    }
-
-    #[test]
-    fn reorder_ids_insert_before_two_item_swap() {
-        let a = rule_id(1);
-        let b = rule_id(2);
-        let mut ids = vec![a, b];
-        assert!(reorder_ids_insert_before(&mut ids, b, a));
-        assert_eq!(ids, vec![b, a]);
-    }
 
     #[test]
     fn server_rule_name_with_markup_characters_is_shown_verbatim() {

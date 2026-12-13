@@ -13,6 +13,7 @@ import { draftComposer } from './test/composerFixture';
 import { contactsPane } from './test/contactsFixture';
 import { fakeIpc } from './test/fakeIpc';
 import { accountPage, preferences } from './test/preferencesFixture';
+import { rulesDialog } from './test/rulesFixture';
 import { standardScreen } from './test/screenFixture';
 
 const question = {
@@ -391,7 +392,7 @@ describe('the Phase 5 areas', () => {
 
   it('lets no key act while the Rules dialog is open', async () => {
     const { ipc, emit } = await renderApp();
-    emit({ type: 'Rules', rules: { dialog: { id: 1, account: null, title: 'Message Rules', close: 'Close' } } });
+    emit({ type: 'Rules', rules: { dialog: rulesDialog({ id: 1, title: 'Message Rules' }) } });
     expect(screen.getByRole('dialog', { name: 'Message Rules' })).toBeInTheDocument();
     pressDelete();
     fireEvent.keyDown(document.body, { key: 'F10' });

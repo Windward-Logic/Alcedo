@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { draftComposer } from '../test/composerFixture';
 import { contactsPane } from '../test/contactsFixture';
+import { rulesDialog } from '../test/rulesFixture';
 import { standardScreen } from '../test/screenFixture';
 import { applyPatch, fromSnapshot } from './screen';
 
@@ -59,7 +60,7 @@ describe('applyPatch', () => {
     expect(screen.shortcuts).toBeNull();
     expect(screen.about).toBeNull();
     const pane = contactsPane();
-    const dialog = { id: 2, account: null, title: 'Message Rules', close: 'Close' };
+    const dialog = rulesDialog({ id: 2 });
     const about = { title: 'About', name: 'Alcedo', version: '1.2.3', close: 'Close' };
     const kinds = [
       { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },

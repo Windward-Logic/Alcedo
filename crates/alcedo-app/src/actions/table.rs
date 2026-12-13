@@ -6,7 +6,7 @@ use alcedo_i18n::trs;
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
     ActionIcon, ActionScope, ColumnChange, ContactsAction, Intent, PickerMode, ReplyMode,
-    SelectMode, SettingChange, Target, ViewKey,
+    RulesAction, SelectMode, SettingChange, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -535,7 +535,11 @@ pub const ACTIONS: &[ActionSpec] = &[
         label: || trs!("Message Rules"),
         menu_label: Some(|| trs!("Rules")),
         palette: palette(Category::View, ActionIcon::Rules, &["rules"]),
-        enabled_when: not_yet,
+        intent: |_| {
+            Some(Intent::Rules {
+                action: RulesAction::Open { account: None },
+            })
+        },
         ..PLAIN
     },
     ActionSpec {

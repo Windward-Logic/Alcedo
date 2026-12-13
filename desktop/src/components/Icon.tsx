@@ -74,6 +74,8 @@ const SOLID_PATHS = {
   // exclamation mark cut out.
   warning:
     'M7.49 2.46Q8 1.6 8.51 2.46L14.49 12.54Q15 13.4 14 13.4H2Q1 13.4 1.51 12.54ZM7.2 5.6v4h1.6v-4zM8 10.75a.95.95 0 1 0 0 1.9.95.95 0 1 0 0-1.9z',
+  // Adwaita's `list-drag-handle-symbolic`: two columns of three dots.
+  dragHandle: 'M5.5 2.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5zM10.5 2.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5zM5.5 6.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5zM10.5 6.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5zM5.5 11.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5zM10.5 11.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 1 0 0-2.5z',
 } as const;
 
 export type IconName = keyof typeof PATHS | keyof typeof SOLID_PATHS;

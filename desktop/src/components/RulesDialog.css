@@ -1,0 +1,192 @@
+/* GNOME's Rules dialog: an adw::Dialog 640×620 with a header bar (Close,
+ * title, Help), then 18 px around a column of the account row, the line on
+ * where the rules run, the boxed list and the toolbar. Sizes in rem (1rem is
+ * the app's 14 px); colours from the app's variables only. */
+
+.dialog.rules-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  height: 620px;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  background: var(--window-bg);
+  text-align: left;
+  overflow: hidden;
+}
+
+.rules-dialog .dialog-header {
+  flex: none;
+  height: 46px;
+}
+
+.rules-dialog .dialog-header .rules-help {
+  margin-left: auto;
+}
+
+.rules-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 18px;
+}
+
+.rules-account {
+  flex: none;
+}
+
+/* GNOME gives the account its row's free width, next to the title. */
+.rules-account .choice-button .row-title {
+  flex: none;
+}
+
+/* GNOME's combo row puts its arrow right after the value. */
+.rules-account .choice-button > .icon {
+  margin-right: auto;
+}
+
+.rules-dialog .rules-banner {
+  flex: none;
+  margin: 0;
+  color: var(--dim-fg);
+}
+
+.rules-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the list's shadow. */
+  padding: 2px;
+  margin: -2px;
+}
+
+/* GNOME's list fills the space down to the toolbar, rows or not. */
+.rules-list {
+  box-sizing: border-box;
+  min-height: 100%;
+  outline: none;
+}
+
+.rules-list:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.rule-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 14px 6px 10px;
+  cursor: default;
+}
+
+.rule-row[aria-selected='true'] {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.rule-row.drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* A rule switched off is dimmed whole, as GNOME's dim-label row. */
+.rule-row.rule-off .row-text,
+.rule-row.rule-off .rule-handle,
+.rule-row.rule-off .switch {
+  opacity: 0.55;
+}
+
+.rule-row .row-detail {
+  font-size: 0.857rem;
+}
+
+.rule-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  color: var(--dim-fg);
+  cursor: grab;
+}
+
+.rules-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  text-align: center;
+}
+
+.rules-empty-icon {
+  display: grid;
+  place-items: center;
+  margin-bottom: 24px;
+  color: var(--dim-fg);
+}
+
+.rules-empty-icon .icon {
+  width: 128px;
+  height: 128px;
+  stroke-width: 0.6;
+}
+
+.rules-dialog .rules-empty h3 {
+  margin: 0;
+  font-size: 1.857rem;
+  font-weight: 800;
+}
+
+.rules-dialog .rules-empty p {
+  margin: 0 0 18px;
+}
+
+.rules-empty .pill {
+  padding: 10px 32px;
+  border-radius: 999px;
+  font-weight: 700;
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.rules-empty .pill.suggested {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.rules-empty .pill:disabled {
+  opacity: 0.5;
+}
+
+.rules-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.rules-tool {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.rules-tool:hover:enabled {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.rules-tool:disabled {
+  opacity: 0.4;
+}
+
+.rules-toolbar-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}

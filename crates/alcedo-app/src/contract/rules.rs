@@ -10,6 +10,8 @@
 use alcedo_core::{AccountId, RuleId};
 use serde::{Deserialize, Serialize};
 
+use super::{ConfirmDto, DialogToastDto};
+
 /// One action on the rules dialog or the rule editor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -211,4 +213,100 @@ pub struct RulesDialogDto {
     pub account: Option<AccountId>,
     pub title: String,
     pub close: String,
+    /// The "?" button, which opens help at Message Rules.
+    pub help: String,
+    /// The account picker at the top, when there are several accounts.
+    pub accounts: Option<RulesAccountsDto>,
+    /// Where the account's rules run; empty while there is no account.
+    pub banner: String,
+    /// The list's name for screen readers.
+    pub list_label: String,
+    /// The account's rules, in the order they run.
+    pub rows: Vec<RuleRowDto>,
+    /// What shows instead of the list when there is no rule or no account.
+    pub empty: Option<RulesEmptyDto>,
+    pub toolbar: RulesToolbarDto,
+    /// "Delete rule?", while it is asked.
+    pub question: Option<ConfirmDto>,
+    /// A refusal, shown for a few seconds in the dialog.
+    pub toast: Option<DialogToastDto>,
+}
+
+/// GNOME's "Account" combo row.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RulesAccountsDto {
+    pub title: String,
+    /// In the folder pane's order.
+    pub options: Vec<RulesAccountDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RulesAccountDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: AccountId,
+    pub label: String,
+}
+
+/// One rule in the list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RuleRowDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: RuleId,
+    pub name: String,
+    /// The first condition and action, and where it runs when that differs.
+    pub summary: String,
+    /// The switch; a rule switched off is drawn dimmed.
+    pub enabled: bool,
+    /// "Enable {rule}", the switch's name for screen readers.
+    pub switch_label: String,
+    /// Whether Move Up and Move Down can move it (not the first, not the last).
+    pub can_move_up: bool,
+    pub can_move_down: bool,
+}
+
+/// GNOME's status page in place of the list.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RulesEmptyDto {
+    pub title: String,
+    pub description: String,
+    pub button: String,
+    pub action: RulesEmptyAction,
+    pub enabled: bool,
+}
+
+/// What the status page's button does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum RulesEmptyAction {
+    /// "Add Rule": the editor for a new rule ([`RulesAction::Add`]).
+    AddRule,
+    /// "Add Account" (no account yet): `Intent::OpenAddAccount`.
+    AddAccount,
+}
+
+/// The toolbar under the list. Edit, Delete and the moves act on the row the
+/// page has selected; each row says whether it can move.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct RulesToolbarDto {
+    pub add: String,
+    pub edit: String,
+    pub delete: String,
+    pub move_up: String,
+    pub move_down: String,
+    pub run: String,
+    /// The drag handle's name.
+    pub reorder: String,
+    /// Add is shown only when there is an account (GNOME hides it).
+    pub show_add: bool,
+    /// Whether Add and Edit open the editor (5.13 builds it).
+    pub can_add: bool,
+    pub can_edit: bool,
+    /// Run needs a rule switched on.
+    pub can_run: bool,
 }

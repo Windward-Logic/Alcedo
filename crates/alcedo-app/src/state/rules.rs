@@ -6,29 +6,55 @@
 //! - The engine sends each account's rules and server-rules status in
 //!   `RulesUpdated`, at connect and after each change; they are kept per
 //!   account ([`rules_updated`]) and forgotten with the account.
-//! - Some rule commands get no answer from the engine (notes §2), so nothing
-//!   here may wait for one.
+//! - A switch and a reorder show at once, as in GNOME (its switch flips, its
+//!   rows move); the next `RulesUpdated` is the truth. A delete asks first and
+//!   then waits for that list, as GNOME's does.
+//! - Some rule commands get no answer from the engine (notes §2): a delete of
+//!   an id it does not know, any command for an account it has no worker
+//!   for, and a Run, which ends with a `Status` line only. So nothing here
+//!   waits: no control is held, and a Run's result is the engine's status
+//!   line and the folder's list it sends again.
+//! - `validate_rule` (`alcedo-core`) runs before every upsert; the engine
+//!   never runs it. A refusal shows in the dialog's toast.
 //! - The folder picker's `RunRules` and `RuleFolder` modes are opened and
-//!   answered here. Every other action answers [`IntentError::NotYet`] until
-//!   5.12 to 5.14 build it.
+//!   answered here. Add, Edit and the editor answer
+//!   [`IntentError::NotYet`] until 5.13 builds the editor; the dialog shows
+//!   their buttons disabled until then.
 //!
 //! The dialog is redrawn after every event and intent ([`refresh`]); a patch
-//! goes out only when what it shows changed.
+//! goes out only when what it shows changed. Logs name dialogs, counts and
+//! ids, never a rule's name, values or folders.
 
 use std::collections::HashMap;
 
-use alcedo_core::{AccountId, FolderId, MessageRule, ServerRulesPreview, ServerRulesStatus};
-use alcedo_i18n::tr;
+use alcedo_core::{
+    AccountId, Folder, FolderId, MessageRule, RuleId, ServerRulesPreview, ServerRulesStatus,
+    UiCommand, validate_rule,
+};
+use alcedo_i18n::{tr, trf};
 
-use super::{AppState, IntentError, Outcome};
-use crate::contract::{PatchKind, PickerMode, RulesAction, RulesDialogDto, RulesDto, ViewKey};
+use super::{AppState, IntentError, Outcome, overlays};
+use crate::contract::{
+    ConfirmDto, DialogToastDto, PatchKind, PickerMode, RuleRowDto, RulesAccountDto,
+    RulesAccountsDto, RulesAction, RulesDialogDto, RulesDto, RulesEmptyAction, RulesEmptyDto,
+    RulesToolbarDto, ViewKey,
+};
+use crate::rule_rules::{
+    banner_message, enabled_rule_ids, ids_moved_down, ids_moved_up, list_subtitle,
+    reorder_ids_insert_before, reorder_rules,
+};
+
+/// Whether Add and Edit open the rule editor. 5.13 builds it and removes
+/// this; until then their buttons show disabled.
+const EDITOR_BUILT: bool = false;
 
 #[derive(Debug, Default)]
 pub(super) struct Rules {
     /// Number of the last dialog opened.
     last: u32,
     dialog: Option<Dialog>,
-    /// What the engine last sent for each account.
+    /// What the engine last sent for each account, with this window's
+    /// switches and reorders on top until the engine's next list.
     pub(super) accounts: HashMap<AccountId, AccountRules>,
     /// What was last sent.
     shown: RulesDto,
@@ -38,17 +64,26 @@ pub(super) struct Rules {
 struct Dialog {
     id: u32,
     account: Option<AccountId>,
+    /// "Delete rule?", while it is asked.
+    question: Option<DeleteQuestion>,
+    /// Number of the last question asked in this dialog.
+    last_question: u32,
+    toast: Option<DialogToastDto>,
+}
+
+/// "Delete rule?" about `rule`.
+#[derive(Debug, Clone, Copy)]
+struct DeleteQuestion {
+    id: u32,
+    rule: RuleId,
 }
 
 /// One account's rules, as its `RulesUpdated` said.
 #[derive(Debug)]
-#[allow(
-    dead_code,
-    reason = "the dialog's rows read it from 5.12 on; tests read it now"
-)]
 pub(super) struct AccountRules {
     pub(super) rules: Vec<MessageRule>,
     pub(super) server: ServerRulesStatus,
+    #[allow(dead_code, reason = "5.14 draws the server's preview from it")]
     pub(super) preview: Option<ServerRulesPreview>,
 }
 
@@ -59,12 +94,59 @@ const NOT_YET: IntentError = IntentError::NotYet {
 pub(super) fn act(
     state: &mut AppState,
     action: RulesAction,
-    _out: &mut Outcome,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
     match action {
         RulesAction::Open { account } => open(state, account),
         RulesAction::Close { dialog } => close(state, dialog),
-        _ => Err(NOT_YET),
+        RulesAction::ChooseAccount { dialog, account } => choose_account(state, dialog, account),
+        RulesAction::SetEnabled {
+            dialog,
+            rule,
+            enabled,
+        } => set_enabled(state, dialog, rule, enabled, out),
+        RulesAction::Delete { dialog, rule } => ask_to_delete(state, dialog, rule),
+        RulesAction::AnswerQuestion {
+            dialog,
+            question,
+            accept,
+        } => answer_question(state, dialog, question, accept, out),
+        RulesAction::MoveUp { dialog, rule } => {
+            let account = shown_account(state, dialog)?;
+            let ids = listed_ids(state, account, &[rule])?;
+            send_order(state, dialog, account, ids_moved_up(&ids, rule), out);
+            Ok(())
+        }
+        RulesAction::MoveDown { dialog, rule } => {
+            let account = shown_account(state, dialog)?;
+            let ids = listed_ids(state, account, &[rule])?;
+            send_order(state, dialog, account, ids_moved_down(&ids, rule), out);
+            Ok(())
+        }
+        RulesAction::Drop {
+            dialog,
+            rule,
+            before,
+        } => {
+            let account = shown_account(state, dialog)?;
+            let mut ids = listed_ids(state, account, &[rule, before])?;
+            let moved = reorder_ids_insert_before(&mut ids, rule, before).then_some(ids);
+            send_order(state, dialog, account, moved, out);
+            Ok(())
+        }
+        RulesAction::Run { dialog } => {
+            dialog_mut(state, dialog)?;
+            open_run_picker(state, out);
+            Ok(())
+        }
+        RulesAction::Add { .. }
+        | RulesAction::Edit { .. }
+        | RulesAction::UseServer { .. }
+        | RulesAction::CreateFromMessage
+        | RulesAction::EditRule { .. }
+        | RulesAction::ChooseRuleFolder { .. }
+        | RulesAction::SaveRule { .. }
+        | RulesAction::CloseRule { .. } => Err(NOT_YET),
     }
 }
 
@@ -84,22 +166,189 @@ fn open(state: &mut AppState, account: Option<AccountId>) -> Result<(), IntentEr
     rules.dialog = Some(Dialog {
         id: rules.last,
         account,
+        question: None,
+        last_question: 0,
+        toast: None,
     });
     Ok(())
 }
 
 fn close(state: &mut AppState, dialog: u32) -> Result<(), IntentError> {
-    if state
-        .rules
-        .dialog
-        .as_ref()
-        .is_none_or(|open| open.id != dialog)
-    {
-        return Err(IntentError::NoRulesDialog);
-    }
+    dialog_mut(state, dialog)?;
     tracing::info!(dialog, "rules closed");
     state.rules.dialog = None;
     Ok(())
+}
+
+/// The open dialog numbered `dialog`; a stale number is refused.
+fn dialog_mut(state: &mut AppState, dialog: u32) -> Result<&mut Dialog, IntentError> {
+    state
+        .rules
+        .dialog
+        .as_mut()
+        .filter(|open| open.id == dialog)
+        .ok_or(IntentError::NoRulesDialog)
+}
+
+/// The account the open dialog `dialog` shows.
+fn shown_account(state: &mut AppState, dialog: u32) -> Result<AccountId, IntentError> {
+    dialog_mut(state, dialog)?
+        .account
+        .ok_or(IntentError::UnknownAccount)
+}
+
+/// The account's rule ids in order, when each of `named` is one of them.
+fn listed_ids(
+    state: &AppState,
+    account: AccountId,
+    named: &[RuleId],
+) -> Result<Vec<RuleId>, IntentError> {
+    let ids: Vec<RuleId> = account_rules(state, account)
+        .iter()
+        .map(|rule| rule.id)
+        .collect();
+    if named.iter().all(|rule| ids.contains(rule)) {
+        Ok(ids)
+    } else {
+        Err(IntentError::UnknownRule)
+    }
+}
+
+fn account_rules(state: &AppState, account: AccountId) -> &[MessageRule] {
+    state
+        .rules
+        .accounts
+        .get(&account)
+        .map_or(&[], |kept| kept.rules.as_slice())
+}
+
+fn choose_account(
+    state: &mut AppState,
+    dialog: u32,
+    account: AccountId,
+) -> Result<(), IntentError> {
+    if !state.accounts.iter().any(|known| known.id == account) {
+        return Err(IntentError::UnknownAccount);
+    }
+    let open = dialog_mut(state, dialog)?;
+    open.account = Some(account);
+    open.question = None;
+    tracing::info!(dialog, "rules: another account");
+    Ok(())
+}
+
+/// A row's switch: the rule saved at once with its new state, shown at once.
+fn set_enabled(
+    state: &mut AppState,
+    dialog: u32,
+    rule: RuleId,
+    enabled: bool,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let account = shown_account(state, dialog)?;
+    let Some(kept) = state
+        .rules
+        .accounts
+        .get_mut(&account)
+        .and_then(|kept| kept.rules.iter_mut().find(|known| known.id == rule))
+    else {
+        return Err(IntentError::UnknownRule);
+    };
+    if kept.enabled == enabled {
+        return Ok(());
+    }
+    let mut changed = kept.clone();
+    changed.enabled = enabled;
+    if let Err(refusal) = validate_rule(&changed) {
+        tracing::info!(dialog, "rules: switch refused, the rule is not valid");
+        show_toast(state, refusal.to_string());
+        return Ok(());
+    }
+    kept.enabled = enabled;
+    tracing::info!(dialog, enabled, "rules: switch saved");
+    out.commands.push(UiCommand::UpsertMessageRule(changed));
+    Ok(())
+}
+
+fn show_toast(state: &mut AppState, text: String) {
+    if let Some(dialog) = state.rules.dialog.as_mut() {
+        let number = dialog.toast.as_ref().map_or(1, |shown| shown.number + 1);
+        dialog.toast = Some(DialogToastDto { number, text });
+    }
+}
+
+/// Delete: GNOME asks first.
+fn ask_to_delete(state: &mut AppState, dialog: u32, rule: RuleId) -> Result<(), IntentError> {
+    let account = shown_account(state, dialog)?;
+    listed_ids(state, account, &[rule])?;
+    let open = dialog_mut(state, dialog)?;
+    open.last_question = open.last_question.wrapping_add(1);
+    open.question = Some(DeleteQuestion {
+        id: open.last_question,
+        rule,
+    });
+    tracing::info!(dialog, "rules: asking before a delete");
+    Ok(())
+}
+
+/// The answer to "Delete rule?". Delete sends the engine the delete; the row
+/// goes with the engine's next list. An answer to a question no longer asked
+/// does nothing.
+fn answer_question(
+    state: &mut AppState,
+    dialog: u32,
+    question: u32,
+    accept: bool,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let open = dialog_mut(state, dialog)?;
+    let Some(asked) = open.question.filter(|asked| asked.id == question) else {
+        return Ok(());
+    };
+    open.question = None;
+    if accept {
+        tracing::info!(dialog, "rules: delete sent");
+        out.commands
+            .push(UiCommand::DeleteMessageRule { id: asked.rule });
+    }
+    Ok(())
+}
+
+/// A new order from Move Up, Move Down or a drop: shown at once, then sent.
+/// `None` (the first rule moved up, a rule dropped on itself) does nothing.
+fn send_order(
+    state: &mut AppState,
+    dialog: u32,
+    account: AccountId,
+    ids: Option<Vec<RuleId>>,
+    out: &mut Outcome,
+) {
+    let Some(ids) = ids else {
+        return;
+    };
+    let Some(kept) = state.rules.accounts.get_mut(&account) else {
+        return;
+    };
+    let current: Vec<RuleId> = kept.rules.iter().map(|rule| rule.id).collect();
+    if current == ids {
+        return;
+    }
+    kept.rules = reorder_rules(&kept.rules, &ids);
+    tracing::info!(dialog, rules = ids.len(), "rules: new order sent");
+    out.commands
+        .push(UiCommand::ReorderMessageRules { account, ids });
+}
+
+/// Run: the folder picker over the dialog's account ("Run Rules", "Run"),
+/// when a rule is switched on (GNOME's Run button is off otherwise).
+fn open_run_picker(state: &mut AppState, out: &mut Outcome) {
+    let Some(account) = state.rules.dialog.as_ref().and_then(|open| open.account) else {
+        return;
+    };
+    if enabled_rule_ids(account_rules(state, account)).is_empty() {
+        return;
+    }
+    overlays::open_account_picker(state, PickerMode::RunRules, account, out);
 }
 
 /// The account the dialog opens on when none is named.
@@ -117,7 +366,9 @@ fn dialog_account(state: &AppState) -> Option<AccountId> {
         .or_else(|| state.ordered_accounts().first().map(|account| account.id))
 }
 
-/// An account's rules from the engine.
+/// An account's rules from the engine. They replace what this window showed
+/// (its switches and reorders included). A question about a rule that is
+/// gone is dropped.
 pub(super) fn rules_updated(
     state: &mut AppState,
     account: AccountId,
@@ -134,6 +385,24 @@ pub(super) fn rules_updated(
             preview,
         },
     );
+    drop_stale_question(state);
+}
+
+fn drop_stale_question(state: &mut AppState) {
+    let Some(open) = state.rules.dialog.as_ref() else {
+        return;
+    };
+    let Some(asked) = open.question else {
+        return;
+    };
+    let still_there = open.account.is_some_and(|account| {
+        account_rules(state, account)
+            .iter()
+            .any(|r| r.id == asked.rule)
+    });
+    if !still_there && let Some(open) = state.rules.dialog.as_mut() {
+        open.question = None;
+    }
 }
 
 /// The account is gone: its rules are forgotten, and a dialog showing it
@@ -149,27 +418,66 @@ pub(super) fn account_removed(state: &mut AppState, account: AccountId) {
         let next = dialog_account(state);
         if let Some(dialog) = state.rules.dialog.as_mut() {
             dialog.account = next;
+            dialog.question = None;
         }
     }
 }
 
-/// `OpenFolderPicker` in a rules mode (Run, a rule's folder).
+/// `OpenFolderPicker` in a rules mode: Run on the open dialog's account; a
+/// rule's folder waits for the editor (5.13).
 pub(super) fn open_picker(
-    _state: &mut AppState,
-    _mode: PickerMode,
-    _out: &mut Outcome,
+    state: &mut AppState,
+    mode: PickerMode,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    Err(NOT_YET)
+    match mode {
+        PickerMode::RunRules => {
+            if state.rules.dialog.is_none() {
+                return Err(IntentError::NoRulesDialog);
+            }
+            open_run_picker(state, out);
+            Ok(())
+        }
+        PickerMode::RuleFolder { .. } | PickerMode::Move | PickerMode::Copy => Err(NOT_YET),
+    }
 }
 
-/// A folder chosen in a picker of a rules mode.
+/// A folder chosen in a picker of a rules mode. Run sends the rules switched
+/// on now (GNOME reads them when the folder is chosen) and waits for nothing:
+/// the engine answers with the messages' changes, the folder's list and a
+/// status line.
 pub(super) fn picker_answered(
-    _state: &mut AppState,
-    _mode: PickerMode,
-    _folder: FolderId,
-    _out: &mut Outcome,
+    state: &mut AppState,
+    mode: PickerMode,
+    account: AccountId,
+    folder: FolderId,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    Err(NOT_YET)
+    match mode {
+        PickerMode::RunRules => {
+            let chosen = state
+                .folder(folder)
+                .filter(|known| known.account_id == account)
+                .ok_or(IntentError::UnknownFolder)?;
+            if !chosen.selectable {
+                return Err(IntentError::FolderNotAllowed);
+            }
+            let rule_ids = enabled_rule_ids(account_rules(state, account));
+            // Run is off with no rule switched on; the modal picker keeps it so.
+            if rule_ids.is_empty() {
+                tracing::info!("rules: run skipped, no rule is switched on");
+                return Ok(());
+            }
+            tracing::info!(rules = rule_ids.len(), folder = folder.0, "rules: run sent");
+            out.commands.push(UiCommand::RunMessageRules {
+                account,
+                folder,
+                rule_ids: Some(rule_ids),
+            });
+            Ok(())
+        }
+        PickerMode::RuleFolder { .. } | PickerMode::Move | PickerMode::Copy => Err(NOT_YET),
+    }
 }
 
 /// Send the dialog if what it shows changed.
@@ -187,12 +495,132 @@ pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
 impl AppState {
     pub(super) fn rules_dto(&self) -> RulesDto {
         RulesDto {
-            dialog: self.rules.dialog.as_ref().map(|dialog| RulesDialogDto {
-                id: dialog.id,
-                account: dialog.account,
-                title: tr!("Message Rules"),
-                close: tr!("Close"),
-            }),
+            dialog: self
+                .rules
+                .dialog
+                .as_ref()
+                .map(|dialog| self.dialog_dto(dialog)),
         }
     }
+
+    fn dialog_dto(&self, dialog: &Dialog) -> RulesDialogDto {
+        let accounts = self.ordered_accounts();
+        let kept = dialog
+            .account
+            .and_then(|account| self.rules.accounts.get(&account));
+        let rules = kept.map_or(&[][..], |kept| kept.rules.as_slice());
+        let server = kept.map_or(&ServerRulesStatus::Unknown, |kept| &kept.server);
+        let folders = dialog
+            .account
+            .map(|account| self.account_folders(account))
+            .unwrap_or_default();
+        let has_account = dialog.account.is_some();
+        RulesDialogDto {
+            id: dialog.id,
+            account: dialog.account,
+            title: tr!("Message Rules"),
+            close: tr!("Close"),
+            help: tr!("Help"),
+            accounts: (accounts.len() > 1).then(|| RulesAccountsDto {
+                title: tr!("Account"),
+                options: accounts
+                    .iter()
+                    .map(|account| RulesAccountDto {
+                        id: account.id,
+                        label: account.label().to_string(),
+                    })
+                    .collect(),
+            }),
+            banner: if has_account {
+                banner_message(server).to_string()
+            } else {
+                String::new()
+            },
+            list_label: tr!("Message rules"),
+            rows: rule_rows(rules, folders, server),
+            empty: empty_page(has_account, rules),
+            toolbar: toolbar(has_account, rules),
+            question: dialog
+                .question
+                .and_then(|asked| delete_question(asked, rules)),
+            toast: dialog.toast.clone(),
+        }
+    }
+}
+
+/// The rows, in the order the rules run.
+fn rule_rows(
+    rules: &[MessageRule],
+    folders: &[Folder],
+    server: &ServerRulesStatus,
+) -> Vec<RuleRowDto> {
+    let last = rules.len().saturating_sub(1);
+    rules
+        .iter()
+        .enumerate()
+        .map(|(index, rule)| RuleRowDto {
+            id: rule.id,
+            name: rule.name.clone(),
+            summary: list_subtitle(rule, folders, server, rules),
+            enabled: rule.enabled,
+            switch_label: trf!("Enable {rule}", rule = rule.name),
+            can_move_up: index > 0,
+            can_move_down: index < last,
+        })
+        .collect()
+}
+
+/// What shows instead of the list: no account yet, or no rule yet.
+fn empty_page(has_account: bool, rules: &[MessageRule]) -> Option<RulesEmptyDto> {
+    if !has_account {
+        return Some(RulesEmptyDto {
+            title: tr!("Message Rules"),
+            description: tr!("Add an account to create rules."),
+            button: tr!("Add Account"),
+            action: RulesEmptyAction::AddAccount,
+            enabled: true,
+        });
+    }
+    rules.is_empty().then(|| RulesEmptyDto {
+        title: tr!("No message rules"),
+        description: tr!("Rules file, star, or delete mail automatically when it arrives."),
+        button: tr!("Add Rule"),
+        action: RulesEmptyAction::AddRule,
+        enabled: EDITOR_BUILT,
+    })
+}
+
+fn toolbar(has_account: bool, rules: &[MessageRule]) -> RulesToolbarDto {
+    RulesToolbarDto {
+        add: tr!("Add Rule"),
+        edit: tr!("Edit Rule"),
+        delete: tr!("Delete Rule"),
+        move_up: tr!("Move Up"),
+        move_down: tr!("Move Down"),
+        run: tr!("Run Rules"),
+        reorder: tr!("Reorder rule"),
+        show_add: has_account,
+        can_add: has_account && EDITOR_BUILT,
+        can_edit: EDITOR_BUILT,
+        can_run: rules.iter().any(|rule| rule.enabled),
+    }
+}
+
+/// "Delete rule?", while its rule is still listed.
+fn delete_question(asked: DeleteQuestion, rules: &[MessageRule]) -> Option<ConfirmDto> {
+    let rule = rules.iter().find(|rule| rule.id == asked.rule)?;
+    Some(ConfirmDto {
+        id: asked.id,
+        title: tr!("Delete rule?"),
+        body: trf!(
+            "“{name}” will no longer apply to incoming mail.",
+            name = rule.name
+        ),
+        accept_label: tr!("Delete"),
+        cancel_label: tr!("Cancel"),
+        other_label: None,
+        date: None,
+        detail: None,
+        is_destructive: true,
+    })
 }

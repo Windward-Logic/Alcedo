@@ -294,6 +294,12 @@ impl EngineState {
     }
 
     /// The account holding rule `id`, if any.
+    /// Every rule the demo holds, for tests.
+    #[cfg(test)]
+    pub(crate) fn rules_held(&self) -> &[MessageRule] {
+        &self.fixture.rules
+    }
+
     pub(super) fn rule_owner(&self, id: RuleId) -> Option<AccountId> {
         self.fixture
             .rules

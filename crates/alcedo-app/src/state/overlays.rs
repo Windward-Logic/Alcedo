@@ -124,6 +124,26 @@ pub(super) fn open_picker(state: &mut AppState, mode: PickerMode, out: &mut Outc
     out.patch(picker_patch(state));
 }
 
+/// The picker over one account's folders with no message behind it: Run
+/// Rules, and a rule's folder. It takes the place of any picker open.
+pub(super) fn open_account_picker(
+    state: &mut AppState,
+    mode: PickerMode,
+    account: AccountId,
+    out: &mut Outcome,
+) {
+    state.overlays.waiting.clear();
+    state.overlays.picker = Some(Picker {
+        id: state.overlays.next_id(),
+        mode,
+        account,
+        messages: Vec::new(),
+        query: String::new(),
+        collapsed: HashSet::new(),
+    });
+    out.patch(picker_patch(state));
+}
+
 /// Longest picker filter taken from the front end, in characters: far longer
 /// than any folder name, as for the palette.
 const MAX_PICKER_QUERY_CHARS: usize = 200;
@@ -186,7 +206,7 @@ pub(super) fn answer_picker<Tz: TimeZone>(
         PickerMode::Move => moving::move_to_folder(state, &messages, folder, now, out),
         PickerMode::Copy => moving::copy_to_folder(state, &messages, folder, out),
         PickerMode::RunRules | PickerMode::RuleFolder { .. } => {
-            rules::picker_answered(state, picker.mode, folder, out)
+            rules::picker_answered(state, picker.mode, picker.account, folder, out)
         }
     }
 }
@@ -264,12 +284,17 @@ impl AppState {
         let source =
             homogeneous_folder(picker.messages.iter().filter_map(|id| self.list.find(*id)));
         let disabled = source.into_iter().map(|folder| folder.0).collect();
+        // GNOME's rule pickers list no recent folders.
+        let recents = match picker.mode {
+            PickerMode::Move | PickerMode::Copy => self.settings.recent_move_folders.as_slice(),
+            PickerMode::RunRules | PickerMode::RuleFolder { .. } => &[],
+        };
         // The one account needs no heading, so its name is not looked up.
         let rows = folder_picker_rows(
             &[(String::new(), folders)],
             &picker.query,
             &disabled,
-            &self.settings.recent_move_folders,
+            recents,
             &picker.collapsed,
         );
         let (title, accept_label) = match picker.mode {

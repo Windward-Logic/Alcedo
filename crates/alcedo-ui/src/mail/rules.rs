@@ -1,6 +1,7 @@
 //! Message rules dialog and server-rule commands.
 
 use super::*;
+use alcedo_app::rule_rules::reorder_rules;
 use alcedo_i18n::trf;
 
 impl MailModel {
@@ -40,22 +41,7 @@ impl MailModel {
             }
             MailMsg::ReorderMessageRules { account, ids } => {
                 if let Some(rules) = self.rules.get_mut(&account) {
-                    let id_set: HashSet<RuleId> = ids.iter().copied().collect();
-                    let mut reordered = Vec::new();
-                    for id in &ids {
-                        if let Some(mut rule) = rules.iter().find(|rule| rule.id == *id).cloned() {
-                            rule.position = i32::try_from(reordered.len()).unwrap_or(i32::MAX);
-                            reordered.push(rule);
-                        }
-                    }
-                    for rule in rules.iter() {
-                        if !id_set.contains(&rule.id) {
-                            let mut rule = rule.clone();
-                            rule.position = i32::try_from(reordered.len()).unwrap_or(i32::MAX);
-                            reordered.push(rule);
-                        }
-                    }
-                    *rules = reordered;
+                    *rules = reorder_rules(rules, &ids);
                 }
                 self.cmd
                     .emit(UiCommand::ReorderMessageRules { account, ids });
