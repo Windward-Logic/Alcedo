@@ -500,3 +500,59 @@ async fn an_empty_trash_whose_expunge_was_refused_is_not_done() {
     assert!(result.is_err(), "Empty Trash reported done");
     assert_eq!(live_count(&fixture, trash).await, 2, "Trash shown empty");
 }
+
+#[tokio::test]
+async fn a_refused_folder_list_keeps_every_local_folder_and_its_mail() {
+    // Outlook answers LIST this way right after a login while its back end is
+    // down. An empty list used to delete every local folder with its mail.
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![("LIST", Reply::Tagged(OUTLOOK_DOWN.into()))],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::mailbox_sync::sync_folders(
+        state.client_mut(),
+        &fixture.account,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "refused LIST synced");
+    let folders = fixture.store.list_folders(fixture.account.id).await;
+    assert_eq!(folders.expect("folders").len(), 2, "local folders dropped");
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "mail dropped"
+    );
+}
+
+#[tokio::test]
+async fn a_folder_list_cut_off_keeps_the_folders_it_did_not_reach() {
+    let fixture = CopyFixture::new().await;
+    let (mut state, _) = state_with(
+        ImapServerCaps::default(),
+        vec![("LIST", Reply::cut_off(&["LIST () \"/\" INBOX"]))],
+    )
+    .await;
+    let (events, _rx) = flume::unbounded();
+
+    let result = super::mailbox_sync::sync_folders(
+        state.client_mut(),
+        &fixture.account,
+        &fixture.store,
+        &events,
+    )
+    .await;
+
+    assert!(result.is_err(), "half a LIST synced");
+    assert_eq!(
+        live_count(&fixture, fixture.all_mail).await,
+        2,
+        "mail dropped"
+    );
+}

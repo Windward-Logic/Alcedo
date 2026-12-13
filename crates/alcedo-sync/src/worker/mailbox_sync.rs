@@ -102,6 +102,8 @@ pub(super) async fn sync_folders(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<Folder> {
+    // An error stops here, before the snapshot below deletes every local
+    // folder the list did not name.
     let listed = client.list_folders().await?;
     let folders: Vec<Folder> = listed
         .into_iter()

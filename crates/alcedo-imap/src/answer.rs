@@ -1,7 +1,7 @@
 //! One command's answer, read up to its own tagged status line.
 //!
-//! async-imap's `uid_search`, `fetch`, `uid_fetch`, `uid_store`, `expunge` and
-//! `uid_expunge` stop at the tagged line
+//! async-imap's `uid_search`, `fetch`, `uid_fetch`, `uid_store`, `expunge`,
+//! `uid_expunge` and `list` stop at the tagged line
 //! and drop it, so a server's `NO` or `BAD` comes back as success with
 //! whatever arrived first (usually nothing), and so does a connection that
 //! ends part way. Callers read that as "no such message", "nothing
