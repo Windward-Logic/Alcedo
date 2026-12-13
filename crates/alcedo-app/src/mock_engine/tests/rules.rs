@@ -405,6 +405,9 @@ fn run_shape(events: &[SyncEvent]) -> Vec<String> {
             SyncEvent::EnvelopeUpdated(_) => "updated".into(),
             SyncEvent::FoldersUpdated { .. } => "folders".into(),
             SyncEvent::UnreadCounts { .. } => "counts".into(),
+            SyncEvent::EnvelopesAppended { folder, envelopes } => {
+                format!("list {} of {}", envelopes.len(), folder.0)
+            }
             SyncEvent::Status { text, .. } => format!("status {text}"),
             SyncEvent::Error { message, .. } => format!("error {message}"),
             other => format!("{other:?}"),
@@ -441,10 +444,21 @@ fn running_the_rules_on_alices_inbox_stars_the_alert_then_moves_the_invoice() {
             "counts",
             "counts",
             "counts",
+            // A clean move sends no removal: the Inbox's list (folder 1)
+            // follows once, one message shorter.
+            "list 12 of 1",
             "status Ran rules: 2 messages updated.",
             // The worker reports itself ready again at once.
             "status IDLE",
         ]
+    );
+    let listed = events.iter().find_map(|event| match event {
+        SyncEvent::EnvelopesAppended { folder, envelopes } if *folder == inbox => Some(envelopes),
+        _ => None,
+    });
+    assert!(
+        listed.is_some_and(|list| !list.iter().any(|envelope| envelope.id == invoice.id)),
+        "the Inbox list goes without the invoice"
     );
     let moved = envelope_with(&state, "Invoice #1042 attached");
     assert_eq!(moved.id, invoice.id);

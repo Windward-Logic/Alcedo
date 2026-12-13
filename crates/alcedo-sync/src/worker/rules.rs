@@ -2,6 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use super::flags::set_flags_batch;
+use super::mailbox_sync::emit_folder_envelopes;
 use super::moves::{copy_message_to_folder, move_messages_batch, move_messages_to_folder_batch};
 use super::*;
 use crate::server_rules::ServerRulesBackend;
@@ -350,7 +351,9 @@ pub(super) async fn auto_apply_inbox_rules(
         None
     };
     let plans = plan_rules(&rules, &to_plan, execution_filter);
-    let _ = apply_rule_plans(state, account, &plans, store, events).await?;
+    let applied = apply_rule_plans(state, account, &plans, store, events).await;
+    resend_list_if_mail_left(&plans, folder.id, store, events).await;
+    applied?;
 
     let mark_ids: Vec<MessageId> = all_new
         .iter()
@@ -360,6 +363,25 @@ pub(super) async fn auto_apply_inbox_rules(
     store.mark_rule_runs(&mark_ids).await?;
 
     Ok(())
+}
+
+/// A clean move or trash of a rule rehomes the row (same id, new folder) and
+/// sends no `EnvelopeRemoved`, so a list on screen would keep showing the mail
+/// until the folder's next sync. Send the folder's list again once, after the
+/// whole run, when any plan took mail out of it; also after a failed run, as
+/// some batches may have moved before the failure.
+async fn resend_list_if_mail_left(
+    plans: &[RulePlan],
+    folder: FolderId,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) {
+    if !plans.iter().any(RulePlan::takes_mail_out) {
+        return;
+    }
+    if let Err(err) = emit_folder_envelopes(store, folder, events).await {
+        warn!(error = %err, folder = folder.0, "failed to send the folder list after rules");
+    }
 }
 
 pub(super) async fn run_message_rules(
@@ -376,7 +398,9 @@ pub(super) async fn run_message_rules(
         rules.retain(|rule| ids.contains(&rule.id));
     }
     let plans = plan_rules(&rules, &envelopes, None);
-    let updated = apply_rule_plans(state, account, &plans, store, events).await?;
+    let applied = apply_rule_plans(state, account, &plans, store, events).await;
+    resend_list_if_mail_left(&plans, folder_id, store, events).await;
+    let updated = applied?;
     emit_status(
         events,
         account,
@@ -704,5 +728,181 @@ mod tests {
                 },
             ]
         );
+    }
+
+    /// A rule that moves mail from INBOX to All Mail, over a server that
+    /// moves it: the moved message must leave the list on screen.
+    mod moved_mail_leaves_the_list {
+        use super::*;
+        use crate::worker::test_support::CopyFixture;
+        use alcedo_imap::ImapServerCaps;
+        use alcedo_imap::scripted_server::{Reply, scripted_client_with};
+
+        /// What a server says to a one-message `UID MOVE` of INBOX UID 1 to
+        /// All Mail, where it becomes UID 20.
+        async fn moving_server() -> WorkerImapState {
+            let select = Reply::answer(
+                &[
+                    "1 EXISTS",
+                    "OK [UIDVALIDITY 1] UIDs valid",
+                    "OK [UIDNEXT 21] Predicted next UID",
+                ],
+                "OK [READ-WRITE] Select completed",
+            );
+            let script = vec![
+                (
+                    "STATUS",
+                    Reply::answer(&["STATUS \"[Gmail]/All Mail\" (UIDNEXT 20)"], "OK done"),
+                ),
+                ("SELECT", select),
+                ("UID MOVE", Reply::Tagged("OK moved".into())),
+                ("UID SEARCH UID 1", Reply::answer(&["SEARCH"], "OK done")),
+                (
+                    "UID SEARCH HEADER",
+                    Reply::answer(&["SEARCH 20"], "OK done"),
+                ),
+                (
+                    "UID SEARCH UID 20",
+                    Reply::answer(&["SEARCH 20"], "OK done"),
+                ),
+            ];
+            let caps = ImapServerCaps {
+                supports_move: true,
+                ..ImapServerCaps::default()
+            };
+            let (client, _) = scripted_client_with(caps, script).await;
+            WorkerImapState {
+                client: Some(client),
+                inbox: crate::worker::test_support::folder_with(Some(1), None),
+                recent_draft_append: None,
+                unresolved_draft_append: None,
+                closed_compose_sessions: Vec::new(),
+                pending_sent: Vec::new(),
+                watched: WatchedFolders::default(),
+                search_import_generation: Arc::new(AtomicU64::new(0)),
+                last_io: SystemTime::now(),
+            }
+        }
+
+        async fn add_move_rule(fixture: &CopyFixture) {
+            let now = Utc::now();
+            fixture
+                .store
+                .upsert_rule(&MessageRule {
+                    id: RuleId(uuid::Uuid::new_v4()),
+                    account_id: fixture.account.id,
+                    name: "Hello mail".to_string(),
+                    enabled: true,
+                    position: 0,
+                    match_mode: alcedo_core::RuleMatchMode::All,
+                    stop_processing: true,
+                    conditions: vec![alcedo_core::RuleCondition {
+                        field: alcedo_core::RuleField::Subject,
+                        op: alcedo_core::RuleOp::Contains,
+                        value: "Hello".to_string(),
+                    }],
+                    actions: vec![RuleAction::MoveToFolder(fixture.all_mail)],
+                    execution: RuleExecution::Client,
+                    created_at: now,
+                    updated_at: now,
+                })
+                .await
+                .expect("rule");
+        }
+
+        /// The INBOX list the engine sent last, if it sent one.
+        fn last_inbox_list(events: &[SyncEvent], inbox: FolderId) -> Option<Vec<MessageId>> {
+            events.iter().rev().find_map(|event| match event {
+                SyncEvent::EnvelopesAppended { folder, envelopes } if *folder == inbox => {
+                    Some(envelopes.iter().map(|envelope| envelope.id).collect())
+                }
+                _ => None,
+            })
+        }
+
+        #[tokio::test]
+        async fn run_now_sends_the_folder_list_without_the_moved_message() {
+            let fixture = CopyFixture::new().await;
+            add_move_rule(&fixture).await;
+            let mut state = moving_server().await;
+            let (events, received) = flume::unbounded();
+
+            run_message_rules(
+                &mut state,
+                &fixture.account,
+                fixture.inbox,
+                None,
+                &fixture.store,
+                &events,
+            )
+            .await
+            .expect("run");
+
+            let sent: Vec<SyncEvent> = received.drain().collect();
+            let moved = fixture.envelope(fixture.original).await;
+            assert_eq!(moved.folder_id, fixture.all_mail, "the store moved it");
+            assert!(
+                !sent
+                    .iter()
+                    .any(|event| matches!(event, SyncEvent::EnvelopeRemoved { .. })),
+                "a clean move sends no removal"
+            );
+            let list = last_inbox_list(&sent, fixture.inbox);
+            assert_eq!(
+                list,
+                Some(Vec::new()),
+                "no INBOX list without the moved message"
+            );
+            let status = sent.iter().rposition(|event| {
+                matches!(event, SyncEvent::Status { text, .. } if text.starts_with("Ran rules"))
+            });
+            let listed = sent.iter().rposition(|event| {
+                matches!(event, SyncEvent::EnvelopesAppended { folder, .. } if *folder == fixture.inbox)
+            });
+            assert!(listed < status, "the list comes before the status line");
+        }
+
+        #[tokio::test]
+        async fn rules_on_new_mail_send_the_inbox_list_without_the_moved_message() {
+            let fixture = CopyFixture::new().await;
+            add_move_rule(&fixture).await;
+            let mut state = moving_server().await;
+            let (events, received) = flume::unbounded();
+            let inbox = fixture
+                .store
+                .get_folder(fixture.inbox)
+                .await
+                .expect("folder")
+                .expect("inbox");
+            let arrived = vec![fixture.envelope(fixture.original).await];
+            let server_rules = ServerRulesSession {
+                status: ServerRulesStatus::Unavailable,
+                probed: true,
+                backend: None,
+            };
+
+            auto_apply_inbox_rules(
+                &mut state,
+                &fixture.account,
+                &inbox,
+                &arrived,
+                &HashSet::new(),
+                &fixture.store,
+                &events,
+                &server_rules,
+            )
+            .await
+            .expect("rules on new mail");
+
+            let sent: Vec<SyncEvent> = received.drain().collect();
+            let moved = fixture.envelope(fixture.original).await;
+            assert_eq!(moved.folder_id, fixture.all_mail, "the store moved it");
+            let list = last_inbox_list(&sent, fixture.inbox);
+            assert_eq!(
+                list,
+                Some(Vec::new()),
+                "no INBOX list without the moved message"
+            );
+        }
     }
 }

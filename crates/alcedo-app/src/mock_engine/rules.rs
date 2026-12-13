@@ -9,7 +9,8 @@
 //! (`route_rule_command`, `runtime.rs:849-869`). After an upsert, a delete or
 //! a reorder the worker sets where each rule runs and sends the account's
 //! `RulesUpdated` (`after_rule_mutation`); after Adopt too. A run sends the
-//! message changes and then a `Status` line, never `RulesUpdated`.
+//! message changes, the folder's list again when mail left it, and then a
+//! `Status` line, never `RulesUpdated`.
 //!
 //! Not modelled: a lost connection (the worker retries a run after
 //! reconnecting), a server that refuses the upload (the account falls back to
@@ -165,7 +166,7 @@ impl EngineState {
             .cloned()
             .collect();
         let plans = plan_rules(&rules, &envelopes, None);
-        self.apply_rule_plans(account, &plans)
+        self.apply_rule_plans(account, folder, &plans)
     }
 
     /// `apply_rule_plans` (`worker/rules.rs:206-300`): each plan's copies at
@@ -178,7 +179,12 @@ impl EngineState {
     /// first, else the first refused batch) and no "Ran rules" line. Either way the
     /// worker then reports itself ready again, so "IDLE" replaces the status
     /// line at once (`worker/session.rs:418-424`, after each command batch).
-    fn apply_rule_plans(&mut self, account: AccountId, plans: &[RulePlan]) -> Vec<SyncEvent> {
+    fn apply_rule_plans(
+        &mut self,
+        account: AccountId,
+        folder: FolderId,
+        plans: &[RulePlan],
+    ) -> Vec<SyncEvent> {
         let mut updated = 0u32;
         let mut flag_batches: FlagBatches = Vec::new();
         let mut trash: Vec<MessageId> = Vec::new();
@@ -215,6 +221,11 @@ impl EngineState {
         for (dest, ids) in moves {
             let answer = self.move_messages(&ids, Destination::Folder(dest));
             keep_first_error(answer, &mut events, &mut batch_failure);
+        }
+        // A clean move sends no removal, so the folder's list follows once,
+        // after the whole run, failed or not (`resend_list_if_mail_left`).
+        if plans.iter().any(RulePlan::takes_mail_out) {
+            events.extend(self.restored_list(folder));
         }
         if let Some(message) = copy_failure.or(batch_failure) {
             events.push(error(Some(account), &message));

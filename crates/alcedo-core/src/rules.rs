@@ -134,6 +134,14 @@ pub struct RulePlan {
     pub trash: bool,
 }
 
+impl RulePlan {
+    /// Whether the plan takes the message out of its folder (a move or
+    /// Trash), so a list showing that folder has to drop it.
+    pub fn takes_mail_out(&self) -> bool {
+        self.trash || self.moves.is_some()
+    }
+}
+
 pub fn default_stop_processing(actions: &[RuleAction]) -> bool {
     actions.iter().any(|action| {
         matches!(
@@ -447,6 +455,21 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use uuid::Uuid;
+
+    #[test]
+    fn only_a_move_or_trash_takes_mail_out_of_its_folder() {
+        let plan = |moves, trash, seen| RulePlan {
+            message_id: MessageId(1),
+            moves,
+            copies: vec![FolderId(4)],
+            seen,
+            flagged: Some(true),
+            trash,
+        };
+        assert!(!plan(None, false, Some(true)).takes_mail_out());
+        assert!(plan(Some(FolderId(3)), false, None).takes_mail_out());
+        assert!(plan(None, true, None).takes_mail_out());
+    }
 
     fn sample_account() -> AccountId {
         AccountId(Uuid::new_v4())
