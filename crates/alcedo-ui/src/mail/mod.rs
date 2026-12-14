@@ -150,6 +150,8 @@ mod gnome_compose_pgp_tests;
 mod gnome_compose_tests;
 #[cfg(test)]
 mod gnome_invite_tests;
+#[cfg(test)]
+mod gnome_message_window_tests;
 mod layout;
 mod list;
 mod list_actions;
