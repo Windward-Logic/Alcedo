@@ -135,7 +135,9 @@ pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut O
 }
 
 /// The person is at the main window: it has the keyboard. GNOME's
-/// notifications stay away then (`mail/notify.rs`).
+/// notifications stay away then (`mail/notify.rs`). Only the main window
+/// counts, as in GNOME (`is_attending_main`): a focused message window or
+/// pop-out does not, and the shell sends focus events for the main window only.
 pub(in crate::state) fn is_attended(state: &AppState) -> bool {
     state.desktop.window.focused
 }

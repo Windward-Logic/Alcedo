@@ -67,7 +67,7 @@ try {
   if (requests().length !== 0) failures.push(`the reaction mail reached the network: ${requests().join(', ')}`);
   // The reaction mail cannot itself be reacted to; the button says why.
   const why = await app.run(`return document.querySelector('.reaction-add')?.title ?? null`);
-  const off = await app.run(`return document.querySelector('.reaction-add')?.disabled ?? null`);
+  const off = await app.run(`return document.querySelector('.reaction-add')?.getAttribute('aria-disabled') === 'true'`);
   if (off !== true || !why) failures.push(`a reaction offers a reaction: disabled=${off} title=${why}`);
 
   // 2. One-click unsubscribe: Cancel first, then accept.
@@ -111,7 +111,7 @@ try {
 
   // 4. A reaction: the quick picker, the mock engine's toast, the new chip.
   await openMail('Quarterly numbers (signed)');
-  await waitUntil('the reaction button', () => app.run("return Boolean(document.querySelector('.reaction-add:not([disabled])'))"));
+  await waitUntil('the reaction button', () => app.run("return Boolean(document.querySelector('.reaction-add:not([aria-disabled])'))"));
   await app.click(await app.find('css selector', '.reaction-add'));
   await app.click(await app.find('xpath', "//button[@aria-label='Celebrate']"));
   const sent = await waitUntil('the reaction toast', async () => ((await toast()).startsWith('Sent reaction') ? toast() : '')).catch(() => '');
