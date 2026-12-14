@@ -62,8 +62,9 @@ own machine. To build the three Linux packages locally anyway (for testing, neve
 AppImage): `cd desktop && bash scripts/bundle-linux.sh`, then
 `python3 -I scripts/check_packages.py src-tauri/target/release/bundle`.
 
-The Windows and macOS steps are the same two commands the workflow runs, from `desktop/`:
-`python scripts/bundle_inputs.py`, then
+The Windows and macOS steps are the commands the workflow runs, from `desktop/`:
+`cargo fetch --locked --manifest-path src-tauri/Cargo.toml` (the licence notice reads the
+fetched crates), `python scripts/bundle_inputs.py`, then
 `npx tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json` (Windows) or
 `npx tauri build --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.bundle.conf.json` (macOS).
 Tauri adds `tauri.windows.conf.json` or `tauri.macos.conf.json` by itself on that system.
