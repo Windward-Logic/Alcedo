@@ -166,6 +166,7 @@ impl MailModel {
                     self.retire_draft_left_in_previous_account(widgets);
                     self.reapply_composer_signature(widgets, widgets.include_signature.get());
                     self.reapply_composer_account_format(widgets);
+                    self.follow_from_account_keys(widgets);
                 }
             }
             _ => unreachable!("message not routed to compose"),
@@ -206,6 +207,25 @@ impl MailModel {
         self.bind_composer_from(&self.composer, draft.account_id);
         apply_compose_draft(&self.composer, draft, focus_body_at_start);
         self.apply_signing_default(&self.composer);
+    }
+
+    /// From changed: the switches follow the new From account's keys, so an
+    /// Encrypt that was on stays on, with the reason, and Send is refused if
+    /// that account has no key. Moving to another account also applies its
+    /// Sign default (never turning Sign off).
+    pub(super) fn follow_from_account_keys(&self, widgets: &ComposerWidgets) {
+        let account = widgets.from_account_id();
+        let state = self.pgp_by_account.get(&account).cloned();
+        let moved = widgets
+            .pgp_state
+            .borrow()
+            .as_ref()
+            .is_none_or(|previous| previous.account_id != account);
+        *widgets.pgp_state.borrow_mut() = state.clone();
+        if moved {
+            self.apply_signing_default(widgets);
+        }
+        refresh_pgp_disclosure(widgets, state.as_ref());
     }
 
     /// Sign goes on when the account always signs; it is never turned off here.

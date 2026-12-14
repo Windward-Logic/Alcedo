@@ -108,7 +108,7 @@ impl MailModel {
         };
         if let Err(message) = ready_to_send(&widgets) {
             self.send_in_flight.set(false);
-            self.toasts.add_toast(crate::toast::plain(message));
+            self.toasts.add_toast(crate::toast::plain(&message));
             return;
         }
         let sender = sender.clone();
@@ -179,7 +179,7 @@ impl MailModel {
             return;
         }
         if let Err(message) = ready_to_send(&self.composer) {
-            self.toasts.add_toast(crate::toast::plain(message));
+            self.toasts.add_toast(crate::toast::plain(&message));
             return;
         }
         // Demo mode sends at once, unless the user asked for a delay: then it
@@ -223,7 +223,7 @@ impl MailModel {
         }
         let window = self.composer_windows.get(&id).expect("checked above");
         if let Err(message) = ready_to_send(&window.widgets) {
-            self.toasts.add_toast(crate::toast::plain(message));
+            self.toasts.add_toast(crate::toast::plain(&message));
             return;
         }
         if self.mock && crate::settings::send_delay_seconds() == 0 {

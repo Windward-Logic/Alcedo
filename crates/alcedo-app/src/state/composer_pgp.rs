@@ -25,7 +25,10 @@
 //! Nothing here touches a key or a passphrase: the state holds only the
 //! public facts the engine reports ([`PgpAccountState`]).
 
-use alcedo_core::{AccountId, EncryptReadiness, PgpAccountState, recipient_encrypt_ready};
+use alcedo_core::{
+    AccountId, EncryptReadiness, EncryptRefusal, PgpAccountState, account_encrypt_readiness,
+    encrypt_refusal,
+};
 use alcedo_i18n::{tr, trf};
 
 use super::composing::Composer;
@@ -50,10 +53,7 @@ enum Readiness {
 }
 
 fn readiness(keys: Option<&PgpAccountState>, composer: &Composer) -> Readiness {
-    let Some(keys) = keys.filter(|keys| keys.own.is_some()) else {
-        return Readiness::NoKey;
-    };
-    match recipient_encrypt_ready(&composer.recipient_texts(), &keys.peers, true) {
+    match account_encrypt_readiness(keys, &composer.recipient_texts()) {
         EncryptReadiness::Ready => Readiness::Ready,
         EncryptReadiness::Missing(emails) => Readiness::Missing(emails),
         EncryptReadiness::MissingOwn => Readiness::NoKey,
@@ -113,14 +113,13 @@ pub(super) fn dto(state: &AppState, composer: &Composer) -> Option<Box<ComposerP
 /// Why a message set to be encrypted cannot go now, in the words of the
 /// note: the recipients with no public key, or no key of its own.
 pub(super) fn send_refusal(state: &AppState, composer: &Composer) -> Option<String> {
-    if !composer.pgp.encrypt {
-        return None;
-    }
-    match readiness(pgp_keys::account_keys(state, composer.account), composer) {
-        Readiness::Missing(emails) => Some(missing_note(&emails)),
-        Readiness::NoKey => Some(no_own_key_note()),
-        Readiness::Ready => None,
-    }
+    // The rule is shared with GNOME (`alcedo_core::encrypt_refusal`).
+    let keys = pgp_keys::account_keys(state, composer.account);
+    let refusal = encrypt_refusal(composer.pgp.encrypt, keys, &composer.recipient_texts())?;
+    Some(match refusal {
+        EncryptRefusal::NoOwnKey => no_own_key_note(),
+        EncryptRefusal::MissingKeys(emails) => missing_note(&emails),
+    })
 }
 
 /// GNOME's words for a message that has no key of its own to encrypt with.
