@@ -2326,7 +2326,9 @@ pub fn flush_compose_draft_then(
     }
 }
 
-fn split_addresses(input: &str) -> Vec<String> {
+/// A `mailto:` address list (comma-separated, as RFC 6068 writes it) as one
+/// entry per address.
+pub(crate) fn split_addresses(input: &str) -> Vec<String> {
     input
         .split(',')
         .map(str::trim)

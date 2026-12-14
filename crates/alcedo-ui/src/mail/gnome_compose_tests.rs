@@ -28,6 +28,25 @@ fn write_to_over_an_open_draft_keeps_the_draft_and_adds_the_address() {
     });
 }
 
+/// A mail link in a message can name several addresses (`mailto:a@x?to=b@y`);
+/// the reader hands them over as one comma list.
+#[test]
+fn a_mail_link_with_several_addresses_gives_one_recipient_each() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+
+        harness.send(MailMsg::ComposeMailto(
+            "alice@example.com, bob@example.com".to_string(),
+        ));
+
+        let composer = harness.mail.model().composer.clone();
+        assert_eq!(
+            composer.to_field.strings(),
+            ["alice@example.com", "bob@example.com"]
+        );
+    });
+}
+
 fn a_link_for_carol() -> MailtoPrefill {
     MailtoPrefill {
         to: "carol@example.com".to_string(),

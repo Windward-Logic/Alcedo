@@ -61,12 +61,14 @@ impl MailModel {
             }
             MailMsg::ComposeMailto(address) => {
                 // A message being written is kept: the address joins its To.
+                // A mail link may name several addresses, handed over as one
+                // comma list; each becomes its own recipient.
                 let is_open = self.mail_content_pane == MailContentPane::Composer;
                 if let Some(account) = self.compose_account() {
                     let account_id = account.id;
                     let mut draft = ComposeDraft {
                         account_id,
-                        to: vec![address.clone()],
+                        to: crate::composer::split_addresses(&address),
                         cc: Vec::new(),
                         bcc: Vec::new(),
                         subject: String::new(),
