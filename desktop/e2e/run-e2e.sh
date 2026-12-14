@@ -18,6 +18,9 @@
 # password one the mock server takes.
 # server-rules.mjs runs on ALCEDO_MOCK=server-rules: Alice's server has another
 # program's filters, and Replace puts the demo's rules there.
+# Every run also has fake-desktop-bus.py on the private bus (a notification
+# server and a tray watcher, which the headless shell lacks); it is stopped,
+# and checked gone, when the run ends. desktop-bus.mjs checks it answers.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # Only inside headless.sh's private session: on any other bus the app's helpers
@@ -30,8 +33,61 @@ SCRIPT=$1
 shift
 APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}
 WORK=$(mktemp -d)
+DRIVER_PID='' COUNTER_PID='' FAKE_PID=''
+# One clean-up for every way the run ends; set before anything starts.
+bus_has() {
+  gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.NameHasOwner "$1" 2>/dev/null | grep -q true
+}
+cleanup() {
+  local status=$?
+  set +e
+  [ -n "$DRIVER_PID" ] && kill "$DRIVER_PID" 2>/dev/null
+  [ -n "$COUNTER_PID" ] && kill "$COUNTER_PID" 2>/dev/null
+  if [ -n "$FAKE_PID" ]; then
+    kill "$FAKE_PID" 2>/dev/null
+    wait "$FAKE_PID" 2>/dev/null
+    local gone=0
+    for _ in $(seq 1 20); do
+      if ! kill -0 "$FAKE_PID" 2>/dev/null && ! bus_has org.freedesktop.Notifications; then
+        gone=1
+        break
+      fi
+      sleep 0.1
+    done
+    if [ "$gone" = 1 ]; then
+      echo "run-e2e.sh: the fake desktop bus is gone" >&2
+    else
+      echo "run-e2e.sh: FAILED: the fake desktop bus outlived the run" >&2
+      kill -9 "$FAKE_PID" 2>/dev/null
+      status=1
+    fi
+  fi
+  rm -rf "$WORK"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM INT HUP
 python3 -I "$HERE/counter.py" 18080 18443 >"$WORK/counter.log" 2>&1 &
 COUNTER_PID=$!
+# Phase 6: the notification server and tray watcher the app's real D-Bus code
+# talks to (the headless shell has neither). Its records, one JSON line each,
+# are what the checks read.
+export E2E_DESKTOP_BUS_LOG="$WORK/desktop-bus.jsonl"
+: >"$E2E_DESKTOP_BUS_LOG"
+python3 -I "$HERE/fake-desktop-bus.py" "$E2E_DESKTOP_BUS_LOG" >"$WORK/desktop-bus.out" 2>&1 &
+FAKE_PID=$!
+for name in org.freedesktop.Notifications org.kde.StatusNotifierWatcher dev.alcedo.E2E.FakeDesktop; do
+  for _ in $(seq 1 50); do
+    bus_has "$name" && break
+    sleep 0.1
+  done
+  bus_has "$name" || {
+    echo "run-e2e.sh: the fake desktop bus did not take $name" >&2
+    cat "$WORK/desktop-bus.out" >&2
+    exit 2
+  }
+done
 # Links never reach a real browser: xdg-open (what the opener runs first) and
 # gio are stubs that only write their arguments to opened.log.
 mkdir -p "$WORK/bin"
@@ -41,6 +97,8 @@ for opener in xdg-open gio; do
 done
 touch "$WORK/opened.log"
 export PATH="$WORK/bin:$PATH"
+# Also where an e2e run's file opener writes each file it opens (one path a
+# line): attachments never reach a real program.
 export E2E_OPENED_LOG="$WORK/opened.log"
 # Mock engine and throwaway settings only: the real mail store is never opened.
 export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
@@ -61,9 +119,21 @@ mkdir -p "$ALCEDO_E2E_PICK_DIR"
 # waits instead of signing in at once (debug builds on mock data only). Not
 # created here: the check makes and deletes it.
 export ALCEDO_E2E_SIGN_IN_HOLD="$WORK/sign-in-hold"
+# Phase 6, read only by a debug build on mock data inside the sandbox:
+# where every save dialog answers (the dialog cannot be driven) ...
+export ALCEDO_E2E_SAVE_DIR="$WORK/saved"
+mkdir -p "$ALCEDO_E2E_SAVE_DIR"
+# ... each copied text, as one JSON string a line ...
+export ALCEDO_E2E_CLIPBOARD_LOG="$WORK/clipboard.log"
+touch "$ALCEDO_E2E_CLIPBOARD_LOG"
+# ... and new demo mail: each file a check puts here (1-contact, 2-code,
+# 3-blocked) delivers one mail to the first Inbox, and is deleted.
+export ALCEDO_E2E_DELIVER="$WORK/deliver"
+mkdir -p "$ALCEDO_E2E_DELIVER"
+# ALCEDO_E2E_NETWORK (online, limited, portal, local, offline) is not set here:
+# only network.mjs's run sets it, so every other check sees the host's state.
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &
 DRIVER_PID=$!
-trap 'kill $DRIVER_PID $COUNTER_PID 2>/dev/null; rm -rf "$WORK"' EXIT
 for _ in $(seq 1 50); do
   curl -sf http://127.0.0.1:4444/status >/dev/null && break
   sleep 0.1

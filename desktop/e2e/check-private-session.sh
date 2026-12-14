@@ -30,6 +30,17 @@ else
   esac
 fi
 
+# 2b. The fake desktop bus (run-e2e.sh's notification server and tray watcher)
+#     refuses to start on any bus but the sandbox's, before it touches one.
+if out=$(dbus-run-session -- python3 -I "$HERE/fake-desktop-bus.py" /dev/null 2>&1); then
+  fail "the fake desktop bus started outside the sandbox"
+else
+  case "$out" in
+    *"run it inside e2e/private-session.sh"*) pass "the fake desktop bus refuses a plain dbus-run-session" ;;
+    *) fail "the fake desktop bus failed for another reason: $out" ;;
+  esac
+fi
+
 # 3. Inside the sandbox, with the headless shell running (the full harness).
 INSIDE=$(cat <<'EOF'
 set -u

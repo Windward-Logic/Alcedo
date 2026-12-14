@@ -1,4 +1,9 @@
-// A small WebDriver client for the end-to-end checks (tauri-driver on 4444).
+// A small WebDriver client for the end-to-end checks (tauri-driver on 4444),
+// and the calls the checks make to run-e2e.sh's fake desktop bus.
+import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
+
 const DRIVER = 'http://127.0.0.1:4444';
 
 async function wd(method, path, body) {
@@ -54,10 +59,14 @@ function rightClickActions(element) {
   ];
 }
 
-/** Start the app at `application` and return helpers bound to its session. */
-export async function openApp(application) {
+/**
+ * Start the app at `application` with the command-line `args` (none when not
+ * given) and return helpers bound to its session.
+ */
+export async function openApp(application, args) {
+  const options = args === undefined ? { application } : { application, args };
   const session = await wd('POST', '/session', {
-    capabilities: { alwaysMatch: { 'tauri:options': { application } } },
+    capabilities: { alwaysMatch: { 'tauri:options': options } },
   });
   const at = (path) => `/session/${session.sessionId}${path}`;
   return {
@@ -98,3 +107,52 @@ export async function waitUntil(what, check, timeoutMs = 10_000) {
 }
 
 export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const run = promisify(execFile);
+
+/**
+ * Call a method of the fake desktop bus's control interface
+ * (`fake-desktop-bus.py`: InvokeAction, EmitActivationToken, Close,
+ * ActivateItem, MenuEvent, MenuLabels, Items, …). Each argument is GVariant
+ * text, as `gdbus call` takes it: `gv.u(1)`, `gv.s('default')`. Returns
+ * gdbus's printed answer, such as `(['1:Show Alcedo'],)`.
+ */
+export async function fakeDesktop(method, ...args) {
+  const { stdout } = await run(
+    'gdbus',
+    [
+      'call',
+      '--session',
+      '--dest',
+      'dev.alcedo.E2E.FakeDesktop',
+      '--object-path',
+      '/dev/alcedo/E2E',
+      '--method',
+      `dev.alcedo.E2E.FakeDesktop.${method}`,
+      ...args,
+    ],
+    { timeout: 10_000 },
+  );
+  return stdout.trim();
+}
+
+/** GVariant text for `fakeDesktop`'s arguments. */
+export const gv = {
+  u: (value) => `uint32 ${value}`,
+  i: (value) => `int32 ${value}`,
+  s: (text) => `'${String(text).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`,
+};
+
+/**
+ * What the fake desktop bus has recorded so far (one object per call or
+ * signal it saw), only those of `kind` when given: `notify`,
+ * `close-notification`, `tray-register`, `tray-unregister`, `launcher`,
+ * `item-activated`, `menu-event`, …
+ */
+export function desktopBusRecords(kind) {
+  const records = readFileSync(process.env.E2E_DESKTOP_BUS_LOG, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line));
+  return kind === undefined ? records : records.filter((record) => record.kind === kind);
+}
