@@ -472,6 +472,22 @@ fn end_without_a_dot(name: &mut String) {
     }
 }
 
+/// The file name "Save to File…" suggests for a whole message: its subject,
+/// cleaned as a file name, with `.eml` (GNOME `source_viewer.rs`).
+pub fn suggested_eml_filename(subject: &str) -> String {
+    let trimmed = subject.trim();
+    let base = if trimmed.is_empty() {
+        "message".to_string()
+    } else {
+        sanitize_filename(trimmed, "message")
+    };
+    if base.ends_with(".eml") {
+        base
+    } else {
+        format!("{base}.eml")
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -992,5 +1008,13 @@ pub(crate) mod tests {
             SaveSummary { saved: 1, total: 3 }.user_message(),
             "Saved 1 of 3 attachments"
         );
+    }
+
+    #[test]
+    fn a_message_is_saved_under_its_subject_as_eml() {
+        assert_eq!(suggested_eml_filename("Project notes"), "Project_notes.eml");
+        assert_eq!(suggested_eml_filename("  "), "message.eml");
+        assert_eq!(suggested_eml_filename("old.eml"), "old.eml");
+        assert!(!suggested_eml_filename("../etc/passwd").contains('/'));
     }
 }

@@ -2,7 +2,8 @@
 
 use std::cell::Cell;
 
-use chrono::{DateTime, Offset, TimeZone, Timelike, Utc};
+use alcedo_app::invite_banner::{self, ClockStyle};
+use chrono::{DateTime, TimeZone};
 use relm4::gtk::gio;
 use relm4::gtk::prelude::*;
 
@@ -40,51 +41,20 @@ pub fn use_24h() -> bool {
     CLOCK_24H.with(|c| c.get())
 }
 
-/// Format wall clock parts using the given mode.
+/// Format wall clock parts using the given mode (shared rule:
+/// `alcedo_app::invite_banner::format_clock`).
 pub fn format_clock(hour: u32, minute: u32, use_24h: bool) -> String {
-    if use_24h {
-        return format!("{hour:02}:{minute:02}");
-    }
-    let mut h12 = hour % 12;
-    if h12 == 0 {
-        h12 = 12;
-    }
-    let ampm = if hour < 12 { "AM" } else { "PM" };
-    format!("{h12}:{minute:02} {ampm}")
+    invite_banner::format_clock(hour, minute, ClockStyle::from_24h(use_24h))
+}
+
+/// The desktop's clock style, as `org.gnome.desktop.interface` sets it.
+pub fn clock_style() -> ClockStyle {
+    ClockStyle::from_24h(use_24h())
 }
 
 /// Format a zoned instant for display using system clock style.
 pub fn format_time_of_day<Z: TimeZone>(dt: &DateTime<Z>) -> String {
-    format_clock(dt.hour(), dt.minute(), use_24h())
-}
-
-/// "9:00 AM – 10:00 AM EST (event time zone, America/New_York)" when the event's
-/// zone differs from the viewer's at `at`; `None` when they agree or the zone
-/// is unknown.
-pub fn event_time_zone_subline(
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
-    at: DateTime<Utc>,
-    viewer: chrono_tz::Tz,
-    event_iana: &str,
-) -> Option<String> {
-    let event_tz: chrono_tz::Tz = event_iana.parse().ok()?;
-    let v_off = at.with_timezone(&viewer).offset().fix().local_minus_utc();
-    let e_off = at.with_timezone(&event_tz).offset().fix().local_minus_utc();
-    if v_off == e_off {
-        return None;
-    }
-    let s = start.with_timezone(&event_tz);
-    let e = end.with_timezone(&event_tz);
-    let abbr =
-        alcedo_core::zone_abbreviation(start, event_iana).unwrap_or_else(|| event_iana.to_string());
-    Some(format!(
-        "{} – {} {} (event time zone, {})",
-        format_time_of_day(&s),
-        format_time_of_day(&e),
-        abbr,
-        event_iana
-    ))
+    invite_banner::format_time_of_day(dt, clock_style())
 }
 
 #[cfg(test)]

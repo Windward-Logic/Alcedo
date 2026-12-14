@@ -82,6 +82,7 @@ dependencies = [
  "alcedo-html",
  "alcedo-i18n",
  "chrono",
+ "chrono-tz",
  "directories",
  "flume 0.11.1",
  "icu_normalizer",

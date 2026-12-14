@@ -4,10 +4,7 @@ use alcedo_i18n::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use alcedo_core::{
-    CalendarEventDraft, InviteMethod, ParticipationStatus, build_ics,
-    draft_from_google_template_url,
-};
+use alcedo_core::{ParticipationStatus, build_ics, draft_from_google_template_url};
 use alcedo_widgets::CidCache;
 use relm4::adw::prelude::*;
 use relm4::gtk;
@@ -44,27 +41,6 @@ pub(crate) fn offer_add_to_calendar(
         .root()
         .and_then(|root| root.downcast::<gtk::Window>().ok());
     crate::reader::open_attachment_file(cache, &invite.sha256, &invite.filename, parent);
-}
-
-/// True when Accept / Tentative / Decline should appear.
-pub fn rsvp_available(
-    method: InviteMethod,
-    drafts: &[CalendarEventDraft],
-    account_email: &str,
-) -> bool {
-    if method != InviteMethod::Request {
-        return false;
-    }
-    let Some(d) = drafts.first() else {
-        return false;
-    };
-    if d.cancelled {
-        return false;
-    }
-    let Some(org) = d.details.organizer.as_ref() else {
-        return false;
-    };
-    !org.email.eq_ignore_ascii_case(account_email.trim())
 }
 
 pub fn build_rsvp_buttons(on_choice: Rc<dyn Fn(ParticipationStatus)>) -> gtk::Box {
@@ -158,59 +134,5 @@ impl MeetingBannerHandles {
             sha256: String::new(),
             filename: String::new(),
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use alcedo_core::EventDetails;
-
-    fn draft_with_org(email: &str) -> CalendarEventDraft {
-        CalendarEventDraft {
-            uid: "u".into(),
-            summary: "s".into(),
-            location: None,
-            description: None,
-            start: chrono::Utc::now(),
-            end: chrono::Utc::now(),
-            all_day: false,
-            recurrence_id: None,
-            rrule: None,
-            source_message_id: None,
-            cancelled: false,
-            details: EventDetails {
-                organizer: Some(alcedo_core::EventPerson {
-                    email: email.into(),
-                    name: None,
-                }),
-                ..Default::default()
-            },
-        }
-    }
-
-    #[test]
-    fn rsvp_available_rules() {
-        let d = draft_with_org("org@x.com");
-        assert!(rsvp_available(
-            InviteMethod::Request,
-            std::slice::from_ref(&d),
-            "me@x.com"
-        ));
-    }
-
-    #[test]
-    fn rsvp_hidden_when_you_are_organizer_or_cancelled_or_publish() {
-        let d = draft_with_org("me@x.com");
-        assert!(!rsvp_available(InviteMethod::Request, &[d], "me@x.com"));
-        let mut cancelled = draft_with_org("org@x.com");
-        cancelled.cancelled = true;
-        assert!(!rsvp_available(
-            InviteMethod::Request,
-            &[cancelled],
-            "me@x.com"
-        ));
-        let d2 = draft_with_org("org@x.com");
-        assert!(!rsvp_available(InviteMethod::Publish, &[d2], "me@x.com"));
     }
 }

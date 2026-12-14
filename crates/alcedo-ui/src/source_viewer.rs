@@ -3,24 +3,10 @@
 use alcedo_i18n::{tr, trs};
 use relm4::adw;
 
-use crate::attachment_save::sanitize_filename;
+pub use crate::attachment_save::suggested_eml_filename;
 use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::gio;
-
-pub fn suggested_eml_filename(subject: &str) -> String {
-    let trimmed = subject.trim();
-    let base = if trimmed.is_empty() {
-        "message".to_string()
-    } else {
-        sanitize_filename(trimmed, "message")
-    };
-    if base.ends_with(".eml") {
-        base
-    } else {
-        format!("{base}.eml")
-    }
-}
 
 fn dialog_parent(parent: &gtk::Widget) -> Option<gtk::Window> {
     parent

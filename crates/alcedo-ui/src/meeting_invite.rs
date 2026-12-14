@@ -1,13 +1,17 @@
 //! Meeting invitation banner: summary, RSVP and "Add to Calendar".
 
-use alcedo_i18n::{ntr, tr, trc, trf};
+use alcedo_i18n::tr;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+pub use alcedo_app::invite_banner::response_summary;
+use alcedo_app::invite_banner::{
+    WhenFormat, format_invite_when as shared_invite_when, invitation_title, invite_text,
+    loading_text, unreadable_text,
+};
 use alcedo_core::{
     BodyAttachment, MessageId, ParticipationStatus, is_calendar_part, parse_ics_with_method,
-    zone_abbreviation,
 };
 use alcedo_widgets::CidCache;
 use chrono::{DateTime, Utc};
@@ -16,11 +20,9 @@ use relm4::adw::prelude::*;
 use relm4::gtk;
 
 use crate::app::AppMsg;
-use crate::calendar_clock::{event_time_zone_subline, format_time_of_day};
+use crate::calendar_clock::clock_style;
 use crate::extension::CalendarInvite;
-use crate::meeting_rsvp::{
-    MeetingBannerHandles, build_rsvp_buttons, offer_add_to_calendar, rsvp_available,
-};
+use crate::meeting_rsvp::{MeetingBannerHandles, build_rsvp_buttons, offer_add_to_calendar};
 
 /// Reader widgets for a calendar invitation banner.
 pub struct MeetingBanner {
@@ -43,18 +45,6 @@ pub struct MeetingBanner {
     responses: Rc<RefCell<HashMap<MessageId, ParticipationStatus>>>,
 }
 
-/// The line that replaces the RSVP buttons after a reply is sent.
-pub fn response_summary(status: ParticipationStatus) -> String {
-    match status {
-        ParticipationStatus::Accepted => tr!("You accepted · reply sent"),
-        ParticipationStatus::Tentative => tr!("You replied tentative · reply sent"),
-        ParticipationStatus::Declined => tr!("You declined · reply sent"),
-        ParticipationStatus::NeedsAction | ParticipationStatus::Delegated => {
-            tr!("Reply sent")
-        }
-    }
-}
-
 /// Format event start/end for the reader banner (viewer zone, with abbreviation).
 pub fn format_invite_when(start: DateTime<Utc>, end: DateTime<Utc>, all_day: bool) -> String {
     format_invite_when_with_zones(start, end, all_day, chrono_tz::Tz::UTC)
@@ -67,58 +57,17 @@ pub fn format_invite_when_with_zones(
     all_day: bool,
     viewer: chrono_tz::Tz,
 ) -> String {
-    if all_day {
-        let day = crate::local_time::format_date(
-            start.naive_utc().date(),
-            &trc!("strftime pattern: short month, day", "%b %d"),
-        );
-        return trf!("{date} (all day)", date = day);
-    }
-
-    let start_v = start.with_timezone(&viewer);
-    let end_v = end.with_timezone(&viewer);
-    let abbr = zone_abbreviation(start, viewer.name()).unwrap_or_else(|| viewer.name().to_string());
-    let day_pattern = trc!("strftime pattern: short weekday, month, day", "%a, %b %d");
-    let start_day = crate::local_time::format_date(start_v.date_naive(), &day_pattern);
-    if start_v.date_naive() == end_v.date_naive() {
-        // TRANSLATORS: a meeting on one day, e.g. "Mon, Sep 07, 9:00 AM – 10:00 AM · CEST".
-        return trf!(
-            "{date}, {start} – {end} · {zone}",
-            date = start_day,
-            start = format_time_of_day(&start_v),
-            end = format_time_of_day(&end_v),
-            zone = abbr
-        );
-    }
-    // TRANSLATORS: a meeting across days, e.g. "Mon, Sep 07, 9:00 AM – Tue, Sep 08, 10:00 AM · CEST".
-    trf!(
-        "{start_date}, {start_time} – {end_date}, {end_time} · {zone}",
-        start_date = start_day,
-        start_time = format_time_of_day(&start_v),
-        end_date = crate::local_time::format_date(end_v.date_naive(), &day_pattern),
-        end_time = format_time_of_day(&end_v),
-        zone = abbr
-    )
+    shared_invite_when(start, end, all_day, &when_format(viewer))
 }
 
-fn append_event_zone_extra(
-    base: &str,
-    start: DateTime<Utc>,
-    end: DateTime<Utc>,
-    all_day: bool,
-    viewer: chrono_tz::Tz,
-    event_iana: Option<&str>,
-) -> String {
-    if all_day {
-        return base.to_string();
+/// The "when" line's look here: the desktop's clock setting and GLib's
+/// dates in the user's language.
+fn when_format(viewer: chrono_tz::Tz) -> WhenFormat<'static> {
+    WhenFormat {
+        viewer,
+        clock: clock_style(),
+        write_date: &crate::local_time::format_date,
     }
-    let Some(iana) = event_iana.filter(|s| !s.is_empty()) else {
-        return base.to_string();
-    };
-    let Some(extra) = event_time_zone_subline(start, end, start, viewer, iana) else {
-        return base.to_string();
-    };
-    format!("{base} · {}", extra.lines().next().unwrap_or(&extra))
 }
 
 /// Build a hidden meeting banner inserted below the reader header zone.
@@ -350,15 +299,13 @@ pub fn update_meeting_banner(
     };
 
     banner.root.set_visible(true);
-    banner.title.set_label(&tr!("Calendar invitation"));
-    banner.when.set_label(&tr!("Loading calendar file…"));
+    banner.title.set_label(&invitation_title());
+    banner.when.set_label(&loading_text());
     banner.where_label.set_label("");
     banner.where_label.set_visible(false);
     banner.add_btn.set_sensitive(false);
     banner.rsvp_box.set_visible(false);
-    banner
-        .add_btn
-        .set_tooltip_text(Some(&tr!("Loading calendar file…")));
+    banner.add_btn.set_tooltip_text(Some(&loading_text()));
     *banner.button_ready.borrow_mut() = false;
     *banner.state.borrow_mut() = Some(CalendarInvite {
         drafts: Vec::new(),
@@ -377,36 +324,22 @@ pub fn update_meeting_banner(
         .and_then(|n| n.parse::<chrono_tz::Tz>().ok())
         .unwrap_or(chrono_tz::Tz::UTC);
 
-    match parse_ics_with_method(&bytes) {
-        Ok(parsed) if !parsed.drafts.is_empty() => {
-            let method = parsed.method;
-            let mut drafts = parsed.drafts;
-            let extra = drafts.len().saturating_sub(1);
-            let first = &drafts[0];
-            let mut title = first.summary.clone();
-            if extra > 0 {
-                title = ntr!(
-                    "{title} (+{n} more)",
-                    "{title} (+{n} more)",
-                    extra,
-                    title = title
-                );
-            }
-            banner.title.set_label(&title);
+    let parsed = parse_ics_with_method(&bytes).ok();
+    let shown = parsed.and_then(|parsed| {
+        let text = invite_text(
+            parsed.method,
+            &parsed.drafts,
+            account_email,
+            &when_format(viewer),
+        )?;
+        Some((parsed.drafts, text))
+    });
+    match shown {
+        Some((drafts, text)) => {
+            banner.title.set_label(&text.title);
+            banner.when.set_label(&text.when);
 
-            let mut when_text =
-                format_invite_when_with_zones(first.start, first.end, first.all_day, viewer);
-            when_text = append_event_zone_extra(
-                &when_text,
-                first.start,
-                first.end,
-                first.all_day,
-                viewer,
-                first.details.time_zone.as_deref(),
-            );
-            banner.when.set_label(&when_text);
-
-            if first.cancelled {
+            if text.is_cancelled {
                 banner.root.add_css_class("alcedo-meeting-banner-cancelled");
             } else {
                 banner
@@ -414,9 +347,7 @@ pub fn update_meeting_banner(
                     .remove_css_class("alcedo-meeting-banner-cancelled");
             }
 
-            let show_rsvp = rsvp_available(method, &drafts, account_email) && !first.cancelled;
-
-            if show_rsvp {
+            if text.offers_reply {
                 banner.add_btn.set_visible(false);
                 banner.rsvp_box.set_visible(true);
                 banner.rsvp_box.set_sensitive(true);
@@ -440,24 +371,13 @@ pub fn update_meeting_banner(
                 if let Some(status) = sent {
                     banner.show_response(status);
                 }
-                banner
-                    .add_btn
-                    .set_tooltip_text(Some(&tr!("Respond using the buttons")));
             } else {
                 banner.rsvp_box.set_visible(false);
                 banner.add_btn.set_visible(true);
-                if first.cancelled {
-                    banner
-                        .add_btn
-                        .set_tooltip_text(Some(&tr!("Add this cancelled meeting to a calendar")));
-                } else {
-                    banner
-                        .add_btn
-                        .set_tooltip_text(Some(&tr!("Add this meeting to a calendar")));
-                }
             }
+            banner.add_btn.set_tooltip_text(Some(&text.add_tooltip));
 
-            if let Some(location) = &first.location {
+            if let Some(location) = &text.location {
                 banner.where_label.set_label(location);
                 banner.where_label.set_visible(true);
             } else {
@@ -467,11 +387,11 @@ pub fn update_meeting_banner(
             banner.add_btn.set_sensitive(true);
             *banner.button_ready.borrow_mut() = true;
             if let Some(state) = banner.state.borrow_mut().as_mut() {
-                state.drafts = std::mem::take(&mut drafts);
+                state.drafts = drafts;
                 state.ics = ics;
             }
         }
-        Ok(_) | Err(_) => {
+        None => {
             banner.when.set_label("");
             banner.where_label.set_visible(false);
             banner.rsvp_box.set_visible(false);
@@ -480,9 +400,7 @@ pub fn update_meeting_banner(
                 .root
                 .remove_css_class("alcedo-meeting-banner-cancelled");
             banner.add_btn.set_sensitive(false);
-            banner
-                .add_btn
-                .set_tooltip_text(Some(&tr!("Could not read this calendar invitation")));
+            banner.add_btn.set_tooltip_text(Some(&unreadable_text()));
             *banner.button_ready.borrow_mut() = false;
             *banner.state.borrow_mut() = None;
         }
