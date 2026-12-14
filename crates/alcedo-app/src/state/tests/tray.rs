@@ -220,3 +220,29 @@ fn quit_from_the_menu_takes_the_trays_path() {
         "no icon to stop"
     );
 }
+
+/// A link whose text names another site, so opening it asks first.
+const MISLEADING: &str = "https://evil.example/in";
+
+#[test]
+fn a_hidden_window_keeps_its_question() {
+    let mut session = Session::inbox();
+    let open = session.state.open_id().expect("a mail is open");
+    let html = format!(r#"<p><a href="{MISLEADING}">bank.example</a></p>"#);
+    session.state.apply_event(body_ready(open, &html), &base());
+    session.apply(Intent::OpenLink {
+        url: MISLEADING.into(),
+    });
+    let asked = session.question().expect("the link asks first");
+    set_close_to_tray(&mut session, true);
+
+    let hidden = close_main_window(&mut session);
+    assert_eq!(seen(&hidden), [Seen::Window(WindowCall::Hide)]);
+    let back = platform(&mut session, PlatformEvent::Tray(TrayEvent::ShowWindow));
+    assert_eq!(seen(&back), [Seen::Window(WindowCall::Present)]);
+    assert_eq!(
+        session.question(),
+        Some(asked),
+        "still waiting for an answer"
+    );
+}
