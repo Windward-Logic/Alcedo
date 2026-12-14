@@ -295,12 +295,19 @@ fn cancel_drops_the_held_key() {
 }
 
 #[test]
-fn leaving_the_page_or_removing_the_account_drops_the_held_key() {
+fn leaving_the_page_closing_the_window_or_removing_the_account_drops_the_held_key() {
     let (mut session, carol) = carol_page();
     pick_and_read(&mut session, Ok(SecretText::new(SECRET_KEY)));
     let page = page_id(&session);
     session.apply(Intent::LeaveAccountPage { page });
     assert!(!session.state.pgp_keys.has_dialog(), "back drops it");
+
+    open_page(&mut session, carol);
+    pick_and_read(&mut session, Ok(SecretText::new(SECRET_KEY)));
+    let window = prefs(&session).expect("the window").id;
+    session.apply(Intent::ClosePreferences { id: window });
+    assert!(prefs(&session).is_none(), "the window closed");
+    assert!(!session.state.pgp_keys.has_dialog(), "closing drops it");
 
     open_page(&mut session, carol);
     pick_and_read(&mut session, Ok(SecretText::new(SECRET_KEY)));
