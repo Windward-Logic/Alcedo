@@ -11,6 +11,7 @@ use relm4::adw::prelude::*;
 use relm4::gtk;
 use relm4::gtk::gio;
 use relm4::gtk::glib;
+use sha2::{Digest, Sha256};
 use tokio::runtime::Handle;
 use webkit6::prelude::*;
 use webkit6::{LoadEvent, NavigationPolicyDecision, PolicyDecisionType, WebView};
@@ -309,6 +310,26 @@ fn build_host(parent: &gtk::Window, runtime: Handle) -> HelpHost {
     }
 }
 
+/// The help window's content security policy. The page's one inline script
+/// is allowed by its hash, so no other inline script can run. Section HTML
+/// from extensions is not allowed to bring a script.
+fn help_content_security_policy(bundled: &str) -> String {
+    let script_src = inline_script_hash(bundled).unwrap_or_else(|| "'none'".to_string());
+    format!(
+        "default-src 'none'; style-src 'unsafe-inline'; script-src {script_src}; img-src 'none'; connect-src 'none'; frame-src 'none'"
+    )
+}
+
+/// The CSP hash source (`'sha256-…'`) of the first `<script>…</script>`
+/// block, over exactly the bytes between the tags.
+fn inline_script_hash(html: &str) -> Option<String> {
+    const OPEN: &str = "<script>";
+    let start = html.find(OPEN)? + OPEN.len();
+    let body = &html[start..start + html[start..].find("</script>")?];
+    let digest = Sha256::digest(body.as_bytes());
+    Some(format!("'sha256-{}'", glib::base64_encode(&digest)))
+}
+
 fn build_help_web_view() -> WebView {
     let settings = webkit6::Settings::default();
     settings.set_enable_javascript(true);
@@ -321,9 +342,7 @@ fn build_help_web_view() -> WebView {
         .web_context(&create_isolated_context())
         .network_session(&ephemeral_network_session())
         .settings(&settings)
-        .default_content_security_policy(
-            "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; frame-src 'none'",
-        )
+        .default_content_security_policy(help_content_security_policy(BUNDLED_HELP_HTML))
         .hexpand(true)
         .vexpand(true)
         .css_classes(["alcedo-help-view"])
@@ -431,6 +450,22 @@ mod tests {
             );
             assert!(valid_topic(topic));
         }
+    }
+
+    #[test]
+    fn help_csp_allows_only_the_bundled_script() {
+        // SHA-256 of "abc" is a published test vector.
+        assert_eq!(
+            inline_script_hash("<script>abc</script>").as_deref(),
+            Some("'sha256-ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0='")
+        );
+        let policy = help_content_security_policy(HELP_HTML);
+        let hash = inline_script_hash(HELP_HTML).expect("the guide has its one script");
+        assert!(policy.contains(&format!("script-src {hash};")), "{policy}");
+        assert!(!policy.contains("script-src 'unsafe-inline'"), "{policy}");
+        assert_eq!(HELP_HTML.matches("<script").count(), 1);
+        // No script in the page: no script may run.
+        assert!(help_content_security_policy("<p>x</p>").contains("script-src 'none';"));
     }
 
     #[test]
