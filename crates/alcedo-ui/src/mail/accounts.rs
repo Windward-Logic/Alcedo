@@ -209,8 +209,12 @@ impl MailModel {
                 email,
                 armored,
             } => {
+                // Only this account takes the key; another account's offer of
+                // the same address stays, so it can still be used there.
                 self.autocrypt_by_message
-                    .retain(|_, (_, offer_email, _)| offer_email != &email);
+                    .retain(|_, (offer_account, offer_email, _)| {
+                        !(*offer_account == account && offer_email == &email)
+                    });
                 self.cmd.emit(UiCommand::PgpAcceptPeer {
                     account,
                     email,
