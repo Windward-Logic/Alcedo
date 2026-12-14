@@ -1,6 +1,6 @@
 {
   "snapshot": {
-    "seq": 37,
+    "seq": 38,
     "accounts": [
       {
         "id": "11111111-1111-1111-1111-111111111111",
@@ -478,13 +478,26 @@
         "code": null,
         "reactions": {
           "chips": [],
-          "button": null,
+          "button": {
+            "label": "Add reaction",
+            "is_enabled": true,
+            "tooltip": "Add reaction",
+            "emoji": [
+              "👍",
+              "❤️",
+              "😂",
+              "🎉",
+              "😮",
+              "😢"
+            ],
+            "more_label": "More reactions…"
+          },
           "line": null,
           "original": null
         },
         "unsubscribe": {
           "state": "unavailable",
-          "label": ""
+          "label": "Unsubscribe"
         },
         "options": []
       }
@@ -1902,7 +1915,7 @@
   },
   "multi_select": {
     "snapshot": {
-      "seq": 46,
+      "seq": 47,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -3802,7 +3815,7 @@
   },
   "toast_undo": {
     "snapshot": {
-      "seq": 64,
+      "seq": 67,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -4280,13 +4293,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -5684,7 +5710,7 @@
   },
   "move_picker": {
     "snapshot": {
-      "seq": 42,
+      "seq": 44,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -6162,13 +6188,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -7682,7 +7721,7 @@
   },
   "row_menu": {
     "snapshot": {
-      "seq": 48,
+      "seq": 50,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -8160,13 +8199,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -9734,7 +9786,7 @@
   },
   "folder_menu": {
     "snapshot": {
-      "seq": 48,
+      "seq": 50,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -10212,13 +10264,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -11708,7 +11773,7 @@
   },
   "folder_editor": {
     "snapshot": {
-      "seq": 42,
+      "seq": 44,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -12186,13 +12251,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -13708,7 +13786,7 @@
   },
   "column_menu": {
     "snapshot": {
-      "seq": 42,
+      "seq": 44,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -14186,13 +14264,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -15696,7 +15787,7 @@
   },
   "conversations": {
     "snapshot": {
-      "seq": 47,
+      "seq": 48,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -16174,13 +16265,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -17593,7 +17697,7 @@
   },
   "search": {
     "snapshot": {
-      "seq": 52,
+      "seq": 54,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -18107,13 +18211,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -18746,7 +18863,7 @@
   },
   "main_menu": {
     "snapshot": {
-      "seq": 38,
+      "seq": 39,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -19224,13 +19341,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -21056,7 +21186,7 @@
   },
   "palette": {
     "snapshot": {
-      "seq": 40,
+      "seq": 41,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -21534,13 +21664,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }
@@ -23405,7 +23548,7 @@
   },
   "activity": {
     "snapshot": {
-      "seq": 66,
+      "seq": 69,
       "accounts": [
         {
           "id": "11111111-1111-1111-1111-111111111111",
@@ -23883,13 +24026,26 @@
           "code": null,
           "reactions": {
             "chips": [],
-            "button": null,
+            "button": {
+              "label": "Add reaction",
+              "is_enabled": true,
+              "tooltip": "Add reaction",
+              "emoji": [
+                "👍",
+                "❤️",
+                "😂",
+                "🎉",
+                "😮",
+                "😢"
+              ],
+              "more_label": "More reactions…"
+            },
             "line": null,
             "original": null
           },
           "unsubscribe": {
             "state": "unavailable",
-            "label": ""
+            "label": "Unsubscribe"
           },
           "options": []
         }

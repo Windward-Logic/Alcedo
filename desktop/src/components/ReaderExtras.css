@@ -1,0 +1,158 @@
+/* The verification-code box and the reaction row under a message's header
+   (GNOME 85 and 84/93). Colours from the window's variables. */
+
+.otp-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--accent-soft);
+  background: var(--accent-soft);
+}
+
+.otp-banner .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--dim-fg);
+}
+
+.otp-labels {
+  flex: 1;
+  min-width: 0;
+}
+
+.otp-title {
+  font-weight: 700;
+  font-size: calc(13 * var(--text-px));
+}
+
+.otp-code {
+  font-family: ui-monospace, 'Cantarell', monospace;
+  font-size: calc(20 * var(--text-px));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.otp-copy {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.otp-banner.copied .otp-copy {
+  opacity: 0.7;
+}
+
+.reaction-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.reaction-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reaction-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(127, 127, 127, 0.12);
+  font-size: calc(13 * var(--text-px));
+}
+
+.reaction-chip.mine {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.reaction-picker-anchor {
+  position: relative;
+  margin-left: auto;
+}
+
+.reaction-add {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.reaction-add:hover:not(:disabled) {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.reaction-dismiss {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.reaction-picker {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--view-bg);
+  color: var(--view-fg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+
+.reaction-emoji {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: calc(18 * var(--text-px));
+}
+
+.reaction-emoji:hover:not(:disabled),
+.reaction-more:hover,
+.reaction-send:hover:not(:disabled) {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.reaction-more,
+.reaction-send {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.reaction-more-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reaction-more-form input {
+  width: 6em;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--view-bg);
+  color: inherit;
+  font: inherit;
+}

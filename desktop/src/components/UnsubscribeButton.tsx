@@ -1,6 +1,5 @@
 import type { Intent } from '../bindings/Intent';
 import type { UnsubscribeDto } from '../bindings/UnsubscribeDto';
-import { t } from '../i18n/t';
 
 interface Props {
   unsubscribe: UnsubscribeDto;
@@ -8,15 +7,19 @@ interface Props {
   send(intent: Intent): void;
 }
 
-/** The header's Unsubscribe button. Until task 7.6 builds it, it stays the
- * disabled placeholder it was. */
+/** The header's Unsubscribe button. Rust says whether the message offers a way
+ * out, and whether one is under way or done; pressing it only asks Rust, which
+ * puts the question on screen. */
 export function UnsubscribeButton({ unsubscribe, message, send }: Props) {
-  void unsubscribe;
-  void message;
-  void send;
+  if (unsubscribe.state === 'unavailable') return null;
   return (
-    <button type="button" className="link-button" disabled title={t('Coming soon')}>
-      {t('Unsubscribe')}
+    <button
+      type="button"
+      className="link-button"
+      disabled={unsubscribe.state !== 'available'}
+      onClick={() => send({ type: 'Message', id: message, action: { kind: 'unsubscribe' } })}
+    >
+      {unsubscribe.label}
     </button>
   );
 }

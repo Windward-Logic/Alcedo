@@ -77,6 +77,10 @@ const PATHS = {
   // GNOME's "edit-clear": a cross in a circle, for removing a row.
   removeRow: 'M8 2a6 6 0 1 0 0 12 6 6 0 1 0 0-12zM6 6l4 4M10 6l-4 4',
   person: 'M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4',
+  // Adwaita's `face-smile-symbolic`, for the reaction button.
+  smile: 'M8 2a6 6 0 1 0 0 12A6 6 0 1 0 8 2zM5.8 9.5c.6 1.1 1.3 1.6 2.2 1.6s1.6-.5 2.2-1.6M6 6.2v.8M10 6.2v.8',
+  // Adwaita's `dialog-password-symbolic`, for the verification-code box.
+  password: 'M5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM7.5 8h6M11.5 8v2M13.5 8v1.5',
   // Adwaita's `dialog-information-symbolic` as GNOME draws it: a light bulb.
   bulb: 'M8 1.5a4.5 4.5 0 0 0-2.5 8.2v1.8h5V9.7A4.5 4.5 0 0 0 8 1.5zM6 13.5h4',
 } as const;
