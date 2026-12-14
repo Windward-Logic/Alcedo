@@ -15,8 +15,8 @@ use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
-    conversations, desktop, drafting, folder_pane, folding, identities, notices, overlays,
-    replying, rules, sending, sign_in, signing,
+    conversations, desktop, drafting, folder_pane, folding, identities, message_windows, notices,
+    overlays, replying, rules, sending, sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -132,6 +132,7 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         SyncEvent::EnvelopeUpdated(envelope) => {
             let id = envelope.id;
+            message_windows::envelope_updated(state, &envelope, now, &mut out);
             if !state.list.update(envelope) {
                 return out;
             }
@@ -189,32 +190,48 @@ pub(super) fn apply<Tz: TimeZone>(
             message_id_hdr,
             references_hdr,
             attachments_pending,
+            pgp,
             ..
         } => {
-            let Some(reader) = state.reader.as_mut().filter(|reader| reader.id == id) else {
+            if state.reader_of(id).is_none() {
                 // A prefetched body, or the user moved on.
                 return out;
-            };
+            }
             let mail = MailBody::new(html, text, &cid_pairs(&cids));
-            reader.body = Some(LoadedBody {
+            let body = LoadedBody {
                 has_remote_images: mail.has_remote_images(),
                 mail,
                 attachments_pending: attachments_pending && attachments.is_empty(),
                 attachments,
-                unsubscribe_available: list_unsubscribe.is_some_and(|list| list.has_action()),
+                list_unsubscribe: list_unsubscribe.filter(|list| list.has_action()),
+                pgp,
                 engine_allows_remote: allow_remote_images,
                 message_id_header: message_id_hdr,
                 references_header: references_hdr,
                 document: None,
-            });
-            let cids = desktop::attachments_open::body_arrived(state, id, cids, &mut out);
-            if !cids.is_empty() {
-                out.effects.push(Effect::StoreInlineImages { images: cids });
+            };
+            let mut readers: Vec<_> = state.readers_of_mut(id).collect();
+            let last = readers.pop();
+            for reader in readers {
+                reader.body = Some(body.clone());
             }
-            if mark_listed_attachments(state, id) {
-                out.patch(PatchKind::ListChanged {
-                    list: state.list_meta(),
-                });
+            if let Some(reader) = last {
+                reader.body = Some(body);
+            }
+            // The attachment bytes, the list's paperclip and a waiting reply
+            // follow the main window's open message only.
+            if state.open_id() == Some(id) {
+                let cids = desktop::attachments_open::body_arrived(state, id, cids, &mut out);
+                if !cids.is_empty() {
+                    out.effects.push(Effect::StoreInlineImages { images: cids });
+                }
+                if mark_listed_attachments(state, id) {
+                    out.patch(PatchKind::ListChanged {
+                        list: state.list_meta(),
+                    });
+                }
+            } else if !cids.is_empty() {
+                out.effects.push(Effect::StoreInlineImages { images: cids });
             }
             state.refresh_document(now, &mut out);
             replying::body_arrived(state, id, now, &mut out);

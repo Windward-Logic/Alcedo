@@ -40,6 +40,7 @@ mod identities;
 mod intents;
 mod keyboard;
 mod list;
+mod message_windows;
 mod moving;
 mod notices;
 mod overlays;
@@ -96,7 +97,7 @@ use list::ViewList;
 use notices::Notices;
 use overlays::Overlays;
 use preferences::Preferences;
-use reader::{LoadedBody, OpenReader};
+use reader::{LoadedBody, OpenReader, ReaderSlot};
 use removals::Removals;
 use restoring::Restoring;
 use rules::Rules;
@@ -347,6 +348,9 @@ pub struct AppState {
     /// Conversations opened this session, in conversation mode.
     expanded: HashSet<ThreadId>,
     reader: Option<OpenReader>,
+    /// The messages open in a window of their own, each with its own body and
+    /// per-message state, keyed like the main reader by the message.
+    window_readers: HashMap<MessageId, OpenReader>,
     removals: Removals,
     restoring: Restoring,
     overlays: Overlays,
@@ -434,6 +438,7 @@ impl AppState {
             selection: Selection::default(),
             expanded: HashSet::new(),
             reader: None,
+            window_readers: HashMap::new(),
             removals: Removals::default(),
             restoring: Restoring::default(),
             overlays: Overlays::default(),
@@ -909,32 +914,89 @@ impl AppState {
             .collect()
     }
 
-    /// Make a new document for the open message if remote images or the look
-    /// changed, and tell the front end its new address.
+    /// The reader showing `id`: the main one, else the one in a window of
+    /// its own. Every per-message rule goes through here (or
+    /// [`Self::reader_of_mut`]), never through "the open reader".
+    fn reader_of(&self, id: MessageId) -> Option<&OpenReader> {
+        self.reader
+            .as_ref()
+            .filter(|reader| reader.id == id)
+            .or_else(|| self.window_readers.get(&id))
+    }
+
+    fn reader_of_mut(&mut self, id: MessageId) -> Option<&mut OpenReader> {
+        let Self {
+            reader,
+            window_readers,
+            ..
+        } = self;
+        reader
+            .as_mut()
+            .filter(|reader| reader.id == id)
+            .or_else(|| window_readers.get_mut(&id))
+    }
+
+    /// Every reader showing `id`, the main one first (the same message can be
+    /// in the main window and in a window of its own).
+    fn readers_of_mut(&mut self, id: MessageId) -> impl Iterator<Item = &mut OpenReader> {
+        self.reader
+            .as_mut()
+            .filter(|reader| reader.id == id)
+            .into_iter()
+            .chain(self.window_readers.get_mut(&id))
+    }
+
+    /// Make new documents for the open messages (the main reader's and each
+    /// window's) if remote images or the look changed, and tell the front end
+    /// their new addresses.
     fn refresh_document<Tz: TimeZone>(&mut self, now: &DateTime<Tz>, out: &mut Outcome) {
-        let Some(id) = self.reader.as_ref().map(|reader| reader.id) else {
+        let mut windows: Vec<MessageId> = self.window_readers.keys().copied().collect();
+        windows.sort_by_key(|id| id.0);
+        let slots: Vec<ReaderSlot> = self
+            .reader
+            .iter()
+            .map(|_| ReaderSlot::Main)
+            .chain(windows.into_iter().map(ReaderSlot::Window))
+            .collect();
+        let mut stored = HashSet::new();
+        for slot in slots {
+            self.refresh_slot_document(slot, &mut stored, now, out);
+        }
+    }
+
+    fn refresh_slot_document<Tz: TimeZone>(
+        &mut self,
+        slot: ReaderSlot,
+        stored: &mut HashSet<(MessageId, String)>,
+        now: &DateTime<Tz>,
+        out: &mut Outcome,
+    ) {
+        let Some(id) = self.slot_id(slot) else {
             return;
         };
-        let Some(envelope) = self.list.find(id) else {
+        let Some(envelope) = self.envelope_of(slot) else {
             return;
         };
-        let body = self.reader.as_ref().and_then(|reader| reader.body.as_ref());
+        let body = self
+            .slot_reader(slot)
+            .and_then(|reader| reader.body.as_ref());
         let allow_remote = self.allows_remote_images(envelope, body);
         let look = self.look();
         let origin = self.config.mail_origin.clone();
-        let Some(reader) = self.reader.as_mut() else {
+        let Some(reader) = self.slot_reader_mut(slot) else {
             return;
         };
         let Some(new) = reader.refresh_document(allow_remote, &look, &origin) else {
             return;
         };
-        out.effects.push(Effect::StoreDocument {
-            message: id,
-            key: new.key,
-            document: new.document,
-        });
-        out.patch(PatchKind::Reader {
-            reader: self.reader_dto(now),
-        });
+        // The same message in two places shares one document.
+        if stored.insert((id, new.key.clone())) {
+            out.effects.push(Effect::StoreDocument {
+                message: id,
+                key: new.key,
+                document: new.document,
+            });
+        }
+        self.patch_slot(slot, now, out);
     }
 }

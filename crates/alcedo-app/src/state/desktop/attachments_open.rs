@@ -31,6 +31,7 @@ use crate::attachment_save::{SaveError, SaveItem, SaveSummary};
 use crate::compose_attachments::format_part_size;
 use crate::contract::{AttachmentAction, AttachmentDto, PatchKind, SaveAllDto};
 use crate::state::asking::{self, Ask};
+use crate::state::reader::OpenReader;
 use crate::state::{AppState, Effect, IntentError, Outcome, notices};
 
 /// One file of the open message, as this area names it to the desktop.
@@ -205,11 +206,11 @@ pub(in crate::state) fn body_arrived(
     inline
 }
 
-/// The open message's chips.
-pub(in crate::state) fn attachment_dtos(state: &AppState) -> Vec<AttachmentDto> {
-    let Some(reader) = state.reader.as_ref() else {
-        return Vec::new();
-    };
+/// The chips of the message `reader` shows.
+pub(in crate::state) fn attachment_dtos(
+    state: &AppState,
+    reader: &OpenReader,
+) -> Vec<AttachmentDto> {
     let Some(body) = reader.body.as_ref() else {
         return Vec::new();
     };
@@ -237,11 +238,8 @@ pub(in crate::state) fn attachment_dtos(state: &AppState) -> Vec<AttachmentDto> 
         .collect()
 }
 
-/// The open message's "Save all" button.
-pub(in crate::state) fn save_all_dto(state: &AppState) -> SaveAllDto {
-    let Some(reader) = state.reader.as_ref() else {
-        return SaveAllDto::Hidden;
-    };
+/// The "Save all" button of the message `reader` shows.
+pub(in crate::state) fn save_all_dto(state: &AppState, reader: &OpenReader) -> SaveAllDto {
     let Some(body) = reader.body.as_ref() else {
         return SaveAllDto::Hidden;
     };

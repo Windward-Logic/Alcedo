@@ -93,7 +93,7 @@ pub(super) fn open<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    let Some(reader) = state.reader.as_mut().filter(|reader| reader.id == id) else {
+    let Some(reader) = state.reader_of_mut(id) else {
         return Ok(());
     };
     if reader.body.is_none() {
@@ -113,9 +113,7 @@ pub(super) fn body_arrived<Tz: TimeZone>(
     out: &mut Outcome,
 ) {
     let waiting = state
-        .reader
-        .as_mut()
-        .filter(|reader| reader.id == id)
+        .reader_of_mut(id)
         .and_then(|reader| reader.pending_reply.take());
     if let Some((reply, place)) = waiting
         && let Err(error) = start(state, id, reply, place, now, out)
@@ -144,9 +142,7 @@ fn prepare<Tz: TimeZone>(
 ) -> Result<Prepared, IntentError> {
     let envelope = state.list.find(id).ok_or(IntentError::UnknownMessage)?;
     let body = state
-        .reader
-        .as_ref()
-        .filter(|reader| reader.id == id)
+        .reader_of(id)
         .and_then(|reader| reader.body.as_ref())
         .ok_or(IntentError::UnknownMessage)?;
     let account = state

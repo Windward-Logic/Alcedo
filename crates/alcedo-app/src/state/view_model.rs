@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 
 use alcedo_core::{
-    Account, AccountId, Address, Envelope, Folder, FolderId, MessageListMode, SpecialUse,
-    avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
+    Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, MessageListMode,
+    SpecialUse, avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
 };
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::desktop::attachments_open;
+use super::reader::{LoadedBody, OpenReader, ReaderSlot};
 use super::selecting::action_context;
 use super::{AppState, Outcome};
 use crate::actions::{header_dto, selection_bar_dto};
@@ -390,9 +391,34 @@ impl AppState {
             .then(|| ntr!("{n} unread", "{n} unread", thread.unread_count));
     }
 
+    /// The main window's reader.
     pub(super) fn reader_dto<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Option<ReaderDto> {
         let reader = self.reader.as_ref()?;
-        let envelope = self.list.find(reader.id)?;
+        self.reader_dto_in(ReaderSlot::Main, reader, now)
+    }
+
+    /// What the reader showing message `id` (the main one, else the one in
+    /// its own window) shows.
+    #[cfg_attr(not(test), allow(dead_code, reason = "task 7.8's windows ask for it"))]
+    pub(super) fn reader_dto_for<Tz: TimeZone>(
+        &self,
+        id: MessageId,
+        now: &DateTime<Tz>,
+    ) -> Option<ReaderDto> {
+        let (slot, reader) = match self.reader.as_ref().filter(|reader| reader.id == id) {
+            Some(reader) => (ReaderSlot::Main, reader),
+            None => (ReaderSlot::Window(id), self.window_readers.get(&id)?),
+        };
+        self.reader_dto_in(slot, reader, now)
+    }
+
+    fn reader_dto_in<Tz: TimeZone>(
+        &self,
+        slot: ReaderSlot,
+        reader: &OpenReader,
+        now: &DateTime<Tz>,
+    ) -> Option<ReaderDto> {
+        let envelope = self.envelope_of(slot)?;
         let body = reader.body.as_ref();
         let allow_remote = self.allows_remote_images(envelope, body);
         Some(ReaderDto {
@@ -409,10 +435,10 @@ impl AppState {
                 .map(|doc| doc.url.clone()),
             has_blocked_remote_images: body
                 .is_some_and(|body| body.has_remote_images && !allow_remote),
-            attachments: attachments_open::attachment_dtos(self),
+            attachments: attachments_open::attachment_dtos(self, reader),
             attachments_pending: body.is_some_and(|body| body.attachments_pending),
-            save_all: attachments_open::save_all_dto(self),
-            unsubscribe_available: body.is_some_and(|body| body.unsubscribe_available),
+            save_all: attachments_open::save_all_dto(self, reader),
+            unsubscribe_available: body.is_some_and(LoadedBody::unsubscribe_available),
         })
     }
 }

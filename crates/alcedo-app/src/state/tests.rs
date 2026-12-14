@@ -36,6 +36,7 @@ mod help;
 mod keyboard;
 mod launch;
 mod menus;
+mod message_readers;
 mod moves;
 mod network;
 mod notifying;

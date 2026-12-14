@@ -4,11 +4,14 @@
 
 use std::collections::HashMap;
 
-use alcedo_core::{BodyAttachment, MessageId};
+use alcedo_core::{BodyAttachment, Envelope, ListUnsubscribe, MessageId, PgpStatus};
+use chrono::{DateTime, TimeZone};
 use sha2::{Digest, Sha256};
 
 use super::composing::Place;
 use super::replying::Reply;
+use super::{AppState, Outcome, message_windows};
+use crate::contract::PatchKind;
 use crate::link_check::misleading_links;
 use crate::mail_document::{DocumentLook, MailBody, PreparedDocument, prepare_mail_document};
 
@@ -25,15 +28,31 @@ pub(super) struct OpenReader {
     /// when the body arrives, and is dropped with the reader if the user moves
     /// on first.
     pub pending_reply: Option<(Reply, Place)>,
+    /// The envelope of a message in a window of its own, as of the last time
+    /// the list showed it: the list on screen can move on to another folder
+    /// while the window stays. `None` for the main reader, which is always
+    /// the list's row.
+    pub pinned: Option<Envelope>,
 }
 
-#[derive(Debug)]
+/// Where a reader is kept: the main window's, or the one of a message window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ReaderSlot {
+    Main,
+    Window(MessageId),
+}
+
+#[derive(Clone, Debug)]
 pub(super) struct LoadedBody {
     pub mail: MailBody,
     pub has_remote_images: bool,
     pub attachments: Vec<BodyAttachment>,
     pub attachments_pending: bool,
-    pub unsubscribe_available: bool,
+    /// What the `List-Unsubscribe` header offers, when it offers something.
+    pub list_unsubscribe: Option<ListUnsubscribe>,
+    /// The OpenPGP outcome the engine reported for this message.
+    #[allow(dead_code, reason = "read by the reader's PGP banner (task 7.5)")]
+    pub pgp: PgpStatus,
     /// The engine already allows remote images for this message.
     pub engine_allows_remote: bool,
     /// The `Message-ID` and `References` headers: what a reply threads under.
@@ -64,6 +83,7 @@ impl OpenReader {
             body: None,
             unpicked: false,
             pending_reply: None,
+            pinned: None,
         }
     }
 
@@ -129,4 +149,58 @@ fn document_key(id: MessageId, body: &MailBody, allow_remote: bool, look: &Docum
     let digest = hash.finalize();
     let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     hex[..DOC_KEY_HEX_LEN].to_string()
+}
+
+impl LoadedBody {
+    /// The reader's "Unsubscribe" button has something to do.
+    pub fn unsubscribe_available(&self) -> bool {
+        self.list_unsubscribe
+            .as_ref()
+            .is_some_and(ListUnsubscribe::has_action)
+    }
+}
+
+impl AppState {
+    pub(super) fn slot_id(&self, slot: ReaderSlot) -> Option<MessageId> {
+        match slot {
+            ReaderSlot::Main => self.reader.as_ref().map(|reader| reader.id),
+            ReaderSlot::Window(id) => self.window_readers.contains_key(&id).then_some(id),
+        }
+    }
+
+    pub(super) fn slot_reader(&self, slot: ReaderSlot) -> Option<&OpenReader> {
+        match slot {
+            ReaderSlot::Main => self.reader.as_ref(),
+            ReaderSlot::Window(id) => self.window_readers.get(&id),
+        }
+    }
+
+    pub(super) fn slot_reader_mut(&mut self, slot: ReaderSlot) -> Option<&mut OpenReader> {
+        match slot {
+            ReaderSlot::Main => self.reader.as_mut(),
+            ReaderSlot::Window(id) => self.window_readers.get_mut(&id),
+        }
+    }
+
+    /// The envelope the reader in `slot` shows: the list's row, else (for a
+    /// window) the one kept when the window opened or the row last changed.
+    pub(super) fn envelope_of(&self, slot: ReaderSlot) -> Option<&Envelope> {
+        let reader = self.slot_reader(slot)?;
+        self.list.find(reader.id).or(reader.pinned.as_ref())
+    }
+
+    /// Tell the front end the reader in `slot` changed.
+    pub(super) fn patch_slot<Tz: TimeZone>(
+        &self,
+        slot: ReaderSlot,
+        now: &DateTime<Tz>,
+        out: &mut Outcome,
+    ) {
+        match slot {
+            ReaderSlot::Main => out.patch(PatchKind::Reader {
+                reader: self.reader_dto(now),
+            }),
+            ReaderSlot::Window(id) => message_windows::window_changed(self, id, now, out),
+        }
+    }
 }
