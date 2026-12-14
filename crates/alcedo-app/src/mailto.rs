@@ -1,6 +1,8 @@
 //! `mailto:` links (RFC 6068): the parser both apps use, moved from the GNOME
 //! composer in Phase 6 (6.6). GNOME's `alcedo_ui::composer` re-exports it.
 
+use std::collections::HashSet;
+
 /// Parsed `mailto:` launch parameters.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MailtoPrefill {
@@ -33,10 +35,10 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
         None => (rest, None),
     };
 
-    let mut to = Vec::new();
-    let mut cc = Vec::new();
-    let mut bcc = Vec::new();
-    push_addresses(&mut to, address_part);
+    let mut to = Addresses::default();
+    let mut cc = Addresses::default();
+    let mut bcc = Addresses::default();
+    to.push_from(address_part);
     let mut prefill = MailtoPrefill::default();
 
     if let Some(query) = query_part {
@@ -46,9 +48,9 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
                 None => (pair, ""),
             };
             match decode_mailto_component(key).to_ascii_lowercase().as_str() {
-                "to" => push_addresses(&mut to, value),
-                "cc" => push_addresses(&mut cc, value),
-                "bcc" => push_addresses(&mut bcc, value),
+                "to" => to.push_from(value),
+                "cc" => cc.push_from(value),
+                "bcc" => bcc.push_from(value),
                 "subject" if prefill.subject.is_empty() => {
                     prefill.subject = single_line(&decode_mailto_component(value));
                 }
@@ -60,9 +62,9 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
         }
     }
 
-    prefill.to = to.join(", ");
-    prefill.cc = cc.join(", ");
-    prefill.bcc = bcc.join(", ");
+    prefill.to = to.list.join(", ");
+    prefill.cc = cc.list.join(", ");
+    prefill.bcc = bcc.list.join(", ");
     if prefill.to.is_empty()
         && prefill.cc.is_empty()
         && prefill.bcc.is_empty()
@@ -74,12 +76,23 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
     Some(prefill)
 }
 
-fn push_addresses(out: &mut Vec<String>, raw: &str) {
-    let decoded = single_line(&decode_mailto_component(raw));
-    for address in decoded.split(',') {
-        let address = address.trim();
-        if !address.is_empty() && !out.iter().any(|seen| seen.eq_ignore_ascii_case(address)) {
-            out.push(address.to_string());
+/// One field's addresses, in the order first written, each once whatever
+/// its case. A link in a mail is read as the mail is shown, so a repeat is
+/// found in a set, not by a scan of the list.
+#[derive(Default)]
+struct Addresses {
+    list: Vec<String>,
+    seen: HashSet<String>,
+}
+
+impl Addresses {
+    fn push_from(&mut self, raw: &str) {
+        let decoded = single_line(&decode_mailto_component(raw));
+        for address in decoded.split(',') {
+            let address = address.trim();
+            if !address.is_empty() && self.seen.insert(address.to_ascii_lowercase()) {
+                self.list.push(address.to_string());
+            }
         }
     }
 }
@@ -188,5 +201,19 @@ mod tests {
         assert_eq!(prefill.to, "to@example.com");
         assert_eq!(prefill.cc, "cc@example.com");
         assert_eq!(prefill.bcc, "secret@example.com");
+    }
+
+    /// A link in a mail is read when the mail is shown: a long list of
+    /// addresses must not cost a scan of the list for each one.
+    #[test]
+    fn a_long_list_of_addresses_is_kept_once_each_in_order() {
+        let addresses: Vec<String> = (0..40_000).map(|n| format!("a{n}@example.com")).collect();
+        let again = addresses
+            .iter()
+            .map(|a| a.to_uppercase())
+            .collect::<Vec<_>>();
+        let uri = format!("mailto:{}?to={}", addresses.join(","), again.join(","));
+        let link = parse_mailto_uri(&uri).expect("a link");
+        assert_eq!(link.to, addresses.join(", "));
     }
 }
