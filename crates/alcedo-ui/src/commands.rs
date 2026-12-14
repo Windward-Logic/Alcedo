@@ -853,7 +853,11 @@ fn same_accel(a: &str, b: &str) -> bool {
     ) else {
         return a.trim() == b.trim();
     };
-    let shift_counts = key_a.to_unicode().is_none_or(char::is_alphabetic);
+    // Delete, Tab, Return and Escape have a control character as their text;
+    // Shift on them is a different key, as for a letter.
+    let shift_counts = key_a
+        .to_unicode()
+        .is_none_or(|c| c.is_alphabetic() || c.is_control());
     let mut mask = ModifierType::CONTROL_MASK
         | ModifierType::ALT_MASK
         | ModifierType::SUPER_MASK
@@ -883,6 +887,25 @@ mod tests {
             );
             assert!(!same_accel("<Control>r", "<Control>t"));
             assert!(same_accel("not a key", "not a key"));
+        });
+    }
+
+    /// Shift is only ignored on a typed symbol. Delete, Tab and Return have a
+    /// control character as their text, so Shift+Delete (Delete Permanently's
+    /// default) is not plain Delete.
+    #[test]
+    fn shift_makes_another_key_on_delete_tab_and_return() {
+        crate::test_helpers::gtk_test_run(|| {
+            assert!(!same_accel("Delete", "<Shift>Delete"));
+            assert!(!same_accel("<Shift>Tab", "Tab"));
+            assert!(!same_accel("<Shift>Return", "Return"));
+            let untouched =
+                |id: &str| catalog_entry(id).and_then(|e| e.default_accel.map(str::to_string));
+            assert_eq!(
+                accel_holder("Delete", ACTION_DELETE, untouched).map(|c| c.id),
+                None,
+                "plain Delete is free while Delete Permanently has Shift+Delete"
+            );
         });
     }
 
