@@ -1,0 +1,82 @@
+/* The meeting-invite banner (GNOME 83). Colours from the window's variables. */
+
+.invite-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.invite-icon {
+  display: flex;
+  flex: none;
+  color: var(--dim-fg);
+}
+
+.invite-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+.invite-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.invite-title {
+  font-weight: 700;
+}
+
+.invite-line,
+.invite-answered {
+  color: var(--dim-fg);
+  font-size: calc(13 * var(--text-px));
+  overflow-wrap: anywhere;
+}
+
+.invite-banner.cancelled .invite-title,
+.invite-banner.cancelled .invite-line {
+  text-decoration: line-through;
+}
+
+/* One segmented control: Accept, Tentative, Decline. */
+.invite-actions {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border-radius: 9px;
+}
+
+.invite-actions button + button {
+  border-left: 1px solid var(--border);
+}
+
+.invite-reply,
+.invite-change,
+.invite-add {
+  padding: 8px 16px;
+  background: rgba(127, 127, 127, 0.18);
+  font-weight: 700;
+}
+
+.invite-change,
+.invite-add {
+  border-radius: 9px;
+}
+
+.invite-reply.accepted {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.invite-reply.current {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.invite-banner button:disabled {
+  opacity: 0.5;
+}

@@ -1,0 +1,48 @@
+/* The reader's ⋮ "Message Options" menu (GNOME 90). */
+.reader-options {
+  position: relative;
+  display: flex;
+}
+
+.reader-options-button {
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--window-fg);
+}
+
+.reader-options-list {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  min-width: 180px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--view-bg);
+  color: var(--window-fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  text-align: left;
+}
+
+.reader-options-list button {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.reader-options-list button:hover:not(:disabled),
+.reader-options-list button:focus-visible {
+  background: var(--accent-soft);
+}
+
+.reader-options-list button:disabled {
+  opacity: 0.5;
+}
