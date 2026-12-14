@@ -12,7 +12,7 @@ use crate::test_helpers::gtk_test_run;
 
 pub(super) struct Harness {
     pub(super) mail: Controller<MailModel>,
-    window: adw::ApplicationWindow,
+    pub(super) window: adw::ApplicationWindow,
     // The model holds a handle to this runtime.
     _runtime: tokio::runtime::Runtime,
 }
@@ -172,7 +172,10 @@ impl Harness {
     }
 }
 
-fn find_widget<W: IsA<gtk::Widget>>(root: &gtk::Widget, matches: &dyn Fn(&W) -> bool) -> Option<W> {
+pub(super) fn find_widget<W: IsA<gtk::Widget>>(
+    root: &gtk::Widget,
+    matches: &dyn Fn(&W) -> bool,
+) -> Option<W> {
     if let Some(found) = root.downcast_ref::<W>().filter(|widget| matches(widget)) {
         return Some(found.clone());
     }

@@ -10,65 +10,24 @@ impl MailModel {
     pub(super) fn update_compose(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
         match msg {
             MailMsg::Compose => {
-                if self.mail_content_pane == MailContentPane::Composer {
-                    if let Some(account) = self.compose_account() {
-                        self.sync_inline_composer_from_account(account.id);
-                    }
-                    present_main_window();
-                    focus_composer_to(&self.composer);
+                let prefill = take_mailto_prefill();
+                if self.mail_content_pane != MailContentPane::Composer {
+                    self.start_new_message(prefill);
+                    return;
+                }
+                if let Some(prefill) = prefill {
+                    self.ask_before_replacing_draft_with(prefill, &sender);
                     return;
                 }
                 if let Some(account) = self.compose_account() {
-                    let account_id = account.id;
-                    let mut draft = ComposeDraft {
-                        account_id,
-                        to: Vec::new(),
-                        cc: Vec::new(),
-                        bcc: Vec::new(),
-                        subject: String::new(),
-                        body_text: String::new(),
-                        format: compose_format_for_account(account_id),
-                        request_mdn: request_mdn(),
-                        tracking_pixel_url: effective_tracking_pixel_url(),
-                        attachments: Vec::new(),
-                        inlines: Vec::new(),
-                        collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
-                        in_reply_to: None,
-                        references: None,
-                        thread_id: None,
-                        approve_contact_email: None,
-                        sign: false,
-                        encrypt: false,
-                        autocrypt_header: None,
-                        identity_id: None,
-                        custom_from: None,
-                        imap_draft: None,
-                        reaction_emoji: None,
-                    };
-                    // A `mailto:` launch parks its fields until a message
-                    // starts: they are this message's, not the empty draft's.
-                    if let Some(prefill) = take_mailto_prefill() {
-                        fill_draft_from_mailto(&mut draft, &prefill);
-                    }
-                    draft.body_text = apply_signature(
-                        &draft.body_text,
-                        draft.format,
-                        self.signatures.get(&account_id),
-                        true,
-                    );
-                    draft.inlines = signature_inlines_for_body(
-                        self.signatures.get(&account_id),
-                        &draft.body_text,
-                    );
-                    self.cmd.emit(UiCommand::Compose(draft.clone()));
-                    self.show_composer();
-                    self.bind_composer_from(&self.composer, account_id);
-                    apply_compose_draft(&self.composer, &draft, false);
-                } else {
-                    self.show_composer();
+                    self.sync_inline_composer_from_account(account.id);
                 }
                 present_main_window();
                 focus_composer_to(&self.composer);
+            }
+            MailMsg::ComposeFromLinkAfterDiscard(prefill) => {
+                self.finish_composer_discard();
+                self.start_new_message(Some(prefill));
             }
             MailMsg::CancelCompose => {
                 if self.pending_send_draft.is_some() && !self.send_surface_released {
@@ -422,6 +381,93 @@ impl MailModel {
                 .unwrap_or(id);
             self.bind_composer_from(&window.widgets, keep);
         }
+    }
+
+    /// Starts a new message in the inline composer, from a `mailto:` link's
+    /// fields when there is one. The mail pane must not show the composer yet.
+    fn start_new_message(&mut self, prefill: Option<MailtoPrefill>) {
+        if let Some(account) = self.compose_account() {
+            let account_id = account.id;
+            let mut draft = ComposeDraft {
+                account_id,
+                to: Vec::new(),
+                cc: Vec::new(),
+                bcc: Vec::new(),
+                subject: String::new(),
+                body_text: String::new(),
+                format: compose_format_for_account(account_id),
+                request_mdn: request_mdn(),
+                tracking_pixel_url: effective_tracking_pixel_url(),
+                attachments: Vec::new(),
+                inlines: Vec::new(),
+                collect_outgoing_contacts: crate::settings::collect_outgoing_contacts(),
+                in_reply_to: None,
+                references: None,
+                thread_id: None,
+                approve_contact_email: None,
+                sign: false,
+                encrypt: false,
+                autocrypt_header: None,
+                identity_id: None,
+                custom_from: None,
+                imap_draft: None,
+                reaction_emoji: None,
+            };
+            // A `mailto:` launch parks its fields until a message
+            // starts: they are this message's, not the empty draft's.
+            if let Some(prefill) = &prefill {
+                fill_draft_from_mailto(&mut draft, prefill);
+            }
+            draft.body_text = apply_signature(
+                &draft.body_text,
+                draft.format,
+                self.signatures.get(&account_id),
+                true,
+            );
+            draft.inlines =
+                signature_inlines_for_body(self.signatures.get(&account_id), &draft.body_text);
+            self.cmd.emit(UiCommand::Compose(draft.clone()));
+            self.show_composer();
+            self.bind_composer_from(&self.composer, account_id);
+            apply_compose_draft(&self.composer, &draft, false);
+        } else {
+            self.show_composer();
+        }
+        present_main_window();
+        focus_composer_to(&self.composer);
+    }
+
+    /// A `mailto:` link arrived while a message is open. With something typed
+    /// the user is asked (as for Cancel); Discard starts the link's message,
+    /// Keep editing drops the link, so its fields cannot reach a later message.
+    fn ask_before_replacing_draft_with(
+        &mut self,
+        prefill: MailtoPrefill,
+        sender: &ComponentSender<MailModel>,
+    ) {
+        present_main_window();
+        if self.pending_send_draft.is_some() && !self.send_surface_released {
+            return;
+        }
+        let composer = self.composer.clone();
+        let cmd = self.cmd.clone();
+        let sender = sender.clone();
+        confirm_discard_composer(&self.composer, Some(&self.window), move || {
+            // A flush already under way must not save the discarded draft back.
+            composer.suspend_autosave();
+            let account = composer
+                .draft_saved_account()
+                .unwrap_or_else(|| composer.from_account_id());
+            if let Some(command) = composer
+                .imap_draft
+                .borrow()
+                .as_ref()
+                .and_then(|imap| delete_imap_draft_command(account, imap))
+            {
+                cmd.emit(command);
+            }
+            sender.input(MailMsg::ComposeFromLinkAfterDiscard(prefill.clone()));
+        });
     }
 
     /// Close the composer without writing Drafts. Used after an explicit discard.

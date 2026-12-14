@@ -62,12 +62,13 @@ use crate::compose_draft_store::{
 };
 use crate::compose_snippets::{open_snippet_editor, refresh_snippets_prefs};
 use crate::composer::{
-    ComposeSendChrome, ComposerHooks, ComposerWidgets, ComposerWindow, apply_compose_draft,
-    apply_compose_plain_spacing, build_composer_page, clear_composer, compose_draft_from_widgets,
-    composer_has_draft, confirm_discard_composer, ensure_compose_draft_identity,
-    fill_draft_from_mailto, flush_compose_draft_then, focus_composer_to, imap_draft_has_server_uid,
-    imap_draft_may_be_on_server, is_untouched_new_compose, open_composer_window, ready_to_send,
-    refresh_pgp_disclosure, start_message_to, sync_composer_from_accounts, take_mailto_prefill,
+    ComposeSendChrome, ComposerHooks, ComposerWidgets, ComposerWindow, MailtoPrefill,
+    apply_compose_draft, apply_compose_plain_spacing, build_composer_page, clear_composer,
+    compose_draft_from_widgets, composer_has_draft, confirm_discard_composer,
+    ensure_compose_draft_identity, fill_draft_from_mailto, flush_compose_draft_then,
+    focus_composer_to, imap_draft_has_server_uid, imap_draft_may_be_on_server,
+    is_untouched_new_compose, open_composer_window, ready_to_send, refresh_pgp_disclosure,
+    start_message_to, sync_composer_from_accounts, take_mailto_prefill,
 };
 use crate::folder_bar::{
     FolderRestoreMatch, MailView, account_added_toast_title, bind_folder_bar,
@@ -186,6 +187,8 @@ use self::window_actions::setup_mail_window_actions;
 pub enum MailMsg {
     Compose,
     ComposeMailto(String),
+    /// The open message was discarded for a `mailto:` link: start the link's.
+    ComposeFromLinkAfterDiscard(crate::composer::MailtoPrefill),
     ShowReader,
     ShowComposer,
     RefreshPreferences,
@@ -1863,6 +1866,7 @@ impl Component for MailModel {
             | MailMsg::ComposerDiscarded
             | MailMsg::ShowComposer
             | MailMsg::ComposeMailto(..)
+            | MailMsg::ComposeFromLinkAfterDiscard(..)
             | MailMsg::ComposerWindowClosed(..)
             | MailMsg::PopOutComposer
             | MailMsg::PopOutComposerWithDraft(..)
