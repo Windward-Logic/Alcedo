@@ -96,6 +96,7 @@ impl MailModel {
         self.send_in_flight.set(false);
         self.send_surface_released = false;
         self.forget_queued_send();
+        self.invite_response_not_sent();
         if let Some(draft) = draft {
             self.restore_unsent_draft(draft, window_id, sender);
         }
