@@ -64,8 +64,7 @@ pub(in crate::state) fn quit(state: &mut AppState, out: &mut Outcome) {
 /// it always has, which the desktop does by itself.
 pub(super) fn on_close_requested(state: &mut AppState, out: &mut Outcome) {
     if state.settings.close_to_tray {
-        out.effects
-            .push(Effect::Platform(PlatformCall::Window(WindowCall::Hide)));
+        super::window_state::hide(state, out);
     }
 }
 

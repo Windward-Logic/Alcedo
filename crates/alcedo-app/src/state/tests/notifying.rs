@@ -355,6 +355,23 @@ fn no_notification_while_attending() {
 }
 
 #[test]
+fn a_window_hidden_to_the_tray_is_not_attended() {
+    let mut inbox = Inbox::new();
+    inbox.set(SettingChange::CloseToTray(true));
+    inbox.focus(true);
+    // Closed to the tray while it had the keyboard; no focus-out is relied on.
+    inbox.state.platform_event(
+        PlatformEvent::Window(MainWindowEvent::CloseRequested),
+        &base(),
+    );
+    let mail = inbox.mail("Ada", "ada@example.com", "While hidden", "");
+    let out = inbox.deliver(std::slice::from_ref(&mail));
+
+    let titles: Vec<_> = shown(&out).iter().map(|s| s.title.clone()).collect();
+    assert_eq!(titles, ["Ada"]);
+}
+
+#[test]
 fn blocked_sender_gets_none_but_a_code_does() {
     let mut inbox = Inbox::new();
     inbox.state.apply_event(

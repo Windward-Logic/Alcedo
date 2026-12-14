@@ -65,6 +65,14 @@ pub(in crate::state) fn present(out: &mut Outcome) {
         .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
 }
 
+/// Hide the main window (close to tray). Hidden, it is not attended, even
+/// before (or without) the window system's own focus-out.
+pub(in crate::state) fn hide(state: &mut AppState, out: &mut Outcome) {
+    state.desktop.window.focused = false;
+    out.effects
+        .push(Effect::Platform(PlatformCall::Window(WindowCall::Hide)));
+}
+
 /// What the state knows of the main window.
 #[derive(Debug, Default)]
 pub(in crate::state) struct WindowState {
