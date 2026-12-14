@@ -15,12 +15,12 @@ use super::fakes::Recording;
 use super::main_window::TauriMainWindow;
 use super::not_built::NotBuilt;
 use super::save_dialog::SystemSaveDialog;
-use super::{Platform, PlatformSink, Tray};
+use super::{Clipboard, Notifier, Platform, PlatformSink, Tray};
 
 /// The back ends `choices` names. An e2e run's opener, save dialog and
 /// clipboard write to the files `e2e` names, else to `recording`; `e2e` can
 /// also fix its network state. `events` is where back ends that hear the OS
-/// report (the tray; 6.5b, 6.8).
+/// report (the tray, notifications; 6.8).
 pub fn build(
     app: &AppHandle,
     choices: &Choices,
@@ -35,10 +35,17 @@ pub fn build(
         Backend::Real => real_tray(app, events.clone()),
         Backend::Recording => recording.seam(),
     };
+    // On Linux a notification click's activation token goes from the
+    // notifier to the clipboard and the main window.
+    #[cfg(target_os = "linux")]
+    let activation =
+        std::sync::Arc::new(super::linux::clipboard_claim::Activation::new(app.clone()));
+    #[cfg(not(target_os = "linux"))]
+    let activation = ();
     Platform {
         tray: Box::new(WithHideOnClose::new(tray, hides_on_close)),
         notifier: match choices.notifier {
-            Backend::Real => Box::new(NotBuilt::new("notifications", "6.5b")),
+            Backend::Real => real_notifier(events.clone(), &activation),
             Backend::Recording => recording.seam(),
         },
         opener: match choices.opener {
@@ -50,7 +57,7 @@ pub fn build(
             Backend::Recording => e2e.save_dialog().unwrap_or_else(|| recording.seam()),
         },
         clipboard: match choices.clipboard {
-            Backend::Real => Box::new(SystemClipboard::new(app.clone())),
+            Backend::Real => real_clipboard(app, &activation),
             Backend::Recording => e2e.clipboard().unwrap_or_else(|| recording.seam()),
         },
         badge: match choices.badge {
@@ -76,4 +83,37 @@ fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
 #[cfg(any(windows, target_os = "macos"))]
 fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
     Box::new(super::tray_tauri::TauriTray::new(app.clone(), events))
+}
+
+#[cfg(target_os = "linux")]
+type Activation = std::sync::Arc<super::linux::clipboard_claim::Activation>;
+#[cfg(not(target_os = "linux"))]
+type Activation = ();
+
+#[cfg(target_os = "linux")]
+fn real_notifier(events: PlatformSink, activation: &Activation) -> Box<dyn Notifier> {
+    Box::new(super::linux::notifications::FreedesktopNotifier::new(
+        events,
+        activation.clone(),
+    ))
+}
+
+#[cfg(windows)]
+fn real_notifier(events: PlatformSink, _activation: &Activation) -> Box<dyn Notifier> {
+    Box::new(super::native_notifier::ToastNotifier::new(events))
+}
+
+#[cfg(target_os = "macos")]
+fn real_notifier(events: PlatformSink, _activation: &Activation) -> Box<dyn Notifier> {
+    Box::new(super::native_notifier::MacNotifier::new(events))
+}
+
+#[cfg(target_os = "linux")]
+fn real_clipboard(app: &AppHandle, activation: &Activation) -> Box<dyn Clipboard> {
+    Box::new(SystemClipboard::new(app.clone(), activation.clone()))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn real_clipboard(app: &AppHandle, _activation: &Activation) -> Box<dyn Clipboard> {
+    Box::new(SystemClipboard::new(app.clone()))
 }

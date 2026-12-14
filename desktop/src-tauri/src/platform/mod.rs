@@ -27,6 +27,8 @@ mod guard_tests;
 #[cfg(target_os = "linux")]
 mod linux;
 mod main_window;
+#[cfg(any(windows, target_os = "macos"))]
+mod native_notifier;
 mod not_built;
 pub mod real;
 mod save_dialog;
