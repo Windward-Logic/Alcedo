@@ -7,6 +7,12 @@
   i18n.py check              fail on untranslated, fuzzy or stale entries, mismatched
                              placeholders, wrong plural counts, or strftime patterns GLib
                              cannot format
+  i18n.py compile-json [DIR] (web text only) write DIR/<lang>.json, the page's catalogues
+
+`--domain alcedo-desktop` (before the command) works on the desktop app's web text
+instead: t('...') and tm('...') in desktop/src, catalogues in po/alcedo-desktop/, compiled
+into desktop/src/i18n/catalogues/. Its `check` also fails when a tr! message of the
+desktop crate is missing from GNOME's catalogue, which the desktop app shares.
 
 Run directly, it works on this repository (domain `alcedo`, every crate's src/).
 Another repository that uses the alcedo-i18n crate can run the same rules on its
@@ -20,6 +26,8 @@ sit between the parenthesis and the literal. It cannot find strings that were
 never wrapped, so review new user-visible text by eye.
 """
 
+import copy
+import json
 import re
 import struct
 import sys
@@ -39,6 +47,15 @@ class Project:
     out_dir: Path
     name: str
     licence: str
+    # "rust" reads the tr! family; "ts" reads t('...') and tm('...').
+    extractor: str = "rust"
+    # Web text only: where `compile-json` writes <lang>.json.
+    json_dir: Path = None
+    # Web text only: a project whose identical msgids seed new translations.
+    seed: object = None
+    # Web text only: Rust text this app shares with `seed`'s catalogue; check
+    # fails when that catalogue lacks one of its messages.
+    shared_text: object = None
 
     @classmethod
     def for_repository(cls, root, domain, sources, name, licence):
@@ -63,6 +80,20 @@ def _alcedo_project():
 
 
 ALCEDO = _alcedo_project()
+
+
+def _desktop_project():
+    """The desktop app's web text. Its Rust text stays in GNOME's domain."""
+    root = ALCEDO.root
+    rust = Project.for_repository(root, "alcedo", [root / "desktop" / "src-tauri" / "src"], "Alcedo", "GPL-3.0-or-later")
+    return Project(
+        root, "alcedo-desktop", (root / "desktop" / "src",), root / "po" / "alcedo-desktop",
+        root / "target" / "locale", "Alcedo Desktop", "GPL-3.0-or-later",
+        extractor="ts", json_dir=root / "desktop" / "src" / "i18n" / "catalogues",
+        seed=ALCEDO, shared_text=rust)
+
+
+ALCEDO_DESKTOP = _desktop_project()
 
 PLURAL_FORMS = {
     "fr": "nplurals=2; plural=(n > 1);",
@@ -114,13 +145,18 @@ def escape(text):
             .replace("\n", "\\n").replace("\t", "\\t"))
 
 
-def extract(sources, root):
+def extract(sources, root, extractor="rust"):
     entries = {}
-    paths = sorted(path for src in sources for path in src.rglob("*.rs"))
+    if extractor == "ts":
+        paths = sorted(path for src in sources for path in src.rglob("*") if is_web_source(path))
+        find = find_web_messages
+    else:
+        paths = sorted(path for src in sources for path in src.rglob("*.rs"))
+        find = find_messages
     for path in paths:
         text = path.read_text(encoding="utf-8")
         try:
-            found = list(find_messages(text))
+            found = list(find(text))
         except ValueError as err:
             raise SystemExit(f"{path.relative_to(root)}: {err}")
         for entry, line_no, comments in found:
@@ -154,6 +190,56 @@ def find_messages(text):
             entry = Entry(unescape(first))
         comments = translator_comments(lines, line_no - 1) + translator_comments(gap.split("\n"), None)
         yield entry, line_no, comments
+
+
+# t('text') and tm('text'): the page's functions. A literal may be '...', "..." or a
+# `...` without ${}; it may start on the next line (Prettier wraps long calls).
+WEB_CALL = re.compile(
+    r"(?<![\w$.])(?:t|tm)\(\s*(?:'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"|`((?:[^`\\$]|\\.|\$(?!\{))*)`)")
+# t(name) or t(a + b): its text cannot be found, so it is refused.
+WEB_DYNAMIC_CALL = re.compile(
+    r"(?<![\w$.])(?<!function )(?:t|tm)\(\s*(?!['\"\s)]|`(?:[^`\\$]|\\.|\$(?!\{))*`)")
+JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
+JS_ESCAPE = re.compile(r"\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(.))", re.S)
+WEB_SKIPPED_DIRS = {"bindings", "test", "i18n"}
+
+
+def is_web_source(path):
+    """A page source whose text is shown: not a test, a binding or the i18n code itself."""
+    if path.suffix not in (".ts", ".tsx") or any(part in WEB_SKIPPED_DIRS for part in path.parts):
+        return False
+    return ".test." not in path.name and not path.name.endswith(".d.ts")
+
+
+def js_unescape(text):
+    def one(match):
+        code = match.group(1) or match.group(2) or match.group(3)
+        if code:
+            return chr(int(code, 16))
+        return JS_ESCAPES.get(match.group(4), match.group(4))
+    return JS_ESCAPE.sub(one, text)
+
+
+def in_comment(text, start):
+    """True when offset `start` of `text` is on a comment line or after `//`."""
+    line_start = text.rfind("\n", 0, start) + 1
+    before = text[line_start:start]
+    return before.lstrip().startswith(("*", "/*")) or "//" in before
+
+
+def find_web_messages(text):
+    """Yield (Entry, line number, translator comments) for each t()/tm() call in `text`."""
+    lines = text.split("\n")
+    for match in WEB_DYNAMIC_CALL.finditer(text):
+        if not in_comment(text, match.start()):
+            line_no = text.count("\n", 0, match.start()) + 1
+            raise ValueError(f"line {line_no}: t() needs a string literal (mark table text with tm() and call t(variable) where it is shown)")
+    for match in WEB_CALL.finditer(text):
+        if in_comment(text, match.start()):
+            continue
+        line_no = text.count("\n", 0, match.start()) + 1
+        literal = next(group for group in match.groups() if group is not None)
+        yield Entry(js_unescape(literal)), line_no, translator_comments(lines, line_no - 1)
 
 
 def translator_comments(lines, index):
@@ -299,29 +385,44 @@ def parse_po(path):
 
 
 def cmd_extract(project):
-    entries = extract(project.sources, project.root)
+    entries = extract(project.sources, project.root, project.extractor)
     write_po(project.pot, None, entries, project)
     print(f"wrote {project.shown(project.pot)}: {len(entries)} strings")
 
 
+def seed_translations(project, lang):
+    """msgid -> translation from the seed project's catalogue (plain messages only)."""
+    path = project.seed.po_dir / f"{lang}.po" if project.seed else None
+    if path is None or not path.exists():
+        return {}
+    return {e.msgid: e.msgstr for e in parse_po(path)
+            if e.context is None and e.plural is None and e.msgstr and not e.fuzzy}
+
+
 def cmd_update(project):
-    template = extract(project.sources, project.root)
+    template = extract(project.sources, project.root, project.extractor)
     write_po(project.pot, None, template, project)
     for po in sorted(project.po_dir.glob("*.po")):
         lang = po.stem
         old = {e.key: e for e in parse_po(po)}
-        merged, added = [], 0
-        for entry in template:
+        seeds = seed_translations(project, lang)
+        merged, added, seeded = [], 0, 0
+        for shared in template:
+            entry = copy.copy(shared)  # `template` is reused for every language
             previous = old.get(entry.key)
             if previous is None:
                 added += 1
             else:
                 entry.msgstr, entry.msgstr_plural, entry.fuzzy = (
                     previous.msgstr, previous.msgstr_plural, previous.fuzzy)
+            if not entry.msgstr and entry.plural is None and entry.context is None and entry.msgid in seeds:
+                entry.msgstr, entry.fuzzy = seeds[entry.msgid], False
+                seeded += 1
             merged.append(entry)
         write_po(po, lang, merged, project)
         dropped = len(set(old) - {e.key for e in template})
-        print(f"{po.name}: {len(merged)} strings, {added} new, {dropped} obsolete dropped")
+        suffix = f", {seeded} seeded" if project.seed else ""
+        print(f"{po.name}: {len(merged)} strings, {added} new{suffix}, {dropped} obsolete dropped")
 
 
 def placeholders(text):
@@ -375,10 +476,55 @@ def strftime_problems(pattern):
     return found
 
 
+def shared_text_problems(project):
+    """Messages of `project.shared_text` (the desktop crate's tr!) that GNOME's
+    catalogue lacks or has untranslated: the desktop app loads that catalogue."""
+    shared = project.shared_text
+    wanted = {e.key: e for e in extract(shared.sources, shared.root)}
+    found = []
+    pot = {e.key for e in parse_po(shared.pot)} if shared.pot.exists() else set()
+    for key in sorted(set(wanted) - pot, key=str):
+        found.append(f"{shared.shown(shared.pot)} lacks {key[1]!r} (used at {wanted[key].refs[0]})")
+    for po in sorted(shared.po_dir.glob("*.po")):
+        done = {e.key for e in parse_po(po) if not problems_missing(e)}
+        for key in sorted(set(wanted) - done, key=str):
+            found.append(f"{po.name} has no translation of {key[1]!r} (used at {wanted[key].refs[0]})")
+    return found
+
+
+def problems_missing(entry):
+    forms = entry.msgstr_plural if entry.plural is not None else [entry.msgstr]
+    return entry.fuzzy or not all(forms)
+
+
+def web_catalogues(project):
+    """lang -> the JSON text the page loads: msgid -> translation, complete entries only."""
+    result = {}
+    for po in sorted(project.po_dir.glob("*.po")):
+        table = {e.msgid: e.msgstr for e in parse_po(po) if e.plural is None and e.msgstr and not e.fuzzy}
+        result[po.stem] = json.dumps(table, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    return result
+
+
+def stale_json(project):
+    """Names of the files under `json_dir` that differ from what `compile-json` writes."""
+    wanted = web_catalogues(project)
+    have = {path.stem: path.read_text(encoding="utf-8") for path in project.json_dir.glob("*.json")}
+    return [f"{lang}.json" for lang in sorted(set(wanted) | set(have)) if wanted.get(lang) != have.get(lang)]
+
+
 def cmd_check(project):
-    template = extract(project.sources, project.root)
+    template = extract(project.sources, project.root, project.extractor)
     keys = {e.key for e in template}
     failed = False
+    if project.shared_text is not None:
+        for message in shared_text_problems(project):
+            print(message)
+            failed = True
+    if project.json_dir is not None:
+        for name in stale_json(project):
+            print(f"{project.shown(project.json_dir / name)} is out of date: run scripts/i18n.py --domain {project.domain} compile-json")
+            failed = True
     pot = project.pot
     pot_entries = {e.key: e for e in parse_po(pot)} if pot.exists() else {}
     if set(pot_entries) != keys:
@@ -443,6 +589,20 @@ def cmd_compile(project, out_dir):
         print(f"wrote {target}")
 
 
+def cmd_compile_json(project, out_dir):
+    if project.json_dir is None:
+        raise SystemExit(f"{project.domain} has no web catalogues")
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wanted = web_catalogues(project)
+    for old in out_dir.glob("*.json"):
+        if old.stem not in wanted:
+            old.unlink()
+    for lang, text in wanted.items():
+        (out_dir / f"{lang}.json").write_text(text, encoding="utf-8")
+        print(f"wrote {project.shown(out_dir / f'{lang}.json')}")
+
+
 def main(argv, project=ALCEDO):
     command = argv[1] if len(argv) > 1 else ""
     if command == "extract":
@@ -451,6 +611,8 @@ def main(argv, project=ALCEDO):
         cmd_update(project)
     elif command == "compile":
         cmd_compile(project, argv[2] if len(argv) > 2 else project.out_dir)
+    elif command == "compile-json":
+        cmd_compile_json(project, argv[2] if len(argv) > 2 else project.json_dir)
     elif command == "check":
         cmd_check(project)
     else:
@@ -459,5 +621,19 @@ def main(argv, project=ALCEDO):
     return 0
 
 
+def choose_project(argv):
+    """`argv` without `--domain NAME`, and the project NAME selects (GNOME's by default)."""
+    if "--domain" not in argv:
+        return argv, ALCEDO
+    at = argv.index("--domain")
+    if at + 1 >= len(argv):
+        raise SystemExit("--domain needs a name")
+    known = {p.domain: p for p in (ALCEDO, ALCEDO_DESKTOP)}
+    if argv[at + 1] not in known:
+        raise SystemExit(f"unknown domain {argv[at + 1]!r}; known: {', '.join(sorted(known))}")
+    return argv[:at] + argv[at + 2:], known[argv[at + 1]]
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    ARGV, PROJECT = choose_project(sys.argv)
+    sys.exit(main(ARGV, PROJECT))

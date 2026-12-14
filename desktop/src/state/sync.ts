@@ -2,6 +2,7 @@
 // numbered patch. A missing number means a patch was lost (or the page was
 // reloaded mid-stream), so it fetches a fresh snapshot.
 import type { Patch } from '../bindings/Patch';
+import { setLanguage } from '../i18n/t';
 import type { Ipc } from '../ipc/types';
 import { applyPatch, fromSnapshot, type Screen } from './screen';
 
@@ -82,6 +83,8 @@ export class ScreenSync {
     try {
       const snapshot = await this.ipc.appReady();
       if (this.stopped) return;
+      // Before the screen is published, so its first draw is in this language.
+      setLanguage(snapshot.ui_language);
       this.screen = fromSnapshot(snapshot);
       this.publish(this.screen);
     } catch (error: unknown) {

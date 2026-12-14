@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import type { ReactionsDto } from '../bindings/ReactionsDto';
-import { t } from '../i18n/t';
+import { t, tm, translateMarked } from '../i18n/t';
 import { Icon } from './Icon';
 import './ReaderExtras.css';
 
@@ -15,12 +15,12 @@ interface Props {
 
 /** The spoken names of the six quick reactions (GNOME's tooltips). */
 const EMOJI_NAMES: Record<string, string> = {
-  '👍': 'Thumbs up',
-  '❤️': 'Heart',
-  '😂': 'Laugh',
-  '🎉': 'Celebrate',
-  '😮': 'Surprised',
-  '😢': 'Sad',
+  '👍': tm('Thumbs up'),
+  '❤️': tm('Heart'),
+  '😂': tm('Laugh'),
+  '🎉': tm('Celebrate'),
+  '😮': tm('Surprised'),
+  '😢': tm('Sad'),
 };
 
 /** The reaction chips under the header, and the button that opens the picker.
@@ -143,8 +143,8 @@ function ReactionPicker({
                   type="button"
                   className="reaction-emoji"
                   disabled={done}
-                  title={done ? t('You already reacted with {emoji}', { emoji }) : name ? t(name) : undefined}
-                  aria-label={name ? t(name) : emoji}
+                  title={done ? t('You already reacted with {emoji}', { emoji }) : name ? translateMarked(name) : undefined}
+                  aria-label={name ? translateMarked(name) : emoji}
                   onClick={() => pick(emoji)}
                 >
                   {emoji}

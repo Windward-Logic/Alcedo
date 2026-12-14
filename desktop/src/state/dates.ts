@@ -1,39 +1,57 @@
 // Date labels. Rust picks the shape (time today, weekday, date, full date);
-// the words come from the user's locale here.
+// the words come from the app's language (Snapshot.ui_language), never the
+// browser's, so they agree with the rest of the text.
 import type { DateDto } from '../bindings/DateDto';
+import type { UiLanguage } from '../bindings/UiLanguage';
+import { currentLanguage } from '../i18n/t';
 
-const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
-const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-const fullDate = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: '2-digit',
-});
-const fullDateTime = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: '2-digit',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+interface Formats {
+  time: Intl.DateTimeFormat;
+  weekday: Intl.DateTimeFormat;
+  shortDate: Intl.DateTimeFormat;
+  fullDate: Intl.DateTimeFormat;
+  fullDateTime: Intl.DateTimeFormat;
+}
+
+const cache = new Map<UiLanguage, Formats>();
+
+function formatsFor(language: UiLanguage): Formats {
+  const known = cache.get(language);
+  if (known) return known;
+  const made: Formats = {
+    time: new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit' }),
+    weekday: new Intl.DateTimeFormat(language, { weekday: 'short' }),
+    shortDate: new Intl.DateTimeFormat(language, { month: 'short', day: 'numeric' }),
+    fullDate: new Intl.DateTimeFormat(language, { year: 'numeric', month: 'short', day: '2-digit' }),
+    fullDateTime: new Intl.DateTimeFormat(language, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  };
+  cache.set(language, made);
+  return made;
+}
 
 /** The list's date column. */
 export function rowDateLabel(date: DateDto): string {
   const when = new Date(date.utc_ms);
+  const formats = formatsFor(currentLanguage());
   switch (date.kind) {
     case 'time_today':
-      return time.format(when);
+      return formats.time.format(when);
     case 'weekday':
-      return weekday.format(when);
+      return formats.weekday.format(when);
     case 'date':
-      return shortDate.format(when);
+      return formats.shortDate.format(when);
     case 'full_date':
-      return fullDate.format(when);
+      return formats.fullDate.format(when);
   }
 }
 
 /** The reader header: always the full date and time. */
 export function readerDateLabel(date: DateDto): string {
-  return fullDateTime.format(new Date(date.utc_ms));
+  return formatsFor(currentLanguage()).fullDateTime.format(new Date(date.utc_ms));
 }

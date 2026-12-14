@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Patch } from '../bindings/Patch';
+import { currentLanguage, setLanguage } from '../i18n/t';
 import { fakeIpc } from '../test/fakeIpc';
 import { standardScreen } from '../test/screenFixture';
 import type { Screen } from './screen';
@@ -24,6 +25,15 @@ async function started() {
 }
 
 describe('ScreenSync', () => {
+  afterEach(() => setLanguage('en'));
+
+  it('switches the page to the snapshot language before the first screen is published', async () => {
+    const seen: string[] = [];
+    const fake = fakeIpc({ ...base, ui_language: 'de' });
+    await new ScreenSync(fake.ipc, () => seen.push(currentLanguage())).start();
+    expect(seen).toEqual(['de']);
+  });
+
   it('applies patches that follow the snapshot in order', async () => {
     const { emit, latest } = await started();
     emit(toastPatch(base.seq + 1, 'first'));

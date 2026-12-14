@@ -64,7 +64,7 @@ export function LinkDialog({ onAnswer }: { onAnswer(url: string | null): void })
   const trimmed = url.trim();
   return (
     <InsertDialog title={t('Insert link')} canInsert={trimmed !== ''} onCancel={() => onAnswer(null)} onInsert={() => onAnswer(trimmed)}>
-      <input type="url" aria-label={t('Insert link')} placeholder="https://" spellCheck={false} value={url} onChange={(event) => setUrl(event.target.value)} />
+      <input type="url" aria-label={t('Insert link')} placeholder={t('https://')} spellCheck={false} value={url} onChange={(event) => setUrl(event.target.value)} />
     </InsertDialog>
   );
 }
