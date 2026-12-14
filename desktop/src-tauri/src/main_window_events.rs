@@ -7,7 +7,7 @@
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use alcedo_app::window_state::WindowMode;
-use tauri::{Manager, WebviewWindow, WindowEvent};
+use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent};
 
 use crate::bridge::BridgeHandle;
 use crate::platform::close_to_tray::HidesOnClose;
@@ -41,23 +41,64 @@ fn main_window_event(window: &WebviewWindow, event: &WindowEvent) -> Option<Main
             Some(MainWindowEvent::CloseRequested)
         }
         WindowEvent::Moved(position) => {
-            let logical = position.to_logical::<f64>(window.scale_factor().ok()?);
+            let (x, y) = restorable_position(window, *position)?;
             Some(MainWindowEvent::Moved {
-                x: logical.x.round() as i32,
-                y: logical.y.round() as i32,
+                x,
+                y,
                 mode: mode(window),
             })
         }
         WindowEvent::Resized(size) => {
-            let logical = size.to_logical::<f64>(window.scale_factor().ok()?);
+            let (width, height) = restorable_size(window, *size)?;
             Some(MainWindowEvent::Resized {
-                width: logical.width.round() as u32,
-                height: logical.height.round() as u32,
+                width,
+                height,
                 mode: mode(window),
             })
         }
         _ => None,
     }
+}
+
+/// The size in logical pixels, as the window builder's `inner_size` takes it
+/// back. On Linux tao's event carries GTK's whole frame, its shadow and title
+/// bar included (+52×89 px under GNOME), while the builder sets the size
+/// without them, so a saved window grew at each start. GTK's own
+/// `gtk_window_get_size` is the one meant to be saved and given back.
+#[cfg(target_os = "linux")]
+fn restorable_size(window: &WebviewWindow, _event: PhysicalSize<u32>) -> Option<(u32, u32)> {
+    use gtk::prelude::GtkWindowExt;
+    let (width, height) = window.gtk_window().ok()?.size();
+    Some((u32::try_from(width).ok()?, u32::try_from(height).ok()?))
+}
+
+/// The size in logical pixels: tao's is the inner size there, as the builder
+/// takes it (read from source, not run).
+#[cfg(not(target_os = "linux"))]
+fn restorable_size(window: &WebviewWindow, event: PhysicalSize<u32>) -> Option<(u32, u32)> {
+    let logical = event.to_logical::<f64>(window.scale_factor().ok()?);
+    Some((logical.width.round() as u32, logical.height.round() as u32))
+}
+
+/// The place in logical pixels, as the window builder's `position` takes it
+/// back: on Linux GTK's own `gtk_window_get_position`, the twin of the
+/// `gtk_window_move` the builder calls (tao's event has the frame's corner,
+/// shadow included). Meaningless on Wayland, where nothing keeps it.
+#[cfg(target_os = "linux")]
+fn restorable_position(
+    window: &WebviewWindow,
+    _event: PhysicalPosition<i32>,
+) -> Option<(i32, i32)> {
+    use gtk::prelude::GtkWindowExt;
+    Some(window.gtk_window().ok()?.position())
+}
+
+/// The place in logical pixels: tao's is the outer position there, as the
+/// builder takes it (read from source, not run).
+#[cfg(not(target_os = "linux"))]
+fn restorable_position(window: &WebviewWindow, event: PhysicalPosition<i32>) -> Option<(i32, i32)> {
+    let logical = event.to_logical::<f64>(window.scale_factor().ok()?);
+    Some((logical.x.round() as i32, logical.y.round() as i32))
 }
 
 /// How the window is shown now. There is no event for maximising (spike
