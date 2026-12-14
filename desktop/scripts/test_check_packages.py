@@ -1,6 +1,8 @@
 """Tests for check_packages.py. Run: python3 -I -m unittest discover -s scripts -p 'test_*.py'"""
 
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -117,6 +119,30 @@ class PathRules(unittest.TestCase):
     def test_a_sibling_name_or_deeper_path_is_not_allowed(self):
         entries = [("/usr/bin/alcedo", False), ("/usr/lib/alcedo-desktop/locale/de/x/alcedo.mo", False)]
         self.assertEqual(len(cp.check_paths(entries, self.allowed, set())), 2)
+
+
+@unittest.skipUnless(shutil.which("dpkg-deb"), "needs dpkg-deb")
+class DebReader(unittest.TestCase):
+    def test_reads_a_deb_whose_path_has_a_space_and_a_dollar(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / "a b $HOME"
+            tree = folder / "tree"
+            (tree / "DEBIAN").mkdir(parents=True)
+            (tree / "DEBIAN" / "control").write_text(
+                "Package: alcedo-desktop\nVersion: 1.0.25\nArchitecture: amd64\n"
+                "Maintainer: test\nDescription: test\n"
+            )
+            (tree / "DEBIAN" / "postinst").write_text("#!/bin/sh\n")
+            (tree / "DEBIAN" / "postinst").chmod(0o755)
+            (tree / "usr" / "bin").mkdir(parents=True)
+            (tree / "usr" / "bin" / "alcedo-desktop").write_text("x")
+            deb = folder / "x.deb"
+            subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(tree), str(deb)],
+                           check=True, capture_output=True)
+            (folder / "work").mkdir()
+            opened = cp.open_deb(deb, folder / "work", set())
+        self.assertIn(("/usr/bin/alcedo-desktop", False), opened.entries)
+        self.assertTrue(any("postinst" in problem for problem in opened.problems), opened.problems)
 
 
 class ElfEnd(unittest.TestCase):

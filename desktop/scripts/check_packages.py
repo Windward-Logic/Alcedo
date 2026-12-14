@@ -25,6 +25,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zlib
 from dataclasses import dataclass, field
@@ -267,9 +268,12 @@ def open_deb(deb: Path, work: Path, pro_files) -> Opened:
     for needed in ("libnettle8t64 | libnettle8", "libgmp10", "libdbus-1-3"):
         if needed not in fields.get("Depends", ""):
             problems.append(f"deb Depends lacks {needed!r}")
-    control = subprocess.run(
-        f"dpkg-deb --ctrl-tarfile {deb} | tar -t", shell=True, capture_output=True, text=True, check=True
-    ).stdout.split()
+    control_tar = subprocess.run(["dpkg-deb", "--ctrl-tarfile", str(deb)], capture_output=True, check=True).stdout
+    try:
+        with tarfile.open(fileobj=io.BytesIO(control_tar)) as archive:
+            control = archive.getnames()
+    except tarfile.TarError as error:
+        raise PackageError(f"deb: the control archive is not readable ({error})") from error
     for name in control:
         if Path(name).name in MAINTAINER_SCRIPTS:
             problems.append(f"deb has a maintainer script: {name}")
