@@ -161,6 +161,10 @@
         return Object.prototype.hasOwnProperty.call(MARKERS, text);
       }
 
+      function escapeHtmlText(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
       // Written inline so the sent fragment keeps the same leading. Recipient
       // clients drop the editor stylesheet.
       var DEFAULT_LINE_HEIGHT = "1.5";
@@ -792,11 +796,13 @@
         },
         wrapTag: function (tag) {
           runAsCommand(function () {
-            var sel = window.getSelection();
+            // The selection is text: written into HTML as it is, "Vec<u8>" or a
+            // quoted "<img onerror=...>" would become markup.
+            var text = escapeHtmlText(String(window.getSelection()));
             document.execCommand(
               "insertHTML",
               false,
-              "<" + tag + ">" + sel + "</" + tag + ">"
+              "<" + tag + ">" + text + "</" + tag + ">"
             );
             editor.focus();
           });
