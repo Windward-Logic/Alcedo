@@ -163,7 +163,7 @@ async fn os_events_reach_no_seam_until_their_tasks() {
         .list_window(ViewKey::Everything, 0, 1)
         .await
         .unwrap();
-    assert_eq!(app.platform.calls(), []);
+    assert_eq!(app.calls_but_the_badge(), []);
     let recorded = app.recorded.lock().unwrap();
     assert!(recorded.saved.is_empty(), "nothing saved");
 }

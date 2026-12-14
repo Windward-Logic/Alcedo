@@ -26,14 +26,6 @@ async fn settled(app: &mut Running) {
     .await;
 }
 
-/// What the launch made the seams do. The unread badge follows the demo's
-/// counts as they arrive (6.4), which is no part of a launch.
-fn launch_calls(app: &Running) -> Vec<Call> {
-    let mut calls = app.platform.calls();
-    calls.retain(|call| !matches!(call, Call::Badge { .. }));
-    calls
-}
-
 /// A round trip: every request sent before it has been handled.
 async fn round_trip(app: &Running) {
     app.bridge
@@ -54,7 +46,7 @@ async fn a_second_launch_brings_the_window_forward_and_its_link_starts_a_message
         }));
     round_trip(&app).await;
 
-    assert_eq!(launch_calls(&app), [Call::Presented]);
+    assert_eq!(app.calls_but_the_badge(), [Call::Presented]);
     let composer = app.bridge.app_ready().await.unwrap().composer;
     let composer = composer.expect("a message from the link");
     assert_eq!(composer.subject, "Hi");
@@ -78,7 +70,7 @@ async fn a_hostile_second_launch_only_brings_the_window_forward() {
         }));
     round_trip(&app).await;
 
-    assert_eq!(launch_calls(&app), [Call::Presented]);
+    assert_eq!(app.calls_but_the_badge(), [Call::Presented]);
     assert!(app.bridge.app_ready().await.unwrap().composer.is_none());
 }
 
@@ -96,5 +88,9 @@ async fn this_starts_own_link_shows_in_the_first_snapshot() {
     let composer = snapshot.composer.expect("the link's message");
     let to: Vec<&str> = composer.to.chips.iter().map(|c| c.text.as_str()).collect();
     assert_eq!(to, ["ada@example.com"]);
-    assert_eq!(launch_calls(&app), [], "its window is opening anyway");
+    assert_eq!(
+        app.calls_but_the_badge(),
+        [],
+        "its window is opening anyway"
+    );
 }

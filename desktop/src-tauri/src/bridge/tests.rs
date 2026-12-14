@@ -284,6 +284,15 @@ fn start_full(
 }
 
 impl Running {
+    /// What the seams were asked, without the unread badge: the demo's unread
+    /// counts reach the badge whenever the engine sends them, so a test about
+    /// something else must not depend on when.
+    fn calls_but_the_badge(&self) -> Vec<Call> {
+        let mut calls = self.platform.calls();
+        calls.retain(|call| !matches!(call, Call::Badge { .. }));
+        calls
+    }
+
     /// Patches up to and including the first one `found` accepts.
     async fn wait_for<T>(&mut self, mut found: impl FnMut(&PatchKind) -> Option<T>) -> T {
         tokio::time::timeout(WAIT, async {
