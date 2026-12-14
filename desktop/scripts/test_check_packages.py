@@ -79,6 +79,13 @@ class RpmReader(unittest.TestCase):
                 with self.subTest(payload=payload), self.assertRaises(cp.PackageError):
                     cp.open_rpm(package, Path(work) / f"out{len(payload)}", set())
 
+    def test_flags_every_kind_of_scriptlet(self):
+        scriptlets = {1065: (8, ["echo"]), 1079: (6, "echo"), 1151: (6, "echo"), 1152: (6, "echo"),
+                      5066: (8, ["echo"]), 5076: (8, ["echo"]), 5103: (6, "echo"), 5104: (6, "echo")}
+        for tag, value in scriptlets.items():
+            with self.subTest(tag=tag):
+                self.assertEqual(len(cp.check_rpm_tags(cp.read_rpm(rpm({**GOOD, tag: value})))), 1)
+
     def test_flags_a_scriptlet_and_a_wrong_name(self):
         bad = {**GOOD, 1000: (6, "alcedo"), 1024: (6, "echo hi")}
         problems = cp.check_rpm_tags(cp.read_rpm(rpm(bad)))

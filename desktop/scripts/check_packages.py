@@ -74,7 +74,12 @@ APPIMAGE_LIBRARY_ROOTS = ["/usr/lib/", "/usr/lib64/", "/usr/libexec/", "/usr/sha
 # come along. They are inside the image and never installed, so they are not a
 # collision; they are listed in the report as a build-host leak.
 PRO_EXEMPT_ROOTS = ("/usr/share/glib-2.0/schemas/",)
-SCRIPT_TAGS = {1023: "PREIN", 1024: "POSTIN", 1025: "PREUN", 1026: "POSTUN"}
+# Every scriptlet tag in rpm's include/rpm/rpmtag.h.
+SCRIPT_TAGS = {
+    1023: "PREIN", 1024: "POSTIN", 1025: "PREUN", 1026: "POSTUN", 1065: "TRIGGERSCRIPTS",
+    1079: "VERIFYSCRIPT", 1151: "PRETRANS", 1152: "POSTTRANS", 5066: "FILETRIGGERSCRIPTS",
+    5076: "TRANSFILETRIGGERSCRIPTS", 5103: "PREUNTRANS", 5104: "POSTUNTRANS",
+}
 MAINTAINER_SCRIPTS = {"preinst", "postinst", "prerm", "postrm", "config"}
 MAX_RPM_HEADER = 16 * 1024 * 1024
 # The unpacked rpm payload; ours is under 100 MB.
