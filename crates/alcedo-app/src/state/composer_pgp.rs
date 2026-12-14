@@ -2,7 +2,7 @@
 //! `composer.rs` `refresh_pgp_disclosure` and `bind_composer_from_choice`.
 //!
 //! - **Shown only when the From account has its own key.** Without one both
-//!   are off and not drawn.
+//!   are off and not drawn, except Encrypt while the user has it on (below).
 //! - **Sign starts from the account's "Sign outgoing mail"**, when a message
 //!   starts or moves to another account (it never turns Sign off).
 //! - **Encrypt works only when every recipient has a public key** (decision
@@ -15,6 +15,11 @@
 //!   note says who has no key, and **Send is refused** until the user adds
 //!   the key, removes the recipient or turns Encrypt off ([`send_refusal`]).
 //!   The recipients are checked at Send, after what was typed became chips.
+//!   The same holds when the message loses its own key with Encrypt on (From
+//!   moved to an account without one, or the key removed): the switch stays,
+//!   with GNOME's "Add an OpenPGP key to encrypt messages.", and Send is
+//!   refused until Encrypt is turned off. GNOME hides the switches and sends
+//!   in clear.
 //! - Drafts keep both flags, as GNOME's `draft.sign`.
 //!
 //! Nothing here touches a key or a passphrase: the state holds only the
@@ -88,6 +93,7 @@ pub(super) fn dto(state: &AppState, composer: &Composer) -> Option<Box<ComposerP
     let readiness = readiness(keys, composer);
     let (sign, encrypt) = effective(state, composer);
     let note = match &readiness {
+        Readiness::NoKey if composer.pgp.encrypt => return Some(lost_key_dto()),
         Readiness::NoKey => return None,
         Readiness::Ready => None,
         Readiness::Missing(emails) => Some(missing_note(emails)),
@@ -105,16 +111,36 @@ pub(super) fn dto(state: &AppState, composer: &Composer) -> Option<Box<ComposerP
     }))
 }
 
-/// Why a message set to be encrypted cannot go now: the recipients with no
-/// public key, in the words of the note.
+/// Why a message set to be encrypted cannot go now, in the words of the
+/// note: the recipients with no public key, or no key of its own.
 pub(super) fn send_refusal(state: &AppState, composer: &Composer) -> Option<String> {
     if !composer.pgp.encrypt {
         return None;
     }
     match readiness(pgp_keys::account_keys(state, composer.account), composer) {
         Readiness::Missing(emails) => Some(missing_note(&emails)),
-        Readiness::NoKey | Readiness::Ready => None,
+        Readiness::NoKey => Some(no_own_key_note()),
+        Readiness::Ready => None,
     }
+}
+
+/// GNOME's words for a message that has no key of its own to encrypt with.
+fn no_own_key_note() -> String {
+    tr!("Add an OpenPGP key to encrypt messages.")
+}
+
+/// Encrypt was on when the message lost its own key: the switch stays on
+/// with the reason, so the user can turn it off (Send is refused until then).
+fn lost_key_dto() -> Box<ComposerPgpDto> {
+    Box::new(ComposerPgpDto {
+        sign: false,
+        encrypt: true,
+        can_encrypt: true,
+        sign_label: tr!("Sign this message"),
+        encrypt_label: tr!("Encrypt this message"),
+        note: Some(no_own_key_note()),
+        disclosure: Vec::new(),
+    })
 }
 
 fn missing_note(emails: &[String]) -> String {
@@ -126,7 +152,7 @@ fn missing_note(emails: &[String]) -> String {
 
 /// The page's Sign or Encrypt switch. A stale press (no key now, or turning
 /// Encrypt on while a recipient has no key: its switch is disabled) is
-/// ignored; turning Encrypt off always works.
+/// ignored; turning Encrypt off always works, with or without a key.
 pub(super) fn set(
     state: &mut AppState,
     id: u32,
@@ -146,7 +172,7 @@ pub(super) fn set(
             composer.pgp.sign = *on;
         }
         (ComposerChange::Encrypt { on: true }, Readiness::Ready)
-        | (ComposerChange::Encrypt { on: false }, Readiness::Ready | Readiness::Missing(_)) => {
+        | (ComposerChange::Encrypt { on: false }, _) => {
             composer.pgp.encrypt = matches!(change, ComposerChange::Encrypt { on: true });
         }
         // No key, or Encrypt on for a recipient without one: disabled.

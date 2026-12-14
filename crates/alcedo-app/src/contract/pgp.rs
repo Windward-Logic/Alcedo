@@ -175,8 +175,9 @@ pub struct PgpDetailsDto {
     pub close_label: String,
 }
 
-/// The composer's Sign and Encrypt switches. Present only when the From
-/// account has its own key (GNOME shows them then).
+/// The composer's Sign and Encrypt switches. Present when the From account
+/// has its own key (GNOME shows them then), and while Encrypt is on after the
+/// message lost its key, so it can be turned off (Send is refused till then).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct ComposerPgpDto {

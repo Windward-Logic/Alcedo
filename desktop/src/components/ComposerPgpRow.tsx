@@ -8,7 +8,8 @@ interface Props {
 }
 
 /** The Sign and Encrypt switches and what is missing for Encrypt (GNOME 91).
- * Present only while the From account has its own key. Rust decides what each
+ * Present while the From account has its own key, or Encrypt is on without
+ * one (so it can be turned off). Rust decides what each
  * switch does: Encrypt is off while a recipient has no key, and the note
  * says who; Send uses what is shown here. */
 export function ComposerPgpRow({ pgp, change }: Props) {

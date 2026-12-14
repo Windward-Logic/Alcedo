@@ -407,7 +407,81 @@ fn drafts_keep_both_flags_and_a_lost_key_takes_the_switches_away() {
         }),
         &base(),
     );
-    assert!(composer(&session).pgp.is_none(), "no key, no switches");
+    // Encrypt was on: its switch stays, with the reason, so it can be turned
+    // off (the review's fix: Send is refused, not sent in clear).
+    let shown = composer(&session)
+        .pgp
+        .expect("Encrypt stays to be turned off");
+    assert!(!shown.sign && shown.encrypt);
     let draft = super::super::composing::draft_of(&session.state, id, false).unwrap();
     assert!(!draft.sign && !draft.encrypt, "and nothing is signed");
+    switch(&mut session, ComposerChange::Encrypt { on: false });
+    assert!(composer(&session).pgp.is_none(), "no key, no switches");
+}
+
+/// Press Send, say yes to "send from this other account?", and let the
+/// delay pass, as the owner's timer ends it.
+fn send_now(session: &mut Session) {
+    let id = composer(session).id;
+    let mut out = session.apply(Intent::Send { id });
+    if session.question().is_some() {
+        out = session.reply(true);
+    }
+    for effect in &out.effects {
+        if let Effect::HoldSend { send, .. } = effect {
+            let over = session.state.send_delay_elapsed(*send);
+            session.unsent.extend(over.commands.iter().cloned());
+        }
+    }
+    session.answer();
+}
+
+#[test]
+fn encrypt_on_then_a_from_or_key_without_one_stops_the_send_instead_of_sending_in_clear() {
+    for lose_the_key in [false, true] {
+        let (mut session, recorder) = extras();
+        ready_to_send(&mut session, "jordan@example.com");
+        switch(&mut session, ComposerChange::Encrypt { on: true });
+        let keyless = session.state.accounts[1].id;
+        if lose_the_key {
+            let alice = session.state.accounts[0].id;
+            session.state.apply_event(
+                SyncEvent::PgpState(PgpAccountState {
+                    own: None,
+                    ..demo_pgp_state(alice)
+                }),
+                &base(),
+            );
+        } else {
+            switch(&mut session, ComposerChange::Account { account: keyless });
+        }
+
+        let shown = composer(&session)
+            .pgp
+            .expect("the switch stays while it is on, so it can be turned off");
+        assert!(shown.encrypt && shown.can_encrypt);
+        assert_eq!(
+            shown.note.as_deref(),
+            Some("Add an OpenPGP key to encrypt messages.")
+        );
+
+        send_now(&mut session);
+        assert!(
+            session
+                .toast_texts()
+                .iter()
+                .any(|text| text == "Add an OpenPGP key to encrypt messages."),
+            "lose_the_key: {lose_the_key}"
+        );
+        assert!(
+            sent_flags(&recorder).is_empty(),
+            "nothing went out in clear"
+        );
+
+        // Turned off by the user, it goes, plain, and the switches go.
+        switch(&mut session, ComposerChange::Encrypt { on: false });
+        assert!(composer(&session).pgp.is_none());
+        send_now(&mut session);
+        assert_eq!(sent_flags(&recorder), vec![(false, false)]);
+    }
 }
