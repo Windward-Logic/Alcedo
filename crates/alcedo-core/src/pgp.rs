@@ -65,6 +65,14 @@ pub struct PgpAccountState {
     pub peers: Vec<PgpPeerInfo>,
 }
 
+impl PgpAccountState {
+    /// The account has a key of its own and signs everything it sends (its
+    /// "Sign outgoing mail" setting). A message starts signed then.
+    pub fn signs_by_default(&self) -> bool {
+        self.own.is_some() && self.sign_outgoing
+    }
+}
+
 /// Whether compose encrypt can be enabled for the current recipients.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EncryptReadiness {
@@ -142,6 +150,25 @@ pub fn recipient_encrypt_ready(
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn a_message_starts_signed_only_with_a_key_and_the_setting() {
+        let info = PgpPeerInfo {
+            email: "me@example.com".to_string(),
+            fingerprint: "aa".to_string(),
+            source: PgpKeySource::Own,
+            armored: None,
+        };
+        let state = |own: bool, sign_outgoing: bool| PgpAccountState {
+            account_id: AccountId(Uuid::nil()),
+            sign_outgoing,
+            own: own.then(|| info.clone()),
+            peers: Vec::new(),
+        };
+        assert!(state(true, true).signs_by_default());
+        assert!(!state(true, false).signs_by_default());
+        assert!(!state(false, true).signs_by_default());
+    }
 
     #[test]
     fn format_fingerprint_groups_by_four() {
