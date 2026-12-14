@@ -26,6 +26,7 @@ mod accounts;
 mod compose;
 mod contacts;
 mod delete;
+mod deliver;
 mod fixture;
 mod folders;
 mod moves;
@@ -45,7 +46,8 @@ use tokio::runtime::Handle;
 pub use accounts::{MockAccountState, REFUSED_LOGIN_PASSWORD};
 use compose::ComposeState;
 pub use compose::{FAILING_RECIPIENT_DOMAIN, MockCompose};
-pub use fixture::MockFixture;
+pub use deliver::{MockDelivery, UnknownDelivery};
+pub use fixture::{MockFixture, SyncRefusal};
 use moves::Destination;
 
 use crate::mock_rich::MockBody;
@@ -64,18 +66,53 @@ impl MockEngine {
         commands: flume::Receiver<UiCommand>,
         fixture: MockFixture,
     ) -> Self {
+        Self::start_with_deliveries(runtime, events, commands, None, fixture)
+    }
+
+    /// [`Self::start`], and new mail arrives whenever `deliveries` names one
+    /// (see `deliver.rs`). The engine still stops only when `commands`
+    /// closes; a closed `deliveries` just brings no more mail.
+    pub fn start_with_deliveries(
+        runtime: Handle,
+        events: flume::Sender<SyncEvent>,
+        commands: flume::Receiver<UiCommand>,
+        mut deliveries: Option<flume::Receiver<MockDelivery>>,
+        fixture: MockFixture,
+    ) -> Self {
         let mut state = EngineState::new(fixture);
         runtime.spawn(async move {
             for event in state.startup_events() {
                 let _ = events.send(event);
             }
-            while let Ok(command) = commands.recv_async().await {
-                for event in state.handle(command) {
+            loop {
+                let answer = tokio::select! {
+                    command = commands.recv_async() => match command {
+                        Ok(command) => state.handle(command),
+                        Err(_) => break,
+                    },
+                    delivery = next_delivery(deliveries.as_ref()) => match delivery {
+                        Some(delivery) => state.deliver(delivery),
+                        None => {
+                            deliveries = None;
+                            continue;
+                        }
+                    },
+                };
+                for event in answer {
                     let _ = events.send(event);
                 }
             }
         });
         MockEngine
+    }
+}
+
+/// The next delivery asked for; `None` once nobody can ask any more, and
+/// never ready without a channel.
+async fn next_delivery(deliveries: Option<&flume::Receiver<MockDelivery>>) -> Option<MockDelivery> {
+    match deliveries {
+        Some(deliveries) => deliveries.recv_async().await.ok(),
+        None => std::future::pending().await,
     }
 }
 

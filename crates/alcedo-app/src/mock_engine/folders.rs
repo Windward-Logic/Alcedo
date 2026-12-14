@@ -24,9 +24,6 @@ const NOT_FOUND: &str = "Folder not found";
 const NAME_TAKEN: &str = "A folder with this name already exists";
 /// Why a folder the fixture marks as failing is still there.
 const DELETE_FAILED: &str = "imap: DELETE failed";
-/// What a refused sync says. Not one of the network failures that are
-/// hidden at start-up: `alcedo_core::looks_like_network_failure`.
-const SYNC_REFUSED: &str = "imap: SELECT failed";
 
 impl EngineState {
     pub(super) fn create_folder(
@@ -233,8 +230,8 @@ impl EngineState {
             account,
             format!("Syncing {}…", folder_display_name(&folder)),
         )];
-        if self.fixture.refuse_sync {
-            events.push(error(Some(account), SYNC_REFUSED));
+        if let Some(refusal) = self.fixture.refuse_sync {
+            events.push(error(Some(account), refusal.message()));
             return then_idle(account, events);
         }
         events.extend(self.restored_list(id));
@@ -244,10 +241,10 @@ impl EngineState {
 
     /// The folder list again, then the inbox as a sync brings it.
     pub(super) fn refresh_account(&mut self, account: AccountId) -> Vec<SyncEvent> {
-        if self.fixture.refuse_sync {
+        if let Some(refusal) = self.fixture.refuse_sync {
             let events = vec![
                 status(account, "Syncing Inbox…".into()),
-                error(Some(account), SYNC_REFUSED),
+                error(Some(account), refusal.message()),
             ];
             return then_idle(account, events);
         }

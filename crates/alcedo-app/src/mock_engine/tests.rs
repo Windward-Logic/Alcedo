@@ -476,6 +476,69 @@ fn engine_answers_over_channels_after_the_startup_events() {
     });
 }
 
+/// The next event that `keep` picks, within five seconds.
+async fn next_matching(
+    events: &flume::Receiver<SyncEvent>,
+    keep: impl Fn(&SyncEvent) -> bool,
+) -> SyncEvent {
+    loop {
+        let event = tokio::time::timeout(std::time::Duration::from_secs(5), events.recv_async())
+            .await
+            .expect("engine replies in time")
+            .expect("channel open");
+        if keep(&event) {
+            return event;
+        }
+    }
+}
+
+#[test]
+fn engine_delivers_new_mail_when_asked_and_answers_on_after_the_asking_ends() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (event_tx, event_rx) = flume::unbounded();
+    let (command_tx, command_rx) = flume::unbounded();
+    let (delivery_tx, delivery_rx) = flume::unbounded();
+    let fixture = MockFixture::standard(base());
+    let known: HashSet<MessageId> = fixture.envelopes.iter().map(|e| e.id).collect();
+    let _engine = MockEngine::start_with_deliveries(
+        runtime.handle().clone(),
+        event_tx,
+        command_rx,
+        Some(delivery_rx),
+        fixture,
+    );
+    runtime.block_on(async {
+        delivery_tx.send(MockDelivery::Contact).unwrap();
+        let appended = next_matching(&event_rx, |event| {
+            matches!(event, SyncEvent::EnvelopesAppended { .. })
+        })
+        .await;
+        let SyncEvent::EnvelopesAppended { envelopes, .. } = appended else {
+            unreachable!()
+        };
+        let new: Vec<_> = envelopes
+            .iter()
+            .filter(|e| !known.contains(&e.id))
+            .collect();
+        assert_eq!(new.len(), 1);
+        assert!(!new[0].seen);
+
+        drop(delivery_tx);
+        command_tx
+            .send(UiCommand::SelectUnifiedInbox {
+                mode: MessageListMode::Flat,
+            })
+            .unwrap();
+        next_matching(&event_rx, |event| {
+            matches!(event, SyncEvent::EnvelopesReplaced { .. })
+        })
+        .await;
+    });
+}
+
 #[test]
 fn conversation_mode_answers_a_select_with_grouped_mail() {
     let mut state = engine();

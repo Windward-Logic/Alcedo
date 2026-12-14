@@ -282,6 +282,30 @@ fn marking_a_folder_read_clears_its_unread_count() {
 }
 
 #[test]
+fn a_refused_sync_is_a_network_failure_only_when_the_connection_dropped() {
+    for (refusal, is_network) in [(SyncRefusal::Server, false), (SyncRefusal::Network, true)] {
+        let mut state = engine();
+        state.fixture.refuse_sync = Some(refusal);
+        let inbox = special(&state, SpecialUse::Inbox);
+
+        let events = state.handle(UiCommand::SyncFolder(inbox.id));
+
+        let message = events
+            .iter()
+            .find_map(|event| match event {
+                SyncEvent::Error { message, .. } => Some(message.clone()),
+                _ => None,
+            })
+            .expect("the sync is refused");
+        assert_eq!(
+            alcedo_core::looks_like_network_failure(&message),
+            is_network,
+            "{refusal:?}: {message}"
+        );
+    }
+}
+
+#[test]
 fn syncing_a_folder_sends_its_messages_again() {
     let mut state = engine();
     let inbox = special(&state, SpecialUse::Inbox);

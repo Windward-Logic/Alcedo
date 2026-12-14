@@ -746,7 +746,7 @@ impl EngineState {
             .any(|row| row.folder_id == folder && row.uid == uid)
     }
 
-    fn next_message_id(&self) -> MessageId {
+    pub(super) fn next_message_id(&self) -> MessageId {
         let last = self.fixture.envelopes.iter().map(|row| row.id.0).max();
         MessageId(last.map_or(1, |last| last + 1))
     }

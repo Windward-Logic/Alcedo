@@ -23,6 +23,27 @@ use crate::mock_rich::{
 /// Outside the ranges [`mock_folders`] uses.
 const ARCHIVE_FOLDER: FolderId = FolderId(600);
 
+/// How the server refuses a sync.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncRefusal {
+    /// It answers with an error. Not a network failure, so it always toasts
+    /// (`ALCEDO_MOCK=sync-error`).
+    Server,
+    /// The connection drops: a network failure, which a toast filter may
+    /// hide (`ALCEDO_MOCK=network-error`).
+    Network,
+}
+
+impl SyncRefusal {
+    /// What the refused sync says, as the real engine words each.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::Server => "imap: SELECT failed",
+            Self::Network => "imap: io: Connection reset by peer (os error 104)",
+        }
+    }
+}
+
 /// Accounts, folders, messages and bodies for the mock engine.
 #[derive(Clone, Debug)]
 pub struct MockFixture {
@@ -39,9 +60,10 @@ pub struct MockFixture {
     pub failing_moves: HashSet<MessageId>,
     /// Folders the server refuses to delete.
     pub failing_folder_deletes: HashSet<FolderId>,
-    /// The server refuses every sync with an error, so the error toast and
-    /// the activity log can be tried end to end.
-    pub refuse_sync: bool,
+    /// The server refuses every sync, so the error toast, the activity log
+    /// and (with [`SyncRefusal::Network`]) the network rule can be tried end
+    /// to end.
+    pub refuse_sync: Option<SyncRefusal>,
     /// Identities, signatures, snippets and the failures of writing mail.
     pub compose: MockCompose,
     /// Sign-in state, envelope policies and catch-all domains of the accounts.
@@ -94,7 +116,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
-            refuse_sync: false,
+            refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),
             rules,
@@ -197,7 +219,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
-            refuse_sync: false,
+            refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),
             rules: Vec::new(),
@@ -237,7 +259,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
-            refuse_sync: false,
+            refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),
             rules: Vec::new(),

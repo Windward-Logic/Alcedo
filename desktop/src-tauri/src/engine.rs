@@ -2,7 +2,7 @@
 //! user's mail store, or the `MockEngine` on fixture data (`ALCEDO_MOCK`).
 
 use alcedo_app::mock::{AUTH_REQUIRED_MODE, SERVER_RULES_MODE};
-use alcedo_app::mock_engine::{MockEngine, MockFixture};
+use alcedo_app::mock_engine::{MockEngine, MockFixture, SyncRefusal};
 use alcedo_core::{SyncEvent, UiCommand};
 use alcedo_store::{StoreError, StoreHandle};
 use alcedo_sync::{SyncExtensions, SyncRuntime};
@@ -33,6 +33,9 @@ pub enum MockKind {
     Hostile { tracker: Option<String> },
     /// Demo data whose server refuses every sync, for the error toast check.
     SyncError,
+    /// Demo data whose every sync loses its connection ("connection
+    /// reset"), a network failure, for the network checks.
+    NetworkError,
     /// Demo data whose server refuses every send.
     SendError,
     /// Demo data whose server refuses every draft save.
@@ -46,8 +49,9 @@ pub enum MockKind {
 }
 
 impl EngineChoice {
-    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`, `send-error`,
-    /// `draft-error`, `auth-required` or `server-rules`) and, for `hostile`,
+    /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`,
+    /// `network-error`, `send-error`, `draft-error`, `auth-required` or
+    /// `server-rules`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -59,6 +63,7 @@ impl EngineChoice {
                 tracker: tracker.filter(|t| !t.is_empty()).map(str::to_string),
             },
             "sync-error" => MockKind::SyncError,
+            "network-error" => MockKind::NetworkError,
             "send-error" => MockKind::SendError,
             "draft-error" => MockKind::DraftError,
             AUTH_REQUIRED_MODE => MockKind::AuthRequired,
@@ -124,7 +129,13 @@ pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, Star
             fixture.compose.queued_sends_file =
                 local_files::mock_queued_sends_file(settings_store::config_dir().as_deref());
             let has_accounts = !fixture.accounts.is_empty();
-            MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture);
+            MockEngine::start_with_deliveries(
+                runtime.clone(),
+                event_tx,
+                cmd_rx,
+                e2e_deliveries(),
+                fixture,
+            );
             has_accounts
         }
     };
@@ -133,6 +144,17 @@ pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, Star
         commands: cmd_tx,
         has_accounts,
     })
+}
+
+/// New mail an e2e check asks the demo for (debug builds only).
+#[cfg(debug_assertions)]
+fn e2e_deliveries() -> Option<flume::Receiver<alcedo_app::mock_engine::MockDelivery>> {
+    crate::e2e_deliver::deliveries()
+}
+
+#[cfg(not(debug_assertions))]
+fn e2e_deliveries() -> Option<flume::Receiver<alcedo_app::mock_engine::MockDelivery>> {
+    None
 }
 
 /// Called before any window, from the main thread. A store that cannot list
@@ -153,7 +175,11 @@ fn fixture(kind: &MockKind) -> MockFixture {
     match kind {
         MockKind::Standard => MockFixture::standard(now),
         MockKind::SyncError => MockFixture {
-            refuse_sync: true,
+            refuse_sync: Some(SyncRefusal::Server),
+            ..MockFixture::standard(now)
+        },
+        MockKind::NetworkError => MockFixture {
+            refuse_sync: Some(SyncRefusal::Network),
             ..MockFixture::standard(now)
         },
         MockKind::SendError => {
@@ -225,6 +251,10 @@ mod tests {
             EngineChoice::Mock(MockKind::Large)
         );
         assert_eq!(
+            EngineChoice::from_env(Some("network-error"), None),
+            EngineChoice::Mock(MockKind::NetworkError)
+        );
+        assert_eq!(
             EngineChoice::from_env(Some("send-error"), None),
             EngineChoice::Mock(MockKind::SendError)
         );
@@ -246,6 +276,14 @@ mod tests {
                 tracker: Some("http://127.0.0.1:18080".into())
             })
         );
+    }
+
+    #[test]
+    fn only_the_network_error_kind_refuses_syncs_as_a_dropped_connection() {
+        let refusal = |kind| fixture(&kind).refuse_sync;
+        assert_eq!(refusal(MockKind::SyncError), Some(SyncRefusal::Server));
+        assert_eq!(refusal(MockKind::NetworkError), Some(SyncRefusal::Network));
+        assert_eq!(refusal(MockKind::Standard), None);
     }
 
     #[test]

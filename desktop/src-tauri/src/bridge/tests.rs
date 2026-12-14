@@ -1076,7 +1076,7 @@ async fn f1_shows_help_and_a_theme_change_reloads_it_in_the_new_theme() {
 #[tokio::test(flavor = "multi_thread")]
 async fn copy_and_save_reach_the_host_and_a_saved_file_is_answered_with_a_toast() {
     let fixture = MockFixture {
-        refuse_sync: true,
+        refuse_sync: Some(alcedo_app::mock_engine::SyncRefusal::Server),
         ..MockFixture::standard(base())
     };
     let inbox = first_inbox().id;
