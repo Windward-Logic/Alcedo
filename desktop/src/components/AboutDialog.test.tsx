@@ -17,6 +17,14 @@ const open = {
     back: 'Zurück',
     license: 'GPL-3.0-or-later',
     license_url: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    third_party: null,
+  },
+};
+const withNotice = {
+  ...open,
+  about: {
+    ...open.about,
+    third_party: { title: 'Lizenzen von Drittanbietern', url: 'alcedo-mail://localhost/legal/third-party' },
   },
 };
 
@@ -56,5 +64,25 @@ describe('AboutDialog', () => {
     expect(screen.queryByRole('link')).toBeNull();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(send.mock.calls).toEqual([[{ type: 'CloseAbout' }]]);
+  });
+
+  it('has no notice row when the app ships no notice file', () => {
+    render(<AboutDialog screen={open} send={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Rechtliches/ }));
+    expect(screen.queryByRole('button', { name: /Lizenzen/ })).toBeNull();
+  });
+
+  it('shows the notice in a frame that can run nothing, and goes back one page at a time', () => {
+    const send = vi.fn();
+    render(<AboutDialog screen={withNotice} send={send} />);
+    fireEvent.click(screen.getByRole('button', { name: /Rechtliches/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Lizenzen von Drittanbietern/ }));
+    const frame = screen.getByTitle('Lizenzen von Drittanbietern');
+    expect(frame).toHaveAttribute('src', 'alcedo-mail://localhost/legal/third-party');
+    expect(frame).toHaveAttribute('sandbox', '');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByTitle('Lizenzen von Drittanbietern')).toBeNull();
+    expect(screen.getByRole('link', { name: 'GPL-3.0-or-later' })).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
   });
 });

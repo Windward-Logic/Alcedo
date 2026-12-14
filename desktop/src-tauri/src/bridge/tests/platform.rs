@@ -21,8 +21,8 @@ use alcedo_app::state::desktop::window_state::WindowCall;
 use super::*;
 use crate::bridge::resources::ResourceCache;
 use crate::bridge::{Bridge, Request};
-use crate::platform::Platform;
 use crate::platform::fakes::KnownNetwork;
+use crate::platform::{Platform, SavePurpose};
 
 /// A bridge that is not running, to hand calls to.
 pub(super) struct Idle {
@@ -54,6 +54,7 @@ pub(super) fn idle_bridge_with(
                 had_accounts: true,
                 pro_installed: false,
                 version: "0.0.0-test".into(),
+                has_third_party_licenses: false,
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
                 time_zone: None,
                 ui_language: alcedo_app::contract::UiLanguage::En,
@@ -159,6 +160,7 @@ fn saving_a_message_source_asks_the_save_dialog_by_its_name() {
     assert_eq!(
         recording.calls(),
         [Call::AskedForFile {
+            purpose: SavePurpose::Message,
             suggested_name: "Hello.eml".into()
         }]
     );
@@ -220,6 +222,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
                 had_accounts: true,
                 pro_installed: false,
                 version: "0.0.0-test".into(),
+                has_third_party_licenses: false,
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
                 time_zone: None,
                 ui_language: alcedo_app::contract::UiLanguage::En,
@@ -289,6 +292,7 @@ async fn the_network_state_at_start_is_on_the_first_screen() {
                 had_accounts: true,
                 pro_installed: false,
                 version: "0.0.0-test".into(),
+                has_third_party_licenses: false,
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
                 time_zone: None,
                 ui_language: alcedo_app::contract::UiLanguage::En,

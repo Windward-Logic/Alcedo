@@ -18,7 +18,7 @@ use alcedo_core::MessageId;
 use super::platform::{Idle, effects, idle_bridge_with};
 use crate::bridge::Request;
 use crate::platform::fakes::{Call, Recording};
-use crate::platform::{PathChosen, SaveDialog};
+use crate::platform::{PathChosen, SaveDialog, SavePurpose};
 
 const PDF: &[u8] = b"%PDF-1.4 the contract";
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\nthe photo";
@@ -31,8 +31,9 @@ struct AnswersIn {
 }
 
 impl SaveDialog for AnswersIn {
-    fn choose_file(&mut self, suggested_name: &str, done: PathChosen) {
-        self.asked.lock().unwrap().push(suggested_name.to_owned());
+    fn choose_file(&mut self, purpose: SavePurpose, suggested_name: &str, done: PathChosen) {
+        let asked = format!("{purpose:?}: {suggested_name}");
+        self.asked.lock().unwrap().push(asked);
         done(
             self.answer
                 .as_ref()
@@ -246,7 +247,8 @@ async fn save_asks_with_a_clean_name_then_writes_the_checked_bytes() {
     let AttachmentEvent::Desktop(DesktopFileEvent::Checked { .. }) = area.step().await else {
         panic!("checked first");
     };
-    assert_eq!(*area.asked.lock().unwrap(), ["_con.pdf"]);
+    // An attachment is titled as one, not as a whole message.
+    assert_eq!(*area.asked.lock().unwrap(), ["Attachment: _con.pdf"]);
     let AttachmentEvent::Desktop(DesktopFileEvent::SavePathChosen { .. }) = area.step().await
     else {
         panic!("then the dialog");

@@ -21,6 +21,7 @@ mod editor_page;
 mod engine;
 mod help_page;
 mod host;
+mod legal_page;
 mod local_files;
 mod main_window_events;
 mod main_window_rebuild;
@@ -44,6 +45,7 @@ use tauri::{Manager, UriSchemeContext, UriSchemeResponder, Wry};
 
 use bridge::BridgeHandle;
 use help_page::HelpPage;
+use legal_page::{ThirdPartyNotice, is_notice_path};
 use webview_policy::{TrustedOrigins, is_trusted_ipc_request};
 
 /// gettext domain shared with the GNOME app, so the same strings stay
@@ -103,6 +105,7 @@ pub(crate) fn origin_guarded_commands(
 /// hash is worked out from the bundled file at start-up.
 pub(crate) fn mail_resource_handler(
     trusted: TrustedOrigins,
+    notice: Option<ThirdPartyNotice>,
 ) -> impl Fn(UriSchemeContext<'_, Wry>, Request<Vec<u8>>, UriSchemeResponder) + Send + Sync + 'static
 {
     let help = HelpPage::bundled();
@@ -110,16 +113,24 @@ pub(crate) fn mail_resource_handler(
         tracing::error!("the bundled help page is not as expected; help shows nothing");
     }
     move |ctx, request, responder| {
-        serve_mail_resource(&trusted, help.as_ref(), ctx, request, responder)
+        serve_mail_resource(
+            &trusted,
+            help.as_ref(),
+            notice.as_ref(),
+            ctx,
+            request,
+            responder,
+        )
     }
 }
 
-/// Answer an `alcedo-mail` request: the compose editor's two files and the
-/// help page at once, anything else from the bridge's caches, off the
+/// Answer an `alcedo-mail` request: the compose editor's two files, the
+/// help page and the licence notice at once, anything else from the bridge's caches, off the
 /// webview's thread.
 fn serve_mail_resource(
     trusted: &TrustedOrigins,
     help: Option<&HelpPage>,
+    notice: Option<&ThirdPartyNotice>,
     ctx: UriSchemeContext<'_, Wry>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
@@ -154,6 +165,19 @@ fn serve_mail_resource(
             help.and_then(|help| help.response(request.uri().path(), request.uri().query()))
     {
         responder.respond(page);
+        return;
+    }
+    if host_ok && is_get && is_notice_path(request.uri().path()) {
+        // The file's path is fixed; the disk is read off the webview's thread.
+        let notice = notice.cloned();
+        let frame_ancestors = trusted.frame_ancestors();
+        tauri::async_runtime::spawn_blocking(move || {
+            let text = notice.and_then(|notice| notice.read());
+            responder.respond(protocol::third_party_response(
+                text.as_deref(),
+                &frame_ancestors,
+            ));
+        });
         return;
     }
     let bridge = ctx.app_handle().try_state::<BridgeHandle>();

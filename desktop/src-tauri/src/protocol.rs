@@ -107,6 +107,22 @@ fn raw_source_response(
         .unwrap_or_else(|_| not_found())
 }
 
+/// The third-party licence notice as plain text under the same policy as a
+/// message's source, or a 404 when the app has none (a development run).
+pub fn third_party_response(text: Option<&[u8]>, frame_ancestors: &str) -> Response<Vec<u8>> {
+    let Some(text) = text else {
+        return not_found();
+    };
+    with_common_headers(Response::builder())
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            raw_source_csp(frame_ancestors),
+        )
+        .body(String::from_utf8_lossy(text).into_owned().into_bytes())
+        .unwrap_or_else(|_| not_found())
+}
+
 /// Nothing may load or run in a message's source; only the app may frame it.
 pub fn raw_source_csp(frame_ancestors: &str) -> String {
     format!("default-src 'none'; frame-ancestors {frame_ancestors}")
@@ -352,6 +368,33 @@ mod tests {
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
         assert_eq!(header_of(&response, header::REFERRER_POLICY), "no-referrer");
         assert_eq!(response.body(), source, "the bytes as they came");
+    }
+
+    #[test]
+    fn the_licence_notice_is_plain_text_under_a_policy_that_allows_nothing() {
+        let response = third_party_response(Some(b"<script>x</script> MIT"), ANCESTORS);
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_of(&response, header::CONTENT_TYPE),
+            "text/plain; charset=utf-8"
+        );
+        assert_eq!(
+            header_of(&response, header::CONTENT_SECURITY_POLICY),
+            "default-src 'none'; frame-ancestors tauri://localhost http://tauri.localhost"
+        );
+        assert_eq!(
+            header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+            "nosniff"
+        );
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
+        assert_eq!(response.body(), b"<script>x</script> MIT");
+    }
+
+    #[test]
+    fn without_a_notice_the_route_is_a_404() {
+        let response = third_party_response(None, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert!(response.body().is_empty());
     }
 
     #[test]

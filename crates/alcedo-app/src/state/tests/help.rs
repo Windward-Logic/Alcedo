@@ -176,6 +176,29 @@ fn about_shows_the_apps_name_and_version() {
 }
 
 #[test]
+fn about_offers_the_third_party_notice_only_when_the_app_has_one() {
+    let (_, mut without, _) = inbox_state();
+    without.apply_intent(Intent::OpenAbout, &base()).unwrap();
+    assert_eq!(
+        without.snapshot(0, &base()).about.unwrap().third_party,
+        None
+    );
+
+    let mut with = AppState::new(
+        AppConfig {
+            has_third_party_licenses: true,
+            ..config()
+        },
+        SettingsDto::default(),
+    );
+    with.apply_intent(Intent::OpenAbout, &base()).unwrap();
+    let row = with.snapshot(0, &base()).about.unwrap().third_party;
+    let row = row.expect("the row is offered");
+    assert_eq!(row.title, "Third-Party Licenses");
+    assert_eq!(row.url, "alcedo-mail://localhost/legal/third-party");
+}
+
+#[test]
 fn the_about_action_opens_the_dialog_and_its_licence_link_goes_through_the_link_policy() {
     let (_, mut state, _) = inbox_state();
 

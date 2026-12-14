@@ -31,6 +31,7 @@ use tauri::{App, AppHandle, Manager, Monitor, RunEvent, Wry};
 use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
 use crate::host::TauriHost;
+use crate::legal_page::ThirdPartyNotice;
 use crate::main_window_rebuild::MainWindowRebuild;
 use crate::platform::choose::{self, Choices, Os};
 use crate::platform::e2e_backends::E2eSwitches;
@@ -104,6 +105,14 @@ pub fn run() {
     // First, while the process has one thread: it calls setlocale.
     let text = text::set_up_text(crate::I18N_DOMAIN, context.package_info());
 
+    let notice = ThirdPartyNotice::find(
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default())
+            .ok()
+            .as_deref(),
+    );
+
+    let has_notice = notice.is_some();
+
     // rustls needs one process-wide crypto provider before any TLS connect.
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
@@ -153,6 +162,7 @@ pub fn run() {
         trusted: trusted.clone(),
         avatar_key,
         ui_language: text.ui_language(),
+        has_third_party_licenses: has_notice,
     };
     // Before the builder: a second start can hand over its launch from
     // `build()` on, before the bridge exists.
@@ -164,7 +174,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(
             MAIL_SCHEME,
-            mail_resource_handler(trusted.clone()),
+            mail_resource_handler(trusted.clone(), notice),
         )
         .invoke_handler(origin_guarded_commands(trusted))
         .setup(move |app| {
@@ -282,6 +292,8 @@ struct PendingStart {
     avatar_key: AvatarKey,
     /// The language every window shows, from the text set up first.
     ui_language: UiLanguage,
+    /// The licence notice is shipped, so About has its row.
+    has_third_party_licenses: bool,
 }
 
 impl PendingStart {
@@ -413,6 +425,7 @@ fn start_bridge_and_window(
             // Only the free build exists on the desktop so far; the paid one sets this.
             pro_installed: false,
             version: env!("CARGO_PKG_VERSION").to_string(),
+            has_third_party_licenses: pending.has_third_party_licenses,
             avatar_key: pending.avatar_key.clone(),
             time_zone: alcedo_core::system_zone_name(),
             ui_language: pending.ui_language,

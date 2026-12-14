@@ -78,6 +78,7 @@ describe('applyPatch', () => {
       back: 'Back',
       license: 'GPL-3.0-or-later',
       license_url: 'https://www.gnu.org/licenses/gpl-3.0.html',
+      third_party: null,
     };
     const kinds = [
       { type: 'Contacts', contacts: { pane, sender: null, add_sender: null } },

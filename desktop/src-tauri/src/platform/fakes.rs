@@ -15,23 +15,36 @@ use alcedo_app::state::desktop::tray::TrayLabels;
 
 use super::{
     Badge, Clipboard, FileOpener, MainWindow, NetworkMonitor, Notifier, NotifierCapabilities,
-    PathChosen, Platform, SaveDialog, Tray,
+    PathChosen, Platform, SaveDialog, SavePurpose, Tray,
 };
 
 /// One call a fake heard.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Call {
-    TrayStarted { labels: TrayLabels, unread: u32 },
-    TrayUnread { unread: u32 },
+    TrayStarted {
+        labels: TrayLabels,
+        unread: u32,
+    },
+    TrayUnread {
+        unread: u32,
+    },
     TrayStopped,
     Notified(NotificationRequest),
-    Withdrawn { notification: u32 },
+    Withdrawn {
+        notification: u32,
+    },
     WithdrewAll,
     Opened(PathBuf),
-    AskedForFile { suggested_name: String },
+    AskedForFile {
+        purpose: SavePurpose,
+        suggested_name: String,
+    },
     AskedForFolder,
     Copied(String),
-    Badge { unread: u32, urgent: bool },
+    Badge {
+        unread: u32,
+        urgent: bool,
+    },
     Presented,
     Rebuilt,
     Hidden,
@@ -126,8 +139,9 @@ impl FileOpener for Fake {
 }
 
 impl SaveDialog for Fake {
-    fn choose_file(&mut self, suggested_name: &str, done: PathChosen) {
+    fn choose_file(&mut self, purpose: SavePurpose, suggested_name: &str, done: PathChosen) {
         self.0.push(Call::AskedForFile {
+            purpose,
             suggested_name: suggested_name.to_owned(),
         });
         done(None);

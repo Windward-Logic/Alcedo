@@ -89,10 +89,21 @@ pub trait FileOpener: Send {
     fn open(&mut self, path: &Path);
 }
 
+/// What a chosen file will hold, so the dialog is titled and filtered as
+/// GNOME's is for the same job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SavePurpose {
+    /// One attachment: "Save attachment", no filter.
+    Attachment,
+    /// A whole message: "Save message", an "Email message" `*.eml` filter.
+    Message,
+}
+
 /// The system's dialogs to choose where files go. Each returns at once: the
 /// dialog is the person's, and `done` hears how it ended.
 pub trait SaveDialog: Send {
-    fn choose_file(&mut self, suggested_name: &str, done: PathChosen);
+    /// Ask for a file name; `purpose` decides the dialog's title and filter.
+    fn choose_file(&mut self, purpose: SavePurpose, suggested_name: &str, done: PathChosen);
     fn choose_folder(&mut self, done: PathChosen);
 }
 

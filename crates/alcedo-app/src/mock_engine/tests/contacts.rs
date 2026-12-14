@@ -492,6 +492,7 @@ fn app_on_the_demo() -> AppState {
         had_accounts: true,
         pro_installed: false,
         version: "1.2.3".into(),
+        has_third_party_licenses: false,
         avatar_key: crate::avatar_key::AvatarKey::from_bytes([7; 16]),
         time_zone: None,
         ui_language: crate::contract::UiLanguage::En,

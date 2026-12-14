@@ -135,6 +135,9 @@ pub struct AppConfig {
     pub pro_installed: bool,
     /// The running app's version, as About shows it.
     pub version: String,
+    /// The third-party licence notice is shipped with the app, so About has
+    /// a row for it. False in a development run.
+    pub has_third_party_licenses: bool,
     /// This run's key on chip photo addresses (`/avatar/…?k=`).
     pub avatar_key: crate::avatar_key::AvatarKey,
     /// The user's time zone by its IANA name (`Europe/Paris`), as the system

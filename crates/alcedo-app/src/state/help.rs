@@ -15,7 +15,10 @@ use alcedo_i18n::tr;
 
 use super::{AppState, Effect, Outcome, appearance};
 use crate::actions::{Overrides, shortcut_sections};
-use crate::contract::{AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto, ThemeName};
+use crate::contract::{
+    AboutDialogDto, HelpTopic, PatchKind, ShortcutsDialogDto, THIRD_PARTY_LICENSES_PATH, ThemeName,
+    ThirdPartyLicensesDto,
+};
 
 /// What GNOME's About says (`.license("GPL-3.0-or-later")`).
 const LICENSE: &str = "GPL-3.0-or-later";
@@ -109,6 +112,13 @@ impl AppState {
             back: tr!("Back"),
             license: LICENSE.to_string(),
             license_url: LICENSE_URL.to_string(),
+            third_party: self
+                .config
+                .has_third_party_licenses
+                .then(|| ThirdPartyLicensesDto {
+                    title: tr!("Third-Party Licenses"),
+                    url: format!("{}{THIRD_PARTY_LICENSES_PATH}", self.config.mail_origin),
+                }),
         })
     }
 }

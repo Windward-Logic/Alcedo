@@ -1,7 +1,8 @@
 {
   "bundle": {
     "resources": {
-      "target/bundle-input/locale/": "locale/"
+      "target/bundle-input/locale/": "locale/",
+      "target/bundle-input/THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
     }
   }
 }

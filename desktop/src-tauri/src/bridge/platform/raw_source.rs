@@ -10,13 +10,15 @@ use alcedo_app::attachment_save::write_file_atomic;
 use alcedo_app::state::RawBytes;
 
 use crate::bridge::{Bridge, Host};
+use crate::platform::SavePurpose;
 
 pub(in crate::bridge) fn save<H: Host>(bridge: &mut Bridge<H>, file_name: &str, bytes: RawBytes) {
     tracing::info!("asking where to save a message's source");
-    bridge
-        .platform
-        .save_dialog
-        .choose_file(file_name, Box::new(move |path| chosen(path, bytes)));
+    bridge.platform.save_dialog.choose_file(
+        SavePurpose::Message,
+        file_name,
+        Box::new(move |path| chosen(path, bytes)),
+    );
 }
 
 fn chosen(path: Option<PathBuf>, bytes: RawBytes) {

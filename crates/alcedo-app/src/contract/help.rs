@@ -119,6 +119,9 @@ pub struct ShortcutRowDto {
     pub keys: Vec<String>,
 }
 
+/// Where the host serves the third-party licence notice on the mail origin.
+pub const THIRD_PARTY_LICENSES_PATH: &str = "/legal/third-party";
+
 /// The About dialog (GNOME's `adw::AboutDialog`), while it is open: the main
 /// page (icon, name, version, a "Legal" row) and the Legal page it opens.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,6 +142,21 @@ pub struct AboutDialogDto {
     /// Where the licence text is read. The page sends it as `OpenLink`, so
     /// the one link policy decides; About has no way to open anything else.
     pub license_url: String,
+    /// The Legal page's "Third-Party Licenses" row, with the notice's
+    /// address on the mail origin. `None` when the app has no notice file
+    /// (a development run), so there is no row.
+    pub third_party: Option<ThirdPartyLicensesDto>,
+}
+
+/// The row that opens the bundled notice of third-party licences.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ThirdPartyLicensesDto {
+    /// The row's text, and the title of the page it opens.
+    pub title: String,
+    /// The notice, a plain text page the app serves; shown in a frame that
+    /// can run nothing.
+    pub url: String,
 }
 
 #[cfg(test)]

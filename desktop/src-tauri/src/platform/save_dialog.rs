@@ -5,7 +5,7 @@
 
 use tauri::AppHandle;
 
-use super::{PathChosen, SaveDialog};
+use super::{PathChosen, SaveDialog, SavePurpose};
 
 pub struct SystemSaveDialog {
     app: AppHandle,
@@ -18,19 +18,32 @@ impl SystemSaveDialog {
 }
 
 impl SaveDialog for SystemSaveDialog {
-    fn choose_file(&mut self, suggested_name: &str, done: PathChosen) {
-        ask(&self.app, Some(suggested_name.to_owned()), done);
+    fn choose_file(&mut self, purpose: SavePurpose, suggested_name: &str, done: PathChosen) {
+        let request = Request::File {
+            purpose,
+            name: suggested_name.to_owned(),
+        };
+        ask(&self.app, request, done);
     }
 
     fn choose_folder(&mut self, done: PathChosen) {
-        ask(&self.app, None, done);
+        ask(&self.app, Request::Folder, done);
     }
 }
 
-/// A file dialog suggesting `file_name`, or a folder dialog when there is
-/// none.
+/// What the dialog is for.
+enum Request {
+    /// A file, suggested as `name`.
+    File {
+        purpose: SavePurpose,
+        name: String,
+    },
+    Folder,
+}
+
+/// A file dialog titled for its purpose, or a folder dialog.
 #[cfg(target_os = "linux")]
-fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
+fn ask(app: &AppHandle, request: Request, done: PathChosen) {
     use gtk::prelude::*;
     use tauri::Manager;
 
@@ -45,12 +58,23 @@ fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
         let parent = handle
             .get_webview_window(MAIN_WINDOW)
             .and_then(|window| window.gtk_window().ok());
-        let (title, action) = match file_name {
-            Some(_) => (
+        let (title, action) = match &request {
+            Request::File {
+                purpose: SavePurpose::Attachment,
+                ..
+            } => (
                 alcedo_i18n::tr!("Save attachment"),
                 gtk::FileChooserAction::Save,
             ),
-            None => (
+            // GNOME's source viewer titles its dialog the same way.
+            Request::File {
+                purpose: SavePurpose::Message,
+                ..
+            } => (
+                alcedo_i18n::tr!("Save message"),
+                gtk::FileChooserAction::Save,
+            ),
+            Request::Folder => (
                 alcedo_i18n::tr!("Save all attachments"),
                 gtk::FileChooserAction::SelectFolder,
             ),
@@ -62,9 +86,16 @@ fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
             Some(&alcedo_i18n::tr!("Save")),
             Some(&alcedo_i18n::tr!("Cancel")),
         );
-        if let Some(name) = &file_name {
+        if let Request::File { purpose, name } = &request {
             dialog.set_do_overwrite_confirmation(true);
             dialog.set_current_name(name);
+            if *purpose == SavePurpose::Message {
+                let filter = gtk::FileFilter::new();
+                filter.set_name(Some(alcedo_i18n::trs!("Email message")));
+                filter.add_mime_type("message/rfc822");
+                filter.add_pattern("*.eml");
+                dialog.add_filter(filter);
+            }
         }
         // The dialog stays alive in its own signal handler until it answers.
         let keep = dialog.clone();
@@ -93,12 +124,20 @@ fn take(done: &std::sync::Mutex<Option<PathChosen>>) -> Option<PathChosen> {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn ask(_app: &AppHandle, file_name: Option<String>, done: PathChosen) {
+fn ask(_app: &AppHandle, request: Request, done: PathChosen) {
     tauri::async_runtime::spawn(async move {
         let dialog = rfd::AsyncFileDialog::new();
-        let chosen = match file_name {
-            Some(name) => dialog.set_file_name(name).save_file().await,
-            None => dialog.pick_folder().await,
+        let chosen = match request {
+            Request::File { purpose, name } => {
+                let dialog = match purpose {
+                    SavePurpose::Attachment => dialog,
+                    SavePurpose::Message => dialog
+                        .set_title(alcedo_i18n::tr!("Save message"))
+                        .add_filter(alcedo_i18n::trs!("Email message"), &["eml"]),
+                };
+                dialog.set_file_name(name).save_file().await
+            }
+            Request::Folder => dialog.pick_folder().await,
         };
         done(chosen.map(|file| file.path().to_path_buf()));
     });

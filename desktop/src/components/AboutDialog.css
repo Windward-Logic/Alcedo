@@ -79,3 +79,14 @@
 .about-dialog .dialog-header .round-close:last-child {
   margin-left: auto;
 }
+
+/* The licence notice is long text: the dialog grows to the size of the
+   "Message Source" dialog, and its frame fills the rest. */
+.dialog.about-dialog.about-notice {
+  width: min(720px, calc(100vw - 48px));
+  height: min(560px, calc(100vh - 48px));
+}
+
+.about-legal .about-rows {
+  margin-top: 18px;
+}

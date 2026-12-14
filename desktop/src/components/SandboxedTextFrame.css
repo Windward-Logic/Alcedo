@@ -1,0 +1,8 @@
+/* A text/plain page under default-src 'none' cannot be styled, so in the dark
+   theme it stays light (listed in the report). */
+.source-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}

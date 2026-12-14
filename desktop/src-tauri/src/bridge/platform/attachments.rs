@@ -27,6 +27,7 @@ use tokio::sync::mpsc::WeakUnboundedSender;
 
 use super::to_state;
 use crate::bridge::{Bridge, Host, Request};
+use crate::platform::SavePurpose;
 
 /// What the attachment area keeps. Owned by the bridge task alone; the
 /// blocking threads get their own copies (the bytes behind an [`Arc`]).
@@ -191,6 +192,7 @@ fn checked<H: Host>(
         (SaveKind::One, Some(name)) => {
             tracing::info!(request, "asking where to save an attachment");
             dialog.choose_file(
+                SavePurpose::Attachment,
                 &name,
                 Box::new(move |path| answer(DesktopFileEvent::SavePathChosen { request, path })),
             );

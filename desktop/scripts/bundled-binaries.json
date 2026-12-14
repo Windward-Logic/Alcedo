@@ -1,0 +1,9 @@
+[
+  {
+    "name": "libgsttauriasset (tauri-gstreamer-plugin)",
+    "version": "0.0.2",
+    "license": "Apache-2.0",
+    "repository": "https://github.com/tauri-apps/tauri-gstreamer-plugin",
+    "license_file": "licences/Apache-2.0.txt"
+  }
+]

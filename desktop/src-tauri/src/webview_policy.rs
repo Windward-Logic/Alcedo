@@ -11,6 +11,8 @@ use alcedo_app::mail_document::PREVIEW_PATH_PREFIX;
 use tauri::Url;
 
 use crate::editor_page::is_editor_page_path;
+use alcedo_app::contract::THIRD_PARTY_LICENSES_PATH;
+
 use crate::help_page::{HELP_PATH, theme_query};
 
 /// Scheme the mail documents and their inline images are served from.
@@ -101,8 +103,8 @@ pub fn is_trusted_ipc_request(
 }
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
-/// own pages, a mail document, a message's source, a Markdown preview or a
-/// compose editor on the mail origin, and the empty page a frame starts with. Links never navigate:
+/// own pages, a mail document, a message's source, the licence notice, a
+/// Markdown preview or a compose editor on the mail origin, and the empty page a frame starts with. Links never navigate:
 /// they ask for a new window, which the window's new-window handler turns
 /// into an `OpenLink` intent.
 pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
@@ -117,6 +119,7 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
         && (url.path().starts_with(MESSAGE_PATH_PREFIX)
             || url.path().starts_with(RAW_SOURCE_PATH_PREFIX)
             || url.path().starts_with(PREVIEW_PATH_PREFIX)
+            || url.path() == THIRD_PARTY_LICENSES_PATH
             || is_editor_page_path(url.path()))
 }
 
@@ -301,6 +304,21 @@ mod tests {
         let source = url(&format!("{}/raw/4?k=ab", mail_origin()));
         assert!(may_load(&source, &trusted));
         assert!(!may_show_in_main_frame(&source, &trusted));
+    }
+
+    #[test]
+    fn the_licence_notice_may_load_in_a_frame_at_its_one_path_only() {
+        let trusted = built();
+        let notice = url(&format!("{}/legal/third-party", mail_origin()));
+        assert!(may_load(&notice, &trusted));
+        assert!(!may_show_in_main_frame(&notice, &trusted));
+        for refused in [
+            format!("{}/legal/third-party/x", mail_origin()),
+            format!("{}/legal/", mail_origin()),
+            "alcedo-mail://evil/legal/third-party".to_string(),
+        ] {
+            assert!(!may_load(&url(&refused), &trusted), "{refused}");
+        }
     }
 
     #[test]

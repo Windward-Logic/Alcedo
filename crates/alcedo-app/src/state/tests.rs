@@ -93,6 +93,7 @@ fn config() -> AppConfig {
         had_accounts: true,
         pro_installed: false,
         version: "1.2.3".into(),
+        has_third_party_licenses: false,
         avatar_key: crate::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
         time_zone: None,
         ui_language: crate::contract::UiLanguage::En,

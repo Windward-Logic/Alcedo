@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use alcedo_app::state::desktop::network::NetworkLevel;
 
 use super::choose::RunKind;
-use super::{Clipboard, FileOpener, NetworkMonitor, PathChosen, SaveDialog};
+use super::{Clipboard, FileOpener, NetworkMonitor, PathChosen, SaveDialog, SavePurpose};
 
 /// The switches of one e2e run; all empty on any other run.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -158,7 +158,7 @@ struct E2eSaveDialog {
 }
 
 impl SaveDialog for E2eSaveDialog {
-    fn choose_file(&mut self, suggested_name: &str, done: PathChosen) {
+    fn choose_file(&mut self, _purpose: SavePurpose, suggested_name: &str, done: PathChosen) {
         done(Some(save_answer(&self.folder, suggested_name)));
     }
 
@@ -289,7 +289,7 @@ mod tests {
             ("..", "attachment"),
             ("", "attachment"),
         ] {
-            let chosen = answer(|done| dialog.choose_file(name, done));
+            let chosen = answer(|done| dialog.choose_file(SavePurpose::Attachment, name, done));
             assert_eq!(chosen, Some(saved.join(expected)), "{name:?}");
         }
         assert_eq!(answer(|done| dialog.choose_folder(done)), Some(saved));

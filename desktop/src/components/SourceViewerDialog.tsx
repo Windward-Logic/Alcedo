@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { SourceViewerDto } from '../bindings/SourceViewerDto';
 import type { MessageAction } from '../bindings/MessageAction';
 import { sendIntent, useIpc } from '../ipc/context';
+import { SandboxedTextFrame } from './SandboxedTextFrame';
 import './SourceViewerDialog.css';
 
 interface Props {
@@ -44,16 +45,7 @@ export function SourceViewerDialog({ viewer }: Props) {
             {viewer.save_label}
           </button>
         </header>
-        {viewer.frame_url && (
-          <iframe
-            key={viewer.frame_url}
-            className="source-frame"
-            title={viewer.title}
-            src={viewer.frame_url}
-            sandbox=""
-            referrerPolicy="no-referrer"
-          />
-        )}
+        {viewer.frame_url && <SandboxedTextFrame title={viewer.title} src={viewer.frame_url} />}
       </div>
     </div>,
     document.body,
