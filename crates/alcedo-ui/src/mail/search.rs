@@ -25,6 +25,7 @@ impl MailModel {
                         self.mail_view = restore;
                         self.sync_column_layout();
                         self.clear_search();
+                        self.cleared_search = true;
                         match restore {
                             MailView::UnifiedInbox => sender.input(MailMsg::SelectUnifiedInbox),
                             MailView::Folder(folder_id) => {

@@ -759,6 +759,9 @@ pub struct MailModel {
     /// The saved-search view the user is typing a search in. Opening such a
     /// view is a view switch; typing in it is a search.
     typed_search_view: Option<MailView>,
+    /// The search was just cleared: the first row the refilled list opens by
+    /// itself stays unread, as a search's result does.
+    cleared_search: bool,
     mail_content_pane: MailContentPane,
     pending_send_draft: Option<ComposeDraft>,
     pending_send_queue_id: Option<QueuedSendId>,
@@ -1533,6 +1536,7 @@ impl Component for MailModel {
             selected: None,
             unpicked_message: None,
             typed_search_view: None,
+            cleared_search: false,
             mail_content_pane: MailContentPane::Reader,
             pending_send_draft: None,
             pending_send_queue_id: None,
