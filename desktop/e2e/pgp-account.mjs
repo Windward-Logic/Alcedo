@@ -53,7 +53,6 @@ const say = (line) => {
   console.log(line);
 };
 
-const PREFS = '.prefs-dialog';
 const app = await openApp(wrapper);
 const failures = [];
 try {
