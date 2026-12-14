@@ -46,6 +46,11 @@ class FindWebMessages(unittest.TestCase):
         )
         self.assertEqual([m for m, _ in web_messages(text)], ["Open site", "After a comment"])
 
+    def test_refuses_a_literal_joined_to_more_text(self):
+        for text in ("t('Hello ' + name)", "t('a' as string)", "tm(`b` + c)"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                web_messages(text)
+
     def test_keeps_a_translators_comment_above_the_call(self):
         text = "// TRANSLATORS: an example address.\nconst a = t('https://');\n"
         self.assertEqual(web_messages(text), [("https://", ["TRANSLATORS: an example address."])])

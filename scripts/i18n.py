@@ -245,6 +245,9 @@ def find_web_messages(text):
         if in_comment(text, match.start()):
             continue
         line_no = text.count("\n", 0, match.start()) + 1
+        # t('a' + b) would be extracted as 'a' but look up a different text.
+        if not text[match.end():].lstrip().startswith((",", ")")):
+            raise ValueError(f"line {line_no}: t() needs one whole string literal, not one joined to more text")
         literal = next(group for group in match.groups() if group is not None)
         yield Entry(js_unescape(literal)), line_no, translator_comments(lines, line_no - 1)
 
