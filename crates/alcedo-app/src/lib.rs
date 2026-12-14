@@ -47,6 +47,7 @@ pub mod from_addresses;
 pub mod link_check;
 pub mod list_density;
 pub mod mail_document;
+pub mod mailto;
 pub mod message_list;
 pub mod mock;
 pub mod mock_engine;
