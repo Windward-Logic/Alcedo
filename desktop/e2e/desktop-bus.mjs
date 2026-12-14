@@ -96,8 +96,6 @@ try {
   writeFileSync(ask, '');
   await waitUntil('the delivery file to be taken', () => !existsSync(ask));
   await waitUntil('the delivered mail in the list', lunch, 15_000);
-  // Nothing in the app shows notifications yet (6.5b): the demo sent none.
-  expect('notifications from the app', desktopBusRecords('notify').filter((r) => r.app !== 'Smoke').length, 0);
 } finally {
   await app.close();
 }

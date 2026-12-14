@@ -33,7 +33,7 @@ SCRIPT=$1
 shift
 APP=${APP:-$HERE/../src-tauri/target/debug/alcedo-desktop}
 WORK=$(mktemp -d)
-DRIVER_PID='' COUNTER_PID='' FAKE_PID=''
+DRIVER_PID='' COUNTER_PID='' FAKE_PID='' NODE_PID=''
 # One clean-up for every way the run ends; set before anything starts.
 bus_has() {
   gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
@@ -42,8 +42,16 @@ bus_has() {
 cleanup() {
   local status=$?
   set +e
+  [ -n "$NODE_PID" ] && kill "$NODE_PID" 2>/dev/null
   [ -n "$DRIVER_PID" ] && kill "$DRIVER_PID" 2>/dev/null
   [ -n "$COUNTER_PID" ] && kill "$COUNTER_PID" 2>/dev/null
+  # A run stopped half-way leaves the app the driver started: stop this
+  # run's own (its binary, in this sandbox), never another.
+  local pid
+  for pid in $(pgrep -f -- "$APP"); do
+    tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null |
+      grep -qxF "ALCEDO_E2E_SANDBOX=$ALCEDO_E2E_SANDBOX" && kill "$pid" 2>/dev/null
+  done
   if [ -n "$FAKE_PID" ]; then
     kill "$FAKE_PID" 2>/dev/null
     wait "$FAKE_PID" 2>/dev/null
@@ -138,4 +146,8 @@ for _ in $(seq 1 50); do
   curl -sf http://127.0.0.1:4444/status >/dev/null && break
   sleep 0.1
 done
-timeout 300 node "$HERE/$SCRIPT" "$APP" "$WORK/counter.log" "$@"
+# In the background, so a stop (TERM) reaches the clean-up at once: bash
+# runs a trap only after the command in the foreground ends.
+timeout 300 node "$HERE/$SCRIPT" "$APP" "$WORK/counter.log" "$@" &
+NODE_PID=$!
+wait "$NODE_PID"

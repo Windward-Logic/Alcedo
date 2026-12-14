@@ -32,7 +32,9 @@ fi
 
 # 2b. The fake desktop bus (run-e2e.sh's notification server and tray watcher)
 #     refuses to start on any bus but the sandbox's, before it touches one.
-if out=$(dbus-run-session -- python3 -I "$HERE/fake-desktop-bus.py" /dev/null 2>&1); then
+#     A time limit, so a fake that did start cannot hold this check (and the
+#     e2e lock) forever.
+if out=$(timeout 10 dbus-run-session -- python3 -I "$HERE/fake-desktop-bus.py" /dev/null 2>&1); then
   fail "the fake desktop bus started outside the sandbox"
 else
   case "$out" in
