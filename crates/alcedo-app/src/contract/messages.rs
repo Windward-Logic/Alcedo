@@ -4,7 +4,7 @@ use alcedo_core::{AccountId, FolderId, GroupId, IdentityId, MessageId, SnippetId
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
-use super::appearance::AppearanceDto;
+use super::appearance::{AppearanceDto, UiLanguage};
 use super::attachments::AttachmentAction;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
@@ -754,6 +754,9 @@ pub struct Snapshot {
     pub settings: Box<SettingsDto>,
     /// The look every window applies. Boxed, as the other large parts.
     pub appearance: Box<AppearanceDto>,
+    /// The language of the app's text, the same in every window from its
+    /// first render.
+    pub ui_language: UiLanguage,
     pub toasts: Vec<ToastDto>,
     pub confirm: Option<ConfirmDto>,
     /// The message being written in the main window, if there is one.

@@ -95,6 +95,7 @@ fn config() -> AppConfig {
         version: "1.2.3".into(),
         avatar_key: crate::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
         time_zone: None,
+        ui_language: crate::contract::UiLanguage::En,
     }
 }
 

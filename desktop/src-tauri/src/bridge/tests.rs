@@ -269,6 +269,7 @@ fn start_full(
             version: "0.0.0-test".into(),
             avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
             time_zone: None,
+            ui_language: alcedo_app::contract::UiLanguage::En,
         },
         settings,
     );

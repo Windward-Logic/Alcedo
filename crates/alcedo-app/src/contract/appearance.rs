@@ -14,6 +14,21 @@ pub enum ThemeName {
     Dark,
 }
 
+/// The language the app's text is in, decided once in Rust at start-up
+/// (`ui_language`): the engine's catalogue and the page's text agree, and
+/// the page never asks the browser.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "lowercase")]
+pub enum UiLanguage {
+    #[default]
+    En,
+    De,
+    Es,
+    Fr,
+    It,
+}
+
 /// What the page sets on each window's root: `data-theme`, the accent's CSS
 /// variables, and the root text size every `rem` is measured from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

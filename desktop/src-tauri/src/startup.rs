@@ -1,5 +1,5 @@
 //! Start-up, in the order the plan's decision 5 and the spike (S2) settled:
-//! text domain, TLS crypto provider, logging, the Tokio runtime Tauri also
+//! text domain and language ([`text`]), TLS crypto provider, logging, the Tokio runtime Tauri also
 //! uses, the program name (Linux), then the Tauri builder with the
 //! single-instance check registered first. Once Tauri is up (its `setup`),
 //! the [`StartSteps`] run in order: instance check, secret store, sign-in
@@ -13,11 +13,12 @@
 mod instance;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::path::PathBuf;
 
 use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
-use alcedo_app::contract::SettingsDto;
+use alcedo_app::contract::{SettingsDto, UiLanguage};
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::launch::LaunchEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
@@ -97,8 +98,11 @@ pub(crate) fn run_steps(steps: &mut impl StartSteps) -> Result<Started, StartFai
 
 /// Start the app and block until it quits.
 pub fn run() {
+    // Only builds the app's context (it names the resource folder); no
+    // thread starts here.
+    let context = tauri::generate_context!();
     // First, while the process has one thread: it calls setlocale.
-    let i18n = alcedo_i18n::init(crate::I18N_DOMAIN);
+    let text = text::set_up_text(crate::I18N_DOMAIN, context.package_info());
 
     // rustls needs one process-wide crypto provider before any TLS connect.
     rustls::crypto::aws_lc_rs::default_provider()
@@ -108,9 +112,7 @@ pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
-    if let Err(err) = i18n {
-        tracing::warn!(%err, "Alcedo's text stays in English");
-    }
+    text.report();
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -137,7 +139,6 @@ pub fn run() {
         tracing::error!("the system gave no random bits; Alcedo cannot start");
         std::process::exit(1);
     };
-    let context = tauri::generate_context!();
     let trusted = TrustedOrigins::new(
         app_origin(),
         context.config().build.dev_url.as_ref(),
@@ -151,6 +152,7 @@ pub fn run() {
         runtime: runtime.handle().clone(),
         trusted: trusted.clone(),
         avatar_key,
+        ui_language: text.ui_language(),
     };
     // Before the builder: a second start can hand over its launch from
     // `build()` on, before the bridge exists.
@@ -267,6 +269,8 @@ struct PendingStart {
     runtime: tokio::runtime::Handle,
     trusted: TrustedOrigins,
     avatar_key: AvatarKey,
+    /// The language every window shows, from the text set up first.
+    ui_language: UiLanguage,
 }
 
 impl PendingStart {
@@ -400,6 +404,7 @@ fn start_bridge_and_window(
             version: env!("CARGO_PKG_VERSION").to_string(),
             avatar_key: pending.avatar_key.clone(),
             time_zone: alcedo_core::system_zone_name(),
+            ui_language: pending.ui_language,
         },
         settings,
     );

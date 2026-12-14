@@ -1,5 +1,6 @@
 //! The Windows and macOS calls the Alcedo desktop app makes outside Tauri:
-//! notifications with buttons, the clipboard and the network state.
+//! notifications with buttons, the clipboard, the network state and the
+//! preferred display languages (8.2).
 //!
 //! Each module belongs to one Phase 6 task (6.5b: toasts, macOS
 //! notifications, clipboard; 6.8: network). On Linux the crate holds only
@@ -20,3 +21,5 @@ pub mod network_windows;
 pub mod notify_macos;
 #[cfg(any(windows, test))]
 pub mod toast_windows;
+#[cfg(any(windows, target_os = "macos", test))]
+pub mod ui_languages;

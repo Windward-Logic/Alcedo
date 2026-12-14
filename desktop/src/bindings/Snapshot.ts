@@ -28,6 +28,7 @@ import type { SignInDto } from "./SignInDto";
 import type { SourceViewerDto } from "./SourceViewerDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
+import type { UiLanguage } from "./UiLanguage";
 import type { UnreadDto } from "./UnreadDto";
 import type { ViewKey } from "./ViewKey";
 
@@ -46,7 +47,12 @@ auth_banner: AuthBannerDto | null, settings: SettingsDto,
 /**
  * The look every window applies. Boxed, as the other large parts.
  */
-appearance: AppearanceDto, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
+appearance: AppearanceDto, 
+/**
+ * The language of the app's text, the same in every window from its
+ * first render.
+ */
+ui_language: UiLanguage, toasts: Array<ToastDto>, confirm: ConfirmDto | null, 
 /**
  * The message being written in the main window, if there is one.
  */

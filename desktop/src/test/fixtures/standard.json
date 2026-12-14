@@ -643,6 +643,7 @@
       },
       "application_font_px": 14
     },
+    "ui_language": "en",
     "toasts": [],
     "confirm": null,
     "composer": null,
@@ -2560,6 +2561,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -4497,6 +4499,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [
         {
           "id": 2,
@@ -6419,6 +6422,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -8457,6 +8461,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -10549,6 +10554,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -12563,6 +12569,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -14603,6 +14610,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -16631,6 +16639,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -18604,6 +18613,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -19761,6 +19771,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -22111,6 +22122,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,
@@ -24500,6 +24512,7 @@
         },
         "application_font_px": 14
       },
+      "ui_language": "en",
       "toasts": [],
       "confirm": null,
       "composer": null,

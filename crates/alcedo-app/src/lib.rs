@@ -90,5 +90,6 @@ pub mod state;
 pub mod status_text;
 pub mod sync_errors;
 pub mod tray;
+pub mod ui_language;
 pub mod variant_name;
 pub mod window_state;

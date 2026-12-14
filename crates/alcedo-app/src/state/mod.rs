@@ -89,7 +89,9 @@ use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
 
 use crate::actions::{Overrides, action_dtos};
 use crate::appearance::canvas_paint;
-use crate::contract::{Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, ViewKey};
+use crate::contract::{
+    Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, UiLanguage, ViewKey,
+};
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::open_read::{OpenCause, marks_read};
 use crate::pending_delete::adjacent_after_removed;
@@ -139,6 +141,9 @@ pub struct AppConfig {
     /// names it: meeting invites show their times in it. `None` shows them in
     /// UTC, as GNOME does when it cannot tell.
     pub time_zone: Option<String>,
+    /// The language the engine's text was set up in
+    /// ([`crate::ui_language`]); the page shows its own text in it too.
+    pub ui_language: UiLanguage,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.
@@ -550,6 +555,7 @@ impl AppState {
             auth_banner: self.auth_banner_dto(),
             settings: Box::new(self.settings.clone()),
             appearance: Box::new(appearance::appearance(self)),
+            ui_language: self.config.ui_language,
             toasts: self.toasts(),
             confirm: self.confirm_dto(),
             picker: self.picker_dto(),

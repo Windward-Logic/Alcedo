@@ -26,7 +26,7 @@ pub use accounts::{
     DialogToastDto, FormSecret, MailProviderChoice, ProviderOptionDto, SecurityOptionDto,
     SmtpSecurityChoice,
 };
-pub use appearance::{AccentPaintDto, AppearanceDto, ThemeName};
+pub use appearance::{AccentPaintDto, AppearanceDto, ThemeName, UiLanguage};
 pub use dto::{
     AccountDto, ActionDto, ActionIcon, ActionScope, ActivityDto, ActivityFilterDto,
     ActivityPlaceholderDto, AddressDto, AttachmentChipDto, AuthBannerButtonDto, AuthBannerDto,

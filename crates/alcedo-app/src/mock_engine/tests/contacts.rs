@@ -494,6 +494,7 @@ fn app_on_the_demo() -> AppState {
         version: "1.2.3".into(),
         avatar_key: crate::avatar_key::AvatarKey::from_bytes([7; 16]),
         time_zone: None,
+        ui_language: crate::contract::UiLanguage::En,
     };
     let mut app = AppState::new(config, SettingsDto::default());
     let events = contacts_engine().startup_events();
