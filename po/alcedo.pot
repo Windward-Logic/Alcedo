@@ -3290,6 +3290,14 @@ msgstr ""
 msgid "_New Folder…"
 msgstr ""
 
+#: crates/alcedo-ui/src/menu.rs:180
+msgid "_Rename…"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:181
+msgid "_Delete…"
+msgstr ""
+
 #: crates/alcedo-ui/src/menu.rs:201
 msgid "_Sync Unified Inbox"
 msgstr ""
@@ -3320,6 +3328,16 @@ msgstr ""
 msgid "_Delete All From Date…"
 msgstr ""
 
+#: crates/alcedo-ui/src/menu.rs:224
+#: crates/alcedo-ui/src/menu.rs:234
+msgid "_Collapse"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:226
+#: crates/alcedo-ui/src/menu.rs:236
+msgid "_Expand"
+msgstr ""
+
 #: crates/alcedo-ui/src/menu.rs:243
 #: crates/alcedo-ui/src/menu.rs:253
 msgid "Account _Settings…"
@@ -3337,9 +3355,19 @@ msgstr ""
 msgid "Select _All"
 msgstr ""
 
+#: crates/alcedo-ui/src/menu.rs:290
+#: crates/alcedo-ui/src/menu.rs:358
+msgid "_Reply"
+msgstr ""
+
 #: crates/alcedo-ui/src/menu.rs:291
 #: crates/alcedo-ui/src/menu.rs:359
 msgid "Reply _All"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:292
+#: crates/alcedo-ui/src/menu.rs:360
+msgid "_Forward"
 msgstr ""
 
 #: crates/alcedo-ui/src/menu.rs:299
@@ -3350,6 +3378,16 @@ msgstr ""
 #: crates/alcedo-ui/src/menu.rs:300
 #: crates/alcedo-ui/src/menu.rs:368
 msgid "Mark as _Unread"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:301
+#: crates/alcedo-ui/src/menu.rs:369
+msgid "_Star"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:302
+#: crates/alcedo-ui/src/menu.rs:370
+msgid "_Unstar"
 msgstr ""
 
 #: crates/alcedo-ui/src/menu.rs:308
@@ -3375,6 +3413,16 @@ msgstr ""
 #: crates/alcedo-ui/src/menu.rs:317
 #: crates/alcedo-ui/src/menu.rs:385
 msgid "_Create Rule…"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:323
+#: crates/alcedo-ui/src/menu.rs:391
+msgid "_Archive"
+msgstr ""
+
+#: crates/alcedo-ui/src/menu.rs:324
+#: crates/alcedo-ui/src/menu.rs:392
+msgid "_Delete"
 msgstr ""
 
 #: crates/alcedo-ui/src/menu.rs:325
