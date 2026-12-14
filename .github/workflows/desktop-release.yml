@@ -1,0 +1,186 @@
+# Tests and bundles the Tauri desktop app (Alcedo Desktop).
+# Written against the Tauri docs and the scripts in desktop/scripts; read from
+# docs, not run: it has never run on GitHub. Triggers: by hand, and tags named
+# desktop-vX.Y.Z (GNOME's v* tags do not match). It publishes nothing; it only
+# uploads artifacts and a SHA256SUMS file. See desktop/RELEASING.md.
+name: desktop-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  ENGINE_PACKAGES: >-
+    -p alcedo-core -p alcedo-html -p alcedo-store -p alcedo-imap
+    -p alcedo-smtp -p alcedo-oauth -p alcedo-sync -p alcedo-pgp
+    -p alcedo-app -p alcedo-i18n
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: python
+          - os: macos-latest
+            python: python3
+          - os: ubuntu-latest
+            python: python3
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            desktop/src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Linux system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config cmake nasm nettle-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libssl-dev libxdo-dev
+      - name: Engine tests
+        run: cargo test ${{ env.ENGINE_PACKAGES }}
+      - name: Desktop crates test
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+      - name: Desktop crates clippy
+        run: cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Web front end
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run check
+      - name: Translation checks
+        run: |
+          ${{ matrix.python }} scripts/i18n.py check
+          ${{ matrix.python }} scripts/i18n.py --domain alcedo-desktop check
+      - name: Desktop script tests
+        working-directory: desktop
+        run: ${{ matrix.python }} -I -m unittest discover -s scripts -p "test_*.py"
+
+  bundle:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            name: linux
+            python: python3
+          - os: windows-latest
+            name: windows
+            python: python
+          - os: macos-latest
+            name: macos
+            python: python3
+    runs-on: ${{ matrix.os }}
+    env:
+      # From a repository variable (Settings > Secrets and variables > Actions
+      # > Variables). Empty means the engine's built-in public client id.
+      ALCEDO_MICROSOFT_CLIENT_ID: ${{ vars.ALCEDO_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install web dependencies
+        working-directory: desktop
+        run: npm ci
+
+      # Linux. Release AppImages are built only here, on a clean runner: the
+      # linuxdeploy GTK plugin copies the build machine's GLib schemas into it.
+      - name: Linux system packages
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config cmake nasm nettle-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libssl-dev libxdo-dev \
+            desktop-file-utils squashfs-tools cpio libfuse2 file
+      - name: Linux packages (.deb, .rpm, AppImage)
+        if: matrix.name == 'linux'
+        working-directory: desktop
+        env:
+          TMPDIR: ${{ runner.temp }}/bundle-tmp
+        run: bash scripts/bundle-linux.sh
+      - name: Check the Linux packages
+        if: matrix.name == 'linux'
+        working-directory: desktop
+        run: python3 -I scripts/check_packages.py src-tauri/target/release/bundle
+
+      # Windows: unsigned per-user NSIS installer (tauri.windows.conf.json).
+      - name: Windows installer (NSIS)
+        if: matrix.name == 'windows'
+        working-directory: desktop
+        run: |
+          python scripts/bundle_inputs.py
+          npx tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json
+
+      # macOS: universal app and dmg, ad-hoc signed, not notarised
+      # (tauri.macos.conf.json, Info.plist).
+      - name: macOS app and dmg (universal)
+        if: matrix.name == 'macos'
+        working-directory: desktop
+        run: |
+          python3 scripts/bundle_inputs.py
+          npx tauri build --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.bundle.conf.json
+
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir -p out
+          B=desktop/src-tauri/target
+          case "${{ matrix.name }}" in
+            linux)   cp "$B"/release/bundle/deb/*.deb "$B"/release/bundle/rpm/*.rpm "$B"/release/bundle/appimage/*.AppImage out/ ;;
+            windows) cp "$B"/release/bundle/nsis/*-setup.exe out/ ;;
+            macos)   cp "$B"/universal-apple-darwin/release/bundle/dmg/*.dmg out/ ;;
+          esac
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alcedo-desktop-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  checksums:
+    needs: bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          pattern: alcedo-desktop-*
+          merge-multiple: true
+      - name: Write SHA256SUMS
+        working-directory: files
+        run: |
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alcedo-desktop-SHA256SUMS
+          path: files/SHA256SUMS
+          if-no-files-found: error

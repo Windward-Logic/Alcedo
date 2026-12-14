@@ -1,0 +1,97 @@
+# Releasing Alcedo Desktop
+
+This is for the owner. The release workflow is `.github/workflows/desktop-release.yml`.
+It was written from the docs and **has not run yet** (read from docs, not run). The first run
+is also its test. It publishes nothing: it only builds files and uploads them as workflow
+artifacts. You publish by hand.
+
+What the workflow does:
+
+| Job | Runs on | What |
+| --- | --- | --- |
+| `test` | Windows, macOS, Ubuntu | engine tests, desktop tests and clippy, `npm run check`, both translation checks, the `desktop/scripts` Python tests |
+| `bundle` | Ubuntu 22.04, Windows, macOS | Linux `.deb`, `.rpm`, AppImage; Windows NSIS installer; macOS universal `.dmg` |
+| `checksums` | Ubuntu | one `SHA256SUMS` file for every installer |
+
+It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when a tag named
+`desktop-v*` is pushed. GNOME's `v*` tags do not start it. `check_workflow.py` guards these rules.
+
+## One-time setup
+
+1. In the repository settings add the variable `ALCEDO_MICROSOFT_CLIENT_ID` (Settings, Secrets and
+   variables, Actions, Variables). It is the Entra app's client ID. Leave it unset to use the
+   engine's built-in public ID. The ID is never written into a file in the repository.
+2. Set `bundle.publisher` in `desktop/src-tauri/tauri.windows.conf.json` **before the first public
+   Windows installer**. Today it is unset, so Windows shows "alcedo" (taken from the app
+   identifier). The name is also part of the registry key the installer uses to find an earlier
+   install. Changing it later makes updates miss that install and leaves the old key behind.
+
+## Make a release
+
+1. **Bump the version** in step with the workspace. These must all say the same `X.Y.Z`:
+   - `Cargo.toml` (root, `[workspace.package] version`);
+   - `desktop/src-tauri/tauri.conf.json` (`version`);
+   - `desktop/src-tauri/Cargo.toml` and its member crates `native-desktop`, `native-secrets`,
+     `tray-features` (each `version`);
+   - `desktop/package.json` and `desktop/package-lock.json` (`version`; today `0.1.0`, which no
+     code reads, so bring it into step at the first bump).
+   Then run `cargo check` for the root and for `desktop/src-tauri` so both `Cargo.lock` files
+   follow. `desktop/scripts/check_packages.py` also holds the version (`VERSION`) and fails if a
+   package says something else, so update it too.
+2. **Changelog.** The desktop app has no changelog file yet. Write the release notes (what is new,
+   what is fixed, known problems) for the GitHub release text.
+3. **Check locally** (Linux): `cd desktop && python3 -I -m unittest discover -s scripts -p 'test_*.py'`,
+   `python3 -I scripts/check_workflow.py ../.github/workflows/desktop-release.yml`,
+   `python3 ../scripts/i18n.py check`, `python3 ../scripts/i18n.py --domain alcedo-desktop check`.
+4. **Tag.** Commit, then `git tag desktop-vX.Y.Z`. You push the tag yourself
+   (`git push origin desktop-vX.Y.Z`); nothing here pushes. The tag starts the workflow. You can
+   also start it by hand from the Actions tab on any branch.
+5. **Get the files.** When the run is green, download the artifacts:
+   `alcedo-desktop-linux`, `alcedo-desktop-windows`, `alcedo-desktop-macos` and
+   `alcedo-desktop-SHA256SUMS`. Put all files in one folder and run `sha256sum -c SHA256SUMS`
+   (macOS: `shasum -a 256 -c SHA256SUMS`; Windows PowerShell: `Get-FileHash <file>` and compare).
+6. **Publish** the files and `SHA256SUMS` in a GitHub release by hand.
+
+The Linux job builds the AppImage only on a clean GitHub runner. A local AppImage carries the
+build computer's GLib schemas (for example another app's), so do not ship one built on your
+own machine. To build the three Linux packages locally anyway (for testing, never to ship the
+AppImage): `cd desktop && bash scripts/bundle-linux.sh`, then
+`python3 -I scripts/check_packages.py src-tauri/target/release/bundle`.
+
+The Windows and macOS steps are the same two commands the workflow runs, from `desktop/`:
+`python scripts/bundle_inputs.py`, then
+`npx tauri build --bundles nsis --config src-tauri/tauri.bundle.conf.json` (Windows) or
+`npx tauri build --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.bundle.conf.json` (macOS).
+Tauri adds `tauri.windows.conf.json` or `tauri.macos.conf.json` by itself on that system.
+
+## What people will see (tell them in the release notes)
+
+- **No auto-update.** The app has no updater. To update, download the new installer from the
+  release page and install it over the old one. Settings, mail and sign-ins stay.
+- **Windows** (installer is per-user and unsigned): SmartScreen says "Windows protected your PC".
+  Click "More info", then "Run anyway". No admin prompt is expected.
+- **macOS** (read from docs, not run; no Apple Developer ID): the app is ad-hoc signed (`-`) and
+  not notarised, so Gatekeeper blocks the first start. Open System Settings, Privacy & Security,
+  scroll down to the message about Alcedo Desktop and click "Open Anyway". (Right-click, Open also
+  works on older macOS.) `tauri.macos.conf.json` and `Info.plist` have never been built.
+- **mailto links.** Every install only *declares* that it can open `mailto:`. It never makes
+  itself the default. People choose it themselves: Windows Settings, Default apps; Mail, Settings
+  on macOS; their desktop's settings on Linux.
+
+## Smoke tests (by hand, before publishing)
+
+Use the CI files, not a local build.
+
+1. **Clean Windows VM** (no developer tools): run the `-setup.exe`; add an account; send and
+   receive a message; in a browser click a `mailto:` link after choosing Alcedo Desktop in
+   Settings, Default apps; check the German UI on a German Windows; install the same or a newer
+   build over it (settings and sign-in stay); uninstall once with "Delete app data" unticked
+   (data and sign-in stay) and once ticked (data and the saved credential are gone).
+2. **KDE, or another non-GNOME Linux:** install the `.deb` (or `.rpm`) and start it; run the
+   AppImage on a second account or machine; check the tray icon, a `mailto:` link, and German
+   text without any `ALCEDO_LOCALEDIR` set.
+3. **A clean Mac**, if the macOS job produced a `.dmg`: drag the app to Applications, use
+   "Open Anyway", add an account, send and receive, click a `mailto:` link after choosing the app
+   in Mail, Settings.
+4. First run only: read the whole workflow log. Windows `hooks.nsh` has never been compiled by
+   `makensis`, and the Windows and macOS parts of the desktop crate have never been built.

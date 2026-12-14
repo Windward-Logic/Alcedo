@@ -1,0 +1,71 @@
+"""Tests for check_workflow.py: each rule is pinned by a planted change to a
+known-good workflow, and the real workflow must pass."""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_workflow as cw  # noqa: E402
+
+REAL = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "desktop-release.yml"
+
+GOOD = """\
+name: x
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      ALCEDO_MICROSOFT_CLIENT_ID: ${{ vars.ALCEDO_MICROSOFT_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo hi
+"""
+
+
+def planted(old: str, new: str) -> str:
+    assert old in GOOD, old
+    return GOOD.replace(old, new)
+
+
+class CheckWorkflowTests(unittest.TestCase):
+    def test_real_workflow_passes(self):
+        self.assertEqual(cw.check(REAL.read_text(encoding="utf-8")), [])
+
+    def test_good_sample_passes(self):
+        self.assertEqual(cw.check(GOOD), [])
+
+    def test_rejects_planted_rules(self):
+        cases = {
+            "push_branches": (planted("    tags:\n      - \"desktop-v*\"", "    branches: [main]"), "push"),
+            "push_with_branches_too": (planted("      - \"desktop-v*\"", "      - \"desktop-v*\"\n    branches: [main]"), "branches"),
+            "pull_request": (planted("  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request:\n"), "pull_request"),
+            "schedule": (planted("  workflow_dispatch:\n", "  workflow_dispatch:\n  schedule:\n    - cron: '0 3 * * *'\n"), "schedule"),
+            "missing_permissions": (planted("permissions:\n  contents: read\n", ""), "permissions"),
+            "write_permission": (planted("contents: read", "contents: write"), "more than read"),
+            "literal_client_id": (planted("${{ vars.ALCEDO_MICROSOFT_CLIENT_ID }}", "0a1b2c3d-1111-2222-3333-444455556666"), "literal"),
+            "client_id_in_run": (planted("echo hi", "ALCEDO_MICROSOFT_CLIENT_ID=abc cargo build"), "literal value"),
+            "token_shape": (planted("echo hi", "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789"), "GitHub token"),
+            "unpinned_action": (planted("checkout@v4", "checkout@main"), "pinned"),
+            "release_step": (planted("echo hi", "gh release create v1"), "publishes"),
+        }
+        for name, (text, expect) in cases.items():
+            with self.subTest(name):
+                problems = cw.check(text)
+                self.assertTrue(problems, name)
+                self.assertTrue(any(expect in p for p in problems), problems)
+
+    def test_bundle_env_may_come_from_secrets(self):
+        text = planted("vars.ALCEDO", "secrets.ALCEDO")
+        self.assertEqual(cw.check(text), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
