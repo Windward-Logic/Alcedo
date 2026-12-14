@@ -13,6 +13,14 @@ pub struct MailtoPrefill {
     pub body: String,
 }
 
+const SCHEME: &str = "mailto:";
+
+/// Whether `uri` is a `mailto:` link, in any case.
+pub fn is_mailto(uri: &str) -> bool {
+    uri.get(..SCHEME.len())
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case(SCHEME))
+}
+
 /// Parse a `mailto:` URI (RFC 6068) into compose fields.
 ///
 /// Values are percent-decoded as UTF-8; `+` is a literal plus (RFC 6068
@@ -20,11 +28,10 @@ pub struct MailtoPrefill {
 /// (and repeated `cc=` / `bcc=`) parameters are merged. Header-ish fields
 /// lose CR/LF so a link cannot inject extra headers.
 pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
-    let scheme = uri.get(..7)?;
-    if !scheme.eq_ignore_ascii_case("mailto:") {
+    if !is_mailto(uri) {
         return None;
     }
-    let rest = &uri[7..];
+    let rest = &uri[SCHEME.len()..];
     let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
     if rest.is_empty() {
         return None;

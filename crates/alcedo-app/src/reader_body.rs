@@ -9,6 +9,7 @@ use alcedo_html::{
 };
 
 use crate::list_density::ListDensity;
+use crate::mailto::{is_mailto, parse_mailto_uri};
 
 /// Plain colours for the mail canvas, as CSS hex strings. Front ends build one
 /// from their own theme (the GTK side reads the widget's CSS).
@@ -63,20 +64,19 @@ pub fn allow_internal_mail_navigation(uri: &str) -> bool {
     uri == "about:blank" || uri.starts_with("about:blank#") || uri.starts_with("alcedo-cid:")
 }
 
+/// Who a `mailto:` link in a mail writes to, read by the shared parser (its
+/// escapes decoded, its `to=` field included); the address only, as GNOME
+/// starts such a message. `None` for any other link; an empty address for a
+/// mail link that names no one, which still starts a message.
 pub fn mailto_address(uri: &str) -> Option<String> {
-    let parsed = url::Url::parse(uri).ok()?;
-    if parsed.scheme() != "mailto" {
+    if !is_mailto(uri) {
         return None;
     }
-    let address = parsed.path();
-    if address.is_empty() {
-        parsed
-            .to_string()
-            .strip_prefix("mailto:")
-            .map(str::to_string)
-    } else {
-        Some(address.to_string())
-    }
+    Some(
+        parse_mailto_uri(uri)
+            .map(|link| link.to)
+            .unwrap_or_default(),
+    )
 }
 
 /// Remote images follow `allow_remote`. Inline `alcedo-cid:` images load even
@@ -446,6 +446,34 @@ mod tests {
     #[test]
     fn mailto_address_rejects_http() {
         assert_eq!(mailto_address("https://example.com"), None);
+    }
+
+    /// Phase 3 item 42: the address was taken from the link as written.
+    #[test]
+    fn mailto_address_reads_escapes_and_the_to_field() {
+        let address = |uri| mailto_address(uri).expect("a mail link");
+        assert_eq!(address("mailto:alice%40example.com"), "alice@example.com");
+        assert_eq!(address("mailto:?to=bob@example.com"), "bob@example.com");
+        assert_eq!(
+            address("MAILTO:?to=bob%40example.com&subject=Hi"),
+            "bob@example.com"
+        );
+        assert_eq!(
+            address("mailto:alice@example.com?to=bob@example.com"),
+            "alice@example.com, bob@example.com"
+        );
+    }
+
+    /// Every mail link still starts a message (GNOME's reader keeps it from
+    /// going anywhere else), with no address when it names none.
+    #[test]
+    fn mailto_address_answers_every_mail_link() {
+        assert_eq!(mailto_address("mailto:").as_deref(), Some(""));
+        assert_eq!(mailto_address("mailto:?subject=Hi").as_deref(), Some(""));
+        assert_eq!(
+            mailto_address("mailto:?cc=c@example.com").as_deref(),
+            Some("")
+        );
     }
 
     #[test]
