@@ -859,6 +859,11 @@ mod tests {
             fn exit(&self, _: &span::Id) {}
         }
 
+        // With only one live subscriber, tracing works out whether a log
+        // line is wanted from whichever thread reaches it first, so a test
+        // on another thread could switch these lines off for good. A second
+        // (silent) subscriber makes tracing ask on every event instead.
+        let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
         let text = Arc::new(Mutex::new(String::new()));
         tracing::subscriber::with_default(Capture(text.clone()), run);
         std::mem::take(&mut *text.lock().unwrap())
