@@ -282,3 +282,41 @@ fn the_bytes_never_show_in_debug_output() {
     assert!(shown.contains("RawBytes("), "{shown}");
     assert!(!shown.contains("Subject: "), "mail must not reach logs");
 }
+
+#[test]
+fn closing_a_message_window_drops_its_viewers_bytes_and_key() {
+    let (mut session, _) = opened();
+    let other = session.row(1);
+    for close_by_message_leaving in [false, true] {
+        let mut out = Outcome::default();
+        message_windows::open_reader(&mut session.state, other, &mut out);
+        session.unsent.extend(out.commands);
+        session.answer();
+        act(&mut session, other, MessageAction::ViewSource);
+        session.answer();
+        assert_eq!(session.state.raw_sources(other).len(), 1);
+
+        if close_by_message_leaving {
+            let mut out = Outcome::default();
+            message_windows::messages_left(&mut session.state, [&other], &mut out);
+        } else {
+            session.state.message_window_closing(other);
+        }
+        assert!(
+            session.state.raw_sources(other).is_empty(),
+            "the address answers nothing once its window is gone"
+        );
+
+        let mut out = Outcome::default();
+        message_windows::open_reader(&mut session.state, other, &mut out);
+        let window = session
+            .state
+            .snapshot(0, &base())
+            .message_windows
+            .into_iter()
+            .find(|window| window.id == other)
+            .expect("the window open again");
+        assert!(window.source_viewer.is_none(), "no old dialog in it");
+        session.state.message_window_closing(other);
+    }
+}

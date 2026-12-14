@@ -157,6 +157,17 @@ fn close(state: &mut AppState, id: MessageId, out: &mut Outcome) {
     }
 }
 
+/// The window of message `id` closed: a viewer over it goes with it, bytes
+/// and key, so its `/raw/` address answers nothing (decision 9).
+pub(super) fn window_closed(state: &mut AppState, id: MessageId) {
+    if state.raw_source.windows.remove(&id).is_some() {
+        tracing::debug!(
+            message = id.0,
+            "a message source viewer closed with its window"
+        );
+    }
+}
+
 /// The engine sent the message's raw bytes: open the viewer or save them, as
 /// was asked. Bytes nobody waits for, or of a message no reader shows any
 /// more, are dropped.

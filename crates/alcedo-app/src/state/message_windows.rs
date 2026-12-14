@@ -97,8 +97,8 @@ fn title_of(state: &AppState, id: MessageId) -> String {
         .map_or_else(|| "Alcedo".to_owned(), Envelope::display_subject)
 }
 
-/// The person closed the window, or its message left: its reader, question
-/// and toasts go, and the window with them. Nothing is asked.
+/// The person closed the window, or its message left: its reader, question,
+/// toasts and source dialog go, and the window with them. Nothing is asked.
 fn close(state: &mut AppState, id: MessageId, out: &mut Outcome) {
     if state.window_readers.remove(&id).is_none() {
         out.effects.push(Effect::CloseMessageWindow { message: id });
@@ -106,6 +106,7 @@ fn close(state: &mut AppState, id: MessageId, out: &mut Outcome) {
     }
     asking::forget_message_window(state, id);
     notices::forget_message_window(state, id, out);
+    raw_source::window_closed(state, id);
     out.patch(PatchKind::MessageWindow { id, window: None });
     out.effects.push(Effect::CloseMessageWindow { message: id });
 }
