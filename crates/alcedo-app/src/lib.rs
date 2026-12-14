@@ -19,6 +19,7 @@ pub mod date_label;
 pub mod extension_views;
 pub mod folder_bar;
 pub mod list_density;
+pub mod mailto;
 pub mod message_list;
 pub mod mock;
 pub mod mock_engine;
