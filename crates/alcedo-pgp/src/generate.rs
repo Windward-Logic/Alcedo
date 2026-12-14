@@ -150,6 +150,44 @@ mod tests {
         fs::write(root.join("cleartext-signed.eml"), &cleartext).unwrap();
     }
 
+    /// Makes the cross-OS fixture keys (Alice and Bob) with no expiry, so the
+    /// committed fixtures never start failing on a date. `generate()` keeps
+    /// Sequoia's default validity on purpose; only this test-only builder drops it.
+    /// Run once, into a temp folder, then copy the files in:
+    /// `ALCEDO_PGP_FIXTURE_OUT=<folder> cargo test -p alcedo-pgp -- --ignored make_cross_os_keys`
+    #[test]
+    #[ignore = "run once to make the committed cross-OS test keys; see the cross-os README"]
+    fn make_cross_os_keys() {
+        let out = PathBuf::from(
+            std::env::var("ALCEDO_PGP_FIXTURE_OUT").expect("set ALCEDO_PGP_FIXTURE_OUT"),
+        );
+        fs::create_dir_all(&out).unwrap();
+        for (name, userid) in [
+            ("alice", "Alice (TEST ONLY) <alice@example.org>"),
+            ("bob", "Bob (TEST ONLY) <bob@example.org>"),
+        ] {
+            let (cert, _) = CertBuilder::general_purpose([userid])
+                .set_profile(Profile::RFC4880)
+                .and_then(|b| b.set_features(Features::empty().set_seipdv1()))
+                .unwrap()
+                .set_validity_period(None)
+                .set_password(Some("alcedo-test".into()))
+                .generate()
+                .unwrap();
+            let made = cert_to_generated(&cert).unwrap();
+            fs::write(
+                out.join(format!("test-only-{name}-public.asc")),
+                &made.public_armored,
+            )
+            .unwrap();
+            fs::write(
+                out.join(format!("test-only-{name}-secret.asc")),
+                &made.secret_armored,
+            )
+            .unwrap();
+        }
+    }
+
     #[test]
     fn generate_and_roundtrip() {
         let generated = generate("Alice", "alice@example.com", "alcedo-test").expect("generate");
