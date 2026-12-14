@@ -2,6 +2,7 @@
 
 use alcedo_core::{AccountId, Error, Result, SecretText, SyncEvent};
 use alcedo_core::{PgpAccountState, PgpKeySource};
+use alcedo_i18n::tr;
 use alcedo_oauth::{SecretKind, delete_secret, get_secret, store_secret};
 use alcedo_pgp_api::PgpBackend;
 use alcedo_store::StoreHandle;
@@ -88,6 +89,20 @@ pub async fn pgp_generate(
     Ok(())
 }
 
+/// The backend's passphrase refusals become words the person can act on, in
+/// their language; other errors pass through unchanged.
+fn import_refusal(err: Error) -> Error {
+    match &err {
+        Error::Pgp(message) if message == alcedo_pgp_api::WRONG_PASSPHRASE => {
+            Error::Other(tr!("Wrong passphrase for this key."))
+        }
+        Error::Pgp(message) if message == alcedo_pgp_api::PASSPHRASE_NEEDED => Error::Other(tr!(
+            "This key is protected. Enter its passphrase to import it."
+        )),
+        _ => err,
+    }
+}
+
 pub async fn pgp_import(
     account_id: AccountId,
     email: &str,
@@ -101,7 +116,8 @@ pub async fn pgp_import(
         Pgp::parse_secret(armored.expose(), pass.as_ref().map(SecretText::expose))
     })
     .await
-    .map_err(|e| Error::Pgp(e.to_string()))??;
+    .map_err(|e| Error::Pgp(e.to_string()))?
+    .map_err(import_refusal)?;
 
     store_secret(
         account_id.0,
@@ -292,4 +308,35 @@ pub async fn maybe_emit_autocrypt_offer(
         fingerprint: peer.fingerprint,
         armored: peer.armored,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::import_refusal;
+    use alcedo_core::Error;
+
+    /// Replaces the end-to-end import check of tauri-port, which needs a
+    /// recording secret store this branch does not have.
+    #[test]
+    fn a_passphrase_refusal_is_shown_in_words_the_person_can_act_on() {
+        let cases = [
+            (
+                alcedo_pgp_api::WRONG_PASSPHRASE,
+                Some("Wrong passphrase for this key."),
+            ),
+            (
+                alcedo_pgp_api::PASSPHRASE_NEEDED,
+                Some("This key is protected. Enter its passphrase to import it."),
+            ),
+            ("no secret key in this file", None),
+        ];
+        for (backend_message, shown) in cases {
+            let err = import_refusal(Error::Pgp(backend_message.into()));
+            let as_expected = match shown {
+                Some(words) => matches!(&err, Error::Other(m) if m == words),
+                None => matches!(&err, Error::Pgp(m) if m == backend_message),
+            };
+            assert!(as_expected, "{backend_message}: got {err:?}");
+        }
+    }
 }

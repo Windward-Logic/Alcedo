@@ -7,7 +7,9 @@ use sequoia_openpgp::parse::Parse;
 use sequoia_openpgp::serialize::Serialize;
 use sequoia_openpgp::types::Features;
 
-use crate::util::{armored_secret_to_cert, cert_fingerprint_hex, emails_from_cert};
+use crate::util::{
+    armored_secret_to_cert, cert_fingerprint_hex, emails_from_cert, has_protected_secret,
+};
 
 pub use alcedo_pgp_api::{CertSummary, GeneratedCert};
 
@@ -46,6 +48,11 @@ pub fn parse_public(armored: &str) -> Result<CertSummary> {
 
 pub fn parse_secret(armored: &str, passphrase: Option<&str>) -> Result<GeneratedCert> {
     let cert = armored_secret_to_cert(armored, passphrase)?;
+    // Importing a locked key with no passphrase would only fail later, at the
+    // first signed send; refuse it now while the person is at the dialog.
+    if passphrase.is_none_or(str::is_empty) && has_protected_secret(&cert) {
+        return Err(Error::Pgp(alcedo_pgp_api::PASSPHRASE_NEEDED.into()));
+    }
     cert_to_generated(&cert)
 }
 
@@ -177,5 +184,27 @@ mod tests {
         let imported =
             parse_secret(&generated.secret_armored, Some("alcedo-test")).expect("parse secret");
         assert_eq!(imported.fingerprint, generated.fingerprint);
+    }
+
+    #[test]
+    fn a_wrong_passphrase_is_reported_as_the_shared_wrong_passphrase_error() {
+        let generated = generate("Alice", "alice@example.com", "alcedo-test").unwrap();
+        let err = parse_secret(&generated.secret_armored, Some("not-it")).unwrap_err();
+        assert!(
+            matches!(&err, Error::Pgp(m) if m == alcedo_pgp_api::WRONG_PASSPHRASE),
+            "got {err}"
+        );
+    }
+
+    #[test]
+    fn a_protected_key_without_a_passphrase_is_refused() {
+        let generated = generate("Alice", "alice@example.com", "alcedo-test").unwrap();
+        for blank in [None, Some("")] {
+            let err = parse_secret(&generated.secret_armored, blank).unwrap_err();
+            assert!(
+                matches!(&err, Error::Pgp(m) if m == alcedo_pgp_api::PASSPHRASE_NEEDED),
+                "got {err}"
+            );
+        }
     }
 }

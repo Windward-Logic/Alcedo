@@ -6,6 +6,15 @@ use crate::types::{
     AutocryptPeer, CertSummary, DecryptResult, GeneratedCert, ProtectRequest, ProtectResult,
 };
 
+/// The `Error::Pgp` message of a secret key whose passphrase is wrong. Callers
+/// match it to show their own translated words; it crosses the shared-library
+/// wire unchanged.
+pub const WRONG_PASSPHRASE: &str = "wrong passphrase";
+
+/// The `Error::Pgp` message of a passphrase-protected secret key given no
+/// passphrase.
+pub const PASSPHRASE_NEEDED: &str = "passphrase needed";
+
 /// One OpenPGP implementation. Associated functions only: a backend is chosen
 /// at compile time and holds no per-call state.
 ///

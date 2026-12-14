@@ -642,6 +642,14 @@ msgstr ""
 msgid "Authorization successful. You can close this window."
 msgstr ""
 
+#: crates/alcedo-sync/src/pgp.rs:100
+msgid "This key is protected. Enter its passphrase to import it."
+msgstr ""
+
+#: crates/alcedo-sync/src/pgp.rs:97
+msgid "Wrong passphrase for this key."
+msgstr ""
+
 #: crates/alcedo-sync/src/runtime.rs:1001
 #: crates/alcedo-sync/src/runtime.rs:1054
 #: crates/alcedo-sync/src/runtime.rs:1151

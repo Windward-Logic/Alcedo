@@ -642,6 +642,14 @@ msgstr "Aggiunga un account email per leggere e inviare posta."
 msgid "Authorization successful. You can close this window."
 msgstr "Autorizzazione riuscita. Può chiudere questa finestra."
 
+#: crates/alcedo-sync/src/pgp.rs:100
+msgid "This key is protected. Enter its passphrase to import it."
+msgstr "Questa chiave è protetta. Inserisca la sua passphrase per importarla."
+
+#: crates/alcedo-sync/src/pgp.rs:97
+msgid "Wrong passphrase for this key."
+msgstr "Passphrase errata per questa chiave."
+
 #: crates/alcedo-sync/src/runtime.rs:1001
 #: crates/alcedo-sync/src/runtime.rs:1054
 #: crates/alcedo-sync/src/runtime.rs:1151
