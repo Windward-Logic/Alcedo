@@ -367,7 +367,7 @@ impl MailModel {
             return;
         }
         self.discard_composers_in_emptied_folder(folder_id);
-        self.cmd.emit(UiCommand::EmptyFolder(folder_id));
+        self.emit_marked(UiCommand::EmptyFolder(folder_id));
     }
 
     pub(super) fn dismiss_pending_delete_toast(&mut self) {
@@ -552,7 +552,7 @@ impl MailModel {
         });
         let imap_name = join_mailbox_path(parent_imap, &delimiter, &name);
         self.pending_select_imap = Some((submit.account, imap_name));
-        self.cmd.emit(UiCommand::CreateFolder {
+        self.emit_marked(UiCommand::CreateFolder {
             account: submit.account,
             parent: submit.parent,
             name,
@@ -570,7 +570,7 @@ impl MailModel {
             self.mock_rename_folder(folder_id, submit.parent, name, sender);
             return;
         }
-        self.cmd.emit(UiCommand::RenameFolder {
+        self.emit_marked(UiCommand::RenameFolder {
             id: folder_id,
             parent: submit.parent,
             name,
@@ -629,7 +629,7 @@ impl MailModel {
             self.mock_delete_folder(folder_id, sender);
             return;
         }
-        self.cmd.emit(UiCommand::DeleteFolder(folder_id));
+        self.emit_marked(UiCommand::DeleteFolder(folder_id));
     }
 
     pub(super) fn mock_create_folder(

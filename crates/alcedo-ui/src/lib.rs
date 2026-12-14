@@ -20,6 +20,7 @@ pub mod auth_banner;
 pub(crate) mod blocking_io;
 pub mod calendar_clock;
 pub mod calendar_day_select;
+pub(crate) mod command_marks;
 pub mod command_palette;
 pub mod commands;
 pub mod compose_attachments;

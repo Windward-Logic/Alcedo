@@ -26,9 +26,9 @@ impl MailModel {
                 self.create_rule_from_message(&sender);
             }
             MailMsg::UpsertMessageRule { rule, run_folder } => {
-                self.cmd.emit(UiCommand::UpsertMessageRule(rule.clone()));
+                self.emit_marked(UiCommand::UpsertMessageRule(rule.clone()));
                 if let Some(folder) = run_folder {
-                    self.cmd.emit(UiCommand::RunMessageRules {
+                    self.emit_marked(UiCommand::RunMessageRules {
                         account: rule.account_id,
                         folder,
                         rule_ids: Some(vec![rule.id]),
@@ -57,8 +57,7 @@ impl MailModel {
                     }
                     *rules = reordered;
                 }
-                self.cmd
-                    .emit(UiCommand::ReorderMessageRules { account, ids });
+                self.emit_marked(UiCommand::ReorderMessageRules { account, ids });
             }
             MailMsg::RunMessageRules { folder, rule_ids } => {
                 let account = self
@@ -66,7 +65,7 @@ impl MailModel {
                     .map(|folder| folder.account_id)
                     .or(self.selected_account);
                 if let Some(account) = account {
-                    self.cmd.emit(UiCommand::RunMessageRules {
+                    self.emit_marked(UiCommand::RunMessageRules {
                         account,
                         folder,
                         rule_ids,
@@ -74,7 +73,7 @@ impl MailModel {
                 }
             }
             MailMsg::AdoptServerRules(account) => {
-                self.cmd.emit(UiCommand::AdoptServerRules(account));
+                self.emit_marked(UiCommand::AdoptServerRules(account));
             }
             MailMsg::RulesDialogClosed => {
                 self.rules_dialog = None;

@@ -147,6 +147,8 @@ mod folders;
 #[cfg(test)]
 mod gnome_autocrypt_tests;
 #[cfg(test)]
+mod gnome_command_error_tests;
+#[cfg(test)]
 mod gnome_compose_pgp_tests;
 #[cfg(test)]
 mod gnome_compose_tests;
@@ -865,6 +867,8 @@ pub struct MailModel {
     oauth_reauth_in_flight: bool,
     started_at: Instant,
     network_error_toasted: HashSet<Option<AccountId>>,
+    /// Own saves and edits whose first engine error must toast.
+    command_marks: crate::command_marks::CommandMarks,
     /// Mail layout vs the first-run welcome page.
     root_stack: gtk::Stack,
     /// Set on the first sync event that is not `AccountAdded`. Startup emits
@@ -1643,6 +1647,7 @@ impl Component for MailModel {
             pending_popout_draft: None,
             started_at: Instant::now(),
             network_error_toasted: HashSet::new(),
+            command_marks: crate::command_marks::CommandMarks::default(),
             root_stack: root.clone(),
             accounts_hydrated: false,
             delayed_send: None,

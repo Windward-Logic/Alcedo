@@ -1,6 +1,7 @@
 //! Account add, edit, removal, re-auth, PGP and identity glue.
 
 use super::*;
+use crate::command_marks::command_marks_account;
 use alcedo_i18n::{tr, trs};
 
 impl MailModel {
@@ -74,7 +75,7 @@ impl MailModel {
                         "",
                     );
                 } else {
-                    self.cmd.emit(UiCommand::UpdateAccount { id, update });
+                    self.emit_marked(UiCommand::UpdateAccount { id, update });
                 }
             }
             MailMsg::ReconnectBrokenAccount => {
@@ -282,10 +283,10 @@ impl MailModel {
                     .emit(UiCommand::RefreshSmtpEnvelopePolicy { account });
             }
             MailMsg::UpsertSignature(signature) => {
-                self.cmd.emit(UiCommand::UpsertSignature(signature));
+                self.emit_marked(UiCommand::UpsertSignature(signature));
             }
             MailMsg::UpsertIdentity(identity) => {
-                self.cmd.emit(UiCommand::UpsertIdentity(identity));
+                self.emit_marked(UiCommand::UpsertIdentity(identity));
             }
             MailMsg::DeleteIdentity(id) => {
                 self.cmd.emit(UiCommand::DeleteIdentity { id });
@@ -300,11 +301,28 @@ impl MailModel {
         }
     }
 
+    /// Send a command of the person's own (a save, an edit, a rule run). The
+    /// first engine error for its account within the grace period then toasts
+    /// whatever the network filter says.
+    pub(super) fn emit_marked(&mut self, command: UiCommand) {
+        let account = command_marks_account(&command, |id| {
+            self.folder(id).map(|folder| folder.account_id)
+        });
+        if let Some(account) = account {
+            self.command_marks.mark(account, Instant::now());
+        }
+        self.cmd.emit(command);
+    }
+
     pub(super) fn should_toast_background_error(
-        &self,
+        &mut self,
         account: Option<AccountId>,
         message: &str,
     ) -> bool {
+        // Always taken, so a mark is used up by the first error after it.
+        if self.command_marks.take_answer(account, Instant::now()) {
+            return true;
+        }
         let already = self.network_error_toasted.contains(&account);
         let available = gio::NetworkMonitor::default().is_network_available();
         should_toast_sync_failure(message, available, self.started_at.elapsed(), already)
