@@ -1814,6 +1814,12 @@ button.activity-row-head:hover {
   flex: 1;
 }
 
+/* A mail in a window of its own: the reader fills it, as the main window's
+   reader fills its pane. */
+.window.message-window > .reader {
+  flex: 1;
+}
+
 .composer:focus {
   outline: none;
 }

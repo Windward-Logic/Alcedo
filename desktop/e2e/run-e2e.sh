@@ -139,6 +139,10 @@ touch "$ALCEDO_E2E_CLIPBOARD_LOG"
 # 3-blocked) delivers one mail to the first Inbox, and is deleted.
 export ALCEDO_E2E_DELIVER="$WORK/deliver"
 mkdir -p "$ALCEDO_E2E_DELIVER"
+# message-window.mjs: a file put here closes the main window as its close
+# button does (a WebDriver close only closes the page). Debug builds on mock
+# data inside the sandbox only; the file is deleted once taken.
+export ALCEDO_E2E_CLOSE_MAIN="$WORK/close-main"
 # ALCEDO_E2E_NETWORK (online, limited, portal, local, offline) is not set here:
 # only network.mjs's run sets it, so every other check sees the host's state.
 tauri-driver --port 4444 --native-port 4445 >"$WORK/driver.log" 2>&1 &

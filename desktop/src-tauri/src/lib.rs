@@ -8,6 +8,8 @@ mod bridge;
 mod command_guard_tests;
 mod commands;
 #[cfg(debug_assertions)]
+mod e2e_close_main;
+#[cfg(debug_assertions)]
 mod e2e_deliver;
 #[cfg(debug_assertions)]
 mod e2e_files;

@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 MARKERS=(/msg/e2e-guard ALCEDO_E2E_GUARD ALCEDO_E2E_PICK_DIR ALCEDO_E2E_SIGN_IN_HOLD
   ALCEDO_E2E_SANDBOX E2E_OPENED_LOG ALCEDO_E2E_SAVE_DIR ALCEDO_E2E_CLIPBOARD_LOG
-  ALCEDO_E2E_NETWORK ALCEDO_E2E_DELIVER)
+  ALCEDO_E2E_NETWORK ALCEDO_E2E_DELIVER ALCEDO_E2E_CLOSE_MAIN)
 for marker in "${MARKERS[@]}"; do
   grep -aqF "$marker" src-tauri/target/debug/alcedo-desktop ||
     { echo "FAILED: '$marker' is not in the debug binary, so the search proves nothing"; exit 1; }

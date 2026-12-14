@@ -442,7 +442,10 @@ fn start_bridge_and_window(
         trusted,
         &saved_window,
         &spell_language,
-    )
+    )?;
+    #[cfg(debug_assertions)]
+    crate::e2e_close_main::watch(app.handle());
+    Ok(())
 }
 
 /// The main window ([`windows::open_main_window`]), with what only it has:
