@@ -19,7 +19,7 @@ and records every com.canonical.Unity.LauncherEntry Update signal.
 
 Each record is one JSON line in RECORD_FILE with "kind" and "t" (seconds,
 monotonic): owned, name-lost, notify, close-notification, tray-register,
-tray-host, tray-unregister, launcher, item-activated, menu-event.
+tray-host, tray-unregister, launcher, item-activated, menu-event, close-keys.
 
 The tests call the control interface on /dev/alcedo/E2E
 (webdriver.mjs fakeDesktop(), or gdbus call --session ...):
@@ -32,6 +32,9 @@ The tests call the control interface on /dev/alcedo/E2E
                                        at once, the outcome is a menu-event record
   MenuLabels(s service, s menu) -> as  the menu's top-level items, "id:label"
   Items() -> as                        registered items, "service path"
+  CloseFocusedWindow()                 presses Alt+F4 through the headless shell's
+                                       org.gnome.Mutter.RemoteDesktop: a real close
+                                       request to the window with the keyboard
 
 To add a control method: one function with @control(ins, outs) below. Its
 name is the method's; ins and outs list one D-Bus type per argument; it gets
@@ -292,6 +295,29 @@ def MenuLabels(fake, reply, service, menu):
 @control([], ["as"])
 def Items(fake, reply):
     reply(list(fake.items))
+
+
+@control([], [])
+def CloseFocusedWindow(fake, reply):
+    # WebDriver cannot ask the window manager to close a window (its close
+    # only ends the webview), so press Alt+F4 as a person would. Mutter's
+    # session belongs to the connection that made it: this one, for the
+    # whole call. Mutter never calls back here, so waiting is safe.
+    name, root = "org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop"
+
+    def call(path, iface, method, args=None, out=None):
+        return fake.bus.call_sync(name, path, iface, method, args, out,
+                                  Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, None)
+
+    (session,) = call(root, name, "CreateSession", None, GLib.VariantType("(o)")).unpack()
+    keys = name + ".Session"
+    call(session, keys, "Start")
+    alt_l, f4 = 0xFFE9, 0xFFC1
+    for keysym, pressed in ((alt_l, True), (f4, True), (f4, False), (alt_l, False)):
+        call(session, keys, "NotifyKeyboardKeysym", GLib.Variant("(ub)", (keysym, pressed)))
+    call(session, keys, "Stop")
+    fake.record("close-keys")
+    reply()
 
 
 def control_xml():
