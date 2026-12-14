@@ -5,7 +5,8 @@
 // one). Then clicks the server sends: a spoof from another program, an id and
 // a key not of this run, Mark as read, Delete (with an activation token),
 // Copy (the clipboard log), a notification the server closed, and last the
-// banner, which opens the message. The screen is checked after each.
+// banner with the server's close right behind it, which opens the message.
+// The screen is checked after each.
 // Run with ALCEDO_MOCK=1 ... run-e2e.sh notifications.mjs.
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -151,10 +152,11 @@ try {
   await rowsAre(LUNCH, { all: 3, unread: 2 });
   if (closedIds().includes(dismissed)) throw new Error('the app closed a notification the server had closed');
 
-  // The banner: the window comes forward with the message open, read.
+  // The banner, as a real server sends it: the click, then its own close at
+  // once. The window comes forward with the message open, read.
   await fakeDesktop('InvokeAction', gv.u(first), gv.s('default'));
+  await fakeDesktop('Close', gv.u(first), gv.u(2));
   await textIs('.reader-subject', LUNCH);
-  await waitUntil('the banner to close its notification', () => closedIds().includes(first));
   await rowsAre(LUNCH, { all: 3, unread: 1 });
   expect('notifications in all', notifies().length, 5);
   await appAlive();
