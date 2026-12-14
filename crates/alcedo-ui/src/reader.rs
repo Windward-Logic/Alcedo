@@ -7,7 +7,10 @@ use std::rc::Rc;
 
 use alcedo_core::private_fs::{create_private_dir_all, write_private_file_atomic};
 
-use alcedo_app::attachments_temp::opened_attachments_dir;
+use alcedo_app::attachment_chips::{
+    attachment_details, risky_question, save_all_tooltip, save_all_visible,
+};
+use alcedo_app::attachments_temp::{opened_attachments_dir, opened_copy_name};
 use alcedo_app::reader_body::{
     CanvasPaint, ReaderBodyCacheKey, allow_internal_mail_navigation, build_reader_wrapped_document,
     mailto_address, prepare_body, reader_body_cache_key, reader_should_load_images,
@@ -46,8 +49,8 @@ use crate::settings::{list_density, reader_font_size};
 use crate::verification_code::{OtpBanner, build_otp_banner, hide_otp_banner, update_otp_banner};
 use alcedo_core::{
     Address, AttachmentKind, AttachmentLists, BodyAttachment, Envelope, ListUnsubscribe, MessageId,
-    PgpStatus, attachment_kind, attachment_type_badge, is_calendar_invite_uri, is_calendar_part,
-    parse_ics, raster_image_mime, show_distinct_address_row,
+    PgpStatus, attachment_kind, is_calendar_invite_uri, is_calendar_part, parse_ics,
+    raster_image_mime, show_distinct_address_row,
 };
 use alcedo_html::{html_has_remote_images, looks_like_html};
 use alcedo_widgets::css_color::{lookup_css_color, rgba_hex};
@@ -1758,14 +1761,6 @@ fn address_chip_count(chips: &adw::WrapBox) -> usize {
     count
 }
 
-/// Second line of a card: the file type, when the name shows one, and the size.
-fn attachment_details(filename: &str, size_text: &str) -> String {
-    match attachment_type_badge(filename) {
-        Some(badge) => format!("{badge} · {size_text}"),
-        None => size_text.to_string(),
-    }
-}
-
 /// Whether the cached bytes sniff as an image format on the risky list,
 /// whatever type the sender declared.
 fn sniffed_image_is_risky(lists: &AttachmentLists, cid_cache: &CidCache, sha256: &str) -> bool {
@@ -1863,10 +1858,6 @@ fn clear_attachment_chips(box_: &adw::WrapBox) {
         box_.remove(&child);
     }
     box_.set_visible(false);
-}
-
-fn save_all_visible(attachment_count: usize) -> bool {
-    attachment_count >= 2
 }
 
 fn update_attachment_chips(
@@ -2006,15 +1997,7 @@ fn build_save_all_button(sensitive: bool, count: usize) -> gtk::Button {
     content.append(&icon);
     content.append(&label);
 
-    let tooltip = if sensitive {
-        ntr!(
-            "Save {n} attachment to a folder",
-            "Save all {n} attachments to a folder",
-            count
-        )
-    } else {
-        tr!("Attachments are still loading")
-    };
+    let tooltip = save_all_tooltip(sensitive, count);
     gtk::Button::builder()
         .child(&content)
         .css_classes(["flat", "alcedo-attachment-save-all"])
@@ -2251,31 +2234,11 @@ fn confirm_risky_attachments_then(
         return;
     }
 
-    let (heading, body) = if risky.len() == 1 {
-        (
-            tr!("This attachment may be unsafe"),
-            trf!(
-                "{name} can run code or harm this computer. Enable it only if you trust the sender.",
-                name = risky[0].0
-            ),
-        )
-    } else {
-        let names = risky
-            .iter()
-            .map(|(name, _)| name.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        (
-            tr!("Some attachments may be unsafe"),
-            trf!(
-                "These files can run code or harm this computer. Enable them only if you trust the sender.\n\n{names}",
-                names = names
-            ),
-        )
-    };
+    let names: Vec<&str> = risky.iter().map(|(name, _)| name.as_str()).collect();
+    let question = risky_question(&names);
     let dialog = adw::AlertDialog::builder()
-        .heading(&heading)
-        .body(&body)
+        .heading(&question.heading)
+        .body(&question.body)
         .build();
     dialog.add_response("cancel", &tr!("Cancel"));
     dialog.add_response("enable", &tr!("Enable"));
@@ -2506,7 +2469,7 @@ fn launch_attachment_file(
         return;
     };
     let cache_dir = opened_attachments_dir();
-    let path = cache_dir.join(attachment_cache_name(sha256, filename));
+    let path = cache_dir.join(opened_copy_name(sha256, filename));
     gtk::glib::spawn_future_local(async move {
         let file_path = path.clone();
         let written = crate::blocking_io::run(move || {
@@ -2543,12 +2506,6 @@ fn is_user_cancelled_dialog(err: &gtk::glib::Error) -> bool {
 }
 
 pub use alcedo_app::attachments_temp::wipe_opened_attachments;
-
-fn attachment_cache_name(sha256: &str, filename: &str) -> String {
-    let safe = sanitize_filename(filename, "attachment");
-    let prefix = sha256.get(..8).unwrap_or("attach");
-    format!("{prefix}_{safe}")
-}
 
 /// Canvas, text, and link colours from the view's CSS, or a light paper
 /// canvas when the reader is showing the message's own colours.
@@ -2601,19 +2558,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn attachment_details_lead_with_the_file_type() {
-        assert_eq!(
-            attachment_details("Agreement - Carter.pdf", "96 KB"),
-            "PDF · 96 KB"
-        );
-    }
-
-    #[test]
-    fn attachment_details_are_just_the_size_without_an_extension() {
-        assert_eq!(attachment_details("README", "2 KB"), "2 KB");
-    }
-
-    #[test]
     fn sniffed_image_type_on_the_risky_list_blocks_the_preview() {
         let lists = AttachmentLists {
             risky_extensions: Vec::new(),
@@ -2635,37 +2579,6 @@ mod tests {
     }
 
     #[test]
-    fn attachment_cache_name_is_unique_per_hash() {
-        assert_eq!(
-            attachment_cache_name("abcd1234deadbeef", "invoice.pdf"),
-            "abcd1234_invoice.pdf"
-        );
-        assert_ne!(
-            attachment_cache_name("aaaa1111deadbeef", "invoice.pdf"),
-            attachment_cache_name("bbbb2222deadbeef", "invoice.pdf")
-        );
-    }
-
-    #[test]
-    fn attachment_cache_name_strips_path_components() {
-        let name = attachment_cache_name("abcd1234deadbeef", "../../etc/passwd");
-        assert_eq!(name, "abcd1234_passwd");
-        assert!(!name.contains(".."));
-        assert!(!name.contains('/'));
-    }
-
-    #[test]
-    fn attachment_cache_name_keeps_unicode_within_the_filesystem_limit() {
-        assert_eq!(
-            attachment_cache_name("abcd1234deadbeef", "résumé.pdf"),
-            "abcd1234_résumé.pdf"
-        );
-        let name = attachment_cache_name("abcd1234deadbeef", &"日".repeat(200));
-        assert!(name.len() <= 255, "{} bytes", name.len());
-        assert!(name.starts_with("abcd1234_日"));
-    }
-
-    #[test]
     fn suggested_attachment_filename_sanitizes() {
         assert_eq!(suggested_attachment_filename("invoice.pdf"), "invoice.pdf");
         assert_eq!(suggested_attachment_filename("../../etc/passwd"), "passwd");
@@ -2676,14 +2589,6 @@ mod tests {
             suggested_attachment_filename("my file (1).pdf"),
             "my_file__1_.pdf"
         );
-    }
-
-    #[test]
-    fn save_all_visible_with_multiple_attachments() {
-        assert!(!save_all_visible(0));
-        assert!(!save_all_visible(1));
-        assert!(save_all_visible(2));
-        assert!(save_all_visible(3));
     }
 
     #[test]
