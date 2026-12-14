@@ -11,6 +11,7 @@ use alcedo_i18n::{ntr, tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::composing::Place;
+use super::desktop::attachments_open::{self, AttachmentCall, FileRef};
 use super::desktop::launch;
 use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
@@ -80,6 +81,18 @@ pub(super) enum Ask {
     DeleteBefore {
         folder: FolderId,
         today: NaiveDate,
+    },
+    /// Open or save files of the open `message` of which `risky` may be
+    /// unsafe; "Enable" enables those for this run, then does `then`.
+    RiskyAttachment {
+        message: MessageId,
+        risky: Vec<FileRef>,
+        then: AttachmentCall,
+    },
+    /// An attachment did not pass the check before it was opened; `body`
+    /// says why. One button.
+    CantOpenAttachment {
+        body: String,
     },
 }
 
@@ -305,6 +318,10 @@ fn answer_question<Tz: TimeZone>(
                 folding::delete_before(state, folder, through, out);
             }
         }
+        Ask::RiskyAttachment { risky, then, .. } => {
+            attachments_open::enable_and_go_on(state, risky, then, out);
+        }
+        Ask::CantOpenAttachment { .. } => {}
     }
     Ok(())
 }
@@ -459,6 +476,14 @@ impl AppState {
                 });
                 self.folder_question(*folder, delete_before_question)?
             }
+            Ask::RiskyAttachment { message, risky, .. } => {
+                attachments_open::risky_question_text(self, *message, risky)?
+            }
+            Ask::CantOpenAttachment { body } => QuestionText {
+                title: tr!("Can’t open attachment"),
+                body: body.clone(),
+                accept_label: tr!("OK"),
+            },
         };
         Some(ConfirmDto {
             id: question.id,
@@ -473,15 +498,18 @@ impl AppState {
                 Ask::SendUnfinished(_) => tr!("Keep Editing"),
                 // Escape is its "not now"; it has no button.
                 Ask::RestoreDrafts | Ask::FinishSending => String::new(),
+                // GNOME's: one button.
+                Ask::CantOpenAttachment { .. } => String::new(),
                 _ => tr!("Cancel"),
             },
             other_label: matches!(question.ask, Ask::RestoreDrafts | Ask::FinishSending)
                 .then(|| tr!("Discard")),
             date,
             detail,
-            // Every other question is about removing mail or a draft; the
-            // restore questions' suggested answer keeps a message, and the
-            // send questions' sends one.
+            // Every other question is about removing mail or a draft, or
+            // (GNOME's red Enable) letting a risky file through; the restore
+            // questions' suggested answer keeps a message, the send
+            // questions' sends one, and "Can't open" only tells.
             is_destructive: !matches!(
                 question.ask,
                 Ask::OpenLink { .. }
@@ -489,6 +517,7 @@ impl AppState {
                     | Ask::FinishSending
                     | Ask::SendFromOtherAccount(_)
                     | Ask::SendUnfinished(_)
+                    | Ask::CantOpenAttachment { .. }
             ),
         })
     }

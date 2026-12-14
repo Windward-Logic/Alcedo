@@ -87,6 +87,7 @@ fn real_back_ends_are_made_only_in_real_rs() {
         "KsniTray",
         "NotBuilt",
         "SystemClipboard",
+        "SystemOpener",
         "SystemSaveDialog",
         "TauriMainWindow",
         "TauriTray",

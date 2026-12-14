@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use alcedo_app::attachments_temp::{OPENED_ATTACHMENTS_FOLDER_NAME, wipe_opened_attachments_in};
 use alcedo_app::compose_draft_store::DraftStore;
 
 /// Folder name for local drafts, under the config folder in mock mode and
@@ -17,9 +18,6 @@ const MOCK_QUEUED_SENDS_FILE: &str = "mock-queued-sends.json";
 
 /// The OAuth client settings file, the same name the GNOME app reads.
 const OAUTH_CONFIG_FILE: &str = "oauth.toml";
-
-/// Folder name for the copies of attachments opened with another app.
-const OPENED_ATTACHMENTS_FOLDER: &str = "opened-attachments";
 
 /// The desktop app's own folder under the system's runtime or cache folder:
 /// never GNOME's `alcedo`, whose running app's files it must not wipe.
@@ -85,14 +83,17 @@ pub fn opened_attachments_folder(
     database: Option<&Path>,
 ) -> Option<PathBuf> {
     if mock {
-        return config_dir.map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER));
+        return config_dir.map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER_NAME));
     }
     if let Some(database) = database {
         return database
             .parent()
-            .map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER));
+            .map(|dir| dir.join(OPENED_ATTACHMENTS_FOLDER_NAME));
     }
-    runtime_or_cache_dir.map(|dir| dir.join(DESKTOP_FOLDER).join(OPENED_ATTACHMENTS_FOLDER))
+    runtime_or_cache_dir.map(|dir| {
+        dir.join(DESKTOP_FOLDER)
+            .join(OPENED_ATTACHMENTS_FOLDER_NAME)
+    })
 }
 
 /// [`opened_attachments_folder`] for this run, from the system's folders.
@@ -103,6 +104,17 @@ pub fn opened_attachments_folder_now(mock: bool, config_dir: Option<&Path>) -> O
         .map(|dirs| dirs.runtime_dir().unwrap_or(dirs.cache_dir()));
     let database = std::env::var_os("ALCEDO_DB").map(PathBuf::from);
     opened_attachments_folder(mock, config_dir, base, database.as_deref())
+}
+
+/// Remove the copies an earlier run of this app opened (`folder` from
+/// [`opened_attachments_folder`]: never GNOME's). Start-up calls it in the
+/// first instance only, before the window opens; a failure is logged and
+/// start-up goes on.
+pub fn wipe_opened_attachments(folder: &Path) {
+    match wipe_opened_attachments_in(folder) {
+        Ok(wiped) => tracing::debug!(wiped, "opened attachments of an earlier run"),
+        Err(err) => tracing::warn!(kind = ?err.kind(), "could not wipe opened attachments"),
+    }
 }
 
 /// The draft store of this run.
@@ -270,5 +282,48 @@ mod tests {
             folder,
             Some(PathBuf::from("/tmp/test-profile/opened-attachments"))
         );
+    }
+
+    /// One file in `folder`, made with its parents.
+    fn a_file_in(folder: &Path) -> PathBuf {
+        std::fs::create_dir_all(folder).unwrap();
+        let file = folder.join("abcd1234_contract.pdf");
+        std::fs::write(&file, b"%PDF").unwrap();
+        file
+    }
+
+    #[test]
+    fn wipe_touches_only_the_desktop_folder() {
+        let runtime = tempfile::tempdir().unwrap();
+        let gnomes = a_file_in(&runtime.path().join("alcedo/opened-attachments"));
+        let beside = a_file_in(&runtime.path().join("dev.alcedo.Desktop/other"));
+        let ours = a_file_in(&runtime.path().join("dev.alcedo.Desktop/opened-attachments"));
+        let folder = opened_attachments_folder(false, None, Some(runtime.path()), None).unwrap();
+        wipe_opened_attachments(&folder);
+        assert!(!ours.exists() && !folder.exists(), "this app's copies go");
+        assert!(gnomes.exists(), "GNOME's running app keeps its copies");
+        assert!(beside.exists());
+    }
+
+    #[test]
+    fn a_demo_run_uses_its_config_folder() {
+        let config = tempfile::tempdir().unwrap();
+        let runtime = tempfile::tempdir().unwrap();
+        let database = runtime.path().join("profile/alcedo.db");
+        let real = a_file_in(&runtime.path().join("dev.alcedo.Desktop/opened-attachments"));
+        let by_database = a_file_in(&runtime.path().join("profile/opened-attachments"));
+        let demos = a_file_in(&config.path().join("opened-attachments"));
+        let folder = opened_attachments_folder(
+            true,
+            Some(config.path()),
+            Some(runtime.path()),
+            Some(&database),
+        )
+        .unwrap();
+        assert!(folder.starts_with(config.path()));
+        wipe_opened_attachments(&folder);
+        assert!(!demos.exists());
+        assert!(real.exists(), "a demo never wipes a real run's copies");
+        assert!(by_database.exists());
     }
 }

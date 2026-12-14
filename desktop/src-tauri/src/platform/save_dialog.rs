@@ -36,6 +36,10 @@ fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
 
     use crate::windows::MAIN_WINDOW;
 
+    // Shared with the error path below: if the main thread is gone, the
+    // closure never runs and `done` must still hear "none".
+    let done = std::sync::Arc::new(std::sync::Mutex::new(Some(done)));
+    let answer = done.clone();
     let handle = app.clone();
     let queued = app.run_on_main_thread(move || {
         let parent = handle
@@ -62,12 +66,11 @@ fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
             dialog.set_do_overwrite_confirmation(true);
             dialog.set_current_name(name);
         }
-        let done = std::cell::Cell::new(Some(done));
         // The dialog stays alive in its own signal handler until it answers.
         let keep = dialog.clone();
         dialog.connect_response(move |_, response| {
             let _keep_alive = &keep;
-            let Some(done) = done.take() else { return };
+            let Some(done) = take(&answer) else { return };
             let accepted = response == gtk::ResponseType::Accept;
             done(accepted.then(|| keep.filename()).flatten());
         });
@@ -75,7 +78,18 @@ fn ask(app: &AppHandle, file_name: Option<String>, done: PathChosen) {
     });
     if let Err(err) = queued {
         tracing::warn!(%err, "no save dialog: the window is gone");
+        if let Some(done) = take(&done) {
+            done(None);
+        }
     }
+}
+
+/// `done`, the first time only.
+#[cfg(target_os = "linux")]
+fn take(done: &std::sync::Mutex<Option<PathChosen>>) -> Option<PathChosen> {
+    done.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take()
 }
 
 #[cfg(not(target_os = "linux"))]

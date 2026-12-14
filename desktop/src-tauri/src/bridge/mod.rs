@@ -148,6 +148,10 @@ pub struct BridgeConfig {
     pub clock: Clock,
     /// Who runs a browser sign-in (the fake in a demo).
     pub sign_in: SignInSetup,
+    /// Where opened attachments' private copies go
+    /// (`local_files::opened_attachments_folder`); None: they cannot be
+    /// opened.
+    pub opened_attachments: Option<PathBuf>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -420,7 +424,7 @@ pub fn spawn<H: Host>(
         state,
         host,
         platform: platform(events),
-        desktop: platform::DesktopBridge::default(),
+        desktop: platform::DesktopBridge::new(config.opened_attachments),
         engine_commands: engine.commands,
         resources: ResourceCache::default(),
         seq: 0,

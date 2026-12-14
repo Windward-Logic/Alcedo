@@ -14,6 +14,7 @@ use super::e2e_backends::E2eSwitches;
 use super::fakes::Recording;
 use super::main_window::TauriMainWindow;
 use super::not_built::NotBuilt;
+use super::opener::SystemOpener;
 use super::save_dialog::SystemSaveDialog;
 use super::{Clipboard, Notifier, Platform, PlatformSink, Tray};
 
@@ -49,7 +50,7 @@ pub fn build(
             Backend::Recording => recording.seam(),
         },
         opener: match choices.opener {
-            Backend::Real => Box::new(NotBuilt::new("opening files", "6.7a")),
+            Backend::Real => Box::new(SystemOpener),
             Backend::Recording => e2e.opener().unwrap_or_else(|| recording.seam()),
         },
         save_dialog: match choices.save_dialog {

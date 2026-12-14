@@ -14,6 +14,8 @@ mod notify;
 mod tray;
 mod window;
 
+use std::path::PathBuf;
+
 use alcedo_app::state::desktop::{PlatformCall, PlatformEvent};
 use chrono::{DateTime, Local};
 
@@ -23,6 +25,17 @@ use super::{Bridge, Host};
 #[derive(Default)]
 pub(super) struct DesktopBridge {
     window: window::WindowBridge,
+    attachments: attachments::AttachmentsBridge,
+}
+
+impl DesktopBridge {
+    /// `opened_attachments`: where this run writes the copies it opens.
+    pub(super) fn new(opened_attachments: Option<PathBuf>) -> Self {
+        Self {
+            attachments: attachments::AttachmentsBridge::new(opened_attachments),
+            ..Self::default()
+        }
+    }
 }
 
 pub(super) fn on_event<H: Host>(

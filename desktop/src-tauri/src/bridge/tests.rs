@@ -27,6 +27,7 @@ use crate::sign_in::SignInSetup;
 
 mod account_settings;
 mod add_account;
+mod attachments;
 mod launch;
 mod platform;
 mod remove_account;
@@ -261,6 +262,7 @@ fn start_full(
             frame_ancestors: "tauri://localhost".into(),
             clock: fixed_now,
             sign_in,
+            opened_attachments: None,
         },
     );
     Running {

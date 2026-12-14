@@ -1,14 +1,14 @@
 //! The desktop's OS areas' seam (6.2a): every OS event reaches its area and,
-//! until the area's task builds it, changes nothing; the attachment intent
-//! answers "not built yet"; the main window's focus is kept for the
-//! notification rule. Tasks 6.3–6.9a grow this file or their own.
+//! until the area's task builds it, changes nothing (the attachment area's
+//! own desktop steps never change the state); the main window's focus is
+//! kept for the notification rule. Tasks 6.3–6.9a grow this file or their
+//! own.
 
 use std::path::PathBuf;
 
 use super::*;
-use crate::contract::AttachmentAction;
 use crate::state::desktop::PlatformEvent;
-use crate::state::desktop::attachments_open::AttachmentEvent;
+use crate::state::desktop::attachments_open::{AttachmentEvent, DesktopFileEvent};
 use crate::state::desktop::network::{NetworkEvent, NetworkLevel};
 use crate::state::desktop::notifying::{NotificationAction, NotificationEvent};
 use crate::state::desktop::window_state::{MainWindowEvent, is_attended};
@@ -25,14 +25,17 @@ fn every_event() -> Vec<PlatformEvent> {
             action: NotificationAction::Delete,
         }),
         PlatformEvent::Notification(NotificationEvent::Closed { notification: 1 }),
-        PlatformEvent::Attachment(AttachmentEvent::SavePathChosen {
+        PlatformEvent::Attachment(AttachmentEvent::Desktop(DesktopFileEvent::SavePathChosen {
             request: 1,
             path: Some(PathBuf::from("/tmp/a.pdf")),
-        }),
-        PlatformEvent::Attachment(AttachmentEvent::FolderChosen {
+        })),
+        PlatformEvent::Attachment(AttachmentEvent::Desktop(DesktopFileEvent::FolderChosen {
             request: 2,
             path: None,
-        }),
+        })),
+        PlatformEvent::Attachment(AttachmentEvent::Desktop(DesktopFileEvent::Copied {
+            path: PathBuf::from("/tmp/opened-attachments/abcd1234_a.pdf"),
+        })),
         PlatformEvent::Network(NetworkEvent::Changed {
             level: NetworkLevel::Offline,
         }),
@@ -57,28 +60,6 @@ fn an_os_event_changes_nothing_before_its_area_is_built() {
     }
     assert_eq!(state.snapshot(0, &base()), before);
     assert_eq!(state.settings(), &settings, "nothing saved");
-}
-
-#[test]
-fn opening_or_saving_an_attachment_is_not_built_yet() {
-    let (_, mut state, _) = inbox_state();
-    let open = state.open_id().unwrap();
-    for action in [
-        AttachmentAction::Open {
-            message: open,
-            sha256: "ab".into(),
-        },
-        AttachmentAction::Save {
-            message: open,
-            sha256: "ab".into(),
-        },
-        AttachmentAction::SaveAll { message: open },
-    ] {
-        assert!(matches!(
-            state.apply_intent(Intent::Attachment { action }, &base()),
-            Err(IntentError::NotYet { .. })
-        ));
-    }
 }
 
 #[test]

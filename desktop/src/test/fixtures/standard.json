@@ -469,7 +469,9 @@
       "has_blocked_remote_images": true,
       "attachments": [],
       "attachments_pending": false,
-      "save_all": "hidden",
+      "save_all": {
+        "state": "hidden"
+      },
       "unsubscribe_available": false
     },
     "status": {
@@ -4250,7 +4252,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -6112,7 +6116,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -8091,7 +8097,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -10124,7 +10132,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -12079,7 +12089,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -14060,7 +14072,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -16029,7 +16043,9 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -17943,7 +17959,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -19041,7 +19059,9 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -21332,7 +21352,9 @@
         "has_blocked_remote_images": true,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {
@@ -23662,7 +23684,9 @@
         "has_blocked_remote_images": false,
         "attachments": [],
         "attachments_pending": false,
-        "save_all": "hidden",
+        "save_all": {
+          "state": "hidden"
+        },
         "unsubscribe_available": false
       },
       "status": {

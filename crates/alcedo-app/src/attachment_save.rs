@@ -196,7 +196,7 @@ fn create_temp_file(dir: &Path, name: &str) -> io::Result<(PathBuf, File)> {
 }
 
 /// Outcome of writing several attachments into one folder.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SaveSummary {
     pub saved: usize,
     pub total: usize,

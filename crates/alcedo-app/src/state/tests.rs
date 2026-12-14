@@ -18,6 +18,7 @@ mod activity;
 mod add_account;
 mod appearance;
 mod attach;
+mod attachments_open;
 mod auth_banner;
 mod columns;
 mod compose;
@@ -443,12 +444,14 @@ fn body_for_open_message_stores_document_and_shows_its_address() {
     let reader = reader_patch(&out).expect("reader patch");
     let url = reader.doc_url.as_deref().expect("document address");
     assert!(url.starts_with(&format!("alcedo-mail://localhost/msg/{}?k=", open.0)));
-    let Some(Effect::StoreDocument {
-        message,
-        key,
-        document,
-    }) = out.effects.first()
-    else {
+    let Some((message, key, document)) = out.effects.iter().find_map(|effect| match effect {
+        Effect::StoreDocument {
+            message,
+            key,
+            document,
+        } => Some((message, key, document)),
+        _ => None,
+    }) else {
         panic!("expected the document to be stored");
     };
     assert_eq!(*message, open);

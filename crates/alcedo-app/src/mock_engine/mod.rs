@@ -37,8 +37,8 @@ mod search;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use alcedo_core::{
-    AccountId, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, PgpStatus,
-    SpecialUse, SyncEvent, UiCommand, group_envelopes,
+    AccountId, CidInline, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode,
+    PgpStatus, SpecialUse, SyncEvent, UiCommand, group_envelopes,
 };
 use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
@@ -505,12 +505,25 @@ impl EngineState {
                 text: envelope.snippet.clone(),
                 ..MockBody::default()
             });
+        // As the real engine (`cid_inlines_for`): every stored part's bytes,
+        // the files' too, so the reader can open and save them.
+        let mut cids = body.cids;
+        let mut attachments = Vec::with_capacity(body.attachments.len());
+        for file in body.attachments {
+            cids.push(CidInline {
+                sha256: file.meta.sha256.clone(),
+                mime: file.meta.mime.clone(),
+                bytes: file.bytes,
+                cid: None,
+            });
+            attachments.push(file.meta);
+        }
         Some(SyncEvent::BodyReady {
             id,
             html: body.html,
             text: body.text,
-            cids: body.cids,
-            attachments: body.attachments.into_iter().map(|a| a.meta).collect(),
+            cids,
+            attachments,
             allow_remote_images: self.images_allowed.contains(&id),
             list_unsubscribe: None,
             message_id_hdr: Some(format!("<mock-{}@alcedo.mock>", id.0)),

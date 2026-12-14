@@ -207,6 +207,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 references_header: references_hdr,
                 document: None,
             });
+            let cids = desktop::attachments_open::body_arrived(state, id, cids, &mut out);
             if !cids.is_empty() {
                 out.effects.push(Effect::StoreInlineImages { images: cids });
             }

@@ -269,6 +269,8 @@ pub enum IntentError {
     UnknownAccount,
     #[error("message is not in the list on screen")]
     UnknownMessage,
+    #[error("the open message has no such attachment")]
+    UnknownAttachment,
     #[error("links with scheme {scheme:?} are not opened")]
     LinkSchemeRefused { scheme: String },
     #[error("not a valid link")]

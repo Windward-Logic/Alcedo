@@ -4,17 +4,36 @@ import type { AttachmentKindDto } from "./AttachmentKindDto";
 /**
  * One attachment of the open message.
  */
-export type AttachmentDto = { name: string, mime: string, size_label: string, sha256: string, 
+export type AttachmentDto = { 
+/**
+ * As the mail names it (shown; never used as a path).
+ */
+name: string, mime: string, size_label: string, 
+/**
+ * What the chip's actions name it by.
+ */
+sha256: string, 
 /**
  * The chip's tile, as GNOME draws it.
  */
 kind: AttachmentKindDto, 
 /**
+ * The chip's second line: "PDF · 96 KB", or the size alone when the
+ * name shows no type (GNOME's).
+ */
+details: string, 
+/**
  * A type that asks before it is opened or saved
- * (`risky-attachment-extensions`, `risky-attachment-mime-types`).
+ * (`risky-attachment-extensions`, `risky-attachment-mime-types`) and was
+ * not enabled yet this run: the chip shows the warning tile.
  */
 is_risky: boolean, 
 /**
- * Its bytes are here, so Open and Save work at once.
+ * Its bytes are here, so Open and Save work. GNOME's chip is greyed
+ * out and does nothing until then.
  */
-is_ready: boolean, };
+is_ready: boolean, 
+/**
+ * The chip's tooltip once it is ready (none before, as GNOME).
+ */
+tooltip: string | null, };

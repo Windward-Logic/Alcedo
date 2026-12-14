@@ -1,8 +1,9 @@
 //! The open message's attachments: what the reader's chips show and what
 //! they send (GNOME `reader.rs` chips, Open, Save to File…, Save All…).
 //!
-//! Task 6.7a owns this file: the chips' rules, the risky question and the
-//! open and save paths fill what is declared here.
+//! Every rule is in Rust (`state::desktop::attachments_open`); the page
+//! draws what these say and sends [`AttachmentAction`]s. The files' bytes
+//! never cross to the page.
 
 use alcedo_core::{AttachmentKind, MessageId};
 use serde::{Deserialize, Serialize};
@@ -11,17 +12,26 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct AttachmentDto {
+    /// As the mail names it (shown; never used as a path).
     pub name: String,
     pub mime: String,
     pub size_label: String,
+    /// What the chip's actions name it by.
     pub sha256: String,
     /// The chip's tile, as GNOME draws it.
     pub kind: AttachmentKindDto,
+    /// The chip's second line: "PDF · 96 KB", or the size alone when the
+    /// name shows no type (GNOME's).
+    pub details: String,
     /// A type that asks before it is opened or saved
-    /// (`risky-attachment-extensions`, `risky-attachment-mime-types`).
+    /// (`risky-attachment-extensions`, `risky-attachment-mime-types`) and was
+    /// not enabled yet this run: the chip shows the warning tile.
     pub is_risky: bool,
-    /// Its bytes are here, so Open and Save work at once.
+    /// Its bytes are here, so Open and Save work. GNOME's chip is greyed
+    /// out and does nothing until then.
     pub is_ready: bool,
+    /// The chip's tooltip once it is ready (none before, as GNOME).
+    pub tooltip: Option<String>,
 }
 
 /// GNOME's attachment tiles (`alcedo_core::AttachmentKind`).
@@ -68,16 +78,21 @@ impl From<AttachmentKind> for AttachmentKindDto {
     }
 }
 
-/// The reader's "Save all" button (GNOME shows it for two or more files).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// The reader's "Save all" button and the chips' "Save All…" menu item
+/// (GNOME shows both for two or more files).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "state", rename_all = "snake_case")]
 pub enum SaveAllDto {
     #[default]
     Hidden,
-    /// Shown, but the files are still loading.
-    Loading,
-    Ready,
+    /// Shown but greyed out: the files are still loading.
+    Loading {
+        tooltip: String,
+    },
+    Ready {
+        tooltip: String,
+    },
 }
 
 /// What a chip, its menu or "Save all" asks for. The page names an
@@ -150,8 +165,15 @@ mod tests {
     fn save_all_is_hidden_unless_set() {
         assert_eq!(SaveAllDto::default(), SaveAllDto::Hidden);
         assert_eq!(
-            serde_json::to_string(&SaveAllDto::Loading).unwrap(),
-            "\"loading\""
+            serde_json::to_value(SaveAllDto::Loading {
+                tooltip: "Wait".into()
+            })
+            .unwrap(),
+            serde_json::json!({"state": "loading", "tooltip": "Wait"})
+        );
+        assert_eq!(
+            serde_json::to_value(SaveAllDto::Hidden).unwrap(),
+            serde_json::json!({"state": "hidden"})
         );
     }
 }

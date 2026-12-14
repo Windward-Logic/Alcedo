@@ -1,6 +1,7 @@
 //! The OS areas through the bridge: each platform call reaches its seam, in
 //! order; the operating system's events, until their tasks, reach the state
-//! and change nothing; a dialog's answer comes back as a platform event.
+//! and change nothing. (Attachments, whose calls check and write first:
+//! `attachments.rs`.)
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -8,7 +9,6 @@ use std::path::PathBuf;
 use alcedo_app::state::Effect;
 use alcedo_app::state::Outcome;
 use alcedo_app::state::desktop::PlatformCall;
-use alcedo_app::state::desktop::attachments_open::{AttachmentCall, AttachmentEvent};
 use alcedo_app::state::desktop::attention::AttentionCall;
 use alcedo_app::state::desktop::network::{NetworkEvent, NetworkLevel};
 use alcedo_app::state::desktop::notifying::{
@@ -27,10 +27,19 @@ pub(super) struct Idle {
     /// The bridge holds its replies' sender weakly; this keeps it open.
     _requests: mpsc::UnboundedSender<Request>,
     /// What the seams send back.
-    replies: mpsc::UnboundedReceiver<Request>,
+    pub(super) replies: mpsc::UnboundedReceiver<Request>,
 }
 
 pub(super) fn idle_bridge(platform: &Recording) -> Idle {
+    idle_bridge_with(platform.platform(), None)
+}
+
+/// An idle bridge on `platform`, writing opened copies into
+/// `opened_attachments`.
+pub(super) fn idle_bridge_with(
+    platform: crate::platform::Platform,
+    opened_attachments: Option<PathBuf>,
+) -> Idle {
     let (requests_tx, requests_rx) = mpsc::unbounded_channel();
     let (patches, _) = mpsc::unbounded_channel();
     let (engine_commands, _) = flume::unbounded();
@@ -50,8 +59,8 @@ pub(super) fn idle_bridge(platform: &Recording) -> Idle {
             patches,
             recorded: Arc::default(),
         },
-        platform: platform.platform(),
-        desktop: super::super::platform::DesktopBridge::default(),
+        platform,
+        desktop: super::super::platform::DesktopBridge::new(opened_attachments),
         engine_commands,
         resources: ResourceCache::default(),
         seq: 0,
@@ -70,7 +79,7 @@ pub(super) fn idle_bridge(platform: &Recording) -> Idle {
     }
 }
 
-fn effects(calls: impl IntoIterator<Item = PlatformCall>) -> Outcome {
+pub(super) fn effects(calls: impl IntoIterator<Item = PlatformCall>) -> Outcome {
     Outcome {
         effects: calls.into_iter().map(Effect::Platform).collect(),
         ..Outcome::default()
@@ -105,9 +114,6 @@ fn each_platform_call_reaches_its_seam_in_order() {
         PlatformCall::Notify(NotifyCall::Withdraw { notification: 4 }),
         PlatformCall::Notify(NotifyCall::WithdrawAll),
         PlatformCall::Tray(TrayCall::SetUnread { unread: 2 }),
-        PlatformCall::Attachment(AttachmentCall::Open {
-            path: PathBuf::from("/tmp/opened/a.pdf"),
-        }),
         PlatformCall::Window(WindowCall::Present),
         PlatformCall::Window(WindowCall::Hide),
         PlatformCall::Tray(TrayCall::Stop),
@@ -124,52 +130,9 @@ fn each_platform_call_reaches_its_seam_in_order() {
             Call::Withdrawn { notification: 4 },
             Call::WithdrewAll,
             Call::TrayUnread { unread: 2 },
-            Call::Opened(PathBuf::from("/tmp/opened/a.pdf")),
             Call::Presented,
             Call::Hidden,
             Call::TrayStopped,
-        ]
-    );
-}
-
-#[test]
-fn a_save_dialogs_answer_comes_back_as_a_platform_event() {
-    let recording = Recording::default();
-    let mut idle = idle_bridge(&recording);
-    idle.bridge.carry_out(effects([
-        PlatformCall::Attachment(AttachmentCall::ChooseSavePath {
-            request: 7,
-            suggested_name: "contract.pdf".into(),
-        }),
-        PlatformCall::Attachment(AttachmentCall::ChooseFolder { request: 8 }),
-    ]));
-    assert_eq!(
-        recording.calls(),
-        [
-            Call::AskedForFile {
-                suggested_name: "contract.pdf".into()
-            },
-            Call::AskedForFolder,
-        ]
-    );
-    // The fake's dialogs are closed at once.
-    let answers: Vec<AttachmentEvent> = std::iter::from_fn(|| idle.replies.try_recv().ok())
-        .map(|request| match request {
-            Request::Platform(PlatformEvent::Attachment(event)) => event,
-            _ => panic!("only the dialogs' answers"),
-        })
-        .collect();
-    assert_eq!(
-        answers,
-        [
-            AttachmentEvent::SavePathChosen {
-                request: 7,
-                path: None
-            },
-            AttachmentEvent::FolderChosen {
-                request: 8,
-                path: None
-            },
         ]
     );
 }
@@ -251,6 +214,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
             frame_ancestors: String::new(),
             clock: fixed_now,
             sign_in: demo_sign_in(),
+            opened_attachments: None,
         },
     );
     let sink = sink.lock().unwrap().take().expect("the seams were built");

@@ -273,6 +273,7 @@ impl PendingStart {
             pending: self,
             sign_in: None,
             engine: None,
+            opened_attachments: None,
         };
         match run_steps(&mut steps) {
             Ok(Started::Running) => {}
@@ -299,6 +300,8 @@ struct RealSteps<'a> {
     pending: PendingStart,
     sign_in: Option<SignInSetup>,
     engine: Option<EngineLink>,
+    /// This run's folder for opened attachments, once wiped.
+    opened_attachments: Option<PathBuf>,
 }
 
 impl StartSteps for RealSteps<'_> {
@@ -333,21 +336,24 @@ impl StartSteps for RealSteps<'_> {
     }
 
     fn wipe_opened_attachments(&mut self) {
-        let folder: Option<PathBuf> = local_files::opened_attachments_folder_now(
+        let folder = local_files::opened_attachments_folder_now(
             self.pending.choice.is_mock(),
             settings_store::config_dir().as_deref(),
         );
-        tracing::debug!(
-            has_folder = folder.is_some(),
-            "opened attachments: nothing to wipe until task 6.7a"
-        );
+        if let Some(folder) = &folder {
+            local_files::wipe_opened_attachments(folder);
+        } else {
+            tracing::info!("no folder for opened attachments this run");
+        }
+        self.opened_attachments = folder;
     }
 
     fn open_main_window(&mut self) -> tauri::Result<()> {
         let (Some(engine), Some(sign_in)) = (self.engine.take(), self.sign_in.take()) else {
             unreachable!("run_steps starts the engine and sign-in first");
         };
-        start_bridge_and_window(self.app, &self.pending, engine, sign_in)
+        let opened_attachments = self.opened_attachments.take();
+        start_bridge_and_window(self.app, &self.pending, engine, sign_in, opened_attachments)
     }
 }
 
@@ -357,6 +363,7 @@ fn start_bridge_and_window(
     pending: &PendingStart,
     engine: EngineLink,
     sign_in: SignInSetup,
+    opened_attachments: Option<PathBuf>,
 ) -> tauri::Result<()> {
     let mock = pending.choice.is_mock();
     let settings_path = settings_store::settings_path(mock);
@@ -416,6 +423,7 @@ fn start_bridge_and_window(
             frame_ancestors: trusted.frame_ancestors(),
             clock: Local::now,
             sign_in,
+            opened_attachments,
         },
     );
     app.manage(bridge.clone());

@@ -4,23 +4,23 @@ use std::collections::HashMap;
 
 use alcedo_core::{
     Account, AccountId, Address, Envelope, Folder, FolderId, MessageListMode, SpecialUse,
-    attachment_kind, avatar_from_label, folder_display_name, participant_summary,
-    sanitize_avatar_text,
+    avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
 };
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
+use super::desktop::attachments_open;
 use super::selecting::action_context;
 use super::{AppState, Outcome};
 use crate::actions::{header_dto, selection_bar_dto};
 use crate::contract::{
-    AccountDto, AddressDto, AttachmentDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
-    FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto,
-    SaveAllDto, SelectionDto, StatusDto, UnreadDto, ViewKey,
+    AccountDto, AddressDto, AuthNoticeDto, DateDto, FocusDto, FolderKind, FolderNodeDto,
+    FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto, SelectionDto,
+    StatusDto, UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::{FolderTreeEntry, build_grouped_folder_tree, order_accounts};
-use crate::size_label::{format_message_size, format_size};
+use crate::size_label::format_message_size;
 use crate::status_text::{
     FolderStats, SelectionInfo, StatusFolder, everything_title, format_folder, format_last_sync,
     format_selection_info, format_stats, format_sync_activity_tooltip, format_sync_status,
@@ -410,26 +410,9 @@ impl AppState {
                 .map(|doc| doc.url.clone()),
             has_blocked_remote_images: body
                 .is_some_and(|body| body.has_remote_images && !allow_remote),
-            attachments: body
-                .map(|body| {
-                    body.attachments
-                        .iter()
-                        .map(|attachment| AttachmentDto {
-                            name: attachment.filename.clone(),
-                            mime: attachment.mime.clone(),
-                            size_label: format_size(attachment.size),
-                            sha256: attachment.sha256.clone(),
-                            kind: attachment_kind(&attachment.mime, &attachment.filename).into(),
-                            // Placeholders until 6.7a's rules.
-                            is_risky: false,
-                            is_ready: false,
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            attachments: attachments_open::attachment_dtos(self),
             attachments_pending: body.is_some_and(|body| body.attachments_pending),
-            // A placeholder until 6.7a moves GNOME's `save_all_visible` here.
-            save_all: SaveAllDto::Hidden,
+            save_all: attachments_open::save_all_dto(self),
             unsubscribe_available: body.is_some_and(|body| body.unsubscribe_available),
         })
     }
