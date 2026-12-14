@@ -8,15 +8,13 @@
 //! - **Encrypt works only when every recipient has a public key** (decision
 //!   8, `recipient_encrypt_ready`); otherwise it is off and the note says
 //!   "Missing public keys for: …".
-//! - **The page's switches are what is sent.** The user's choice is kept as
-//!   chosen, and what a message does ([`effective`]) is worked out from it
-//!   and from the keys each time it is drawn, saved or sent, so it cannot
-//!   disagree with the screen. (GNOME switches Encrypt off for good when a
-//!   recipient has no key; here it comes back if that recipient is removed,
-//!   and it is shown on again when it does.)
-//! - **No silent downgrade:** a Send that turns a typed address into a chip
-//!   without a key would switch Encrypt off between the press and the send;
-//!   that Send is refused with the note ([`encrypting`]).
+//! - **What the user chose stays chosen.** Encrypt can only be turned on while
+//!   every recipient has a key, but a recipient added afterwards does not
+//!   switch it off behind the user's back (GNOME does, and a Send pressed in
+//!   the same moment then goes out in the clear): the switch stays on, the
+//!   note says who has no key, and **Send is refused** until the user adds
+//!   the key, removes the recipient or turns Encrypt off ([`send_refusal`]).
+//!   The recipients are checked at Send, after what was typed became chips.
 //! - Drafts keep both flags, as GNOME's `draft.sign`.
 //!
 //! Nothing here touches a key or a passphrase: the state holds only the
@@ -72,14 +70,16 @@ pub(super) fn signs_by_default(state: &AppState, account: AccountId) -> bool {
         .is_some_and(|keys| keys.own.is_some() && keys.sign_outgoing)
 }
 
-/// What the message does when it is sent: (sign, encrypt).
+/// What the message does when it is sent: (sign, encrypt). Without a key of
+/// its own nothing is signed or encrypted; a missing recipient key is not
+/// taken as "no encryption" here but refused at Send ([`send_refusal`]).
 pub(super) fn effective(state: &AppState, composer: &Composer) -> (bool, bool) {
-    let keys = pgp_keys::account_keys(state, composer.account);
-    match readiness(keys, composer) {
-        Readiness::NoKey => (false, false),
-        Readiness::Ready => (composer.pgp.sign, composer.pgp.encrypt),
-        Readiness::Missing(_) => (composer.pgp.sign, false),
-    }
+    let has_key =
+        pgp_keys::account_keys(state, composer.account).is_some_and(|keys| keys.own.is_some());
+    (
+        has_key && composer.pgp.sign,
+        has_key && composer.pgp.encrypt,
+    )
 }
 
 /// The switches as drawn; `None` while the account has no key.
@@ -90,15 +90,13 @@ pub(super) fn dto(state: &AppState, composer: &Composer) -> Option<Box<ComposerP
     let note = match &readiness {
         Readiness::NoKey => return None,
         Readiness::Ready => None,
-        Readiness::Missing(emails) => Some(trf!(
-            "Missing public keys for: {recipients}",
-            recipients = emails.join(", ")
-        )),
+        Readiness::Missing(emails) => Some(missing_note(emails)),
     };
     Some(Box::new(ComposerPgpDto {
         sign,
         encrypt,
-        can_encrypt: readiness == Readiness::Ready,
+        // Left on while it is on, so the user can turn it off again.
+        can_encrypt: readiness == Readiness::Ready || composer.pgp.encrypt,
         sign_label: tr!("Sign this message"),
         encrypt_label: tr!("Encrypt this message"),
         note,
@@ -107,29 +105,28 @@ pub(super) fn dto(state: &AppState, composer: &Composer) -> Option<Box<ComposerP
     }))
 }
 
-/// Whether the message would be encrypted if it were sent now.
-pub(super) fn encrypting(state: &AppState, id: u32) -> bool {
-    state
-        .composing
-        .get(id)
-        .is_some_and(|composer| effective(state, composer).1)
-}
-
-/// The refusal a Send that would lose its encryption gets: the note.
-pub(super) fn missing_keys_note(state: &AppState, id: u32) -> Option<String> {
-    let composer = state.composing.get(id)?;
-    let keys = pgp_keys::account_keys(state, composer.account);
-    match readiness(keys, composer) {
-        Readiness::Missing(emails) => Some(trf!(
-            "Missing public keys for: {recipients}",
-            recipients = emails.join(", ")
-        )),
-        _ => None,
+/// Why a message set to be encrypted cannot go now: the recipients with no
+/// public key, in the words of the note.
+pub(super) fn send_refusal(state: &AppState, composer: &Composer) -> Option<String> {
+    if !composer.pgp.encrypt {
+        return None;
+    }
+    match readiness(pgp_keys::account_keys(state, composer.account), composer) {
+        Readiness::Missing(emails) => Some(missing_note(&emails)),
+        Readiness::NoKey | Readiness::Ready => None,
     }
 }
 
-/// The page's Sign or Encrypt switch. A stale press (no key now, or
-/// Encrypt while a recipient has none: its switch is disabled) is ignored.
+fn missing_note(emails: &[String]) -> String {
+    trf!(
+        "Missing public keys for: {recipients}",
+        recipients = emails.join(", ")
+    )
+}
+
+/// The page's Sign or Encrypt switch. A stale press (no key now, or turning
+/// Encrypt on while a recipient has no key: its switch is disabled) is
+/// ignored; turning Encrypt off always works.
 pub(super) fn set(
     state: &mut AppState,
     id: u32,
@@ -148,8 +145,11 @@ pub(super) fn set(
         (ComposerChange::Sign { on }, Readiness::Ready | Readiness::Missing(_)) => {
             composer.pgp.sign = *on;
         }
-        (ComposerChange::Encrypt { on }, Readiness::Ready) => composer.pgp.encrypt = *on,
-        // No key, or a recipient without one: the switch is disabled.
+        (ComposerChange::Encrypt { on: true }, Readiness::Ready)
+        | (ComposerChange::Encrypt { on: false }, Readiness::Ready | Readiness::Missing(_)) => {
+            composer.pgp.encrypt = matches!(change, ComposerChange::Encrypt { on: true });
+        }
+        // No key, or Encrypt on for a recipient without one: disabled.
         _ => {}
     }
     composing::patch(state, id, out);

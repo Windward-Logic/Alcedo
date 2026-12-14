@@ -300,6 +300,28 @@ fn encrypt_needs_a_key_for_every_recipient_and_says_who_misses() {
 }
 
 #[test]
+fn encrypt_stays_on_when_a_keyless_recipient_comes_and_can_be_turned_off() {
+    let (mut session, _) = extras();
+    compose(&mut session);
+    add(&mut session, RecipientField::To, "jordan@example.com");
+    switch(&mut session, ComposerChange::Encrypt { on: true });
+    add(&mut session, RecipientField::Cc, "nokey@example.org");
+
+    let shown = composer(&session).pgp.unwrap();
+    assert!(
+        shown.encrypt,
+        "the choice is not changed behind the user's back"
+    );
+    assert!(shown.can_encrypt, "so it can be turned off");
+    assert!(shown.note.is_some());
+
+    switch(&mut session, ComposerChange::Encrypt { on: false });
+    let off = composer(&session).pgp.unwrap();
+    assert!(!off.encrypt);
+    assert!(!off.can_encrypt);
+}
+
+#[test]
 fn a_message_goes_out_signed_and_encrypted_as_the_switches_say() {
     let (mut session, recorder) = extras();
     ready_to_send(&mut session, "jordan@example.com");

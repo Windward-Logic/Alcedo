@@ -114,6 +114,8 @@ const pgp = (over: Partial<AccountPgpDto> = {}): AccountPgpDto => ({
   ...over,
 });
 
+const field = (n: number) => screen.getAllByPlaceholderText(/Passphrase/).at(n) as HTMLElement;
+
 const section = (dto: AccountPgpDto, send = vi.fn()) => {
   render(<AccountPgpSection page={3} pgp={dto} peekLabel="Passwort zeigen" helpLabel="Hilfe" send={send} />);
   return send;
@@ -159,10 +161,9 @@ describe('AccountPgpSection', () => {
 
   it('sends the typed passphrases once, with Continue, in the dialog Rust opened', async () => {
     const send = section(pgp({ dialog: dialog() }));
-    const fields = screen.getAllByPlaceholderText(/Passphrase/);
-    expect(fields[0]).toHaveAttribute('type', 'password');
-    await userEvent.type(fields[0], SECRET);
-    await userEvent.type(fields[1], SECRET);
+    expect(field(0)).toHaveAttribute('type', 'password');
+    await userEvent.type(field(0), SECRET);
+    await userEvent.type(field(1), SECRET);
     // Nothing goes out while typing.
     expect(send).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Weiter' }));
@@ -177,23 +178,23 @@ describe('AccountPgpSection', () => {
   it('shows Rust\'s reason and keeps what was typed while the dialog stays open', async () => {
     const send = vi.fn();
     const view = render(<AccountPgpSection page={3} pgp={pgp({ dialog: dialog() })} peekLabel="x" helpLabel="Hilfe" send={send} />);
-    await userEvent.type(screen.getAllByPlaceholderText(/Passphrase/)[0], 'abc');
+    await userEvent.type(field(0), 'abc');
     view.rerender(
       <AccountPgpSection page={3} pgp={pgp({ dialog: dialog({ error: 'Die Passphrasen stimmen nicht überein.' }) })} peekLabel="x" helpLabel="Hilfe" send={send} />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Die Passphrasen stimmen nicht überein.');
-    expect(screen.getAllByPlaceholderText(/Passphrase/)[0]).toHaveValue('abc');
+    expect(field(0)).toHaveValue('abc');
   });
 
   it('leaves no typed passphrase in the page once the dialog is gone', async () => {
     const send = vi.fn();
     const view = render(<AccountPgpSection page={3} pgp={pgp({ dialog: dialog() })} peekLabel="x" helpLabel="Hilfe" send={send} />);
-    await userEvent.type(screen.getAllByPlaceholderText(/Passphrase/)[0], SECRET);
+    await userEvent.type(field(0), SECRET);
     view.rerender(<AccountPgpSection page={3} pgp={pgp({ has_key: true, can_generate: false })} peekLabel="x" helpLabel="Hilfe" send={send} />);
     expect(document.body.innerHTML).not.toContain(SECRET);
     // A dialog opened again starts empty.
     view.rerender(<AccountPgpSection page={3} pgp={pgp({ dialog: dialog({ id: 5 }) })} peekLabel="x" helpLabel="Hilfe" send={send} />);
-    expect(screen.getAllByPlaceholderText(/Passphrase/)[0]).toHaveValue('');
+    expect(field(0)).toHaveValue('');
   });
 
   it('the import dialog has one field and Escape cancels it', async () => {
