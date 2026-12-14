@@ -336,13 +336,19 @@ pub(super) fn act(
 
 /// "Enable" in the risky question: its files are enabled for this run
 /// (their chips lose the warning), then what asked is done, as GNOME.
-/// Cancel does nothing.
+/// Cancel does nothing, and so does an answer that comes after `message`
+/// was left: the person was no longer looking at those files.
 pub(in crate::state) fn enable_and_go_on(
     state: &mut AppState,
+    message: MessageId,
     risky: Vec<FileRef>,
     then: AttachmentCall,
     out: &mut Outcome,
 ) {
+    if listed_attachments(state, message).is_none() {
+        tracing::info!("risky question answered after its message was left; nothing done");
+        return;
+    }
     let enabled = &mut state.desktop.attachments.enabled;
     enabled.extend(risky.into_iter().map(|file| file.sha256));
     tracing::info!(call = ?then, "risky attachment enabled");

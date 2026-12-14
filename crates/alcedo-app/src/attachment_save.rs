@@ -473,7 +473,7 @@ fn end_without_a_dot(name: &mut String) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::HashMap;
 
@@ -891,22 +891,33 @@ mod tests {
 
     /// Every field of every event at info level or above logged on this
     /// thread while `run` runs, as one text.
-    fn logged_at_info_or_above(run: impl FnOnce()) -> String {
-        use std::sync::{Arc, Mutex};
+    ///
+    /// One subscriber for the whole test process, set once: tracing caches
+    /// across threads whether a log line is wanted, and a scoped subscriber
+    /// coming and going while other tests log can make it miss lines. This
+    /// one always re-asks, and keeps only the capturing thread's lines.
+    pub(crate) fn logged_at_info_or_above(run: impl FnOnce()) -> String {
+        use std::cell::RefCell;
         use tracing::field::{Field, Visit};
+        use tracing::subscriber::Interest;
         use tracing::{Event, Level, Metadata, span};
 
-        struct Fields(Arc<Mutex<String>>);
-        impl Visit for Fields {
+        thread_local! {
+            static CAPTURED: RefCell<Option<String>> = const { RefCell::new(None) };
+        }
+        struct Fields<'a>(&'a mut String);
+        impl Visit for Fields<'_> {
             fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
-                let mut text = self.0.lock().unwrap();
-                text.push_str(&format!("{}={value:?}\n", field.name()));
+                self.0.push_str(&format!("{}={value:?}\n", field.name()));
             }
         }
-        struct Capture(Arc<Mutex<String>>);
+        struct Capture;
         impl tracing::Subscriber for Capture {
+            fn register_callsite(&self, _: &'static Metadata<'static>) -> Interest {
+                Interest::sometimes()
+            }
             fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-                *metadata.level() <= Level::INFO
+                *metadata.level() <= Level::INFO && CAPTURED.with(|text| text.borrow().is_some())
             }
             fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
                 span::Id::from_u64(1)
@@ -914,15 +925,24 @@ mod tests {
             fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
             fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
             fn event(&self, event: &Event<'_>) {
-                event.record(&mut Fields(self.0.clone()));
+                CAPTURED.with(|text| {
+                    if let Some(text) = text.borrow_mut().as_mut() {
+                        event.record(&mut Fields(text));
+                    }
+                });
             }
             fn enter(&self, _: &span::Id) {}
             fn exit(&self, _: &span::Id) {}
         }
 
-        let text = Arc::new(Mutex::new(String::new()));
-        tracing::subscriber::with_default(Capture(text.clone()), run);
-        std::mem::take(&mut *text.lock().unwrap())
+        static INSTALLED: std::sync::Once = std::sync::Once::new();
+        INSTALLED.call_once(|| {
+            tracing::subscriber::set_global_default(Capture)
+                .expect("no other test sets a process-wide subscriber");
+        });
+        CAPTURED.with(|text| *text.borrow_mut() = Some(String::new()));
+        run();
+        CAPTURED.with(|text| text.borrow_mut().take().unwrap_or_default())
     }
 
     /// A file name from a mail and the person's folders are personal data:

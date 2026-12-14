@@ -318,8 +318,12 @@ fn answer_question<Tz: TimeZone>(
                 folding::delete_before(state, folder, through, out);
             }
         }
-        Ask::RiskyAttachment { risky, then, .. } => {
-            attachments_open::enable_and_go_on(state, risky, then, out);
+        Ask::RiskyAttachment {
+            message,
+            risky,
+            then,
+        } => {
+            attachments_open::enable_and_go_on(state, message, risky, then, out);
         }
         Ask::CantOpenAttachment { .. } => {}
     }

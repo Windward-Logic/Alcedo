@@ -508,6 +508,39 @@ fn the_risky_question_goes_when_another_message_opens() {
 }
 
 #[test]
+fn enable_after_another_message_opened_does_nothing() {
+    let (mut state, id) = open_state(&["pdf"]);
+    files_arrive(&mut state, id);
+    act(&mut state, open(id, PDF));
+    let asked = question(&state).unwrap().id;
+    let view = state.snapshot(0, &base()).list.view;
+    let next = state
+        .list_window(view, 0, 5, &base())
+        .rows
+        .iter()
+        .map(|row| row.id)
+        .find(|row| *row != id)
+        .expect("another row");
+    state.apply_intent(click(next), &base()).unwrap();
+    let answered = state.apply_intent(
+        Intent::AnswerConfirm {
+            id: asked,
+            accept: true,
+            date: None,
+            other: false,
+        },
+        &base(),
+    );
+    assert!(answered.as_ref().map_or(true, |out| calls(out).is_empty()));
+    state.apply_intent(click(id), &base()).unwrap();
+    files_arrive(&mut state, id);
+    assert!(
+        chip_risky(&state, "contract.pdf"),
+        "not enabled by a stale answer"
+    );
+}
+
+#[test]
 fn a_type_hidden_by_an_invisible_character_still_asks() {
     let (mut state, id) = open_state(&["exe"]);
     let event = body_with(
@@ -578,4 +611,36 @@ fn each_outcome_is_told_in_gnomes_words() {
         assert_eq!(toast_texts(&state).last().map(String::as_str), Some(said));
     }
     assert!(question(&state).is_none());
+}
+
+#[test]
+fn file_names_never_reach_an_info_log() {
+    let secret = "Secret plans.pdf";
+    let (mut state, id) = open_state(&["pdf"]);
+    let logged = crate::attachment_save::tests::logged_at_info_or_above(|| {
+        state.apply_event(
+            body_with(
+                id,
+                vec![part("application/pdf", PDF, None)],
+                vec![attachment(secret, "application/pdf", PDF)],
+            ),
+            &base(),
+        );
+        act(&mut state, open(id, PDF));
+        answer(&mut state, true);
+        done(
+            &mut state,
+            AttachmentOutcome::NotOpened(SaveError::Corrupt {
+                filename: secret.into(),
+                reason: CorruptReason::HashMismatch,
+            }),
+        );
+        answer(&mut state, true);
+        done(&mut state, AttachmentOutcome::Saved);
+    });
+    assert!(
+        logged.contains("risky attachment enabled"),
+        "it did log: {logged}"
+    );
+    assert!(!logged.contains("Secret"), "{logged}");
 }
