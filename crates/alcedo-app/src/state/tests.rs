@@ -567,7 +567,8 @@ fn attachments_in_body_show_as_chips_and_mark_the_row() {
     let out = state.apply_event(event, &base());
     let reader = reader_patch(&out).unwrap();
     assert_eq!(reader.attachments[0].name, "contract.pdf");
-    assert_eq!(reader.attachments[0].size_label, "48.2\u{a0}kB");
+    // GNOME's reader chips count 1024 to a KB (`format_part_size`).
+    assert_eq!(reader.attachments[0].size_label, "47 KB");
     assert_eq!(reader.attachments[0].kind, AttachmentKindDto::Pdf);
     assert!(state.list.find(open).unwrap().has_attachments);
 }

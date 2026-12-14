@@ -28,8 +28,8 @@ use crate::attachment_chips::{
     save_all_tooltip, save_all_visible,
 };
 use crate::attachment_save::{SaveError, SaveItem, SaveSummary};
+use crate::compose_attachments::format_part_size;
 use crate::contract::{AttachmentAction, AttachmentDto, PatchKind, SaveAllDto};
-use crate::size_label::format_size;
 use crate::state::asking::{self, Ask};
 use crate::state::{AppState, Effect, IntentError, Outcome, notices};
 
@@ -217,13 +217,15 @@ pub(in crate::state) fn attachment_dtos(state: &AppState) -> Vec<AttachmentDto> 
     body.attachments
         .iter()
         .map(|attachment| {
-            let details = attachment_details(&attachment.filename, &format_size(attachment.size));
+            // GNOME's reader chips' sizes (1024 to a KB, "B"), not the list's.
+            let size_label = format_part_size(attachment.size);
+            let details = attachment_details(&attachment.filename, &size_label);
             let is_risky = needs_asking(state, &lists, attachment);
             let is_ready = is_ready(state, reader.id, &attachment.sha256);
             AttachmentDto {
                 name: attachment.filename.clone(),
                 mime: attachment.mime.clone(),
-                size_label: format_size(attachment.size),
+                size_label,
                 sha256: attachment.sha256.clone(),
                 kind: attachment_kind(&attachment.mime, &attachment.filename).into(),
                 tooltip: is_ready.then(|| chip_tooltip(&attachment.filename, &details, is_risky)),

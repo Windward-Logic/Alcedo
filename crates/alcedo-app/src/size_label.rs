@@ -1,4 +1,5 @@
-//! Message size labels for the list's Size column and attachment chips.
+//! Message size labels for the list's Size column (attachment chips use
+//! `compose_attachments::format_part_size`, as GNOME's chips do).
 //!
 //! Same output as GLib's `g_format_size` with default flags, which the GNOME
 //! list uses: decimal units (1 kB = 1000 bytes), one decimal place. The unit

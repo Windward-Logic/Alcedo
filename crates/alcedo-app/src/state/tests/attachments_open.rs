@@ -248,6 +248,32 @@ fn chips_say_their_type_size_and_what_a_click_does_once_ready() {
 }
 
 #[test]
+fn chip_sizes_read_as_gnomes_chips() {
+    let (mut state, id) = open_state(&[]);
+    let big = vec![b'x'; 1500];
+    let event = body_with(
+        id,
+        vec![
+            part("application/pdf", PDF, None),
+            part("text/plain", &big, None),
+        ],
+        vec![
+            attachment("contract.pdf", "application/pdf", PDF),
+            attachment("notes.txt", "text/plain", &big),
+        ],
+    );
+    let out = state.apply_event(event, &base());
+    let reader = reader_patch(&out).expect("the reader is drawn");
+    let sizes: Vec<&str> = reader
+        .attachments
+        .iter()
+        .map(|chip| chip.size_label.as_str())
+        .collect();
+    // GNOME's reader chips (`format_part_size`): 1024 to a KB, "B" for bytes.
+    assert_eq!(sizes, [format!("{} B", PDF.len()).as_str(), "1 KB"]);
+}
+
+#[test]
 fn chips_wait_for_their_bytes_and_say_so_when_used_early() {
     let (mut state, id) = open_state(&[]);
     let event = body_with(
