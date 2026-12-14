@@ -11,6 +11,7 @@ use crate::ids::{
     SnippetId, ThreadId,
 };
 use crate::rules::MessageRule;
+use crate::secret_text::SecretText;
 use crate::snippet::{AccountSignature, Snippet};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -158,12 +159,13 @@ pub enum UiCommand {
     },
     PgpGenerate {
         account: AccountId,
-        passphrase: String,
+        passphrase: SecretText,
     },
+    /// `armored` is the secret key as read from its file.
     PgpImport {
         account: AccountId,
-        armored: String,
-        passphrase: Option<String>,
+        armored: SecretText,
+        passphrase: Option<SecretText>,
     },
     PgpExportPublic {
         account: AccountId,

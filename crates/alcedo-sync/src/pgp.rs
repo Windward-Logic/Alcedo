@@ -1,6 +1,6 @@
 //! OpenPGP key lifecycle and account state (Tokio; crypto on `spawn_blocking`).
 
-use alcedo_core::{AccountId, Error, Result, SyncEvent};
+use alcedo_core::{AccountId, Error, Result, SecretText, SyncEvent};
 use alcedo_core::{PgpAccountState, PgpKeySource};
 use alcedo_oauth::{SecretKind, delete_secret, get_secret, store_secret};
 use alcedo_pgp_api::PgpBackend;
@@ -43,7 +43,7 @@ pub async fn pgp_generate(
     account_id: AccountId,
     email: &str,
     display_name: &str,
-    passphrase: String,
+    passphrase: SecretText,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
@@ -51,7 +51,7 @@ pub async fn pgp_generate(
     let name_owned = display_name.to_string();
     let pass_for_crypto = passphrase.clone();
     let generated = tokio::task::spawn_blocking(move || {
-        Pgp::generate(&name_owned, &email_owned, &pass_for_crypto)
+        Pgp::generate(&name_owned, &email_owned, pass_for_crypto.expose())
     })
     .await
     .map_err(|e| Error::Pgp(e.to_string()))??;
@@ -67,7 +67,7 @@ pub async fn pgp_generate(
         account_id.0,
         email,
         SecretKind::PgpPassphrase,
-        passphrase.as_str(),
+        passphrase.expose(),
     )
     .await?;
 
@@ -91,16 +91,17 @@ pub async fn pgp_generate(
 pub async fn pgp_import(
     account_id: AccountId,
     email: &str,
-    armored: String,
-    passphrase: Option<String>,
+    armored: SecretText,
+    passphrase: Option<SecretText>,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
     let pass = passphrase.clone();
-    let generated =
-        tokio::task::spawn_blocking(move || Pgp::parse_secret(&armored, pass.as_deref()))
-            .await
-            .map_err(|e| Error::Pgp(e.to_string()))??;
+    let generated = tokio::task::spawn_blocking(move || {
+        Pgp::parse_secret(armored.expose(), pass.as_ref().map(SecretText::expose))
+    })
+    .await
+    .map_err(|e| Error::Pgp(e.to_string()))??;
 
     store_secret(
         account_id.0,
@@ -110,7 +111,13 @@ pub async fn pgp_import(
     )
     .await?;
     if let Some(pass) = passphrase.filter(|p| !p.is_empty()) {
-        store_secret(account_id.0, email, SecretKind::PgpPassphrase, &pass).await?;
+        store_secret(
+            account_id.0,
+            email,
+            SecretKind::PgpPassphrase,
+            pass.expose(),
+        )
+        .await?;
     } else {
         let _ = delete_secret(account_id.0, SecretKind::PgpPassphrase).await;
     }

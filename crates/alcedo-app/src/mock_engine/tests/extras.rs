@@ -54,7 +54,7 @@ fn generating_a_key_gives_the_account_a_key_and_records_no_passphrase() {
     let account = first_account(&state);
     let events = state.handle(UiCommand::PgpGenerate {
         account,
-        passphrase: "correct horse battery staple".to_string(),
+        passphrase: alcedo_core::SecretText::new("correct horse battery staple"),
     });
     assert!(matches!(
         events.as_slice(),

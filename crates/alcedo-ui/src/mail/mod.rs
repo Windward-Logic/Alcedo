@@ -278,12 +278,12 @@ pub enum MailMsg {
     RemoveAccount(AccountId),
     PgpGenerate {
         account: AccountId,
-        passphrase: String,
+        passphrase: alcedo_core::SecretText,
     },
     PgpImport {
         account: AccountId,
-        armored: String,
-        passphrase: Option<String>,
+        armored: alcedo_core::SecretText,
+        passphrase: Option<alcedo_core::SecretText>,
     },
     PgpExportPublic(AccountId),
     PgpDeleteKey(AccountId),

@@ -11,11 +11,23 @@ pub struct AutocryptPeer {
     pub armored: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GeneratedCert {
     pub fingerprint: String,
     pub public_armored: String,
     pub secret_armored: String,
+}
+
+/// Never print the private key (`wire::Reply` derives `Debug` and carries
+/// this). The fingerprint and public key are public.
+impl std::fmt::Debug for GeneratedCert {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GeneratedCert")
+            .field("fingerprint", &self.fingerprint)
+            .field("public_armored", &self.public_armored)
+            .field("secret_armored", &"***")
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -91,6 +103,18 @@ mod tests {
         assert!(!printed.contains("PRIVATE KEY"));
         assert!(!printed.contains("hunter2"));
         assert!(printed.contains("***"));
+    }
+
+    #[test]
+    fn generated_cert_debug_hides_the_secret_key() {
+        let cert = GeneratedCert {
+            fingerprint: "ABCD".into(),
+            public_armored: "public-block".into(),
+            secret_armored: "-----BEGIN PGP PRIVATE KEY BLOCK-----".into(),
+        };
+        let printed = format!("{:?}", crate::wire::Reply::GeneratedCert(cert));
+        assert!(!printed.contains("PRIVATE KEY"), "{printed}");
+        assert!(printed.contains("ABCD") && printed.contains("public-block"));
     }
 
     #[test]
