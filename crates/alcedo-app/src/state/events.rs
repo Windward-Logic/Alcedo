@@ -13,7 +13,7 @@ use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
-use super::reader_extras::{reactions, unsubscribe};
+use super::reader_extras::{self, reactions, unsubscribe};
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
     conversations, desktop, drafting, folder_pane, folding, identities, message_windows, notices,
@@ -194,11 +194,13 @@ pub(super) fn apply<Tz: TimeZone>(
             pgp,
             ..
         } => {
+            reader_extras::any_body_arrived(state, id, &html, &text, &mut out);
             if state.reader_of(id).is_none() {
                 // A prefetched body, or the user moved on.
                 return out;
             }
             let mail = MailBody::new(html, text, &cid_pairs(&cids));
+            let mail = reader_extras::body_arrived(state, id, mail, &mut out);
             let body = LoadedBody {
                 has_remote_images: mail.has_remote_images(),
                 mail,

@@ -14,7 +14,7 @@ use alcedo_core::{
     AccountId, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, SyncEvent,
     UiCommand,
 };
-use alcedo_i18n::tr;
+use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, FixedOffset, TimeZone};
 
 use super::PlatformCall;
@@ -33,6 +33,7 @@ use crate::notifications::{
 use crate::pending_delete::{DeleteSplit, delete_disposition};
 use crate::state::asking::{self, Ask};
 use crate::state::list::list_kind_matches_view;
+use crate::state::reader_extras::reactions::ReactionArrived;
 use crate::state::{AppState, Effect, Outcome, contacts, deleting, intents, notices};
 
 /// A notification's button, from the fixed set this app offers. The
@@ -148,6 +149,9 @@ pub(in crate::state) struct Notifying {
 struct Shown {
     envelope: Envelope,
     code: Option<String>,
+    /// A reaction's notification: only its banner does anything, and it opens
+    /// the message that was reacted to.
+    is_reaction: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -329,6 +333,11 @@ fn observe_inbox(
     }
     let newest = new_unseen.last().map(|envelope| envelope.id);
     for envelope in new_unseen {
+        // A reaction notifies in its own words, when its mark arrives.
+        if state.extras.reactions.is_reaction(envelope.id) {
+            tracing::debug!(message = envelope.id.0, "no notification: a reaction");
+            continue;
+        }
         let is_prominent = Some(envelope.id) == newest;
         let code = if is_prominent && state.settings.show_verification_codes {
             notification_otp_code(&envelope.display_subject(), &envelope.snippet)
@@ -350,28 +359,106 @@ fn show(
     is_prominent: bool,
     out: &mut Outcome,
 ) {
+    let title = notification_title(&envelope);
+    let body = notification_body(&envelope, code.as_deref());
+    let actions = MailNotificationAction::buttons(code.is_some())
+        .iter()
+        .map(|&button| button.into())
+        .collect();
+    push(
+        state,
+        Shown {
+            envelope,
+            code,
+            is_reaction: false,
+        },
+        (title, body, actions),
+        is_prominent,
+        out,
+    );
+}
+
+/// Put one notification on show for `shown`.
+fn push(
+    state: &mut AppState,
+    shown: Shown,
+    (title, body, actions): (String, String, Vec<NotificationAction>),
+    is_prominent: bool,
+    out: &mut Outcome,
+) {
     let notifying = &mut state.desktop.notifying;
     notifying.last_number = notifying.last_number.wrapping_add(1);
     let notification = notifying.last_number;
     let request = NotificationRequest {
         notification,
-        title: notification_title(&envelope),
-        body: notification_body(&envelope, code.as_deref()),
-        actions: MailNotificationAction::buttons(code.is_some())
-            .iter()
-            .map(|&button| button.into())
-            .collect(),
+        title,
+        body,
+        actions,
         is_prominent,
     };
-    tracing::debug!(notification, message = envelope.id.0, "new mail to notify");
-    notifying.numbers.insert(envelope.id, notification);
-    notifying
-        .shown
-        .insert(notification, Shown { envelope, code });
+    tracing::debug!(
+        notification,
+        message = shown.envelope.id.0,
+        "new mail to notify"
+    );
+    notifying.numbers.insert(shown.envelope.id, notification);
+    notifying.shown.insert(notification, shown);
     out.effects
         .push(Effect::Platform(PlatformCall::Notify(NotifyCall::Show(
             request,
         ))));
+}
+
+/// GNOME's reaction notification: "{name} reacted {emoji}" with the subject
+/// of what was reacted to, only while the window is not attended. Its banner
+/// opens that message when the list holds it, else the reaction mail itself
+/// (which the inbox lists, as the engine only asks for a notification for an
+/// unread inbox mail).
+pub(in crate::state) fn reaction_arrived(
+    state: &mut AppState,
+    arrived: &ReactionArrived,
+    out: &mut Outcome,
+) {
+    if !arrived.notify || is_attended(state) {
+        return;
+    }
+    let opened = arrived
+        .target
+        .and_then(|target| state.list.find(target))
+        .or_else(|| state.list.find(arrived.reaction))
+        .cloned();
+    let Some(envelope) = opened else {
+        tracing::debug!(
+            message = arrived.reaction.0,
+            "no notification: nothing to open"
+        );
+        return;
+    };
+    let title = trf!(
+        "{name} reacted {emoji}",
+        name = arrived.from_name,
+        emoji = arrived.emoji
+    );
+    push(
+        state,
+        Shown {
+            envelope,
+            code: None,
+            is_reaction: true,
+        },
+        (title, arrived.subject.clone(), Vec::new()),
+        true,
+        out,
+    );
+}
+
+/// Take down the notification of `message`, if it has one.
+pub(in crate::state) fn withdraw_message(
+    state: &mut AppState,
+    message: MessageId,
+    out: &mut Outcome,
+) {
+    withdraw(state, message, out);
 }
 
 /// A button or the banner of a notification this run showed. Anything else
@@ -383,16 +470,21 @@ fn act(
     now: &Now,
     out: &mut Outcome,
 ) {
-    let Some(message) = state
+    let Some((message, is_reaction)) = state
         .desktop
         .notifying
         .shown
         .get(&notification)
-        .map(|shown| shown.envelope.id)
+        .map(|shown| (shown.envelope.id, shown.is_reaction))
     else {
         tracing::debug!(notification, "notification button: not one on show");
         return;
     };
+    // A reaction offers no buttons: Delete or Mark as read on it would act on
+    // the message it points at.
+    if is_reaction && action != NotificationAction::Default {
+        return;
+    }
     tracing::info!(
         notification,
         message = message.0,
@@ -401,7 +493,7 @@ fn act(
     );
     match action.follow_up() {
         MailNotificationAction::Open => open(state, notification, now, out),
-        MailNotificationAction::CopyCode => copy_code(state, notification, now, out),
+        MailNotificationAction::CopyCode => copy_code(state, notification, out),
         MailNotificationAction::MarkRead => {
             let Some(shown) = take_for_follow_up(state, notification, out) else {
                 return;
@@ -507,8 +599,8 @@ fn show_view(state: &mut AppState, view: ViewKey, now: &Now, out: &mut Outcome) 
 /// Copy: the code to the clipboard, the notification down, then "Code
 /// copied" or, with "Delete verification codes after copying", the message
 /// to Trash with Undo.
-fn copy_code(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
-    let Some(Shown { envelope, code }) = forget_number(state, notification) else {
+fn copy_code(state: &mut AppState, notification: u32, out: &mut Outcome) {
+    let Some(Shown { envelope, code, .. }) = forget_number(state, notification) else {
         return;
     };
     withdraw_number(notification, out);
@@ -516,6 +608,14 @@ fn copy_code(state: &mut AppState, notification: u32, now: &Now, out: &mut Outco
         return;
     };
     out.effects.push(Effect::CopyText { text: code });
+    code_copied(state, &envelope, out);
+}
+
+/// The code of `envelope` was put on the clipboard (by a notification's Copy
+/// or the reader's code box): "Code copied", or with "Delete verification
+/// codes after copying", the message to Trash with Undo.
+pub(in crate::state) fn code_copied(state: &mut AppState, envelope: &Envelope, out: &mut Outcome) {
+    let now = now(state);
     let place = CodePlace {
         is_in_trash: state.is_trash(envelope.folder_id),
         account_has_trash: state.has_trash(envelope.account_id),
@@ -528,9 +628,9 @@ fn copy_code(state: &mut AppState, notification: u32, now: &Now, out: &mut Outco
         AfterCodeCopied::MoveToTrash => {
             delete(
                 state,
-                &envelope,
+                envelope,
                 DeleteToast::AfterVerificationCopy,
-                now,
+                &now,
                 out,
             );
         }

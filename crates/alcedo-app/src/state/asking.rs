@@ -13,6 +13,7 @@ use chrono::{DateTime, NaiveDate, TimeZone};
 use super::composing::Place;
 use super::desktop::attachments_open::{self, AttachmentCall, FileRef};
 use super::desktop::launch;
+use super::reader_extras::unsubscribe;
 use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
 use super::{
@@ -94,6 +95,8 @@ pub(super) enum Ask {
     CantOpenAttachment {
         body: String,
     },
+    /// Unsubscribe from the list `message` came from.
+    Unsubscribe(MessageId),
 }
 
 #[derive(Debug)]
@@ -326,6 +329,7 @@ fn answer_question<Tz: TimeZone>(
             attachments_open::enable_and_go_on(state, message, risky, then, out);
         }
         Ask::CantOpenAttachment { .. } => {}
+        Ask::Unsubscribe(message) => unsubscribe::go(state, message, out),
     }
     Ok(())
 }
@@ -488,6 +492,7 @@ impl AppState {
                 body: body.clone(),
                 accept_label: tr!("OK"),
             },
+            Ask::Unsubscribe(message) => unsubscribe::question_text(self, *message)?,
         };
         Some(ConfirmDto {
             id: question.id,
@@ -522,6 +527,7 @@ impl AppState {
                     | Ask::SendFromOtherAccount(_)
                     | Ask::SendUnfinished(_)
                     | Ask::CantOpenAttachment { .. }
+                    | Ask::Unsubscribe(_)
             ),
         })
     }

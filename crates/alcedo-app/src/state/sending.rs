@@ -33,6 +33,7 @@ use super::asking::{self, Ask};
 use super::composing::{self, Composer, Place, Was, WindowTitle};
 use super::deleting::{self, toasts_patch};
 use super::drafting;
+use super::reader_extras::reactions;
 use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
@@ -79,6 +80,11 @@ pub(super) enum Confirmed {
     Nothing,
     OtherAccount,
     Unfinished,
+}
+
+/// A message is held for its delay or with the engine.
+pub(super) fn is_busy(state: &AppState) -> bool {
+    state.sending.current.is_some()
 }
 
 impl Sending {
@@ -164,7 +170,7 @@ fn refusal(state: &AppState, composer: &Composer) -> Option<String> {
             address = address
         ));
     }
-    if state.sending.current.is_some() {
+    if state.sending.current.is_some() || state.extras.reactions.is_sending() {
         return Some(tr!("A message is already sending"));
     }
     None
@@ -361,6 +367,10 @@ pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mu
 
 /// What the engine says about the send it was given.
 pub(super) fn progress(state: &mut AppState, progress: SendState, out: &mut Outcome) {
+    // A reaction is sent beside no composer's message; its answer is its own.
+    if reactions::send_progress(state, &progress, out) {
+        return;
+    }
     let with_engine = state
         .sending
         .current

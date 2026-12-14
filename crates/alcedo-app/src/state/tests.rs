@@ -43,6 +43,7 @@ mod notifying;
 mod preferences;
 mod preferences_tabs;
 mod questions;
+mod reader_extras;
 mod remove_account;
 mod remove_question;
 mod reply;

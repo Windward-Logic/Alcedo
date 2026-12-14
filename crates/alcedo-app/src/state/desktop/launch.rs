@@ -75,6 +75,14 @@ pub(super) fn on_event(state: &mut AppState, event: LaunchEvent, out: &mut Outco
     }
 }
 
+/// A message to write that this app asked for itself (an unsubscribe by
+/// `mailto:`): the same path as a link from another program, so a message
+/// being written is asked about first and an app with no account says so.
+pub(in crate::state) fn open_link(state: &mut AppState, link: MailtoPrefill, out: &mut Outcome) {
+    state.desktop.launch.waiting = Some(link);
+    start_waiting(state, out);
+}
+
 /// Every engine event: the first that is not an `AccountAdded` means every
 /// account is known (`folder_pane`), and a waiting link may go.
 pub(super) fn engine_event(state: &mut AppState, out: &mut Outcome) {
