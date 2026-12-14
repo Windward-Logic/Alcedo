@@ -55,6 +55,10 @@ class CheckWorkflowTests(unittest.TestCase):
             "token_shape": (planted("echo hi", "echo ghp_abcdefghijklmnopqrstuvwxyz0123456789"), "GitHub token"),
             "unpinned_action": (planted("checkout@v4", "checkout@main"), "pinned"),
             "release_step": (planted("echo hi", "gh release create v1"), "publishes"),
+            "push_with_no_value": (planted("  push:\n    tags:\n      - \"desktop-v*\"\n", "  push:\n"), "push"),
+            "gnome_tags": (planted("\"desktop-v*\"", "\"v*\""), "desktop-v"),
+            "every_tag": (planted("\"desktop-v*\"", "\"**\""), "desktop-v"),
+            "tags_as_one_string": (planted("    tags:\n      - \"desktop-v*\"", "    tags: \"*\""), "desktop-v"),
         }
         for name, (text, expect) in cases.items():
             with self.subTest(name):

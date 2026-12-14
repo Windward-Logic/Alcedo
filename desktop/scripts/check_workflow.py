@@ -5,7 +5,8 @@ Usage: check_workflow.py WORKFLOW.yml
 
 The owner's rules for this workflow, checked without actionlint or GitHub:
   * it starts only by hand (`workflow_dispatch`) or on pushed tags
-    (`push: tags`): no `push: branches`, no pull_request, no schedule;
+    named desktop-v* (`push: tags`): no `push: branches`, no other tag
+    pattern, no pull_request, no schedule;
   * a top-level `permissions` block exists and grants nothing but read;
   * no client id, secret or token is written into the file: secret-looking
     env values must come from `${{ secrets.* }}` or `${{ vars.* }}`;
@@ -23,6 +24,7 @@ from pathlib import Path
 import yaml
 
 ALLOWED_TRIGGERS = {"workflow_dispatch", "push"}
+TAG_PREFIX = "desktop-v"
 SECRET_NAME = re.compile(r"CLIENT_ID|SECRET|TOKEN|PASSWORD|PASSPHRASE|API_?KEY|PRIVATE_?KEY", re.I)
 FROM_CONTEXT = re.compile(r"^\s*\$\{\{\s*(secrets|vars)\.[A-Za-z0-9_]+\s*\}\}\s*$")
 # Looked for anywhere in the raw text, comments included.
@@ -46,14 +48,16 @@ def _check_triggers(doc: dict) -> list[str]:
     if not isinstance(on, dict):
         return ["`on:` must be a mapping with workflow_dispatch and push tags"]
     problems = [f"trigger `{name}` is not allowed" for name in on if name not in ALLOWED_TRIGGERS]
-    push = on.get("push")
-    if push is not None:
-        if not isinstance(push, dict) or not push.get("tags"):
-            problems.append("`push` must list `tags`")
-        else:
-            for key in push:
-                if key != "tags":
-                    problems.append(f"`push: {key}` is not allowed (tags only)")
+    if "push" not in on:
+        return problems
+    # `push:` with no value runs on every push to every branch.
+    push = on["push"]
+    if not isinstance(push, dict) or not push.get("tags"):
+        return problems + ["`push` must list `tags`"]
+    problems += [f"`push: {key}` is not allowed (tags only)" for key in push if key != "tags"]
+    tags = push["tags"]
+    if not isinstance(tags, list) or not all(isinstance(t, str) and t.startswith(TAG_PREFIX) for t in tags):
+        problems.append(f"`push: tags` must be a list of {TAG_PREFIX}* patterns (GNOME's v* tags must not match)")
     return problems
 
 
