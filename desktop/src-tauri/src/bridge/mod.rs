@@ -476,6 +476,7 @@ impl<H: Host> Bridge<H> {
     ) {
         let start = self.state.start();
         self.carry_out(start);
+        platform::started(&mut self);
         let recovered = self.host.load_recovered_drafts();
         if !recovered.is_empty() {
             tracing::info!(

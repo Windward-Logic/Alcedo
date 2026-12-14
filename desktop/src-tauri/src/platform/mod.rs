@@ -29,6 +29,7 @@ mod linux;
 mod main_window;
 #[cfg(any(windows, target_os = "macos"))]
 mod native_notifier;
+mod network;
 mod not_built;
 mod opener;
 pub mod real;
@@ -102,7 +103,6 @@ pub trait Badge: Send {
 /// The system's network state; changes come through the [`PlatformSink`].
 pub trait NetworkMonitor: Send {
     /// `None` while it is not known.
-    #[allow(dead_code, reason = "the network area reads it at start (6.8)")]
     fn current(&self) -> Option<NetworkLevel>;
 }
 
@@ -123,7 +123,6 @@ pub struct Platform {
     pub save_dialog: Box<dyn SaveDialog>,
     pub clipboard: Box<dyn Clipboard>,
     pub badge: Box<dyn Badge>,
-    #[allow(dead_code, reason = "the network area reads it at start (6.8)")]
     pub network: Box<dyn NetworkMonitor>,
     pub main_window: Box<dyn MainWindow>,
 }

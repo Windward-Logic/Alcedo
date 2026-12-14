@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use alcedo_app::contract::NetworkStateDto;
 use alcedo_app::state::Effect;
 use alcedo_app::state::Outcome;
 use alcedo_app::state::desktop::PlatformCall;
@@ -20,6 +21,8 @@ use alcedo_app::state::desktop::window_state::WindowCall;
 use super::*;
 use crate::bridge::resources::ResourceCache;
 use crate::bridge::{Bridge, Request};
+use crate::platform::Platform;
+use crate::platform::fakes::KnownNetwork;
 
 /// A bridge that is not running, to hand calls to.
 pub(super) struct Idle {
@@ -232,4 +235,60 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
     let saved = &recorded.lock().unwrap().saved;
     assert_eq!(saved.len(), 1);
     assert_eq!((saved[0].window_width, saved[0].window_height), (1234, 567));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_network_state_at_start_is_on_the_first_screen() {
+    let runtime = tokio::runtime::Handle::current();
+    let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
+    let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
+    MockEngine::start(
+        runtime.clone(),
+        event_tx,
+        cmd_rx,
+        MockFixture::standard(base()),
+    );
+    let (patches, _patches_rx) = mpsc::unbounded_channel();
+    let recording = Recording::default();
+    let bridge = spawn(
+        &runtime,
+        AppState::new(
+            AppConfig {
+                mail_origin: MAIL_ORIGIN.into(),
+                mock: false,
+                had_accounts: true,
+                pro_installed: false,
+                version: "0.0.0-test".into(),
+                avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+            },
+            SettingsDto::default(),
+        ),
+        FakeHost {
+            patches,
+            recorded: Arc::default(),
+        },
+        move |_events| Platform {
+            // Sends no change, so only the read at start can show it.
+            network: Box::new(KnownNetwork(NetworkLevel::Offline)),
+            ..recording.platform()
+        },
+        EngineLink {
+            events: event_rx,
+            commands: cmd_tx,
+            has_accounts: true,
+        },
+        BridgeConfig {
+            autosave_pauses: AutosavePauses::default(),
+            frame_ancestors: String::new(),
+            clock: fixed_now,
+            sign_in: demo_sign_in(),
+            opened_attachments: None,
+        },
+    );
+
+    let network = bridge.app_ready().await.unwrap().status.network;
+
+    let network = network.expect("the state read at start");
+    assert_eq!(network.state, NetworkStateDto::Offline);
+    assert_eq!(network.caption, "Offline");
 }

@@ -153,6 +153,18 @@ impl NetworkMonitor for Fake {
     }
 }
 
+/// A network monitor that knows one state from the start and never hears a
+/// change (as an e2e run's `ALCEDO_E2E_NETWORK`).
+#[cfg(test)]
+pub struct KnownNetwork(pub NetworkLevel);
+
+#[cfg(test)]
+impl NetworkMonitor for KnownNetwork {
+    fn current(&self) -> Option<NetworkLevel> {
+        Some(self.0)
+    }
+}
+
 impl MainWindow for Fake {
     fn present(&mut self) {
         self.0.push(Call::Presented);

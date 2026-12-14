@@ -167,7 +167,6 @@ impl SaveDialog for E2eSaveDialog {
     }
 }
 
-#[allow(dead_code, reason = "the network area reads it at start (6.8)")]
 struct E2eNetwork(NetworkLevel);
 
 impl NetworkMonitor for E2eNetwork {

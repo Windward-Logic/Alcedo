@@ -3,10 +3,9 @@
 
 use std::path::Path;
 
-use alcedo_app::state::desktop::network::NetworkLevel;
 use alcedo_app::state::desktop::notifying::NotificationRequest;
 
-use super::{Badge, FileOpener, NetworkMonitor, Notifier, NotifierCapabilities};
+use super::{Badge, FileOpener, Notifier, NotifierCapabilities};
 
 pub struct NotBuilt {
     /// The surface, and the task that builds it.
@@ -56,11 +55,5 @@ impl FileOpener for NotBuilt {
 impl Badge for NotBuilt {
     fn set(&mut self, _unread: u32, _urgent: bool) {
         self.say_once();
-    }
-}
-
-impl NetworkMonitor for NotBuilt {
-    fn current(&self) -> Option<NetworkLevel> {
-        None
     }
 }

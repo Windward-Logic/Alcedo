@@ -63,6 +63,13 @@ pub(super) fn carry_out<H: Host>(bridge: &mut Bridge<H>, call: PlatformCall) {
     }
 }
 
+/// Once, as the bridge starts and before the first screen: what the areas
+/// read from the system then.
+pub(super) fn started<H: Host>(bridge: &mut Bridge<H>) {
+    let now = (bridge.clock)();
+    network::started(bridge, &now);
+}
+
 /// Before the app exits: what the areas keep for the next start.
 pub(super) fn flush<H: Host>(bridge: &mut Bridge<H>) {
     window::flush(bridge);

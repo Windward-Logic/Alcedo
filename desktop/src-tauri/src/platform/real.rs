@@ -16,12 +16,12 @@ use super::main_window::TauriMainWindow;
 use super::not_built::NotBuilt;
 use super::opener::SystemOpener;
 use super::save_dialog::SystemSaveDialog;
-use super::{Clipboard, Notifier, Platform, PlatformSink, Tray};
+use super::{Clipboard, NetworkMonitor, Notifier, Platform, PlatformSink, Tray};
 
 /// The back ends `choices` names. An e2e run's opener, save dialog and
 /// clipboard write to the files `e2e` names, else to `recording`; `e2e` can
 /// also fix its network state. `events` is where back ends that hear the OS
-/// report (the tray, notifications; 6.8).
+/// report (the tray, notifications, the network).
 pub fn build(
     app: &AppHandle,
     choices: &Choices,
@@ -68,7 +68,7 @@ pub fn build(
         network: match choices.network {
             Backend::Real => e2e
                 .network()
-                .unwrap_or_else(|| Box::new(NotBuilt::new("network monitor", "6.8"))),
+                .unwrap_or_else(|| real_network(events.clone())),
             Backend::Recording => recording.seam(),
         },
         // Present and hide are Tauri's own calls, the same in every run.
@@ -84,6 +84,16 @@ fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
 #[cfg(any(windows, target_os = "macos"))]
 fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
     Box::new(super::tray_tauri::TauriTray::new(app.clone(), events))
+}
+
+#[cfg(target_os = "linux")]
+fn real_network(events: PlatformSink) -> Box<dyn NetworkMonitor> {
+    Box::new(super::linux::network::GioNetwork::new(events))
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn real_network(events: PlatformSink) -> Box<dyn NetworkMonitor> {
+    Box::new(super::network::NativeNetwork::new(events))
 }
 
 #[cfg(target_os = "linux")]
