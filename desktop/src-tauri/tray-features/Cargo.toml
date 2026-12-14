@@ -1,0 +1,18 @@
+[package]
+name = "alcedo-tray-features"
+version = "1.0.25"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.93"
+description = "Switches on Tauri's tray on Windows and macOS (Linux uses the shared ksni tray). No code."
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# The feature lives here, not in the app's own manifest: `tauri bundle` reads
+# that manifest without evaluating `cfg`, sees `tray-icon` and adds a
+# libayatana-appindicator dependency to the Linux packages, which the app
+# never uses. Cargo unifies the features, so the app still gets the tray.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tauri = { version = "2.13", features = ["tray-icon"] }

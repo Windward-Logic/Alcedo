@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Alcedo Desktop
+Exec=alcedo-desktop
+NoDisplay=true
+Hidden=true

@@ -109,6 +109,7 @@ dependencies = [
  "alcedo-oauth",
  "alcedo-store",
  "alcedo-sync",
+ "alcedo-tray-features",
  "aws-lc-rs",
  "base64 0.22.1",
  "chrono",
@@ -308,6 +309,13 @@ dependencies = [
  "rustls-native-certs",
  "tracing",
  "webpki-roots 0.26.11",
+]
+
+[[package]]
+name = "alcedo-tray-features"
+version = "1.0.25"
+dependencies = [
+ "tauri",
 ]
 
 [[package]]

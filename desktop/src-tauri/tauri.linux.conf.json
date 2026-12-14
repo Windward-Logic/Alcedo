@@ -1,0 +1,35 @@
+{
+  "productName": "alcedo-desktop",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "depends": [
+          "libnettle8t64 | libnettle8",
+          "libhogweed6t64 | libhogweed6",
+          "libgmp10",
+          "libdbus-1-3"
+        ],
+        "desktopTemplate": "linux/hidden.desktop",
+        "files": {
+          "/usr/share/applications/dev.alcedo.Desktop.desktop": "linux/dev.alcedo.Desktop.desktop",
+          "/usr/share/icons/hicolor/256x256/apps/dev.alcedo.Desktop.png": "icons/icon.png",
+          "/usr/share/icons/hicolor/scalable/apps/dev.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
+        }
+      },
+      "rpm": {
+        "depends": [
+          "libnettle.so.8()(64bit)",
+          "libhogweed.so.6()(64bit)",
+          "libgmp.so.10()(64bit)",
+          "libdbus-1.so.3()(64bit)"
+        ],
+        "desktopTemplate": "linux/hidden.desktop",
+        "files": {
+          "/usr/share/applications/dev.alcedo.Desktop.desktop": "linux/dev.alcedo.Desktop.desktop",
+          "/usr/share/icons/hicolor/256x256/apps/dev.alcedo.Desktop.png": "icons/icon.png",
+          "/usr/share/icons/hicolor/scalable/apps/dev.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
+        }
+      }
+    }
+  }
+}

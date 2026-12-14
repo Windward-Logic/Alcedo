@@ -159,8 +159,9 @@ impl KsniTray {
     pub fn new(app: &AppHandle, events: PlatformSink) -> Self {
         let look = TrayLook {
             id: APP_ID.into(),
-            // Found once an installer puts the icon in the theme (Phase 8);
-            // until then the tray shows the pictures.
+            // The Linux packages install this name into the icon theme
+            // (hicolor/256x256 and scalable); a plain `cargo run` has no
+            // such icon, so the tray falls back to the pictures below.
             icon_name: APP_ID.into(),
             icon_theme_path: String::new(),
             pixmaps: app

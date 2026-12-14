@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Alcedo Desktop
+GenericName=Mail Client
+Comment=Native IMAP/SMTP mail client
+Exec=alcedo-desktop %u
+Icon=dev.alcedo.Desktop
+Terminal=false
+StartupNotify=true
+X-GNOME-UsesNotifications=true
+Categories=Network;Email;
+MimeType=x-scheme-handler/mailto;
+StartupWMClass=dev.alcedo.Desktop

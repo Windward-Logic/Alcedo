@@ -9,7 +9,7 @@ publish = false
 
 # Its own workspace: Tauri's crates stay out of the GNOME app's Cargo.lock.
 [workspace]
-members = ["native-secrets", "native-desktop"]
+members = ["native-secrets", "native-desktop", "tray-features"]
 # Tests, clippy and builds of this folder cover the native crates too.
 default-members = [".", "native-secrets", "native-desktop"]
 
@@ -32,6 +32,8 @@ alcedo-i18n = { path = "../../crates/alcedo-i18n" }
 alcedo-native-secrets = { path = "native-secrets" }
 # Notifications with buttons, clipboard and network state on Windows and macOS.
 alcedo-native-desktop = { path = "native-desktop" }
+# Tauri's tray feature on Windows and macOS (kept out of this manifest on purpose).
+alcedo-tray-features = { path = "tray-features" }
 alcedo-oauth = { path = "../../crates/alcedo-oauth" }
 alcedo-store = { path = "../../crates/alcedo-store" }
 alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
@@ -76,10 +78,6 @@ webkit2gtk = "3.1"
 zbus = "5.19"
 # StreamExt for zbus's signal streams; already in the lock.
 futures-util = "0.3"
-
-# Tauri's tray on Windows and macOS only (Linux uses the shared ksni tray).
-[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-tauri = { version = "2.13", features = ["tray-icon"] }
 
 [dev-dependencies]
 # The shared SecretStore behaviour tests, run against the vault.
