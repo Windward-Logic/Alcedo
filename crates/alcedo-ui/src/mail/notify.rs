@@ -1,6 +1,7 @@
 //! Desktop-notification follow-ups: open, mark read, delete and copy code.
 
 use super::*;
+use alcedo_app::notification_rules::{OpenFacts, OpenStep, open_step};
 use alcedo_i18n::tr;
 
 impl MailModel {
@@ -79,44 +80,34 @@ impl MailModel {
         folder: FolderId,
         sender: &ComponentSender<MailModel>,
     ) {
-        if self.envelopes.iter().any(|env| env.id == id) {
-            self.open_pending_notification_message(id);
-            return;
-        }
         self.pending_notification_message = Some((id, folder));
-        if self.mail_view != MailView::UnifiedInbox {
-            sender.input(MailMsg::SelectUnifiedInbox);
-            return;
-        }
-        if self.pending_folder_sync.is_none() && !self.envelopes.is_empty() {
-            if !self.pending_notification_tried_folder {
-                self.pending_notification_tried_folder = true;
-                sender.input(MailMsg::SelectFolder(folder));
-            } else {
-                self.clear_notification_pending(id);
-            }
-        }
+        self.take_notification_open_step(sender);
     }
 
     pub(super) fn finish_pending_notification(&mut self, sender: &ComponentSender<MailModel>) {
+        self.take_notification_open_step(sender);
+    }
+
+    /// One step of [`open_step`] towards the message a notification click asked for.
+    fn take_notification_open_step(&mut self, sender: &ComponentSender<MailModel>) {
         let Some((id, folder)) = self.pending_notification_message else {
             return;
         };
-        if self.envelopes.iter().any(|env| env.id == id) {
-            self.open_pending_notification_message(id);
-            return;
-        }
-        if self.mail_view != MailView::UnifiedInbox {
-            sender.input(MailMsg::SelectUnifiedInbox);
-            return;
-        }
-        if self.pending_folder_sync.is_none() && !self.envelopes.is_empty() {
-            if !self.pending_notification_tried_folder {
+        let step = open_step(OpenFacts {
+            is_listed: self.envelopes.iter().any(|env| env.id == id),
+            shows_everything: self.mail_view == MailView::UnifiedInbox,
+            is_list_settled: self.pending_folder_sync.is_none() && !self.envelopes.is_empty(),
+            tried_folder: self.pending_notification_tried_folder,
+        });
+        match step {
+            OpenStep::Open => self.open_pending_notification_message(id),
+            OpenStep::ShowEverything => sender.input(MailMsg::SelectUnifiedInbox),
+            OpenStep::ShowFolder => {
                 self.pending_notification_tried_folder = true;
                 sender.input(MailMsg::SelectFolder(folder));
-            } else {
-                self.clear_notification_pending(id);
             }
+            OpenStep::Wait => {}
+            OpenStep::GiveUp => self.clear_notification_pending(id),
         }
     }
 

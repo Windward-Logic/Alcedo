@@ -2,38 +2,38 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{Contact, Envelope, sender_is_blocked};
+use alcedo_app::notification_rules::{MailNotificationAction, NotifyVerdict, notify_verdict};
+use alcedo_core::{Contact, Envelope};
 
 /// Whether a new-mail desktop notification should fire: always for a
 /// verification code, never for a blocked sender, otherwise unless an
 /// extension holds it back.
 pub fn should_notify(envelope: &Envelope, otp: Option<&str>, contacts: &[Contact]) -> bool {
-    if otp.is_some() {
-        return true;
+    match notify_verdict(envelope, otp, contacts) {
+        NotifyVerdict::Always => true,
+        NotifyVerdict::Never => false,
+        NotifyVerdict::UnlessHeldBack => crate::extension::registered()
+            .iter()
+            .all(|ext| ext.allow_notification(envelope, contacts)),
     }
-    let from = envelope
-        .from
-        .first()
-        .map(|addr| addr.email.as_str())
-        .unwrap_or("");
-    if sender_is_blocked(from, contacts) {
-        return false;
-    }
-    crate::extension::registered()
-        .iter()
-        .all(|ext| ext.allow_notification(envelope, contacts))
 }
 
 pub use alcedo_app::notifications::*;
 
-/// Action run when the notification banner itself is clicked.
-///
-/// GNOME Shell draws the banner as one button. That click runs the default
-/// action, and Copy / Mark as read / Delete only appear as their own buttons
-/// after the banner expands. Those buttons must not be the default action, or
-/// a click to read the message copies a code and can delete the mail.
+/// Action run when the notification banner itself is clicked
+/// ([`MailNotificationAction::BANNER`]: open, never Copy or Delete).
 pub fn mail_notification_default_action() -> &'static str {
-    crate::menu::ACTION_OPEN_MESSAGE
+    notification_action_name(MailNotificationAction::BANNER)
+}
+
+/// The application action a notification click runs.
+fn notification_action_name(action: MailNotificationAction) -> &'static str {
+    match action {
+        MailNotificationAction::Open => crate::menu::ACTION_OPEN_MESSAGE,
+        MailNotificationAction::CopyCode => crate::menu::ACTION_COPY_VERIFICATION_CODE,
+        MailNotificationAction::MarkRead => crate::menu::ACTION_MARK_NOTIFIED_MESSAGE_READ,
+        MailNotificationAction::Delete => crate::menu::ACTION_DELETE_NOTIFIED_MESSAGE,
+    }
 }
 
 thread_local! {
@@ -88,10 +88,9 @@ mod imp {
 
     use alcedo_core::{Envelope, MessageId};
 
-    use crate::menu::{
-        ACTION_COPY_VERIFICATION_CODE, ACTION_DELETE_NOTIFIED_MESSAGE,
-        ACTION_MARK_NOTIFIED_MESSAGE_READ, ACTION_OPEN_MESSAGE,
-    };
+    use alcedo_app::notification_rules::MailNotificationAction;
+
+    use crate::menu::ACTION_OPEN_MESSAGE;
 
     use super::{
         UnreadAttention, classify_unread_attention, notification_body, notification_title,
@@ -107,23 +106,16 @@ mod imp {
 
     fn add_new_mail_action_buttons(notification: &gio::Notification, message_id: i64, otp: bool) {
         let target = message_id.to_variant();
-        if otp {
+        for &button in MailNotificationAction::buttons(otp) {
+            let Some(label) = button.button_label() else {
+                continue;
+            };
             notification.add_button_with_target_value(
-                super::notification_copy_label(),
-                ACTION_COPY_VERIFICATION_CODE,
+                label,
+                super::notification_action_name(button),
                 Some(&target),
             );
         }
-        notification.add_button_with_target_value(
-            super::notification_mark_read_label(),
-            ACTION_MARK_NOTIFIED_MESSAGE_READ,
-            Some(&target),
-        );
-        notification.add_button_with_target_value(
-            super::notification_delete_label(),
-            ACTION_DELETE_NOTIFIED_MESSAGE,
-            Some(&target),
-        );
     }
 
     pub fn window_is_minimized(window: &impl IsA<gtk::Native>) -> bool {
@@ -681,6 +673,22 @@ mod tests {
         assert_eq!(
             mail_notification_default_action(),
             crate::menu::ACTION_OPEN_MESSAGE
+        );
+    }
+
+    #[test]
+    fn each_button_runs_its_own_action() {
+        let actions: Vec<_> = MailNotificationAction::buttons(true)
+            .iter()
+            .map(|button| notification_action_name(*button))
+            .collect();
+        assert_eq!(
+            actions,
+            [
+                crate::menu::ACTION_COPY_VERIFICATION_CODE,
+                crate::menu::ACTION_MARK_NOTIFIED_MESSAGE_READ,
+                crate::menu::ACTION_DELETE_NOTIFIED_MESSAGE,
+            ]
         );
     }
 }
