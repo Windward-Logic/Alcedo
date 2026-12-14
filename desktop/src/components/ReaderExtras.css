@@ -94,8 +94,23 @@
   border-radius: 6px;
 }
 
-.reaction-add:hover:not(:disabled) {
+.reaction-add:hover:not([aria-disabled='true']) {
   background: rgba(127, 127, 127, 0.18);
+}
+
+.reaction-add[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The reason the button is off: read aloud, not drawn (the tooltip draws it). */
+.reaction-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .reaction-dismiss {

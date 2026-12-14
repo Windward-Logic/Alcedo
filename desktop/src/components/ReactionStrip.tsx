@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import type { ReactionsDto } from '../bindings/ReactionsDto';
@@ -65,6 +65,11 @@ function ReactionPicker({
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState('');
   const field = useRef<HTMLInputElement>(null);
+  const reasonId = useId();
+  /** Rust's reason when the button is off. The button stays focusable
+   * (aria-disabled, not disabled) so a keyboard or screen-reader user lands on
+   * it and hears the reason; a disabled button takes no focus. */
+  const reason = button.is_enabled ? null : (button.tooltip ?? null);
 
   const close = () => {
     setOpen(false);
@@ -106,11 +111,21 @@ function ReactionPicker({
         aria-haspopup="true"
         aria-expanded={open}
         title={button.tooltip ?? button.label}
-        disabled={!button.is_enabled}
-        onClick={() => (open ? close() : setOpen(true))}
+        aria-disabled={button.is_enabled ? undefined : true}
+        aria-describedby={reason ? reasonId : undefined}
+        onClick={() => {
+          if (!button.is_enabled) return;
+          if (open) close();
+          else setOpen(true);
+        }}
       >
         <Icon name="smile" />
       </button>
+      {reason && (
+        <span id={reasonId} className="reaction-reason">
+          {reason}
+        </span>
+      )}
       {open && (
         <>
           <div className="reaction-dismiss" onClick={close} />

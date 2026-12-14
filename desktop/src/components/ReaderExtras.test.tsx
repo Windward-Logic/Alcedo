@@ -104,8 +104,21 @@ describe('ReactionStrip', () => {
     });
     render(<ReactionStrip reactions={off} message={MESSAGE} send={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Add reaction' });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('title', "You can't react to a reaction");
+    await userEvent.click(button);
+    expect(screen.queryByRole('group', { name: 'Add reaction' })).toBeNull();
+  });
+
+  it('keeps the off button focusable and describes it with the reason', async () => {
+    const off = reactions({
+      button: { label: 'Add reaction', is_enabled: false, tooltip: "You can't react to a reaction", emoji: quick, more_label: 'More reactions…' },
+    });
+    render(<ReactionStrip reactions={off} message={MESSAGE} send={vi.fn()} />);
+    await userEvent.tab();
+    const button = screen.getByRole('button', { name: 'Add reaction' });
+    expect(button).toHaveFocus();
+    expect(button).toHaveAccessibleDescription("You can't react to a reaction");
   });
 
   it('shows nothing for a message with no chips and no button', () => {
