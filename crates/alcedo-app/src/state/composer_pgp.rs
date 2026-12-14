@@ -71,8 +71,7 @@ pub(super) fn starting(state: &AppState, account: AccountId) -> PgpChoice {
 /// The account has a key and signs everything it sends (GNOME's
 /// `bind_composer_from_choice` turns Sign on then, and never off).
 pub(super) fn signs_by_default(state: &AppState, account: AccountId) -> bool {
-    pgp_keys::account_keys(state, account)
-        .is_some_and(|keys| keys.own.is_some() && keys.sign_outgoing)
+    pgp_keys::account_keys(state, account).is_some_and(PgpAccountState::signs_by_default)
 }
 
 /// What the message does when it is sent: (sign, encrypt). Without a key of

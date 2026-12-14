@@ -44,3 +44,14 @@ fn new_message_shows_the_switches_when_the_account_has_a_key() {
         );
     });
 }
+
+#[test]
+fn new_message_starts_signed_when_the_account_signs_by_default() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(true);
+        harness.new_message_like_the_app();
+        let (_, sign, _) = harness.switches();
+        assert!(sign, "the account's Sign default survives the new draft");
+    });
+}

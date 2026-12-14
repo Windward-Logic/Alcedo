@@ -87,8 +87,7 @@ impl MailModel {
         };
         self.cmd.emit(UiCommand::Compose(draft.clone()));
         self.show_composer();
-        self.bind_composer_from(&self.composer, draft.account_id);
-        apply_compose_draft(&self.composer, &draft, true);
+        self.begin_inline_message(&draft, true);
         present_main_window();
     }
 
@@ -111,8 +110,7 @@ impl MailModel {
         };
         self.cmd.emit(UiCommand::Compose(draft.clone()));
         self.show_composer();
-        self.bind_composer_from(&self.composer, draft.account_id);
-        apply_compose_draft(&self.composer, &draft, false);
+        self.begin_inline_message(&draft, false);
         present_main_window();
         focus_composer_to(&self.composer);
     }

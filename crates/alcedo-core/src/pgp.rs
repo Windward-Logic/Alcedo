@@ -65,6 +65,14 @@ pub struct PgpAccountState {
     pub peers: Vec<PgpPeerInfo>,
 }
 
+impl PgpAccountState {
+    /// The account has a key of its own and signs everything it sends (its
+    /// "Sign outgoing mail" setting). A message starts signed then.
+    pub fn signs_by_default(&self) -> bool {
+        self.own.is_some() && self.sign_outgoing
+    }
+}
+
 /// Whether compose encrypt can be enabled for the current recipients.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EncryptReadiness {

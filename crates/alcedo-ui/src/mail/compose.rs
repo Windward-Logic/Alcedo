@@ -33,8 +33,7 @@ impl MailModel {
                     );
                     self.cmd.emit(UiCommand::Compose(draft.clone()));
                     self.show_composer();
-                    self.bind_composer_from(&self.composer, account_id);
-                    apply_compose_draft(&self.composer, &draft, false);
+                    self.begin_inline_message(&draft, false);
                 } else {
                     self.show_composer();
                 }
@@ -94,6 +93,9 @@ impl MailModel {
                         self.bind_composer_from(&self.composer, account_id);
                     }
                     start_message_to(&self.composer, &draft, is_open);
+                    if !is_open {
+                        self.apply_signing_default(&self.composer);
+                    }
                 } else {
                     self.show_composer();
                 }
@@ -197,6 +199,27 @@ impl MailModel {
         self.bind_composer_from_choice(widgets, selected, choice);
     }
 
+    /// Starts a message in the inline composer: binds the account, then fills
+    /// in `draft`. A new draft carries no Sign choice of its own, so the
+    /// account's default must stand after it is applied.
+    pub(super) fn begin_inline_message(&self, draft: &ComposeDraft, focus_body_at_start: bool) {
+        self.bind_composer_from(&self.composer, draft.account_id);
+        apply_compose_draft(&self.composer, draft, focus_body_at_start);
+        self.apply_signing_default(&self.composer);
+    }
+
+    /// Sign goes on when the account always signs; it is never turned off here.
+    pub(super) fn apply_signing_default(&self, widgets: &ComposerWidgets) {
+        if widgets
+            .pgp_state
+            .borrow()
+            .as_ref()
+            .is_some_and(PgpAccountState::signs_by_default)
+        {
+            widgets.set_sign_toggle_active(true);
+        }
+    }
+
     pub(super) fn bind_composer_from_identity(
         &self,
         widgets: &ComposerWidgets,
@@ -221,9 +244,7 @@ impl MailModel {
         *self.compose_hooks.snippets.borrow_mut() = self.snippets.clone();
         let state = self.pgp_by_account.get(&selected).cloned();
         *widgets.pgp_state.borrow_mut() = state.clone();
-        if state.as_ref().is_some_and(|s| s.sign_outgoing) {
-            widgets.set_sign_toggle_active(true);
-        }
+        self.apply_signing_default(widgets);
         refresh_pgp_disclosure(widgets, state.as_ref());
     }
 

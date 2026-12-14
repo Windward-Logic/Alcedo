@@ -708,8 +708,7 @@ impl MailModel {
                 };
                 cmd.emit(UiCommand::Compose(draft.clone()));
                 self.show_composer();
-                self.bind_composer_from(&self.composer, draft.account_id);
-                apply_compose_draft(&self.composer, &draft, false);
+                self.begin_inline_message(&draft, false);
                 self.composer.to_field.set_from_strings(&[email]);
                 present_main_window();
                 focus_composer_to(&self.composer);
