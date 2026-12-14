@@ -12,6 +12,8 @@ use std::collections::HashMap;
 use alcedo_html::document_links;
 use url::{Host, Url};
 
+use crate::reader_body::mailto_address;
+
 /// Last labels that are usually a file name rather than a domain, for text
 /// with neither a scheme, `www.` nor a path ("report.pdf", "node.js").
 const FILE_EXTENSIONS: &[&str] = &[
@@ -81,14 +83,24 @@ fn leads_to(target: &Url, named: &Named) -> bool {
                 Named::Host(domain) | Named::Email { domain, .. } => is_within(host, domain),
             }
         }
+        // Every address the message would go to, as the reader reads the
+        // link (its `to=` field too); a link to no one is no match.
         "mailto" => {
-            let address = percent_decoded(target.path()).to_lowercase();
-            match named {
-                Named::Email { address: shown, .. } => *shown == address,
-                Named::Host(domain) => address
-                    .rsplit_once('@')
-                    .is_some_and(|(_, host)| is_within(host, domain)),
-            }
+            let to = mailto_address(target.as_str())
+                .unwrap_or_default()
+                .to_lowercase();
+            let addresses: Vec<&str> = to
+                .split(',')
+                .map(str::trim)
+                .filter(|address| !address.is_empty())
+                .collect();
+            !addresses.is_empty()
+                && addresses.iter().all(|address| match named {
+                    Named::Email { address: shown, .. } => shown == address,
+                    Named::Host(domain) => address
+                        .rsplit_once('@')
+                        .is_some_and(|(_, host)| is_within(host, domain)),
+                })
         }
         // Nothing else is opened, so there is nothing to ask about.
         _ => true,
@@ -298,6 +310,26 @@ mod tests {
         opens("help@bank.example", "https://bank.example/contact");
         opens("bank.example", "mailto:help@bank.example");
         opens("Write to us", "mailto:help@bank.example");
+    }
+
+    /// The message goes to every address in To, the `to=` field's too.
+    #[test]
+    fn every_address_a_mail_link_writes_to_must_be_the_one_named() {
+        asks(
+            "help@bank.example",
+            "mailto:help@bank.example?to=thief@evil.example",
+        );
+        asks("help@bank.example", "mailto:?to=thief@evil.example");
+        asks(
+            "bank.example",
+            "mailto:help@bank.example?to=thief@evil.example",
+        );
+        asks("help@bank.example", "mailto:thief%40evil.example");
+        opens("help@bank.example", "mailto:?to=help%40bank.example");
+        opens(
+            "bank.example",
+            "mailto:help@bank.example?to=sales@bank.example",
+        );
     }
 
     #[test]
