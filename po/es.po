@@ -3846,6 +3846,17 @@ msgstr "{email} está sin conexión hasta que se desbloquee el llavero"
 msgid "{email} is offline — reconnect required"
 msgstr "{email} está sin conexión: es necesario volver a conectar"
 
+#: crates/alcedo-app/src/tray.rs:42
+msgid "Show Alcedo"
+msgstr "Mostrar Alcedo"
+
+#. TRANSLATORS: tray icon title.
+#: crates/alcedo-app/src/tray.rs:53
+msgid "Alcedo ({n} unread)"
+msgid_plural "Alcedo ({n} unread)"
+msgstr[0] "Alcedo ({n} sin leer)"
+msgstr[1] "Alcedo ({n} sin leer)"
+
 #: crates/alcedo-core/src/attachment.rs:236
 msgid "Attachments total about {total}, over this server's {limit} limit"
 msgstr "Los adjuntos suman unos {total}, por encima del límite de {limit} de este servidor"
@@ -5600,17 +5611,6 @@ msgstr "Portal cautivo"
 msgid "Local only"
 msgstr "Solo local"
 
-#: crates/alcedo-ui/src/tray.rs:105
-msgid "Show Alcedo"
-msgstr "Mostrar Alcedo"
-
-#. TRANSLATORS: tray icon title.
-#: crates/alcedo-ui/src/tray.rs:70
-msgid "Alcedo ({n} unread)"
-msgid_plural "Alcedo ({n} unread)"
-msgstr[0] "Alcedo ({n} sin leer)"
-msgstr[1] "Alcedo ({n} sin leer)"
-
 #: crates/alcedo-ui/src/verification_code.rs:139
 msgid "Copied"
 msgstr "Copiado"
@@ -5642,8 +5642,8 @@ msgstr "No se pudo abrir la base de datos de correo"
 
 #: crates/alcedo/src/lib.rs:236
 #: crates/alcedo-app/src/actions/table.rs:637
+#: crates/alcedo-app/src/tray.rs:43
 #: crates/alcedo-ui/src/commands.rs:540
 #: crates/alcedo-ui/src/menu.rs:451
-#: crates/alcedo-ui/src/tray.rs:113
 msgid "Quit"
 msgstr "Salir"

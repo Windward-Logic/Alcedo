@@ -3846,6 +3846,17 @@ msgstr "{email} est hors ligne tant que le trousseau de clés n’est pas déver
 msgid "{email} is offline — reconnect required"
 msgstr "{email} est hors ligne : reconnexion requise"
 
+#: crates/alcedo-app/src/tray.rs:42
+msgid "Show Alcedo"
+msgstr "Afficher Alcedo"
+
+#. TRANSLATORS: tray icon title.
+#: crates/alcedo-app/src/tray.rs:53
+msgid "Alcedo ({n} unread)"
+msgid_plural "Alcedo ({n} unread)"
+msgstr[0] "Alcedo ({n} non lu)"
+msgstr[1] "Alcedo ({n} non lus)"
+
 #: crates/alcedo-core/src/attachment.rs:236
 msgid "Attachments total about {total}, over this server's {limit} limit"
 msgstr "Les pièces jointes font environ {total}, au-delà de la limite de {limit} de ce serveur"
@@ -5600,17 +5611,6 @@ msgstr "Portail captif"
 msgid "Local only"
 msgstr "Local uniquement"
 
-#: crates/alcedo-ui/src/tray.rs:105
-msgid "Show Alcedo"
-msgstr "Afficher Alcedo"
-
-#. TRANSLATORS: tray icon title.
-#: crates/alcedo-ui/src/tray.rs:70
-msgid "Alcedo ({n} unread)"
-msgid_plural "Alcedo ({n} unread)"
-msgstr[0] "Alcedo ({n} non lu)"
-msgstr[1] "Alcedo ({n} non lus)"
-
 #: crates/alcedo-ui/src/verification_code.rs:139
 msgid "Copied"
 msgstr "Copié"
@@ -5642,8 +5642,8 @@ msgstr "Impossible d’ouvrir la base de données de messagerie"
 
 #: crates/alcedo/src/lib.rs:236
 #: crates/alcedo-app/src/actions/table.rs:637
+#: crates/alcedo-app/src/tray.rs:43
 #: crates/alcedo-ui/src/commands.rs:540
 #: crates/alcedo-ui/src/menu.rs:451
-#: crates/alcedo-ui/src/tray.rs:113
 msgid "Quit"
 msgstr "Quitter"

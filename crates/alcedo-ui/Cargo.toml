@@ -11,7 +11,8 @@ description = "Relm4 UI for Alcedo"
 test-support = []
 
 [dependencies]
-alcedo-app = { workspace = true }
+# The shared StatusNotifierItem tray (Linux).
+alcedo-app = { workspace = true, features = ["tray"] }
 alcedo-core = { workspace = true }
 alcedo-html = { workspace = true }
 alcedo-i18n = { workspace = true }
@@ -33,5 +34,3 @@ uuid = { workspace = true }
 webkit6 = { workspace = true }
 sourceview5 = { workspace = true }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-ksni = { workspace = true }

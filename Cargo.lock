@@ -316,7 +316,6 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "directories",
- "ksni",
  "relm4",
  "reqwest",
  "serde",
