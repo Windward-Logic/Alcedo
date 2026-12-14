@@ -7,7 +7,6 @@
 //! notifications, takes the icon away and ends the app.
 
 use crate::state::desktop::PlatformCall;
-use crate::state::desktop::notifying::NotifyCall;
 use crate::state::desktop::window_state::WindowCall;
 use crate::state::{AppState, Effect, Outcome};
 pub use crate::tray::{TrayEvent, TrayLabels};
@@ -45,15 +44,13 @@ pub(super) fn on_event(state: &mut AppState, event: TrayEvent, out: &mut Outcome
     }
 }
 
-/// The app ends, as GNOME's `AppMsg::Quit`: the notifications are
-/// withdrawn and the icon goes before the app quits. The bridge saves what it
-/// still holds (the window size) on its way out.
+/// The app ends, as GNOME's `AppMsg::Quit`: the notifications still shown
+/// are withdrawn and the icon goes before the app quits. The bridge saves
+/// what it still holds (the window size) on its way out.
 pub(in crate::state) fn quit(state: &mut AppState, out: &mut Outcome) {
+    super::notifying::withdraw_all(state, out);
     let tray = &mut state.desktop.tray;
     tray.is_quitting = true;
-    out.effects.push(Effect::Platform(PlatformCall::Notify(
-        NotifyCall::WithdrawAll,
-    )));
     if tray.shown.take().is_some() {
         out.effects
             .push(Effect::Platform(PlatformCall::Tray(TrayCall::Stop)));

@@ -187,14 +187,11 @@ fn tray_clicks_bring_the_main_window_back() {
 }
 
 #[test]
-fn quit_from_the_tray_withdraws_and_takes_the_icon_away_before_quitting() {
+fn quit_from_the_tray_takes_the_icon_away_before_quitting() {
     let mut session = Session::inbox();
     set_close_to_tray(&mut session, true);
     let quit = platform(&mut session, PlatformEvent::Tray(TrayEvent::Quit));
-    assert_eq!(
-        seen(&quit),
-        [Seen::WithdrewAll, Seen::Tray(TrayCall::Stop), Seen::Quit]
-    );
+    assert_eq!(seen(&quit), [Seen::Tray(TrayCall::Stop), Seen::Quit]);
     // What still comes while the app ends brings no icon back.
     let late = session.apply(Intent::SetSetting {
         change: SettingChange::CloseToTray(true),
@@ -207,18 +204,11 @@ fn quit_from_the_menu_takes_the_trays_path() {
     let mut session = Session::inbox();
     set_close_to_tray(&mut session, true);
     let quit = session.apply(Intent::Quit);
-    assert_eq!(
-        seen(&quit),
-        [Seen::WithdrewAll, Seen::Tray(TrayCall::Stop), Seen::Quit]
-    );
+    assert_eq!(seen(&quit), [Seen::Tray(TrayCall::Stop), Seen::Quit]);
 
     let mut without_tray = Session::inbox();
     let quit = without_tray.apply(Intent::Quit);
-    assert_eq!(
-        seen(&quit),
-        [Seen::WithdrewAll, Seen::Quit],
-        "no icon to stop"
-    );
+    assert_eq!(seen(&quit), [Seen::Quit], "no icon to stop");
 }
 
 /// A link whose text names another site, so opening it asks first.

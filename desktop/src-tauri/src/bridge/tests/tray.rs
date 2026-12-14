@@ -53,6 +53,7 @@ fn quit_from_the_tray_flushes_settings_first() {
     assert_eq!((last.window_width, last.window_height), (1111, 777));
     assert!(last.close_to_tray);
     assert_eq!(recorded.quits, 1);
+    // No notification was shown, so none is withdrawn.
     assert_eq!(
         recording.calls(),
         [
@@ -60,7 +61,6 @@ fn quit_from_the_tray_flushes_settings_first() {
                 labels: labels(),
                 unread: 0
             },
-            Call::WithdrewAll,
             Call::TrayStopped,
         ]
     );

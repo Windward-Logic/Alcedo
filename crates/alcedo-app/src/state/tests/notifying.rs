@@ -1133,3 +1133,18 @@ fn conversation_mode_lists_notify_the_same() {
     let titles: Vec<_> = shown(&out).iter().map(|s| s.title.clone()).collect();
     assert_eq!(titles, ["Sam"]);
 }
+
+#[test]
+fn quit_takes_the_shown_notifications_down_first() {
+    let mut inbox = Inbox::new();
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    inbox.notified(&mail);
+
+    // From the app menu or the tray's Quit (task 6.3), as GNOME's
+    // `notifications::clear_all` before the app ends.
+    let out = inbox.state.apply_intent(Intent::Quit, &base()).unwrap();
+
+    assert_eq!(notify_calls(&out), [&NotifyCall::WithdrawAll]);
+    let last = out.effects.last();
+    assert!(matches!(last, Some(Effect::Quit)), "{out:?}");
+}

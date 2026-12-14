@@ -4,8 +4,6 @@ use super::session::{Session, select_rows, special_folder};
 use super::*;
 use crate::actions::{find, main_menu_dto};
 use crate::contract::{MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, PaletteDto, SearchScope};
-use crate::state::desktop::PlatformCall;
-use crate::state::desktop::notifying::NotifyCall;
 use crate::state::selecting::action_context;
 
 fn snapshot_menu(session: &Session) -> Option<MenuDto> {
@@ -336,15 +334,7 @@ fn get_pro_opens_the_web_page_and_quit_closes_the_app() {
         pro.effects.as_slice(),
         [Effect::OpenExternal { url }] if url.ends_with("#pro")
     ));
-    // As GNOME's `app.quit` (`AppMsg::Quit`): the notifications go first,
-    // then the app (the tray's own Quit takes the same path, task 6.3).
-    assert!(matches!(
-        quit.effects.as_slice(),
-        [
-            Effect::Platform(PlatformCall::Notify(NotifyCall::WithdrawAll)),
-            Effect::Quit
-        ]
-    ));
+    assert!(matches!(quit.effects.as_slice(), [Effect::Quit]));
 }
 
 #[test]
