@@ -1,7 +1,7 @@
 //! The Sign and Encrypt switches of a message that starts from an account with
 //! a key. These drive a real `MailModel` on demo data.
 
-use super::account_move_tests::Harness;
+use super::account_move_tests::{Harness, pump};
 use super::*;
 
 use alcedo_core::{PgpAccountState, PgpKeySource, PgpPeerInfo};
@@ -104,5 +104,67 @@ fn new_message_starts_signed_when_the_account_signs_by_default() {
         harness.new_message_like_the_app();
         let (_, sign, _) = harness.switches();
         assert!(sign, "the account's Sign default survives the new draft");
+    });
+}
+
+const NO_KEY_NOTE: &str = "Add an OpenPGP key to encrypt messages.";
+
+#[test]
+fn encrypt_stays_on_and_send_is_refused_when_from_moves_to_an_account_without_a_key() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer
+            .to_field
+            .set_from_strings(&["jordan@example.com".into()]);
+        composer.press_encrypt(true);
+
+        // The user picks the second account (the demo gives it no key).
+        composer.account_dropdown.set_selected(1);
+        pump();
+
+        let (_, _, encrypt) = harness.switches();
+        assert!(
+            encrypt,
+            "Encrypt is not switched off behind the user's back"
+        );
+        assert_eq!(
+            crate::composer::ready_to_send(&composer)
+                .unwrap_err()
+                .to_string(),
+            NO_KEY_NOTE
+        );
+        composer.press_encrypt(false);
+        assert!(crate::composer::ready_to_send(&composer).is_ok());
+    });
+}
+
+#[test]
+fn encrypt_stays_on_and_send_is_refused_for_a_recipient_without_a_key() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer.press_encrypt(true);
+
+        composer
+            .to_field
+            .set_from_strings(&["zed@example.com".into()]);
+        pump();
+
+        let (_, _, encrypt) = harness.switches();
+        assert!(
+            encrypt,
+            "Encrypt is not switched off behind the user's back"
+        );
+        assert_eq!(
+            crate::composer::ready_to_send(&composer)
+                .unwrap_err()
+                .to_string(),
+            "Missing public keys for: zed@example.com"
+        );
     });
 }

@@ -133,9 +133,9 @@ pub use mailbox_utf7::{decode_mailbox_name, encode_mailbox_name};
 pub use message_id::{msg_id_list, reply_in_reply_to, reply_references};
 pub use mime::decode_mime_header;
 pub use pgp::{
-    EncryptReadiness, PgpAccountState, PgpFingerprint, PgpKeySource, PgpPeerInfo,
-    PgpSignatureState, PgpStatus, email_from_address_token, format_fingerprint_display,
-    recipient_encrypt_ready,
+    EncryptReadiness, EncryptRefusal, PgpAccountState, PgpFingerprint, PgpKeySource, PgpPeerInfo,
+    PgpSignatureState, PgpStatus, account_encrypt_readiness, email_from_address_token,
+    encrypt_refusal, format_fingerprint_display, recipient_encrypt_ready,
 };
 pub use provider_label::{mail_provider_labels, smtp_security_labels};
 pub use queued_send::QueuedSend;

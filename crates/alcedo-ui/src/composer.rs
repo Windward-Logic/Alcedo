@@ -15,8 +15,9 @@ use relm4::gtk::glib;
 use alcedo_core::compose_status::{DraftStatus, draft_status_subtitle};
 use alcedo_core::{
     Account, AccountId, AccountIdentity, Address, ComposeDraft, ComposeFormat, ComposeFromChoice,
-    ComposeInline, EncryptReadiness, FolderId, IdentityId, ImapDraftRef, PgpAccountState, Snippet,
-    SnippetId, ThreadId, recipient_encrypt_ready, resolve_compose_from_text,
+    ComposeInline, EncryptReadiness, EncryptRefusal, FolderId, IdentityId, ImapDraftRef,
+    PgpAccountState, Snippet, SnippetId, ThreadId, account_encrypt_readiness, encrypt_refusal,
+    resolve_compose_from_text,
 };
 use tokio::runtime::Handle;
 
@@ -389,6 +390,11 @@ impl ComposerWidgets {
             self.sign_toggle.is_active(),
             self.encrypt_toggle.is_active(),
         )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn press_encrypt(&self, on: bool) {
+        self.encrypt_toggle.set_active(on);
     }
 }
 
@@ -1265,11 +1271,20 @@ fn select_from_popup_index(
 
 /// Last checks before a send or scheduled send: every attached file has
 /// finished loading and the From field holds a usable address.
-pub(crate) fn ready_to_send(widgets: &ComposerWidgets) -> Result<(), &'static str> {
+pub(crate) fn ready_to_send(widgets: &ComposerWidgets) -> Result<(), String> {
     if widgets.parts.is_reading_files() {
-        return Err(trs!("Still attaching files. Try again in a moment."));
+        return Err(tr!("Still attaching files. Try again in a moment."));
     }
-    commit_composer_from(widgets)
+    commit_composer_from(widgets).map_err(str::to_string)?;
+    // The rule is shared with the desktop app (`alcedo_core::encrypt_refusal`).
+    match encrypt_refusal(
+        widgets.encrypt_toggle.is_active(),
+        widgets.pgp_state.borrow().as_ref(),
+        &composer_recipients(widgets),
+    ) {
+        Some(refusal) => Err(refusal_text(&refusal)),
+        None => Ok(()),
+    }
 }
 
 pub(crate) fn commit_composer_from(widgets: &ComposerWidgets) -> Result<(), &'static str> {
@@ -2102,6 +2117,11 @@ fn build_composer_form(
             }
         })
     };
+    // Turning Encrypt off may hide the row again (no key) or end its note.
+    {
+        let refresh = refresh_recipient_pgp.clone();
+        widgets.encrypt_toggle.connect_toggled(move |_| refresh());
+    }
     for field in [&widgets.to_field, &widgets.cc_field, &widgets.bcc_field] {
         let refresh = refresh_recipient_pgp.clone();
         field.set_on_changed(move || refresh());
@@ -2118,48 +2138,78 @@ fn build_composer_form(
     ComposerForm { scroll, widgets }
 }
 
-pub fn refresh_pgp_disclosure(widgets: &ComposerWidgets, state: Option<&PgpAccountState>) {
-    let has_key = state.and_then(|s| s.own.as_ref()).is_some();
-    widgets.pgp_disclosure.set_visible(has_key);
-    if !has_key {
-        widgets.sign_toggle.set_active(false);
-        widgets.encrypt_toggle.set_active(false);
-        widgets.encrypt_toggle.set_sensitive(false);
-        widgets.pgp_explanation.set_visible(false);
-        return;
-    }
+/// How the Sign and Encrypt row looks for what the keys allow (the rule
+/// behind [`refresh_pgp_disclosure`]). Encrypt, once on, is never switched off
+/// here: with no key or a missing recipient key it stays on, with the reason,
+/// and Send is refused ([`ready_to_send`]).
+#[derive(Debug, PartialEq, Eq)]
+struct PgpRowPlan {
+    row_visible: bool,
+    sign_enabled: bool,
+    encrypt_enabled: bool,
+    note: Option<EncryptRefusal>,
+}
 
-    let recipients: Vec<String> = widgets
+fn pgp_row_plan(readiness: &EncryptReadiness, encrypt_on: bool) -> PgpRowPlan {
+    match readiness {
+        EncryptReadiness::Ready => PgpRowPlan {
+            row_visible: true,
+            sign_enabled: true,
+            encrypt_enabled: true,
+            note: None,
+        },
+        // Turning Encrypt on is not offered; turning it off always is.
+        EncryptReadiness::Missing(emails) => PgpRowPlan {
+            row_visible: true,
+            sign_enabled: true,
+            encrypt_enabled: encrypt_on,
+            note: Some(EncryptRefusal::MissingKeys(emails.clone())),
+        },
+        // No key: nothing is drawn, unless Encrypt is on and must be seen.
+        EncryptReadiness::MissingOwn => PgpRowPlan {
+            row_visible: encrypt_on,
+            sign_enabled: false,
+            encrypt_enabled: encrypt_on,
+            note: encrypt_on.then_some(EncryptRefusal::NoOwnKey),
+        },
+    }
+}
+
+fn refusal_text(refusal: &EncryptRefusal) -> String {
+    match refusal {
+        EncryptRefusal::NoOwnKey => tr!("Add an OpenPGP key to encrypt messages."),
+        EncryptRefusal::MissingKeys(emails) => trf!(
+            "Missing public keys for: {recipients}",
+            recipients = emails.join(", ")
+        ),
+    }
+}
+
+fn composer_recipients(widgets: &ComposerWidgets) -> Vec<String> {
+    widgets
         .to_field
         .strings()
         .into_iter()
         .chain(widgets.cc_field.strings())
         .chain(widgets.bcc_field.strings())
-        .collect();
-    let peers = state.map(|s| s.peers.as_slice()).unwrap_or(&[]);
-    match recipient_encrypt_ready(&recipients, peers, true) {
-        EncryptReadiness::Ready => {
-            widgets.encrypt_toggle.set_sensitive(true);
-            widgets.pgp_explanation.set_visible(false);
-        }
-        EncryptReadiness::MissingOwn => {
-            widgets.encrypt_toggle.set_sensitive(false);
-            widgets.encrypt_toggle.set_active(false);
-            widgets
-                .pgp_explanation
-                .set_label(&tr!("Add an OpenPGP key to encrypt messages."));
+        .collect()
+}
+
+pub fn refresh_pgp_disclosure(widgets: &ComposerWidgets, state: Option<&PgpAccountState>) {
+    let readiness = account_encrypt_readiness(state, &composer_recipients(widgets));
+    let plan = pgp_row_plan(&readiness, widgets.encrypt_toggle.is_active());
+    widgets.pgp_disclosure.set_visible(plan.row_visible);
+    if !plan.sign_enabled {
+        widgets.sign_toggle.set_active(false);
+    }
+    widgets.sign_toggle.set_sensitive(plan.sign_enabled);
+    widgets.encrypt_toggle.set_sensitive(plan.encrypt_enabled);
+    match &plan.note {
+        Some(refusal) => {
+            widgets.pgp_explanation.set_label(&refusal_text(refusal));
             widgets.pgp_explanation.set_visible(true);
         }
-        EncryptReadiness::Missing(emails) => {
-            widgets.encrypt_toggle.set_sensitive(false);
-            widgets.encrypt_toggle.set_active(false);
-            let list = emails.join(", ");
-            widgets.pgp_explanation.set_label(&trf!(
-                "Missing public keys for: {recipients}",
-                recipients = list
-            ));
-            widgets.pgp_explanation.set_visible(true);
-        }
+        None => widgets.pgp_explanation.set_visible(false),
     }
 }
 
@@ -2496,6 +2546,7 @@ pub fn apply_compose_draft(
     *widgets.approve_contact_email.borrow_mut() = draft.approve_contact_email.clone();
     widgets.sign_toggle.set_active(draft.sign);
     widgets.encrypt_toggle.set_active(draft.encrypt);
+    refresh_pgp_disclosure(widgets, widgets.pgp_state.borrow().as_ref());
 }
 
 fn composer_from_account_label(account: &Account) -> String {
@@ -3250,5 +3301,32 @@ mod compose_to_tests {
             assert_eq!(widgets.to_field.strings(), ["carol@example.com"]);
             assert_eq!(widgets.subject_entry.text(), "Hello");
         });
+    }
+}
+
+#[cfg(test)]
+mod pgp_row_tests {
+    use super::*;
+
+    #[test]
+    fn row_stays_for_an_encrypt_that_lost_its_key_and_hides_once_it_is_off() {
+        let on = pgp_row_plan(&EncryptReadiness::MissingOwn, true);
+        assert!(on.row_visible && on.encrypt_enabled && !on.sign_enabled);
+        assert_eq!(on.note, Some(EncryptRefusal::NoOwnKey));
+
+        let off = pgp_row_plan(&EncryptReadiness::MissingOwn, false);
+        assert!(!off.row_visible && off.note.is_none());
+    }
+
+    #[test]
+    fn a_missing_recipient_key_names_them_and_only_allows_turning_encrypt_off() {
+        let missing = EncryptReadiness::Missing(vec!["z@example.com".into()]);
+        let on = pgp_row_plan(&missing, true);
+        assert!(on.encrypt_enabled, "the user can still turn it off");
+        assert_eq!(
+            on.note,
+            Some(EncryptRefusal::MissingKeys(vec!["z@example.com".into()]))
+        );
+        assert!(!pgp_row_plan(&missing, false).encrypt_enabled);
     }
 }

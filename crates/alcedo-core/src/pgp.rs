@@ -146,10 +146,107 @@ pub fn recipient_encrypt_ready(
     }
 }
 
+/// Why a message set to be encrypted cannot be sent as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EncryptRefusal {
+    /// The From account has no key of its own to encrypt with.
+    NoOwnKey,
+    /// These recipients have no public key.
+    MissingKeys(Vec<String>),
+}
+
+/// [`recipient_encrypt_ready`] for the From account's keys (`None` while the
+/// engine has not reported any: no key of its own).
+pub fn account_encrypt_readiness(
+    keys: Option<&PgpAccountState>,
+    to_cc_bcc: &[String],
+) -> EncryptReadiness {
+    let has_own = keys.is_some_and(|keys| keys.own.is_some());
+    let peers = keys.map_or(&[][..], |keys| keys.peers.as_slice());
+    recipient_encrypt_ready(to_cc_bcc, peers, has_own)
+}
+
+/// The rule at Send: Encrypt, once on, is never dropped silently. A message
+/// set to be encrypted that cannot be (the From account has no key, or a
+/// recipient has none) is refused, not sent in the clear. `None` lets it go.
+pub fn encrypt_refusal(
+    encrypt: bool,
+    keys: Option<&PgpAccountState>,
+    to_cc_bcc: &[String],
+) -> Option<EncryptRefusal> {
+    if !encrypt {
+        return None;
+    }
+    match account_encrypt_readiness(keys, to_cc_bcc) {
+        EncryptReadiness::Ready => None,
+        EncryptReadiness::MissingOwn => Some(EncryptRefusal::NoOwnKey),
+        EncryptReadiness::Missing(emails) => Some(EncryptRefusal::MissingKeys(emails)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    fn keys_for(own: bool, peer: &str) -> PgpAccountState {
+        let info = |email: &str| PgpPeerInfo {
+            email: email.to_string(),
+            fingerprint: "aa".to_string(),
+            source: PgpKeySource::Import,
+            armored: None,
+        };
+        PgpAccountState {
+            account_id: AccountId(Uuid::nil()),
+            sign_outgoing: false,
+            own: own.then(|| info("me@example.com")),
+            peers: vec![info(peer)],
+        }
+    }
+
+    #[test]
+    fn encrypt_off_is_never_refused() {
+        assert_eq!(
+            encrypt_refusal(false, None, &["a@example.com".to_string()]),
+            None
+        );
+    }
+
+    #[test]
+    fn encrypt_on_without_an_own_key_is_refused() {
+        let keyless = keys_for(false, "a@example.com");
+        let to = ["a@example.com".to_string()];
+        assert_eq!(
+            encrypt_refusal(true, Some(&keyless), &to),
+            Some(EncryptRefusal::NoOwnKey)
+        );
+        assert_eq!(
+            encrypt_refusal(true, None, &to),
+            Some(EncryptRefusal::NoOwnKey)
+        );
+    }
+
+    #[test]
+    fn encrypt_on_names_the_recipients_without_a_key() {
+        let keys = keys_for(true, "a@example.com");
+        let to = [
+            "a@example.com".to_string(),
+            "Zed <z@example.com>".to_string(),
+        ];
+        assert_eq!(
+            encrypt_refusal(true, Some(&keys), &to),
+            Some(EncryptRefusal::MissingKeys(vec!["z@example.com".into()]))
+        );
+    }
+
+    #[test]
+    fn encrypt_on_with_every_key_goes() {
+        let keys = keys_for(true, "a@example.com");
+        assert_eq!(
+            encrypt_refusal(true, Some(&keys), &["a@example.com".to_string()]),
+            None
+        );
+    }
 
     #[test]
     fn a_message_starts_signed_only_with_a_key_and_the_setting() {
