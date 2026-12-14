@@ -188,7 +188,8 @@ mod appkit {
 
     impl MacNotifications {
         /// `None` when the app does not run from a bundle (a `cargo run`
-        /// binary): the center would throw.
+        /// binary): the center would throw. The app makes one per run: only
+        /// the first call's `on_event` becomes the center's delegate.
         pub fn new(on_event: impl Fn(MacEvent) + Send + Sync + 'static) -> Option<Self> {
             let exe = std::env::current_exe().ok()?;
             if !is_inside_app_bundle(&exe) {
