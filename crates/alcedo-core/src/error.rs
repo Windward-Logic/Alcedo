@@ -54,6 +54,8 @@ const NETWORK_MARKERS: &[&str] = &[
     "connection aborted",
     "unexpected eof",
     "unexpected end of file",
+    // rustls: "peer closed connection without sending TLS close_notify".
+    "close_notify",
     "connection lost",
     "connect timeout",
     "tcp connect",
@@ -177,6 +179,21 @@ mod tests {
         assert!(!is_auth_failure(&Error::Imap(
             "authenticate failed: connection lost".into()
         )));
+    }
+
+    #[test]
+    fn close_notify_is_a_network_failure() {
+        // rustls's words for a server that dropped the TLS connection; its
+        // link ends in "unexpected-eof", which no other marker matches.
+        let dropped = "imap: STATUS: io: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof";
+        assert!(looks_like_network_failure(dropped));
+        assert!(!is_auth_failure(&Error::Auth(dropped.into())));
+        assert!(!should_toast_sync_failure(
+            dropped,
+            true,
+            Duration::from_secs(5),
+            false
+        ));
     }
 
     #[test]
