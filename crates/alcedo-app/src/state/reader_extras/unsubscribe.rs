@@ -116,7 +116,12 @@ pub(in crate::state) fn go(state: &mut AppState, id: MessageId, out: &mut Outcom
         return;
     };
     if list.one_click {
-        state.extras.unsubscribe.running.insert(id);
+        // A second question for the same mail (one in the main window, one in
+        // the mail's own) must not send the request twice.
+        let area = &mut state.extras.unsubscribe;
+        if area.done.contains(&id) || !area.running.insert(id) {
+            return;
+        }
         out.commands.push(UiCommand::OneClickUnsubscribe(id));
         readers_changed(state, id, out);
         return;
@@ -137,7 +142,15 @@ pub(in crate::state) fn go(state: &mut AppState, id: MessageId, out: &mut Outcom
     if let Some(url) = list.https {
         match intents::parse_link(&url) {
             Ok(link) => intents::carry_out_link(state, link, out),
-            Err(error) => tracing::debug!(%error, "an unsubscribe address was refused"),
+            Err(error) => {
+                tracing::debug!(%error, "an unsubscribe address was refused");
+                notices::say_for_message(
+                    state,
+                    id,
+                    tr!("Could not unsubscribe. Try the link in the message."),
+                    out,
+                );
+            }
         }
     }
 }

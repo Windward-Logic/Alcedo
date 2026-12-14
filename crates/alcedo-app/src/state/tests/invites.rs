@@ -432,3 +432,62 @@ fn a_published_or_cancelled_meeting_offers_add_to_calendar_only() {
     );
     assert_eq!(refused.err(), Some(IntentError::UnknownAction));
 }
+
+fn close_main_window(session: &mut Session) {
+    use crate::state::desktop::PlatformEvent;
+    use crate::state::desktop::window_state::MainWindowEvent;
+    session
+        .state
+        .platform_event(PlatformEvent::Window(MainWindowEvent::Closed), &base());
+}
+
+#[test]
+fn invite_toasts_show_in_the_mails_own_window_when_the_main_window_is_closed() {
+    let (mut session, _, id) = meeting_open(0);
+    act(&mut session, id, MessageAction::OpenWindow);
+    session.answer();
+    close_main_window(&mut session);
+
+    reply(&mut session, id, InviteStatus::Accepted);
+    session.answer();
+
+    let toasts = session.toasts();
+    let sent = toasts
+        .iter()
+        .find(|toast| toast.text.starts_with("Response sent to"))
+        .expect("the response toast is not dropped");
+    assert_eq!(sent.message_window, Some(id));
+}
+
+#[test]
+fn a_refused_invite_reply_says_why_in_the_mails_own_window() {
+    let (mut session, _, id) = meeting_open(5);
+    act(&mut session, id, MessageAction::OpenWindow);
+    session.answer();
+    reply(&mut session, id, InviteStatus::Accepted);
+
+    // The first reply waits out its delay; a second press is refused.
+    reply(&mut session, id, InviteStatus::Declined);
+
+    let toast = session
+        .toasts()
+        .into_iter()
+        .find(|toast| toast.text == "Wait until the current message finishes sending.")
+        .expect("the refusal is shown");
+    assert_eq!(toast.message_window, Some(id));
+}
+
+#[test]
+fn the_undo_countdown_of_an_invite_reply_shows_in_the_mails_own_window() {
+    let (mut session, _, id) = meeting_open(5);
+    act(&mut session, id, MessageAction::OpenWindow);
+    session.answer();
+    reply(&mut session, id, InviteStatus::Accepted);
+
+    let toast = session
+        .toasts()
+        .into_iter()
+        .find(|toast| toast.undo)
+        .expect("the countdown toast");
+    assert_eq!(toast.message_window, Some(id));
+}

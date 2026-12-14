@@ -30,7 +30,7 @@
 
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
 use alcedo_core::{
-    AccountId, ComposeDraft, QueuedSend, QueuedSendId, SendState, UiCommand,
+    AccountId, ComposeDraft, MessageId, QueuedSend, QueuedSendId, SendState, UiCommand,
     resolve_compose_from_text,
 };
 use alcedo_i18n::{ntr, tr, trf, trs};
@@ -100,10 +100,28 @@ enum Held {
 /// Which area made a message, to hear how its send ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Made {
-    InviteReply,
+    /// The reply to the invitation in `message`, whose window (if it has
+    /// one) shows the toasts about the send.
+    InviteReply { message: MessageId },
+}
+
+impl Made {
+    fn message(self) -> MessageId {
+        match self {
+            Made::InviteReply { message } => message,
+        }
+    }
 }
 
 impl Held {
+    /// The mail this send is about, when it is the reply to one.
+    fn message(&self) -> Option<MessageId> {
+        match self {
+            Held::Written { .. } => None,
+            Held::Made { made, .. } => Some(made.message()),
+        }
+    }
+
     fn account(&self) -> AccountId {
         match self {
             Held::Written { composer, .. } => composer.account,
@@ -259,7 +277,12 @@ pub(super) fn queue_made(
     out: &mut Outcome,
 ) -> bool {
     if is_busy(state) || state.extras.reactions.is_sending() {
-        notices::say(state, tr!("A message is already sending"), out);
+        say_about_send(
+            state,
+            Some(made.message()),
+            tr!("A message is already sending"),
+            out,
+        );
         return false;
     }
     let has_recipients = [&draft.to, &draft.cc, &draft.bcc]
@@ -267,7 +290,12 @@ pub(super) fn queue_made(
         .flatten()
         .any(|address| !address.trim().is_empty());
     if !has_recipients {
-        notices::say(state, tr!("Add at least one recipient"), out);
+        say_about_send(
+            state,
+            Some(made.message()),
+            tr!("Add at least one recipient"),
+            out,
+        );
         return false;
     }
     let queued = new_queued_send_id();
@@ -350,7 +378,28 @@ fn release(state: &mut AppState, out: &mut Outcome) {
     show_toast(state, tr!("Sending…"), false, out);
 }
 
+/// Say `text` about a send: in the window of the mail a reply answers (so a
+/// reply pressed in a message window hears of it there, with the main window
+/// closed too), else in the main window.
+fn say_about_send(
+    state: &mut AppState,
+    message: Option<MessageId>,
+    text: String,
+    out: &mut Outcome,
+) {
+    match message {
+        Some(message) => notices::say_for_message(state, message, text, out),
+        None => notices::say(state, text, out),
+    }
+}
+
 fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome) {
+    let message_window = state
+        .sending
+        .current
+        .as_ref()
+        .and_then(|outgoing| outgoing.held.message())
+        .filter(|message| state.window_readers.contains_key(message));
     // Stays until the send moves on: the countdown must not go before Undo
     // stops being possible.
     state.sending.toast = Some(ToastDto {
@@ -361,7 +410,7 @@ fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome)
         action_label: None,
         timeout_ms: None,
         window: None,
-        message_window: None,
+        message_window,
     });
     out.patch(toasts_patch(state));
 }
@@ -401,7 +450,12 @@ fn take_back(state: &mut AppState, out: &mut Outcome) {
     });
     state.sending.toast = None;
     out.patch(toasts_patch(state));
-    notices::say(state, undo_delayed_send_toast().to_string(), out);
+    say_about_send(
+        state,
+        outgoing.held.message(),
+        undo_delayed_send_toast().to_string(),
+        out,
+    );
     put_back(state, outgoing, out);
 }
 
@@ -461,7 +515,7 @@ fn restore_place(
 /// opens in a composer (GNOME), written down at once.
 fn put_back_made(state: &mut AppState, draft: ComposeDraft, made: Made, out: &mut Outcome) {
     match made {
-        Made::InviteReply => invites::reply_not_sent(state, out),
+        Made::InviteReply { .. } => invites::reply_not_sent(state, out),
     }
     let place = restore_place(state, false, WindowTitle::Reply, out);
     if let Some(id) = composing::open_from_draft(state, draft, place, out) {
@@ -520,7 +574,7 @@ fn sent(state: &mut AppState, out: &mut Outcome) {
     let title = match outgoing.held {
         Held::Written { .. } => trs!("Message sent"),
         Held::Made {
-            made: Made::InviteReply,
+            made: Made::InviteReply { .. },
             ..
         } => trs!("Invite response sent"),
     };
@@ -533,9 +587,14 @@ fn sent(state: &mut AppState, out: &mut Outcome) {
         String::new(),
     );
     out.patch(toasts_patch(state));
-    notices::say(state, sent_toast_title(Some(&email)), out);
+    say_about_send(
+        state,
+        outgoing.held.message(),
+        sent_toast_title(Some(&email)),
+        out,
+    );
     if let Held::Made {
-        made: Made::InviteReply,
+        made: Made::InviteReply { .. },
         ..
     } = outgoing.held
     {
@@ -570,7 +629,12 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
         debug,
     );
     out.patch(toasts_patch(state));
-    notices::say(state, trf!("Send failed: {reason}", reason = reason), out);
+    say_about_send(
+        state,
+        outgoing.held.message(),
+        trf!("Send failed: {reason}", reason = reason),
+        out,
+    );
     put_back(state, outgoing, out);
 }
 

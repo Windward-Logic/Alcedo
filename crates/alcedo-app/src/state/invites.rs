@@ -319,8 +319,9 @@ fn reply(
         || sending::is_busy(state)
         || state.extras.reactions.is_sending()
     {
-        notices::say(
+        notices::say_for_message(
             state,
+            id,
             tr!("Wait until the current message finishes sending."),
             out,
         );
@@ -329,7 +330,7 @@ fn reply(
     let reply = match make_reply(state, id, status) {
         Ok(reply) => reply,
         Err(reason) => {
-            notices::say(state, reason, out);
+            notices::say_for_message(state, id, reason, out);
             return Ok(());
         }
     };
@@ -346,7 +347,7 @@ fn reply(
         status,
         organizer: reply.organizer,
     });
-    if !sending::queue_made(state, reply.draft, Made::InviteReply, out) {
+    if !sending::queue_made(state, reply.draft, Made::InviteReply { message: id }, out) {
         state.invites.pending = None;
     }
     readers_changed(state, id, out);
@@ -427,8 +428,9 @@ pub(super) fn reply_sent(state: &mut AppState, out: &mut Outcome) {
     let area = &mut state.invites;
     area.answered.insert(pending.message, pending.status);
     area.changing.remove(&pending.message);
-    notices::say(
+    notices::say_for_message(
         state,
+        pending.message,
         trf!(
             "Response sent to {organizer}",
             organizer = pending.organizer

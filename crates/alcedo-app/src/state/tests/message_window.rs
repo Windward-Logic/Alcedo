@@ -2,7 +2,7 @@
 //! toolbar, toasts and question, closed when its message leaves, and the main
 //! window built again when something needs it (carried item 21).
 
-use alcedo_core::SyncEvent;
+use alcedo_core::{ListUnsubscribe, SyncEvent};
 
 use super::session::Session;
 use super::*;
@@ -403,4 +403,108 @@ fn a_window_closes_when_its_account_is_removed_and_stays_for_another() {
         "its mail left the store with the account"
     );
     assert!(windows(&session).is_empty());
+}
+
+#[test]
+fn two_unsubscribe_questions_for_one_mail_send_one_request() {
+    let mut session = extras_session();
+    let id = id_of(&session, ONE_CLICK_MAIL_SUBJECT);
+    session.apply(Intent::Select {
+        ids: vec![id],
+        mode: SelectMode::Replace,
+    });
+    session.answer();
+    // One question waits in the main window, a second is asked in the mail's
+    // own window; the person accepts both.
+    session.apply(Intent::Message {
+        id,
+        action: MessageAction::Unsubscribe,
+    });
+    let main = session.question().expect("the main window asks").id;
+    open_window(&mut session, id);
+    session.apply(Intent::Message {
+        id,
+        action: MessageAction::Unsubscribe,
+    });
+    let in_window = window(&session, id).confirm.expect("the window asks").id;
+
+    let mut requests = 0;
+    for question in [in_window, main] {
+        let out = session.apply(Intent::AnswerConfirm {
+            id: question,
+            accept: true,
+            date: None,
+            other: false,
+        });
+        requests += out
+            .commands
+            .iter()
+            .filter(|command| matches!(command, UiCommand::OneClickUnsubscribe(_)))
+            .count();
+    }
+    assert_eq!(requests, 1);
+}
+
+#[test]
+fn a_web_unsubscribe_link_the_rules_refuse_tells_the_person_in_the_mails_window() {
+    let mut session = Session::inbox();
+    let id = session.row(1);
+    open_window(&mut session, id);
+    let mut list = ListUnsubscribe {
+        https: Some("https://".into()),
+        mailto: None,
+        one_click: false,
+    };
+    session
+        .state
+        .window_readers
+        .get_mut(&id)
+        .and_then(|reader| reader.body.as_mut())
+        .expect("the window's body arrived")
+        .list_unsubscribe = Some(std::mem::replace(
+        &mut list,
+        ListUnsubscribe {
+            https: None,
+            mailto: None,
+            one_click: false,
+        },
+    ));
+    session.apply(Intent::Message {
+        id,
+        action: MessageAction::Unsubscribe,
+    });
+    let asked = window(&session, id).confirm.expect("the window asks");
+    let out = session.apply(Intent::AnswerConfirm {
+        id: asked.id,
+        accept: true,
+        date: None,
+        other: false,
+    });
+
+    assert!(
+        !out.effects
+            .iter()
+            .any(|effect| matches!(effect, Effect::OpenExternal { .. }))
+    );
+    let toast = session.toasts().into_iter().next().expect("a toast");
+    assert_eq!(
+        toast.text,
+        "Could not unsubscribe. Try the link in the message."
+    );
+    assert_eq!(toast.message_window, Some(id));
+}
+
+#[test]
+fn copy_code_in_a_window_says_so_there_with_the_main_window_closed() {
+    let mut session = extras_session();
+    let id = id_of(&session, CODE_MAIL_SUBJECT);
+    open_window(&mut session, id);
+    close_main_window(&mut session);
+    session.apply(Intent::Message {
+        id,
+        action: MessageAction::CopyCode,
+    });
+    let toast = session.toasts().into_iter().next().expect("a toast");
+    assert_eq!(toast.text, "Code copied");
+    assert_eq!(toast.message_window, Some(id));
 }
