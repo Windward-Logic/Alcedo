@@ -208,3 +208,16 @@ fn a_popped_out_draft_keeps_its_own_sign_choice() {
         assert!(!sign, "the user turned Sign off; the window keeps that");
     });
 }
+
+#[test]
+fn a_popped_out_signed_draft_stays_signed() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer.set_sign_toggle_active(true);
+        let (_, sign, _) = harness.pop_out_and_read_switches();
+        assert!(sign, "the user turned Sign on; the window keeps that");
+    });
+}

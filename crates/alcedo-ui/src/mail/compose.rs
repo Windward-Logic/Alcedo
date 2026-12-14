@@ -784,6 +784,9 @@ impl MailModel {
         // inline composer; the draft keeps its own Sign choice.
         let keys = self.pgp_by_account.get(&draft.account_id).cloned();
         *window.widgets.pgp_state.borrow_mut() = keys.clone();
+        // The window was filled before it had the keys, which turned Sign off;
+        // the refresh below turns it off again only if the account has no key.
+        window.widgets.set_sign_toggle_active(draft.sign);
         refresh_pgp_disclosure(&window.widgets, keys.as_ref());
         window.present();
         if matches!(focus, DetachedComposerFocus::To) {
