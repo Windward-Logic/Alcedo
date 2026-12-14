@@ -3,15 +3,7 @@
 
 use crate::state::{AppState, Outcome};
 
-/// GNOME's five network states.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NetworkLevel {
-    Online,
-    Limited,
-    Portal,
-    Local,
-    Offline,
-}
+pub use crate::network::NetworkLevel;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetworkEvent {
