@@ -24,9 +24,10 @@ use alcedo_i18n::tr;
 
 use super::PlatformCall;
 use crate::attachment_chips::{
-    attachment_details, chip_tooltip, risky_question, save_all_tooltip, save_all_visible,
+    attachment_details, chip_tooltip, received_attachment_is_risky, risky_question,
+    save_all_tooltip, save_all_visible,
 };
-use crate::attachment_save::{SaveError, SaveItem, SaveSummary, sanitize_filename};
+use crate::attachment_save::{SaveError, SaveItem, SaveSummary};
 use crate::contract::{AttachmentAction, AttachmentDto, PatchKind, SaveAllDto};
 use crate::size_label::format_size;
 use crate::state::asking::{self, Ask};
@@ -430,26 +431,19 @@ fn is_ready(state: &AppState, message: MessageId, sha256: &str) -> bool {
         .is_some_and(|(open, ready)| *open == message && ready.contains(sha256))
 }
 
-/// GNOME's rule (the name and the declared type on the risky lists), read
-/// also on the name the file is saved or opened under: cleaning drops
-/// invisible characters, which could otherwise hide a type the lists name
-/// (`report.ex\u{200B}e` is saved as `report.exe`).
+/// The shared rule ([`received_attachment_is_risky`]), unless the person
+/// enabled the file this run.
 fn needs_asking(
     state: &AppState,
     lists: &alcedo_core::AttachmentLists,
     attachment: &BodyAttachment,
 ) -> bool {
-    if state
+    !state
         .desktop
         .attachments
         .enabled
         .contains(&attachment.sha256)
-    {
-        return false;
-    }
-    let cleaned = sanitize_filename(&attachment.filename, "attachment");
-    lists.attachment_is_risky(&attachment.filename, &attachment.mime, None)
-        || lists.extension_is_risky(&cleaned)
+        && received_attachment_is_risky(lists, &attachment.filename, &attachment.mime)
 }
 
 fn file_ref(attachment: &BodyAttachment) -> FileRef {

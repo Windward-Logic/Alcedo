@@ -1,8 +1,19 @@
 //! The reader's attachment chips: GNOME's rules and words, shared by the
 //! GNOME reader and the desktop's state, which builds the chips from them.
 
-use alcedo_core::attachment_type_badge;
+use alcedo_core::{AttachmentLists, attachment_type_badge};
 use alcedo_i18n::{ntr, tr, trf};
+
+use crate::attachment_save::sanitize_filename;
+
+/// Whether a received attachment asks before it is opened or saved: its
+/// name or declared type is on the risky lists (no sniffing, as GNOME), the
+/// name read also as it is written to disk. Cleaning drops invisible
+/// characters, so `report.ex\u{200B}e` is opened or saved as `report.exe`.
+pub fn received_attachment_is_risky(lists: &AttachmentLists, filename: &str, mime: &str) -> bool {
+    lists.attachment_is_risky(filename, mime, None)
+        || lists.extension_is_risky(&sanitize_filename(filename, "attachment"))
+}
 
 /// GNOME offers "Save all" for two files or more.
 pub fn save_all_visible(attachment_count: usize) -> bool {
@@ -82,6 +93,51 @@ pub fn chip_tooltip(name: &str, details: &str, is_risky: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn exe_is_risky() -> AttachmentLists {
+        AttachmentLists {
+            risky_extensions: vec!["exe".into()],
+            risky_mime_types: Vec::new(),
+            typical_inline_image_extensions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_listed_type_or_declared_mime_is_risky() {
+        let lists = exe_is_risky();
+        assert!(received_attachment_is_risky(
+            &lists,
+            "setup.EXE",
+            "application/octet-stream"
+        ));
+        assert!(!received_attachment_is_risky(
+            &lists,
+            "notes.txt",
+            "text/plain"
+        ));
+    }
+
+    /// Opened and saved files get their cleaned name, which drops invisible
+    /// characters: `report.ex\u{200B}e` is written as `report.exe`.
+    #[test]
+    fn an_invisible_character_does_not_hide_a_risky_type() {
+        let lists = exe_is_risky();
+        for name in [
+            "report.ex\u{200B}e",
+            "report.e\u{2060}xe",
+            "report\u{200D}.exe",
+        ] {
+            assert!(
+                received_attachment_is_risky(&lists, name, "application/octet-stream"),
+                "{name:?}"
+            );
+        }
+        assert!(!received_attachment_is_risky(
+            &lists,
+            "report.exe_",
+            "application/octet-stream"
+        ));
+    }
 
     #[test]
     fn attachment_details_lead_with_the_file_type() {

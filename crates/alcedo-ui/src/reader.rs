@@ -8,7 +8,8 @@ use std::rc::Rc;
 use alcedo_core::private_fs::{create_private_dir_all, write_private_file_atomic};
 
 use alcedo_app::attachment_chips::{
-    attachment_details, risky_question, save_all_tooltip, save_all_visible,
+    attachment_details, received_attachment_is_risky, risky_question, save_all_tooltip,
+    save_all_visible,
 };
 use alcedo_app::attachments_temp::{opened_attachments_dir, opened_copy_name};
 use alcedo_app::reader_body::{
@@ -1920,7 +1921,7 @@ fn update_attachment_chips(
         let size_text = crate::compose_attachments::format_part_size(att.size);
         let details = attachment_details(&att.filename, &size_text);
         let bytes_ready = cid_cache.borrow().contains_key(&att.sha256);
-        let risky = lists.attachment_is_risky(&att.filename, &att.mime, None)
+        let risky = received_attachment_is_risky(&lists, &att.filename, &att.mime)
             && !risky_attachment_is_enabled(&att.sha256);
         let (card, tile) =
             build_attachment_card_with_tile(kind, &att.filename, &details, bytes_ready, risky);
@@ -2225,7 +2226,8 @@ fn confirm_risky_attachments_then(
     let risky: Vec<(String, String)> = items
         .into_iter()
         .filter(|(filename, mime, sha256)| {
-            lists.attachment_is_risky(filename, mime, None) && !risky_attachment_is_enabled(sha256)
+            received_attachment_is_risky(&lists, filename, mime)
+                && !risky_attachment_is_enabled(sha256)
         })
         .map(|(filename, _mime, sha256)| (filename, sha256))
         .collect();
