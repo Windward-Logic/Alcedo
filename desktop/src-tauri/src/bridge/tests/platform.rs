@@ -120,6 +120,7 @@ fn each_platform_call_reaches_its_seam_in_order() {
         PlatformCall::Tray(TrayCall::SetUnread { unread: 2 }),
         PlatformCall::Window(WindowCall::Present),
         PlatformCall::Window(WindowCall::Hide),
+        PlatformCall::Window(WindowCall::Rebuild),
         PlatformCall::Tray(TrayCall::Stop),
     ]));
     assert_eq!(
@@ -136,6 +137,7 @@ fn each_platform_call_reaches_its_seam_in_order() {
             Call::TrayUnread { unread: 2 },
             Call::Presented,
             Call::Hidden,
+            Call::Rebuilt,
             Call::TrayStopped,
         ]
     );

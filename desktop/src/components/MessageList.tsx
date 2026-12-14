@@ -20,6 +20,8 @@ import { SelectionBar } from './SelectionBar';
 /** What a row can ask for; the keyboard goes through the action table. */
 export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged' | 'onToggleThread'> {
   onSelect(id: number, mode: SelectMode): void;
+  /** A double click on a row: the message in a window of its own. */
+  onOpenWindow(id: number): void;
   /** A right-click on a row. */
   onOpenMenu(id: number, at: Point): void;
 }
@@ -183,6 +185,7 @@ function Row({
   layout,
   showPreview,
   onSelect,
+  onOpenWindow,
   onSetSeen,
   onSetFlagged,
   onToggleThread,
@@ -202,6 +205,7 @@ function Row({
       aria-selected={row.selected}
       draggable
       onClick={(event) => onSelect(row.id, selectMode(event))}
+      onDoubleClick={() => onOpenWindow(row.id)}
       onDragStart={(event) => startMessageDrag(event, row.id)}
       onContextMenu={(event) => {
         event.preventDefault();

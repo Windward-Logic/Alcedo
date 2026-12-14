@@ -46,7 +46,7 @@ use alcedo_app::key_file::{KeyFileRefusal, read_key_file};
 use alcedo_app::state::SignInFailure;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
-use alcedo_core::{OAuthProvider, OAuthTokens, SecretText, SyncEvent, UiCommand};
+use alcedo_core::{MessageId, OAuthProvider, OAuthTokens, SecretText, SyncEvent, UiCommand};
 use alcedo_oauth::OpenAuthUrl;
 use chrono::{DateTime, Local};
 use tauri::http::Response;
@@ -104,6 +104,11 @@ pub trait Host: Send + 'static {
     fn show_composer_window(&self, composer: u32, title: &str);
     /// Close the window of the message `composer`, without asking again.
     fn close_composer_window(&self, composer: u32);
+    /// Open the window of the mail `message`, named `title`, or bring it
+    /// forward. Returns at once.
+    fn show_message_window(&self, message: MessageId, title: &str);
+    /// Close the window of the mail `message`, without asking.
+    fn close_message_window(&self, message: MessageId);
     /// Keep a message in the file that brings it back after a crash. Returns
     /// at once; the store writes on its own thread.
     fn save_local_draft(&self, composer: u32, local: LocalDraft);
@@ -209,6 +214,10 @@ enum Request {
     /// The person closed the window of the message `composer`.
     ComposerWindowClosing {
         composer: u32,
+    },
+    /// The person closed the window of the mail `message`.
+    MessageWindowClosing {
+        message: MessageId,
     },
     Flush {
         reply: oneshot::Sender<()>,
@@ -392,6 +401,13 @@ impl BridgeHandle {
     /// The close button of the window of the message `composer` was pressed.
     pub fn composer_window_closing(&self, composer: u32) {
         self.tell(Request::ComposerWindowClosing { composer });
+    }
+
+    /// The close button of the window of the mail `message` was pressed.
+    pub fn message_window_closing(&self, message: i64) {
+        self.tell(Request::MessageWindowClosing {
+            message: MessageId(message),
+        });
     }
 
     /// Save anything pending (the window size); returns once written.
@@ -594,6 +610,11 @@ impl<H: Host> Bridge<H> {
             Request::ComposerWindowClosing { composer } => {
                 tracing::debug!(composer, "a composer window's close button");
                 let outcome = self.state.composer_window_closing(composer);
+                self.carry_out(outcome);
+            }
+            Request::MessageWindowClosing { message } => {
+                tracing::debug!("a message window's close button");
+                let outcome = self.state.message_window_closing(message);
                 self.carry_out(outcome);
             }
             Request::TextFileSaved { outcome } => {
@@ -858,6 +879,14 @@ impl<H: Host> Bridge<H> {
             Effect::CloseComposerWindow { composer } => {
                 tracing::info!(composer, "closing a composer window");
                 self.host.close_composer_window(composer);
+            }
+            Effect::ShowMessageWindow { message, title } => {
+                tracing::info!("opening a message window");
+                self.host.show_message_window(message, &title);
+            }
+            Effect::CloseMessageWindow { message } => {
+                tracing::info!("closing a message window");
+                self.host.close_message_window(message);
             }
             Effect::StartSignIn {
                 sign_in,

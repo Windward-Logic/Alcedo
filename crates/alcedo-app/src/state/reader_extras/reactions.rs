@@ -351,22 +351,28 @@ pub(in crate::state) fn react(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     if sending::is_busy(state) || state.extras.reactions.is_sending() {
-        notices::say(
+        notices::say_for_message(
             state,
+            id,
             tr!("Wait until the current message finishes sending."),
             out,
         );
         return Ok(());
     }
     if !is_single_reaction_emoji(&emoji) {
-        notices::say(state, tr!("That emoji can't be sent as a reaction."), out);
+        notices::say_for_message(
+            state,
+            id,
+            tr!("That emoji can't be sent as a reaction."),
+            out,
+        );
         return Ok(());
     }
     let envelope = envelope_of_message(state, id)
         .cloned()
         .ok_or(IntentError::UnknownMessage)?;
     if let Some(reason) = block_reason(state, id, &envelope) {
-        notices::say(state, reason.to_string(), out);
+        notices::say_for_message(state, id, reason.to_string(), out);
         return Ok(());
     }
     if own_emojis(state, id, &envelope).contains(&emoji) {
@@ -468,8 +474,9 @@ fn sent(state: &mut AppState, out: &mut Outcome) {
         &account,
         String::new(),
     );
-    notices::say(
+    notices::say_for_message(
         state,
+        pending.target,
         trf!("Sent reaction {emoji}", emoji = pending.emoji),
         out,
     );
@@ -496,7 +503,12 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
         &account,
         String::new(),
     );
-    notices::say(state, trf!("Send failed: {reason}", reason = reason), out);
+    notices::say_for_message(
+        state,
+        pending.target,
+        trf!("Send failed: {reason}", reason = reason),
+        out,
+    );
     readers_changed(state, pending.target, out);
 }
 

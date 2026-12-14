@@ -63,6 +63,8 @@ struct Recorded {
     /// Composer windows opened (with their titles) and closed, in order.
     shown_windows: Vec<(u32, String)>,
     closed_windows: Vec<u32>,
+    shown_message_windows: Vec<(MessageId, String)>,
+    closed_message_windows: Vec<MessageId>,
     /// The message each file dialog stood over.
     pick_parents: Vec<u32>,
     /// Photo dialogs shown.
@@ -131,6 +133,20 @@ impl Host for FakeHost {
     }
     fn close_composer_window(&self, composer: u32) {
         self.recorded.lock().unwrap().closed_windows.push(composer);
+    }
+    fn show_message_window(&self, message: MessageId, title: &str) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .shown_message_windows
+            .push((message, title.to_string()));
+    }
+    fn close_message_window(&self, message: MessageId) {
+        self.recorded
+            .lock()
+            .unwrap()
+            .closed_message_windows
+            .push(message);
     }
     fn save_local_draft(&self, composer: u32, local: LocalDraft) {
         self.recorded
@@ -1575,6 +1591,32 @@ async fn a_window_opens_for_its_message_and_its_close_button_goes_through_the_pa
         .unwrap();
 
     assert_eq!(app.recorded.lock().unwrap().closed_windows, [id]);
+}
+
+#[tokio::test]
+async fn a_mail_opens_in_a_window_of_its_own_and_its_close_button_closes_it() {
+    let mut app = start(MockFixture::standard(base()));
+    let id = app.fixture.envelopes[0].id;
+    app.open(id).await;
+    app.bridge
+        .intent(Intent::Message {
+            id,
+            action: alcedo_app::contract::MessageAction::OpenWindow,
+        })
+        .await
+        .unwrap();
+    {
+        let recorded = app.recorded.lock().unwrap();
+        assert_eq!(recorded.shown_message_windows.len(), 1);
+        assert_eq!(recorded.shown_message_windows[0].0, id);
+    }
+
+    app.bridge.message_window_closing(id.0);
+    app.bridge
+        .list_window(ViewKey::Everything, 0, 1)
+        .await
+        .unwrap();
+    assert_eq!(app.recorded.lock().unwrap().closed_message_windows, [id]);
 }
 
 #[tokio::test]

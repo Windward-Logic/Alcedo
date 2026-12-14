@@ -1,5 +1,6 @@
-//! The app's windows: the main one and a window for each message written in
-//! a window of its own (GNOME's detached composer). Both are built by
+//! The app's windows: the main one, a window for each message written in
+//! a window of its own (GNOME's detached composer) and one for each mail read
+//! in a window of its own (GNOME's message window). All are built by
 //! [`mail_window`], so the load and new-window rules of [`webview_policy`]
 //! hold for every window, and the capability file grants IPC to these labels
 //! only (see `capabilities/main.json`). Windows open and close only from
@@ -33,6 +34,10 @@ pub const MAIN_WINDOW: &str = "main";
 /// the opening's number. The capability file names the same pattern.
 const COMPOSER_WINDOW_PREFIX: &str = "composer-";
 
+/// The start of a message window's label; the rest is the mail's id and the
+/// opening's number. The capability file names the same pattern.
+const MESSAGE_WINDOW_PREFIX: &str = "message-";
+
 /// Smallest main window, the same as the settings clamp.
 pub const MIN_WINDOW_SIZE: (f64, f64) = (640.0, 480.0);
 
@@ -41,6 +46,11 @@ pub const HELP_WINDOW: &str = "help";
 
 /// GNOME's help window (`help.rs`: 900 by 640).
 const HELP_WINDOW_SIZE: (f64, f64) = (900.0, 640.0);
+
+/// GNOME's message window (`message_window.rs`: 900 by 700), and the smallest
+/// it may be.
+const MESSAGE_WINDOW_SIZE: (f64, f64) = (900.0, 700.0);
+const MIN_MESSAGE_WINDOW_SIZE: (f64, f64) = (480.0, 400.0);
 
 /// GNOME's composer window: its default size, and the smallest it may be.
 const COMPOSER_WINDOW_SIZE: (f64, f64) = (720.0, 640.0);
@@ -76,6 +86,33 @@ impl ComposerWindowLabels {
     /// The label of `composer`'s open window, if it has one.
     pub fn of(&self, composer: u32) -> Option<&str> {
         self.labels.get(&composer).map(String::as_str)
+    }
+}
+
+/// The label of each mail's window, as last opened; the same rule as
+/// [`ComposerWindowLabels`] (each opening gets a label of its own), so a
+/// window opened again just after it closed never meets the old one.
+#[derive(Debug, Default)]
+pub struct MessageWindowLabels {
+    labels: HashMap<i64, String>,
+    openings: u32,
+}
+
+impl MessageWindowLabels {
+    /// The label to show `message` in: its open window's, or a new one.
+    pub fn for_showing(&mut self, message: i64) -> String {
+        if let Some(label) = self.labels.get(&message) {
+            return label.clone();
+        }
+        self.openings = self.openings.wrapping_add(1);
+        let label = format!("{MESSAGE_WINDOW_PREFIX}{message}-{}", self.openings);
+        self.labels.insert(message, label.clone());
+        label
+    }
+
+    /// The label of `message`'s window, which is closing: forgotten here.
+    pub fn take(&mut self, message: i64) -> Option<String> {
+        self.labels.remove(&message)
     }
 }
 
@@ -242,6 +279,45 @@ pub fn show_composer_window(
         }
     });
     Ok(())
+}
+
+/// The window `label` of the mail `message`, named `title`; one already open
+/// is brought forward. Its close button asks the state, which closes it.
+pub fn show_message_window(
+    app: &AppHandle,
+    label: &str,
+    message: i64,
+    title: &str,
+    trusted: TrustedOrigins,
+    spell_language: &str,
+) -> tauri::Result<()> {
+    if let Some(window) = app.get_webview_window(label) {
+        window.unminimize()?;
+        return window.set_focus();
+    }
+    let bridge = app.state::<BridgeHandle>().inner().clone();
+    let window = mail_window(app, label, trusted.clone(), bridge.clone())
+        .title(title)
+        .inner_size(MESSAGE_WINDOW_SIZE.0, MESSAGE_WINDOW_SIZE.1)
+        .min_inner_size(MIN_MESSAGE_WINDOW_SIZE.0, MIN_MESSAGE_WINDOW_SIZE.1)
+        .build()?;
+    finish(&window, spell_language, trusted)?;
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            bridge.message_window_closing(message);
+        }
+    });
+    Ok(())
+}
+
+/// The mail left its window `label` (deleted, moved, or the window was
+/// closed): the window goes, without asking.
+pub fn close_message_window(app: &AppHandle, label: &str) -> tauri::Result<()> {
+    match app.get_webview_window(label) {
+        Some(window) => window.destroy(),
+        None => Ok(()),
+    }
 }
 
 /// The message left its window `label` (sent, discarded): the window goes,
@@ -555,6 +631,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_mail_keeps_its_windows_label_while_it_is_open_and_a_new_opening_gets_a_new_one() {
+        let mut labels = MessageWindowLabels::default();
+        let first = labels.for_showing(42);
+        assert_eq!(labels.for_showing(42), first);
+        assert!(names("message-*", &first));
+        assert_eq!(labels.take(42), Some(first.clone()));
+        assert_eq!(labels.take(42), None);
+        assert_ne!(labels.for_showing(42), first);
+    }
+
+    #[test]
+    fn message_window_labels_match_the_capability_pattern() {
+        let label = MessageWindowLabels::default().for_showing(42);
+        let capability = capability();
+        let pattern = strings(&capability["windows"])[2];
+        let prefix = pattern.strip_suffix('*').expect("a prefix pattern");
+        assert!(label.starts_with(prefix));
+        assert_eq!(prefix, MESSAGE_WINDOW_PREFIX);
     }
 
     #[test]

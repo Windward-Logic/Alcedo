@@ -116,6 +116,9 @@ pub trait MainWindow: Send {
     /// Show it (hidden, minimised or behind) and give it the keyboard.
     fn present(&mut self);
     fn hide(&mut self);
+    /// Build it again and show it: it was closed while a pop-out or a message
+    /// window kept the app running.
+    fn rebuild(&mut self);
     /// Every window's frame takes this theme (`None`: follow the desktop and
     /// pin nothing).
     fn set_frame_theme(&mut self, theme: Option<ThemeName>);

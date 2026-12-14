@@ -30,6 +30,7 @@ use tauri::{App, AppHandle, Manager, Monitor, RunEvent, Wry};
 use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
 use crate::host::TauriHost;
+use crate::main_window_rebuild::MainWindowRebuild;
 use crate::platform::choose::{self, Choices, Os};
 use crate::platform::e2e_backends::E2eSwitches;
 use crate::platform::fakes::Recording;
@@ -435,20 +436,37 @@ fn start_bridge_and_window(
     );
     app.manage(bridge.clone());
     app.state::<LaunchInbox>().open(bridge.clone());
-    open_main_window(app, bridge, trusted, &saved_window, &spell_language)
+    open_main_window(
+        app.handle(),
+        bridge,
+        trusted,
+        &saved_window,
+        &spell_language,
+    )
 }
 
 /// The main window ([`windows::open_main_window`]), with what only it has:
 /// its size, place and maximised state from the last run, rounded corners,
 /// and its events told to the bridge.
 fn open_main_window(
-    app: &App,
+    app: &AppHandle,
     bridge: BridgeHandle,
     trusted: TrustedOrigins,
     saved: &SavedWindow,
     spell_language: &str,
 ) -> tauri::Result<()> {
     let placing = window_placing();
+    match app.try_state::<MainWindowRebuild>() {
+        Some(rebuild) => rebuild.opened(placing),
+        None => {
+            app.manage(MainWindowRebuild::new(
+                trusted.clone(),
+                spell_language.to_owned(),
+                *saved,
+                placing,
+            ));
+        }
+    }
     let restore = restore_plan(saved, &work_areas(app), placing);
     tracing::debug!(?placing, ?restore, "opening the main window");
     let window = windows::open_main_window(app, bridge.clone(), trusted, &restore, spell_language)?;
@@ -458,12 +476,52 @@ fn open_main_window(
         placing,
         window_is_dark,
     }));
-    let frame = FrameState::default();
-    app.manage(frame.clone());
+    // The same frame state on a rebuilt window: the page reads it by command.
+    let frame = match app.try_state::<FrameState>() {
+        Some(frame) => frame.inner().clone(),
+        None => {
+            let frame = FrameState::default();
+            app.manage(frame.clone());
+            frame
+        }
+    };
     #[cfg(target_os = "linux")]
     window_frame::install(&window, frame)?;
     main_window_events::forward(&window, bridge);
     Ok(())
+}
+
+/// Build the main window again, as it was when it closed. Main thread.
+/// One already there is only brought forward.
+pub fn rebuild_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(windows::MAIN_WINDOW) {
+        let shown = window
+            .show()
+            .and_then(|()| window.unminimize())
+            .and_then(|()| window.set_focus());
+        if let Err(err) = shown {
+            tracing::warn!(%err, "the main window did not come forward");
+        }
+        return;
+    }
+    let (Some(rebuild), Some(bridge)) = (
+        app.try_state::<MainWindowRebuild>(),
+        app.try_state::<BridgeHandle>(),
+    ) else {
+        tracing::warn!("no main window to build again: the app is starting or closing");
+        return;
+    };
+    let saved = rebuild.saved_now();
+    tracing::info!("building the main window again");
+    if let Err(err) = open_main_window(
+        app,
+        bridge.inner().clone(),
+        rebuild.trusted.clone(),
+        &saved,
+        &rebuild.spell_language,
+    ) {
+        tracing::warn!(%err, "the main window could not be built again");
+    }
 }
 
 /// Whether this window system lets the app place its window: Wayland does
@@ -479,7 +537,7 @@ fn window_placing() -> Placing {
 
 /// The monitors' work areas in logical pixels, each by its own scale, the
 /// primary one first when the system knows it (never on Wayland).
-fn work_areas(app: &App) -> Vec<Rect> {
+fn work_areas(app: &AppHandle) -> Vec<Rect> {
     let monitors = match app.available_monitors() {
         Ok(monitors) => monitors,
         Err(err) => {

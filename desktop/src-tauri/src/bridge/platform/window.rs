@@ -47,6 +47,10 @@ pub(super) fn carry_out<H: Host>(bridge: &mut Bridge<H>, call: WindowCall) {
             tracing::info!("bringing the main window forward");
             bridge.platform.main_window.present();
         }
+        WindowCall::Rebuild => {
+            tracing::info!("building the main window again");
+            bridge.platform.main_window.rebuild();
+        }
         WindowCall::Hide => {
             tracing::info!("hiding the main window");
             bridge.platform.main_window.hide();

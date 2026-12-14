@@ -15,9 +15,7 @@ use alcedo_i18n::tr;
 use crate::launch_args::{LaunchRequest, read_command_line, read_opened_urls};
 use crate::mailto::MailtoPrefill;
 use crate::state::asking::{self, Ask};
-use crate::state::desktop::PlatformCall;
-use crate::state::desktop::window_state::WindowCall;
-use crate::state::{AppState, Effect, Outcome, composing, folder_pane, notices};
+use crate::state::{AppState, Outcome, composing, folder_pane, notices};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LaunchEvent {
@@ -66,8 +64,7 @@ pub(super) fn on_event(state: &mut AppState, event: LaunchEvent, out: &mut Outco
     // Another start, with or without a link, brings the window forward
     // (GNOME's `activate`), from the tray or behind other windows.
     if is_second {
-        out.effects
-            .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
+        super::window_state::present(state, out);
     }
     if let Some(link) = link {
         state.desktop.launch.waiting = Some(link);

@@ -12,7 +12,7 @@
 use alcedo_core::MessageId;
 use serde::{Deserialize, Serialize};
 
-use super::dto::{ConfirmDto, ReaderDto};
+use super::dto::{ActionIcon, ConfirmDto, ReaderDto, ReplyMode};
 use super::pgp::PgpBannerDto;
 
 /// Everything the reader shows for one message beyond the headers, the body
@@ -61,6 +61,15 @@ pub enum MessageAction {
     /// Enter or a double click on a row: the message in a window of its own.
     OpenWindow,
     CloseWindow,
+    /// A message window's toolbar: a new message, in a window of its own.
+    Compose,
+    /// A message window's Reply, Reply All or Reply to List, in a window of
+    /// its own (the main window may be closed).
+    Reply {
+        mode: ReplyMode,
+    },
+    /// A message window's Forward, in a window of its own.
+    Forward,
     /// The Autocrypt banner's "Use key".
     AcceptAutocrypt,
     /// The signature banner's "Show details".
@@ -246,4 +255,19 @@ pub struct MessageWindowDto {
     /// The question over this window; the main window's are in
     /// [`Snapshot::confirm`](super::Snapshot).
     pub confirm: Option<ConfirmDto>,
+    /// GNOME's message window header: Compose, Reply, Reply All, Reply to
+    /// List (only for a mailing list) and Forward. Rust words them and says
+    /// which can be pressed.
+    pub toolbar: Vec<MessageButtonDto>,
+}
+
+/// One button of a message window's toolbar.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MessageButtonDto {
+    /// Sent back in `Intent::Message` with the window's message.
+    pub action: MessageAction,
+    pub label: String,
+    pub icon: ActionIcon,
+    pub enabled: bool,
 }

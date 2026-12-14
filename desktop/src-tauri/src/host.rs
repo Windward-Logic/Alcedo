@@ -7,13 +7,14 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{HelpTopic, Patch, SettingsDto, ThemeName};
+use alcedo_core::MessageId;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::bridge::{Host, PATCH_EVENT, PickDone, SaveDone};
 use crate::settings_store;
 use crate::webview_policy::{TrustedOrigins, help_page_url};
-use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW};
+use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW, MessageWindowLabels};
 
 /// The picture types GNOME's photo dialog offers (JPEG, PNG, GIF, WebP).
 const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp"];
@@ -37,6 +38,8 @@ pub struct TauriHost {
     /// The label of each message's window. Only the bridge task calls the
     /// host, so the lock is never waited on; no window call is made under it.
     composer_windows: Mutex<ComposerWindowLabels>,
+    /// The same for the windows of mails being read.
+    message_windows: Mutex<MessageWindowLabels>,
 }
 
 impl TauriHost {
@@ -54,7 +57,14 @@ impl TauriHost {
             trusted,
             spell_language,
             composer_windows: Mutex::default(),
+            message_windows: Mutex::default(),
         }
+    }
+
+    fn message_windows(&self) -> MutexGuard<'_, MessageWindowLabels> {
+        self.message_windows
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn composer_windows(&self) -> MutexGuard<'_, ComposerWindowLabels> {
@@ -208,6 +218,44 @@ impl Host for TauriHost {
         });
         if let Err(err) = queued {
             tracing::debug!(%err, "the composer window went with the app");
+        }
+    }
+
+    fn show_message_window(&self, message: MessageId, title: &str) {
+        let label = self.message_windows().for_showing(message.0);
+        let app = self.app.clone();
+        let title = title.to_owned();
+        let trusted = self.trusted.clone();
+        let spell_language = self.spell_language.clone();
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::show_message_window(
+                &app,
+                &label,
+                message.0,
+                &title,
+                trusted,
+                &spell_language,
+            ) {
+                tracing::warn!(%err, "a message window could not open");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::warn!(%err, "no message window: the app is closing");
+        }
+    }
+
+    fn close_message_window(&self, message: MessageId) {
+        let Some(label) = self.message_windows().take(message.0) else {
+            return;
+        };
+        let app = self.app.clone();
+        let queued = self.app.run_on_main_thread(move || {
+            if let Err(err) = windows::close_message_window(&app, &label) {
+                tracing::warn!(%err, "a message window could not close");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::debug!(%err, "a message window went with the app");
         }
     }
 

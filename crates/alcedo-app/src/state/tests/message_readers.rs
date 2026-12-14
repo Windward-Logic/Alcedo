@@ -105,17 +105,3 @@ fn a_window_reader_is_in_the_snapshot_and_its_body_makes_a_patch() {
             .is_some_and(|r| r.doc_url.is_some())
     );
 }
-
-#[test]
-fn the_window_buttons_wait_for_their_task() {
-    let mut session = Session::inbox();
-    let id = session.row(0);
-    let refused = session.state.apply_intent(
-        Intent::Message {
-            id,
-            action: crate::contract::MessageAction::OpenWindow,
-        },
-        &base(),
-    );
-    assert!(matches!(refused, Err(IntentError::NotYet { .. })));
-}

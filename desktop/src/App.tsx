@@ -194,6 +194,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               density={settings.list_density}
               fontPx={screen.appearance.application_font_px}
               onSelect={(id, mode) => send({ type: 'Select', ids: [id], mode })}
+              onOpenWindow={(id) => send({ type: 'Message', id, action: { kind: 'open_window' } })}
               onRunAction={runAction}
               onSetSeen={(id, seen) => send({ type: 'SetSeen', target: { kind: 'message', id }, seen })}
               onSetFlagged={(id, flagged) => send({ type: 'SetFlagged', target: { kind: 'message', id }, flagged })}

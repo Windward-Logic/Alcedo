@@ -33,6 +33,7 @@ pub enum Call {
     Copied(String),
     Badge { unread: u32, urgent: bool },
     Presented,
+    Rebuilt,
     Hidden,
     FrameTheme(Option<ThemeName>),
 }
@@ -173,6 +174,9 @@ impl MainWindow for Fake {
     }
     fn hide(&mut self) {
         self.0.push(Call::Hidden);
+    }
+    fn rebuild(&mut self) {
+        self.0.push(Call::Rebuilt);
     }
     fn set_frame_theme(&mut self, theme: Option<ThemeName>) {
         self.0.push(Call::FrameTheme(theme));

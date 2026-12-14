@@ -21,6 +21,7 @@ mod help_page;
 mod host;
 mod local_files;
 mod main_window_events;
+mod main_window_rebuild;
 mod platform;
 pub mod protocol;
 /// Not used by the app yet: the Windows start-up installs it (Phase 4.3).

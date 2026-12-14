@@ -7,7 +7,6 @@
 //! notifications, takes the icon away and ends the app.
 
 use crate::state::desktop::PlatformCall;
-use crate::state::desktop::window_state::WindowCall;
 use crate::state::{AppState, Effect, Outcome};
 pub use crate::tray::{TrayEvent, TrayLabels};
 
@@ -37,8 +36,7 @@ pub(in crate::state) struct TrayArea {
 pub(super) fn on_event(state: &mut AppState, event: TrayEvent, out: &mut Outcome) {
     match event {
         TrayEvent::Activate | TrayEvent::ShowWindow => {
-            out.effects
-                .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
+            super::window_state::present(state, out);
         }
         TrayEvent::Quit => quit(state, out),
     }

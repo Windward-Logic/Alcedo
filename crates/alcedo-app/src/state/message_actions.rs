@@ -26,9 +26,11 @@ pub(super) fn act<Tz: TimeZone>(
         MessageAction::ViewSource | MessageAction::SaveSource | MessageAction::CloseSource => {
             raw_source::act(state, id, action, out)
         }
-        MessageAction::OpenWindow | MessageAction::CloseWindow => {
-            message_windows::act(state, id, action, now, out)
-        }
+        MessageAction::OpenWindow
+        | MessageAction::CloseWindow
+        | MessageAction::Compose
+        | MessageAction::Reply { .. }
+        | MessageAction::Forward => message_windows::act(state, id, action, now, out),
         MessageAction::AcceptAutocrypt
         | MessageAction::ShowPgpDetails
         | MessageAction::ClosePgpDetails => reader_pgp::act(state, id, action, out),

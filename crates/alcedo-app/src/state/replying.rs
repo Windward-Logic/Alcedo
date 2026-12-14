@@ -14,6 +14,7 @@ use chrono::{DateTime, TimeZone};
 
 use super::asking::Ask;
 use super::composing::Place;
+use super::reader_extras::envelope_of_message;
 use super::{AppState, IntentError, Outcome, asking, composing};
 use crate::compose_attachments::strip_cid_images;
 use crate::compose_rules::from_label;
@@ -63,7 +64,8 @@ pub(super) fn start<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    if state.list.find(id).is_none() || state.open_id() != Some(id) {
+    // The main reader's message, or one in a window of its own.
+    if envelope_of_message(state, id).is_none() || state.reader_of(id).is_none() {
         return Err(IntentError::UnknownMessage);
     }
     if place == Place::Inline
@@ -140,7 +142,7 @@ fn prepare<Tz: TimeZone>(
     reply: Reply,
     now: &DateTime<Tz>,
 ) -> Result<Prepared, IntentError> {
-    let envelope = state.list.find(id).ok_or(IntentError::UnknownMessage)?;
+    let envelope = envelope_of_message(state, id).ok_or(IntentError::UnknownMessage)?;
     let body = state
         .reader_of(id)
         .and_then(|reader| reader.body.as_ref())

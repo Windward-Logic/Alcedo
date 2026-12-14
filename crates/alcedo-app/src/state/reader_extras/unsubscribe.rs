@@ -175,6 +175,6 @@ pub(in crate::state) fn finished(
         &account,
         String::new(),
     );
-    notices::say(state, message, out);
+    notices::say_for_message(state, id, message, out);
     readers_changed(state, id, out);
 }

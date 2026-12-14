@@ -214,6 +214,13 @@ pub enum Effect {
     ShowComposerWindow { composer: u32, title: String },
     /// Close the window of the message `composer`, which has left it.
     CloseComposerWindow { composer: u32 },
+    /// Open the window of the mail `message`, named `title`, or bring it
+    /// forward when it is open. Its page shows the reader from
+    /// `Snapshot::message_windows`.
+    ShowMessageWindow { message: MessageId, title: String },
+    /// Close the window of the mail `message`, which has left the store or
+    /// whose window was closed (nothing is asked first).
+    CloseMessageWindow { message: MessageId },
     /// Close the app.
     Quit,
     /// Run the browser sign-in `sign_in` of `email` with `provider`, on a
@@ -891,6 +898,7 @@ impl AppState {
         let next = adjacent_after_removed(&rows, ids);
         self.restoring
             .release(&ids.iter().copied().collect::<Vec<_>>());
+        message_windows::messages_left(self, ids, out);
         self.list.retain(|envelope| !ids.contains(&envelope.id));
         self.drop_unlisted_selection();
         if self.selection.is_empty()

@@ -51,6 +51,15 @@ impl MainWindow for TauriMainWindow {
         self.on_main_window("hide", |window| window.hide());
     }
 
+    fn rebuild(&mut self) {
+        let app = self.app.clone();
+        let handle = app.clone();
+        let queued = app.run_on_main_thread(move || crate::startup::rebuild_main_window(&handle));
+        if let Err(err) = queued {
+            tracing::debug!(%err, "the app is closing");
+        }
+    }
+
     fn set_frame_theme(&mut self, theme: Option<ThemeName>) {
         let app = self.app.clone();
         let handle = app.clone();

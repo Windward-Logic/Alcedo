@@ -6,8 +6,8 @@ use alcedo_i18n::trs;
 
 use super::{ActionContext, ActionSpec, Binding, Category, PaletteEntry};
 use crate::contract::{
-    ActionIcon, ActionScope, ColorScheme, ColumnChange, ContactsAction, Intent, PickerMode,
-    ReadingPane, ReplyMode, RulesAction, SelectMode, SettingChange, Target, ViewKey,
+    ActionIcon, ActionScope, ColorScheme, ColumnChange, ContactsAction, Intent, MessageAction,
+    PickerMode, ReadingPane, ReplyMode, RulesAction, SelectMode, SettingChange, Target, ViewKey,
 };
 use crate::folder_menu::{
     FOLDER_ACCOUNT_SETTINGS, FOLDER_DELETE, FOLDER_DELETE_BEFORE, FOLDER_EMPTY, FOLDER_MARK_READ,
@@ -268,6 +268,21 @@ pub const ACTIONS: &[ActionSpec] = &[
         palette: palette(Category::Mail, ActionIcon::Forward, &[]),
         enabled_when: has_one_selected,
         intent: |context| context.only_selected.map(|id| Intent::Forward { id }),
+        ..PLAIN
+    },
+    // GNOME opens the message in a window of its own on Enter or a double
+    // click (`connect_activate`); it has no menu entry or palette row.
+    ActionSpec {
+        id: "win.mail-open-window",
+        label: || trs!("Open in New Window"),
+        bindings: &[fixed(List, &["Return"])],
+        enabled_when: has_one_selected,
+        intent: |context| {
+            context.only_selected.map(|id| Intent::Message {
+                id,
+                action: MessageAction::OpenWindow,
+            })
+        },
         ..PLAIN
     },
     // GNOME's "in New Window" replies: in the reader's Reply and Forward

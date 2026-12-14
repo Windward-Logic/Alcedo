@@ -271,7 +271,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::OpenPreferences => preferences::open(state, &mut out),
         Intent::ManageSnippets => {
             preferences::open_on_tab(state, PreferencesTab::Composing, &mut out);
-            desktop::window_state::present(&mut out);
+            desktop::window_state::present(state, &mut out);
         }
         Intent::ClosePreferences { id } => preferences::close(state, id, &mut out)?,
         Intent::OpenAccountSettings { account } => {

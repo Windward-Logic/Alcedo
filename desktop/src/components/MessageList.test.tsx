@@ -13,6 +13,7 @@ function renderList(list: ListMeta, rows = standardScreen.window.rows) {
   const fake = fakeIpc({ ...standardScreen.snapshot, list }, rows);
   const actions = {
     onSelect: vi.fn(),
+    onOpenWindow: vi.fn(),
     onSetSeen: vi.fn(),
     onSetFlagged: vi.fn(),
     onToggleThread: vi.fn(),
@@ -69,6 +70,7 @@ describe('MessageList', () => {
           density={density}
           fontPx={fontPx}
           onSelect={none}
+          onOpenWindow={none}
           onSetSeen={none}
           onSetFlagged={none}
           onToggleThread={none}
@@ -159,6 +161,15 @@ describe('MessageList', () => {
     expect(passedOn).toBe(false);
     expect(onOpenMenu.mock.calls).toEqual([[id, { x: 30, y: 40 }]]);
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('asks for the message in a window of its own where a row is double clicked', async () => {
+    const { onOpenWindow } = renderList(standardScreen.snapshot.list);
+    const { id, subject } = plainRow;
+
+    fireEvent.doubleClick(await rowOf(subject));
+
+    expect(onOpenWindow.mock.calls).toEqual([[id]]);
   });
 
   it('puts only the id of the dragged row into the drag', async () => {

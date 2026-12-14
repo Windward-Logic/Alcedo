@@ -8,11 +8,11 @@
 
 use std::collections::VecDeque;
 
-use alcedo_core::AccountId;
+use alcedo_core::{AccountId, MessageId};
 use alcedo_i18n::tr;
 
 use super::deleting::toasts_patch;
-use super::{AppState, Outcome};
+use super::{AppState, Outcome, desktop};
 use crate::contract::{ToastDto, ViewKey};
 use crate::folder_bar::find_default_folder;
 
@@ -37,6 +37,16 @@ impl ToastAction {
     }
 }
 
+/// The window a toast shows in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    Main,
+    /// The window of a message being written.
+    Composer(u32),
+    /// The window of a mail being read.
+    MessageWindow(MessageId),
+}
+
 #[derive(Debug)]
 struct Notice {
     toast: ToastDto,
@@ -51,9 +61,17 @@ pub(super) struct Notices {
 impl Notices {
     /// Show `text` under `id`. The same words already showing are replaced, so
     /// an error that repeats keeps one toast, with its time started again.
-    fn say(&mut self, id: u32, text: String, window: Option<u32>, action: Option<ToastAction>) {
-        self.shown
-            .retain(|notice| notice.toast.text != text || notice.toast.window != window);
+    fn say(&mut self, id: u32, text: String, place: Place, action: Option<ToastAction>) {
+        let (window, message_window) = match place {
+            Place::Main => (None, None),
+            Place::Composer(composer) => (Some(composer), None),
+            Place::MessageWindow(message) => (None, Some(message)),
+        };
+        self.shown.retain(|notice| {
+            notice.toast.text != text
+                || notice.toast.window != window
+                || notice.toast.message_window != message_window
+        });
         self.shown.push_back(Notice {
             toast: ToastDto {
                 id,
@@ -63,7 +81,7 @@ impl Notices {
                 action_label: action.map(ToastAction::label),
                 timeout_ms: Some(NOTICE_MS),
                 window,
-                message_window: None,
+                message_window,
             },
             action,
         });
@@ -87,6 +105,14 @@ impl Notices {
         self.shown.len() != before
     }
 
+    /// The window of `message` closed: its toasts go with it.
+    fn forget_message_window(&mut self, message: MessageId) -> bool {
+        let before = self.shown.len();
+        self.shown
+            .retain(|notice| notice.toast.message_window != Some(message));
+        self.shown.len() != before
+    }
+
     /// The button of toast `id`, which is used up: the toast goes with it.
     fn take_action(&mut self, id: u32) -> Option<ToastAction> {
         let at = self
@@ -102,10 +128,44 @@ impl Notices {
 }
 
 /// Show `text` as a toast in the main window.
+///
+/// With the main window closed (only a pop-out or a message window is open)
+/// a toast for it has nowhere to show and is dropped, as in GNOME. Rebuilt
+/// later, the window would otherwise show something long past.
 pub(super) fn say(state: &mut AppState, text: String, out: &mut Outcome) {
+    if !desktop::window_state::is_open(state) {
+        tracing::debug!("a toast for the closed main window was dropped");
+        return;
+    }
     let id = state.removals.next_id();
-    state.notices.say(id, text, None, None);
+    state.notices.say(id, text, Place::Main, None);
     out.patch(toasts_patch(state));
+}
+
+/// Show `text`, which is about the mail `message`, in that mail's window
+/// when it has one (GNOME's message window has a toast overlay of its own),
+/// else in the main window.
+pub(super) fn say_for_message(
+    state: &mut AppState,
+    message: MessageId,
+    text: String,
+    out: &mut Outcome,
+) {
+    if !state.window_readers.contains_key(&message) {
+        return say(state, text, out);
+    }
+    let id = state.removals.next_id();
+    state
+        .notices
+        .say(id, text, Place::MessageWindow(message), None);
+    out.patch(toasts_patch(state));
+}
+
+/// The window of the mail `message` closed: its toasts go with it.
+pub(super) fn forget_message_window(state: &mut AppState, message: MessageId, out: &mut Outcome) {
+    if state.notices.forget_message_window(message) {
+        out.patch(toasts_patch(state));
+    }
 }
 
 /// Show `text` in the main window with a button that does `action`.
@@ -115,8 +175,11 @@ pub(super) fn say_with_action(
     action: ToastAction,
     out: &mut Outcome,
 ) {
+    if !desktop::window_state::is_open(state) {
+        return;
+    }
     let id = state.removals.next_id();
-    state.notices.say(id, text, None, Some(action));
+    state.notices.say(id, text, Place::Main, Some(action));
     out.patch(toasts_patch(state));
 }
 
@@ -140,7 +203,8 @@ pub(super) fn press_action(state: &mut AppState, id: u32, out: &mut Outcome) -> 
 pub(super) fn say_about(state: &mut AppState, composer: u32, text: String, out: &mut Outcome) {
     let id = state.removals.next_id();
     let window = state.composing.is_window(composer).then_some(composer);
-    state.notices.say(id, text, window, None);
+    let place = window.map_or(Place::Main, Place::Composer);
+    state.notices.say(id, text, place, None);
     out.patch(toasts_patch(state));
 }
 

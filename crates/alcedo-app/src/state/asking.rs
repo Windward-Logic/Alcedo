@@ -18,6 +18,7 @@ use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
 use super::{
     AppState, IntentError, Outcome, activity, composing, deleting, drafting, folding, intents,
+    message_windows,
 };
 use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
@@ -133,9 +134,31 @@ impl Ask {
     }
 }
 
+impl Ask {
+    /// The mail the question is about, when the mail has a window of its own
+    /// the question is asked in (GNOME parents such a dialog to that window).
+    fn message(&self) -> Option<MessageId> {
+        match self {
+            Ask::Unsubscribe(message) => Some(*message),
+            _ => None,
+        }
+    }
+}
+
 pub(super) fn ask(state: &mut AppState, ask: Ask, out: &mut Outcome) {
     let id = state.overlays.next_id();
     let question = Question { id, ask };
+    if let Some(message) = question
+        .ask
+        .message()
+        .filter(|message| state.window_readers.contains_key(message))
+    {
+        // Asked once per window; the main window's own question is not
+        // touched, so one in a window never hides the other.
+        state.overlays.message_questions.insert(message, question);
+        message_windows::changed(state, message, out);
+        return;
+    }
     match question
         .ask
         .composer()
@@ -195,11 +218,20 @@ fn drop_unaskable(state: &mut AppState) {
 enum Asked {
     Main,
     Window(u32),
+    MessageWindow(MessageId),
 }
 
 fn find_question(state: &AppState, id: u32) -> Option<(Asked, &Question)> {
     if let Some(question) = state.overlays.questions.iter().find(|q| q.id == id) {
         return Some((Asked::Main, question));
+    }
+    if let Some((message, question)) = state
+        .overlays
+        .message_questions
+        .iter()
+        .find(|(_, question)| question.id == id)
+    {
+        return Some((Asked::MessageWindow(*message), question));
     }
     state
         .overlays
@@ -230,7 +262,17 @@ fn take_question(
             composing::patch(state, window, out);
             question
         }
+        Asked::MessageWindow(message) => {
+            let question = state.overlays.message_questions.remove(&message);
+            message_windows::changed(state, message, out);
+            question
+        }
     }
+}
+
+/// The window of the mail `message` closed: its question goes with it.
+pub(super) fn forget_message_window(state: &mut AppState, message: MessageId) {
+    state.overlays.message_questions.remove(&message);
 }
 
 /// The window of `composer` closed: its question goes with it.
@@ -419,6 +461,11 @@ impl AppState {
             .questions
             .iter()
             .find_map(|question| self.question_dto(question))
+    }
+
+    /// The question over the window of the mail `message`, if it has one.
+    pub(super) fn message_window_confirm_dto(&self, message: MessageId) -> Option<ConfirmDto> {
+        self.question_dto(self.overlays.message_questions.get(&message)?)
     }
 
     /// The question over the window of `composer`, if it has one.

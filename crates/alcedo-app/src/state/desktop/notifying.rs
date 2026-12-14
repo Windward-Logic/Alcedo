@@ -18,7 +18,7 @@ use alcedo_i18n::{tr, trf};
 use chrono::{DateTime, FixedOffset, TimeZone};
 
 use super::PlatformCall;
-use super::window_state::{WindowCall, is_attended};
+use super::window_state::is_attended;
 use crate::contract::{Intent, SelectMode, ViewKey};
 use crate::delete_text::DeleteToast;
 use crate::message_list::row::conversation_members_ordered;
@@ -528,8 +528,7 @@ fn open(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
         tried_folder: false,
         list_arrived: false,
     };
-    out.effects
-        .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
+    super::window_state::present(state, out);
     contacts::mail_shown(state);
     state.desktop.notifying.opening = Some(opening);
     take_open_step(state, now, out);
@@ -624,7 +623,9 @@ pub(in crate::state) fn code_copied(state: &mut AppState, envelope: &Envelope, o
     let cleanup_on = state.settings.cleanup_verification_codes;
     match after_code_copied(cleanup_on, is_being_deleted, Some(place)) {
         AfterCodeCopied::Nothing => {}
-        AfterCodeCopied::SayCopied => notices::say(state, tr!("Code copied"), out),
+        AfterCodeCopied::SayCopied => {
+            notices::say_for_message(state, envelope.id, tr!("Code copied"), out);
+        }
         AfterCodeCopied::MoveToTrash => {
             delete(
                 state,
@@ -694,8 +695,7 @@ fn delete(
     let split = DeleteSplit::new([(envelope.id, disposition)]);
     if split.needs_question() {
         // The question needs the window, which may be behind others.
-        out.effects
-            .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
+        super::window_state::present(state, out);
         asking::ask(state, Ask::Delete(split), out);
         return;
     }

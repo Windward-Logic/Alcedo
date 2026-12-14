@@ -27,6 +27,9 @@ pub enum MainWindowEvent {
     },
     /// Its close button, or the system's close.
     CloseRequested,
+    /// It is gone (closed with a pop-out or a message window still open, so
+    /// the app runs on). Anything that needs it builds it again.
+    Closed,
     /// Logical pixels; meaningless on Wayland.
     Moved {
         x: i32,
@@ -48,6 +51,9 @@ pub enum WindowCall {
     Present,
     /// Hide it (close to tray); the app runs on.
     Hide,
+    /// Build it again, at the size and place it had, and show it: it was
+    /// closed while a pop-out or a message window kept the app running.
+    Rebuild,
     /// Every window's frame (title bar) takes this theme; `None` follows the
     /// desktop's own choice ([`crate::appearance::frame_theme`]).
     FrameTheme(Option<ThemeName>),
@@ -58,11 +64,25 @@ pub(in crate::state) fn frame_theme_call(theme: Option<ThemeName>) -> Effect {
     Effect::Platform(PlatformCall::Window(WindowCall::FrameTheme(theme)))
 }
 
-/// Ask the desktop to bring the main window forward: a message in a window
-/// of its own wants Preferences, which only the main window shows.
-pub(in crate::state) fn present(out: &mut Outcome) {
+/// Ask the desktop to bring the main window forward, or to build it again
+/// when it was closed: a pop-out wants Preferences, a notification was
+/// clicked, a second launch came, the tray says Show. Only the main window
+/// shows those.
+pub(in crate::state) fn present(state: &AppState, out: &mut Outcome) {
+    let call = if state.desktop.window.is_open {
+        WindowCall::Present
+    } else {
+        WindowCall::Rebuild
+    };
     out.effects
-        .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
+        .push(Effect::Platform(PlatformCall::Window(call)));
+}
+
+/// Whether the main window exists (hidden to the tray counts: it is built).
+/// A toast for it has nowhere to show when it does not, and is dropped, as
+/// GNOME drops one with no window.
+pub(in crate::state) fn is_open(state: &AppState) -> bool {
+    state.desktop.window.is_open
 }
 
 /// Hide the main window (close to tray). Hidden, it is not attended, even
@@ -74,9 +94,21 @@ pub(in crate::state) fn hide(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// What the state knows of the main window.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(in crate::state) struct WindowState {
     focused: bool,
+    /// Built, and not closed since. True before the first `Opened`, so a
+    /// toast at start-up is kept.
+    is_open: bool,
+}
+
+impl Default for WindowState {
+    fn default() -> Self {
+        Self {
+            focused: false,
+            is_open: true,
+        }
+    }
 }
 
 pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut Outcome) {
@@ -84,6 +116,7 @@ pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut O
         // The size and place go to the bridge's tracker; what the window
         // shows is the desktop's answer before the page has asked anything.
         MainWindowEvent::Opened { window_is_dark, .. } => {
+            state.desktop.window.is_open = true;
             let scheme = state.settings.color_scheme;
             if let Some(dark) = desktop_is_dark_at_start(scheme, window_is_dark) {
                 let now = state.utc_now();
@@ -92,6 +125,10 @@ pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut O
         }
         MainWindowEvent::Focused { focused } => state.desktop.window.focused = focused,
         MainWindowEvent::CloseRequested => super::tray::on_close_requested(state, out),
+        MainWindowEvent::Closed => {
+            state.desktop.window.is_open = false;
+            state.desktop.window.focused = false;
+        }
         // The bridge keeps these until it saves (see the top of this file).
         MainWindowEvent::Moved { .. } | MainWindowEvent::Resized { .. } => {}
     }

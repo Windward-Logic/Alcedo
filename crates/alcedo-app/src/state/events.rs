@@ -156,6 +156,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 return out;
             }
             deleting::confirm_removed(state, id, &mut out);
+            message_windows::messages_left(state, [&id], &mut out);
             let next = state.list.neighbour_of(id);
             let was_only = state.selection.single() == Some(id);
             let had_focus = state.selection.focus() == Some(id);

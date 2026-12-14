@@ -1496,6 +1496,11 @@ pub(super) fn known(state: &mut AppState, id: u32) -> Result<&mut Composer, Inte
 
 /// The account a new message is from: the folder's on screen, else the last
 /// folder's, else the first.
+/// Whether a new message has an account to be written from.
+pub(super) fn can_compose(state: &AppState) -> bool {
+    compose_account(state).is_some()
+}
+
 fn compose_account(state: &AppState) -> Option<AccountId> {
     account_of(state, state.view)
         .or(state.settings.last_account)

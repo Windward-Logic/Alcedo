@@ -10,6 +10,7 @@ use alcedo_app::window_state::WindowMode;
 use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewWindow, WindowEvent};
 
 use crate::bridge::BridgeHandle;
+use crate::main_window_rebuild::MainWindowRebuild;
 use crate::platform::close_to_tray::HidesOnClose;
 use crate::windows;
 
@@ -21,7 +22,15 @@ pub fn forward(window: &WebviewWindow, bridge: BridgeHandle) {
         {
             tracing::warn!(%err, "the help window could not close");
         }
+        if let WindowEvent::Destroyed = event {
+            // Gone, not hidden: a pop-out or message window keeps the app
+            // running, and the next thing that needs this window builds it.
+            bridge.platform(PlatformEvent::Window(MainWindowEvent::Closed));
+        }
         if let Some(event) = main_window_event(&main, event) {
+            if let Some(rebuild) = main.app_handle().try_state::<MainWindowRebuild>() {
+                rebuild.follow(&event);
+            }
             bridge.platform(PlatformEvent::Window(event));
         }
     });

@@ -5,7 +5,7 @@
 //! A selection spanning accounts gets one picker per account in turn, as in
 //! GNOME.
 
-use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use alcedo_core::{AccountId, MessageId, SpecialUse};
 use alcedo_i18n::tr;
@@ -65,6 +65,8 @@ pub(super) struct Overlays {
     pub questions: VecDeque<Question>,
     /// The question over each composer window, by the composer's id.
     pub window_questions: BTreeMap<u32, Question>,
+    /// The question over each message window, by the mail's id.
+    pub message_questions: HashMap<MessageId, Question>,
     last_id: u32,
 }
 
