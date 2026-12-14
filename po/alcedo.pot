@@ -1585,6 +1585,26 @@ msgstr[1] ""
 msgid "Folder cannot hold messages"
 msgstr ""
 
+#: crates/alcedo-app/src/network.rs:52
+msgid "Online"
+msgstr ""
+
+#: crates/alcedo-app/src/network.rs:53
+msgid "Limited"
+msgstr ""
+
+#: crates/alcedo-app/src/network.rs:54
+msgid "Captive portal"
+msgstr ""
+
+#: crates/alcedo-app/src/network.rs:55
+msgid "Local only"
+msgstr ""
+
+#: crates/alcedo-app/src/network.rs:56
+msgid "Offline"
+msgstr ""
+
 #: crates/alcedo-app/src/notifications.rs:101
 msgid "Verification code\n{code}"
 msgstr ""
@@ -2026,7 +2046,7 @@ msgstr ""
 #: crates/alcedo-app/src/preferences_rows.rs:75
 #: crates/alcedo-app/src/status_text.rs:207
 #: crates/alcedo-ui/src/preferences.rs:208
-#: crates/alcedo-ui/src/status_bar.rs:62
+#: crates/alcedo-ui/src/status_bar.rs:63
 msgid "Activity log"
 msgstr ""
 
@@ -3781,21 +3801,21 @@ msgstr ""
 msgid "Expand folders"
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:290
-#: crates/alcedo-ui/src/status_bar.rs:185
+#: crates/alcedo-app/src/state/view_model.rs:289
+#: crates/alcedo-ui/src/status_bar.rs:186
 msgid "Never synced"
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:332
-#: crates/alcedo-app/src/state/view_model.rs:334
-#: crates/alcedo-app/src/state/view_model.rs:342
+#: crates/alcedo-app/src/state/view_model.rs:331
+#: crates/alcedo-app/src/state/view_model.rs:333
+#: crates/alcedo-app/src/state/view_model.rs:341
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr ""
 
-#: crates/alcedo-app/src/state/view_model.rs:391
+#: crates/alcedo-app/src/state/view_model.rs:390
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -4830,8 +4850,8 @@ msgstr ""
 
 #: crates/alcedo-ui/src/folder_bar.rs:583
 #: crates/alcedo-ui/src/folder_bar.rs:655
-#: crates/alcedo-ui/src/status_bar.rs:41
-#: crates/alcedo-ui/src/status_bar.rs:44
+#: crates/alcedo-ui/src/status_bar.rs:42
+#: crates/alcedo-ui/src/status_bar.rs:45
 msgid "Syncing"
 msgstr ""
 
@@ -5608,27 +5628,6 @@ msgstr ""
 #: crates/alcedo-ui/src/source_viewer.rs:98
 #: crates/alcedo-ui/src/source_viewer.rs:110
 msgid "Message Source"
-msgstr ""
-
-#: crates/alcedo-ui/src/status_bar.rs:212
-#: crates/alcedo-ui/src/status_bar.rs:222
-msgid "Offline"
-msgstr ""
-
-#: crates/alcedo-ui/src/status_bar.rs:215
-msgid "Online"
-msgstr ""
-
-#: crates/alcedo-ui/src/status_bar.rs:216
-msgid "Limited"
-msgstr ""
-
-#: crates/alcedo-ui/src/status_bar.rs:219
-msgid "Captive portal"
-msgstr ""
-
-#: crates/alcedo-ui/src/status_bar.rs:221
-msgid "Local only"
 msgstr ""
 
 #: crates/alcedo-ui/src/verification_code.rs:139

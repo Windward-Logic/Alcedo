@@ -1585,6 +1585,26 @@ msgstr[1] "Regole applicate: {n} messaggi aggiornati."
 msgid "Folder cannot hold messages"
 msgstr "La cartella non può contenere messaggi"
 
+#: crates/alcedo-app/src/network.rs:52
+msgid "Online"
+msgstr "In linea"
+
+#: crates/alcedo-app/src/network.rs:53
+msgid "Limited"
+msgstr "Limitata"
+
+#: crates/alcedo-app/src/network.rs:54
+msgid "Captive portal"
+msgstr "Portale captive"
+
+#: crates/alcedo-app/src/network.rs:55
+msgid "Local only"
+msgstr "Solo locale"
+
+#: crates/alcedo-app/src/network.rs:56
+msgid "Offline"
+msgstr "Non in linea"
+
 #: crates/alcedo-app/src/notifications.rs:101
 msgid "Verification code\n{code}"
 msgstr "Codice di verifica\n{code}"
@@ -2026,7 +2046,7 @@ msgstr "Conserva una cronologia della sessione con invii, sincronizzazione e alt
 #: crates/alcedo-app/src/preferences_rows.rs:75
 #: crates/alcedo-app/src/status_text.rs:207
 #: crates/alcedo-ui/src/preferences.rs:208
-#: crates/alcedo-ui/src/status_bar.rs:62
+#: crates/alcedo-ui/src/status_bar.rs:63
 msgid "Activity log"
 msgstr "Registro attività"
 
@@ -3781,21 +3801,21 @@ msgstr "Comprimi cartelle"
 msgid "Expand folders"
 msgstr "Espandi cartelle"
 
-#: crates/alcedo-app/src/state/view_model.rs:290
-#: crates/alcedo-ui/src/status_bar.rs:185
+#: crates/alcedo-app/src/state/view_model.rs:289
+#: crates/alcedo-ui/src/status_bar.rs:186
 msgid "Never synced"
 msgstr "Mai sincronizzato"
 
-#: crates/alcedo-app/src/state/view_model.rs:332
-#: crates/alcedo-app/src/state/view_model.rs:334
-#: crates/alcedo-app/src/state/view_model.rs:342
+#: crates/alcedo-app/src/state/view_model.rs:331
+#: crates/alcedo-app/src/state/view_model.rs:333
+#: crates/alcedo-app/src/state/view_model.rs:341
 #: crates/alcedo-core/src/envelope.rs:529
 #: crates/alcedo-core/src/row_summary.rs:31
 #: crates/alcedo-ui/src/message_list/cells.rs:193
 msgid "Unknown"
 msgstr "Sconosciuto"
 
-#: crates/alcedo-app/src/state/view_model.rs:391
+#: crates/alcedo-app/src/state/view_model.rs:390
 #: crates/alcedo-app/src/status_text.rs:138
 #: crates/alcedo-core/src/row_summary.rs:24
 #: crates/alcedo-ui/src/message_list/cells.rs:160
@@ -4830,8 +4850,8 @@ msgstr "Espandi cartella"
 
 #: crates/alcedo-ui/src/folder_bar.rs:583
 #: crates/alcedo-ui/src/folder_bar.rs:655
-#: crates/alcedo-ui/src/status_bar.rs:41
-#: crates/alcedo-ui/src/status_bar.rs:44
+#: crates/alcedo-ui/src/status_bar.rs:42
+#: crates/alcedo-ui/src/status_bar.rs:45
 msgid "Syncing"
 msgstr "Sincronizzazione"
 
@@ -5609,27 +5629,6 @@ msgstr "Messaggio email"
 #: crates/alcedo-ui/src/source_viewer.rs:110
 msgid "Message Source"
 msgstr "Sorgente del messaggio"
-
-#: crates/alcedo-ui/src/status_bar.rs:212
-#: crates/alcedo-ui/src/status_bar.rs:222
-msgid "Offline"
-msgstr "Non in linea"
-
-#: crates/alcedo-ui/src/status_bar.rs:215
-msgid "Online"
-msgstr "In linea"
-
-#: crates/alcedo-ui/src/status_bar.rs:216
-msgid "Limited"
-msgstr "Limitata"
-
-#: crates/alcedo-ui/src/status_bar.rs:219
-msgid "Captive portal"
-msgstr "Portale captive"
-
-#: crates/alcedo-ui/src/status_bar.rs:221
-msgid "Local only"
-msgstr "Solo locale"
 
 #: crates/alcedo-ui/src/verification_code.rs:139
 msgid "Copied"
