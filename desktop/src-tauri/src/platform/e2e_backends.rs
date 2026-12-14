@@ -94,6 +94,10 @@ impl E2eSwitches {
 }
 
 /// GNOME's five states by the words the switch takes.
+#[cfg_attr(
+    not(debug_assertions),
+    allow(dead_code, reason = "only a debug build reads the switch")
+)]
 fn network_level(word: &str) -> Option<NetworkLevel> {
     Some(match word {
         "online" => NetworkLevel::Online,
