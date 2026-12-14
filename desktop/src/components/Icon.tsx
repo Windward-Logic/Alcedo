@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react';
+
+import type { AttachmentKindDto } from '../bindings/AttachmentKindDto';
+
 // Small line icons drawn in the style of the GNOME symbolic set.
 const PATHS = {
   inbox: 'M2.5 9.5h3l1 2h3l1-2h3M2.5 9.5l1.5-6h8l1.5 6v4h-11z',
@@ -20,6 +24,7 @@ const PATHS = {
   contacts: 'M8 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3 13.5c.5-2.5 2.5-4 5-4s4.5 1.5 5 4',
   add: 'M8 3v10M3 8h10',
   file: 'M4 2.5h5l3 3v8H4zM9 2.5v3h3',
+  download: 'M8 2.5v8M5 7.5l3 3 3-3M3 13.5h10',
   sidebar: 'M2.5 3.5h11v9h-11zM6.5 3.5v9',
   columns: 'M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9',
   search: 'M7 3a4 4 0 1 0 0 8 4 4 0 1 0 0-8zM10 10l3.5 3.5',
@@ -115,6 +120,162 @@ export function Icon({ name, filled = false }: { name: IconName; filled?: boolea
       strokeLinejoin="round"
     >
       <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** GNOME's file-type glyphs for the reader's attachment tiles
+ * (`data/icons/.../alcedo-file-*-symbolic.svg`), filled with the text colour. */
+const ATTACHMENT_GLYPHS: Record<AttachmentKindDto, ReactNode> = {
+  pdf: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <path d="M5.5 8.2h5a.8.8 0 0 1 .8.8v2.6a.8.8 0 0 1-.8.8h-5a.8.8 0 0 1-.8-.8V9a.8.8 0 0 1 .8-.8z" />
+    </>
+  ),
+  document: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <rect x="5.2" y="7.2" width="5.6" height="1.3" rx="0.6" />
+      <rect x="5.2" y="9.4" width="5.6" height="1.1" rx="0.55" />
+      <rect x="5.2" y="11.4" width="3.6" height="1.1" rx="0.55" />
+    </>
+  ),
+  spreadsheet: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <path d="M5 7.2h6v5.3H5zM6 8.2v1.2h1.6V8.2zm2.6 0v1.2H10V8.2zM6 10.4v1.1h1.6v-1.1zm2.6 0v1.1H10v-1.1z" fillRule="evenodd" />
+    </>
+  ),
+  presentation: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <rect x="5.2" y="10.0" width="1.4" height="2.5" rx="0.4" />
+      <rect x="7.3" y="8.4" width="1.4" height="4.1" rx="0.4" />
+      <rect x="9.4" y="6.8" width="1.4" height="5.7" rx="0.4" />
+    </>
+  ),
+  image: (
+    <>
+      <path d="M3.5 3.6h9a0.9 0.9 0 0 1 0.9 0.9v7a0.9 0.9 0 0 1 -0.9 0.9h-9a0.9 0.9 0 0 1 -0.9 -0.9v-7a0.9 0.9 0 0 1 0.9 -0.9z" opacity="0.22" />
+      <path d="M3.2 2h9.6a2.2 2.2 0 0 1 2.2 2.2v7.6a2.2 2.2 0 0 1 -2.2 2.2h-9.6a2.2 2.2 0 0 1 -2.2 -2.2v-7.6a2.2 2.2 0 0 1 2.2 -2.2zM3.5 3.6a0.9 0.9 0 0 0 -0.9 0.9v7a0.9 0.9 0 0 0 0.9 0.9h9a0.9 0.9 0 0 0 0.9 -0.9v-7a0.9 0.9 0 0 0 -0.9 -0.9z" fillRule="evenodd" />
+      <path d="M2.6 12.4V11l3.4-3.9 2.7 3 1.6-1.7 3.1 3.1v.9zM9.4 6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z" />
+    </>
+  ),
+  audio: (
+    <>
+      <circle cx="5" cy="12" r="1.6" opacity="0.22" />
+      <circle cx="11.5" cy="10.5" r="1.6" opacity="0.22" />
+      <path d="M13.2 1.6a.8.8 0 0 1 .8.8v8.1a2.5 2.5 0 1 1-1.5-2.3V4.4L7.5 5.6V12a2.5 2.5 0 1 1-1.5-2.3V3.8a.8.8 0 0 1 .62-.78l6.4-1.4a.8.8 0 0 1 .18-.02zM5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2zm6.5-1.5a1 1 0 1 0 0 2a1 1 0 1 0 0-2z" fillRule="evenodd" />
+    </>
+  ),
+  video: (
+    <>
+      <path d="M3.5 4a.9.9 0 0 0-.9.9v6.2a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V4.9a.9.9 0 0 0-.9-.9z" opacity="0.22" />
+      <path d="M3.2 2.5h9.6a2.2 2.2 0 0 1 2.2 2.2v6.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 11.3V4.7a2.2 2.2 0 0 1 2.2-2.2zM3.5 4a.9.9 0 0 0-.9.9v6.2a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V4.9a.9.9 0 0 0-.9-.9z" fillRule="evenodd" />
+      <path d="M6.5 5.6v4.8a.4.4 0 0 0 .6.35l3.9-2.4a.4.4 0 0 0 0-.7L7.1 5.25a.4.4 0 0 0-.6.35z" />
+    </>
+  ),
+  archive: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <rect x="5.4" y="3.0" width="1.2" height="1.1" rx="0.2" />
+      <rect x="6.6" y="4.1" width="1.2" height="1.1" rx="0.2" />
+      <rect x="5.4" y="5.2" width="1.2" height="1.1" rx="0.2" />
+      <rect x="6.6" y="6.3" width="1.2" height="1.1" rx="0.2" />
+      <path d="M5.9 8h1.4a.8.8 0 0 1 .8.8v2.6a.8.8 0 0 1-.8.8H5.9a.8.8 0 0 1-.8-.8V8.8a.8.8 0 0 1 .8-.8zm.1 1.6v1.6h1.2V9.6z" fillRule="evenodd" />
+    </>
+  ),
+  calendar: (
+    <>
+      <path d="M2.5 6.5v6.1a.9.9 0 0 0 .9.9h9.2a.9.9 0 0 0 .9-.9V6.5z" opacity="0.22" />
+      <path d="M3.2 2.5h9.6A2.2 2.2 0 0 1 15 4.7v8.1a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 12.8V4.7a2.2 2.2 0 0 1 2.2-2.2zM2.5 6.5v6.1a.9.9 0 0 0 .9.9h9.2a.9.9 0 0 0 .9-.9V6.5z" fillRule="evenodd" />
+      <rect x="4.2" y="1" width="1.5" height="3" rx="0.75" />
+      <rect x="10.3" y="1" width="1.5" height="3" rx="0.75" />
+      <rect x="4.3" y="8" width="2" height="2" rx="0.4" />
+      <rect x="7" y="8" width="2" height="2" rx="0.4" />
+      <rect x="9.7" y="8" width="2" height="2" rx="0.4" />
+      <rect x="4.3" y="10.8" width="2" height="2" rx="0.4" />
+      <rect x="7" y="10.8" width="2" height="2" rx="0.4" />
+    </>
+  ),
+  contact: (
+    <>
+      <path d="M3.5 4a.9.9 0 0 0-.9.9v6.2a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V4.9a.9.9 0 0 0-.9-.9z" opacity="0.22" />
+      <path d="M3.2 2.5h9.6a2.2 2.2 0 0 1 2.2 2.2v6.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 11.3V4.7a2.2 2.2 0 0 1 2.2-2.2zM3.5 4a.9.9 0 0 0-.9.9v6.2a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V4.9a.9.9 0 0 0-.9-.9z" fillRule="evenodd" />
+      <circle cx="6" cy="6.9" r="1.4" />
+      <path d="M3.6 10.9c0-1.3 1.1-2.1 2.4-2.1s2.4.8 2.4 2.1z" />
+      <rect x="9.4" y="6.2" width="2.8" height="1.1" rx="0.55" />
+      <rect x="9.4" y="8.4" width="2.8" height="1.1" rx="0.55" />
+    </>
+  ),
+  email: (
+    <>
+      <path d="M3.5 4.5a.9.9 0 0 0-.9.9v5.7a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V5.4a.9.9 0 0 0-.9-.9z" opacity="0.22" />
+      <path d="M3.2 3h9.6A2.2 2.2 0 0 1 15 5.2v6.1a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 11.3V5.2A2.2 2.2 0 0 1 3.2 3zM3.5 4.5a.9.9 0 0 0-.9.9v5.7a.9.9 0 0 0 .9.9h9a.9.9 0 0 0 .9-.9V5.4a.9.9 0 0 0-.9-.9z" fillRule="evenodd" />
+      <path d="M3.2 5.6l.8-1.1L8 7.4l4-2.9.8 1.1L8 9.1z" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="5.5" cy="10.5" r="2" opacity="0.22" />
+      <path d="M5.5 6.5a4 4 0 0 1 3.7 2.5H15v2.2h-1.3v1.8h-2.1v-1.8H9.2A4 4 0 1 1 5.5 6.5zm0 1.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z" fillRule="evenodd" />
+    </>
+  ),
+  code: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <path d="M6.5 7.6l.8.8-1.7 1.7 1.7 1.7-.8.8L4 10.1zM9.3 7.6l2.5 2.5-2.5 2.5-.8-.8 1.7-1.7-1.7-1.7z" />
+    </>
+  ),
+  text: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+      <rect x="5.2" y="4.0" width="2.4" height="1.1" rx="0.55" />
+      <rect x="5.2" y="7.4" width="5.6" height="1.1" rx="0.55" />
+      <rect x="5.2" y="9.4" width="5.6" height="1.1" rx="0.55" />
+      <rect x="5.2" y="11.4" width="3.6" height="1.1" rx="0.55" />
+    </>
+  ),
+  generic: (
+    <>
+      <path d="M4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" opacity="0.22" />
+      <path d="M4.5 1H9.8L13.5 4.7V13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2zM4.5 2.5a.5.5 0 0 0-.5.5v10a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V6H9.5a1 1 0 0 1-1-1V2.5z" fillRule="evenodd" />
+    </>
+  ),
+};
+
+/** The colour GNOME tints each kind's glyph and tile with (`attachment_icon`). */
+export const ATTACHMENT_TINTS: Record<AttachmentKindDto, string> = {
+  pdf: 'red',
+  document: 'blue',
+  spreadsheet: 'green',
+  presentation: 'orange',
+  image: 'teal',
+  audio: 'pink',
+  video: 'purple',
+  archive: 'yellow',
+  calendar: 'red',
+  contact: 'blue',
+  email: 'blue',
+  key: 'slate',
+  code: 'purple',
+  text: 'slate',
+  generic: 'slate',
+};
+
+/** The glyph of an attachment's file type. */
+export function AttachmentGlyph({ kind }: { kind: AttachmentKindDto }) {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" fill="currentColor">
+      {ATTACHMENT_GLYPHS[kind]}
     </svg>
   );
 }

@@ -6,7 +6,7 @@ import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SenderPopoverDto } from '../bindings/SenderPopoverDto';
 import { t } from '../i18n/t';
 import { readerDateLabel } from '../state/dates';
-import { Icon } from './Icon';
+import { ReaderAttachments } from './ReaderAttachments';
 import { RemoteImagesBanner } from './RemoteImagesBanner';
 import { type Anchor, SenderPopover } from './SenderPopover';
 
@@ -71,22 +71,8 @@ export function Reader({
           </button>
         </div>
       </header>
-      {(reader.attachments.length > 0 || reader.attachments_pending) && (
-        <ul className="attachments" aria-label={t('Attachments')}>
-          {reader.attachments.map((attachment) => (
-            <li key={attachment.sha256 + attachment.name} className="attachment">
-              <Icon name="file" />
-              <span className="attachment-text">
-                <span className="attachment-name">{attachment.name}</span>
-                <span className="attachment-detail">
-                  {attachment.mime} · {attachment.size_label}
-                </span>
-              </span>
-            </li>
-          ))}
-          {reader.attachments_pending && <li className="attachment pending">{t('Attachment')} …</li>}
-        </ul>
-      )}
+      {/* Keyed by message: an open chip menu must not outlive its message. */}
+      <ReaderAttachments key={reader.id} reader={reader} send={send} />
       {reader.has_blocked_remote_images && (
         <RemoteImagesBanner
           onLoad={() => onLoadRemoteImages(reader.id)}

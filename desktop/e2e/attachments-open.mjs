@@ -1,9 +1,10 @@
 // Opening and saving the reader's attachments in the real app on mock data
 // (task 6.7a; 6.7b adds the chips' clicks and menus). Every file goes to the
 // recording opener (E2E_OPENED_LOG) and every save under
-// ALCEDO_E2E_SAVE_DIR: nothing reaches a real program or folder. The chips
-// are not drawn yet, so each action is the page's intent, sent as the chips
-// will send it. Steps:
+// ALCEDO_E2E_SAVE_DIR: nothing reaches a real program or folder. Open is a
+// click on the chip, Save is the chip's menu opened with Shift+F10, Save All
+// is the "Save all" button and then the menu's "Save All…"; the away-and-back
+// step and the risky run's last Open still send the intent. Steps:
 //   1. start-up wipes this run's opened-attachments folder (a file planted
 //      there before the start goes) and nothing beside it;
 //   2. the demo mail "Contract and brief attached": both chips are ready,
@@ -31,6 +32,8 @@ const saveDir = process.env.ALCEDO_E2E_SAVE_DIR;
 if (!configDir || !openedLog || !saveDir) throw new Error('run through run-e2e.sh: its folders are not set');
 const openedFolder = join(configDir, 'opened-attachments');
 const SUBJECT = 'Contract and brief attached';
+// WebDriver key codes: Shift, F10, and "release all modifiers".
+const SHIFT_F10 = '\uE008\uE03A\uE000';
 
 /** The mock run's defaults (settings_store::mock_defaults), plus `extra`. */
 function writeSettings(extra) {
@@ -60,6 +63,19 @@ function helpers(app) {
   const value = (script) => app.run(`return ${script}`);
   const text = (selector) => value(`document.querySelector('${selector}')?.textContent ?? ''`);
   const clickOn = async (selector) => app.click(await app.find('css selector', selector));
+  const chipPath = (name) => `//ul[contains(@class,'attachments')]//button[contains(@class,'attachment')][contains(., '${name}')]`;
+  const chip = (name) => app.find('xpath', chipPath(name));
+  const clickChip = async (name) => app.click(await chip(name));
+  /** The chip's menu, opened from the keyboard (never a right-click). */
+  const openChipMenu = async (name) => {
+    await app.type(await chip(name), SHIFT_F10);
+    await waitUntil('the chip menu', () => value(`Boolean(document.querySelector('.menu[role="menu"]'))`));
+  };
+  const menuItems = () => value(`[...document.querySelectorAll('.menu [role="menuitem"]')].map((item) => item.textContent)`);
+  const chooseMenuItem = async (label) => {
+    const item = await app.find('xpath', `//div[@role='menu']//button[@role='menuitem'][contains(., '${label}')]`);
+    await app.click(item);
+  };
   const snapshot = () => app.run(`return window.__TAURI_INTERNALS__.invoke('app_ready', {})`);
   const reader = async () => (await snapshot()).reader;
   const intent = (intent) =>
@@ -71,7 +87,6 @@ function helpers(app) {
     if (!file) throw new Error(`no ${name} in ${JSON.stringify(shown.attachments.map((a) => a.name))}`);
     return intent({ type: 'Attachment', action: { kind, message: shown.id, sha256: file.sha256 } });
   };
-  const saveAll = async () => intent({ type: 'Attachment', action: { kind: 'save_all', message: (await reader()).id } });
   const toasts = () => value(`[...document.querySelectorAll('.toast-text')].map((toast) => toast.textContent)`);
   const dialogTitle = () => text('.dialog #confirm-title');
   const clickRowWith = async (find) => {
@@ -100,7 +115,10 @@ function helpers(app) {
     await clickRowWith(`(subject) => subject.length > 0 && !subject.includes(${JSON.stringify(SUBJECT)})`);
     await waitUntil('another mail in the reader', async () => !(await text('.reader-subject')).includes(SUBJECT));
   };
-  return { value, reader, attachment, saveAll, toasts, dialogTitle, clickOn, openTheMail, openAnother };
+  return {
+    value, reader, attachment, toasts, dialogTitle, clickOn, clickChip, openChipMenu, menuItems,
+    chooseMenuItem, openTheMail, openAnother,
+  };
 }
 
 async function firstRun() {
@@ -125,8 +143,15 @@ async function firstRun() {
     check('the Word chip', docx.name === 'brief.docx' && !docx.is_risky, docx);
     check('Save all', JSON.stringify(shown.save_all) === JSON.stringify({ state: 'ready', tooltip: 'Save all 2 attachments to a folder' }), shown.save_all);
 
-    // 3. Open: a private copy, and only it, is opened.
-    check('Open is taken', (await h.attachment('open', 'contract.pdf')) === 'ok', 'refused');
+    const chips = await h.value(`[...document.querySelectorAll('ul.attachments button')].map((button) => ({
+      name: button.textContent, title: button.title, disabled: button.disabled }))`);
+    check('two chips and Save all, as buttons', chips.length === 3 && chips.every((chip) => !chip.disabled), chips);
+    check('the PDF chip’s words', chips[0].name.includes('contract.pdf') && chips[0].name.includes(pdf.details), chips[0]);
+    check('the PDF chip’s tooltip', chips[0].title === pdf.tooltip, chips[0]);
+    check('Save all’s tooltip', chips[2].title === 'Save all 2 attachments to a folder', chips[2]);
+
+    // 3. Open (a click on the chip): a private copy, and only it, is opened.
+    await h.clickChip('contract.pdf');
     await waitUntil('the opener to be called', () => openedLines().length === 1, 15_000);
     const copy = join(openedFolder, `${pdf.sha256.slice(0, 8)}_contract.pdf`);
     check('the opened path', openedLines()[0] === copy, openedLines());
@@ -134,18 +159,23 @@ async function firstRun() {
     check('the copy is private', existsSync(copy) && mode(copy) === 0o600, existsSync(copy) && mode(copy).toString(8));
     check('its folder is private', mode(openedFolder) === 0o700, mode(openedFolder).toString(8));
 
-    // 4. Save: the checked bytes under the save folder, and a toast.
-    await h.attachment('save', 'brief.docx');
+    // 4. Save (the chip's menu, from the keyboard): the checked bytes under the save folder, and a toast.
+    await h.openChipMenu('brief.docx');
+    const items = await h.menuItems();
+    check('the menu’s items', JSON.stringify(items) === JSON.stringify(['Open', 'Save to File…', 'Save All…']), items);
+    check('the menu did not open the file', openedLines().length === 1, openedLines());
+    await h.chooseMenuItem('Save to File');
     const brief = join(saveDir, 'brief.docx');
     await waitUntil('the saved file', () => existsSync(brief), 15_000);
     check('the saved bytes', sha256(brief) === docx.sha256, brief);
     await waitUntil('the saved toast', async () => (await h.toasts()).includes('Attachment saved'));
 
-    // 5. Save All twice: nothing written over.
-    await h.saveAll();
+    // 5. Save All twice (the button, then the menu): nothing written over.
+    await h.clickOn('button.attachment-save-all');
     await waitUntil('the first Save All', () => existsSync(join(saveDir, 'brief_1.docx')), 15_000);
     await waitUntil('its toast', async () => (await h.toasts()).includes('2 attachments saved'));
-    await h.saveAll();
+    await h.openChipMenu('contract.pdf');
+    await h.chooseMenuItem('Save All');
     await waitUntil('the second Save All', () => existsSync(join(saveDir, 'brief_2.docx')), 15_000);
     const names = readdirSync(saveDir).sort();
     check('the saved names', JSON.stringify(names) === JSON.stringify(['brief.docx', 'brief_1.docx', 'brief_2.docx', 'contract.pdf', 'contract_1.pdf']), names);
@@ -177,16 +207,17 @@ async function riskyRun(lastCopy) {
     const [pdf, docx] = (await h.reader()).attachments;
     check('the PDF is risky', pdf.is_risky && pdf.tooltip.endsWith('May be unsafe — click to enable, then open or save'), pdf);
     check('the Word file is not', !docx.is_risky, docx);
+    check('the risky chip has the warning tile', await h.value(`Boolean(document.querySelector('.attachment.is-risky .tint-warning'))`), 'no tile');
     const before = openedLines().length;
 
-    await h.attachment('open', 'contract.pdf');
+    await h.clickChip('contract.pdf');
     await waitUntil('the risky question', async () => (await h.dialogTitle()) === 'This attachment may be unsafe');
     await h.clickOn('.dialog .dialog-buttons button:not(.destructive)');
     await waitUntil('the question to close', async () => (await h.dialogTitle()) === '');
     await pause(500);
     check('Cancel opens nothing', openedLines().length === before, openedLines());
 
-    await h.attachment('open', 'contract.pdf');
+    await h.clickChip('contract.pdf');
     await waitUntil('the risky question again', async () => (await h.dialogTitle()) === 'This attachment may be unsafe');
     await h.clickOn('.dialog .dialog-buttons button.destructive');
     await waitUntil('Enable to open it', () => openedLines().length === before + 1, 15_000);

@@ -54,4 +54,19 @@ describe('Reader', () => {
     expect(screen.queryByTitle('Message body')).toBeNull();
     expect(screen.getByText('Loading…')).toBeInTheDocument();
   });
+
+  it('closes a chip menu when another message is shown', async () => {
+    const file = {
+      name: 'a.pdf', mime: 'application/pdf', size_label: '1 KB', sha256: 'c'.repeat(64), kind: 'pdf' as const,
+      details: 'PDF · 1 KB', is_risky: false, is_ready: true, tooltip: null,
+    };
+    const first = { ...opened, attachments: [file] };
+    const send = vi.fn();
+    const { rerender } = render(<Reader reader={first} onLoadRemoteImages={vi.fn()} onAlwaysLoadFrom={vi.fn()} send={send} />);
+    screen.getByRole('button', { name: /a\.pdf/ }).focus();
+    await userEvent.keyboard('{ContextMenu}');
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    rerender(<Reader reader={{ ...first, id: first.id + 1 }} onLoadRemoteImages={vi.fn()} onAlwaysLoadFrom={vi.fn()} send={send} />);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
 });

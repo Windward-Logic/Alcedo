@@ -849,32 +849,6 @@ button:disabled {
   list-style: none;
 }
 
-.attachment {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 140px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--view-bg);
-}
-
-.attachment-text {
-  display: flex;
-  flex-direction: column;
-}
-
-.attachment-name {
-  font-weight: 700;
-  font-size: calc(13 * var(--text-px));
-}
-
-.attachment-detail {
-  color: var(--dim-fg);
-  font-size: calc(11 * var(--text-px));
-}
-
 .mail-body {
   flex: 1;
   /* A small window with banners above must not squeeze the mail away: the
