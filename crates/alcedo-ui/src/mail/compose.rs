@@ -686,7 +686,9 @@ impl MailModel {
             expand_snippet_placeholders(&snippet.body, first_email.as_deref(), contact.as_ref());
         let format = widgets.toolbar.current_format();
         if format == ComposeFormat::Html {
-            widgets.html_editor.insert_html(&text);
+            widgets
+                .html_editor
+                .insert_html(&snippet_html_for_editor(&text));
             widgets.html_editor.focus_editor();
         } else {
             let buffer = widgets.body_view.buffer();
@@ -938,5 +940,28 @@ mod tests {
         assert_eq!(account_left_by_draft(Some(first), second), Some(first));
         assert_eq!(account_left_by_draft(Some(second), second), None);
         assert_eq!(account_left_by_draft(None, second), None);
+    }
+}
+
+/// The HTML a filled snippet puts into the editor. The placeholders take names
+/// and addresses from the recipient, which can come from received mail, so the
+/// text is made safe as everything else that enters the editor is.
+fn snippet_html_for_editor(filled: &str) -> String {
+    alcedo_html::sanitize_compose_html(filled)
+}
+
+#[cfg(test)]
+mod snippet_html_tests {
+    use super::snippet_html_for_editor;
+
+    #[test]
+    fn a_recipient_name_in_a_snippet_cannot_bring_markup_that_runs() {
+        let filled = "Hi <img src=x onerror=alert(1)><script>alert(2)</script>, thanks";
+
+        let html = snippet_html_for_editor(filled);
+
+        assert!(!html.contains("onerror"), "{html}");
+        assert!(!html.contains("<script"), "{html}");
+        assert!(html.contains("Hi "), "{html}");
     }
 }
