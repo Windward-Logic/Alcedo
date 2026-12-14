@@ -85,6 +85,14 @@ class CheckWorkflowTests(unittest.TestCase):
         fetched = planted("      - run: echo hi", "      - run: cargo fetch --locked\n      - run: bash scripts/bundle-linux.sh")
         self.assertEqual(cw.check(fetched), [])
 
+    def test_pip_needs_a_python_from_setup_python(self):
+        # The runners' own Python may refuse pip installs (PEP 668).
+        bare = planted("      - run: echo hi", "      - run: python3 -m pip install PyYAML==6.0.3")
+        problems = cw.check(bare)
+        self.assertTrue(any("setup-python" in p for p in problems), problems)
+        set_up = planted("      - run: echo hi", "      - uses: actions/setup-python@v5\n      - run: python3 -m pip install PyYAML==6.0.3")
+        self.assertEqual(cw.check(set_up), [])
+
     def test_bundle_env_may_come_from_secrets(self):
         text = planted("vars.ALCEDO", "secrets.ALCEDO")
         self.assertEqual(cw.check(text), [])

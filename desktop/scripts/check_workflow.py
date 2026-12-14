@@ -14,7 +14,8 @@ The owner's rules for this workflow, checked without actionlint or GitHub:
     exception is `dtolnay/rust-toolchain@stable`, whose ref is the Rust channel);
   * nothing publishes a release;
   * a job that may run on Windows runs its steps in bash, not pwsh;
-  * crates are fetched before the licence notice is written (it reads them offline).
+  * crates are fetched before the licence notice is written (it reads them offline);
+  * `pip install` only into a Python from actions/setup-python.
 PyYAML reads the key `on:` as the boolean True, so both are looked up.
 Exit 0 when clean, 1 with one line per problem.
 """
@@ -175,6 +176,19 @@ def _check_fetch_before_notice(doc: dict) -> list[str]:
     return problems
 
 
+def _check_pip_after_setup_python(doc: dict) -> list[str]:
+    """`pip install` into a runner's own Python can be refused (PEP 668, "externally
+    managed"), so a job installs packages only into one from actions/setup-python."""
+    problems = []
+    for job_name, job in _jobs(doc).items():
+        has_python = False
+        for step in job.get("steps") or []:
+            has_python = has_python or str(step.get("uses") or "").startswith("actions/setup-python@")
+            if "pip install" in str(step.get("run") or "") and not has_python:
+                problems.append(f"job {job_name}: `pip install` needs an actions/setup-python step first")
+    return problems
+
+
 def check(text: str) -> list[str]:
     """Return one message per rule the workflow text breaks."""
     try:
@@ -191,6 +205,7 @@ def check(text: str) -> list[str]:
         + _check_steps(doc)
         + _check_windows_shell(doc)
         + _check_fetch_before_notice(doc)
+        + _check_pip_after_setup_python(doc)
     )
 
 
