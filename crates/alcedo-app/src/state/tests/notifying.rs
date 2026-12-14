@@ -268,6 +268,51 @@ fn the_mail_already_there_at_start_notifies_nothing() {
     assert!(shown(&first_full_list).is_empty(), "the baseline");
 }
 
+/// The demo's first delivery (6.2b) sends the Inbox as it was, then again
+/// with the new mail, as the real engine's first sync and its next do. On a
+/// unified view, which never makes an inbox ready, that notifies once.
+#[test]
+fn the_demos_first_delivery_on_everything_notifies_once() {
+    let fixture = MockFixture::standard(base());
+    let inbox = inbox_of(&fixture, 0).id;
+    let state = state_with(&fixture, ViewKey::Everything);
+    let mut harness = Inbox::with(fixture, state, inbox);
+    let unified = harness.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: harness.listed.clone(),
+            kind: EnvelopeListKind::UnifiedInbox,
+        },
+        &base(),
+    );
+    assert!(shown(&unified).is_empty());
+    let mail = harness.mail("Sam", "sam@example.com", "Hello", "");
+    let account = harness.fixture.accounts[0].id;
+    let folders = harness.fixture.folders[0].1.clone();
+    let before = harness.listed.clone();
+    let mut after = before.clone();
+    after.push(mail);
+
+    let outs: Vec<Outcome> = [
+        SyncEvent::EnvelopesAppended {
+            folder: inbox,
+            envelopes: before,
+        },
+        SyncEvent::FoldersUpdated { account, folders },
+        SyncEvent::EnvelopesAppended {
+            folder: inbox,
+            envelopes: after,
+        },
+    ]
+    .into_iter()
+    .map(|event| harness.state.apply_event(event, &base()))
+    .collect();
+
+    assert!(shown(&outs[0]).is_empty(), "the Inbox as it was is no news");
+    let shown = shown(&outs[2]);
+    assert_eq!(shown.len(), 1, "{:?}", outs[2]);
+    assert_eq!(shown[0].title, "Sam");
+}
+
 #[test]
 fn other_folders_never_notify() {
     let mut inbox = Inbox::new();
