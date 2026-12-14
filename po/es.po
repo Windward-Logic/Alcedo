@@ -97,7 +97,7 @@ msgstr "Esta dirección ya es una dirección de remitente de esta cuenta"
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:502
+#: crates/alcedo-app/src/state/events.rs:504
 #: crates/alcedo-app/src/state/rules/editor.rs:451
 #: crates/alcedo-app/src/state/rules.rs:639
 #: crates/alcedo-ui/src/account_settings.rs:1545
@@ -134,7 +134,7 @@ msgid "Email must contain @"
 msgstr "El correo debe contener @"
 
 #: crates/alcedo-app/src/account_validation.rs:15
-#: crates/alcedo-app/src/state/sending.rs:161
+#: crates/alcedo-app/src/state/sending.rs:201
 #: crates/alcedo-ui/src/composer.rs:1098
 msgid "Email is invalid"
 msgstr "El correo no es válido"
@@ -740,7 +740,7 @@ msgstr "Borrar la selección"
 
 #: crates/alcedo-app/src/actions/table.rs:757
 #: crates/alcedo-app/src/state/removals.rs:426
-#: crates/alcedo-app/src/state/sending.rs:263
+#: crates/alcedo-app/src/state/sending.rs:356
 #: crates/alcedo-ui/src/mail/delete.rs:134
 #: crates/alcedo-ui/src/mail/delete.rs:163
 #: crates/alcedo-ui/src/mail/send_guard.rs:68
@@ -1439,6 +1439,82 @@ msgstr "Las direcciones de remitente adicionales solo funcionan si Outlook permi
 msgid "Add extra addresses you can choose as the From address when writing. Saved addresses on this account’s domain can be used as the real sender too (see the switch below). An address you type while writing, or one on another domain, is still sent through this account. Some mail servers reject mail sent from an address they don’t know."
 msgstr "Añada direcciones adicionales que puede elegir como remitente al escribir. Las direcciones guardadas en el dominio de esta cuenta también pueden usarse como remitente real (vea el interruptor de abajo). Una dirección que escriba al redactar, o una de otro dominio, se sigue enviando a través de esta cuenta. Algunos servidores rechazan el correo enviado desde una dirección que no conocen."
 
+#: crates/alcedo-app/src/invite_banner.rs:124
+msgctxt "strftime pattern: short month, day"
+msgid "%b %d"
+msgstr "%-d %b"
+
+#: crates/alcedo-app/src/invite_banner.rs:126
+msgid "{date} (all day)"
+msgstr "{date} (todo el día)"
+
+#: crates/alcedo-app/src/invite_banner.rs:133
+msgctxt "strftime pattern: short weekday, month, day"
+msgid "%a, %b %d"
+msgstr "%a, %-d %b"
+
+#. TRANSLATORS: a meeting on one day, e.g. "Mon, Sep 07, 9:00 AM – 10:00 AM · CEST".
+#: crates/alcedo-app/src/invite_banner.rs:137
+msgid "{date}, {start} – {end} · {zone}"
+msgstr "{date}, {start} – {end} · {zone}"
+
+#. TRANSLATORS: a meeting across days, e.g. "Mon, Sep 07, 9:00 AM – Tue, Sep 08, 10:00 AM · CEST".
+#: crates/alcedo-app/src/invite_banner.rs:146
+msgid "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
+msgstr "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
+
+#: crates/alcedo-app/src/invite_banner.rs:204
+msgid "You accepted · reply sent"
+msgstr "Ha aceptado · respuesta enviada"
+
+#: crates/alcedo-app/src/invite_banner.rs:205
+msgid "You replied tentative · reply sent"
+msgstr "Ha respondido «Provisional» · respuesta enviada"
+
+#: crates/alcedo-app/src/invite_banner.rs:206
+msgid "You declined · reply sent"
+msgstr "Ha rechazado · respuesta enviada"
+
+#: crates/alcedo-app/src/invite_banner.rs:208
+msgid "Reply sent"
+msgstr "Respuesta enviada"
+
+#: crates/alcedo-app/src/invite_banner.rs:215
+msgid "Calendar invitation"
+msgstr "Invitación de calendario"
+
+#: crates/alcedo-app/src/invite_banner.rs:220
+msgid "Loading calendar file…"
+msgstr "Cargando archivo de calendario…"
+
+#: crates/alcedo-app/src/invite_banner.rs:225
+#: crates/alcedo-app/src/invite_reply.rs:61
+msgid "Could not read this calendar invitation"
+msgstr "No se pudo leer esta invitación de calendario"
+
+#: crates/alcedo-app/src/invite_banner.rs:255
+msgid "{title} (+{n} more)"
+msgid_plural "{title} (+{n} more)"
+msgstr[0] "{title} (+{n} más)"
+msgstr[1] "{title} (+{n} más)"
+
+#: crates/alcedo-app/src/invite_banner.rs:266
+msgid "Respond using the buttons"
+msgstr "Responda con los botones"
+
+#: crates/alcedo-app/src/invite_banner.rs:268
+msgid "Add this cancelled meeting to a calendar"
+msgstr "Añadir esta reunión cancelada a un calendario"
+
+#: crates/alcedo-app/src/invite_banner.rs:270
+#: crates/alcedo-ui/src/meeting_invite.rs:146
+msgid "Add this meeting to a calendar"
+msgstr "Añadir esta reunión a un calendario"
+
+#: crates/alcedo-app/src/invite_reply.rs:203
+msgid "Meeting"
+msgstr "Reunión"
+
 #: crates/alcedo-app/src/key_file.rs:34
 msgid "This file is too large to be an OpenPGP key."
 msgstr "Este archivo es demasiado grande para ser una clave OpenPGP."
@@ -1564,9 +1640,9 @@ msgid "Too many inline images (max 10)"
 msgstr "Demasiadas imágenes insertadas (máximo 10)"
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:352
-#: crates/alcedo-app/src/state/sending.rs:157
-#: crates/alcedo-app/src/state/sending.rs:247
-#: crates/alcedo-app/src/state/sending.rs:364
+#: crates/alcedo-app/src/state/sending.rs:197
+#: crates/alcedo-app/src/state/sending.rs:340
+#: crates/alcedo-app/src/state/sending.rs:481
 #: crates/alcedo-sync/src/runtime.rs:343
 msgid "Could not queue message for sending"
 msgstr "No se pudo poner el mensaje en cola de envío"
@@ -2317,7 +2393,7 @@ msgid "Message sent from {email}"
 msgstr "Mensaje enviado desde {email}"
 
 #: crates/alcedo-app/src/send_rules.rs:52
-#: crates/alcedo-app/src/state/sending.rs:402
+#: crates/alcedo-app/src/state/sending.rs:517
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:38
 msgid "Message sent"
 msgstr "Mensaje enviado"
@@ -2669,13 +2745,14 @@ msgstr "Actividad"
 #: crates/alcedo-app/src/state/help.rs:107
 #: crates/alcedo-app/src/state/identities.rs:210
 #: crates/alcedo-app/src/state/preferences.rs:536
+#: crates/alcedo-app/src/state/raw_source.rs:257
 #: crates/alcedo-app/src/state/rules.rs:636
 #: crates/alcedo-app/src/state/signature_dialog.rs:305
 #: crates/alcedo-app/src/state/snippets_prefs.rs:281
 #: crates/alcedo-ui/src/activity_log.rs:158
 #: crates/alcedo-ui/src/pgp_banner.rs:183
 #: crates/alcedo-ui/src/rules.rs:66
-#: crates/alcedo-ui/src/source_viewer.rs:88
+#: crates/alcedo-ui/src/source_viewer.rs:74
 msgid "Close"
 msgstr "Cerrar"
 
@@ -3270,7 +3347,7 @@ msgid "Re-attach files: {files}"
 msgstr "Vuelva a adjuntar los archivos: {files}"
 
 #: crates/alcedo-app/src/state/drafting.rs:681
-#: crates/alcedo-app/src/state/sending.rs:526
+#: crates/alcedo-app/src/state/sending.rs:665
 msgid "{n} more saved draft is still on this computer; it comes back at the next start"
 msgid_plural "{n} more saved drafts are still on this computer; they come back at the next start"
 msgstr[0] "Queda {n} borrador guardado más en este equipo; volverá en el próximo inicio"
@@ -3315,6 +3392,71 @@ msgstr "Dirección de remitente {email}"
 #: crates/alcedo-ui/src/composer.rs:818
 msgid "From address"
 msgstr "Dirección de remitente"
+
+#: crates/alcedo-app/src/state/invites.rs:150
+#: crates/alcedo-app/src/state/invites.rs:175
+#: crates/alcedo-ui/src/meeting_invite.rs:144
+msgid "Add to Calendar"
+msgstr "Añadir al calendario"
+
+#. TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
+#: crates/alcedo-app/src/state/invites.rs:171
+#: crates/alcedo-ui/src/meeting_invite.rs:115
+msgid "Change"
+msgstr "Cambiar"
+
+#: crates/alcedo-app/src/state/invites.rs:172
+#: crates/alcedo-ui/src/meeting_invite.rs:117
+msgid "Send a different response"
+msgstr "Enviar otra respuesta"
+
+#: crates/alcedo-app/src/state/invites.rs:199
+#: crates/alcedo-ui/src/meeting_rsvp.rs:54
+msgid "Accept"
+msgstr "Aceptar"
+
+#: crates/alcedo-app/src/state/invites.rs:200
+#: crates/alcedo-ui/src/meeting_rsvp.rs:56
+msgid "Reply that you will attend and add the meeting to your calendar"
+msgstr "Responder que asistirá y añadir la reunión a su calendario"
+
+#: crates/alcedo-app/src/state/invites.rs:204
+#: crates/alcedo-ui/src/meeting_rsvp.rs:61
+msgid "Tentative"
+msgstr "Provisional"
+
+#: crates/alcedo-app/src/state/invites.rs:205
+#: crates/alcedo-ui/src/meeting_rsvp.rs:62
+msgid "Reply that you might attend and add the meeting to your calendar"
+msgstr "Responder que quizá asista y añadir la reunión a su calendario"
+
+#: crates/alcedo-app/src/state/invites.rs:209
+#: crates/alcedo-ui/src/meeting_rsvp.rs:67
+msgid "Decline"
+msgstr "Rechazar"
+
+#: crates/alcedo-app/src/state/invites.rs:210
+#: crates/alcedo-ui/src/meeting_rsvp.rs:68
+msgid "Reply that you won't attend"
+msgstr "Responder que no asistirá"
+
+#: crates/alcedo-app/src/state/invites.rs:324
+#: crates/alcedo-app/src/state/reader_extras/reactions.rs:356
+#: crates/alcedo-ui/src/mail/invite_response.rs:30
+#: crates/alcedo-ui/src/mail/reactions.rs:268
+msgid "Wait until the current message finishes sending."
+msgstr "Espere a que termine de enviarse el mensaje actual."
+
+#: crates/alcedo-app/src/state/invites.rs:363
+#: crates/alcedo-ui/src/mail/invite_response.rs:41
+#: crates/alcedo-ui/src/mail/invite_response.rs:52
+msgid "Couldn't send a response to this invitation"
+msgstr "No se pudo enviar una respuesta a esta invitación"
+
+#: crates/alcedo-app/src/state/invites.rs:432
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:112
+msgid "Response sent to {organizer}"
+msgstr "Respuesta enviada a {organizer}"
 
 #: crates/alcedo-app/src/state/keyboard.rs:193
 #: crates/alcedo-ui/src/keyboard_prefs.rs:102
@@ -3645,6 +3787,26 @@ msgstr "No se encontraron resultados"
 msgid "Try a different search"
 msgstr "Pruebe con una búsqueda diferente"
 
+#: crates/alcedo-app/src/state/raw_source.rs:256
+#: crates/alcedo-ui/src/source_viewer.rs:84
+#: crates/alcedo-ui/src/source_viewer.rs:96
+msgid "Message Source"
+msgstr "Código fuente del mensaje"
+
+#: crates/alcedo-app/src/state/raw_source.rs:258
+#: crates/alcedo-app/src/state/raw_source.rs:277
+#: crates/alcedo-ui/src/reader.rs:766
+#: crates/alcedo-ui/src/reader.rs:2062
+#: crates/alcedo-ui/src/reader.rs:2138
+#: crates/alcedo-ui/src/source_viewer.rs:76
+msgid "Save to File…"
+msgstr "Guardar en un archivo…"
+
+#: crates/alcedo-app/src/state/raw_source.rs:272
+#: crates/alcedo-ui/src/reader.rs:765
+msgid "View Source"
+msgstr "Ver código fuente"
+
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:212
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:214
 #: crates/alcedo-ui/src/mail/reactions.rs:206
@@ -3656,12 +3818,6 @@ msgstr "Añadir reacción"
 #: crates/alcedo-ui/src/reader.rs:515
 msgid "More reactions…"
 msgstr "Más reacciones…"
-
-#: crates/alcedo-app/src/state/reader_extras/reactions.rs:356
-#: crates/alcedo-ui/src/mail/invite_response.rs:33
-#: crates/alcedo-ui/src/mail/reactions.rs:268
-msgid "Wait until the current message finishes sending."
-msgstr "Espere a que termine de enviarse el mensaje actual."
 
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:362
 #: crates/alcedo-ui/src/mail/reactions.rs:274
@@ -3679,13 +3835,13 @@ msgid "Sent reaction {emoji}"
 msgstr "Reacción {emoji} enviada"
 
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:495
-#: crates/alcedo-app/src/state/sending.rs:432
+#: crates/alcedo-app/src/state/sending.rs:563
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:176
 msgid "Send failed"
 msgstr "Error al enviar"
 
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:499
-#: crates/alcedo-app/src/state/sending.rs:438
+#: crates/alcedo-app/src/state/sending.rs:569
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:189
 msgid "Send failed: {reason}"
 msgstr "Error al enviar: {reason}"
@@ -3951,31 +4107,38 @@ msgstr "Aplicar también a los mensajes de esta carpeta"
 msgid "All mail"
 msgstr "Todo el correo"
 
-#: crates/alcedo-app/src/state/sending.rs:147
+#: crates/alcedo-app/src/state/sending.rs:187
 #: crates/alcedo-ui/src/composer.rs:1084
 msgid "Still attaching files. Try again in a moment."
 msgstr "Todavía se están adjuntando archivos. Inténtelo de nuevo en un momento."
 
-#: crates/alcedo-app/src/state/sending.rs:164
+#: crates/alcedo-app/src/state/sending.rs:204
+#: crates/alcedo-app/src/state/sending.rs:266
 #: crates/alcedo-ui/src/mail/send.rs:133
 #: crates/alcedo-ui/src/mail/send.rs:391
 msgid "Add at least one recipient"
 msgstr "Añada al menos un destinatario"
 
 #. TRANSLATORS: {address} is what was typed in To, Cc or Bcc.
-#: crates/alcedo-app/src/state/sending.rs:167
+#: crates/alcedo-app/src/state/sending.rs:207
 msgid "Not an email address: {address}"
 msgstr "No es una dirección de correo: {address}"
 
-#: crates/alcedo-app/src/state/sending.rs:174
+#: crates/alcedo-app/src/state/sending.rs:214
+#: crates/alcedo-app/src/state/sending.rs:258
 #: crates/alcedo-ui/src/mail/send.rs:386
 msgid "A message is already sending"
 msgstr "Ya se está enviando un mensaje"
 
-#: crates/alcedo-app/src/state/sending.rs:253
+#: crates/alcedo-app/src/state/sending.rs:346
 #: crates/alcedo-ui/src/composer.rs:471
 msgid "Sending…"
 msgstr "Enviando…"
+
+#: crates/alcedo-app/src/state/sending.rs:521
+#: crates/alcedo-ui/src/mail/sync_events/send.rs:36
+msgid "Invite response sent"
+msgstr "Respuesta a la invitación enviada"
 
 #: crates/alcedo-app/src/state/sign_in.rs:288
 msgid "A browser sign-in is already running"
@@ -5048,21 +5211,6 @@ msgstr "Borrador"
 msgid "Older mail is still being deleted. Try again when it finishes."
 msgstr "Todavía se está eliminando el correo antiguo. Vuelva a intentarlo cuando termine."
 
-#: crates/alcedo-ui/src/mail/invite_response.rs:227
-msgid "Meeting"
-msgstr "Reunión"
-
-#: crates/alcedo-ui/src/mail/invite_response.rs:44
-#: crates/alcedo-ui/src/mail/invite_response.rs:55
-msgid "Couldn't send a response to this invitation"
-msgstr "No se pudo enviar una respuesta a esta invitación"
-
-#: crates/alcedo-ui/src/mail/invite_response.rs:63
-#: crates/alcedo-ui/src/mail/invite_response.rs:71
-#: crates/alcedo-ui/src/meeting_invite.rs:485
-msgid "Could not read this calendar invitation"
-msgstr "No se pudo leer esta invitación de calendario"
-
 #: crates/alcedo-ui/src/mail/layout.rs:101
 #: crates/alcedo-ui/src/mail/layout.rs:175
 #: crates/alcedo-ui/src/message_list/pane.rs:477
@@ -5081,119 +5229,6 @@ msgstr "Mostrar carpetas"
 #: crates/alcedo-ui/src/mail/send.rs:240
 msgid "Message sent (mock)"
 msgstr "Mensaje enviado (simulación)"
-
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:112
-msgid "Response sent to {organizer}"
-msgstr "Respuesta enviada a {organizer}"
-
-#: crates/alcedo-ui/src/mail/sync_events/send.rs:36
-msgid "Invite response sent"
-msgstr "Respuesta a la invitación enviada"
-
-#. TRANSLATORS: button (verb) after an invitation reply was sent; shows Accept / Tentative / Decline again.
-#: crates/alcedo-ui/src/meeting_invite.rs:166
-msgid "Change"
-msgstr "Cambiar"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:168
-msgid "Send a different response"
-msgstr "Enviar otra respuesta"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:195
-msgid "Add to Calendar"
-msgstr "Añadir al calendario"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:197
-#: crates/alcedo-ui/src/meeting_invite.rs:456
-msgid "Add this meeting to a calendar"
-msgstr "Añadir esta reunión a un calendario"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:353
-msgid "Calendar invitation"
-msgstr "Invitación de calendario"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:354
-#: crates/alcedo-ui/src/meeting_invite.rs:361
-msgid "Loading calendar file…"
-msgstr "Cargando archivo de calendario…"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:388
-msgid "{title} (+{n} more)"
-msgid_plural "{title} (+{n} more)"
-msgstr[0] "{title} (+{n} más)"
-msgstr[1] "{title} (+{n} más)"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:445
-msgid "Respond using the buttons"
-msgstr "Responda con los botones"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:452
-msgid "Add this cancelled meeting to a calendar"
-msgstr "Añadir esta reunión cancelada a un calendario"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:49
-msgid "You accepted · reply sent"
-msgstr "Ha aceptado · respuesta enviada"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:50
-msgid "You replied tentative · reply sent"
-msgstr "Ha respondido «Provisional» · respuesta enviada"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:51
-msgid "You declined · reply sent"
-msgstr "Ha rechazado · respuesta enviada"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:53
-msgid "Reply sent"
-msgstr "Respuesta enviada"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:73
-msgctxt "strftime pattern: short month, day"
-msgid "%b %d"
-msgstr "%-d %b"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:75
-msgid "{date} (all day)"
-msgstr "{date} (todo el día)"
-
-#: crates/alcedo-ui/src/meeting_invite.rs:81
-msgctxt "strftime pattern: short weekday, month, day"
-msgid "%a, %b %d"
-msgstr "%a, %-d %b"
-
-#. TRANSLATORS: a meeting on one day, e.g. "Mon, Sep 07, 9:00 AM – 10:00 AM · CEST".
-#: crates/alcedo-ui/src/meeting_invite.rs:85
-msgid "{date}, {start} – {end} · {zone}"
-msgstr "{date}, {start} – {end} · {zone}"
-
-#. TRANSLATORS: a meeting across days, e.g. "Mon, Sep 07, 9:00 AM – Tue, Sep 08, 10:00 AM · CEST".
-#: crates/alcedo-ui/src/meeting_invite.rs:94
-msgid "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
-msgstr "{start_date}, {start_time} – {end_date}, {end_time} · {zone}"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:78
-msgid "Accept"
-msgstr "Aceptar"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:80
-msgid "Reply that you will attend and add the meeting to your calendar"
-msgstr "Responder que asistirá y añadir la reunión a su calendario"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:85
-msgid "Tentative"
-msgstr "Provisional"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:86
-msgid "Reply that you might attend and add the meeting to your calendar"
-msgstr "Responder que quizá asista y añadir la reunión a su calendario"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:91
-msgid "Decline"
-msgstr "Rechazar"
-
-#: crates/alcedo-ui/src/meeting_rsvp.rs:92
-msgid "Reply that you won't attend"
-msgstr "Responder que no asistirá"
 
 #: crates/alcedo-ui/src/menu.rs:286
 msgid "Select _All"
@@ -5559,17 +5594,6 @@ msgstr "Volver a los mensajes"
 msgid "Loading message…"
 msgstr "Cargando mensaje…"
 
-#: crates/alcedo-ui/src/reader.rs:765
-msgid "View Source"
-msgstr "Ver código fuente"
-
-#: crates/alcedo-ui/src/reader.rs:766
-#: crates/alcedo-ui/src/reader.rs:2062
-#: crates/alcedo-ui/src/reader.rs:2138
-#: crates/alcedo-ui/src/source_viewer.rs:90
-msgid "Save to File…"
-msgstr "Guardar en un archivo…"
-
 #: crates/alcedo-ui/src/reader.rs:768
 msgid "Show Original Colors"
 msgstr "Mostrar colores originales"
@@ -5682,18 +5706,13 @@ msgstr "Buscar en todas las carpetas"
 msgid "Save search"
 msgstr "Guardar búsqueda"
 
-#: crates/alcedo-ui/src/source_viewer.rs:33
+#: crates/alcedo-ui/src/source_viewer.rs:19
 msgid "Save message"
 msgstr "Guardar mensaje"
 
-#: crates/alcedo-ui/src/source_viewer.rs:36
+#: crates/alcedo-ui/src/source_viewer.rs:22
 msgid "Email message"
 msgstr "Mensaje de correo"
-
-#: crates/alcedo-ui/src/source_viewer.rs:98
-#: crates/alcedo-ui/src/source_viewer.rs:110
-msgid "Message Source"
-msgstr "Código fuente del mensaje"
 
 #: crates/alcedo-ui/src/verification_code.rs:139
 msgid "Copied"
