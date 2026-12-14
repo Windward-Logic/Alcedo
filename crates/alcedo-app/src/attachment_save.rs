@@ -113,9 +113,9 @@ pub fn prepare_save_items(
             });
         };
         if let Err(reason) = verify_attachment_bytes(sha256, &mime, &bytes) {
+            // Never the file name: it comes from a mail and can say anything.
             tracing::warn!(
                 sha256 = %sha256,
-                filename = %filename,
                 size = bytes.len(),
                 %reason,
                 "refusing to save corrupt attachment"
@@ -234,9 +234,8 @@ pub fn write_items_to_dir(dir: &Path, items: &[SaveItem]) -> SaveSummary {
         let name = sanitize_filename(&item.filename, "attachment");
         match write_file_no_clobber(dir, &name, &item.bytes) {
             Ok(_) => summary.saved += 1,
-            Err(err) => {
-                tracing::warn!(?err, dir = %dir.display(), "failed to save attachment");
-            }
+            // Never the folder: its path can name the person's folders.
+            Err(err) => tracing::warn!(?err, "failed to save attachment"),
         }
     }
     summary
@@ -768,6 +767,75 @@ mod tests {
         assert!(expected.starts_with('𠀀'));
         assert_eq!(fs::read(dir.join(expected)).unwrap(), b"xyz");
         assert_eq!(leftover_temp_files(&dir), 0);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Every field of every event at info level or above logged on this
+    /// thread while `run` runs, as one text.
+    fn logged_at_info_or_above(run: impl FnOnce()) -> String {
+        use std::sync::{Arc, Mutex};
+        use tracing::field::{Field, Visit};
+        use tracing::{Event, Level, Metadata, span};
+
+        struct Fields(Arc<Mutex<String>>);
+        impl Visit for Fields {
+            fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+                let mut text = self.0.lock().unwrap();
+                text.push_str(&format!("{}={value:?}\n", field.name()));
+            }
+        }
+        struct Capture(Arc<Mutex<String>>);
+        impl tracing::Subscriber for Capture {
+            fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+                *metadata.level() <= Level::INFO
+            }
+            fn new_span(&self, _: &span::Attributes<'_>) -> span::Id {
+                span::Id::from_u64(1)
+            }
+            fn record(&self, _: &span::Id, _: &span::Record<'_>) {}
+            fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+            fn event(&self, event: &Event<'_>) {
+                event.record(&mut Fields(self.0.clone()));
+            }
+            fn enter(&self, _: &span::Id) {}
+            fn exit(&self, _: &span::Id) {}
+        }
+
+        let text = Arc::new(Mutex::new(String::new()));
+        tracing::subscriber::with_default(Capture(text.clone()), run);
+        std::mem::take(&mut *text.lock().unwrap())
+    }
+
+    /// A file name from a mail and the person's folders are personal data:
+    /// a refused or failed save says what went wrong, never which file or
+    /// where.
+    #[test]
+    fn refused_and_failed_saves_log_no_file_name_or_folder() {
+        let bad = broken_docx_text();
+        let cache = cache(&[(&sha(&bad), &bad, DOCX)]);
+        let dir = temp_dir("log");
+        let gone = dir.join("Private folder");
+        let logged = logged_at_info_or_above(|| {
+            let requested = vec![(sha(&bad), "Secret plans.docx".to_string())];
+            assert!(prepare_save_items(&requested, |key| cache.get(key).cloned()).is_err());
+            let item = SaveItem {
+                filename: "Secret plans.docx".to_string(),
+                mime: DOCX.to_string(),
+                sha256: sha(b"xyz"),
+                bytes: b"xyz".to_vec(),
+            };
+            assert_eq!(write_items_to_dir(&gone, &[item]).saved, 0);
+        });
+        assert!(
+            logged.contains("corrupt"),
+            "the refusal is still logged: {logged}"
+        );
+        assert!(
+            logged.contains("failed to save"),
+            "so is the failure: {logged}"
+        );
+        assert!(!logged.contains("Secret plans"), "{logged}");
+        assert!(!logged.contains("Private folder"), "{logged}");
         fs::remove_dir_all(&dir).unwrap();
     }
 
