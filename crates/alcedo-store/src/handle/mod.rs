@@ -123,20 +123,16 @@ fn xdg_alcedo_dir() -> StoreResult<PathBuf> {
     Ok(base.data_local_dir().join("alcedo"))
 }
 
+/// The attachment blobs of a database live beside it, whatever opened it.
+/// For the default database (`xdg_alcedo_dir()/mail.db`) that is the user's
+/// own `attachments` folder; for any other path (`ALCEDO_DB`, a test's
+/// temporary folder) it is that path's folder, so such a store never writes
+/// to, secures or deletes from the user's real attachments.
 fn attachments_dir_for_db(db_path: &Path) -> PathBuf {
-    if std::env::var("ALCEDO_DB").is_ok() {
-        db_path
-            .parent()
-            .map(|p| p.join("attachments"))
-            .unwrap_or_else(|| PathBuf::from("attachments"))
-    } else if let Ok(dir) = xdg_alcedo_dir() {
-        dir.join("attachments")
-    } else {
-        db_path
-            .parent()
-            .map(|p| p.join("attachments"))
-            .unwrap_or_else(|| PathBuf::from("attachments"))
-    }
+    db_path
+        .parent()
+        .map(|p| p.join("attachments"))
+        .unwrap_or_else(|| PathBuf::from("attachments"))
 }
 
 async fn send_read<T, F>(tx: &mpsc::Sender<Queued<ReadRequest>>, build: F) -> Result<T>
@@ -236,6 +232,15 @@ mod lock_tests {
         let _first = StoreHandle::try_open_path(&db).expect("first open");
         let second = StoreHandle::try_open_path(&db);
         assert!(matches!(second, Err(StoreError::AlreadyOpen { .. })));
+    }
+
+    #[test]
+    fn a_store_on_another_path_keeps_its_attachments_beside_it() {
+        let db = Path::new("/nowhere/alcedo-test-profile/mail.db");
+        assert_eq!(
+            attachments_dir_for_db(db),
+            Path::new("/nowhere/alcedo-test-profile/attachments")
+        );
     }
 
     #[test]
