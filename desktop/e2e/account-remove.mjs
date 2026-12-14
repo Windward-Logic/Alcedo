@@ -15,7 +15,8 @@ import { openApp, waitUntil } from './webdriver.mjs';
 const [application] = process.argv.slice(2);
 
 const PREFS = '.prefs-dialog';
-const REMOVE_ROW = `${PREFS} .button-row.destructive`;
+// The account's own row: the OpenPGP group has a destructive row too (Remove OpenPGP key).
+const REMOVE_ROW = `${PREFS} .button-row.destructive.remove-account`;
 const QUESTION = '.dialog[role="alertdialog"]';
 
 const app = await openApp(application);

@@ -312,7 +312,7 @@ export function AccountSettingsPage({ page, question, removeQuestion, send, send
       <section className="prefs-group">
         <button
           type="button"
-          className="button-row destructive"
+          className="button-row destructive remove-account"
           onClick={() => send({ type: 'AskRemoveAccount', page: id })}
         >
           {labels.remove_account}
