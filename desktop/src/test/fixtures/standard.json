@@ -17759,7 +17759,7 @@
         "view": {
           "kind": "search"
         },
-        "version": 7,
+        "version": 6,
         "total": 3,
         "conversations": false,
         "selection": {
@@ -18485,7 +18485,7 @@
       "view": {
         "kind": "search"
       },
-      "version": 7,
+      "version": 6,
       "total": 3,
       "start": 0,
       "rows": [

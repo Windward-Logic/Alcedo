@@ -300,6 +300,27 @@ impl Running {
         .await
     }
 
+    /// The first mail opens at start, and opening it marks it read: wait for
+    /// the reader, then for the engine's answer to that mark-read, which ends
+    /// with every account's unread count. An intent sent before that answer
+    /// races it (the search list's version in `standard.json` came out 6 or
+    /// 7 from run to run).
+    async fn wait_for_first_mail_read(&mut self) -> ReaderDto {
+        let reader = self
+            .wait_for(|kind| match kind {
+                PatchKind::Reader {
+                    reader: Some(reader),
+                } if reader.doc_url.is_some() => Some(reader.clone()),
+                _ => None,
+            })
+            .await;
+        for _ in 0..self.fixture.accounts.len() {
+            self.wait_for(|kind| matches!(kind, PatchKind::Unread { .. }).then_some(()))
+                .await;
+        }
+        reader
+    }
+
     /// Show `id`'s folder, then open it. Call before reading other patches.
     async fn open(&mut self, id: MessageId) -> ReaderDto {
         let folder = self
@@ -617,26 +638,90 @@ const SCREEN_FIXTURE: &str = concat!(
     "/../src/test/fixtures/standard.json"
 );
 
+/// The zone the committed fixture has always been made in. Date labels
+/// depend on the local zone, so every export runs in this one.
+const SCREEN_FIXTURE_ZONE: &str = "America/New_York";
+
+/// Set only for the child test process [`make_screen_fixture`] starts: where
+/// that process writes the fixture it builds.
+const SCREEN_FIXTURE_OUT: &str = "ALCEDO_SCREEN_FIXTURE_OUT";
+
 /// `ALCEDO_EXPORT_SCREEN_FIXTURE=1 cargo test export_screen_fixture` rewrites
-/// the file. Date labels depend on the local time zone, so it is not compared
-/// on every run; the next test checks it still matches the contract.
-#[tokio::test(flavor = "multi_thread")]
-async fn export_screen_fixture_when_asked() {
+/// the committed file, the same way the next test builds it.
+#[test]
+fn export_screen_fixture_when_asked() {
     if std::env::var_os("ALCEDO_EXPORT_SCREEN_FIXTURE").is_none() {
         return;
     }
+    make_screen_fixture(std::path::Path::new(SCREEN_FIXTURE));
+}
+
+/// The committed fixture is what the demo makes (Phase 5 open item 10), so
+/// the screen tests never draw a state the app no longer reaches.
+#[test]
+fn committed_screen_fixture_is_what_the_demo_makes() {
+    let dir = tempfile::tempdir().unwrap();
+    let made_path = dir.path().join("standard.json");
+    make_screen_fixture(&made_path);
+    let made = std::fs::read_to_string(&made_path).unwrap();
+    let committed = std::fs::read_to_string(SCREEN_FIXTURE).expect("screen fixture exists");
+    if let Some((line, (committed_line, made_line))) = committed
+        .lines()
+        .zip(made.lines())
+        .enumerate()
+        .find(|(_, (a, b))| a != b)
+    {
+        panic!(
+            "standard.json line {}: committed {committed_line:?}, the demo makes {made_line:?}; \
+             regenerate with ALCEDO_EXPORT_SCREEN_FIXTURE=1 cargo test export_screen_fixture",
+            line + 1
+        );
+    }
+    assert_eq!(
+        committed.lines().count(),
+        made.lines().count(),
+        "standard.json has another length than the demo makes; regenerate it"
+    );
+}
+
+/// Build the fixture into `out` in a child run of this test binary, with
+/// `TZ` set to [`SCREEN_FIXTURE_ZONE`]: setting it in this process would
+/// change the zone under every other test.
+fn make_screen_fixture(out: &std::path::Path) {
+    let module = module_path!().split_once("::").expect("a crate prefix").1;
+    let child_test = format!("{module}::write_screen_fixture_for_the_parent");
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([child_test.as_str(), "--exact", "--test-threads=1"])
+        .env(SCREEN_FIXTURE_OUT, out)
+        .env("TZ", SCREEN_FIXTURE_ZONE)
+        .env_remove("ALCEDO_EXPORT_SCREEN_FIXTURE")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "the fixture build failed: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    // A test name that matched nothing would also end well, with no file.
+    assert!(out.exists(), "the child test wrote no fixture");
+}
+
+/// The child's half of [`make_screen_fixture`]; does nothing in a normal run.
+#[tokio::test(flavor = "multi_thread")]
+async fn write_screen_fixture_for_the_parent() {
+    let Some(out) = std::env::var_os(SCREEN_FIXTURE_OUT) else {
+        return;
+    };
+    std::fs::write(out, build_screen_fixture().await).unwrap();
+}
+
+/// The standard demo's screens, as the JSON the screen tests read.
+async fn build_screen_fixture() -> String {
     let mut app = start_with(
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
     );
-    let opened = app
-        .wait_for(|kind| match kind {
-            PatchKind::Reader {
-                reader: Some(reader),
-            } if reader.doc_url.is_some() => Some(reader.clone()),
-            _ => None,
-        })
-        .await;
+    let opened = app.wait_for_first_mail_read().await;
     let ScreenState { snapshot, window } = screen_now(&app).await;
     let doc_url = opened.doc_url.unwrap();
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
@@ -708,8 +793,7 @@ async fn export_screen_fixture_when_asked() {
         activity: Box::new(activity),
         search_suggestions,
     };
-    let text = serde_json::to_string_pretty(&fixture).unwrap() + "\n";
-    std::fs::write(SCREEN_FIXTURE, text).unwrap();
+    serde_json::to_string_pretty(&fixture).unwrap() + "\n"
 }
 
 /// The screen once the engine has nothing more to say. Its answers (lists,
@@ -756,11 +840,7 @@ async fn screen_on_row(
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
     );
-    app.wait_for(|kind| match kind {
-        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
-        _ => None,
-    })
-    .await;
+    app.wait_for_first_mail_read().await;
     let view = app.bridge.app_ready().await.unwrap().view;
     let id = app.bridge.list_window(view, 0, 10).await.unwrap().rows[row].id;
     app.bridge
@@ -781,11 +861,7 @@ async fn screen_with_a_conversation_open() -> (ScreenState, (String, String)) {
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
     );
-    app.wait_for(|kind| match kind {
-        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
-        _ => None,
-    })
-    .await;
+    app.wait_for_first_mail_read().await;
     let group = Intent::SetConversationMode { enabled: true };
     app.bridge.intent(group).await.unwrap();
     let grouped = screen_now(&app).await;
@@ -817,11 +893,7 @@ async fn screen_with_search_results() -> (
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
     );
-    app.wait_for(|kind| match kind {
-        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
-        _ => None,
-    })
-    .await;
+    app.wait_for_first_mail_read().await;
     let search = Intent::Search {
         query: "invoice".into(),
         scope: SearchScope::Current,
@@ -848,11 +920,7 @@ async fn screen_after_a_delete() -> (ScreenState, (String, String), ScreenState)
         MockFixture::standard(base()),
         crate::settings_store::mock_defaults(),
     );
-    app.wait_for(|kind| match kind {
-        PatchKind::Reader { reader: Some(r) } if r.doc_url.is_some() => Some(()),
-        _ => None,
-    })
-    .await;
+    app.wait_for_first_mail_read().await;
     let view = app.bridge.app_ready().await.unwrap().view;
     let rows = app.bridge.list_window(view, 0, 3).await.unwrap().rows;
     app.bridge
