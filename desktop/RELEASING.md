@@ -33,8 +33,7 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
    - `desktop/src-tauri/tauri.conf.json` (`version`);
    - `desktop/src-tauri/Cargo.toml` and its member crates `native-desktop`, `native-secrets`,
      `tray-features` (each `version`);
-   - `desktop/package.json` and `desktop/package-lock.json` (`version`; today `0.1.0`, which no
-     code reads, so bring it into step at the first bump).
+   - `desktop/package.json` and `desktop/package-lock.json` (`version`).
    Then run `cargo check` for the root and for `desktop/src-tauri` so both `Cargo.lock` files
    follow. `desktop/scripts/check_packages.py` also holds the version (`VERSION`) and fails if a
    package says something else, so update it too.
