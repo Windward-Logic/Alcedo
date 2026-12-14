@@ -97,7 +97,7 @@ msgstr ""
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:432
+#: crates/alcedo-app/src/state/events.rs:433
 #: crates/alcedo-app/src/state/rules/editor.rs:451
 #: crates/alcedo-app/src/state/rules.rs:639
 #: crates/alcedo-ui/src/account_settings.rs:1545
@@ -314,7 +314,7 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/drafts.rs:108
 #: crates/alcedo-ui/src/mail/drafts.rs:133
 #: crates/alcedo-ui/src/mail/send.rs:317
-#: crates/alcedo-ui/src/reader.rs:381
+#: crates/alcedo-ui/src/reader.rs:384
 msgid "Compose"
 msgstr ""
 
@@ -346,24 +346,24 @@ msgstr ""
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:105
 #: crates/alcedo-ui/src/mail/send.rs:315
-#: crates/alcedo-ui/src/reader.rs:426
-#: crates/alcedo-ui/src/reader.rs:436
-#: crates/alcedo-ui/src/reader.rs:437
-#: crates/alcedo-ui/src/reader.rs:1063
-#: crates/alcedo-ui/src/reader.rs:1077
-#: crates/alcedo-ui/src/reader.rs:1078
+#: crates/alcedo-ui/src/reader.rs:429
+#: crates/alcedo-ui/src/reader.rs:439
+#: crates/alcedo-ui/src/reader.rs:440
+#: crates/alcedo-ui/src/reader.rs:1066
+#: crates/alcedo-ui/src/reader.rs:1080
+#: crates/alcedo-ui/src/reader.rs:1081
 msgid "Reply"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:241
 #: crates/alcedo-ui/src/commands.rs:132
 #: crates/alcedo-ui/src/commands.rs:144
-#: crates/alcedo-ui/src/reader.rs:393
+#: crates/alcedo-ui/src/reader.rs:396
 msgid "Reply All"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:255
-#: crates/alcedo-ui/src/reader.rs:395
+#: crates/alcedo-ui/src/reader.rs:398
 msgid "Reply to List"
 msgstr ""
 
@@ -372,27 +372,27 @@ msgstr ""
 #: crates/alcedo-ui/src/commands.rs:156
 #: crates/alcedo-ui/src/commands.rs:168
 #: crates/alcedo-ui/src/mail/reply.rs:129
-#: crates/alcedo-ui/src/reader.rs:453
-#: crates/alcedo-ui/src/reader.rs:463
-#: crates/alcedo-ui/src/reader.rs:464
-#: crates/alcedo-ui/src/reader.rs:1064
-#: crates/alcedo-ui/src/reader.rs:1082
-#: crates/alcedo-ui/src/reader.rs:1083
+#: crates/alcedo-ui/src/reader.rs:456
+#: crates/alcedo-ui/src/reader.rs:466
+#: crates/alcedo-ui/src/reader.rs:467
+#: crates/alcedo-ui/src/reader.rs:1067
+#: crates/alcedo-ui/src/reader.rs:1085
+#: crates/alcedo-ui/src/reader.rs:1086
 msgid "Forward"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:278
-#: crates/alcedo-ui/src/reader.rs:400
+#: crates/alcedo-ui/src/reader.rs:403
 msgid "Reply in New Window"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:285
-#: crates/alcedo-ui/src/reader.rs:404
+#: crates/alcedo-ui/src/reader.rs:407
 msgid "Reply All in New Window"
 msgstr ""
 
 #: crates/alcedo-app/src/actions/table.rs:292
-#: crates/alcedo-ui/src/reader.rs:442
+#: crates/alcedo-ui/src/reader.rs:445
 msgid "Forward in New Window"
 msgstr ""
 
@@ -416,9 +416,9 @@ msgstr ""
 #: crates/alcedo-ui/src/commands.rs:204
 #: crates/alcedo-ui/src/message_list/pane.rs:133
 #: crates/alcedo-ui/src/message_list/pane.rs:227
-#: crates/alcedo-ui/src/reader.rs:561
-#: crates/alcedo-ui/src/reader.rs:562
-#: crates/alcedo-ui/src/reader.rs:1041
+#: crates/alcedo-ui/src/reader.rs:564
+#: crates/alcedo-ui/src/reader.rs:565
+#: crates/alcedo-ui/src/reader.rs:1044
 msgid "Star"
 msgstr ""
 
@@ -428,7 +428,7 @@ msgstr ""
 #: crates/alcedo-core/src/rules.rs:398
 #: crates/alcedo-ui/src/commands.rs:216
 #: crates/alcedo-ui/src/message_list/pane.rs:226
-#: crates/alcedo-ui/src/reader.rs:1041
+#: crates/alcedo-ui/src/reader.rs:1044
 msgid "Unstar"
 msgstr ""
 
@@ -463,10 +463,10 @@ msgstr ""
 #: crates/alcedo-ui/src/commands.rs:288
 #: crates/alcedo-ui/src/mail/list_actions.rs:161
 #: crates/alcedo-ui/src/message_list/pane.rs:152
-#: crates/alcedo-ui/src/reader.rs:547
-#: crates/alcedo-ui/src/reader.rs:548
-#: crates/alcedo-ui/src/reader.rs:1087
-#: crates/alcedo-ui/src/reader.rs:1088
+#: crates/alcedo-ui/src/reader.rs:550
+#: crates/alcedo-ui/src/reader.rs:551
+#: crates/alcedo-ui/src/reader.rs:1090
+#: crates/alcedo-ui/src/reader.rs:1091
 msgid "Archive"
 msgstr ""
 
@@ -489,10 +489,10 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/folder_ops.rs:608
 #: crates/alcedo-ui/src/mail/folder_ops.rs:810
 #: crates/alcedo-ui/src/message_list/pane.rs:150
-#: crates/alcedo-ui/src/reader.rs:587
-#: crates/alcedo-ui/src/reader.rs:588
-#: crates/alcedo-ui/src/reader.rs:1092
-#: crates/alcedo-ui/src/reader.rs:1093
+#: crates/alcedo-ui/src/reader.rs:590
+#: crates/alcedo-ui/src/reader.rs:591
+#: crates/alcedo-ui/src/reader.rs:1095
+#: crates/alcedo-ui/src/reader.rs:1096
 #: crates/alcedo-ui/src/rules.rs:551
 msgid "Delete"
 msgstr ""
@@ -558,10 +558,10 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/layout.rs:259
 #: crates/alcedo-ui/src/message_list/pane.rs:502
 #: crates/alcedo-ui/src/message_list/pane.rs:503
-#: crates/alcedo-ui/src/reader.rs:388
-#: crates/alcedo-ui/src/reader.rs:389
-#: crates/alcedo-ui/src/reader.rs:1072
-#: crates/alcedo-ui/src/reader.rs:1073
+#: crates/alcedo-ui/src/reader.rs:391
+#: crates/alcedo-ui/src/reader.rs:392
+#: crates/alcedo-ui/src/reader.rs:1075
+#: crates/alcedo-ui/src/reader.rs:1076
 msgid "New Message"
 msgstr ""
 
@@ -818,8 +818,45 @@ msgstr ""
 msgid "_Hide Account"
 msgstr ""
 
+#: crates/alcedo-app/src/attachment_chips.rs:24
+msgid "Save {n} attachment to a folder"
+msgid_plural "Save all {n} attachments to a folder"
+msgstr[0] ""
+msgstr[1] ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:30
+#: crates/alcedo-ui/src/reader.rs:178
+#: crates/alcedo-ui/src/reader.rs:1887
+msgid "Attachments are still loading"
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:47
+msgid "This attachment may be unsafe"
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:48
+msgid "{name} can run code or harm this computer. Enable it only if you trust the sender."
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:54
+msgid "Some attachments may be unsafe"
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:55
+msgid "These files can run code or harm this computer. Enable them only if you trust the sender.\n\n{names}"
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:68
+msgid "{name} ({details})\nMay be unsafe — click to enable, then open or save"
+msgstr ""
+
+#: crates/alcedo-app/src/attachment_chips.rs:74
+msgid "{name} ({details})\nClick to open, right-click to save"
+msgstr ""
+
 #: crates/alcedo-app/src/attachment_save.rs:209
-#: crates/alcedo-ui/src/reader.rs:2437
+#: crates/alcedo-app/src/state/desktop/attachments_open.rs:406
+#: crates/alcedo-ui/src/reader.rs:2400
 msgid "Attachment saved"
 msgstr ""
 
@@ -830,7 +867,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: crates/alcedo-app/src/attachment_save.rs:214
-#: crates/alcedo-ui/src/reader.rs:2398
+#: crates/alcedo-ui/src/reader.rs:2361
 msgid "Could not save attachments"
 msgstr ""
 
@@ -2582,7 +2619,7 @@ msgid "Close"
 msgstr ""
 
 #: crates/alcedo-app/src/state/activity.rs:157
-#: crates/alcedo-app/src/state/asking.rs:420
+#: crates/alcedo-app/src/state/asking.rs:441
 #: crates/alcedo-ui/src/activity_log.rs:162
 #: crates/alcedo-ui/src/activity_log.rs:344
 msgid "Clear"
@@ -2651,7 +2688,7 @@ msgid "{email} added"
 msgstr ""
 
 #: crates/alcedo-app/src/state/adding_account.rs:299
-#: crates/alcedo-app/src/state/asking.rs:476
+#: crates/alcedo-app/src/state/asking.rs:507
 #: crates/alcedo-app/src/state/contacts.rs:979
 #: crates/alcedo-app/src/state/contacts.rs:1097
 #: crates/alcedo-app/src/state/contacts.rs:1130
@@ -2694,7 +2731,7 @@ msgstr ""
 #: crates/alcedo-ui/src/mail/folder_ops.rs:607
 #: crates/alcedo-ui/src/mail/folder_ops.rs:809
 #: crates/alcedo-ui/src/mail/reader.rs:641
-#: crates/alcedo-ui/src/reader.rs:2280
+#: crates/alcedo-ui/src/reader.rs:2243
 #: crates/alcedo-ui/src/recipient_picker.rs:37
 #: crates/alcedo-ui/src/rule_editor.rs:109
 #: crates/alcedo-ui/src/rules.rs:268
@@ -2741,59 +2778,59 @@ msgstr ""
 msgid "Click Add to open your browser and complete sign-in."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:335
+#: crates/alcedo-app/src/state/asking.rs:356
 msgid "Open This Link?"
 msgstr ""
 
 #. TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
-#: crates/alcedo-app/src/state/asking.rs:336
+#: crates/alcedo-app/src/state/asking.rs:357
 msgid "The link’s text says {named}, but it goes to {target}."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:342
+#: crates/alcedo-app/src/state/asking.rs:363
 msgid "Open Link"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:351
+#: crates/alcedo-app/src/state/asking.rs:372
 msgid "Switch to Markdown?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:352
+#: crates/alcedo-app/src/state/asking.rs:373
 msgid "Switch to Plain Text?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:354
+#: crates/alcedo-app/src/state/asking.rs:375
 msgid "The text is kept, but bold, links, lists and other formatting are removed."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:355
+#: crates/alcedo-app/src/state/asking.rs:376
 msgid "Switch"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:363
+#: crates/alcedo-app/src/state/asking.rs:384
 #: crates/alcedo-ui/src/mail/drafts.rs:22
 msgid "Restore unsent message?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:364
+#: crates/alcedo-app/src/state/asking.rs:385
 #: crates/alcedo-ui/src/mail/drafts.rs:23
 msgid "Alcedo saved a draft from your last session."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:368
+#: crates/alcedo-app/src/state/asking.rs:389
 #: crates/alcedo-ui/src/mail/drafts.rs:27
 msgid "Restore {n} unsent message?"
 msgid_plural "Restore {n} unsent messages?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-app/src/state/asking.rs:373
+#: crates/alcedo-app/src/state/asking.rs:394
 #: crates/alcedo-ui/src/mail/drafts.rs:32
 msgid "Alcedo saved drafts from your last session."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:379
-#: crates/alcedo-app/src/state/asking.rs:448
+#: crates/alcedo-app/src/state/asking.rs:400
+#: crates/alcedo-app/src/state/asking.rs:469
 #: crates/alcedo-app/src/state/keyboard.rs:216
 #: crates/alcedo-ui/src/keyboard_prefs.rs:121
 #: crates/alcedo-ui/src/mail/drafts.rs:40
@@ -2801,28 +2838,28 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:418
+#: crates/alcedo-app/src/state/asking.rs:439
 #: crates/alcedo-ui/src/activity_log.rs:338
 msgid "Clear activity log?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:419
+#: crates/alcedo-app/src/state/asking.rs:440
 #: crates/alcedo-ui/src/activity_log.rs:339
 msgid "This removes all entries for this session. This cannot be undone."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:436
+#: crates/alcedo-app/src/state/asking.rs:457
 #: crates/alcedo-ui/src/composer.rs:2392
 msgid "Discard draft?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:437
+#: crates/alcedo-app/src/state/asking.rs:458
 #: crates/alcedo-ui/src/composer.rs:2396
 msgid "Your message has not been sent."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:438
-#: crates/alcedo-app/src/state/asking.rs:479
+#: crates/alcedo-app/src/state/asking.rs:459
+#: crates/alcedo-app/src/state/asking.rs:510
 #: crates/alcedo-app/src/state/preferences.rs:696
 #: crates/alcedo-ui/src/account_settings.rs:1812
 #: crates/alcedo-ui/src/composer.rs:2400
@@ -2831,37 +2868,46 @@ msgstr ""
 msgid "Discard"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:471
+#: crates/alcedo-app/src/state/asking.rs:487
+#: crates/alcedo-ui/src/reader.rs:2460
+msgid "Can’t open attachment"
+msgstr ""
+
+#: crates/alcedo-app/src/state/asking.rs:489
+msgid "OK"
+msgstr ""
+
+#: crates/alcedo-app/src/state/asking.rs:500
 #: crates/alcedo-ui/src/composer.rs:2399
 msgid "Keep editing"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:473
+#: crates/alcedo-app/src/state/asking.rs:502
 #: crates/alcedo-ui/src/mail/send_guard.rs:34
 msgid "Keep Editing"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:503
+#: crates/alcedo-app/src/state/asking.rs:536
 #: crates/alcedo-ui/src/mail/compose.rs:307
 msgid "another account"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:509
+#: crates/alcedo-app/src/state/asking.rs:542
 #: crates/alcedo-ui/src/mail/compose.rs:309
 msgid "Send from a different account?"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:510
+#: crates/alcedo-app/src/state/asking.rs:543
 #: crates/alcedo-ui/src/mail/compose.rs:310
 msgid "This will send from {from_email}. You're viewing {viewing}."
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:515
+#: crates/alcedo-app/src/state/asking.rs:548
 #: crates/alcedo-ui/src/mail/compose.rs:317
 msgid "Send anyway"
 msgstr ""
 
-#: crates/alcedo-app/src/state/asking.rs:531
+#: crates/alcedo-app/src/state/asking.rs:564
 #: crates/alcedo-ui/src/mail/send_guard.rs:35
 msgid "Send Anyway"
 msgstr ""
@@ -3107,6 +3153,21 @@ msgid_plural "{n} selected"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/alcedo-app/src/state/desktop/attachments_open.rs:378
+#: crates/alcedo-ui/src/reader.rs:2244
+msgid "Enable"
+msgstr ""
+
+#: crates/alcedo-app/src/state/desktop/attachments_open.rs:405
+msgid "Could not open attachment"
+msgstr ""
+
+#: crates/alcedo-app/src/state/desktop/attachments_open.rs:408
+#: crates/alcedo-ui/src/reader.rs:2404
+#: crates/alcedo-ui/src/reader.rs:2407
+msgid "Could not save attachment"
+msgstr ""
+
 #: crates/alcedo-app/src/state/desktop/launch.rs:95
 msgid "Add an account to write a message."
 msgstr ""
@@ -3140,7 +3201,7 @@ msgid "Original draft was removed; saved a new copy."
 msgstr ""
 
 #: crates/alcedo-app/src/state/drafting.rs:527
-#: crates/alcedo-ui/src/reader.rs:225
+#: crates/alcedo-ui/src/reader.rs:228
 msgid "Opening draft…"
 msgstr ""
 
@@ -4864,7 +4925,7 @@ msgid "Show Folders"
 msgstr ""
 
 #: crates/alcedo-ui/src/mail/reactions.rs:204
-#: crates/alcedo-ui/src/reader.rs:474
+#: crates/alcedo-ui/src/reader.rs:477
 msgid "Add reaction"
 msgstr ""
 
@@ -4898,10 +4959,10 @@ msgid "Unsubscribe from {sender}?"
 msgstr ""
 
 #: crates/alcedo-ui/src/mail/reader.rs:642
-#: crates/alcedo-ui/src/reader.rs:344
-#: crates/alcedo-ui/src/reader.rs:1403
-#: crates/alcedo-ui/src/reader.rs:1411
+#: crates/alcedo-ui/src/reader.rs:347
+#: crates/alcedo-ui/src/reader.rs:1406
 #: crates/alcedo-ui/src/reader.rs:1414
+#: crates/alcedo-ui/src/reader.rs:1417
 msgid "Unsubscribe"
 msgstr ""
 
@@ -5253,228 +5314,187 @@ msgstr ""
 msgid "{email} shared an OpenPGP key via Autocrypt."
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1408
+#: crates/alcedo-ui/src/reader.rs:1411
 msgid "Unsubscribed"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1473
+#: crates/alcedo-ui/src/reader.rs:1476
 msgid "Copy Subject"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1488
+#: crates/alcedo-ui/src/reader.rs:1491
 msgid "Subject copied"
 msgstr ""
 
 #. TRANSLATORS: strftime pattern for a message date like "Sep 07, 2026, 09:05 AM".
-#: crates/alcedo-ui/src/reader.rs:1513
+#: crates/alcedo-ui/src/reader.rs:1516
 msgctxt "strftime pattern: short month, day, year, time"
 msgid "%b %d, %Y, %I:%M %p"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1530
+#: crates/alcedo-ui/src/reader.rs:1533
 msgid "Show fewer recipients"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1532
+#: crates/alcedo-ui/src/reader.rs:1535
 msgid "Show all recipients"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1534
+#: crates/alcedo-ui/src/reader.rs:1537
 msgid "Show {n} recipient"
 msgid_plural "Show all {n} recipients"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/alcedo-ui/src/reader.rs:155
+#: crates/alcedo-ui/src/reader.rs:158
 msgid "Thumbs up"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:156
+#: crates/alcedo-ui/src/reader.rs:159
 msgid "Heart"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:157
+#: crates/alcedo-ui/src/reader.rs:160
 msgid "Laugh"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:158
+#: crates/alcedo-ui/src/reader.rs:161
 msgid "Celebrate"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:159
+#: crates/alcedo-ui/src/reader.rs:162
 msgid "Surprised"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:160
+#: crates/alcedo-ui/src/reader.rs:163
 msgid "Sad"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:170
-#: crates/alcedo-ui/src/reader.rs:1891
-#: crates/alcedo-ui/src/reader.rs:1903
+#: crates/alcedo-ui/src/reader.rs:173
+#: crates/alcedo-ui/src/reader.rs:1882
+#: crates/alcedo-ui/src/reader.rs:1894
 msgid "Attachment"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:175
-#: crates/alcedo-ui/src/reader.rs:1896
-#: crates/alcedo-ui/src/reader.rs:2016
-msgid "Attachments are still loading"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:1908
+#: crates/alcedo-ui/src/reader.rs:1899
 msgid "Couldn't download the attachment"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:1996
+#: crates/alcedo-ui/src/reader.rs:1987
 msgid "Save all"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2010
-msgid "Save {n} attachment to a folder"
-msgid_plural "Save all {n} attachments to a folder"
-msgstr[0] ""
-msgstr[1] ""
-
-#: crates/alcedo-ui/src/reader.rs:202
-#: crates/alcedo-ui/src/reader.rs:681
+#: crates/alcedo-ui/src/reader.rs:205
+#: crates/alcedo-ui/src/reader.rs:684
 msgid "Select a message"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:205
-#: crates/alcedo-ui/src/reader.rs:682
-msgid "Choose a message from the list to read it."
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2077
-#: crates/alcedo-ui/src/reader.rs:2153
+#: crates/alcedo-ui/src/reader.rs:2060
+#: crates/alcedo-ui/src/reader.rs:2136
 msgid "Open"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2080
-#: crates/alcedo-ui/src/reader.rs:2156
+#: crates/alcedo-ui/src/reader.rs:2063
+#: crates/alcedo-ui/src/reader.rs:2139
 msgid "Save All…"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:219
+#: crates/alcedo-ui/src/reader.rs:208
+#: crates/alcedo-ui/src/reader.rs:685
+msgid "Choose a message from the list to read it."
+msgstr ""
+
+#: crates/alcedo-ui/src/reader.rs:222
 msgid "Archive, star, or delete from the toolbar."
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2256
-msgid "This attachment may be unsafe"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2257
-msgid "{name} can run code or harm this computer. Enable it only if you trust the sender."
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2269
-msgid "Some attachments may be unsafe"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2270
-msgid "These files can run code or harm this computer. Enable them only if you trust the sender.\n\n{names}"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:228
+#: crates/alcedo-ui/src/reader.rs:231
 msgid "Fetching this draft from the server."
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2281
-msgid "Enable"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2378
+#: crates/alcedo-ui/src/reader.rs:2341
 msgid "Save all attachments"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2414
+#: crates/alcedo-ui/src/reader.rs:2377
 msgid "Save attachment"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:2441
-#: crates/alcedo-ui/src/reader.rs:2444
-msgid "Could not save attachment"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:2497
-msgid "Can’t open attachment"
-msgstr ""
-
-#: crates/alcedo-ui/src/reader.rs:296
+#: crates/alcedo-ui/src/reader.rs:299
 msgid "Always load images from this sender"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:305
+#: crates/alcedo-ui/src/reader.rs:308
 msgid "Load images"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:306
+#: crates/alcedo-ui/src/reader.rs:309
 msgid "Show images from the web in this message"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:319
-#: crates/alcedo-ui/src/reader.rs:333
+#: crates/alcedo-ui/src/reader.rs:322
+#: crates/alcedo-ui/src/reader.rs:336
 msgid "Remote images blocked"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:340
+#: crates/alcedo-ui/src/reader.rs:343
 msgid "From:"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:345
+#: crates/alcedo-ui/src/reader.rs:348
 msgid "Unsubscribe from this mailing list"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:354
+#: crates/alcedo-ui/src/reader.rs:357
 msgid "Sender:"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:355
+#: crates/alcedo-ui/src/reader.rs:358
 msgid "Reply-To:"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:365
+#: crates/alcedo-ui/src/reader.rs:368
 msgid "To:"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:366
+#: crates/alcedo-ui/src/reader.rs:369
 msgid "Cc:"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:511
+#: crates/alcedo-ui/src/reader.rs:514
 msgid "More reactions…"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:593
-#: crates/alcedo-ui/src/reader.rs:594
+#: crates/alcedo-ui/src/reader.rs:596
+#: crates/alcedo-ui/src/reader.rs:597
 msgid "Back to Messages"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:657
+#: crates/alcedo-ui/src/reader.rs:660
 msgid "Loading message…"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:761
+#: crates/alcedo-ui/src/reader.rs:764
 msgid "View Source"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:762
-#: crates/alcedo-ui/src/reader.rs:2078
-#: crates/alcedo-ui/src/reader.rs:2154
+#: crates/alcedo-ui/src/reader.rs:765
+#: crates/alcedo-ui/src/reader.rs:2061
+#: crates/alcedo-ui/src/reader.rs:2137
 #: crates/alcedo-ui/src/source_viewer.rs:90
 msgid "Save to File…"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:764
+#: crates/alcedo-ui/src/reader.rs:767
 msgid "Show Original Colors"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:813
-#: crates/alcedo-ui/src/reader.rs:814
+#: crates/alcedo-ui/src/reader.rs:816
+#: crates/alcedo-ui/src/reader.rs:817
 msgid "Message Options"
 msgstr ""
 
-#: crates/alcedo-ui/src/reader.rs:994
+#: crates/alcedo-ui/src/reader.rs:997
 msgid "You already reacted with {emoji}"
 msgstr ""
 
