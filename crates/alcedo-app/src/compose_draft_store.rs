@@ -175,8 +175,19 @@ impl DraftDir {
 
     /// The GNOME app's folder: under the machine-local data folder (not the
     /// roaming profile on Windows).
-    fn in_user_data(data_local_dir: &Path, started_nanos: u128, pid: u32) -> Self {
-        let root = data_local_dir.join("alcedo").join("compose-drafts");
+    ///
+    /// `alcedo_db` is `ALCEDO_DB` when set: then the drafts live beside that
+    /// database, as its attachments do, never in the user's own folder.
+    fn in_user_data(
+        data_local_dir: &Path,
+        alcedo_db: Option<&Path>,
+        started_nanos: u128,
+        pid: u32,
+    ) -> Self {
+        let root = match alcedo_db.and_then(Path::parent) {
+            Some(beside_db) => beside_db.join("compose-drafts"),
+            None => data_local_dir.join("alcedo").join("compose-drafts"),
+        };
         Self {
             legacy: root
                 .parent()
@@ -417,7 +428,12 @@ impl DraftStore {
     pub fn in_user_data() -> Option<Self> {
         let base = directories::BaseDirs::new()?;
         Some(Self {
-            dir: DraftDir::in_user_data(base.data_local_dir(), clock_nanos(), std::process::id()),
+            dir: DraftDir::in_user_data(
+                base.data_local_dir(),
+                std::env::var_os("ALCEDO_DB").map(PathBuf::from).as_deref(),
+                clock_nanos(),
+                std::process::id(),
+            ),
         })
     }
 
@@ -561,7 +577,7 @@ mod tests {
 
     #[test]
     fn drafts_go_under_the_local_data_folder_with_a_session_named_by_time_and_pid() {
-        let dir = DraftDir::in_user_data(Path::new("/data"), 255, 16);
+        let dir = DraftDir::in_user_data(Path::new("/data"), None, 255, 16);
         assert_eq!(
             dir.root,
             Path::new("/data").join("alcedo").join("compose-drafts")
@@ -570,6 +586,22 @@ mod tests {
         assert_eq!(
             dir.legacy,
             Some(Path::new("/data").join("alcedo").join("compose-draft.json"))
+        );
+    }
+
+    /// Resolves a path only; it must never write (before the fix it pointed at
+    /// the owner's real drafts folder).
+    #[test]
+    fn drafts_go_beside_the_database_named_by_alcedo_db() {
+        let db = Path::new("/nowhere/alcedo-test-profile/mail.db");
+        let dir = DraftDir::in_user_data(Path::new("/data"), Some(db), 255, 16);
+        assert_eq!(
+            dir.root,
+            Path::new("/nowhere/alcedo-test-profile/compose-drafts")
+        );
+        assert_eq!(
+            dir.legacy,
+            Some(Path::new("/nowhere/alcedo-test-profile/compose-draft.json").to_path_buf())
         );
     }
 
