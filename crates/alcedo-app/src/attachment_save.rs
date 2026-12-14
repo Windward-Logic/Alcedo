@@ -366,12 +366,61 @@ fn is_invisible_filler(ch: char) -> bool {
     )
 }
 
+/// Longest sanitized name in characters.
+const MAX_FILENAME_CHARS: usize = 120;
+
+/// The names Windows keeps for its devices, with or without an extension and
+/// in any case (Microsoft, "Naming Files, Paths, and Namespaces"). The
+/// superscript digits never survive [`sanitize_filename`]; they are listed
+/// so the rule stands on its own.
+const WINDOWS_DEVICE_NAMES: &[&str] = &[
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    "COM1",
+    "COM2",
+    "COM3",
+    "COM4",
+    "COM5",
+    "COM6",
+    "COM7",
+    "COM8",
+    "COM9",
+    "COM\u{b9}",
+    "COM\u{b2}",
+    "COM\u{b3}",
+    "LPT1",
+    "LPT2",
+    "LPT3",
+    "LPT4",
+    "LPT5",
+    "LPT6",
+    "LPT7",
+    "LPT8",
+    "LPT9",
+    "LPT\u{b9}",
+    "LPT\u{b2}",
+    "LPT\u{b3}",
+];
+
+/// Whether Windows takes `name` (`NUL.txt`, `nul.tar.gz`) for a device.
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name);
+    WINDOWS_DEVICE_NAMES
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device))
+}
+
 /// The one filename sanitizer: keep the base name only; keep ASCII letters,
 /// digits, `.`, `-`, `_` and Unicode letters, digits and combining marks;
 /// drop non-ASCII control, format and invisible characters; replace anything
-/// else with `_`. Strips leading dots (no hidden or `..` names), caps the
-/// result at 120 chars and `MAX_FILENAME_BYTES` bytes (never splitting a
-/// character), and uses `fallback` when nothing is left.
+/// else with `_`. Strips leading dots (no hidden or `..` names), ends a name
+/// that ends in dots with `_` instead (Windows drops them), puts `_` before a
+/// Windows device name
+/// (`CON`, `nul.txt`), caps the result at 120 chars and `MAX_FILENAME_BYTES`
+/// bytes (never splitting a character), and uses `fallback` when nothing is
+/// left.
 pub fn sanitize_filename(name: &str, fallback: &str) -> String {
     let base = Path::new(name)
         .file_name()
@@ -390,16 +439,36 @@ pub fn sanitize_filename(name: &str, fallback: &str) -> String {
         if cleaned.is_empty() && kept == '.' {
             continue;
         }
-        if chars == 120 || cleaned.len() + kept.len_utf8() > MAX_FILENAME_BYTES {
+        if chars == MAX_FILENAME_CHARS || cleaned.len() + kept.len_utf8() > MAX_FILENAME_BYTES {
             break;
         }
         cleaned.push(kept);
         chars += 1;
     }
+    end_without_a_dot(&mut cleaned);
+    if is_windows_device_name(&cleaned) {
+        cleaned.insert(0, '_');
+        while cleaned.chars().count() > MAX_FILENAME_CHARS || cleaned.len() > MAX_FILENAME_BYTES {
+            cleaned.pop();
+        }
+        end_without_a_dot(&mut cleaned);
+    }
     if cleaned.is_empty() {
         fallback.to_string()
     } else {
         cleaned
+    }
+}
+
+/// Windows drops a name's trailing dots, so `invoice.exe.` would be saved as
+/// `invoice.exe` while every check read a name with no type. One `_` takes
+/// their place, so the name still shows no type (`invoice.exe_`) and is never
+/// longer.
+fn end_without_a_dot(name: &mut String) {
+    let kept = name.trim_end_matches('.').len();
+    if kept < name.len() {
+        name.truncate(kept);
+        name.push('_');
     }
 }
 
@@ -630,6 +699,56 @@ mod tests {
         assert_eq!(names, ["notes", "notes_1", "notes_2"]);
         let names: Vec<String> = destination_candidates("a.tar.gz").take(2).collect();
         assert_eq!(names, ["a.tar.gz", "a.tar_1.gz"]);
+    }
+
+    /// Windows opens its devices for these names, with or without an
+    /// extension and in any case (Microsoft's "Naming Files, Paths, and
+    /// Namespaces"), so a file named so from a mail cannot be saved as itself.
+    #[test]
+    fn sanitize_never_gives_a_windows_device_name() {
+        for (name, safe) in [
+            ("CON", "_CON"),
+            ("nul.txt", "_nul.txt"),
+            ("Aux.pdf", "_Aux.pdf"),
+            ("prn", "_prn"),
+            ("com1.exe", "_com1.exe"),
+            ("LPT9.tar.gz", "_LPT9.tar.gz"),
+            ("../NUL.docx", "_NUL.docx"),
+        ] {
+            assert_eq!(sanitize_filename(name, "attachment"), safe, "{name:?}");
+        }
+        for name in [
+            "CONSOLE.txt",
+            "com10.txt",
+            "lpt0",
+            "nullable.pdf",
+            "my-con.txt",
+        ] {
+            assert_eq!(sanitize_filename(name, "attachment"), name, "{name:?}");
+        }
+        // The superscript forms are not kept as letters, so never reach Windows.
+        assert_eq!(sanitize_filename("COM\u{b9}.txt", "x"), "COM_.txt");
+    }
+
+    /// Windows drops a name's trailing dots, so "invoice.exe." would land as
+    /// "invoice.exe" while every check read a name with no type.
+    #[test]
+    fn sanitize_never_ends_a_name_with_a_dot() {
+        assert_eq!(sanitize_filename("invoice.exe.", "x"), "invoice.exe_");
+        assert_eq!(sanitize_filename("notes...", "x"), "notes_");
+        assert_eq!(sanitize_filename("con.", "x"), "con_");
+        assert_eq!(sanitize_filename(". .", "x"), "__");
+        assert_eq!(
+            alcedo_core::extension_of(&sanitize_filename("invoice.exe.", "x")).as_deref(),
+            Some("exe_"),
+            "still no type a risky list names"
+        );
+        // A long device name keeps the caps after its `_`.
+        let long = sanitize_filename(&format!("con.{}", "a".repeat(300)), "x");
+        assert!(long.starts_with("_con.aaa"), "{long}");
+        assert_eq!(long.chars().count(), 120);
+        let wide = sanitize_filename(&format!("nul.{}", "日".repeat(200)), "x");
+        assert!(wide.starts_with("_nul.") && wide.len() <= MAX_FILENAME_BYTES);
     }
 
     #[test]
