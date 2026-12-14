@@ -101,8 +101,8 @@ msgstr "Diese Adresse ist bereits eine Absenderadresse dieses Kontos"
 #: crates/alcedo-app/src/state/rules/editor.rs:451
 #: crates/alcedo-app/src/state/rules.rs:639
 #: crates/alcedo-ui/src/account_settings.rs:1545
-#: crates/alcedo-ui/src/composer.rs:897
-#: crates/alcedo-ui/src/composer.rs:900
+#: crates/alcedo-ui/src/composer.rs:786
+#: crates/alcedo-ui/src/composer.rs:789
 #: crates/alcedo-ui/src/mail/accounts.rs:436
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:190
 #: crates/alcedo-ui/src/message_list/cells.rs:871
@@ -135,7 +135,7 @@ msgstr "Die E-Mail-Adresse muss @ enthalten"
 
 #: crates/alcedo-app/src/account_validation.rs:15
 #: crates/alcedo-app/src/state/sending.rs:155
-#: crates/alcedo-ui/src/composer.rs:1209
+#: crates/alcedo-ui/src/composer.rs:1098
 msgid "Email is invalid"
 msgstr "Die E-Mail-Adresse ist ungültig"
 
@@ -301,15 +301,15 @@ msgstr "Gehe zu"
 
 #: crates/alcedo-app/src/actions/mod.rs:189
 #: crates/alcedo-app/src/actions/table.rs:496
-#: crates/alcedo-app/src/state/composing.rs:170
+#: crates/alcedo-app/src/state/composing.rs:171
 #: crates/alcedo-ui/src/app.rs:205
 #: crates/alcedo-ui/src/app.rs:369
 #: crates/alcedo-ui/src/app.rs:370
 #: crates/alcedo-ui/src/app.rs:553
 #: crates/alcedo-ui/src/app.rs:554
 #: crates/alcedo-ui/src/commands.rs:35
-#: crates/alcedo-ui/src/composer.rs:672
-#: crates/alcedo-ui/src/composer.rs:1877
+#: crates/alcedo-ui/src/composer.rs:561
+#: crates/alcedo-ui/src/composer.rs:1766
 #: crates/alcedo-ui/src/mail/compose.rs:139
 #: crates/alcedo-ui/src/mail/drafts.rs:108
 #: crates/alcedo-ui/src/mail/drafts.rs:133
@@ -341,7 +341,7 @@ msgid "Select All"
 msgstr "Alle auswählen"
 
 #: crates/alcedo-app/src/actions/table.rs:229
-#: crates/alcedo-app/src/state/composing.rs:171
+#: crates/alcedo-app/src/state/composing.rs:172
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:105
@@ -368,7 +368,7 @@ msgid "Reply to List"
 msgstr "An Liste antworten"
 
 #: crates/alcedo-app/src/actions/table.rs:263
-#: crates/alcedo-app/src/state/composing.rs:172
+#: crates/alcedo-app/src/state/composing.rs:173
 #: crates/alcedo-ui/src/commands.rs:156
 #: crates/alcedo-ui/src/commands.rs:168
 #: crates/alcedo-ui/src/mail/reply.rs:129
@@ -664,7 +664,7 @@ msgstr "Tastenkürzel"
 #: crates/alcedo-app/src/state/preferences.rs:541
 #: crates/alcedo-app/src/state/rules.rs:637
 #: crates/alcedo-ui/src/commands.rs:516
-#: crates/alcedo-ui/src/composer.rs:448
+#: crates/alcedo-ui/src/composer.rs:337
 #: crates/alcedo-ui/src/help.rs:222
 #: crates/alcedo-ui/src/help.rs:229
 #: crates/alcedo-ui/src/help.rs:332
@@ -1405,7 +1405,7 @@ msgstr "Fügen Sie weitere Adressen hinzu, die Sie beim Schreiben als Absender w
 #: crates/alcedo-app/src/message_list/columns.rs:103
 #: crates/alcedo-app/src/rule_editor_rules.rs:66
 #: crates/alcedo-core/src/rules.rs:339
-#: crates/alcedo-ui/src/composer.rs:1241
+#: crates/alcedo-ui/src/composer.rs:1130
 #: crates/alcedo-ui/src/message_list/cells.rs:982
 #: crates/alcedo-ui/src/message_list/column_picker.rs:13
 msgid "Subject"
@@ -1462,8 +1462,8 @@ msgstr "Ungelesen"
 #: crates/alcedo-app/src/message_list/columns.rs:55
 #: crates/alcedo-app/src/rule_editor_rules.rs:62
 #: crates/alcedo-core/src/rules.rs:335
-#: crates/alcedo-ui/src/composer.rs:932
-#: crates/alcedo-ui/src/composer.rs:963
+#: crates/alcedo-ui/src/composer.rs:821
+#: crates/alcedo-ui/src/composer.rs:852
 #: crates/alcedo-ui/src/message_list/cells.rs:753
 #: crates/alcedo-ui/src/message_list/column_picker.rs:9
 msgid "From"
@@ -2021,15 +2021,15 @@ msgstr "E-Mails von {sender}"
 
 #: crates/alcedo-app/src/rule_editor_rules.rs:63
 #: crates/alcedo-core/src/rules.rs:336
-#: crates/alcedo-ui/src/composer.rs:1342
+#: crates/alcedo-ui/src/composer.rs:1231
 msgid "To"
 msgstr "An"
 
 #: crates/alcedo-app/src/rule_editor_rules.rs:64
 #: crates/alcedo-core/src/rules.rs:337
-#: crates/alcedo-ui/src/composer.rs:443
-#: crates/alcedo-ui/src/composer.rs:1344
-#: crates/alcedo-ui/src/composer.rs:1360
+#: crates/alcedo-ui/src/composer.rs:332
+#: crates/alcedo-ui/src/composer.rs:1233
+#: crates/alcedo-ui/src/composer.rs:1249
 msgid "Cc"
 msgstr "Cc"
 
@@ -2505,7 +2505,7 @@ msgstr "Bearbeiten"
 
 #: crates/alcedo-app/src/state/account_page.rs:671
 #: crates/alcedo-ui/src/account_settings.rs:525
-#: crates/alcedo-ui/src/composer.rs:939
+#: crates/alcedo-ui/src/composer.rs:828
 msgid "From addresses"
 msgstr "Absenderadressen"
 
@@ -2582,7 +2582,7 @@ msgid "Close"
 msgstr "Schließen"
 
 #: crates/alcedo-app/src/state/activity.rs:157
-#: crates/alcedo-app/src/state/asking.rs:409
+#: crates/alcedo-app/src/state/asking.rs:420
 #: crates/alcedo-ui/src/activity_log.rs:162
 #: crates/alcedo-ui/src/activity_log.rs:344
 msgid "Clear"
@@ -2651,7 +2651,7 @@ msgid "{email} added"
 msgstr "{email} hinzugefügt"
 
 #: crates/alcedo-app/src/state/adding_account.rs:299
-#: crates/alcedo-app/src/state/asking.rs:461
+#: crates/alcedo-app/src/state/asking.rs:476
 #: crates/alcedo-app/src/state/contacts.rs:979
 #: crates/alcedo-app/src/state/contacts.rs:1097
 #: crates/alcedo-app/src/state/contacts.rs:1130
@@ -2741,59 +2741,59 @@ msgstr "Anmeldung im Browser"
 msgid "Click Add to open your browser and complete sign-in."
 msgstr "Klicken Sie auf Hinzufügen, um Ihren Browser zu öffnen und die Anmeldung abzuschließen."
 
-#: crates/alcedo-app/src/state/asking.rs:324
+#: crates/alcedo-app/src/state/asking.rs:335
 msgid "Open This Link?"
 msgstr "Diesen Link öffnen?"
 
 #. TRANSLATORS: {named} is the address a link's text shows; {target} is where it really goes.
-#: crates/alcedo-app/src/state/asking.rs:325
+#: crates/alcedo-app/src/state/asking.rs:336
 msgid "The link’s text says {named}, but it goes to {target}."
 msgstr "Im Linktext steht {named}, der Link führt aber zu {target}."
 
-#: crates/alcedo-app/src/state/asking.rs:331
+#: crates/alcedo-app/src/state/asking.rs:342
 msgid "Open Link"
 msgstr "Link öffnen"
 
-#: crates/alcedo-app/src/state/asking.rs:340
+#: crates/alcedo-app/src/state/asking.rs:351
 msgid "Switch to Markdown?"
 msgstr "Zu Markdown wechseln?"
 
-#: crates/alcedo-app/src/state/asking.rs:341
+#: crates/alcedo-app/src/state/asking.rs:352
 msgid "Switch to Plain Text?"
 msgstr "Zu Nur-Text wechseln?"
 
-#: crates/alcedo-app/src/state/asking.rs:343
+#: crates/alcedo-app/src/state/asking.rs:354
 msgid "The text is kept, but bold, links, lists and other formatting are removed."
 msgstr "Der Text bleibt erhalten, aber Fettdruck, Links, Listen und andere Formatierungen werden entfernt."
 
-#: crates/alcedo-app/src/state/asking.rs:344
+#: crates/alcedo-app/src/state/asking.rs:355
 msgid "Switch"
 msgstr "Wechseln"
 
-#: crates/alcedo-app/src/state/asking.rs:352
+#: crates/alcedo-app/src/state/asking.rs:363
 #: crates/alcedo-ui/src/mail/drafts.rs:22
 msgid "Restore unsent message?"
 msgstr "Nicht gesendete Nachricht wiederherstellen?"
 
-#: crates/alcedo-app/src/state/asking.rs:353
+#: crates/alcedo-app/src/state/asking.rs:364
 #: crates/alcedo-ui/src/mail/drafts.rs:23
 msgid "Alcedo saved a draft from your last session."
 msgstr "Alcedo hat einen Entwurf aus Ihrer letzten Sitzung gespeichert."
 
-#: crates/alcedo-app/src/state/asking.rs:357
+#: crates/alcedo-app/src/state/asking.rs:368
 #: crates/alcedo-ui/src/mail/drafts.rs:27
 msgid "Restore {n} unsent message?"
 msgid_plural "Restore {n} unsent messages?"
 msgstr[0] "{n} nicht gesendete Nachricht wiederherstellen?"
 msgstr[1] "{n} nicht gesendete Nachrichten wiederherstellen?"
 
-#: crates/alcedo-app/src/state/asking.rs:362
+#: crates/alcedo-app/src/state/asking.rs:373
 #: crates/alcedo-ui/src/mail/drafts.rs:32
 msgid "Alcedo saved drafts from your last session."
 msgstr "Alcedo hat Entwürfe aus Ihrer letzten Sitzung gespeichert."
 
-#: crates/alcedo-app/src/state/asking.rs:368
-#: crates/alcedo-app/src/state/asking.rs:435
+#: crates/alcedo-app/src/state/asking.rs:379
+#: crates/alcedo-app/src/state/asking.rs:448
 #: crates/alcedo-app/src/state/keyboard.rs:216
 #: crates/alcedo-ui/src/keyboard_prefs.rs:121
 #: crates/alcedo-ui/src/mail/drafts.rs:40
@@ -2801,67 +2801,67 @@ msgstr "Alcedo hat Entwürfe aus Ihrer letzten Sitzung gespeichert."
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: crates/alcedo-app/src/state/asking.rs:407
+#: crates/alcedo-app/src/state/asking.rs:418
 #: crates/alcedo-ui/src/activity_log.rs:338
 msgid "Clear activity log?"
 msgstr "Aktivitätsprotokoll leeren?"
 
-#: crates/alcedo-app/src/state/asking.rs:408
+#: crates/alcedo-app/src/state/asking.rs:419
 #: crates/alcedo-ui/src/activity_log.rs:339
 msgid "This removes all entries for this session. This cannot be undone."
 msgstr "Alle Einträge dieser Sitzung werden entfernt. Dies kann nicht rückgängig gemacht werden."
 
-#: crates/alcedo-app/src/state/asking.rs:424
-#: crates/alcedo-ui/src/composer.rs:2503
+#: crates/alcedo-app/src/state/asking.rs:436
+#: crates/alcedo-ui/src/composer.rs:2392
 msgid "Discard draft?"
 msgstr "Entwurf verwerfen?"
 
-#: crates/alcedo-app/src/state/asking.rs:425
-#: crates/alcedo-ui/src/composer.rs:2507
+#: crates/alcedo-app/src/state/asking.rs:437
+#: crates/alcedo-ui/src/composer.rs:2396
 msgid "Your message has not been sent."
 msgstr "Ihre Nachricht wurde nicht gesendet."
 
-#: crates/alcedo-app/src/state/asking.rs:426
-#: crates/alcedo-app/src/state/asking.rs:464
+#: crates/alcedo-app/src/state/asking.rs:438
+#: crates/alcedo-app/src/state/asking.rs:479
 #: crates/alcedo-app/src/state/preferences.rs:696
 #: crates/alcedo-ui/src/account_settings.rs:1812
-#: crates/alcedo-ui/src/composer.rs:2511
+#: crates/alcedo-ui/src/composer.rs:2400
 #: crates/alcedo-ui/src/mail/drafts.rs:39
 #: crates/alcedo-ui/src/mail/drafts.rs:66
 msgid "Discard"
 msgstr "Verwerfen"
 
-#: crates/alcedo-app/src/state/asking.rs:456
-#: crates/alcedo-ui/src/composer.rs:2510
+#: crates/alcedo-app/src/state/asking.rs:471
+#: crates/alcedo-ui/src/composer.rs:2399
 msgid "Keep editing"
 msgstr "Weiter bearbeiten"
 
-#: crates/alcedo-app/src/state/asking.rs:458
+#: crates/alcedo-app/src/state/asking.rs:473
 #: crates/alcedo-ui/src/mail/send_guard.rs:34
 msgid "Keep Editing"
 msgstr "Weiter bearbeiten"
 
-#: crates/alcedo-app/src/state/asking.rs:488
+#: crates/alcedo-app/src/state/asking.rs:503
 #: crates/alcedo-ui/src/mail/compose.rs:307
 msgid "another account"
 msgstr "ein anderes Konto"
 
-#: crates/alcedo-app/src/state/asking.rs:494
+#: crates/alcedo-app/src/state/asking.rs:509
 #: crates/alcedo-ui/src/mail/compose.rs:309
 msgid "Send from a different account?"
 msgstr "Von einem anderen Konto senden?"
 
-#: crates/alcedo-app/src/state/asking.rs:495
+#: crates/alcedo-app/src/state/asking.rs:510
 #: crates/alcedo-ui/src/mail/compose.rs:310
 msgid "This will send from {from_email}. You're viewing {viewing}."
 msgstr "Die Nachricht wird von {from_email} gesendet. Sie sehen gerade {viewing}."
 
-#: crates/alcedo-app/src/state/asking.rs:500
+#: crates/alcedo-app/src/state/asking.rs:515
 #: crates/alcedo-ui/src/mail/compose.rs:317
 msgid "Send anyway"
 msgstr "Trotzdem senden"
 
-#: crates/alcedo-app/src/state/asking.rs:516
+#: crates/alcedo-app/src/state/asking.rs:531
 #: crates/alcedo-ui/src/mail/send_guard.rs:35
 msgid "Send Anyway"
 msgstr "Trotzdem senden"
@@ -2907,8 +2907,8 @@ msgstr "Dieses Bild ist zu groß zum Einfügen (Grenze: {limit})"
 msgid "Could not paste that image"
 msgstr "Das Bild konnte nicht eingefügt werden"
 
-#: crates/alcedo-app/src/state/composing.rs:1515
-#: crates/alcedo-app/src/state/composing.rs:1565
+#: crates/alcedo-app/src/state/composing.rs:1559
+#: crates/alcedo-app/src/state/composing.rs:1609
 #: crates/alcedo-app/src/state/contacts.rs:1001
 #: crates/alcedo-ui/src/contacts.rs:776
 #: crates/alcedo-ui/src/recipient_picker.rs:202
@@ -2919,7 +2919,7 @@ msgstr[0] "{n} Mitglied"
 msgstr[1] "{n} Mitglieder"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1577
+#: crates/alcedo-app/src/state/composing.rs:1621
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Gesendet"
@@ -3107,6 +3107,10 @@ msgid_plural "{n} selected"
 msgstr[0] "{n} ausgewählt"
 msgstr[1] "{n} ausgewählt"
 
+#: crates/alcedo-app/src/state/desktop/launch.rs:95
+msgid "Add an account to write a message."
+msgstr "Fügen Sie ein Konto hinzu, um eine Nachricht zu schreiben."
+
 #: crates/alcedo-app/src/state/desktop/notifying.rs:527
 #: crates/alcedo-ui/src/mail/delete.rs:584
 #: crates/alcedo-ui/src/mail/delete.rs:589
@@ -3188,7 +3192,7 @@ msgstr "Absenderadresse {email}"
 
 #: crates/alcedo-app/src/state/identities.rs:201
 #: crates/alcedo-ui/src/account_settings.rs:2330
-#: crates/alcedo-ui/src/composer.rs:929
+#: crates/alcedo-ui/src/composer.rs:818
 msgid "From address"
 msgstr "Absenderadresse"
 
@@ -3607,7 +3611,7 @@ msgid "All mail"
 msgstr "Alle E-Mails"
 
 #: crates/alcedo-app/src/state/sending.rs:141
-#: crates/alcedo-ui/src/composer.rs:1195
+#: crates/alcedo-ui/src/composer.rs:1084
 msgid "Still attaching files. Try again in a moment."
 msgstr "Dateien werden noch angehängt. Versuchen Sie es gleich noch einmal."
 
@@ -3628,7 +3632,7 @@ msgid "A message is already sending"
 msgstr "Es wird bereits eine Nachricht gesendet"
 
 #: crates/alcedo-app/src/state/sending.rs:247
-#: crates/alcedo-ui/src/composer.rs:582
+#: crates/alcedo-ui/src/composer.rs:471
 msgid "Sending…"
 msgstr "Wird gesendet …"
 
@@ -4627,106 +4631,106 @@ msgstr "Nummerierte Liste"
 msgid "Message format"
 msgstr "Nachrichtenformat"
 
-#: crates/alcedo-ui/src/composer.rs:1268
+#: crates/alcedo-ui/src/composer.rs:1157
 msgid "Sending message…"
 msgstr "Nachricht wird gesendet …"
 
-#: crates/alcedo-ui/src/composer.rs:1282
+#: crates/alcedo-ui/src/composer.rs:1171
 msgid "Sign this message"
 msgstr "Diese Nachricht signieren"
 
-#: crates/alcedo-ui/src/composer.rs:1284
+#: crates/alcedo-ui/src/composer.rs:1173
 msgid "Sign outgoing message"
 msgstr "Ausgehende Nachricht signieren"
 
-#: crates/alcedo-ui/src/composer.rs:1289
+#: crates/alcedo-ui/src/composer.rs:1178
 msgid "Encrypt this message"
 msgstr "Diese Nachricht verschlüsseln"
 
-#: crates/alcedo-ui/src/composer.rs:1291
+#: crates/alcedo-ui/src/composer.rs:1180
 msgid "Encrypt outgoing message"
 msgstr "Ausgehende Nachricht verschlüsseln"
 
-#: crates/alcedo-ui/src/composer.rs:1360
-#: crates/alcedo-ui/src/composer.rs:1941
-#: crates/alcedo-ui/src/composer.rs:2449
+#: crates/alcedo-ui/src/composer.rs:1249
+#: crates/alcedo-ui/src/composer.rs:1830
+#: crates/alcedo-ui/src/composer.rs:2338
 msgid "Show Cc"
 msgstr "Cc anzeigen"
 
-#: crates/alcedo-ui/src/composer.rs:1361
-#: crates/alcedo-ui/src/composer.rs:1963
-#: crates/alcedo-ui/src/composer.rs:2458
+#: crates/alcedo-ui/src/composer.rs:1250
+#: crates/alcedo-ui/src/composer.rs:1852
+#: crates/alcedo-ui/src/composer.rs:2347
 msgid "Show Bcc"
 msgstr "Bcc anzeigen"
 
-#: crates/alcedo-ui/src/composer.rs:1384
+#: crates/alcedo-ui/src/composer.rs:1273
 msgid "Message body"
 msgstr "Nachrichtentext"
 
-#: crates/alcedo-ui/src/composer.rs:1939
-#: crates/alcedo-ui/src/composer.rs:2447
+#: crates/alcedo-ui/src/composer.rs:1828
+#: crates/alcedo-ui/src/composer.rs:2336
 msgid "Hide Cc"
 msgstr "Cc ausblenden"
 
-#: crates/alcedo-ui/src/composer.rs:1961
-#: crates/alcedo-ui/src/composer.rs:2456
+#: crates/alcedo-ui/src/composer.rs:1850
+#: crates/alcedo-ui/src/composer.rs:2345
 msgid "Hide Bcc"
 msgstr "Bcc ausblenden"
 
-#: crates/alcedo-ui/src/composer.rs:2075
+#: crates/alcedo-ui/src/composer.rs:1964
 msgid "Add an OpenPGP key to encrypt messages."
 msgstr "Fügen Sie einen OpenPGP-Schlüssel hinzu, um Nachrichten zu verschlüsseln."
 
-#: crates/alcedo-ui/src/composer.rs:2082
+#: crates/alcedo-ui/src/composer.rs:1971
 msgid "Missing public keys for: {recipients}"
 msgstr "Fehlende öffentliche Schlüssel für: {recipients}"
 
-#: crates/alcedo-ui/src/composer.rs:2505
+#: crates/alcedo-ui/src/composer.rs:2394
 msgid "This will also delete the copy saved in Drafts on the server."
 msgstr "Dadurch wird auch die in Entwürfe auf dem Server gespeicherte Kopie gelöscht."
 
-#: crates/alcedo-ui/src/composer.rs:444
-#: crates/alcedo-ui/src/composer.rs:1345
-#: crates/alcedo-ui/src/composer.rs:1361
+#: crates/alcedo-ui/src/composer.rs:333
+#: crates/alcedo-ui/src/composer.rs:1234
+#: crates/alcedo-ui/src/composer.rs:1250
 msgid "Bcc"
 msgstr "Bcc"
 
-#: crates/alcedo-ui/src/composer.rs:447
-#: crates/alcedo-ui/src/composer.rs:697
-#: crates/alcedo-ui/src/composer.rs:698
+#: crates/alcedo-ui/src/composer.rs:336
+#: crates/alcedo-ui/src/composer.rs:586
+#: crates/alcedo-ui/src/composer.rs:587
 msgid "Open in New Window"
 msgstr "In neuem Fenster öffnen"
 
-#: crates/alcedo-ui/src/composer.rs:462
-#: crates/alcedo-ui/src/composer.rs:462
+#: crates/alcedo-ui/src/composer.rs:351
+#: crates/alcedo-ui/src/composer.rs:351
 msgid "Compose Options"
 msgstr "Optionen zum Verfassen"
 
-#: crates/alcedo-ui/src/composer.rs:525
+#: crates/alcedo-ui/src/composer.rs:414
 msgid "Sending"
 msgstr "Wird gesendet"
 
-#: crates/alcedo-ui/src/composer.rs:526
-#: crates/alcedo-ui/src/composer.rs:533
-#: crates/alcedo-ui/src/composer.rs:565
-#: crates/alcedo-ui/src/composer.rs:586
+#: crates/alcedo-ui/src/composer.rs:415
+#: crates/alcedo-ui/src/composer.rs:422
+#: crates/alcedo-ui/src/composer.rs:454
+#: crates/alcedo-ui/src/composer.rs:475
 msgid "Send"
 msgstr "Senden"
 
-#: crates/alcedo-ui/src/composer.rs:685
+#: crates/alcedo-ui/src/composer.rs:574
 msgid "Discard Draft"
 msgstr "Entwurf verwerfen"
 
-#: crates/alcedo-ui/src/composer.rs:686
+#: crates/alcedo-ui/src/composer.rs:575
 msgid "Discard Draft (Esc)"
 msgstr "Entwurf verwerfen (Esc)"
 
-#: crates/alcedo-ui/src/composer.rs:894
+#: crates/alcedo-ui/src/composer.rs:783
 msgid "Sending account"
 msgstr "Absenderkonto"
 
-#: crates/alcedo-ui/src/composer.rs:953
-#: crates/alcedo-ui/src/composer.rs:958
+#: crates/alcedo-ui/src/composer.rs:842
+#: crates/alcedo-ui/src/composer.rs:847
 msgid "Choose a From address"
 msgstr "Wählen Sie eine Absenderadresse"
 

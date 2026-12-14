@@ -10,7 +10,6 @@ use alcedo_app::state::Outcome;
 use alcedo_app::state::desktop::PlatformCall;
 use alcedo_app::state::desktop::attachments_open::{AttachmentCall, AttachmentEvent};
 use alcedo_app::state::desktop::attention::AttentionCall;
-use alcedo_app::state::desktop::launch::LaunchEvent;
 use alcedo_app::state::desktop::network::{NetworkEvent, NetworkLevel};
 use alcedo_app::state::desktop::notifying::{
     NotificationAction, NotificationEvent, NotificationRequest, NotifyCall,
@@ -187,12 +186,6 @@ async fn os_events_reach_no_seam_until_their_tasks() {
             action: NotificationAction::Default,
         }),
         PlatformEvent::Notification(NotificationEvent::Closed { notification: 1 }),
-        PlatformEvent::Launch(LaunchEvent::SecondLaunch {
-            args: vec!["alcedo-desktop".into()],
-        }),
-        PlatformEvent::Launch(LaunchEvent::OpenedUrls {
-            urls: vec!["mailto:ada@example.com".into()],
-        }),
         PlatformEvent::Network(NetworkEvent::Changed {
             level: NetworkLevel::Portal,
         }),

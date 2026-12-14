@@ -32,6 +32,7 @@ mod folders;
 mod from_addresses;
 mod help;
 mod keyboard;
+mod launch;
 mod menus;
 mod moves;
 mod notifying;

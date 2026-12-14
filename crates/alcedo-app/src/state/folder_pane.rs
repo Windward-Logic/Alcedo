@@ -223,6 +223,11 @@ pub(super) fn forget_account(state: &mut AppState, account: AccountId) -> bool {
         )
 }
 
+/// Whether the engine has named every account it has (see [`engine_event`]).
+pub(super) fn accounts_known(state: &AppState) -> bool {
+    state.folder_pane.accounts_known
+}
+
 /// Called with every engine event; the first that is not an `AccountAdded`
 /// means every account is known. A saved `last-account` that names none of
 /// them then becomes the first, as GNOME's start does (`startup_account`).

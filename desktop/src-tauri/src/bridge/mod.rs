@@ -510,6 +510,10 @@ impl<H: Host> Bridge<H> {
         let now = (self.clock)();
         match request {
             Request::AppReady { reply } => {
+                // A launch's link that waited for the page opens first, so
+                // this snapshot shows its message.
+                let outcome = self.state.page_ready();
+                self.carry_out(outcome);
                 let _ = reply.send(self.state.snapshot(self.seq, &now));
             }
             Request::Intent { intent, reply } => {

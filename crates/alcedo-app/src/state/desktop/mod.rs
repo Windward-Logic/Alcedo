@@ -81,6 +81,7 @@ pub(super) fn platform_event(state: &mut AppState, event: PlatformEvent, out: &m
 /// mail (new mail for notifications) look at it here.
 pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Outcome) {
     notifying::engine_event(state, event, out);
+    launch::engine_event(state, out);
 }
 
 /// After the screen took an engine event (one that changed nothing else

@@ -27,6 +27,7 @@ use crate::sign_in::SignInSetup;
 
 mod account_settings;
 mod add_account;
+mod launch;
 mod platform;
 mod remove_account;
 mod sign_in;

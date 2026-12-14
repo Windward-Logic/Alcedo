@@ -9,7 +9,6 @@ use super::*;
 use crate::contract::AttachmentAction;
 use crate::state::desktop::PlatformEvent;
 use crate::state::desktop::attachments_open::AttachmentEvent;
-use crate::state::desktop::launch::LaunchEvent;
 use crate::state::desktop::network::{NetworkEvent, NetworkLevel};
 use crate::state::desktop::notifying::{NotificationAction, NotificationEvent};
 use crate::state::desktop::tray::TrayEvent;
@@ -30,12 +29,6 @@ fn every_event() -> Vec<PlatformEvent> {
             action: NotificationAction::Delete,
         }),
         PlatformEvent::Notification(NotificationEvent::Closed { notification: 1 }),
-        PlatformEvent::Launch(LaunchEvent::SecondLaunch {
-            args: vec!["alcedo-desktop".into(), "mailto:ada@example.com".into()],
-        }),
-        PlatformEvent::Launch(LaunchEvent::OpenedUrls {
-            urls: vec!["mailto:ada@example.com".into()],
-        }),
         PlatformEvent::Attachment(AttachmentEvent::SavePathChosen {
             request: 1,
             path: Some(PathBuf::from("/tmp/a.pdf")),

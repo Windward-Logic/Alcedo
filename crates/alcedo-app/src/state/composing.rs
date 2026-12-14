@@ -40,6 +40,7 @@ use crate::contract::{
     RecipientSuggestionKind, ViewKey,
 };
 use crate::mail_document::{PREVIEW_PATH_PREFIX, prepare_preview_document};
+use crate::mailto::MailtoPrefill;
 use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
 use crate::recipient_picker::{PickerItem, PickerKind, picker_items};
 use crate::recipients::{Recipient, add_recipients, group_members, read_recipients};
@@ -439,6 +440,49 @@ pub(super) fn compose(state: &mut AppState, to: Option<&str>, out: &mut Outcome)
         }
     }
     patch_inline(state, out);
+}
+
+/// A message another program asked for with a `mailto:` link (6.6): new, in
+/// the main window in place of the one there (the caller asked first when
+/// that held something), from the account a new message is from, and filled
+/// from the link. Its text is plain text, written in the account's format
+/// before the signature goes in. `false` with no account to write from.
+pub(super) fn open_from_link(
+    state: &mut AppState,
+    link: &MailtoPrefill,
+    out: &mut Outcome,
+) -> bool {
+    let Some(account) = compose_account(state) else {
+        return false;
+    };
+    open(state, account, out);
+    let Some(composer) = state.composing.composer.as_mut() else {
+        return false;
+    };
+    for (field, written) in [
+        (&mut composer.to, &link.to),
+        (&mut composer.cc, &link.cc),
+        (&mut composer.bcc, &link.bcc),
+    ] {
+        add_recipients(&mut field.chips, read_recipients(written));
+    }
+    composer.subject = link.subject.clone();
+    let format = composer.format;
+    composer.format = ComposeFormat::Plain;
+    composer.body = link.body.clone();
+    composer.convert_to(format);
+    composer.shown = true;
+    composer.focus = if composer.to.is_empty() {
+        ComposerFocus::To
+    } else {
+        ComposerFocus::Body
+    };
+    composer.focus_request += 1;
+    let id = composer.id;
+    signing::resign(state, id, out);
+    patch_inline(state, out);
+    changed(state, id, out);
+    true
 }
 
 /// A message with nothing in it, from `account`, numbered for the page.

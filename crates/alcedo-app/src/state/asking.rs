@@ -11,6 +11,7 @@ use alcedo_i18n::{ntr, tr, trf};
 use chrono::{DateTime, NaiveDate, TimeZone};
 
 use super::composing::Place;
+use super::desktop::launch;
 use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
 use super::{
@@ -53,6 +54,12 @@ pub(super) enum Ask {
         message: MessageId,
         reply: Reply,
     },
+    /// Close the composer `composer`, which holds something, for the
+    /// message a `mailto:` link from another program asked for (the link
+    /// waits in the launch area).
+    ReplaceDraftForLink {
+        composer: u32,
+    },
     /// Switch `composer` to `format`, which drops its formatting.
     SwitchFormat {
         composer: u32,
@@ -91,7 +98,8 @@ impl Ask {
             | Ask::SendFromOtherAccount(composer)
             | Ask::SendUnfinished(composer)
             | Ask::SwitchFormat { composer, .. }
-            | Ask::ReplaceDraft { composer, .. } => Some(*composer),
+            | Ask::ReplaceDraft { composer, .. }
+            | Ask::ReplaceDraftForLink { composer } => Some(*composer),
             _ => None,
         }
     }
@@ -261,6 +269,9 @@ fn answer_question<Tz: TimeZone>(
     match ask {
         Ask::RestoreDrafts => drafting::answer_recovery(state, recovery_choice(accept, other), out),
         Ask::FinishSending => sending::answer_queued(state, recovery_choice(accept, other), out),
+        Ask::ReplaceDraftForLink { composer } => {
+            launch::answered(state, composer, accept, out);
+        }
         _ if !accept => {}
         Ask::Delete(split) => deleting::delete_asked_about(state, split, now, out),
         // Checked when it was asked about, so it parses again.
@@ -420,11 +431,13 @@ impl AppState {
                     accept_label,
                 }
             }
-            Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => QuestionText {
-                title: tr!("Discard draft?"),
-                body: tr!("Your message has not been sent."),
-                accept_label: tr!("Discard"),
-            },
+            Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } | Ask::ReplaceDraftForLink { .. } => {
+                QuestionText {
+                    title: tr!("Discard draft?"),
+                    body: tr!("Your message has not been sent."),
+                    accept_label: tr!("Discard"),
+                }
+            }
             Ask::SwitchFormat { format, .. } => switch_format_question(*format),
             Ask::RestoreDrafts => restore_drafts_question(self.recovered_count()),
             Ask::FinishSending => {
@@ -453,7 +466,9 @@ impl AppState {
             body: text.body,
             accept_label: text.accept_label,
             cancel_label: match question.ask {
-                Ask::DiscardDraft(_) | Ask::ReplaceDraft { .. } => tr!("Keep editing"),
+                Ask::DiscardDraft(_)
+                | Ask::ReplaceDraft { .. }
+                | Ask::ReplaceDraftForLink { .. } => tr!("Keep editing"),
                 // GNOME's words for the question before an unfinished message.
                 Ask::SendUnfinished(_) => tr!("Keep Editing"),
                 // Escape is its "not now"; it has no button.

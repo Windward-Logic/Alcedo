@@ -28,20 +28,7 @@ pub fn is_mailto(uri: &str) -> bool {
 /// (and repeated `cc=` / `bcc=`) parameters are merged. Header-ish fields
 /// lose CR/LF so a link cannot inject extra headers.
 pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
-    if !is_mailto(uri) {
-        return None;
-    }
-    let rest = &uri[SCHEME.len()..];
-    let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
-    if rest.is_empty() {
-        return None;
-    }
-
-    let (address_part, query_part) = match rest.split_once('?') {
-        Some((addrs, query)) => (addrs, Some(query)),
-        None => (rest, None),
-    };
-
+    let (address_part, query_part) = split_link(uri)?;
     let mut to = Addresses::default();
     let mut cc = Addresses::default();
     let mut bcc = Addresses::default();
@@ -49,11 +36,7 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
     let mut prefill = MailtoPrefill::default();
 
     if let Some(query) = query_part {
-        for pair in query.split('&') {
-            let (key, value) = match pair.split_once('=') {
-                Some((k, v)) => (k, v),
-                None => (pair, ""),
-            };
+        for (key, value) in fields(query) {
             match decode_mailto_component(key).to_ascii_lowercase().as_str() {
                 "to" => to.push_from(value),
                 "cc" => cc.push_from(value),
@@ -81,6 +64,81 @@ pub fn parse_mailto_uri(uri: &str) -> Option<MailtoPrefill> {
         return None;
     }
     Some(prefill)
+}
+
+/// Why a link handed over by another program is not taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkRefusal {
+    NotMailto,
+    /// A control character as written anywhere, or once decoded in an
+    /// address or a header field: a line break there could smuggle in a
+    /// header, so the link is refused whole instead of mended.
+    ControlCharacter,
+    /// It names no one and holds no subject or text.
+    Empty,
+}
+
+/// A `mailto:` link another program handed over (a second launch, or the
+/// system on macOS): read as [`parse_mailto_uri`] reads it, but refused
+/// whole when a field other than the text holds a control character, or the
+/// text holds one other than a line break or a tab, decoded or not. Fields
+/// it does not know (`attach=`, `from=`, ...) add nothing.
+pub fn parse_mailto_link(uri: &str) -> Result<MailtoPrefill, LinkRefusal> {
+    if !is_mailto(uri) {
+        return Err(LinkRefusal::NotMailto);
+    }
+    if uri.chars().any(char::is_control) {
+        return Err(LinkRefusal::ControlCharacter);
+    }
+    let (address_part, query_part) = split_link(uri).ok_or(LinkRefusal::Empty)?;
+    let is_clean =
+        is_clean_header(address_part) && fields(query_part.unwrap_or_default()).all(is_clean_field);
+    if !is_clean {
+        return Err(LinkRefusal::ControlCharacter);
+    }
+    parse_mailto_uri(uri).ok_or(LinkRefusal::Empty)
+}
+
+/// No control character once decoded.
+fn is_clean_header(raw: &str) -> bool {
+    !decode_mailto_component(raw).chars().any(char::is_control)
+}
+
+/// The text (`body=`) may hold line breaks and tabs; no other field may.
+fn is_clean_field((key, value): (&str, &str)) -> bool {
+    if !is_clean_header(key) {
+        return false;
+    }
+    if !decode_mailto_component(key).eq_ignore_ascii_case("body") {
+        return is_clean_header(value);
+    }
+    !decode_mailto_component(value)
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\r' | '\n' | '\t'))
+}
+
+/// A `mailto:` link's addresses and its query, the `#` part dropped; `None`
+/// for another scheme or a link with nothing after the scheme.
+fn split_link(uri: &str) -> Option<(&str, Option<&str>)> {
+    if !is_mailto(uri) {
+        return None;
+    }
+    let rest = &uri[SCHEME.len()..];
+    let rest = rest.split_once('#').map_or(rest, |(before, _)| before);
+    if rest.is_empty() {
+        return None;
+    }
+    Some(match rest.split_once('?') {
+        Some((addresses, query)) => (addresses, Some(query)),
+        None => (rest, None),
+    })
+}
+
+/// The query's `key=value` pairs as written (a key alone has an empty value).
+fn fields(query: &str) -> impl Iterator<Item = (&str, &str)> {
+    query
+        .split('&')
+        .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
 }
 
 /// One field's addresses, in the order first written, each once whatever
@@ -208,6 +266,111 @@ mod tests {
         assert_eq!(prefill.to, "to@example.com");
         assert_eq!(prefill.cc, "cc@example.com");
         assert_eq!(prefill.bcc, "secret@example.com");
+    }
+
+    #[test]
+    fn a_handed_over_link_is_read_as_the_parser_reads_it() {
+        let link = parse_mailto_link(
+            "MAILTO:ada%40example.com?cc=bo@example.com&subject=Caf%C3%A9&body=Hi%0D%0Athere%09!",
+        )
+        .expect("a clean link");
+        assert_eq!(link.to, "ada@example.com");
+        assert_eq!(link.cc, "bo@example.com");
+        assert_eq!(link.subject, "Café");
+        assert_eq!(link.body, "Hi\nthere\t!");
+    }
+
+    #[test]
+    fn a_handed_over_link_with_a_line_break_in_a_header_is_refused_whole() {
+        for uri in [
+            "mailto:ada@example.com%0D%0ABcc:%20eve@evil.example",
+            "mailto:?to=ada@example.com%0ABcc:eve@evil.example",
+            "mailto:ada@example.com?cc=bo@example.com%0D%0Abcc:eve@evil.example",
+            "mailto:ada@example.com?bcc=x%0D",
+            "mailto:ada@example.com?subject=Hi%0D%0ABcc:%20eve@evil.example",
+            "mailto:ada@example.com?x-header%0A=1",
+        ] {
+            assert_eq!(
+                parse_mailto_link(uri),
+                Err(LinkRefusal::ControlCharacter),
+                "{uri}"
+            );
+            // GNOME's own reading mends it instead.
+            assert!(parse_mailto_uri(uri).is_some_and(|link| !link.subject.contains('\n')));
+        }
+    }
+
+    #[test]
+    fn a_handed_over_link_with_a_raw_control_character_is_refused() {
+        for uri in [
+            "mailto:ada@example.com\r\nBcc: eve@evil.example",
+            "mailto:ada@example.com?subject=Hi\nBcc:eve@evil.example",
+            "mailto:ada@example.com?body=line\nline",
+            "mailto:ada@example.com\u{0}",
+            "mailto:ada@example.com?subject=\u{1b}[31m",
+            "mailto:ada@example.com?subject=\u{85}",
+        ] {
+            assert_eq!(
+                parse_mailto_link(uri),
+                Err(LinkRefusal::ControlCharacter),
+                "{uri:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_handed_over_link_with_a_decoded_nul_or_escape_is_refused() {
+        for uri in [
+            "mailto:ada@example.com%00",
+            "mailto:ada@example.com?subject=a%00b",
+            "mailto:ada@example.com?body=a%00b",
+            "mailto:ada@example.com?body=%1B[2J",
+            "mailto:ada@example.com?subject=%C2%85",
+        ] {
+            assert_eq!(
+                parse_mailto_link(uri),
+                Err(LinkRefusal::ControlCharacter),
+                "{uri}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_handed_over_link_must_be_a_mail_link_that_says_something() {
+        for uri in [
+            "https://example.com/",
+            "file:///etc/passwd",
+            "/home/ada/notes.txt",
+            "mailto",
+            "",
+        ] {
+            assert_eq!(parse_mailto_link(uri), Err(LinkRefusal::NotMailto), "{uri}");
+        }
+        for uri in [
+            "mailto:",
+            "mailto:?",
+            "mailto:#x",
+            "mailto:?attach=/etc/passwd",
+        ] {
+            assert_eq!(parse_mailto_link(uri), Err(LinkRefusal::Empty), "{uri}");
+        }
+    }
+
+    /// Some mail programs attach a file a link names; a link must never
+    /// reach a file or say who the message is from.
+    #[test]
+    fn fields_a_link_may_not_set_add_nothing() {
+        let link = parse_mailto_link(
+            "mailto:ada@example.com?attach=/etc/passwd&attachment=%2Fetc%2Fshadow&from=boss@example.com&in-reply-to=%3Cx%3E",
+        )
+        .expect("a clean link");
+        assert_eq!(
+            link,
+            MailtoPrefill {
+                to: "ada@example.com".into(),
+                ..MailtoPrefill::default()
+            }
+        );
     }
 
     /// A link in a mail is read when the mail is shown: a long list of
