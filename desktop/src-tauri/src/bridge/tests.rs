@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    ColorScheme, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto,
+    ColorScheme, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, RowDto,
     SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture};
@@ -314,11 +314,32 @@ impl Running {
                 _ => None,
             })
             .await;
+        self.wait_for_mark_read_answer().await;
+        reader
+    }
+
+    /// Select the listed row `row` and wait for its document; when it was
+    /// unread, also for the engine's answer to the mark-read that opening
+    /// it sent (see [`Self::wait_for_first_mail_read`]).
+    async fn open_row(&mut self, row: &RowDto) -> ReaderDto {
+        self.bridge
+            .intent(select(row.id, SelectMode::Replace))
+            .await
+            .unwrap();
+        let reader = self.wait_for_document(row.id, None).await;
+        if !row.seen {
+            self.wait_for_mark_read_answer().await;
+        }
+        reader
+    }
+
+    /// The engine answers a mark-read after the opened mail's body, ending
+    /// with every account's unread count.
+    async fn wait_for_mark_read_answer(&mut self) {
         for _ in 0..self.fixture.accounts.len() {
             self.wait_for(|kind| matches!(kind, PatchKind::Unread { .. }).then_some(()))
                 .await;
         }
-        reader
     }
 
     /// Show `id`'s folder, then open it. Call before reading other patches.
@@ -796,13 +817,18 @@ async fn build_screen_fixture() -> String {
     serde_json::to_string_pretty(&fixture).unwrap() + "\n"
 }
 
+/// How long nothing may change before [`screen_now`] takes the screen: long
+/// enough that a test machine busy with other builds still answers in time
+/// (the fixture compare runs beside the whole suite).
+const SCREEN_QUIET: Duration = Duration::from_millis(250);
+
 /// The screen once the engine has nothing more to say. Its answers (lists,
 /// unread counts) are still arriving when the awaited patch does, and nothing
 /// marks the last one, so this waits until a short while changes nothing.
 async fn screen_now(app: &Running) -> ScreenState {
     let mut snapshot = app.bridge.app_ready().await.unwrap();
     loop {
-        tokio::time::sleep(Duration::from_millis(100)).await;
+        tokio::time::sleep(SCREEN_QUIET).await;
         let later = app.bridge.app_ready().await.unwrap();
         let window = app
             .bridge
@@ -842,12 +868,9 @@ async fn screen_on_row(
     );
     app.wait_for_first_mail_read().await;
     let view = app.bridge.app_ready().await.unwrap().view;
-    let id = app.bridge.list_window(view, 0, 10).await.unwrap().rows[row].id;
-    app.bridge
-        .intent(select(id, SelectMode::Replace))
-        .await
-        .unwrap();
-    let doc_url = app.wait_for_document(id, None).await.doc_url.unwrap();
+    let row = app.bridge.list_window(view, 0, 10).await.unwrap().rows[row].clone();
+    let id = row.id;
+    let doc_url = app.open_row(&row).await.doc_url.unwrap();
     app.bridge.intent(intent(id)).await.unwrap();
     let screen = screen_now(&app).await;
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
@@ -900,12 +923,8 @@ async fn screen_with_search_results() -> (
         filter: None,
     };
     app.bridge.intent(search).await.unwrap();
-    let first = screen_now(&app).await.window.rows[0].id;
-    app.bridge
-        .intent(select(first, SelectMode::Replace))
-        .await
-        .unwrap();
-    let doc_url = app.wait_for_document(first, None).await.doc_url.unwrap();
+    let first = screen_now(&app).await.window.rows[0].clone();
+    let doc_url = app.open_row(&first).await.doc_url.unwrap();
     let screen = screen_now(&app).await;
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
     let suggestions = app.bridge.search_suggestions("invoice is:".into(), 11);
@@ -923,11 +942,7 @@ async fn screen_after_a_delete() -> (ScreenState, (String, String), ScreenState)
     app.wait_for_first_mail_read().await;
     let view = app.bridge.app_ready().await.unwrap().view;
     let rows = app.bridge.list_window(view, 0, 3).await.unwrap().rows;
-    app.bridge
-        .intent(select(rows[1].id, SelectMode::Replace))
-        .await
-        .unwrap();
-    app.wait_for_document(rows[1].id, None).await;
+    app.open_row(&rows[1]).await;
     app.bridge.intent(Intent::Delete).await.unwrap();
     // The next mail's document and the delete's result come in either order.
     let (mut opened, mut moved) = (None, false);
