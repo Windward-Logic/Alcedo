@@ -134,7 +134,7 @@ msgid "Email must contain @"
 msgstr "Die E-Mail-Adresse muss @ enthalten"
 
 #: crates/alcedo-app/src/account_validation.rs:15
-#: crates/alcedo-app/src/state/sending.rs:201
+#: crates/alcedo-app/src/state/sending.rs:202
 #: crates/alcedo-ui/src/composer.rs:1098
 msgid "Email is invalid"
 msgstr "Die E-Mail-Adresse ist ungültig"
@@ -301,7 +301,7 @@ msgstr "Gehe zu"
 
 #: crates/alcedo-app/src/actions/mod.rs:189
 #: crates/alcedo-app/src/actions/table.rs:496
-#: crates/alcedo-app/src/state/composing.rs:171
+#: crates/alcedo-app/src/state/composing.rs:172
 #: crates/alcedo-ui/src/app.rs:205
 #: crates/alcedo-ui/src/app.rs:372
 #: crates/alcedo-ui/src/app.rs:373
@@ -341,7 +341,7 @@ msgid "Select All"
 msgstr "Alle auswählen"
 
 #: crates/alcedo-app/src/actions/table.rs:229
-#: crates/alcedo-app/src/state/composing.rs:172
+#: crates/alcedo-app/src/state/composing.rs:173
 #: crates/alcedo-ui/src/commands.rs:108
 #: crates/alcedo-ui/src/commands.rs:120
 #: crates/alcedo-ui/src/mail/reply.rs:105
@@ -368,7 +368,7 @@ msgid "Reply to List"
 msgstr "An Liste antworten"
 
 #: crates/alcedo-app/src/actions/table.rs:263
-#: crates/alcedo-app/src/state/composing.rs:173
+#: crates/alcedo-app/src/state/composing.rs:174
 #: crates/alcedo-ui/src/commands.rs:156
 #: crates/alcedo-ui/src/commands.rs:168
 #: crates/alcedo-ui/src/mail/reply.rs:129
@@ -740,7 +740,7 @@ msgstr "Auswahl aufheben"
 
 #: crates/alcedo-app/src/actions/table.rs:757
 #: crates/alcedo-app/src/state/removals.rs:426
-#: crates/alcedo-app/src/state/sending.rs:356
+#: crates/alcedo-app/src/state/sending.rs:360
 #: crates/alcedo-ui/src/mail/delete.rs:134
 #: crates/alcedo-ui/src/mail/delete.rs:163
 #: crates/alcedo-ui/src/mail/send_guard.rs:68
@@ -1640,9 +1640,9 @@ msgid "Too many inline images (max 10)"
 msgstr "Zu viele eingebettete Bilder (höchstens 10)"
 
 #: crates/alcedo-app/src/mock_engine/compose.rs:352
-#: crates/alcedo-app/src/state/sending.rs:197
-#: crates/alcedo-app/src/state/sending.rs:340
-#: crates/alcedo-app/src/state/sending.rs:481
+#: crates/alcedo-app/src/state/sending.rs:198
+#: crates/alcedo-app/src/state/sending.rs:344
+#: crates/alcedo-app/src/state/sending.rs:485
 #: crates/alcedo-sync/src/runtime.rs:343
 msgid "Could not queue message for sending"
 msgstr "Nachricht konnte nicht zum Senden eingereiht werden"
@@ -2393,7 +2393,7 @@ msgid "Message sent from {email}"
 msgstr "Nachricht von {email} gesendet"
 
 #: crates/alcedo-app/src/send_rules.rs:52
-#: crates/alcedo-app/src/state/sending.rs:517
+#: crates/alcedo-app/src/state/sending.rs:521
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:38
 msgid "Message sent"
 msgstr "Nachricht gesendet"
@@ -2745,7 +2745,8 @@ msgstr "Aktivität"
 #: crates/alcedo-app/src/state/help.rs:107
 #: crates/alcedo-app/src/state/identities.rs:210
 #: crates/alcedo-app/src/state/preferences.rs:536
-#: crates/alcedo-app/src/state/raw_source.rs:257
+#: crates/alcedo-app/src/state/raw_source.rs:264
+#: crates/alcedo-app/src/state/reader_pgp.rs:84
 #: crates/alcedo-app/src/state/rules.rs:636
 #: crates/alcedo-app/src/state/signature_dialog.rs:305
 #: crates/alcedo-app/src/state/snippets_prefs.rs:281
@@ -2835,9 +2836,9 @@ msgstr "{email} hinzugefügt"
 #: crates/alcedo-app/src/state/keyboard.rs:203
 #: crates/alcedo-app/src/state/keyboard.rs:217
 #: crates/alcedo-app/src/state/overlays.rs:312
-#: crates/alcedo-app/src/state/pgp_keys.rs:413
-#: crates/alcedo-app/src/state/pgp_keys.rs:424
-#: crates/alcedo-app/src/state/pgp_keys.rs:437
+#: crates/alcedo-app/src/state/pgp_keys.rs:415
+#: crates/alcedo-app/src/state/pgp_keys.rs:426
+#: crates/alcedo-app/src/state/pgp_keys.rs:439
 #: crates/alcedo-app/src/state/preferences.rs:697
 #: crates/alcedo-app/src/state/removing_account.rs:60
 #: crates/alcedo-app/src/state/rules/editor.rs:447
@@ -3084,8 +3085,23 @@ msgstr "Dieses Bild ist zu groß zum Einfügen (Grenze: {limit})"
 msgid "Could not paste that image"
 msgstr "Das Bild konnte nicht eingefügt werden"
 
-#: crates/alcedo-app/src/state/composing.rs:1570
-#: crates/alcedo-app/src/state/composing.rs:1620
+#: crates/alcedo-app/src/state/composer_pgp.rs:100
+#: crates/alcedo-ui/src/composer.rs:1171
+msgid "Sign this message"
+msgstr "Diese Nachricht signieren"
+
+#: crates/alcedo-app/src/state/composer_pgp.rs:101
+#: crates/alcedo-ui/src/composer.rs:1178
+msgid "Encrypt this message"
+msgstr "Diese Nachricht verschlüsseln"
+
+#: crates/alcedo-app/src/state/composer_pgp.rs:121
+#: crates/alcedo-ui/src/composer.rs:1971
+msgid "Missing public keys for: {recipients}"
+msgstr "Fehlende öffentliche Schlüssel für: {recipients}"
+
+#: crates/alcedo-app/src/state/composing.rs:1588
+#: crates/alcedo-app/src/state/composing.rs:1638
 #: crates/alcedo-app/src/state/contacts.rs:1001
 #: crates/alcedo-ui/src/contacts.rs:776
 #: crates/alcedo-ui/src/recipient_picker.rs:202
@@ -3096,7 +3112,7 @@ msgstr[0] "{n} Mitglied"
 msgstr[1] "{n} Mitglieder"
 
 #. TRANSLATORS: {details} describes an address; "Sent" means it came from sent mail.
-#: crates/alcedo-app/src/state/composing.rs:1632
+#: crates/alcedo-app/src/state/composing.rs:1650
 #: crates/alcedo-ui/src/recipient_picker.rs:213
 msgid "{details} · Sent"
 msgstr "{details} · Gesendet"
@@ -3347,7 +3363,7 @@ msgid "Re-attach files: {files}"
 msgstr "Dateien erneut anhängen: {files}"
 
 #: crates/alcedo-app/src/state/drafting.rs:681
-#: crates/alcedo-app/src/state/sending.rs:665
+#: crates/alcedo-app/src/state/sending.rs:669
 msgid "{n} more saved draft is still on this computer; it comes back at the next start"
 msgid_plural "{n} more saved drafts are still on this computer; they come back at the next start"
 msgstr[0] "{n} weiterer gespeicherter Entwurf liegt noch auf diesem Computer; er kommt beim nächsten Start zurück"
@@ -3585,133 +3601,133 @@ msgstr "Befehle filtern"
 msgid "No matching commands"
 msgstr "Keine passenden Befehle"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:365
+#: crates/alcedo-app/src/state/pgp_keys.rs:367
 #: crates/alcedo-ui/src/account_settings.rs:311
 #: crates/alcedo-ui/src/account_settings.rs:661
 msgid "No key configured for this account"
 msgstr "Für dieses Konto ist kein Schlüssel eingerichtet"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:367
+#: crates/alcedo-app/src/state/pgp_keys.rs:369
 #: crates/alcedo-ui/src/account_settings.rs:306
 msgid "Fingerprint {fingerprint}"
 msgstr "Fingerabdruck {fingerprint}"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:385
+#: crates/alcedo-app/src/state/pgp_keys.rs:387
 #: crates/alcedo-ui/src/account_settings.rs:701
 msgid "OpenPGP"
 msgstr "OpenPGP"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:386
+#: crates/alcedo-app/src/state/pgp_keys.rs:388
 #: crates/alcedo-ui/src/account_settings.rs:702
 msgid "Sign and encrypt mail with OpenPGP."
 msgstr "E-Mails mit OpenPGP signieren und verschlüsseln."
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:387
+#: crates/alcedo-app/src/state/pgp_keys.rs:389
 #: crates/alcedo-ui/src/account_settings.rs:303
 #: crates/alcedo-ui/src/account_settings.rs:308
 #: crates/alcedo-ui/src/account_settings.rs:660
 msgid "OpenPGP key"
 msgstr "OpenPGP-Schlüssel"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:388
+#: crates/alcedo-app/src/state/pgp_keys.rs:390
 #: crates/alcedo-ui/src/account_settings.rs:666
 msgid "Sign outgoing mail"
 msgstr "Ausgehende E-Mails signieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:389
+#: crates/alcedo-app/src/state/pgp_keys.rs:391
 #: crates/alcedo-ui/src/account_settings.rs:667
 msgid "Attach an OpenPGP signature to messages you send"
 msgstr "Gesendeten Nachrichten eine OpenPGP-Signatur hinzufügen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:390
+#: crates/alcedo-app/src/state/pgp_keys.rs:392
 #: crates/alcedo-ui/src/account_settings.rs:672
 msgid "Generate key"
 msgstr "Schlüssel erzeugen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:391
+#: crates/alcedo-app/src/state/pgp_keys.rs:393
 #: crates/alcedo-ui/src/account_settings.rs:673
 msgid "Create a new OpenPGP key for this account"
 msgstr "Einen neuen OpenPGP-Schlüssel für dieses Konto erstellen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:392
+#: crates/alcedo-app/src/state/pgp_keys.rs:394
 #: crates/alcedo-ui/src/account_settings.rs:680
 msgid "Import key"
 msgstr "Schlüssel importieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:393
+#: crates/alcedo-app/src/state/pgp_keys.rs:395
 #: crates/alcedo-ui/src/account_settings.rs:681
 msgid "Import an existing secret key from a file"
 msgstr "Einen vorhandenen geheimen Schlüssel aus einer Datei importieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:394
+#: crates/alcedo-app/src/state/pgp_keys.rs:396
 #: crates/alcedo-ui/src/account_settings.rs:688
 msgid "Export public key"
 msgstr "Öffentlichen Schlüssel exportieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:395
+#: crates/alcedo-app/src/state/pgp_keys.rs:397
 #: crates/alcedo-ui/src/account_settings.rs:689
 msgid "Copy your public key to the clipboard"
 msgstr "Ihren öffentlichen Schlüssel in die Zwischenablage kopieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:396
+#: crates/alcedo-app/src/state/pgp_keys.rs:398
 #: crates/alcedo-ui/src/account_settings.rs:696
 msgid "Remove OpenPGP key"
 msgstr "OpenPGP-Schlüssel entfernen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:408
+#: crates/alcedo-app/src/state/pgp_keys.rs:410
 #: crates/alcedo-ui/src/account_settings.rs:1403
 msgid "Choose a passphrase"
 msgstr "Passphrase wählen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:409
+#: crates/alcedo-app/src/state/pgp_keys.rs:411
 #: crates/alcedo-ui/src/account_settings.rs:1988
 msgid "Use a strong passphrase. Alcedo stores it in your system keyring."
 msgstr "Verwenden Sie eine starke Passphrase. Alcedo speichert sie im Schlüsselbund des Systems."
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:410
-#: crates/alcedo-app/src/state/pgp_keys.rs:421
+#: crates/alcedo-app/src/state/pgp_keys.rs:412
+#: crates/alcedo-app/src/state/pgp_keys.rs:423
 #: crates/alcedo-ui/src/account_settings.rs:1970
 #: crates/alcedo-ui/src/account_settings.rs:2024
 msgid "Passphrase"
 msgstr "Passphrase"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:411
+#: crates/alcedo-app/src/state/pgp_keys.rs:413
 #: crates/alcedo-ui/src/account_settings.rs:1974
 msgid "Confirm passphrase"
 msgstr "Passphrase bestätigen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:412
+#: crates/alcedo-app/src/state/pgp_keys.rs:414
 #: crates/alcedo-ui/src/account_settings.rs:1994
 msgid "Continue"
 msgstr "Weiter"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:419
+#: crates/alcedo-app/src/state/pgp_keys.rs:421
 #: crates/alcedo-ui/src/account_settings.rs:2028
 #: crates/alcedo-ui/src/account_settings.rs:2102
 msgid "Import OpenPGP key"
 msgstr "OpenPGP-Schlüssel importieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:420
+#: crates/alcedo-app/src/state/pgp_keys.rs:422
 #: crates/alcedo-ui/src/account_settings.rs:2029
 msgid "Leave the passphrase blank if the key is not encrypted."
 msgstr "Lassen Sie die Passphrase leer, wenn der Schlüssel nicht verschlüsselt ist."
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:423
+#: crates/alcedo-app/src/state/pgp_keys.rs:425
 #: crates/alcedo-ui/src/account_settings.rs:2035
 msgid "Import"
 msgstr "Importieren"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:434
+#: crates/alcedo-app/src/state/pgp_keys.rs:436
 #: crates/alcedo-ui/src/account_settings.rs:1447
 msgid "Remove OpenPGP key?"
 msgstr "OpenPGP-Schlüssel entfernen?"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:435
+#: crates/alcedo-app/src/state/pgp_keys.rs:437
 #: crates/alcedo-ui/src/account_settings.rs:1448
 msgid "The secret key will be deleted from this device. Sent mail is not affected."
 msgstr "Der geheime Schlüssel wird von diesem Gerät gelöscht. Gesendete E-Mails sind nicht betroffen."
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:436
+#: crates/alcedo-app/src/state/pgp_keys.rs:438
 #: crates/alcedo-app/src/state/removing_account.rs:59
 #: crates/alcedo-app/src/state/rules/editor.rs:565
 #: crates/alcedo-ui/src/account_settings.rs:1453
@@ -3721,16 +3737,16 @@ msgstr "Der geheime Schlüssel wird von diesem Gerät gelöscht. Gesendete E-Mai
 msgid "Remove"
 msgstr "Entfernen"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:497
+#: crates/alcedo-app/src/state/pgp_keys.rs:505
 #: crates/alcedo-ui/src/mail/sync_events/accounts.rs:333
 msgid "Public key copied ({fingerprint})"
 msgstr "Öffentlicher Schlüssel kopiert ({fingerprint})"
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:96
+#: crates/alcedo-app/src/state/pgp_keys.rs:98
 msgid "Enter a passphrase."
 msgstr "Geben Sie eine Passphrase ein."
 
-#: crates/alcedo-app/src/state/pgp_keys.rs:97
+#: crates/alcedo-app/src/state/pgp_keys.rs:99
 msgid "The passphrases do not match."
 msgstr "Die Passphrasen stimmen nicht überein."
 
@@ -3787,14 +3803,14 @@ msgstr "Keine Ergebnisse gefunden"
 msgid "Try a different search"
 msgstr "Versuchen Sie eine andere Suche"
 
-#: crates/alcedo-app/src/state/raw_source.rs:256
+#: crates/alcedo-app/src/state/raw_source.rs:263
 #: crates/alcedo-ui/src/source_viewer.rs:84
 #: crates/alcedo-ui/src/source_viewer.rs:96
 msgid "Message Source"
 msgstr "Nachrichtenquelltext"
 
-#: crates/alcedo-app/src/state/raw_source.rs:258
-#: crates/alcedo-app/src/state/raw_source.rs:277
+#: crates/alcedo-app/src/state/raw_source.rs:265
+#: crates/alcedo-app/src/state/raw_source.rs:284
 #: crates/alcedo-ui/src/reader.rs:766
 #: crates/alcedo-ui/src/reader.rs:2062
 #: crates/alcedo-ui/src/reader.rs:2138
@@ -3802,7 +3818,7 @@ msgstr "Nachrichtenquelltext"
 msgid "Save to File…"
 msgstr "In Datei speichern …"
 
-#: crates/alcedo-app/src/state/raw_source.rs:272
+#: crates/alcedo-app/src/state/raw_source.rs:279
 #: crates/alcedo-ui/src/reader.rs:765
 msgid "View Source"
 msgstr "Quelltext anzeigen"
@@ -3835,13 +3851,13 @@ msgid "Sent reaction {emoji}"
 msgstr "Reaktion {emoji} gesendet"
 
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:495
-#: crates/alcedo-app/src/state/sending.rs:563
+#: crates/alcedo-app/src/state/sending.rs:567
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:176
 msgid "Send failed"
 msgstr "Senden fehlgeschlagen"
 
 #: crates/alcedo-app/src/state/reader_extras/reactions.rs:499
-#: crates/alcedo-app/src/state/sending.rs:569
+#: crates/alcedo-app/src/state/sending.rs:573
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:189
 msgid "Send failed: {reason}"
 msgstr "Senden fehlgeschlagen: {reason}"
@@ -3881,6 +3897,41 @@ msgstr "Alcedo sendet eine Abmeldeanfrage für Sie. Bis sie wirkt, erhalten Sie 
 #: crates/alcedo-ui/src/mail/reader.rs:629
 msgid "Alcedo will open a message to {address}. Send it to finish unsubscribing."
 msgstr "Alcedo öffnet eine Nachricht an {address}. Senden Sie sie, um die Abmeldung abzuschließen."
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:37
+#: crates/alcedo-ui/src/pgp_banner.rs:43
+msgid "Use key"
+msgstr "Schlüssel verwenden"
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:42
+#: crates/alcedo-ui/src/pgp_banner.rs:82
+msgid "{email} shared an OpenPGP key via Autocrypt."
+msgstr "{email} hat über Autocrypt einen OpenPGP-Schlüssel geteilt."
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:64
+#: crates/alcedo-ui/src/pgp_banner.rs:36
+msgid "Show details"
+msgstr "Details anzeigen"
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:77
+#: crates/alcedo-ui/src/pgp_banner.rs:179
+msgid "OpenPGP Details"
+msgstr "OpenPGP-Details"
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:78
+#: crates/alcedo-ui/src/pgp_banner.rs:171
+msgid "Verdict"
+msgstr "Ergebnis"
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:80
+#: crates/alcedo-ui/src/pgp_banner.rs:172
+msgid "Signer"
+msgstr "Unterzeichner"
+
+#: crates/alcedo-app/src/state/reader_pgp.rs:82
+#: crates/alcedo-ui/src/pgp_banner.rs:174
+msgid "Fingerprint"
+msgstr "Fingerabdruck"
 
 #: crates/alcedo-app/src/state/removing_account.rs:54
 #: crates/alcedo-ui/src/account_settings.rs:1476
@@ -4107,35 +4158,35 @@ msgstr "Auch auf Nachrichten in diesem Ordner anwenden"
 msgid "All mail"
 msgstr "Alle E-Mails"
 
-#: crates/alcedo-app/src/state/sending.rs:187
+#: crates/alcedo-app/src/state/sending.rs:188
 #: crates/alcedo-ui/src/composer.rs:1084
 msgid "Still attaching files. Try again in a moment."
 msgstr "Dateien werden noch angehängt. Versuchen Sie es gleich noch einmal."
 
-#: crates/alcedo-app/src/state/sending.rs:204
-#: crates/alcedo-app/src/state/sending.rs:266
+#: crates/alcedo-app/src/state/sending.rs:205
+#: crates/alcedo-app/src/state/sending.rs:270
 #: crates/alcedo-ui/src/mail/send.rs:133
 #: crates/alcedo-ui/src/mail/send.rs:391
 msgid "Add at least one recipient"
 msgstr "Fügen Sie mindestens einen Empfänger hinzu"
 
 #. TRANSLATORS: {address} is what was typed in To, Cc or Bcc.
-#: crates/alcedo-app/src/state/sending.rs:207
+#: crates/alcedo-app/src/state/sending.rs:208
 msgid "Not an email address: {address}"
 msgstr "Keine E-Mail-Adresse: {address}"
 
-#: crates/alcedo-app/src/state/sending.rs:214
-#: crates/alcedo-app/src/state/sending.rs:258
+#: crates/alcedo-app/src/state/sending.rs:218
+#: crates/alcedo-app/src/state/sending.rs:262
 #: crates/alcedo-ui/src/mail/send.rs:386
 msgid "A message is already sending"
 msgstr "Es wird bereits eine Nachricht gesendet"
 
-#: crates/alcedo-app/src/state/sending.rs:346
+#: crates/alcedo-app/src/state/sending.rs:350
 #: crates/alcedo-ui/src/composer.rs:471
 msgid "Sending…"
 msgstr "Wird gesendet …"
 
-#: crates/alcedo-app/src/state/sending.rs:521
+#: crates/alcedo-app/src/state/sending.rs:525
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:36
 msgid "Invite response sent"
 msgstr "Antwort auf die Einladung gesendet"
@@ -5026,17 +5077,9 @@ msgstr "Nachrichtenformat"
 msgid "Sending message…"
 msgstr "Nachricht wird gesendet …"
 
-#: crates/alcedo-ui/src/composer.rs:1171
-msgid "Sign this message"
-msgstr "Diese Nachricht signieren"
-
 #: crates/alcedo-ui/src/composer.rs:1173
 msgid "Sign outgoing message"
 msgstr "Ausgehende Nachricht signieren"
-
-#: crates/alcedo-ui/src/composer.rs:1178
-msgid "Encrypt this message"
-msgstr "Diese Nachricht verschlüsseln"
 
 #: crates/alcedo-ui/src/composer.rs:1180
 msgid "Encrypt outgoing message"
@@ -5071,10 +5114,6 @@ msgstr "Bcc ausblenden"
 #: crates/alcedo-ui/src/composer.rs:1964
 msgid "Add an OpenPGP key to encrypt messages."
 msgstr "Fügen Sie einen OpenPGP-Schlüssel hinzu, um Nachrichten zu verschlüsseln."
-
-#: crates/alcedo-ui/src/composer.rs:1971
-msgid "Missing public keys for: {recipients}"
-msgstr "Fehlende öffentliche Schlüssel für: {recipients}"
 
 #: crates/alcedo-ui/src/composer.rs:2394
 msgid "This will also delete the copy saved in Drafts on the server."
@@ -5413,34 +5452,6 @@ msgstr "Nachrichtenvorschau anzeigen"
 #: crates/alcedo-ui/src/message_list/pane.rs:690
 msgid "Reading Pane"
 msgstr "Lesebereich"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:171
-msgid "Verdict"
-msgstr "Ergebnis"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:172
-msgid "Signer"
-msgstr "Unterzeichner"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:174
-msgid "Fingerprint"
-msgstr "Fingerabdruck"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:179
-msgid "OpenPGP Details"
-msgstr "OpenPGP-Details"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:36
-msgid "Show details"
-msgstr "Details anzeigen"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:43
-msgid "Use key"
-msgstr "Schlüssel verwenden"
-
-#: crates/alcedo-ui/src/pgp_banner.rs:82
-msgid "{email} shared an OpenPGP key via Autocrypt."
-msgstr "{email} hat über Autocrypt einen OpenPGP-Schlüssel geteilt."
 
 #: crates/alcedo-ui/src/reader.rs:1477
 msgid "Copy Subject"
