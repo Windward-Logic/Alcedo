@@ -8,7 +8,7 @@ use alcedo_app::contract::{
     ColorScheme, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, RowDto,
     SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
 };
-use alcedo_app::mock_engine::{MockEngine, MockFixture};
+use alcedo_app::mock_engine::{MockEngine, MockFixture, MockProbe};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
@@ -177,6 +177,11 @@ struct Running {
     /// Every call to the platform's seams, in order.
     platform: Recording,
     fixture: MockFixture,
+    /// Tells when the engine has answered every command sent so far.
+    engine: MockProbe,
+    /// The bridge's end of the engine's events, only to see that it is
+    /// empty ([`Running::catch_up`]); never received from.
+    engine_events: flume::Receiver<SyncEvent>,
 }
 
 fn start(fixture: MockFixture) -> Running {
@@ -220,7 +225,9 @@ fn start_full(
     let runtime = tokio::runtime::Handle::current();
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
-    MockEngine::start(runtime.clone(), event_tx, cmd_rx, fixture.clone());
+    let (_, engine) =
+        MockEngine::start_with_probe(runtime.clone(), event_tx, cmd_rx, fixture.clone());
+    let engine_events = event_rx.clone();
     let (patch_tx, patch_rx) = mpsc::unbounded_channel();
     let recorded = Arc::new(Mutex::new(Recorded {
         left_behind,
@@ -271,6 +278,8 @@ fn start_full(
         recorded,
         platform,
         fixture,
+        engine,
+        engine_events,
     }
 }
 
@@ -304,11 +313,8 @@ impl Running {
         .await
     }
 
-    /// The first mail opens at start, and opening it marks it read: wait for
-    /// the reader, then for the engine's answer to that mark-read, which ends
-    /// with every account's unread count. An intent sent before that answer
-    /// races it (the search list's version in `standard.json` came out 6 or
-    /// 7 from run to run).
+    /// The first mail opens at start: wait for its document, then for
+    /// everything that opening it asked of the engine ([`Self::catch_up`]).
     async fn wait_for_first_mail_read(&mut self) -> ReaderDto {
         let reader = self
             .wait_for(|kind| match kind {
@@ -318,32 +324,55 @@ impl Running {
                 _ => None,
             })
             .await;
-        self.wait_for_mark_read_answer().await;
+        self.catch_up().await;
         reader
     }
 
-    /// Select the listed row `row` and wait for its document; when it was
-    /// unread, also for the engine's answer to the mark-read that opening
-    /// it sent (see [`Self::wait_for_first_mail_read`]).
+    /// Select the listed row `row`, wait for its document, then for
+    /// everything that opening it asked of the engine ([`Self::catch_up`]).
     async fn open_row(&mut self, row: &RowDto) -> ReaderDto {
         self.bridge
             .intent(select(row.id, SelectMode::Replace))
             .await
             .unwrap();
         let reader = self.wait_for_document(row.id, None).await;
-        if !row.seen {
-            self.wait_for_mark_read_answer().await;
-        }
+        self.catch_up().await;
         reader
     }
 
-    /// The engine answers a mark-read after the opened mail's body, ending
-    /// with every account's unread count.
-    async fn wait_for_mark_read_answer(&mut self) {
-        for _ in 0..self.fixture.accounts.len() {
-            self.wait_for(|kind| matches!(kind, PatchKind::Unread { .. }).then_some(()))
-                .await;
-        }
+    /// Wait until the engine has answered every command the bridge sent, the
+    /// bridge has applied every answer, and those answers asked nothing new.
+    /// Opening a mail also asks for the next one's body and marks it read;
+    /// those answers can come after the open mail's document, and the
+    /// prefetched body changes nothing on screen, so no patch can be awaited
+    /// for it. An intent sent before them races them: `standard.json` came
+    /// out with another `seq` or list `version` from run to run (6.2a,
+    /// 6.2b, 6.7a).
+    async fn catch_up(&self) {
+        tokio::time::timeout(WAIT, async {
+            let mut answered = self.engine.caught_up().await.expect("engine running");
+            loop {
+                // flume keeps an event queued until the bridge's receive
+                // takes it, and the bridge applies the event it took before
+                // it reads its next request: once the queue is empty, one
+                // request's answer means every event so far is applied.
+                while !self.engine_events.is_empty() {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+                self.bridge
+                    .search_suggestions(String::new(), 0)
+                    .await
+                    .unwrap();
+                // Applying them may have sent the engine more commands.
+                let now = self.engine.caught_up().await.expect("engine running");
+                if now == answered {
+                    return;
+                }
+                answered = now;
+            }
+        })
+        .await
+        .expect("the engine and the bridge catch up in time");
     }
 
     /// Show `id`'s folder, then open it. Call before reading other patches.
@@ -821,32 +850,18 @@ async fn build_screen_fixture() -> String {
     serde_json::to_string_pretty(&fixture).unwrap() + "\n"
 }
 
-/// How long nothing may change before [`screen_now`] takes the screen: long
-/// enough that a test machine busy with other builds still answers in time
-/// (the fixture compare runs beside the whole suite).
-const SCREEN_QUIET: Duration = Duration::from_millis(250);
-
-/// The screen once the engine has nothing more to say. Its answers (lists,
-/// unread counts) are still arriving when the awaited patch does, and nothing
-/// marks the last one, so this waits until a short while changes nothing.
+/// The screen once the engine has nothing more to say ([`Running::catch_up`]):
+/// its answers (lists, unread counts) are still arriving when an awaited
+/// patch does.
 async fn screen_now(app: &Running) -> ScreenState {
-    let mut snapshot = app.bridge.app_ready().await.unwrap();
-    loop {
-        tokio::time::sleep(SCREEN_QUIET).await;
-        let later = app.bridge.app_ready().await.unwrap();
-        let window = app
-            .bridge
-            .list_window(later.view, 0, later.list.total)
-            .await
-            .unwrap();
-        if later == snapshot && window.version == later.list.version {
-            return ScreenState {
-                snapshot: later,
-                window,
-            };
-        }
-        snapshot = later;
-    }
+    app.catch_up().await;
+    let snapshot = app.bridge.app_ready().await.unwrap();
+    let window = app
+        .bridge
+        .list_window(snapshot.view, 0, snapshot.list.total)
+        .await
+        .unwrap();
+    ScreenState { snapshot, window }
 }
 
 /// The first account's inbox in the standard mock data.
@@ -948,24 +963,14 @@ async fn screen_after_a_delete() -> (ScreenState, (String, String), ScreenState)
     let rows = app.bridge.list_window(view, 0, 3).await.unwrap().rows;
     app.open_row(&rows[1]).await;
     app.bridge.intent(Intent::Delete).await.unwrap();
-    // The next mail's document and the delete's result come in either order.
-    let (mut opened, mut moved) = (None, false);
-    app.wait_for(|kind| {
-        match kind {
-            PatchKind::Reader {
-                reader: Some(reader),
-            } if reader.id == rows[2].id => opened = reader.doc_url.clone(),
-            // The result, not the "Moving to Trash…" that also offers Undo.
-            PatchKind::Toasts { toasts } => {
-                moved |= toasts.iter().any(|toast| toast.timeout_ms.is_some());
-            }
-            _ => {}
-        }
-        (moved && opened.is_some()).then_some(())
-    })
-    .await;
     let screen = screen_now(&app).await;
-    let doc_url = opened.unwrap();
+    let reader = screen
+        .snapshot
+        .reader
+        .as_ref()
+        .expect("the next mail opened");
+    assert_eq!(reader.id, rows[2].id);
+    let doc_url = reader.doc_url.clone().expect("its document");
     let html = String::from_utf8(app.fetch(&doc_url).await.into_body()).unwrap();
     // GNOME's capture was taken after the toast had gone.
     for toast in &screen.snapshot.toasts {
