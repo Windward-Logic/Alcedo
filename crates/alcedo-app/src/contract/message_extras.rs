@@ -50,6 +50,8 @@ pub enum MessageAction {
     InviteReply {
         status: InviteStatus,
     },
+    /// "Change" after a reply went: Accept, Tentative and Decline show again.
+    ChangeInviteReply,
     AddToCalendar,
     /// ⋮ → View Source: the dialog opens over the window that asked.
     ViewSource,
@@ -77,24 +79,29 @@ pub enum InviteStatus {
     Declined,
 }
 
-/// The meeting-invite banner (GNOME `meeting_invite.rs`).
+/// The meeting-invite banner (GNOME `meeting_invite.rs`). Every word is plain
+/// text; the invite's description is not shown (GNOME shows none).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct InviteBannerDto {
+    /// The first event's summary ("Calendar invitation" while the file loads
+    /// or when it cannot be read).
     pub title: String,
+    /// When, in the viewer's zone ("Loading calendar file…" while it loads;
+    /// empty when the file cannot be read).
     pub when: String,
     pub location: Option<String>,
-    pub organizer: Option<String>,
-    /// Plain text only.
-    pub description: Option<String>,
-    /// Accept, Tentative and Decline are offered.
-    pub can_reply: bool,
+    /// A cancelled meeting (GNOME strikes it through).
+    pub is_cancelled: bool,
+    /// Accept, Tentative and Decline, when the banner offers them now.
+    pub buttons: Vec<InviteButtonDto>,
     /// A reply is being sent: the buttons wait.
     pub is_busy: bool,
-    /// The reply already chosen, as the banner words it.
-    pub status: Option<String>,
-    pub buttons: Vec<InviteButtonDto>,
-    pub add_to_calendar_label: String,
+    /// The line and "Change" that replace the buttons once a reply went.
+    pub answered: Option<InviteAnsweredDto>,
+    /// "Add to Calendar", when the banner shows it: never beside the reply
+    /// buttons (GNOME).
+    pub add_to_calendar: Option<InviteAddDto>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,8 +109,27 @@ pub struct InviteBannerDto {
 pub struct InviteButtonDto {
     pub status: InviteStatus,
     pub label: String,
-    /// The reply the person chose last.
+    pub tooltip: String,
+    /// The reply the person sent last (shown after "Change").
     pub is_current: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct InviteAnsweredDto {
+    /// "You accepted · reply sent".
+    pub text: String,
+    pub change_label: String,
+    pub change_tooltip: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct InviteAddDto {
+    pub label: String,
+    pub tooltip: String,
+    /// Off while the file loads or when it cannot be read.
+    pub is_enabled: bool,
 }
 
 /// The verification-code box.

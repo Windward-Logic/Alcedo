@@ -252,6 +252,7 @@ fn start_full(
             pro_installed: false,
             version: "0.0.0-test".into(),
             avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+            time_zone: None,
         },
         settings,
     );

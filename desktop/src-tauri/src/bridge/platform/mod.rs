@@ -11,6 +11,7 @@ mod attention;
 mod launch;
 mod network;
 mod notify;
+pub(super) mod raw_source;
 mod tray;
 mod window;
 

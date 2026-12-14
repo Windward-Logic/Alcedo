@@ -33,6 +33,7 @@ mod folder_pane;
 mod folders;
 mod from_addresses;
 mod help;
+mod invites;
 mod keyboard;
 mod launch;
 mod menus;
@@ -45,6 +46,7 @@ mod pgp_screens;
 mod preferences;
 mod preferences_tabs;
 mod questions;
+mod raw_source;
 mod reader_extras;
 mod remove_account;
 mod remove_question;
@@ -91,6 +93,7 @@ fn config() -> AppConfig {
         pro_installed: false,
         version: "1.2.3".into(),
         avatar_key: crate::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+        time_zone: None,
     }
 }
 

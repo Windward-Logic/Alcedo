@@ -55,6 +55,7 @@ pub(super) fn idle_bridge_with(
                 pro_installed: false,
                 version: "0.0.0-test".into(),
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+                time_zone: None,
             },
             SettingsDto::default(),
         ),
@@ -140,6 +141,26 @@ fn each_platform_call_reaches_its_seam_in_order() {
     );
 }
 
+#[test]
+fn saving_a_message_source_asks_the_save_dialog_by_its_name() {
+    let recording = Recording::default();
+    let mut idle = idle_bridge(&recording);
+    idle.bridge.carry_out(Outcome {
+        effects: vec![Effect::SaveRawSource {
+            file_name: "Hello.eml".into(),
+            bytes: alcedo_app::state::RawBytes::from(b"Subject: Hello".to_vec()),
+        }],
+        ..Outcome::default()
+    });
+    // The recording dialog is closed at once: nothing is written.
+    assert_eq!(
+        recording.calls(),
+        [Call::AskedForFile {
+            suggested_name: "Hello.eml".into()
+        }]
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn os_events_reach_no_seam_until_their_tasks() {
     let app = start(MockFixture::standard(base()));
@@ -197,6 +218,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
                 pro_installed: false,
                 version: "0.0.0-test".into(),
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+                time_zone: None,
             },
             SettingsDto::default(),
         ),
@@ -264,6 +286,7 @@ async fn the_network_state_at_start_is_on_the_first_screen() {
                 pro_installed: false,
                 version: "0.0.0-test".into(),
                 avatar_key: alcedo_app::avatar_key::AvatarKey::from_hex(AVATAR_KEY).unwrap(),
+                time_zone: None,
             },
             SettingsDto::default(),
         ),

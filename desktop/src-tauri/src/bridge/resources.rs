@@ -101,6 +101,10 @@ impl ResourceStore for Served<'_> {
     fn avatar_key(&self) -> &AvatarKey {
         self.state.avatar_key()
     }
+
+    fn raw_sources(&self, message: MessageId) -> Vec<(&str, &[u8])> {
+        self.state.raw_sources(message)
+    }
 }
 
 impl ResourceCache {

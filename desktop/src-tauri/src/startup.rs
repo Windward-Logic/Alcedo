@@ -398,6 +398,7 @@ fn start_bridge_and_window(
             pro_installed: false,
             version: env!("CARGO_PKG_VERSION").to_string(),
             avatar_key: pending.avatar_key.clone(),
+            time_zone: alcedo_core::system_zone_name(),
         },
         settings,
     );

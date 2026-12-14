@@ -21,10 +21,17 @@
 //! The delay itself is the owner's: [`Effect::HoldSend`] asks for it and
 //! [`AppState::send_delay_elapsed`] ends it. Each send is numbered, so a delay
 //! that ends after its send was taken back does nothing.
+//!
+//! **A message a rule made** (an invite reply, [`queue_made`]) takes the same
+//! path: the same one-at-a-time rule, delay, Undo and queued copy, as GNOME's
+//! `queue_outgoing_send`. It goes exactly as made (no tracking or read
+//! receipt added), and Undo or a refusal opens it in a composer, as GNOME's
+//! `restore_unsent_draft` does, after telling the area that made it.
 
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
 use alcedo_core::{
-    AccountId, QueuedSend, QueuedSendId, SendState, UiCommand, resolve_compose_from_text,
+    AccountId, ComposeDraft, QueuedSend, QueuedSendId, SendState, UiCommand,
+    resolve_compose_from_text,
 };
 use alcedo_i18n::{ntr, tr, trf, trs};
 use chrono::{DateTime, TimeZone};
@@ -35,7 +42,7 @@ use super::composing::{self, Composer, Place, Was, WindowTitle};
 use super::deleting::{self, toasts_patch};
 use super::drafting;
 use super::reader_extras::reactions;
-use super::{AppState, Effect, IntentError, Outcome, notices};
+use super::{AppState, Effect, IntentError, Outcome, invites, notices};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
 use crate::draft_rules::RecoveryChoice;
@@ -61,18 +68,48 @@ pub(super) struct Sending {
 #[derive(Debug)]
 struct Outgoing {
     token: u32,
-    /// The message as it was on screen; Undo or a refusal puts it back.
-    composer: Composer,
-    /// Where it was written, which decides where it comes back.
-    was: Was,
+    /// What is being sent.
+    held: Held,
     /// Its copy in the engine's queue, which a crash brings back.
     queued: QueuedSendId,
     /// Handed to the engine: the delay is over and Undo is not offered.
     is_released: bool,
-    /// What the settings said when Send was pressed. The queued copy and the
-    /// copy sent when the delay is over both carry these, so a setting
-    /// changed during the delay cannot make them differ.
-    options: SendOptions,
+}
+
+/// What a send holds until the engine answers.
+#[derive(Debug)]
+enum Held {
+    /// A message written in a composer.
+    Written {
+        /// The message as it was on screen; Undo or a refusal puts it back.
+        composer: Box<Composer>,
+        /// Where it was written, which decides where it comes back.
+        was: Was,
+        /// What the settings said when Send was pressed. The queued copy and
+        /// the copy sent when the delay is over both carry these, so a
+        /// setting changed during the delay cannot make them differ.
+        options: SendOptions,
+    },
+    /// A message a rule made whole; it goes as made.
+    Made {
+        draft: Box<ComposeDraft>,
+        made: Made,
+    },
+}
+
+/// Which area made a message, to hear how its send ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Made {
+    InviteReply,
+}
+
+impl Held {
+    fn account(&self) -> AccountId {
+        match self {
+            Held::Written { composer, .. } => composer.account,
+            Held::Made { draft, .. } => draft.account_id,
+        }
+    }
 }
 
 /// The questions before a send that were answered "send" already.
@@ -97,7 +134,10 @@ impl Sending {
     /// The message held for the delay or with the engine. A save to Drafts
     /// that was on its way when Send was pressed is answered for it.
     pub(super) fn held_composer_mut(&mut self) -> Option<&mut Composer> {
-        self.current.as_mut().map(|outgoing| &mut outgoing.composer)
+        match &mut self.current.as_mut()?.held {
+            Held::Written { composer, .. } => Some(composer),
+            Held::Made { .. } => None,
+        }
     }
 }
 
@@ -200,15 +240,59 @@ fn queue(state: &mut AppState, id: u32, out: &mut Outcome) {
         Was::Inline => composing::patch_inline(state, out),
         Was::Window => composing::close_window(state, id, out),
     }
+    let held = Held::Written {
+        composer: Box::new(composer),
+        was,
+        options: SendOptions::from_settings(&state.settings),
+    };
+    hold(state, held, queued, out);
+}
+
+/// Send `draft`, which a rule made whole (an invite reply), on the same path
+/// as a written message: refused while another is sending or without a
+/// recipient (GNOME's `queue_outgoing_send`), else queued, held for the
+/// delay and sent. False when refused; the person was told why.
+pub(super) fn queue_made(
+    state: &mut AppState,
+    draft: ComposeDraft,
+    made: Made,
+    out: &mut Outcome,
+) -> bool {
+    if is_busy(state) || state.extras.reactions.is_sending() {
+        notices::say(state, tr!("A message is already sending"), out);
+        return false;
+    }
+    let has_recipients = [&draft.to, &draft.cc, &draft.bcc]
+        .into_iter()
+        .flatten()
+        .any(|address| !address.trim().is_empty());
+    if !has_recipients {
+        notices::say(state, tr!("Add at least one recipient"), out);
+        return false;
+    }
+    let queued = new_queued_send_id();
+    out.commands.push(UiCommand::PersistQueuedSend {
+        id: queued,
+        draft: draft.clone(),
+    });
+    let held = Held::Made {
+        draft: Box::new(draft),
+        made,
+    };
+    hold(state, held, queued, out);
+    true
+}
+
+/// `held` is the send under way: held for the delay, or sent now when there
+/// is none.
+fn hold(state: &mut AppState, held: Held, queued: QueuedSendId, out: &mut Outcome) {
     state.sending.last_token = state.sending.last_token.wrapping_add(1);
     let token = state.sending.last_token;
     state.sending.current = Some(Outgoing {
         token,
-        composer,
-        was,
+        held,
         queued,
         is_released: false,
-        options: SendOptions::from_settings(&state.settings),
     });
     let seconds = u32::from(state.settings.send_delay_seconds);
     if seconds == 0 {
@@ -241,11 +325,20 @@ impl AppState {
 
 /// Hand the held message to the engine.
 fn release(state: &mut AppState, out: &mut Outcome) {
-    let draft = state.sending.current.as_ref().and_then(|outgoing| {
-        let mut draft = composing::draft_from(state, &outgoing.composer, true)?;
-        outgoing.options.apply(&mut draft);
-        Some(draft)
-    });
+    let draft = state
+        .sending
+        .current
+        .as_ref()
+        .and_then(|outgoing| match &outgoing.held {
+            Held::Written {
+                composer, options, ..
+            } => {
+                let mut draft = composing::draft_from(state, composer, true)?;
+                options.apply(&mut draft);
+                Some(draft)
+            }
+            Held::Made { draft, .. } => Some(draft.as_ref().clone()),
+        });
     let Some(draft) = draft else {
         // Its account went away during the delay.
         return failed(state, &tr!("Could not queue message for sending"), out);
@@ -326,23 +419,13 @@ pub(super) fn dismiss(state: &mut AppState, id: u32) -> bool {
 /// when it was written there and that place is free, else in a window of its
 /// own, beside the one being written meanwhile.
 fn put_back(state: &mut AppState, outgoing: Outgoing, out: &mut Outcome) {
-    let inline_busy = state
-        .composing
-        .composer
-        .as_ref()
-        .is_some_and(Composer::has_something_to_lose);
-    // Its window closed when it was queued.
-    let place = match unsent_draft_restore(false, outgoing.was == Was::Window, inline_busy) {
-        UnsentDraftRestore::Inline => {
-            drafting::make_room(state, out);
-            Place::Inline
-        }
-        UnsentDraftRestore::ExistingWindow | UnsentDraftRestore::NewWindow => {
-            Place::Window(WindowTitle::Compose)
-        }
+    let (composer, was) = match outgoing.held {
+        Held::Written { composer, was, .. } => (composer, was),
+        Held::Made { draft, made } => return put_back_made(state, *draft, made, out),
     };
-    let id = outgoing.composer.id;
-    composing::reopen(state, outgoing.composer, place, out);
+    let place = restore_place(state, was == Was::Window, WindowTitle::Compose, out);
+    let id = composer.id;
+    composing::reopen(state, *composer, place, out);
     // Its account may be gone: it moves to another first, as a message does,
     // since a file is written only for a message of a known account.
     composing::accounts_changed(state, out);
@@ -350,6 +433,40 @@ fn put_back(state: &mut AppState, outgoing: Outgoing, out: &mut Outcome) {
     // queued: the file is written now, not after the next pause, so a crash
     // in between does not lose the message.
     out.append(state.autosave_local(id));
+}
+
+/// Where a message that did not go comes back: GNOME's
+/// `unsent_draft_restore` (its window closed when it was queued).
+fn restore_place(
+    state: &mut AppState,
+    was_window: bool,
+    title: WindowTitle,
+    out: &mut Outcome,
+) -> Place {
+    let inline_busy = state
+        .composing
+        .composer
+        .as_ref()
+        .is_some_and(Composer::has_something_to_lose);
+    match unsent_draft_restore(false, was_window, inline_busy) {
+        UnsentDraftRestore::Inline => {
+            drafting::make_room(state, out);
+            Place::Inline
+        }
+        UnsentDraftRestore::ExistingWindow | UnsentDraftRestore::NewWindow => Place::Window(title),
+    }
+}
+
+/// A made message that did not go: its area hears of it, and the message
+/// opens in a composer (GNOME), written down at once.
+fn put_back_made(state: &mut AppState, draft: ComposeDraft, made: Made, out: &mut Outcome) {
+    match made {
+        Made::InviteReply => invites::reply_not_sent(state, out),
+    }
+    let place = restore_place(state, false, WindowTitle::Reply, out);
+    if let Some(id) = composing::open_from_draft(state, draft, place, out) {
+        out.append(state.autosave_local(id));
+    }
 }
 
 /// `account` was removed. A message of that account waiting in its delay
@@ -362,7 +479,7 @@ pub(super) fn account_removed(state: &mut AppState, account: AccountId, out: &mu
         .sending
         .current
         .as_ref()
-        .is_some_and(|outgoing| !outgoing.is_released && outgoing.composer.account == account);
+        .is_some_and(|outgoing| !outgoing.is_released && outgoing.held.account() == account);
     if is_held_for_it {
         tracing::info!(account = ?account, "account removed during a send delay: the send fails");
         failed(state, &tr!("Could not queue message for sending"), out);
@@ -398,18 +515,32 @@ fn sent(state: &mut AppState, out: &mut Outcome) {
         id: outgoing.queued,
     });
     state.sending.toast = None;
-    let email = account_email(state, &outgoing.composer);
-    let detail = send_detail(state, &outgoing.composer, None);
+    let email = account_email(state, &outgoing.held);
+    let detail = send_detail(state, &outgoing.held, None);
+    let title = match outgoing.held {
+        Held::Written { .. } => trs!("Message sent"),
+        Held::Made {
+            made: Made::InviteReply,
+            ..
+        } => trs!("Invite response sent"),
+    };
     state.record_activity_detail(
         KIND_MAIL,
         ActivityOutcome::Success,
-        trs!("Message sent"),
+        title,
         detail,
         &email,
         String::new(),
     );
     out.patch(toasts_patch(state));
     notices::say(state, sent_toast_title(Some(&email)), out);
+    if let Held::Made {
+        made: Made::InviteReply,
+        ..
+    } = outgoing.held
+    {
+        invites::reply_sent(state, out);
+    }
 }
 
 /// The engine could not send it: say why, and put the message back so
@@ -422,12 +553,12 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
         id: outgoing.queued,
     });
     state.sending.toast = None;
-    let email = account_email(state, &outgoing.composer);
-    let detail = send_detail(state, &outgoing.composer, Some(reason));
+    let email = account_email(state, &outgoing.held);
+    let detail = send_detail(state, &outgoing.held, Some(reason));
     let debug = state
         .accounts
         .iter()
-        .find(|account| account.id == outgoing.composer.account)
+        .find(|account| account.id == outgoing.held.account())
         .map(|account| account_debug(account, reason))
         .unwrap_or_else(|| format!("status: {reason}"));
     state.record_activity_detail(
@@ -443,20 +574,28 @@ fn failed(state: &mut AppState, reason: &str, out: &mut Outcome) {
     put_back(state, outgoing, out);
 }
 
-fn account_email(state: &AppState, composer: &Composer) -> String {
+fn account_email(state: &AppState, held: &Held) -> String {
     state
         .accounts
         .iter()
-        .find(|account| account.id == composer.account)
+        .find(|account| account.id == held.account())
         .map(|account| account.email.clone())
         .unwrap_or_default()
 }
 
 /// The activity log's line about a send, as GNOME writes it.
-fn send_detail(state: &AppState, composer: &Composer, error: Option<&str>) -> String {
-    let email = account_email(state, composer);
-    let Some(draft) = composing::draft_from(state, composer, false) else {
-        return format_send_detail(Some(&email), &[], &[], &[], composer.subject(), error);
+fn send_detail(state: &AppState, held: &Held, error: Option<&str>) -> String {
+    let email = account_email(state, held);
+    let written = match held {
+        Held::Written { composer, .. } => composing::draft_from(state, composer, false)
+            .ok_or_else(|| composer.subject().to_string()),
+        Held::Made { draft, .. } => Ok(draft.as_ref().clone()),
+    };
+    let draft = match written {
+        Ok(draft) => draft,
+        Err(subject) => {
+            return format_send_detail(Some(&email), &[], &[], &[], &subject, error);
+        }
     };
     format_send_detail(
         Some(&email),

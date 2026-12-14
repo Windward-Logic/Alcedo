@@ -16,8 +16,9 @@ use super::reader::LoadedBody;
 use super::reader_extras::{self, reactions, unsubscribe};
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
-    conversations, desktop, drafting, folder_pane, folding, identities, message_windows, notices,
-    overlays, pgp_keys, raw_source, reader_pgp, replying, rules, sending, sign_in, signing,
+    conversations, desktop, drafting, folder_pane, folding, identities, invites, message_windows,
+    notices, overlays, pgp_keys, raw_source, reader_pgp, replying, rules, sending, sign_in,
+    signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -200,6 +201,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 // A prefetched body, or the user moved on.
                 return out;
             }
+            invites::body_arrived(state, id, &attachments, &cids);
             let mail = MailBody::new(html, text, &cid_pairs(&cids));
             let mail = reader_extras::body_arrived(state, id, mail, &mut out);
             let body = LoadedBody {

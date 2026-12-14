@@ -5,4 +5,4 @@ import type { InviteStatus } from "./InviteStatus";
  * What a message's own buttons and menus send, with the message's id in
  * [`Intent::Message`](super::Intent).
  */
-export type MessageAction = { "kind": "unsubscribe" } | { "kind": "copy_code" } | { "kind": "react", emoji: string, } | { "kind": "invite_reply", status: InviteStatus, } | { "kind": "add_to_calendar" } | { "kind": "view_source" } | { "kind": "save_source" } | { "kind": "close_source" } | { "kind": "open_window" } | { "kind": "close_window" } | { "kind": "accept_autocrypt" } | { "kind": "show_pgp_details" } | { "kind": "close_pgp_details" };
+export type MessageAction = { "kind": "unsubscribe" } | { "kind": "copy_code" } | { "kind": "react", emoji: string, } | { "kind": "invite_reply", status: InviteStatus, } | { "kind": "change_invite_reply" } | { "kind": "add_to_calendar" } | { "kind": "view_source" } | { "kind": "save_source" } | { "kind": "close_source" } | { "kind": "open_window" } | { "kind": "close_window" } | { "kind": "accept_autocrypt" } | { "kind": "show_pgp_details" } | { "kind": "close_pgp_details" };

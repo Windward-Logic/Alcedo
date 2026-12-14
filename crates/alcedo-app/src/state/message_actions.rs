@@ -20,9 +20,9 @@ pub(super) fn act<Tz: TimeZone>(
         MessageAction::Unsubscribe => unsubscribe::act(state, id, out),
         MessageAction::CopyCode => code::copy(state, id, out),
         MessageAction::React { emoji } => reactions::react(state, id, emoji, out),
-        MessageAction::InviteReply { .. } | MessageAction::AddToCalendar => {
-            invites::act(state, id, action, out)
-        }
+        MessageAction::InviteReply { .. }
+        | MessageAction::ChangeInviteReply
+        | MessageAction::AddToCalendar => invites::act(state, id, action, out),
         MessageAction::ViewSource | MessageAction::SaveSource | MessageAction::CloseSource => {
             raw_source::act(state, id, action, out)
         }

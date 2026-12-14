@@ -499,7 +499,22 @@
           "state": "unavailable",
           "label": "Unsubscribe"
         },
-        "options": []
+        "options": [
+          {
+            "label": "View Source",
+            "is_enabled": true,
+            "action": {
+              "kind": "view_source"
+            }
+          },
+          {
+            "label": "Save to File…",
+            "is_enabled": true,
+            "action": {
+              "kind": "save_source"
+            }
+          }
+        ]
       }
     },
     "status": {
@@ -4314,7 +4329,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -6209,7 +6239,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -8220,7 +8265,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -10285,7 +10345,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -12272,7 +12347,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -14285,7 +14375,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -16286,7 +16391,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -18232,7 +18352,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -19362,7 +19497,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -21685,7 +21835,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {
@@ -24047,7 +24212,22 @@
             "state": "unavailable",
             "label": "Unsubscribe"
           },
-          "options": []
+          "options": [
+            {
+              "label": "View Source",
+              "is_enabled": true,
+              "action": {
+                "kind": "view_source"
+              }
+            },
+            {
+              "label": "Save to File…",
+              "is_enabled": true,
+              "action": {
+                "kind": "save_source"
+              }
+            }
+          ]
         }
       },
       "status": {

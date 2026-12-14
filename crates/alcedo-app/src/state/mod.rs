@@ -77,6 +77,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 pub use activity::SaveOutcome;
+pub use raw_source::RawBytes;
 pub use sign_in::SignInFailure;
 
 use alcedo_core::{
@@ -134,6 +135,10 @@ pub struct AppConfig {
     pub version: String,
     /// This run's key on chip photo addresses (`/avatar/…?k=`).
     pub avatar_key: crate::avatar_key::AvatarKey,
+    /// The user's time zone by its IANA name (`Europe/Paris`), as the system
+    /// names it: meeting invites show their times in it. `None` shows them in
+    /// UTC, as GNOME does when it cannot tell.
+    pub time_zone: Option<String>,
 }
 
 /// Something the state's owner must do; the state itself does no I/O.
@@ -164,6 +169,9 @@ pub enum Effect {
     /// Ask where to save this text and write it there; the answer comes back
     /// as [`AppState::text_file_saved`].
     SaveTextFile { file_name: String, text: String },
+    /// Ask where to save a message's source (`file_name` suggested) and
+    /// write its bytes there as they came from the server.
+    SaveRawSource { file_name: String, bytes: RawBytes },
     /// Show the system's file dialog (pictures only when `images_only`, with
     /// `extensions` as the pictures' types); the answer comes back as
     /// [`AppState::files_picked`].
@@ -429,9 +437,7 @@ pub struct AppState {
     pgp_keys: pgp_keys::PgpKeys,
     #[allow(dead_code, reason = "task 7.5 reads it")]
     reader_pgp: reader_pgp::ReaderPgp,
-    #[allow(dead_code, reason = "task 7.4 reads it")]
     raw_source: raw_source::RawSource,
-    #[allow(dead_code, reason = "task 7.4 reads it")]
     invites: invites::Invites,
     #[allow(dead_code, reason = "task 7.6 reads it")]
     extras: reader_extras::ReaderExtras,

@@ -753,6 +753,9 @@ impl<H: Host> Bridge<H> {
                     }),
                 );
             }
+            Effect::SaveRawSource { file_name, bytes } => {
+                platform::raw_source::save(self, &file_name, bytes);
+            }
             Effect::PickFiles {
                 composer,
                 images_only,

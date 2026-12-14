@@ -6,6 +6,11 @@
 //! the key (review finding 6). The help page has a route of its own
 //! ([`crate::help_page`]).
 //!
+//! `/raw/<id>?k=` is a message's source for the "Message Source" dialog: plain
+//! text under a policy that allows nothing at all, so a source holding HTML
+//! or script is only ever shown as text. It answers only while that dialog is
+//! open, and only with the dialog's own key (decision 9).
+//!
 //! [`build_response`] is pure: it reads only the [`ResourceStore`] it is given
 //! (never the file system), so every header is unit-tested. The headers are
 //! the second wall around mail HTML, after the sanitiser: no `script-src`, so
@@ -36,6 +41,9 @@ pub trait ResourceStore {
     fn avatar(&self, account: AccountId, pending: bool) -> Option<&[u8]>;
     /// The run's key, which a photo's address must carry.
     fn avatar_key(&self) -> &AvatarKey;
+    /// The sources an open "Message Source" dialog of `message` shows, each
+    /// with its key. None once the dialog closed.
+    fn raw_sources(&self, message: MessageId) -> Vec<(&str, &[u8])>;
 }
 
 /// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
@@ -60,7 +68,48 @@ pub fn build_response(
     if let Some(rest) = path.strip_prefix("/avatar/") {
         return avatar_response(rest, query, store);
     }
+    if let Some(id) = path.strip_prefix("/raw/") {
+        return raw_source_response(id, query, store, frame_ancestors);
+    }
     not_found()
+}
+
+/// A message's source as plain text, under the key of its open dialog. The
+/// bytes are shown as they came, invalid UTF-8 replaced: the policy allows
+/// nothing to load or run, and `nosniff` keeps the browser from reading the
+/// text as anything else.
+fn raw_source_response(
+    id: &str,
+    query: &str,
+    store: &impl ResourceStore,
+    frame_ancestors: &str,
+) -> Response<Vec<u8>> {
+    let Ok(id) = id.parse::<i64>() else {
+        return not_found();
+    };
+    let Some(given) = query_value(query, "k").filter(|key| is_hex(key, DOCUMENT_KEY_LEN)) else {
+        return not_found();
+    };
+    let sources = store.raw_sources(MessageId(id));
+    let Some((_, bytes)) = sources.into_iter().find(|(key, _)| {
+        aws_lc_rs::constant_time::verify_slices_are_equal(given.as_bytes(), key.as_bytes()).is_ok()
+    }) else {
+        tracing::debug!("message source asked for without an open dialog's key");
+        return not_found();
+    };
+    with_common_headers(Response::builder())
+        .header(header::CONTENT_TYPE, "text/plain; charset=utf-8")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            raw_source_csp(frame_ancestors),
+        )
+        .body(String::from_utf8_lossy(bytes).into_owned().into_bytes())
+        .unwrap_or_else(|_| not_found())
+}
+
+/// Nothing may load or run in a message's source; only the app may frame it.
+pub fn raw_source_csp(frame_ancestors: &str) -> String {
+    format!("default-src 'none'; frame-ancestors {frame_ancestors}")
 }
 
 /// `<account>` or `<account>/pending`, the account id in its one written
@@ -241,6 +290,7 @@ mod tests {
         images: HashMap<String, Vec<u8>>,
         previews: HashMap<(u32, String), PreparedDocument>,
         avatars: HashMap<(AccountId, bool), Vec<u8>>,
+        raw: HashMap<MessageId, Vec<(String, Vec<u8>)>>,
     }
 
     impl ResourceStore for Store {
@@ -258,6 +308,115 @@ mod tests {
         }
         fn avatar_key(&self) -> &AvatarKey {
             &AVATAR_KEY
+        }
+        fn raw_sources(&self, message: MessageId) -> Vec<(&str, &[u8])> {
+            self.raw
+                .get(&message)
+                .into_iter()
+                .flatten()
+                .map(|(key, bytes)| (key.as_str(), bytes.as_slice()))
+                .collect()
+        }
+    }
+
+    /// Message 7's source, open under [`KEY`].
+    fn store_with_source(bytes: &[u8]) -> Store {
+        let mut store = Store::default();
+        store
+            .raw
+            .insert(MessageId(7), vec![(KEY.to_string(), bytes.to_vec())]);
+        store
+    }
+
+    #[test]
+    fn a_source_is_plain_text_under_a_policy_that_allows_nothing() {
+        let source = b"Subject: hi\r\n\r\n<script>alert(1)</script><img src=https://x/>";
+        let response = build_response(
+            &format!("/raw/7?k={KEY}"),
+            &store_with_source(source),
+            ANCESTORS,
+        );
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            header_of(&response, header::CONTENT_TYPE),
+            "text/plain; charset=utf-8"
+        );
+        assert_eq!(
+            header_of(&response, header::CONTENT_SECURITY_POLICY),
+            "default-src 'none'; frame-ancestors tauri://localhost http://tauri.localhost"
+        );
+        assert_eq!(
+            header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+            "nosniff"
+        );
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
+        assert_eq!(header_of(&response, header::REFERRER_POLICY), "no-referrer");
+        assert_eq!(response.body(), source, "the bytes as they came");
+    }
+
+    #[test]
+    fn a_source_that_is_not_utf8_is_shown_with_replacements() {
+        let response = build_response(
+            &format!("/raw/7?k={KEY}"),
+            &store_with_source(b"Subject: caf\xe9\r\n"),
+            ANCESTORS,
+        );
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            String::from_utf8(response.body().clone()).unwrap(),
+            "Subject: caf\u{FFFD}\r\n"
+        );
+    }
+
+    #[test]
+    fn a_source_needs_its_dialogs_key_and_message() {
+        let store = store_with_source(b"Subject: hi");
+        let upper = KEY.to_uppercase();
+        for path in [
+            "/raw/7".to_string(),
+            "/raw/7?k=".to_string(),
+            "/raw/7?k=wrong".to_string(),
+            "/raw/7?k=fedcba9876543210fedcba9876543210".to_string(),
+            format!("/raw/7?k={upper}"),
+            format!("/raw/7?k={}", &KEY[..31]),
+            format!("/raw/7?k={KEY}0"),
+            format!("/raw/8?k={KEY}"),
+            format!("/raw/x?k={KEY}"),
+            format!("/raw/-7?k={KEY}"),
+            format!("/raw/7/?k={KEY}"),
+            format!("/raw/?k={KEY}"),
+            format!("/raw/7/../../msg/7?k={KEY}"),
+        ] {
+            let response = build_response(&path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+            assert!(response.body().is_empty(), "{path}");
+            assert_eq!(
+                header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+                "nosniff"
+            );
+        }
+    }
+
+    #[test]
+    fn a_closed_dialogs_source_is_not_served() {
+        let response = build_response(&format!("/raw/7?k={KEY}"), &Store::default(), ANCESTORS);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn each_open_dialog_is_served_under_its_own_key_only() {
+        const OTHER: &str = "abcdefabcdefabcdefabcdefabcdef12";
+        let mut store = Store::default();
+        store.raw.insert(
+            MessageId(7),
+            vec![
+                (KEY.to_string(), b"main".to_vec()),
+                (OTHER.to_string(), b"window".to_vec()),
+            ],
+        );
+        for (key, body) in [(KEY, b"main".as_slice()), (OTHER, b"window")] {
+            let response = build_response(&format!("/raw/7?k={key}"), &store, ANCESTORS);
+            assert_eq!(response.body(), body);
         }
     }
 
