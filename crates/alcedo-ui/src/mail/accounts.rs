@@ -378,6 +378,22 @@ impl MailModel {
                 .find(|env| env.id == id)
                 .is_some_and(|env| env.account_id == account_id)
         });
+        // Its mail left with it: a window showing one closes. This reads the
+        // envelopes, so it runs before they are dropped.
+        let windows_of_account: Vec<MessageId> = self
+            .message_windows
+            .keys()
+            .copied()
+            .filter(|id| {
+                self.envelope_for(*id)
+                    .is_some_and(|env| env.account_id == account_id)
+            })
+            .collect();
+        for id in windows_of_account {
+            if let Some(window) = self.message_windows.remove(&id) {
+                window.close();
+            }
+        }
         self.envelopes.retain(|env| env.account_id != account_id);
         self.source_envelopes
             .retain(|env| env.account_id != account_id);
