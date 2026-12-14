@@ -2,8 +2,7 @@
 //! (`startup.rs`); `guard_tests.rs` holds both to that, so no test can reach
 //! a real tray, notification server, opener, clipboard or dialog.
 //!
-//! Seams whose task has not built them yet get [`NotBuilt`], which does
-//! nothing and says so once at debug. Each task changes its own line here.
+//! Every seam has a real back end now (the "not built" stand-in is gone).
 
 use tauri::{AppHandle, Manager};
 
@@ -14,7 +13,6 @@ use super::close_to_tray::{HidesOnClose, WithHideOnClose};
 use super::e2e_backends::E2eSwitches;
 use super::fakes::Recording;
 use super::main_window::TauriMainWindow;
-use super::not_built::NotBuilt;
 use super::opener::SystemOpener;
 use super::save_dialog::SystemSaveDialog;
 use super::{Clipboard, NetworkMonitor, Notifier, Platform, PlatformSink, Tray};

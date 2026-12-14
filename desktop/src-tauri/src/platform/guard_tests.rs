@@ -85,7 +85,6 @@ fn real_back_ends_are_made_only_in_real_rs() {
     let names: BTreeSet<&str> = types.iter().map(|(name, _)| name.as_str()).collect();
     for expected in [
         "KsniTray",
-        "NotBuilt",
         "SystemClipboard",
         "SystemOpener",
         "SystemSaveDialog",

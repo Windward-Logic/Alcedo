@@ -31,7 +31,6 @@ mod main_window;
 #[cfg(any(windows, target_os = "macos"))]
 mod native_notifier;
 mod network;
-mod not_built;
 mod opener;
 pub mod real;
 mod save_dialog;
