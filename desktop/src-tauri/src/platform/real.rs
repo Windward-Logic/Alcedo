@@ -7,6 +7,7 @@
 
 use tauri::{AppHandle, Manager};
 
+use super::badge_tauri::TauriBadge;
 use super::choose::{Backend, Choices};
 use super::clipboard::SystemClipboard;
 use super::close_to_tray::{HidesOnClose, WithHideOnClose};
@@ -62,7 +63,7 @@ pub fn build(
             Backend::Recording => e2e.clipboard().unwrap_or_else(|| recording.seam()),
         },
         badge: match choices.badge {
-            Backend::Real => Box::new(NotBuilt::new("unread badge", "6.4")),
+            Backend::Real => real_badge(app),
             Backend::Recording => recording.seam(),
         },
         network: match choices.network {
@@ -127,4 +128,21 @@ fn real_clipboard(app: &AppHandle, activation: &Activation) -> Box<dyn Clipboard
 #[cfg(not(target_os = "linux"))]
 fn real_clipboard(app: &AppHandle, _activation: &Activation) -> Box<dyn Clipboard> {
     Box::new(SystemClipboard::new(app.clone()))
+}
+
+/// The count on the dock by Unity's launcher signal, and the window's own
+/// request for attention.
+#[cfg(target_os = "linux")]
+fn real_badge(app: &AppHandle) -> Box<dyn super::Badge> {
+    Box::new(super::linux::launcher::UnityBadge::new(
+        app.clone(),
+        Box::new(TauriBadge::new(app.clone())),
+    ))
+}
+
+/// The taskbar overlay (Windows), the Dock label (macOS) and the request for
+/// attention.
+#[cfg(any(windows, target_os = "macos"))]
+fn real_badge(app: &AppHandle) -> Box<dyn super::Badge> {
+    Box::new(TauriBadge::new(app.clone()))
 }

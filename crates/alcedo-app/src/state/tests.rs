@@ -19,6 +19,7 @@ mod add_account;
 mod appearance;
 mod attach;
 mod attachments_open;
+mod attention;
 mod auth_banner;
 mod columns;
 mod compose;

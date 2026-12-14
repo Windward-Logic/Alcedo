@@ -89,8 +89,10 @@ fn real_back_ends_are_made_only_in_real_rs() {
         "SystemClipboard",
         "SystemOpener",
         "SystemSaveDialog",
+        "TauriBadge",
         "TauriMainWindow",
         "TauriTray",
+        "UnityBadge",
         "WithHideOnClose",
     ] {
         assert!(names.contains(expected), "the scan found {expected}");

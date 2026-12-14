@@ -17,6 +17,7 @@
 //! Extension point: a task builds its real back end in its own file and
 //! changes its one line in `real.rs`.
 
+mod badge_tauri;
 pub mod choose;
 mod clipboard;
 pub mod close_to_tray;
