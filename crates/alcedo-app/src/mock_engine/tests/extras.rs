@@ -104,8 +104,9 @@ fn a_contact_key_is_added_when_an_autocrypt_offer_is_accepted() {
 }
 
 #[test]
-fn opening_the_offer_mail_sends_the_offer_once() {
+fn the_offer_comes_with_every_fetch_until_its_key_is_accepted() {
     let mut state = engine();
+    let account = first_account(&state);
     let id = state
         .fixture
         .reader_demo
@@ -114,13 +115,20 @@ fn opening_the_offer_mail_sends_the_offer_once() {
         .find(|(_, demo)| demo.autocrypt.is_some())
         .map(|(id, _)| *id)
         .expect("an offer mail");
-    let first = state.handle(UiCommand::OpenMessage(id));
-    assert!(matches!(first[0], SyncEvent::BodyReady { .. }));
-    assert!(matches!(
-        first[1],
-        SyncEvent::PgpAutocryptOffer { message_id, .. } if message_id == id
-    ));
-    assert_eq!(state.handle(UiCommand::OpenMessage(id)).len(), 1);
+    let offers = |events: &[SyncEvent]| {
+        events
+            .iter()
+            .filter(|event| matches!(event, SyncEvent::PgpAutocryptOffer { message_id, .. } if *message_id == id))
+            .count()
+    };
+    assert_eq!(offers(&state.handle(UiCommand::PrefetchMessage(id))), 1);
+    assert_eq!(offers(&state.handle(UiCommand::OpenMessage(id))), 1);
+    state.handle(UiCommand::PgpAcceptPeer {
+        account,
+        email: "hr@company.io".to_string(),
+        armored: String::new(),
+    });
+    assert_eq!(offers(&state.handle(UiCommand::OpenMessage(id))), 0);
 }
 
 #[test]

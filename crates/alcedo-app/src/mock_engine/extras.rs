@@ -9,7 +9,7 @@
 //! account ids, addresses and flags, never secrets, and nothing here
 //! contacts a host.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use alcedo_core::{
@@ -100,8 +100,6 @@ impl MockRecorder {
 pub(super) struct ExtrasState {
     pgp: HashMap<AccountId, PgpAccountState>,
     demos: HashMap<MessageId, MessageDemo>,
-    /// Messages whose Autocrypt offer was already sent this run.
-    offered: HashSet<MessageId>,
     pub recorder: MockRecorder,
 }
 
@@ -110,7 +108,6 @@ impl ExtrasState {
         Self {
             pgp: demo.pgp.clone(),
             demos: demo.demos.clone(),
-            offered: HashSet::new(),
             recorder: demo.recorder.clone(),
         }
     }
@@ -222,9 +219,21 @@ impl EngineState {
             account,
             email: email.clone(),
         });
+        // The key the demo offered for this address; any other address gets
+        // the made-up contact key.
+        let fingerprint = self
+            .extras
+            .demos
+            .values()
+            .filter_map(|demo| demo.autocrypt.as_ref())
+            .find(|offer| offer.email == email)
+            .map_or_else(
+                || DEMO_PEER_FINGERPRINT.to_string(),
+                |offer| offer.fingerprint.clone(),
+            );
         self.pgp_state(account).peers.push(PgpPeerInfo {
             email,
-            fingerprint: DEMO_PEER_FINGERPRINT.to_string(),
+            fingerprint,
             source: PgpKeySource::Autocrypt,
             armored: None,
         });
@@ -335,11 +344,23 @@ impl EngineState {
         vec![SyncEvent::UnsubscribeFinished { id, ok, message }]
     }
 
-    /// The Autocrypt offer of a message, once per run, as the real engine
-    /// sends it when the message's source is fetched.
+    /// The Autocrypt offer of a message, as the real engine sends it each
+    /// time it fetches the message, until the offered key is among the
+    /// account's keys (`maybe_emit_autocrypt_offer`).
     pub(super) fn autocrypt_offer_for(&mut self, id: MessageId) -> Option<SyncEvent> {
         let offer = self.extras.demos.get(&id)?.autocrypt.clone()?;
-        if !self.extras.offered.insert(id) {
+        let account = self
+            .fixture
+            .envelopes
+            .iter()
+            .find(|envelope| envelope.id == id)?
+            .account_id;
+        let known = self
+            .pgp_state(account)
+            .peers
+            .iter()
+            .any(|peer| peer.fingerprint.eq_ignore_ascii_case(&offer.fingerprint));
+        if known {
             return None;
         }
         Some(SyncEvent::PgpAutocryptOffer {

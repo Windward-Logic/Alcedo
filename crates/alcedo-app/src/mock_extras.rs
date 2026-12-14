@@ -35,6 +35,9 @@ pub const DEMO_OWN_FINGERPRINT: &str = "a1ce00a1ce00a1ce00a1ce00a1ce00a1ce00a1ce
 pub const DEMO_SIGNER_FINGERPRINT: &str = "5160e55160e55160e55160e55160e55160e55160";
 /// The made-up key of a demo contact the first account may encrypt to.
 pub const DEMO_PEER_FINGERPRINT: &str = "beef00beef00beef00beef00beef00beef00beef";
+/// The made-up key the offer mail advertises through Autocrypt. Not in the
+/// first account's keys until "Use key" accepts it.
+pub const DEMO_OFFERED_FINGERPRINT: &str = "0ffe00ffe00ffe00ffe00ffe00ffe00ffe00ffe0";
 /// What a demo "public key" says; never a real key.
 pub const DEMO_PUBLIC_KEY_BLOCK: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nDEMO TEST KEY, NOT A REAL KEY\n-----END PGP PUBLIC KEY BLOCK-----\n";
 
@@ -116,7 +119,7 @@ pub fn message_demos(
         let demo = demos.entry(id).or_default();
         demo.autocrypt = Some(DemoOffer {
             email: "hr@company.io".to_string(),
-            fingerprint: DEMO_PEER_FINGERPRINT.to_string(),
+            fingerprint: DEMO_OFFERED_FINGERPRINT.to_string(),
             armored: DEMO_PUBLIC_KEY_BLOCK.to_string(),
         });
         demo.reactions = vec![
