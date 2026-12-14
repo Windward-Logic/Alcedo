@@ -30,6 +30,7 @@ mod deliver;
 mod fixture;
 mod folders;
 mod moves;
+mod probe;
 mod queued_sends;
 mod rules;
 mod search;
@@ -49,6 +50,8 @@ pub use compose::{FAILING_RECIPIENT_DOMAIN, MockCompose};
 pub use deliver::{MockDelivery, UnknownDelivery};
 pub use fixture::{MockFixture, SyncRefusal};
 use moves::Destination;
+use probe::CatchUpAsk;
+pub use probe::MockProbe;
 
 use crate::mock_rich::MockBody;
 
@@ -76,42 +79,92 @@ impl MockEngine {
         runtime: Handle,
         events: flume::Sender<SyncEvent>,
         commands: flume::Receiver<UiCommand>,
-        mut deliveries: Option<flume::Receiver<MockDelivery>>,
+        deliveries: Option<flume::Receiver<MockDelivery>>,
         fixture: MockFixture,
     ) -> Self {
-        let mut state = EngineState::new(fixture);
-        runtime.spawn(async move {
-            for event in state.startup_events() {
-                let _ = events.send(event);
-            }
-            loop {
-                let answer = tokio::select! {
-                    command = commands.recv_async() => match command {
-                        Ok(command) => state.handle(command),
-                        Err(_) => break,
-                    },
-                    delivery = next_delivery(deliveries.as_ref()) => match delivery {
-                        Some(delivery) => state.deliver(delivery),
-                        None => {
-                            deliveries = None;
-                            continue;
-                        }
-                    },
-                };
-                for event in answer {
-                    let _ = events.send(event);
-                }
-            }
-        });
+        let channels = EngineChannels {
+            events,
+            commands,
+            deliveries,
+            asks: None,
+        };
+        runtime.spawn(run(EngineState::new(fixture), channels));
         MockEngine
+    }
+
+    /// [`Self::start`], and the [`MockProbe`] a test asks to learn when the
+    /// engine has answered every command sent so far.
+    pub fn start_with_probe(
+        runtime: Handle,
+        events: flume::Sender<SyncEvent>,
+        commands: flume::Receiver<UiCommand>,
+        fixture: MockFixture,
+    ) -> (Self, MockProbe) {
+        let (probe, asks) = MockProbe::new();
+        let channels = EngineChannels {
+            events,
+            commands,
+            deliveries: None,
+            asks: Some(asks),
+        };
+        runtime.spawn(run(EngineState::new(fixture), channels));
+        (MockEngine, probe)
     }
 }
 
-/// The next delivery asked for; `None` once nobody can ask any more, and
-/// never ready without a channel.
-async fn next_delivery(deliveries: Option<&flume::Receiver<MockDelivery>>) -> Option<MockDelivery> {
-    match deliveries {
-        Some(deliveries) => deliveries.recv_async().await.ok(),
+/// What a running engine reads from and writes to.
+struct EngineChannels {
+    events: flume::Sender<SyncEvent>,
+    commands: flume::Receiver<UiCommand>,
+    deliveries: Option<flume::Receiver<MockDelivery>>,
+    asks: Option<flume::Receiver<CatchUpAsk>>,
+}
+
+/// Send the startup events, then answer commands, deliveries and a probe's
+/// asks until `commands` closes.
+async fn run(mut state: EngineState, mut channels: EngineChannels) {
+    send_all(&channels.events, state.startup_events());
+    let mut answered: u64 = 0;
+    loop {
+        tokio::select! {
+            command = channels.commands.recv_async() => match command {
+                Ok(command) => {
+                    send_all(&channels.events, state.handle(command));
+                    answered += 1;
+                }
+                Err(_) => break,
+            },
+            delivery = next_from(channels.deliveries.as_ref()) => match delivery {
+                Some(delivery) => send_all(&channels.events, state.deliver(delivery)),
+                None => channels.deliveries = None,
+            },
+            ask = next_from(channels.asks.as_ref()) => match ask {
+                Some(reply) => {
+                    // `select!` may take the ask before commands sent ahead
+                    // of it: those are answered first.
+                    while let Ok(command) = channels.commands.try_recv() {
+                        send_all(&channels.events, state.handle(command));
+                        answered += 1;
+                    }
+                    reply.answer(answered);
+                }
+                None => channels.asks = None,
+            },
+        }
+    }
+}
+
+fn send_all(events: &flume::Sender<SyncEvent>, answer: Vec<SyncEvent>) {
+    for event in answer {
+        let _ = events.send(event);
+    }
+}
+
+/// The next message on `channel`; `None` once nobody can send on it any
+/// more, and never ready without a channel.
+async fn next_from<T>(channel: Option<&flume::Receiver<T>>) -> Option<T> {
+    match channel {
+        Some(channel) => channel.recv_async().await.ok(),
         None => std::future::pending().await,
     }
 }

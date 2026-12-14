@@ -540,6 +540,84 @@ fn engine_delivers_new_mail_when_asked_and_answers_on_after_the_asking_ends() {
     });
 }
 
+/// Two listed messages of the standard data.
+fn two_messages() -> (MessageId, MessageId) {
+    let fixture = MockFixture::standard(base());
+    (fixture.envelopes[0].id, fixture.envelopes[1].id)
+}
+
+#[test]
+fn the_probe_answers_only_after_the_events_of_every_command_sent_before() {
+    let (open, next) = two_messages();
+    // The engine's `select!` picks at random, so one engine could pass by
+    // luck; twenty in a row cannot.
+    for _ in 0..20 {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let (event_tx, event_rx) = flume::unbounded();
+        let (command_tx, command_rx) = flume::unbounded();
+        let (_engine, probe) = MockEngine::start_with_probe(
+            runtime.handle().clone(),
+            event_tx,
+            command_rx,
+            MockFixture::standard(base()),
+        );
+        for command in [
+            UiCommand::OpenMessage(open),
+            UiCommand::PrefetchMessage(next),
+            UiCommand::SetFlag {
+                id: open,
+                seen: Some(true),
+                flagged: None,
+            },
+        ] {
+            command_tx.send(command).unwrap();
+        }
+        let answered = runtime.block_on(probe.caught_up());
+        assert_eq!(answered, Some(3));
+        let bodies: Vec<MessageId> = event_rx
+            .try_iter()
+            .filter_map(|event| match event {
+                SyncEvent::BodyReady { id, .. } => Some(id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bodies, [open, next], "both bodies were sent first");
+
+        command_tx.send(UiCommand::PrefetchMessage(next)).unwrap();
+        assert_eq!(runtime.block_on(probe.caught_up()), Some(4));
+        assert!(
+            event_rx
+                .try_iter()
+                .any(|event| matches!(event, SyncEvent::BodyReady { id, .. } if id == next))
+        );
+    }
+}
+
+#[test]
+fn the_probe_answers_none_once_the_engine_has_stopped() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let (event_tx, event_rx) = flume::unbounded();
+    let (command_tx, command_rx) = flume::unbounded::<UiCommand>();
+    let (_engine, probe) = MockEngine::start_with_probe(
+        runtime.handle().clone(),
+        event_tx,
+        command_rx,
+        MockFixture::standard(base()),
+    );
+    drop(command_tx);
+    runtime.block_on(async {
+        // The engine drops its event sender when it stops.
+        while event_rx.recv_async().await.is_ok() {}
+        assert_eq!(probe.caught_up().await, None);
+    });
+}
+
 #[test]
 fn conversation_mode_answers_a_select_with_grouped_mail() {
     let mut state = engine();
