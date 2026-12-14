@@ -504,6 +504,7 @@ fn wire_toolbar_actions(
                 sender_edit.clone(),
                 false,
                 None,
+                current_rules_edit.clone(),
             );
         }
     });
@@ -525,6 +526,7 @@ fn wire_toolbar_actions(
                     sender_edit.clone(),
                     false,
                     None,
+                    current_rules_activate.clone(),
                 );
             }
         }
@@ -724,6 +726,7 @@ fn open_existing_rule_editor(
     sender: Sender<MailMsg>,
     show_run_checkbox: bool,
     run_folder: Option<FolderId>,
+    current_rules: Rc<RefCell<Vec<MessageRule>>>,
 ) {
     let account_email = accounts
         .iter()
@@ -741,6 +744,9 @@ fn open_existing_rule_editor(
             show_run_checkbox,
         },
         move |saved, also_run| {
+            // The row's switch builds its message from this list, so an edit
+            // made before the server answers must already be in it.
+            store_edited_rule(&mut current_rules.borrow_mut(), &saved);
             let run = if also_run { run_folder } else { None };
             sender.emit(MailMsg::UpsertMessageRule {
                 rule: saved,
@@ -748,6 +754,32 @@ fn open_existing_rule_editor(
             });
         },
     );
+}
+
+/// Replaces the rule with the same id by its edited copy.
+fn store_edited_rule(rules: &mut [MessageRule], saved: &MessageRule) {
+    if let Some(slot) = rules.iter_mut().find(|rule| rule.id == saved.id) {
+        *slot = saved.clone();
+    }
+}
+
+/// The rule a flipped switch sends: the current copy of the rule with its
+/// enabled flag set, or `None` when the switch already shows that state.
+fn rule_after_switch(
+    rules: &[MessageRule],
+    fallback: &MessageRule,
+    active: bool,
+) -> Option<MessageRule> {
+    let mut updated = rules
+        .iter()
+        .find(|rule| rule.id == fallback.id)
+        .unwrap_or(fallback)
+        .clone();
+    if active == updated.enabled {
+        return None;
+    }
+    updated.enabled = active;
+    Some(updated)
 }
 
 fn suggested_cta(label: &str) -> gtk::Button {
@@ -1065,20 +1097,16 @@ fn local_rule_row(
     row.add_prefix(&switch);
     row.add_prefix(&handle_box);
 
-    let rule_id = rule.id;
     let rule_fallback = rule.clone();
     let current_rules_switch = current_rules;
     switch.connect_active_notify(move |sw| {
-        let mut updated = current_rules_switch
-            .borrow()
-            .iter()
-            .find(|r| r.id == rule_id)
-            .cloned()
-            .unwrap_or_else(|| rule_fallback.clone());
-        if sw.is_active() == updated.enabled {
+        let Some(updated) = rule_after_switch(
+            &current_rules_switch.borrow(),
+            &rule_fallback,
+            sw.is_active(),
+        ) else {
             return;
-        }
-        updated.enabled = sw.is_active();
+        };
         if let Some(sender) = switch_sender.borrow().clone() {
             sender.emit(MailMsg::UpsertMessageRule {
                 rule: updated,
@@ -1113,6 +1141,26 @@ mod tests {
 
     fn rule_id(n: u8) -> RuleId {
         RuleId(Uuid::from_bytes([n; 16]))
+    }
+
+    #[test]
+    fn after_an_edit_the_switch_sends_the_edited_rule() {
+        let account = alcedo_core::AccountId(Uuid::from_bytes([9; 16]));
+        let mut shown = crate::rule_editor::new_rule_for_account(account);
+        shown.name = "Old name".to_string();
+        shown.enabled = true;
+        let mut edited = shown.clone();
+        edited.name = "New name".to_string();
+        let mut rules = vec![shown.clone()];
+
+        store_edited_rule(&mut rules, &edited);
+
+        // The row was built from `shown`; the switch is flipped before the
+        // server answers.
+        let sent = rule_after_switch(&rules, &shown, false).expect("the state changed");
+        assert_eq!(sent.name, "New name");
+        assert!(!sent.enabled);
+        assert!(rule_after_switch(&rules, &shown, true).is_none());
     }
 
     #[test]
