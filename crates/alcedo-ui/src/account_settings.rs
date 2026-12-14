@@ -1436,7 +1436,7 @@ fn push_account_subpage(
                 sender
                     .send(MailMsg::PgpGenerate {
                         account: account_id,
-                        passphrase,
+                        passphrase: passphrase.into(),
                     })
                     .ok();
             });
@@ -1455,8 +1455,8 @@ fn push_account_subpage(
                     sender
                         .send(MailMsg::PgpImport {
                             account: account_id,
-                            armored,
-                            passphrase,
+                            armored: armored.into(),
+                            passphrase: passphrase.map(Into::into),
                         })
                         .ok();
                 });

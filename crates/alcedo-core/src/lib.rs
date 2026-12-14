@@ -48,6 +48,7 @@ mod routing;
 pub mod row_summary;
 mod rules;
 mod search_query;
+mod secret_text;
 mod sender;
 mod snippet;
 mod subject;
@@ -164,6 +165,7 @@ pub use search_query::{
     FolderToken, ScopeBake, SearchQuery, apply_is_token, ensure_scope_in_query, fts_match_clause,
     hide_special_in_unscoped_search, parse_search_query, query_has_folder_operator,
 };
+pub use secret_text::SecretText;
 pub use sender::{canonical_email, is_noreply_address, sender_is_blocked};
 pub use snippet::{AccountSignature, Snippet, expand_snippet_placeholders};
 pub use subject::{NO_SUBJECT, reply_subject};
@@ -469,6 +471,33 @@ mod tests {
         let mut draft = valid_password_draft();
         draft.password = None;
         assert_eq!(draft.validate_password_auth(), Err("Password is required"));
+    }
+
+    /// `UiCommand` derives `Debug`; the passphrase and the secret key of the
+    /// OpenPGP commands must still never print (Phase 7 decision 4).
+    #[test]
+    fn pgp_commands_debug_redacts_passphrase_and_secret_key() {
+        const PASSPHRASE: &str = "test-only passphrase 7.3";
+        const SECRET_KEY: &str = "-----BEGIN PGP PRIVATE KEY BLOCK-----\ntest-only\n";
+        let account = AccountId(uuid::Uuid::nil());
+        let generate = UiCommand::PgpGenerate {
+            account,
+            passphrase: PASSPHRASE.to_string().into(),
+        };
+        let import = UiCommand::PgpImport {
+            account,
+            armored: SECRET_KEY.to_string().into(),
+            passphrase: Some(PASSPHRASE.to_string().into()),
+        };
+        for command in [&generate, &import] {
+            let debug = format!("{command:?}");
+            let pretty = format!("{command:#?}");
+            for printed in [&debug, &pretty] {
+                assert!(!printed.contains(PASSPHRASE), "{printed}");
+                assert!(!printed.contains("PRIVATE KEY"), "{printed}");
+                assert!(!printed.contains("test-only"), "{printed}");
+            }
+        }
     }
 
     #[test]
