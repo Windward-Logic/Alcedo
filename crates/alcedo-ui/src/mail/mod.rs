@@ -145,6 +145,8 @@ mod folder_ops;
 mod folder_peek;
 mod folders;
 #[cfg(test)]
+mod gnome_autocrypt_tests;
+#[cfg(test)]
 mod gnome_compose_pgp_tests;
 #[cfg(test)]
 mod gnome_compose_tests;
