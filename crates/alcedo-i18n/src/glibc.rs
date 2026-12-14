@@ -2,7 +2,9 @@
 //! Other systems have no glibc, so they use `fallback` instead.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_ulong};
+use std::path::Path;
 
+use crate::mo::header_language;
 use crate::{InitError, locale_dir};
 
 /// glibc's value for `LC_ALL`.
@@ -30,15 +32,34 @@ unsafe extern "C" {
 /// `LC_MESSAGES` and `LANG`. Calling it again for another domain is fine.
 /// Logging may not be set up yet, so the caller reports the error.
 pub(crate) fn init(domain: &str) -> Result<(), InitError> {
+    bind(domain, &locale_dir())
+}
+
+/// [`init`] with catalogues from `dir`, then the language glibc chose, read
+/// from the header of the catalogue it loaded (`Language: de`); `None` when
+/// it loaded none, so the text is English. glibc picks the language from the
+/// environment, so `_preferred` is not used here.
+pub(crate) fn init_with_dir(
+    domain: &str,
+    dir: &Path,
+    _preferred: &[String],
+) -> Result<Option<String>, InitError> {
+    bind(domain, dir)?;
+    // gettext answers the empty msgid with the loaded catalogue's header,
+    // and with the empty msgid itself when there is no catalogue.
+    Ok(header_language(&translate(domain, "")))
+}
+
+/// Apply the user's locale and bind `domain` to `dir`; see [`init`].
+fn bind(domain: &str, dir: &Path) -> Result<(), InitError> {
     // SAFETY: the argument is a valid NUL-terminated string. setlocale is not
     // thread-safe; callers run this before other threads exist (see above).
     let locale_applied = unsafe { !setlocale(LC_ALL, c"".as_ptr()).is_null() };
 
-    let dir = locale_dir();
     let dir_c = dir
         .to_str()
         .and_then(|text| CString::new(text).ok())
-        .ok_or_else(|| InitError::LocaleDirNotText(dir.clone()))?;
+        .ok_or_else(|| InitError::LocaleDirNotText(dir.to_path_buf()))?;
     let domain_c = CString::new(domain).map_err(|_| InitError::BadDomain(domain.to_string()))?;
     // SAFETY: all pointers are valid NUL-terminated strings for the duration of
     // the calls, gettext copies what it keeps, and only the returned pointers'

@@ -1,8 +1,9 @@
 //! Translated UI text through the system gettext in glibc, linked dynamically.
 //!
-//! That is the Linux back end. Windows and macOS have no glibc, so there the
-//! lookups return the English text (see `fallback`); real catalogues for them
-//! come in Phase 8 of the desktop plan.
+//! That is the Linux back end. Windows and macOS have no glibc, so there
+//! Alcedo reads the compiled catalogues itself (see `portable` and [`mo`]):
+//! [`init_with_dir`] picks the first of the user's preferred languages that
+//! has one. Without it (as after [`init`]) their text stays in English.
 //!
 //! Each crate that shows text declares its gettext domain once at its root:
 //!
@@ -19,7 +20,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 /// Where installed catalogues live. Packaging sets `ALCEDO_INSTALL_LOCALEDIR`
@@ -34,15 +35,22 @@ const DEFAULT_LOCALE_DIR: &str = match option_env!("ALCEDO_INSTALL_LOCALEDIR") {
 /// gettext separates a message context from its msgid with EOT.
 const CONTEXT_SEPARATOR: char = '\u{4}';
 
-#[cfg(any(not(target_os = "linux"), test))]
-mod fallback;
 #[cfg(target_os = "linux")]
 mod glibc;
+mod language;
+pub mod mo;
+#[cfg(any(not(target_os = "linux"), test))]
+mod portable;
+#[cfg(test)]
+mod test_mo;
 
-#[cfg(not(target_os = "linux"))]
-use fallback as backend;
 #[cfg(target_os = "linux")]
 use glibc as backend;
+#[cfg(not(target_os = "linux"))]
+use portable as backend;
+
+pub use language::pick_language;
+pub use mo::{Catalogue, MoError, parse_mo};
 
 /// Why an app's text stays in English after [`init`].
 #[derive(Debug, thiserror::Error)]
@@ -75,6 +83,26 @@ pub fn locale_dir() -> PathBuf {
 /// Outside Linux this always succeeds and text stays in English.
 pub fn init(domain: &str) -> Result<(), InitError> {
     backend::init(domain)
+}
+
+/// Like [`init`], with `domain`'s catalogues in `dir`
+/// (`<dir>/<language>/LC_MESSAGES/<domain>.mo`), for an app that carries
+/// its own. Returns the language in use, as its catalogue folder names it
+/// (`de`); `None` means English.
+///
+/// On Linux glibc chooses from the environment, as for [`init`], and
+/// `preferred` is not used: the answer is the `Language:` of the catalogue
+/// glibc loaded. Elsewhere the first of `preferred` (the system's preferred
+/// languages, most wanted first) with a catalogue is used; see
+/// [`pick_language`]. A catalogue that cannot be read or is not valid
+/// (see [`parse_mo`]) leaves the text in English. Call it as early as
+/// [`init`], for the same reasons.
+pub fn init_with_dir(
+    domain: &str,
+    dir: &Path,
+    preferred: &[String],
+) -> Result<Option<String>, InitError> {
+    backend::init_with_dir(domain, dir, preferred)
 }
 
 /// Translate `msgid` in `domain`; returns it unchanged when there is no
