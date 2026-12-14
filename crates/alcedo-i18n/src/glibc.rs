@@ -1,5 +1,5 @@
 //! The Linux back end: the system gettext in glibc, through hand-written FFI.
-//! Other systems have no glibc, so they use `fallback` instead.
+//! Other systems have no glibc, so they use `portable` instead.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_ulong};
 use std::path::Path;

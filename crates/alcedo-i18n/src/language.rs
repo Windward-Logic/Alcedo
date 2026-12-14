@@ -8,8 +8,9 @@
 /// (`de_DE.UTF-8@euro`) or a `LANGUAGE`-style list (`pt:de`). For each tag
 /// the region's catalogue is tried first, then the language's. English is
 /// the built-in language: a tag for English, `C` or `POSIX` ends the search
-/// with `None`, so someone who lists English before German keeps English, as
-/// Thunderbird and Firefox do. Tags that are not plain ASCII letters are
+/// with `None`, so someone who lists English before German keeps English
+/// (unlike glibc, which would go on to German). Tags that are not plain
+/// ASCII letters are
 /// skipped, so nothing else ever reaches `is_available` (and from there a
 /// path).
 pub fn pick_language(preferred: &[String], is_available: impl Fn(&str) -> bool) -> Option<String> {
