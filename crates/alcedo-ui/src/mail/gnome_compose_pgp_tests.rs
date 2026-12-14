@@ -168,3 +168,43 @@ fn encrypt_stays_on_and_send_is_refused_for_a_recipient_without_a_key() {
         );
     });
 }
+
+impl Harness {
+    /// Pops the inline message out into a window, as the toolbar does, and
+    /// returns what the window's Sign and Encrypt switches show.
+    fn pop_out_and_read_switches(&self) -> (bool, bool, bool) {
+        let draft = crate::composer::compose_draft_from_widgets(&self.mail.model().composer);
+        self.send(MailMsg::PopOutComposerWithDraft(draft));
+        let model = self.mail.model();
+        let window = model
+            .composer_windows
+            .values()
+            .next()
+            .expect("a message window is open");
+        window.widgets.pgp_switches()
+    }
+}
+
+#[test]
+fn a_message_window_shows_the_switches_when_the_account_has_a_key() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let (shown, _, _) = harness.pop_out_and_read_switches();
+        assert!(shown, "Sign and Encrypt are drawn in the window too");
+    });
+}
+
+#[test]
+fn a_popped_out_draft_keeps_its_own_sign_choice() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(true);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer.set_sign_toggle_active(false);
+        let (_, sign, _) = harness.pop_out_and_read_switches();
+        assert!(!sign, "the user turned Sign off; the window keeps that");
+    });
+}

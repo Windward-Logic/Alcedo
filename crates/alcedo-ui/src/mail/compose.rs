@@ -702,7 +702,7 @@ impl MailModel {
         fallback_title: &str,
         sender: &ComponentSender<MailModel>,
         focus: DetachedComposerFocus,
-    ) {
+    ) -> u64 {
         let id = self.next_composer_window_id;
         self.next_composer_window_id += 1;
         let title = if draft.subject.is_empty() {
@@ -780,11 +780,34 @@ impl MailModel {
             },
         );
         window.widgets.set_draft_slot(DraftSlot::window(id));
+        // The Sign and Encrypt switches follow the account's keys, as in the
+        // inline composer; the draft keeps its own Sign choice.
+        let keys = self.pgp_by_account.get(&draft.account_id).cloned();
+        *window.widgets.pgp_state.borrow_mut() = keys.clone();
+        refresh_pgp_disclosure(&window.widgets, keys.as_ref());
         window.present();
         if matches!(focus, DetachedComposerFocus::To) {
             focus_composer_to(&window.widgets);
         }
         self.composer_windows.insert(id, window);
+        id
+    }
+
+    /// [`Self::open_detached_composer`] for a message that has just been
+    /// started (a reply or forward): an account that signs everything starts it
+    /// signed. A restored draft is opened with the plain method and keeps its own
+    /// choice.
+    pub(super) fn open_new_detached_composer(
+        &mut self,
+        draft: ComposeDraft,
+        fallback_title: &str,
+        sender: &ComponentSender<MailModel>,
+        focus: DetachedComposerFocus,
+    ) {
+        let id = self.open_detached_composer(draft, fallback_title, sender, focus);
+        if let Some(window) = self.composer_windows.get(&id) {
+            self.apply_signing_default(&window.widgets);
+        }
     }
 
     /// Re-add signature images a recovered body references (autosave drops inline bytes).
