@@ -311,3 +311,101 @@ fn the_view_menu_moves_the_reading_pane() {
     assert_eq!(checked(&session, "app.reading-pane-bottom"), Some(true));
     assert_eq!(checked(&session, "app.reading-pane-right"), Some(false));
 }
+
+fn frame_calls(out: &Outcome) -> Vec<Option<ThemeName>> {
+    use crate::state::desktop::PlatformCall;
+    use crate::state::desktop::window_state::WindowCall;
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::Platform(PlatformCall::Window(WindowCall::FrameTheme(theme))) => Some(*theme),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_forced_scheme_gives_every_frame_that_theme_and_system_lets_go() {
+    let mut session = Session::inbox();
+    let dark = set(&mut session, SettingChange::ColorScheme(ColorScheme::Dark));
+    assert_eq!(frame_calls(&dark), [Some(ThemeName::Dark)]);
+    let light = set(&mut session, SettingChange::ColorScheme(ColorScheme::Light));
+    assert_eq!(frame_calls(&light), [Some(ThemeName::Light)]);
+    // "System" pins nothing: the frame follows the desktop again.
+    let back = set(
+        &mut session,
+        SettingChange::ColorScheme(ColorScheme::System),
+    );
+    assert_eq!(frame_calls(&back), [None]);
+    assert_eq!(session.state.frame_theme(), None);
+}
+
+#[test]
+fn a_change_that_is_not_the_scheme_leaves_the_frames_alone() {
+    let mut session = Session::inbox();
+    let accent = set(&mut session, SettingChange::AccentColor(AccentColor::Green));
+    assert!(frame_calls(&accent).is_empty());
+    // System stays System, and a desktop switch moves no frame.
+    assert!(frame_calls(&system(&mut session, true)).is_empty());
+    let again = set(
+        &mut session,
+        SettingChange::ColorScheme(ColorScheme::System),
+    );
+    assert!(frame_calls(&again).is_empty());
+}
+
+#[test]
+fn a_desktop_switch_while_a_theme_is_forced_forces_it_again() {
+    let mut session = Session::inbox();
+    set(&mut session, SettingChange::ColorScheme(ColorScheme::Dark));
+    // The page reports the desktop going light (the switch undid the force).
+    system(&mut session, true);
+    let switched = system(&mut session, false);
+    assert_eq!(frame_calls(&switched), [Some(ThemeName::Dark)]);
+    // The same report again changes nothing (no loop).
+    assert!(frame_calls(&system(&mut session, false)).is_empty());
+}
+
+#[test]
+fn a_new_window_takes_the_frame_theme_of_the_setting() {
+    let mut session = Session::inbox();
+    assert_eq!(session.state.frame_theme(), None);
+    set(&mut session, SettingChange::ColorScheme(ColorScheme::Dark));
+    assert_eq!(session.state.frame_theme(), Some(ThemeName::Dark));
+}
+
+fn opened(session: &mut Session, window_is_dark: bool) -> Outcome {
+    use crate::state::desktop::PlatformEvent;
+    use crate::state::desktop::window_state::MainWindowEvent;
+    use crate::window_state::Placing;
+    session.state.platform_event(
+        PlatformEvent::Window(MainWindowEvent::Opened {
+            placing: Placing::ByApp,
+            window_is_dark,
+        }),
+        &base(),
+    )
+}
+
+#[test]
+fn on_a_dark_desktop_the_first_snapshot_is_dark_before_the_page_reports() {
+    // Item 15: "System" used to start light and turn dark one patch later,
+    // when the page said what it saw.
+    let mut session = Session::inbox();
+    opened(&mut session, true);
+    assert_eq!(snapshot_appearance(&session).theme, ThemeName::Dark);
+}
+
+#[test]
+fn a_forced_scheme_takes_nothing_from_the_window_at_start() {
+    let mut session = Session::inbox();
+    set(&mut session, SettingChange::ColorScheme(ColorScheme::Light));
+    // The frame is forced dark here, so "dark" is not the desktop's answer.
+    opened(&mut session, true);
+    assert_eq!(snapshot_appearance(&session).theme, ThemeName::Light);
+    set(
+        &mut session,
+        SettingChange::ColorScheme(ColorScheme::System),
+    );
+    assert_eq!(snapshot_appearance(&session).theme, ThemeName::Light);
+}

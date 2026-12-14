@@ -442,3 +442,43 @@ fn a_second_press_on_add_while_the_editor_is_open_changes_nothing() {
     );
     assert_eq!(editor(&session), Some(first));
 }
+
+/// What the effects of `outcome` ask of the main window.
+fn window_calls(outcome: &Outcome) -> Vec<crate::state::desktop::window_state::WindowCall> {
+    use crate::state::desktop::PlatformCall;
+    outcome
+        .effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::Platform(PlatformCall::Window(call)) => Some(*call),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn manage_snippets_brings_the_main_window_forward() {
+    // A message in a window of its own sends this; the main window may be
+    // behind it, or hidden in the tray.
+    use crate::state::desktop::window_state::WindowCall;
+    let mut session = started();
+    let outcome = session.apply(Intent::ManageSnippets);
+    assert_eq!(window_calls(&outcome), [WindowCall::Present]);
+    assert_eq!(window(&session).tab, PreferencesTab::Composing);
+}
+
+#[test]
+fn manage_snippets_over_open_preferences_moves_to_composing_and_brings_it_forward() {
+    use crate::state::desktop::window_state::WindowCall;
+    let mut session = started();
+    session.apply(Intent::OpenPreferences);
+    act(
+        &mut session,
+        PreferencesAction::ShowTab {
+            tab: PreferencesTab::Privacy,
+        },
+    );
+    let outcome = session.apply(Intent::ManageSnippets);
+    assert_eq!(window(&session).tab, PreferencesTab::Composing);
+    assert_eq!(window_calls(&outcome), [WindowCall::Present]);
+}

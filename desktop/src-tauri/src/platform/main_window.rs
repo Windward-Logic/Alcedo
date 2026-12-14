@@ -3,7 +3,8 @@
 use tauri::{AppHandle, Manager};
 
 use super::MainWindow;
-use crate::windows::MAIN_WINDOW;
+use crate::windows::{self, MAIN_WINDOW};
+use alcedo_app::contract::ThemeName;
 
 pub struct TauriMainWindow {
     app: AppHandle,
@@ -48,6 +49,19 @@ impl MainWindow for TauriMainWindow {
 
     fn hide(&mut self) {
         self.on_main_window("hide", |window| window.hide());
+    }
+
+    fn set_frame_theme(&mut self, theme: Option<ThemeName>) {
+        let app = self.app.clone();
+        let handle = app.clone();
+        let queued = app.run_on_main_thread(move || {
+            if let Err(err) = windows::set_frame_theme(&handle, theme) {
+                tracing::warn!(%err, "the window frames did not follow the theme");
+            }
+        });
+        if let Err(err) = queued {
+            tracing::debug!(%err, "the app is closing");
+        }
     }
 
     /// Asks the window system, so it waits on the main thread; the state's

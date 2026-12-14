@@ -41,6 +41,7 @@ fn flush_saves_maximised_with_the_normal_size_and_place() {
         bridge,
         MainWindowEvent::Opened {
             placing: Placing::ByApp,
+            window_is_dark: false,
         },
     );
     tell(bridge, resized(1100, 700, WindowMode::Normal));
@@ -85,6 +86,7 @@ fn flush_on_wayland_saves_no_place() {
         bridge,
         MainWindowEvent::Opened {
             placing: Placing::BySystem,
+            window_is_dark: false,
         },
     );
     tell(
@@ -126,6 +128,7 @@ fn a_minimised_window_at_exit_keeps_its_normal_frame() {
         bridge,
         MainWindowEvent::Opened {
             placing: Placing::ByApp,
+            window_is_dark: false,
         },
     );
     tell(bridge, resized(1100, 700, WindowMode::Normal));
@@ -152,4 +155,50 @@ fn a_minimised_window_at_exit_keeps_its_normal_frame() {
     assert_eq!((window.window_width, window.window_height), (1100, 700));
     assert_eq!((window.window_x, window.window_y), (Some(200), Some(100)));
     assert!(!window.window_maximized);
+}
+
+fn choose_scheme(bridge: &mut Bridge<FakeHost>, scheme: ColorScheme) {
+    let (reply, _answer) = oneshot::channel();
+    bridge.on_request(Request::Intent {
+        intent: Intent::SetSetting {
+            change: SettingChange::ColorScheme(scheme),
+        },
+        reply,
+    });
+}
+
+#[test]
+fn choosing_a_scheme_reaches_the_window_frames_and_system_pins_nothing() {
+    let recording = Recording::default();
+    let mut idle = idle_bridge(&recording);
+    let bridge = &mut idle.bridge;
+    choose_scheme(bridge, ColorScheme::Dark);
+    choose_scheme(bridge, ColorScheme::Light);
+    choose_scheme(bridge, ColorScheme::System);
+    assert_eq!(
+        recording.calls(),
+        [
+            Call::FrameTheme(Some(ThemeName::Dark)),
+            Call::FrameTheme(Some(ThemeName::Light)),
+            Call::FrameTheme(None),
+        ]
+    );
+}
+
+#[test]
+fn a_window_that_opens_dark_on_system_makes_the_first_snapshot_dark() {
+    let recording = Recording::default();
+    let mut idle = idle_bridge(&recording);
+    let bridge = &mut idle.bridge;
+    tell(
+        bridge,
+        MainWindowEvent::Opened {
+            placing: Placing::ByApp,
+            window_is_dark: true,
+        },
+    );
+    assert_eq!(
+        bridge.state.snapshot(0, &base()).appearance.theme,
+        ThemeName::Dark
+    );
 }

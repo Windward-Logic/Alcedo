@@ -710,20 +710,15 @@ describe('Composer', () => {
       expect(screen.queryByRole('menu')).toBeNull();
     });
 
-    it('sends ManageSnippets from the menu, and offers it only in the main window', async () => {
-      const { sent } = renderComposer({ ...draft, snippets: snippets(2) });
+    it.each(['inline', 'window'] as const)('sends ManageSnippets from the menu in the %s composer', async (place) => {
+      const { sent } = renderComposer({ ...draft, snippets: snippets(2) }, fakeIpc(), place);
       fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'Manage snippets…' }));
       await settle();
+      // A message in its own window asks too: Rust brings the main window
+      // forward at Preferences, which only that window can show.
       expect(sent).toEqual([{ type: 'ManageSnippets' }]);
       expect(screen.queryByRole('menu')).toBeNull();
-    });
-
-    it('has no Manage snippets… in a message’s own window, which cannot show Preferences', () => {
-      renderComposer({ ...draft, snippets: snippets(2) }, fakeIpc(), 'window');
-      fireEvent.click(screen.getByRole('button', { name: 'Insert snippet' }));
-      expect(screen.getByRole('menuitem', { name: 'Thanks' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'Manage snippets…' })).toBeNull();
     });
 
     it('says when there are no snippets', () => {

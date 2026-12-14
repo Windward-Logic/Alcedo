@@ -44,6 +44,7 @@ pub(crate) use linux::clipboard_claim::is_wayland;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use alcedo_app::contract::ThemeName;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::network::NetworkLevel;
 use alcedo_app::state::desktop::notifying::NotificationRequest;
@@ -115,6 +116,9 @@ pub trait MainWindow: Send {
     /// Show it (hidden, minimised or behind) and give it the keyboard.
     fn present(&mut self);
     fn hide(&mut self);
+    /// Every window's frame takes this theme (`None`: follow the desktop and
+    /// pin nothing).
+    fn set_frame_theme(&mut self, theme: Option<ThemeName>);
     #[allow(dead_code, reason = "the notification rule reads it (6.5a)")]
     fn is_attended(&self) -> bool;
 }

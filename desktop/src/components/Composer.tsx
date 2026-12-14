@@ -311,7 +311,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           flush,
           takeBody,
           send,
-          manageSnippets: place === 'inline' ? () => void send({ type: 'ManageSnippets' }) : undefined,
+          manageSnippets: () => void send({ type: 'ManageSnippets' }),
           onEscape: discard,
           onSend: sendMessage,
         }}

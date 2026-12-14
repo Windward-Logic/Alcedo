@@ -5,7 +5,10 @@
 //! bridge hands over what changed ([`AppState::remember_window`]) when it
 //! saves.
 
-use crate::state::{AppState, Outcome, settings};
+use crate::appearance::desktop_is_dark_at_start;
+use crate::contract::ThemeName;
+use crate::state::desktop::PlatformCall;
+use crate::state::{AppState, Effect, Outcome, appearance, settings};
 use crate::window_state::{Placing, WindowChanges, WindowMode};
 
 /// Something the main window did.
@@ -15,6 +18,9 @@ pub enum MainWindowEvent {
     /// place it.
     Opened {
         placing: Placing,
+        /// What the window shows (dark or light) before the page has said
+        /// anything; with the setting on System it is the desktop's answer.
+        window_is_dark: bool,
     },
     Focused {
         focused: bool,
@@ -42,6 +48,21 @@ pub enum WindowCall {
     Present,
     /// Hide it (close to tray); the app runs on.
     Hide,
+    /// Every window's frame (title bar) takes this theme; `None` follows the
+    /// desktop's own choice ([`crate::appearance::frame_theme`]).
+    FrameTheme(Option<ThemeName>),
+}
+
+/// The effect that gives every window's frame `theme`.
+pub(in crate::state) fn frame_theme_call(theme: Option<ThemeName>) -> Effect {
+    Effect::Platform(PlatformCall::Window(WindowCall::FrameTheme(theme)))
+}
+
+/// Ask the desktop to bring the main window forward: a message in a window
+/// of its own wants Preferences, which only the main window shows.
+pub(in crate::state) fn present(out: &mut Outcome) {
+    out.effects
+        .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
 }
 
 /// What the state knows of the main window.
@@ -52,12 +73,19 @@ pub(in crate::state) struct WindowState {
 
 pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut Outcome) {
     match event {
+        // The size and place go to the bridge's tracker; what the window
+        // shows is the desktop's answer before the page has asked anything.
+        MainWindowEvent::Opened { window_is_dark, .. } => {
+            let scheme = state.settings.color_scheme;
+            if let Some(dark) = desktop_is_dark_at_start(scheme, window_is_dark) {
+                let now = state.utc_now();
+                appearance::set_system_dark(state, dark, &now, out);
+            }
+        }
         MainWindowEvent::Focused { focused } => state.desktop.window.focused = focused,
         MainWindowEvent::CloseRequested => super::tray::on_close_requested(state, out),
         // The bridge keeps these until it saves (see the top of this file).
-        MainWindowEvent::Opened { .. }
-        | MainWindowEvent::Moved { .. }
-        | MainWindowEvent::Resized { .. } => {}
+        MainWindowEvent::Moved { .. } | MainWindowEvent::Resized { .. } => {}
     }
 }
 

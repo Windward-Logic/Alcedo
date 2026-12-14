@@ -6,9 +6,10 @@
 
 use chrono::{DateTime, TimeZone};
 
+use super::desktop::window_state::frame_theme_call;
 use super::{AppState, Outcome, composing};
-use crate::appearance::{appearance_of, canvas_paint};
-use crate::contract::{AppearanceDto, PatchKind, SettingsDto};
+use crate::appearance::{appearance_of, canvas_paint, frame_theme};
+use crate::contract::{AppearanceDto, PatchKind, SettingsDto, ThemeName};
 
 /// What the look depended on before a change.
 pub(super) struct Before {
@@ -54,6 +55,7 @@ pub(super) fn follow<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
+    follow_frame(state, before, out);
     let was = appearance_of(&before.settings, before.system_dark);
     let is = appearance(state);
     if was != is {
@@ -73,5 +75,26 @@ pub(super) fn follow<Tz: TimeZone>(
     }
     if previews_changed {
         composing::refresh_previews(state, out);
+    }
+}
+
+impl AppState {
+    /// The theme every window's frame takes now ([`frame_theme`]): the desktop
+    /// gives it to a window it opens later.
+    pub fn frame_theme(&self) -> Option<ThemeName> {
+        frame_theme(self.settings.color_scheme)
+    }
+}
+
+/// Tell the desktop when the frame theme changed. While a theme is forced, a
+/// change of what the page says the system is also tells it again: the
+/// desktop's own switch can undo a forced theme (tao's portal watcher
+/// applies it to every window), and telling it twice changes nothing.
+fn follow_frame(state: &AppState, before: &Before, out: &mut Outcome) {
+    let now = state.frame_theme();
+    let was = frame_theme(before.settings.color_scheme);
+    let undone = now.is_some() && before.system_dark != state.system_dark;
+    if now != was || undone {
+        out.effects.push(frame_theme_call(now));
     }
 }

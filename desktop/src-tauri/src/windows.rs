@@ -11,12 +11,14 @@
 //! nothing.
 
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 use tauri::webview::NewWindowResponse;
 use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
+use alcedo_app::contract::ThemeName;
 use alcedo_app::window_state::{Place, RestorePlan};
 use alcedo_i18n::tr;
 use tauri::Url;
@@ -77,6 +79,63 @@ impl ComposerWindowLabels {
     }
 }
 
+/// The theme the native frame of every window takes now (`None`: follow the
+/// desktop). Rust's state decides it ([`alcedo_app::appearance::frame_theme`]);
+/// this keeps the last answer so a window built later starts with it, set
+/// before its first show.
+#[derive(Default)]
+pub struct FrameTheme(Mutex<Option<ThemeName>>);
+
+impl FrameTheme {
+    pub fn new(theme: Option<ThemeName>) -> Self {
+        Self(Mutex::new(theme))
+    }
+
+    fn get(&self) -> Option<ThemeName> {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn set(&self, theme: Option<ThemeName>) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = theme;
+    }
+}
+
+/// Tauri's name for a frame theme; `None` stays `None`, which Tauri reads as
+/// "follow the system" (on Linux it asks the desktop again and does not pin).
+fn tauri_theme(theme: Option<ThemeName>) -> Option<tauri::Theme> {
+    theme.map(|theme| match theme {
+        ThemeName::Light => tauri::Theme::Light,
+        ThemeName::Dark => tauri::Theme::Dark,
+    })
+}
+
+/// The frame theme to build a window with.
+fn frame_theme_now<M: Manager<Wry>>(manager: &M) -> Option<tauri::Theme> {
+    tauri_theme(
+        manager
+            .try_state::<FrameTheme>()
+            .and_then(|frame| frame.get()),
+    )
+}
+
+/// Give every open window's frame `theme`, and every window built later.
+/// Main thread.
+pub fn set_frame_theme(app: &AppHandle, theme: Option<ThemeName>) -> tauri::Result<()> {
+    if let Some(frame) = app.try_state::<FrameTheme>() {
+        frame.set(theme);
+    }
+    for window in app.webview_windows().values() {
+        window.set_theme(tauri_theme(theme))?;
+    }
+    Ok(())
+}
+
 /// A window on the app's own page, with the rules every window of the app
 /// keeps: only the app's pages and the mail origin's documents load, and a
 /// link that asks for a new window becomes `OpenLink`.
@@ -97,7 +156,8 @@ fn mail_window<'a, M: Manager<Wry>>(
         .on_new_window(move |url, _features| {
             bridge.link_clicked(url.to_string());
             NewWindowResponse::Deny
-        });
+        })
+        .theme(frame_theme_now(manager));
     // Rows are dragged onto folders with the page's own drag and drop, which
     // Windows only delivers with Tauri's file-drop handler off, so there the
     // handler stays off and a file dropped on the window is refused by the page
@@ -218,7 +278,8 @@ pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
         // no link from help reaches the browser.
         .on_new_window(|_, _| NewWindowResponse::Deny)
         // A dropped file would ask to load it; nothing here takes one.
-        .disable_drag_drop_handler();
+        .disable_drag_drop_handler()
+        .theme(frame_theme_now(app));
     let builder = match app.get_webview_window(MAIN_WINDOW) {
         Some(main) => builder.parent(&main)?,
         None => builder,
@@ -268,6 +329,30 @@ pub fn close_help_window(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::{FrameTheme, tauri_theme};
+    use alcedo_app::contract::ThemeName;
+
+    #[test]
+    fn only_a_forced_theme_is_given_to_tauri_and_system_stays_unforced() {
+        assert_eq!(tauri_theme(Some(ThemeName::Dark)), Some(tauri::Theme::Dark));
+        assert_eq!(
+            tauri_theme(Some(ThemeName::Light)),
+            Some(tauri::Theme::Light)
+        );
+        // `None` is how Tauri is told "follow the desktop"; never Light.
+        assert_eq!(tauri_theme(None), None);
+    }
+
+    #[test]
+    fn a_window_built_later_gets_the_last_frame_theme() {
+        let frame = FrameTheme::default();
+        assert_eq!(frame.get(), None);
+        frame.set(Some(ThemeName::Dark));
+        assert_eq!(frame.get(), Some(ThemeName::Dark));
+        frame.set(None);
+        assert_eq!(frame.get(), None);
+    }
+
     use super::*;
 
     /// The capability file, as the build reads it.

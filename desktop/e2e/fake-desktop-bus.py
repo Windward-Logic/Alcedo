@@ -15,6 +15,10 @@ It owns:
   - org.kde.StatusNotifierWatcher: registrations are recorded; an item whose
     owner leaves the bus is recorded as unregistered.
   - dev.alcedo.E2E.FakeDesktop: the control interface below.
+  - org.freedesktop.portal.Desktop, only when ALCEDO_E2E_COLOR_SCHEME is
+    "light" or "dark": the Settings portal's color-scheme, which the window
+    toolkit reads to follow the desktop's light or dark choice. Without the
+    variable no portal exists, as before.
 and records every com.canonical.Unity.LauncherEntry Update signal.
 
 Each record is one JSON line in RECORD_FILE with "kind" and "t" (seconds,
@@ -32,6 +36,8 @@ The tests call the control interface on /dev/alcedo/E2E
                                        at once, the outcome is a menu-event record
   MenuLabels(s service, s menu) -> as  the menu's top-level items, "id:label"
   Items() -> as                        registered items, "service path"
+  SetColorScheme(u scheme)             the fake desktop's color-scheme (1 dark,
+                                       2 light) and its SettingChanged signal
   CloseFocusedWindow()                 presses Alt+F4 through the headless shell's
                                        org.gnome.Mutter.RemoteDesktop: a real close
                                        request to the window with the keyboard
@@ -90,6 +96,22 @@ WATCHER_XML = """
 </node>
 """
 
+PORTAL_XML = """
+<node>
+  <interface name="org.freedesktop.portal.Settings">
+    <method name="Read">
+      <arg type="s" direction="in"/><arg type="s" direction="in"/>
+      <arg type="v" direction="out"/>
+    </method>
+    <signal name="SettingChanged"><arg type="s"/><arg type="s"/><arg type="v"/></signal>
+  </interface>
+</node>
+"""
+
+PORTAL_NAME = "org.freedesktop.portal.Desktop"
+PORTAL_PATH = "/org/freedesktop/portal/desktop"
+PORTAL_IFACE = "org.freedesktop.portal.Settings"
+APPEARANCE = "org.freedesktop.appearance"
 NOTIFY_NAME = "org.freedesktop.Notifications"
 NOTIFY_PATH = "/org/freedesktop/Notifications"
 NOTIFY_IFACE = "org.freedesktop.Notifications"
@@ -140,6 +162,7 @@ class Fake:
         self.next_id = 1
         self.items = {}  # "service path" -> owner's unique name
         self.watches = {}  # unique name -> watch id
+        self.color_scheme = 1 if os.environ.get("ALCEDO_E2E_COLOR_SCHEME") == "dark" else 2
 
     def record(self, kind, **fields):
         fields["kind"] = kind
@@ -224,6 +247,16 @@ class Fake:
         if watch is not None:
             Gio.bus_unwatch_name(watch)
 
+    # org.freedesktop.portal.Settings (the color-scheme only)
+    def portal_call(self, conn, sender, path, iface, method, params, invocation):
+        namespace, key = params.unpack()
+        if (namespace, key) != (APPEARANCE, "color-scheme"):
+            invocation.return_dbus_error("org.freedesktop.portal.Error.NotFound", "no such setting")
+            return
+        # The portal answers a variant inside a variant, as the real one does.
+        invocation.return_value(GLib.Variant(
+            "(v)", (GLib.Variant("v", GLib.Variant("u", self.color_scheme)),)))
+
     # com.canonical.Unity.LauncherEntry (a signal, not a name)
     def launcher_update(self, conn, sender, path, iface, signal_name, params):
         uri, props = params.unpack()
@@ -292,6 +325,15 @@ def MenuLabels(fake, reply, service, menu):
                   GLib.Variant("(iias)", (0, 1, ["label"])), done)
 
 
+@control(["u"], [])
+def SetColorScheme(fake, reply, scheme):
+    fake.color_scheme = scheme
+    fake.emit(PORTAL_PATH, PORTAL_IFACE, "SettingChanged", GLib.Variant(
+        "(ssv)", (APPEARANCE, "color-scheme", GLib.Variant("u", scheme))))
+    fake.record("color-scheme", scheme=scheme)
+    reply()
+
+
 @control([], ["as"])
 def Items(fake, reply):
     reply(list(fake.items))
@@ -358,9 +400,13 @@ def main():
     register(bus, NOTIFY_PATH, NOTIFY_XML, fake.notify_call)
     register(bus, WATCHER_PATH, WATCHER_XML, fake.watcher_call, fake.watcher_get)
     register(bus, CONTROL_PATH, control_xml(), fake.control_call)
+    names = [NOTIFY_NAME, WATCHER_NAME, CONTROL_NAME]
+    if os.environ.get("ALCEDO_E2E_COLOR_SCHEME") in ("light", "dark"):
+        register(bus, PORTAL_PATH, PORTAL_XML, fake.portal_call)
+        names.append(PORTAL_NAME)
     bus.signal_subscribe(None, "com.canonical.Unity.LauncherEntry", "Update", None, None,
                          Gio.DBusSignalFlags.NONE, fake.launcher_update)
-    for name in (NOTIFY_NAME, WATCHER_NAME, CONTROL_NAME):
+    for name in names:
         own(bus, name, fake)
     loop = GLib.MainLoop()
     # SIGTERM (run-e2e.sh's stop) ends it at once; every record is already

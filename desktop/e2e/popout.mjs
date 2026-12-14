@@ -17,6 +17,10 @@
 // 6. Type in a window and press Send at once: the message that comes back
 //    from a failed send holds every word typed.
 //
+// 7. "Manage snippets…" in the window's Snippets menu brings the main window
+//    forward at Preferences → Composing (task 6.9b); the message stays in its
+//    window.
+//
 // The user's own drafts folder is checked to be untouched.
 import { readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -187,6 +191,30 @@ try {
     }, 20_000).catch(() => null);
     if (whole === null) failures.push('the text typed just before Send was not all in the message that came back');
   }
+
+  // 7. Manage snippets… from a window of its own.
+  let own7 = (await app.windows()).find((handle) => handle !== main);
+  if (!own7) {
+    await app.request('POST', '/window', { handle: main });
+    await h.clickOn('.rail-button[aria-label="Compose"]');
+    await waitUntil('the composer', () => h.isComposing());
+    await h.clickOn('.composer button[aria-label="Open in New Window"]');
+    own7 = await waitUntil('a window for the message', async () => (await app.windows()).find((handle) => handle !== main), 15_000);
+  }
+  await app.request('POST', '/window', { handle: own7 });
+  await waitUntil('the message in its window', () => h.isComposing(), 15_000);
+  await h.clickOn('.composer button[aria-label="Insert snippet"]');
+  const manage = await waitUntil('Manage snippets… in the menu', () =>
+    app.find('xpath', `//*[@role='menuitem'][normalize-space()='Manage snippets…']`).catch(() => null));
+  await app.click(manage);
+  await app.request('POST', '/window', { handle: main });
+  const tab = await waitUntil('Preferences on a tab', async () =>
+    h.value(`document.querySelector('.prefs-dialog .prefs-tab[aria-selected="true"]')?.textContent ?? null`), 15_000);
+  if (tab !== 'Composing') failures.push(`Manage snippets… opened Preferences on ${JSON.stringify(tab)}`);
+  if ((await h.value('document.visibilityState')) !== 'visible') failures.push('the main window is not shown');
+  await app.request('POST', '/window', { handle: own7 });
+  if (!(await h.isComposing())) failures.push('the message left its window');
+  if (await h.value(`Boolean(document.querySelector('.prefs-dialog'))`)) failures.push('Preferences opened in the pop-out');
 } finally {
   await app.close();
 }

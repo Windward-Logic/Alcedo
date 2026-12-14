@@ -269,7 +269,8 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::CloseAddAccount { id } => adding_account::close(state, id, &mut out),
         Intent::OpenPreferences => preferences::open(state, &mut out),
         Intent::ManageSnippets => {
-            preferences::open_on_tab(state, PreferencesTab::Composing, &mut out)
+            preferences::open_on_tab(state, PreferencesTab::Composing, &mut out);
+            desktop::window_state::present(&mut out);
         }
         Intent::ClosePreferences { id } => preferences::close(state, id, &mut out)?,
         Intent::OpenAccountSettings { account } => {

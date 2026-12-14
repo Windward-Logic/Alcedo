@@ -85,7 +85,8 @@ export E2E_DESKTOP_BUS_LOG="$WORK/desktop-bus.jsonl"
 : >"$E2E_DESKTOP_BUS_LOG"
 python3 -I "$HERE/fake-desktop-bus.py" "$E2E_DESKTOP_BUS_LOG" >"$WORK/desktop-bus.out" 2>&1 &
 FAKE_PID=$!
-for name in org.freedesktop.Notifications org.kde.StatusNotifierWatcher dev.alcedo.E2E.FakeDesktop; do
+# ALCEDO_E2E_COLOR_SCHEME (light or dark) also gives it the desktop's color-scheme portal.
+for name in org.freedesktop.Notifications org.kde.StatusNotifierWatcher dev.alcedo.E2E.FakeDesktop ${ALCEDO_E2E_COLOR_SCHEME:+org.freedesktop.portal.Desktop}; do
   for _ in $(seq 1 50); do
     bus_has "$name" && break
     sleep 0.1

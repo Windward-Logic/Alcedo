@@ -29,8 +29,8 @@ export interface BodyChannel {
   /** The body as typed, with nothing left waiting to be sent. */
   takeBody(): string;
   send(intent: Intent): void;
-  /** "Manage snippets…"; absent where Preferences cannot show (a message's
-   * own window). */
+  /** "Manage snippets…": Rust shows Preferences in the main window and brings
+   * it forward, so a message's own window offers it too. */
   manageSnippets?(): void;
   /** Escape pressed in the editor frame. */
   onEscape(): void;

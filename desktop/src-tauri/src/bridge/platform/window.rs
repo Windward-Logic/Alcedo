@@ -24,18 +24,19 @@ pub(super) fn on_event<H: Host>(
     event: MainWindowEvent,
     now: &DateTime<Local>,
 ) {
-    let tracker = &mut bridge.desktop.window.tracker;
     match event {
-        MainWindowEvent::Opened { placing } => {
+        MainWindowEvent::Opened { placing, .. } => {
             tracing::debug!(?placing, "main window opened");
-            *tracker = WindowTracker::new(placing);
+            bridge.desktop.window.tracker = WindowTracker::new(placing);
+            // The state takes what the window shows, as the desktop's answer.
+            to_state(bridge, PlatformEvent::Window(event), now);
         }
         MainWindowEvent::Resized {
             width,
             height,
             mode,
-        } => tracker.resized(width, height, mode),
-        MainWindowEvent::Moved { x, y, mode } => tracker.moved(x, y, mode),
+        } => bridge.desktop.window.tracker.resized(width, height, mode),
+        MainWindowEvent::Moved { x, y, mode } => bridge.desktop.window.tracker.moved(x, y, mode),
         other => to_state(bridge, PlatformEvent::Window(other), now),
     }
 }
@@ -49,6 +50,10 @@ pub(super) fn carry_out<H: Host>(bridge: &mut Bridge<H>, call: WindowCall) {
         WindowCall::Hide => {
             tracing::info!("hiding the main window");
             bridge.platform.main_window.hide();
+        }
+        WindowCall::FrameTheme(theme) => {
+            tracing::debug!(?theme, "window frame theme");
+            bridge.platform.main_window.set_frame_theme(theme);
         }
     }
 }

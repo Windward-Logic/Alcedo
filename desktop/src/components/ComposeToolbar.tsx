@@ -42,8 +42,7 @@ interface Props {
   onFormat(format: BodyFormat): void;
   onToggleSignature(): void;
   onSnippet(id: string): void;
-  /** "Manage snippets…": Preferences on the Composing tab. Absent in a
-   * message's own window, which cannot show it. */
+  /** "Manage snippets…": Preferences on the Composing tab. */
   onManageSnippets?(): void;
   /** Shown at the end of the row, as GNOME shows the attached files. */
   children?: ReactNode;

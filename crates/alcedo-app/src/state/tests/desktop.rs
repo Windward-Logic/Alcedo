@@ -39,6 +39,7 @@ fn every_event() -> Vec<PlatformEvent> {
         PlatformEvent::Window(MainWindowEvent::CloseRequested),
         PlatformEvent::Window(MainWindowEvent::Opened {
             placing: Placing::ByApp,
+            window_is_dark: false,
         }),
         PlatformEvent::Window(MainWindowEvent::Moved {
             x: 10,

@@ -19,6 +19,26 @@ pub fn resolve_theme(scheme: ColorScheme, system_dark: bool) -> ThemeName {
     }
 }
 
+/// The theme the native window frame (title bar, borders) takes. `Some` for
+/// a forced scheme; `None` for `system`, which means the frame follows the
+/// desktop and is never pinned, so a later switch of the desktop still reaches
+/// it. (GNOME's `AdwStyleManager` does the same for its windows.)
+pub fn frame_theme(scheme: ColorScheme) -> Option<ThemeName> {
+    match scheme {
+        ColorScheme::Light => Some(ThemeName::Light),
+        ColorScheme::Dark => Some(ThemeName::Dark),
+        ColorScheme::System => None,
+    }
+}
+
+/// The desktop's answer as a window can give it when the app starts, before
+/// the page has reported: what the window itself shows, but only while the
+/// window follows the desktop. A forced frame shows the forced theme, which
+/// says nothing about the desktop.
+pub fn desktop_is_dark_at_start(scheme: ColorScheme, window_is_dark: bool) -> Option<bool> {
+    frame_theme(scheme).is_none().then_some(window_is_dark)
+}
+
 /// What every window applies.
 pub fn appearance_of(settings: &SettingsDto, system_dark: bool) -> AppearanceDto {
     let theme = resolve_theme(settings.color_scheme, system_dark);
@@ -73,6 +93,28 @@ mod tests {
                 resolve_theme(ColorScheme::Dark, system_dark),
                 ThemeName::Dark
             );
+        }
+    }
+
+    #[test]
+    fn only_a_forced_scheme_pins_the_window_frame() {
+        assert_eq!(frame_theme(ColorScheme::Light), Some(ThemeName::Light));
+        assert_eq!(frame_theme(ColorScheme::Dark), Some(ThemeName::Dark));
+        assert_eq!(frame_theme(ColorScheme::System), None);
+    }
+
+    #[test]
+    fn the_window_speaks_for_the_desktop_only_while_it_follows_it() {
+        assert_eq!(
+            desktop_is_dark_at_start(ColorScheme::System, true),
+            Some(true)
+        );
+        assert_eq!(
+            desktop_is_dark_at_start(ColorScheme::System, false),
+            Some(false)
+        );
+        for forced in [ColorScheme::Light, ColorScheme::Dark] {
+            assert_eq!(desktop_is_dark_at_start(forced, true), None);
         }
     }
 

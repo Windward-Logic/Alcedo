@@ -405,6 +405,9 @@ fn start_bridge_and_window(
     // its config folder.
     let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
     tracing::debug!(has_folder = drafts.is_some(), "local compose drafts");
+    // Every window is built with this frame theme, so it is in place before
+    // the window first shows (item 15); `SetFrameTheme` keeps it current.
+    app.manage(windows::FrameTheme::new(state.frame_theme()));
     let trusted = pending.trusted.clone();
     let handle = app.handle().clone();
     let choices = pending.choices.clone();
@@ -449,7 +452,11 @@ fn open_main_window(
     tracing::debug!(?placing, ?restore, "opening the main window");
     let window = windows::open_main_window(app, bridge.clone(), trusted, &restore, spell_language)?;
     // Before the window's own events, which wait for this step to end.
-    bridge.platform(PlatformEvent::Window(MainWindowEvent::Opened { placing }));
+    let window_is_dark = matches!(window.theme(), Ok(tauri::Theme::Dark));
+    bridge.platform(PlatformEvent::Window(MainWindowEvent::Opened {
+        placing,
+        window_is_dark,
+    }));
     let frame = FrameState::default();
     app.manage(frame.clone());
     #[cfg(target_os = "linux")]

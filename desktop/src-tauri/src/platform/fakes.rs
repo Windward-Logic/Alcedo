@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use alcedo_app::contract::ThemeName;
 use alcedo_app::state::desktop::network::NetworkLevel;
 use alcedo_app::state::desktop::notifying::NotificationRequest;
 use alcedo_app::state::desktop::tray::TrayLabels;
@@ -33,6 +34,7 @@ pub enum Call {
     Badge { unread: u32, urgent: bool },
     Presented,
     Hidden,
+    FrameTheme(Option<ThemeName>),
 }
 
 /// The shared, ordered log of every fake made from it.
@@ -171,6 +173,9 @@ impl MainWindow for Fake {
     }
     fn hide(&mut self) {
         self.0.push(Call::Hidden);
+    }
+    fn set_frame_theme(&mut self, theme: Option<ThemeName>) {
+        self.0.push(Call::FrameTheme(theme));
     }
     fn is_attended(&self) -> bool {
         false
