@@ -84,7 +84,7 @@ impl Harness {
             .flagged
     }
 
-    fn is_seen(&self, id: MessageId) -> bool {
+    pub(super) fn is_seen(&self, id: MessageId) -> bool {
         self.mail
             .model()
             .source_envelopes

@@ -3,6 +3,7 @@
 use alcedo_app::command_rank::fuzzy_score;
 use alcedo_app::search_suggestions::SEARCH_OPERATORS;
 use alcedo_i18n::trs;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use crate::menu::{
@@ -749,19 +750,74 @@ pub fn scope_subtitle(scope: ShortcutScope) -> &'static str {
 /// (the rule is `alcedo_app::shortcuts::accel_in_use`, shared with the
 /// desktop app).
 pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDef> {
-    let overrides = settings::keyboard_shortcut_overrides();
+    accel_holder(trigger, except_id, &settings::keyboard_shortcut_overrides())
+}
+
+/// The command that would keep a key if `entry` got its default key back:
+/// another command may have taken that key since.
+pub fn default_accel_in_use(entry: &CommandDef) -> Option<&'static CommandDef> {
+    default_accel_holder(entry, &settings::keyboard_shortcut_overrides())
+}
+
+fn default_accel_holder(
+    entry: &CommandDef,
+    overrides: &HashMap<String, String>,
+) -> Option<&'static CommandDef> {
+    accel_holder(entry.default_accel?, entry.id, overrides)
+}
+
+fn accel_holder(
+    trigger: &str,
+    except_id: &str,
+    overrides: &HashMap<String, String>,
+) -> Option<&'static CommandDef> {
     let defaults = command_catalog()
         .iter()
         .filter_map(|entry| Some((entry.id, entry.default_accel?)));
-    let id = alcedo_app::shortcuts::accel_in_use(trigger, except_id, defaults, &overrides)?;
+    let id = alcedo_app::shortcuts::accel_in_use(trigger, except_id, defaults, overrides)?;
     catalog_entry(id)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
 
     use super::*;
+
+    #[test]
+    fn restoring_a_default_key_another_command_holds_is_refused() {
+        let select_all = catalog_entry("win.mail-select-all").unwrap();
+        let default = select_all.default_accel.unwrap();
+        // Reply was remapped to Select All's default key.
+        let remapped = HashMap::from([("win.mail-reply".to_string(), default.to_string())]);
+        assert_eq!(
+            default_accel_holder(select_all, &remapped).map(|c| c.id),
+            Some("win.mail-reply")
+        );
+        // With Reply on its own key, the default is free.
+        assert!(default_accel_holder(select_all, &HashMap::new()).is_none());
+    }
+
+    /// Shift is only ignored on a typed symbol. Delete, Tab and Return are
+    /// not symbols, so Shift+Delete (Delete Permanently's default) is not
+    /// plain Delete.
+    #[test]
+    fn shift_makes_another_key_on_delete_tab_and_return() {
+        use alcedo_app::shortcuts::{parse_accelerator, same_key};
+        let same = |a: &str, b: &str| {
+            same_key(
+                &parse_accelerator(a).unwrap(),
+                &parse_accelerator(b).unwrap(),
+            )
+        };
+        assert!(!same("Delete", "<Shift>Delete"));
+        assert!(!same("<Shift>Tab", "Tab"));
+        assert!(!same("<Shift>Return", "Return"));
+        assert_eq!(
+            accel_holder("Delete", ACTION_DELETE, &HashMap::new()).map(|c| c.id),
+            None,
+            "plain Delete is free while Delete Permanently has Shift+Delete"
+        );
+    }
 
     /// The desktop app has its own table of actions. A saved shortcut reaches
     /// both apps only while ids and default keys agree, and the two palettes

@@ -15,30 +15,24 @@ impl MailModel {
     pub(super) fn update_compose(&mut self, msg: MailMsg, sender: ComponentSender<MailModel>) {
         match msg {
             MailMsg::Compose => {
-                if self.mail_content_pane == MailContentPane::Composer {
-                    if let Some(account) = self.compose_account() {
-                        self.sync_inline_composer_from_account(account.id);
-                    }
-                    present_main_window();
-                    focus_composer_to(&self.composer);
+                let prefill = take_mailto_prefill();
+                if self.mail_content_pane != MailContentPane::Composer {
+                    self.start_new_message(prefill);
+                    return;
+                }
+                if let Some(prefill) = prefill {
+                    self.ask_before_replacing_draft_with(prefill, &sender);
                     return;
                 }
                 if let Some(account) = self.compose_account() {
-                    let account_id = account.id;
-                    let draft = new_message_draft(
-                        account_id,
-                        Vec::new(),
-                        compose_format_for_account(account_id),
-                        self.signatures.get(&account_id),
-                    );
-                    self.cmd.emit(UiCommand::Compose(draft.clone()));
-                    self.show_composer();
-                    self.begin_inline_message(&draft, false);
-                } else {
-                    self.show_composer();
+                    self.sync_inline_composer_from_account(account.id);
                 }
                 present_main_window();
                 focus_composer_to(&self.composer);
+            }
+            MailMsg::ComposeFromLinkAfterDiscard(prefill) => {
+                self.finish_composer_discard();
+                self.start_new_message(Some(prefill));
             }
             MailMsg::CancelCompose => {
                 if self.pending_send_draft.is_some() && !self.send_surface_released {
@@ -72,12 +66,14 @@ impl MailModel {
             }
             MailMsg::ComposeMailto(address) => {
                 // A message being written is kept: the address joins its To.
+                // A mail link may name several addresses, handed over as one
+                // comma list; each becomes its own recipient.
                 let is_open = self.mail_content_pane == MailContentPane::Composer;
                 if let Some(account) = self.compose_account() {
                     let account_id = account.id;
                     let draft = new_message_draft(
                         account_id,
-                        vec![address.clone()],
+                        crate::composer::split_addresses(&address),
                         compose_format_for_account(account_id),
                         self.signatures.get(&account_id),
                     );
@@ -407,6 +403,68 @@ impl MailModel {
         }
     }
 
+    /// Starts a new message in the inline composer, from a `mailto:` link's
+    /// fields when there is one. The mail pane must not show the composer yet.
+    fn start_new_message(&mut self, prefill: Option<MailtoPrefill>) {
+        if let Some(account) = self.compose_account() {
+            let account_id = account.id;
+            let signature = self.signatures.get(&account_id);
+            let mut draft = new_message_draft(
+                account_id,
+                Vec::new(),
+                compose_format_for_account(account_id),
+                signature,
+            );
+            // A `mailto:` launch parks its fields until a message starts:
+            // they are this message's, not the empty draft's.
+            if let Some(prefill) = &prefill {
+                fill_draft_from_mailto(&mut draft, prefill);
+                draft.body_text = signed_body(&draft.body_text, draft.format, signature, true);
+                draft.inlines = signature_inlines_for_body(signature, &draft.body_text);
+            }
+            self.cmd.emit(UiCommand::Compose(draft.clone()));
+            self.show_composer();
+            self.begin_inline_message(&draft, false);
+        } else {
+            self.show_composer();
+        }
+        present_main_window();
+        focus_composer_to(&self.composer);
+    }
+
+    /// A `mailto:` link arrived while a message is open. With something typed
+    /// the user is asked (as for Cancel); Discard starts the link's message,
+    /// Keep editing drops the link, so its fields cannot reach a later message.
+    fn ask_before_replacing_draft_with(
+        &mut self,
+        prefill: MailtoPrefill,
+        sender: &ComponentSender<MailModel>,
+    ) {
+        present_main_window();
+        if self.pending_send_draft.is_some() && !self.send_surface_released {
+            return;
+        }
+        let composer = self.composer.clone();
+        let cmd = self.cmd.clone();
+        let sender = sender.clone();
+        confirm_discard_composer(&self.composer, Some(&self.window), move || {
+            // A flush already under way must not save the discarded draft back.
+            composer.suspend_autosave();
+            let account = composer
+                .draft_saved_account()
+                .unwrap_or_else(|| composer.from_account_id());
+            if let Some(command) = composer
+                .imap_draft
+                .borrow()
+                .as_ref()
+                .and_then(|imap| delete_imap_draft_command(account, imap))
+            {
+                cmd.emit(command);
+            }
+            sender.input(MailMsg::ComposeFromLinkAfterDiscard(prefill.clone()));
+        });
+    }
+
     /// Close the composer without writing Drafts. Used after an explicit discard.
     pub(super) fn finish_composer_discard(&mut self) {
         let remove_id = self
@@ -578,7 +636,9 @@ impl MailModel {
             expand_snippet_placeholders(&snippet.body, first_email.as_deref(), contact.as_ref());
         let format = widgets.toolbar.current_format();
         if format == ComposeFormat::Html {
-            widgets.html_editor.insert_html(&text);
+            widgets
+                .html_editor
+                .insert_html(&snippet_html_for_editor(&text));
             widgets.html_editor.focus_editor();
         } else {
             let buffer = widgets.body_view.buffer();
@@ -596,7 +656,7 @@ impl MailModel {
         fallback_title: &str,
         sender: &ComponentSender<MailModel>,
         focus: DetachedComposerFocus,
-    ) {
+    ) -> u64 {
         let id = self.next_composer_window_id;
         self.next_composer_window_id += 1;
         let title = if draft.subject.is_empty() {
@@ -674,11 +734,37 @@ impl MailModel {
             },
         );
         window.widgets.set_draft_slot(DraftSlot::window(id));
+        // The Sign and Encrypt switches follow the account's keys, as in the
+        // inline composer; the draft keeps its own Sign choice.
+        let keys = self.pgp_by_account.get(&draft.account_id).cloned();
+        *window.widgets.pgp_state.borrow_mut() = keys.clone();
+        // The window was filled before it had the keys, which turned Sign off;
+        // the refresh below turns it off again only if the account has no key.
+        window.widgets.set_sign_toggle_active(draft.sign);
+        refresh_pgp_disclosure(&window.widgets, keys.as_ref());
         window.present();
         if matches!(focus, DetachedComposerFocus::To) {
             focus_composer_to(&window.widgets);
         }
         self.composer_windows.insert(id, window);
+        id
+    }
+
+    /// [`Self::open_detached_composer`] for a message that has just been
+    /// started (a reply or forward): an account that signs everything starts it
+    /// signed. A restored draft is opened with the plain method and keeps its own
+    /// choice.
+    pub(super) fn open_new_detached_composer(
+        &mut self,
+        draft: ComposeDraft,
+        fallback_title: &str,
+        sender: &ComponentSender<MailModel>,
+        focus: DetachedComposerFocus,
+    ) {
+        let id = self.open_detached_composer(draft, fallback_title, sender, focus);
+        if let Some(window) = self.composer_windows.get(&id) {
+            self.apply_signing_default(&window.widgets);
+        }
     }
 
     /// Re-add signature images a recovered body references (autosave drops inline bytes).
@@ -735,5 +821,28 @@ pub(super) fn new_message_draft(
         custom_from: None,
         imap_draft: None,
         reaction_emoji: None,
+    }
+}
+
+/// The HTML a filled snippet puts into the editor. The placeholders take names
+/// and addresses from the recipient, which can come from received mail, so the
+/// text is made safe as everything else that enters the editor is.
+fn snippet_html_for_editor(filled: &str) -> String {
+    alcedo_html::sanitize_compose_html(filled)
+}
+
+#[cfg(test)]
+mod snippet_html_tests {
+    use super::snippet_html_for_editor;
+
+    #[test]
+    fn a_recipient_name_in_a_snippet_cannot_bring_markup_that_runs() {
+        let filled = "Hi <img src=x onerror=alert(1)><script>alert(2)</script>, thanks";
+
+        let html = snippet_html_for_editor(filled);
+
+        assert!(!html.contains("onerror"), "{html}");
+        assert!(!html.contains("<script"), "{html}");
+        assert!(html.contains("Hi "), "{html}");
     }
 }

@@ -101,7 +101,7 @@ impl MailModel {
             return;
         };
         self.cmd.emit(UiCommand::Compose(draft.clone()));
-        self.open_detached_composer(draft, &tr!("Reply"), sender, DetachedComposerFocus::Body);
+        self.open_new_detached_composer(draft, &tr!("Reply"), sender, DetachedComposerFocus::Body);
     }
 
     pub(super) fn forward_message(&mut self, id: MessageId) {
@@ -124,7 +124,7 @@ impl MailModel {
             return;
         };
         self.cmd.emit(UiCommand::Compose(draft.clone()));
-        self.open_detached_composer(draft, &tr!("Forward"), sender, DetachedComposerFocus::To);
+        self.open_new_detached_composer(draft, &tr!("Forward"), sender, DetachedComposerFocus::To);
     }
 
     pub(super) fn compose_source_for(&self, id: MessageId) -> Option<(&Envelope, &Account, &str)> {

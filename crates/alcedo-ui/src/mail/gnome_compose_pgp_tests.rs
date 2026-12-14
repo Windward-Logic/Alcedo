@@ -46,6 +46,40 @@ fn new_message_shows_the_switches_when_the_account_has_a_key() {
 }
 
 #[test]
+fn a_mailto_launch_keeps_its_fields_in_the_new_message() {
+    use crate::composer::{MailtoPrefill, set_mailto_launch, take_mailto_prefill};
+
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        // What a `mailto:` launched from another program parks for the composer.
+        set_mailto_launch(MailtoPrefill {
+            to: "carol@example.com, dan@example.com".to_string(),
+            cc: "erin@example.com".to_string(),
+            bcc: String::new(),
+            subject: "Lunch".to_string(),
+            body: "See you at noon.".to_string(),
+        });
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        let parked = take_mailto_prefill();
+
+        assert_eq!(
+            composer.to_field.strings(),
+            ["carol@example.com", "dan@example.com"]
+        );
+        assert_eq!(composer.cc_field.strings(), ["erin@example.com"]);
+        assert_eq!(composer.subject_entry.text(), "Lunch");
+        assert!(
+            composer
+                .toolbar
+                .body_text_for_send(&composer.body_view)
+                .starts_with("See you at noon."),
+        );
+        assert!(parked.is_none(), "the link's fields are used up");
+    });
+}
+
+#[test]
 fn new_message_starts_signed_when_the_account_signs_by_default() {
     gtk_test_run(|| {
         let harness = Harness::launch();
@@ -115,5 +149,64 @@ fn encrypt_stays_on_and_send_is_refused_for_a_recipient_without_a_key() {
                 .to_string(),
             "Missing public keys for: zed@example.com"
         );
+    });
+}
+
+impl Harness {
+    /// Pops the inline message out into a window, as the toolbar does, and
+    /// returns what the window's Sign and Encrypt switches show.
+    fn pop_out_and_read_switches(&self) -> (bool, bool, bool) {
+        let draft = crate::composer::compose_draft_from_widgets(&self.mail.model().composer);
+        self.send(MailMsg::PopOutComposerWithDraft(draft));
+        let (id, switches) = {
+            let model = self.mail.model();
+            let (id, window) = model
+                .composer_windows
+                .iter()
+                .next()
+                .expect("a message window is open");
+            (*id, window.widgets.pgp_switches())
+        };
+        // Closing the window drops its autosave, which a later harness in
+        // these throwaway folders would otherwise offer to restore.
+        self.send(MailMsg::ComposerWindowClosed(id));
+        switches
+    }
+}
+
+#[test]
+fn a_message_window_shows_the_switches_when_the_account_has_a_key() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let (shown, _, _) = harness.pop_out_and_read_switches();
+        assert!(shown, "Sign and Encrypt are drawn in the window too");
+    });
+}
+
+#[test]
+fn a_popped_out_draft_keeps_its_own_sign_choice() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(true);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer.set_sign_toggle_active(false);
+        let (_, sign, _) = harness.pop_out_and_read_switches();
+        assert!(!sign, "the user turned Sign off; the window keeps that");
+    });
+}
+
+#[test]
+fn a_popped_out_signed_draft_stays_signed() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        composer.set_sign_toggle_active(true);
+        let (_, sign, _) = harness.pop_out_and_read_switches();
+        assert!(sign, "the user turned Sign on; the window keeps that");
     });
 }

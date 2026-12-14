@@ -459,6 +459,12 @@ pub fn build_contacts_prefs_page(sender: Sender<crate::app::AppMsg>) -> adw::Pre
     page
 }
 
+/// Drops ticks on contacts that are not in the visible list.
+fn retain_visible_ticks(selected: &mut HashSet<ContactId>, visible_ids: &[ContactId]) {
+    let visible: HashSet<ContactId> = visible_ids.iter().copied().collect();
+    selected.retain(|id| visible.contains(id));
+}
+
 pub fn refresh_contact_rows(
     canvas: &ContactsCanvas,
     nav: &ContactNav,
@@ -469,11 +475,6 @@ pub fn refresh_contact_rows(
     let query = canvas.search.text().to_lowercase();
     let filter = current_filter(&canvas.filter, book);
     let selecting = canvas.selecting.get();
-
-    canvas
-        .selected
-        .borrow_mut()
-        .retain(|id| book.contacts.iter().any(|c| c.id == *id));
 
     canvas.syncing.set(true);
 
@@ -497,6 +498,12 @@ pub fn refresh_contact_rows(
         .collect();
 
     *canvas.visible_ids.borrow_mut() = contacts.iter().map(|c| c.id).collect();
+    // A tick on a contact the search or filter hides (or that is gone) must
+    // not count, and Delete must not take it.
+    retain_visible_ticks(
+        &mut canvas.selected.borrow_mut(),
+        &canvas.visible_ids.borrow(),
+    );
     sync_selection_chrome(canvas, contacts.len());
 
     if contacts.is_empty() {
@@ -1533,6 +1540,14 @@ impl ContactsModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tick_on_a_contact_the_filter_hides_is_dropped() {
+        let mut selected: HashSet<ContactId> = [ContactId(1), ContactId(2)].into();
+        retain_visible_ticks(&mut selected, &[ContactId(2), ContactId(3)]);
+        let ids: Vec<_> = selected.iter().copied().collect();
+        assert_eq!(ids, vec![ContactId(2)], "count 1, and Delete would send 1");
+    }
 
     #[test]
     fn group_name_with_ampersand_is_shown_verbatim() {

@@ -12,8 +12,8 @@ use relm4::gtk::gdk;
 use relm4::gtk::glib;
 
 use crate::commands::{
-    CommandCategory, accel_in_use, effective_accel, format_accel_for_display, remappable_commands,
-    scope_subtitle,
+    CommandCategory, accel_in_use, default_accel_in_use, effective_accel, format_accel_for_display,
+    remappable_commands, scope_subtitle,
 };
 use crate::help::{self, TOPIC_KEYBOARD};
 use crate::settings::{self, keyboard_shortcut_overrides};
@@ -136,8 +136,16 @@ pub fn build_keyboard_page() -> adw::PreferencesPage {
     page
 }
 
+fn show_shortcut_clash(label: &gtk::Label, other: &crate::commands::CommandDef) {
+    label.set_label(&trf!(
+        "That shortcut is already used by {command}.",
+        command = other.label
+    ));
+    label.set_visible(true);
+}
+
 fn open_set_shortcut_dialog(
-    entry: &crate::commands::CommandDef,
+    entry: &'static crate::commands::CommandDef,
     parent: &impl IsA<gtk::Widget>,
     refresh_all: Rc<dyn Fn()>,
 ) {
@@ -159,6 +167,7 @@ fn open_set_shortcut_dialog(
     dialog.add_response("cancel", &tr!("Cancel"));
 
     let entry_id = entry.id.to_string();
+    let restoring = entry;
     let key_controller = gtk::EventControllerKey::new();
     key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
     key_controller.connect_key_pressed({
@@ -172,6 +181,10 @@ fn open_set_shortcut_dialog(
                 return glib::Propagation::Stop;
             }
             if keyval == gdk::Key::BackSpace && modifiers.is_empty() {
+                if let Some(other) = default_accel_in_use(restoring) {
+                    show_shortcut_clash(&conflict_label, other);
+                    return glib::Propagation::Stop;
+                }
                 let mut overrides = keyboard_shortcut_overrides();
                 overrides.remove(&entry_id);
                 settings::set_keyboard_shortcut_overrides(&overrides);
@@ -185,11 +198,7 @@ fn open_set_shortcut_dialog(
                 return glib::Propagation::Proceed;
             }
             if let Some(other) = accel_in_use(&trigger_string, &entry_id) {
-                conflict_label.set_label(&trf!(
-                    "That shortcut is already used by {command}.",
-                    command = other.label
-                ));
-                conflict_label.set_visible(true);
+                show_shortcut_clash(&conflict_label, other);
                 return glib::Propagation::Stop;
             }
             let mut overrides = keyboard_shortcut_overrides();

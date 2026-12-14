@@ -999,6 +999,35 @@ mod tests {
         );
     }
 
+    /// The selection is text: written into HTML as it is, `Vec<u8>` or a quoted
+    /// `<img onerror=...>` from a hostile mail would become markup.
+    #[test]
+    fn inline_code_wraps_selected_text_as_text_not_as_markup() {
+        crate::test_support::gtk_test_run(|| {
+            let page = loaded_editor();
+            let editor = &page.editor;
+            type_text(editor, "Vec<u8> & <img src=x onerror=alert(1)>");
+            eval(editor, "document.execCommand('selectAll'); 'ok'");
+
+            eval(editor, "window.alcedoCompose.wrapTag('code'); 'ok'");
+
+            let html = body_html(editor);
+            assert!(
+                html.contains(
+                    "<code>Vec&lt;u8&gt; &amp; &lt;img src=x onerror=alert(1)&gt;</code>"
+                ),
+                "{html}"
+            );
+            assert_eq!(
+                eval(
+                    editor,
+                    "String(document.getElementById('editor').querySelector('img, u8') !== null)"
+                ),
+                "false"
+            );
+        });
+    }
+
     #[test]
     fn the_gnome_page_uses_the_compose_handler_and_no_frame_host() {
         crate::test_support::gtk_test_run(|| {

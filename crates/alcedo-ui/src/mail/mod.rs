@@ -53,11 +53,12 @@ use crate::compose_draft_store::{
 };
 use crate::compose_snippets::{open_snippet_editor, refresh_snippets_prefs};
 use crate::composer::{
-    ComposeSendChrome, ComposerHooks, ComposerWidgets, ComposerWindow, apply_compose_draft,
-    apply_compose_plain_spacing, build_composer_page, clear_composer, compose_draft_from_widgets,
-    composer_has_draft, confirm_discard_composer, ensure_compose_draft_identity,
-    flush_compose_draft_then, focus_composer_to, imap_draft_has_server_uid, open_composer_window,
-    ready_to_send, refresh_pgp_disclosure, start_message_to, sync_composer_from_accounts,
+    ComposeSendChrome, ComposerHooks, ComposerWidgets, ComposerWindow, MailtoPrefill,
+    apply_compose_draft, apply_compose_plain_spacing, build_composer_page, clear_composer,
+    compose_draft_from_widgets, composer_has_draft, confirm_discard_composer,
+    ensure_compose_draft_identity, fill_draft_from_mailto, flush_compose_draft_then,
+    focus_composer_to, imap_draft_has_server_uid, open_composer_window, ready_to_send,
+    refresh_pgp_disclosure, start_message_to, sync_composer_from_accounts, take_mailto_prefill,
 };
 use crate::folder_bar::{
     FolderRestoreMatch, MailView, account_added_toast_title, bind_folder_bar,
@@ -138,7 +139,11 @@ mod folders;
 #[cfg(test)]
 mod gnome_autocrypt_tests;
 #[cfg(test)]
+mod gnome_command_error_tests;
+#[cfg(test)]
 mod gnome_compose_pgp_tests;
+#[cfg(test)]
+mod gnome_compose_tests;
 #[cfg(test)]
 mod gnome_invite_tests;
 #[cfg(test)]
@@ -146,6 +151,8 @@ mod gnome_message_window_tests;
 mod layout;
 mod list;
 mod list_actions;
+#[cfg(test)]
+mod list_follow_tests;
 mod message_lookup;
 mod mock_demo;
 mod notify;
@@ -189,6 +196,8 @@ use self::window_actions::setup_mail_window_actions;
 pub enum MailMsg {
     Compose,
     ComposeMailto(String),
+    /// The open message was discarded for a `mailto:` link: start the link's.
+    ComposeFromLinkAfterDiscard(crate::composer::MailtoPrefill),
     ShowReader,
     ShowComposer,
     RefreshPreferences,
@@ -869,6 +878,8 @@ pub struct MailModel {
     oauth_reauth_in_flight: bool,
     started_at: Instant,
     network_error_toasted: HashSet<Option<AccountId>>,
+    /// Own saves and edits whose first engine error must toast.
+    command_marks: crate::command_marks::CommandMarks,
     /// Mail layout vs the first-run welcome page.
     root_stack: gtk::Stack,
     /// Set on the first sync event that is not `AccountAdded`. Startup emits
@@ -1650,6 +1661,7 @@ impl Component for MailModel {
             pending_popout_draft: None,
             started_at: Instant::now(),
             network_error_toasted: HashSet::new(),
+            command_marks: crate::command_marks::CommandMarks::default(),
             root_stack: root.clone(),
             accounts_hydrated: false,
             delayed_send: None,
@@ -1882,6 +1894,7 @@ impl Component for MailModel {
             | MailMsg::ComposerDiscarded
             | MailMsg::ShowComposer
             | MailMsg::ComposeMailto(..)
+            | MailMsg::ComposeFromLinkAfterDiscard(..)
             | MailMsg::ComposerWindowClosed(..)
             | MailMsg::PopOutComposer
             | MailMsg::PopOutComposerWithDraft(..)

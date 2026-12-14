@@ -508,6 +508,13 @@ impl MailModel {
     }
 
     pub(super) fn refresh_list(&mut self) {
+        self.refresh_list_following(None);
+    }
+
+    /// Repaint the list. If the open message is gone from it, `follow` (a
+    /// neighbour of that message, already checked against the new list) opens
+    /// in its place, as after Delete; with `None` the first row opens.
+    pub(super) fn refresh_list_following(&mut self, follow: Option<MessageId>) {
         let loading = self.list_loading();
         let searching = self.mail_view == MailView::Search || self.is_search_backed(self.mail_view);
         let conversation_mode = self.list_uses_conversations();
@@ -545,7 +552,16 @@ impl MailModel {
                 self.open_pending_notification_message(pending_id);
             }
         } else if self.selected.is_none() {
-            self.open_autoselected_message_without_sender();
+            let follow = follow.filter(|id| rows.iter().any(|row| row.envelope.id == *id));
+            if let Some(id) = follow {
+                {
+                    let _guard = suppress_list_selection();
+                    select_ids(&self.list_view, &[id]);
+                }
+                self.open_row_for_latest(id, None);
+            } else {
+                self.open_autoselected_message_without_sender();
+            }
         } else if let Some(id) = self.selected {
             let gtk_ids = selected_ids(&self.list_view);
             if refresh_should_restore_reader(&gtk_ids, self.selected) {
@@ -729,6 +745,29 @@ impl MailModel {
         }
     }
 
+    /// The message to open when a re-sent list drops the open one (a rule moved
+    /// it, say): its nearest neighbour that is still listed, the one after it
+    /// first. Only for a new list of the view already shown: a search, a
+    /// search-backed view, typed or just-cleared search text or a folder
+    /// change keeps the first-row rule. `old_rows` is what the list shows now; `new_ids` the incoming list.
+    pub(super) fn follow_after_dropped(
+        &self,
+        old_rows: &[Envelope],
+        new_ids: &HashSet<MessageId>,
+    ) -> Option<MessageId> {
+        let open = self.selected?;
+        // A list that follows a cleared search keeps the first-row rule too.
+        if self.mail_view == MailView::Search
+            || self.is_search_backed(self.mail_view)
+            || !self.search_entry.text().trim().is_empty()
+            || self.cleared_search
+            || selected_ids(&self.list_view).len() > 1
+        {
+            return None;
+        }
+        neighbour_after_dropped(old_rows, open, new_ids)
+    }
+
     pub(super) fn autoselect_neighbor_id(&self, id: MessageId) -> Option<MessageId> {
         let conversation_envelopes: Vec<Envelope>;
         let envelopes: &[Envelope] = if self.list_uses_conversations() {
@@ -797,6 +836,25 @@ pub(super) fn message_list_loading(
     ((pending_folder || pending_virtual) && list_empty) || extension_loading
 }
 
+/// The listed message closest to `open` (the one after it first) when the new
+/// list has dropped `open`. `None` if `open` was not listed, is still listed,
+/// or no neighbour survives.
+fn neighbour_after_dropped(
+    old_rows: &[Envelope],
+    open: MessageId,
+    new_ids: &HashSet<MessageId>,
+) -> Option<MessageId> {
+    if new_ids.contains(&open) || !old_rows.iter().any(|env| env.id == open) {
+        return None;
+    }
+    let surviving: Vec<Envelope> = old_rows
+        .iter()
+        .filter(|env| env.id == open || new_ids.contains(&env.id))
+        .cloned()
+        .collect();
+    adjacent_after_removed(&surviving, &HashSet::from([open]))
+}
+
 pub(super) fn list_event_matches_view(
     mail_view: MailView,
     kind: EnvelopeListKind,
@@ -818,6 +876,22 @@ pub(super) fn list_event_matches_view(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mail::test_support::envelope_with_id;
+
+    #[test]
+    fn the_neighbour_that_opens_is_one_the_new_list_still_has() {
+        let old: Vec<Envelope> = (1..=5).map(envelope_with_id).collect();
+        let new_ids: HashSet<MessageId> = [MessageId(1), MessageId(5)].into();
+
+        // Rows 2 to 4 are gone: the next survivor after row 2 is row 5.
+        assert_eq!(
+            neighbour_after_dropped(&old, MessageId(2), &new_ids),
+            Some(MessageId(5))
+        );
+        // Row 3 was never dropped as far as the new list can tell.
+        let all: HashSet<MessageId> = old.iter().map(|env| env.id).collect();
+        assert_eq!(neighbour_after_dropped(&old, MessageId(3), &all), None);
+    }
 
     #[test]
     fn review_list_shows_pull_icon_until_the_list_arrives() {

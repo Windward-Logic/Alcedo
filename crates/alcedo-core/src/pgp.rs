@@ -249,6 +249,25 @@ mod tests {
     }
 
     #[test]
+    fn a_message_starts_signed_only_with_a_key_and_the_setting() {
+        let info = PgpPeerInfo {
+            email: "me@example.com".to_string(),
+            fingerprint: "aa".to_string(),
+            source: PgpKeySource::Own,
+            armored: None,
+        };
+        let state = |own: bool, sign_outgoing: bool| PgpAccountState {
+            account_id: AccountId(Uuid::nil()),
+            sign_outgoing,
+            own: own.then(|| info.clone()),
+            peers: Vec::new(),
+        };
+        assert!(state(true, true).signs_by_default());
+        assert!(!state(true, false).signs_by_default());
+        assert!(!state(false, true).signs_by_default());
+    }
+
+    #[test]
     fn format_fingerprint_groups_by_four() {
         let hex = "aabbccddeeff00112233445566778899aabbccdd";
         assert_eq!(
