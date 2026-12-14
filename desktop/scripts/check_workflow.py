@@ -12,7 +12,8 @@ The owner's rules for this workflow, checked without actionlint or GitHub:
     env values must come from `${{ secrets.* }}` or `${{ vars.* }}`;
   * actions are pinned by major version (`@v4`), never a branch (the one
     exception is `dtolnay/rust-toolchain@stable`, whose ref is the Rust channel);
-  * nothing publishes a release.
+  * nothing publishes a release;
+  * a job that may run on Windows runs its steps in bash, not pwsh.
 PyYAML reads the key `on:` as the boolean True, so both are looked up.
 Exit 0 when clean, 1 with one line per problem.
 """
@@ -136,6 +137,27 @@ def _check_steps(doc: dict) -> list[str]:
     return problems
 
 
+def _default_shell(node: dict) -> object:
+    defaults = node.get("defaults")
+    run = defaults.get("run") if isinstance(defaults, dict) else None
+    return run.get("shell") if isinstance(run, dict) else None
+
+
+def _check_windows_shell(doc: dict) -> list[str]:
+    """On Windows a `run` step defaults to pwsh, which fails a step only on its last
+    command's exit code; earlier failures pass unseen. Such steps must use bash."""
+    problems = []
+    for job_name, job in _jobs(doc).items():
+        may_run_on_windows = "windows" in f"{job.get('runs-on')} {job.get('strategy')}".lower()
+        if not may_run_on_windows:
+            continue
+        default = _default_shell(job) or _default_shell(doc)
+        for index, step in enumerate(job.get("steps") or []):
+            if "run" in step and (step.get("shell") or default) != "bash":
+                problems.append(f"job {job_name} step {index + 1}: runs on Windows without `shell: bash`")
+    return problems
+
+
 def check(text: str) -> list[str]:
     """Return one message per rule the workflow text breaks."""
     try:
@@ -150,6 +172,7 @@ def check(text: str) -> list[str]:
         + _check_secrets(doc, text)
         + _check_bundle_env(doc)
         + _check_steps(doc)
+        + _check_windows_shell(doc)
     )
 
 

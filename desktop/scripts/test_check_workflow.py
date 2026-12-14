@@ -66,6 +66,17 @@ class CheckWorkflowTests(unittest.TestCase):
                 self.assertTrue(problems, name)
                 self.assertTrue(any(expect in p for p in problems), problems)
 
+    def test_windows_run_steps_must_use_bash(self):
+        # pwsh only fails a step on its last command's exit code.
+        windows = planted("runs-on: ubuntu-latest", "runs-on: windows-latest")
+        problems = cw.check(windows)
+        self.assertTrue(any("bash" in p for p in problems), problems)
+        for fixed in (
+            windows.replace("permissions:", "defaults:\n  run:\n    shell: bash\npermissions:"),
+            windows.replace("      - run: echo hi", "      - run: echo hi\n        shell: bash"),
+        ):
+            self.assertEqual(cw.check(fixed), [])
+
     def test_bundle_env_may_come_from_secrets(self):
         text = planted("vars.ALCEDO", "secrets.ALCEDO")
         self.assertEqual(cw.check(text), [])

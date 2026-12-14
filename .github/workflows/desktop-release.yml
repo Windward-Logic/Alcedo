@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# bash everywhere: on Windows the default, pwsh, fails a step only when its
+# last command fails, so an earlier failing check would pass unseen.
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
   ENGINE_PACKAGES: >-
