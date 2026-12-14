@@ -4,7 +4,8 @@
 //!
 //! The bytes are untrusted. Every count, offset and length is checked against
 //! the input before use, the input is capped at [`MAX_MO_BYTES`], and the text
-//! the catalogue keeps can never be more than the input's own size. Anything
+//! the catalogue keeps can never be more than the input's own size (with at
+//! most `MAX_PLURAL_FORMS` forms per entry). Anything
 //! wrong is an error, never a panic; the caller then keeps English.
 //!
 //! The layout is GNU gettext's: a 28-byte header (magic, revision, entry
@@ -27,6 +28,8 @@ const HEADER_BYTES: usize = 28;
 const TABLE_ENTRY_BYTES: usize = 8;
 /// Separates a plural msgid from its plural, and the translated forms.
 const NUL: char = '\0';
+/// The most plural forms kept per entry (gettext's languages need at most 6).
+const MAX_PLURAL_FORMS: usize = 6;
 
 /// Why a catalogue could not be read. Any of them means English.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -163,7 +166,12 @@ pub fn parse_mo(bytes: &[u8]) -> Result<Catalogue, MoError> {
             language = header_language(translation);
             continue;
         }
-        let forms = translation.split(NUL).map(str::to_string).collect();
+        // Capped: a run of NULs would otherwise make one String per byte.
+        let forms = translation
+            .split(NUL)
+            .take(MAX_PLURAL_FORMS)
+            .map(str::to_string)
+            .collect();
         messages.insert(key.to_string(), forms);
     }
     Ok(Catalogue { messages, language })
@@ -457,6 +465,17 @@ mod tests {
         poke(&mut bytes, 12, originals_at as u32);
         poke(&mut bytes, 16, translations_at as u32);
         assert_eq!(parse_mo(&bytes), Err(MoError::StringsTooLong));
+    }
+
+    #[test]
+    fn a_translation_of_nul_bytes_keeps_only_a_few_forms() {
+        // Each NUL would otherwise become a form of its own: a 24-byte String
+        // per input byte, far more memory than the file holds.
+        let nuls = "\0".repeat(1024 * 1024);
+        let bytes = build_mo(&[Entry::plain("Inbox", &nuls)], false);
+        let catalogue = parse_mo(&bytes).expect("parses");
+        assert!(catalogue.messages["Inbox"].len() <= MAX_PLURAL_FORMS);
+        assert_eq!(catalogue.translate("Inbox"), None);
     }
 
     #[test]
