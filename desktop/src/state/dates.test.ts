@@ -21,3 +21,9 @@ it('names the month in the app language in the reader header', () => {
   setLanguage('es');
   expect(readerDateLabel(monday)).toContain('dic');
 });
+
+it('keeps the system regional format for English', () => {
+  setLanguage('en');
+  const system = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: '2-digit', hour: 'numeric', minute: '2-digit' });
+  expect(readerDateLabel(monday)).toBe(system.format(new Date(monday.utc_ms)));
+});
