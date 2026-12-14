@@ -1,13 +1,15 @@
 //! The main window's events, told to the bridge as platform events: focus,
 //! close asked, moved, resized (with whether it is maximised). The help
-//! window goes with it. Nothing here decides: the state and the bridge's
-//! window area do (6.3, 6.9a).
+//! window goes with it. The state and the bridge's window area decide (6.3,
+//! 6.9a); only the close is stopped here while close to tray is on, since it
+//! cannot wait for them.
 
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use tauri::{Manager, WebviewWindow, WindowEvent};
 
 use crate::bridge::BridgeHandle;
+use crate::platform::close_to_tray::HidesOnClose;
 use crate::windows;
 
 pub fn forward(window: &WebviewWindow, bridge: BridgeHandle) {
@@ -25,12 +27,18 @@ pub fn forward(window: &WebviewWindow, bridge: BridgeHandle) {
 }
 
 /// The event in logical pixels, or `None` for one the app does not follow.
-/// Close is not stopped here: the window closes as before until 6.3 decides
-/// (close to tray).
 fn main_window_event(window: &WebviewWindow, event: &WindowEvent) -> Option<MainWindowEvent> {
     match event {
         WindowEvent::Focused(focused) => Some(MainWindowEvent::Focused { focused: *focused }),
-        WindowEvent::CloseRequested { .. } => Some(MainWindowEvent::CloseRequested),
+        WindowEvent::CloseRequested { api, .. } => {
+            // Close to tray: the close must be stopped now, before the state
+            // answers it with "hide". Otherwise the window closes as it
+            // always has; a pop-out keeps the app running.
+            if hides_on_close(window) {
+                api.prevent_close();
+            }
+            Some(MainWindowEvent::CloseRequested)
+        }
         WindowEvent::Moved(position) => {
             let logical = position.to_logical::<f64>(window.scale_factor().ok()?);
             Some(MainWindowEvent::Moved {
@@ -48,4 +56,13 @@ fn main_window_event(window: &WebviewWindow, event: &WindowEvent) -> Option<Main
         }
         _ => None,
     }
+}
+
+/// Whether the tray is on, so the close hides the window (GTK's
+/// `hide-on-close` in GNOME).
+fn hides_on_close(window: &WebviewWindow) -> bool {
+    window
+        .app_handle()
+        .try_state::<HidesOnClose>()
+        .is_some_and(|flag| flag.is_on())
 }

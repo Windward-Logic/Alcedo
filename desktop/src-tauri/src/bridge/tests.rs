@@ -31,6 +31,7 @@ mod launch;
 mod platform;
 mod remove_account;
 mod sign_in;
+mod tray;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";

@@ -11,7 +11,6 @@ use crate::state::desktop::PlatformEvent;
 use crate::state::desktop::attachments_open::AttachmentEvent;
 use crate::state::desktop::network::{NetworkEvent, NetworkLevel};
 use crate::state::desktop::notifying::{NotificationAction, NotificationEvent};
-use crate::state::desktop::tray::TrayEvent;
 use crate::state::desktop::window_state::{MainWindowEvent, is_attended};
 
 fn changes_nothing(out: &Outcome) -> bool {
@@ -21,9 +20,6 @@ fn changes_nothing(out: &Outcome) -> bool {
 /// One event of each kind, as the desktop's seams send them.
 fn every_event() -> Vec<PlatformEvent> {
     vec![
-        PlatformEvent::Tray(TrayEvent::Activate),
-        PlatformEvent::Tray(TrayEvent::ShowWindow),
-        PlatformEvent::Tray(TrayEvent::Quit),
         PlatformEvent::Notification(NotificationEvent::Action {
             notification: 1,
             action: NotificationAction::Delete,

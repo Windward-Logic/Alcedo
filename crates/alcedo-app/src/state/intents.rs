@@ -252,7 +252,7 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::GetPro => out.effects.push(Effect::OpenExternal {
             url: GET_PRO_URL.to_string(),
         }),
-        Intent::Quit => out.effects.push(Effect::Quit),
+        Intent::Quit => super::desktop::tray::quit(state, &mut out),
         Intent::SignIn {
             provider,
             email,

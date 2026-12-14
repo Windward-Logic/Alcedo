@@ -28,9 +28,12 @@ const SEAMS: [&str; 8] = [
 /// System calls a seam stands in front of, which only `platform/` may make.
 /// (`gtk::FileChooserNative` is not here: the composer's pickers in
 /// `host.rs` use it too.)
-const SYSTEM_CALLS: [&str; 6] = [
+const SYSTEM_CALLS: [&str; 8] = [
     "gtk::Clipboard",
     "ksni::",
+    // The shared ksni tray, and Tauri's tray on Windows and macOS.
+    "alcedo_app::tray::spawn",
+    "TrayIconBuilder",
     "org.freedesktop.Notifications",
     "com.canonical.Unity.LauncherEntry",
     "NetworkMonitor::default",
@@ -81,10 +84,13 @@ fn real_back_ends_are_made_only_in_real_rs() {
     let types = seam_types(&sources);
     let names: BTreeSet<&str> = types.iter().map(|(name, _)| name.as_str()).collect();
     for expected in [
+        "KsniTray",
         "NotBuilt",
         "SystemClipboard",
         "SystemSaveDialog",
         "TauriMainWindow",
+        "TauriTray",
+        "WithHideOnClose",
     ] {
         assert!(names.contains(expected), "the scan found {expected}");
     }

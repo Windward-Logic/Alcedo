@@ -5,33 +5,38 @@
 //! Seams whose task has not built them yet get [`NotBuilt`], which does
 //! nothing and says so once at debug. Each task changes its own line here.
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use super::choose::{Backend, Choices};
 use super::clipboard::SystemClipboard;
+use super::close_to_tray::{HidesOnClose, WithHideOnClose};
 use super::e2e_backends::E2eSwitches;
 use super::fakes::Recording;
 use super::main_window::TauriMainWindow;
 use super::not_built::NotBuilt;
 use super::save_dialog::SystemSaveDialog;
-use super::{Platform, PlatformSink};
+use super::{Platform, PlatformSink, Tray};
 
 /// The back ends `choices` names. An e2e run's opener, save dialog and
 /// clipboard write to the files `e2e` names, else to `recording`; `e2e` can
-/// also fix its network state. `_events` is where back ends that hear the
-/// OS will report (6.3, 6.5b, 6.8).
+/// also fix its network state. `events` is where back ends that hear the OS
+/// report (the tray; 6.5b, 6.8).
 pub fn build(
     app: &AppHandle,
     choices: &Choices,
     recording: &Recording,
     e2e: &E2eSwitches,
-    _events: PlatformSink,
+    events: PlatformSink,
 ) -> Platform {
+    // The main window's close handler reads it (`main_window_events.rs`).
+    let hides_on_close = HidesOnClose::default();
+    app.manage(hides_on_close.clone());
+    let tray: Box<dyn Tray> = match choices.tray {
+        Backend::Real => real_tray(app, events.clone()),
+        Backend::Recording => recording.seam(),
+    };
     Platform {
-        tray: match choices.tray {
-            Backend::Real => Box::new(NotBuilt::new("tray", "6.3")),
-            Backend::Recording => recording.seam(),
-        },
+        tray: Box::new(WithHideOnClose::new(tray, hides_on_close)),
         notifier: match choices.notifier {
             Backend::Real => Box::new(NotBuilt::new("notifications", "6.5b")),
             Backend::Recording => recording.seam(),
@@ -61,4 +66,14 @@ pub fn build(
         // Present and hide are Tauri's own calls, the same in every run.
         main_window: Box::new(TauriMainWindow::new(app.clone())),
     }
+}
+
+#[cfg(target_os = "linux")]
+fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
+    Box::new(super::linux::tray::KsniTray::new(app, events))
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn real_tray(app: &AppHandle, events: PlatformSink) -> Box<dyn Tray> {
+    Box::new(super::tray_tauri::TauriTray::new(app.clone(), events))
 }

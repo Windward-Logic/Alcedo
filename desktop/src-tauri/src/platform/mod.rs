@@ -19,14 +19,19 @@
 
 pub mod choose;
 mod clipboard;
+pub mod close_to_tray;
 pub mod e2e_backends;
 pub mod fakes;
 #[cfg(test)]
 mod guard_tests;
+#[cfg(target_os = "linux")]
+mod linux;
 mod main_window;
 mod not_built;
 pub mod real;
 mod save_dialog;
+#[cfg(any(windows, target_os = "macos"))]
+mod tray_tauri;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

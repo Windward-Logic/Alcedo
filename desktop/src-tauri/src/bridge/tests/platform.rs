@@ -14,7 +14,7 @@ use alcedo_app::state::desktop::network::{NetworkEvent, NetworkLevel};
 use alcedo_app::state::desktop::notifying::{
     NotificationAction, NotificationEvent, NotificationRequest, NotifyCall,
 };
-use alcedo_app::state::desktop::tray::{TrayCall, TrayEvent, TrayLabels};
+use alcedo_app::state::desktop::tray::{TrayCall, TrayLabels};
 use alcedo_app::state::desktop::window_state::WindowCall;
 
 use super::*;
@@ -22,15 +22,15 @@ use crate::bridge::resources::ResourceCache;
 use crate::bridge::{Bridge, Request};
 
 /// A bridge that is not running, to hand calls to.
-struct Idle {
-    bridge: Bridge<FakeHost>,
+pub(super) struct Idle {
+    pub(super) bridge: Bridge<FakeHost>,
     /// The bridge holds its replies' sender weakly; this keeps it open.
     _requests: mpsc::UnboundedSender<Request>,
     /// What the seams send back.
     replies: mpsc::UnboundedReceiver<Request>,
 }
 
-fn idle_bridge(platform: &Recording) -> Idle {
+pub(super) fn idle_bridge(platform: &Recording) -> Idle {
     let (requests_tx, requests_rx) = mpsc::unbounded_channel();
     let (patches, _) = mpsc::unbounded_channel();
     let (engine_commands, _) = flume::unbounded();
@@ -178,9 +178,6 @@ fn a_save_dialogs_answer_comes_back_as_a_platform_event() {
 async fn os_events_reach_no_seam_until_their_tasks() {
     let app = start(MockFixture::standard(base()));
     for event in [
-        PlatformEvent::Tray(TrayEvent::Activate),
-        PlatformEvent::Tray(TrayEvent::ShowWindow),
-        PlatformEvent::Tray(TrayEvent::Quit),
         PlatformEvent::Notification(NotificationEvent::Action {
             notification: 1,
             action: NotificationAction::Default,
@@ -202,7 +199,6 @@ async fn os_events_reach_no_seam_until_their_tasks() {
         .unwrap();
     assert_eq!(app.platform.calls(), []);
     let recorded = app.recorded.lock().unwrap();
-    assert_eq!(recorded.quits, 0, "the tray's Quit is not built yet");
     assert!(recorded.saved.is_empty(), "nothing saved");
 }
 

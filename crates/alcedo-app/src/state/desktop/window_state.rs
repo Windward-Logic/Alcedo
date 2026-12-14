@@ -40,12 +40,10 @@ pub(in crate::state) struct WindowState {
     focused: bool,
 }
 
-pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, _out: &mut Outcome) {
+pub(super) fn on_event(state: &mut AppState, event: MainWindowEvent, out: &mut Outcome) {
     match event {
         MainWindowEvent::Focused { focused } => state.desktop.window.focused = focused,
-        MainWindowEvent::CloseRequested => {
-            tracing::debug!("main window close: close to tray not built yet (6.3)");
-        }
+        MainWindowEvent::CloseRequested => super::tray::on_close_requested(state, out),
         MainWindowEvent::Moved { .. } | MainWindowEvent::Resized { .. } => {
             tracing::debug!(?event, "main window state: not built yet (6.9a)");
         }

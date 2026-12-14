@@ -52,6 +52,7 @@ mod sign_in;
 mod sign_in_places;
 mod signing;
 mod snippets_prefs;
+mod tray;
 mod windows;
 
 /// A plain click on a row.
