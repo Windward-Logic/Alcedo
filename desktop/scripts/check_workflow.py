@@ -13,7 +13,8 @@ The owner's rules for this workflow, checked without actionlint or GitHub:
   * actions are pinned by major version (`@v4`), never a branch (the one
     exception is `dtolnay/rust-toolchain@stable`, whose ref is the Rust channel);
   * nothing publishes a release;
-  * a job that may run on Windows runs its steps in bash, not pwsh.
+  * a job that may run on Windows runs its steps in bash, not pwsh;
+  * crates are fetched before the licence notice is written (it reads them offline).
 PyYAML reads the key `on:` as the boolean True, so both are looked up.
 Exit 0 when clean, 1 with one line per problem.
 """
@@ -38,6 +39,7 @@ SECRET_SHAPES = {
 PINNED_ACTION = re.compile(r"^[\w.-]+/[\w./-]+@v\d+$|^dtolnay/rust-toolchain@stable$")
 RELEASE_PUBLISHERS = ("action-gh-release", "create-release", "gh release", "upload-release-asset")
 BUNDLE_ENV = "ALCEDO_MICROSOFT_CLIENT_ID"
+NOTICE_SCRIPTS = ("bundle_inputs.py", "bundle-linux.sh")
 
 
 def _triggers(doc: dict) -> object:
@@ -158,6 +160,21 @@ def _check_windows_shell(doc: dict) -> list[str]:
     return problems
 
 
+def _check_fetch_before_notice(doc: dict) -> list[str]:
+    """`bundle_inputs.py` (also run by `bundle-linux.sh`) writes the licence notice with
+    `cargo metadata --offline`, which fails unless the crates are already fetched."""
+    problems = []
+    for job_name, job in _jobs(doc).items():
+        fetched = False
+        for step in job.get("steps") or []:
+            run = str(step.get("run") or "")
+            scripts = [script for script in NOTICE_SCRIPTS if script in run]
+            if scripts and not fetched:
+                problems.append(f"job {job_name}: run `cargo fetch` before {scripts[0]}")
+            fetched = fetched or "cargo fetch" in run
+    return problems
+
+
 def check(text: str) -> list[str]:
     """Return one message per rule the workflow text breaks."""
     try:
@@ -173,6 +190,7 @@ def check(text: str) -> list[str]:
         + _check_bundle_env(doc)
         + _check_steps(doc)
         + _check_windows_shell(doc)
+        + _check_fetch_before_notice(doc)
     )
 
 

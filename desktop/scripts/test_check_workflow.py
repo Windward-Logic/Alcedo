@@ -77,6 +77,14 @@ class CheckWorkflowTests(unittest.TestCase):
         ):
             self.assertEqual(cw.check(fixed), [])
 
+    def test_the_licence_notice_needs_the_crates_fetched_first(self):
+        # bundle_inputs.py runs `cargo metadata --offline`, which fails on a cold cache.
+        cold = planted("      - run: echo hi", "      - run: python3 scripts/bundle_inputs.py")
+        problems = cw.check(cold)
+        self.assertTrue(any("cargo fetch" in p for p in problems), problems)
+        fetched = planted("      - run: echo hi", "      - run: cargo fetch --locked\n      - run: bash scripts/bundle-linux.sh")
+        self.assertEqual(cw.check(fetched), [])
+
     def test_bundle_env_may_come_from_secrets(self):
         text = planted("vars.ALCEDO", "secrets.ALCEDO")
         self.assertEqual(cw.check(text), [])
