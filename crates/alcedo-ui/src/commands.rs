@@ -823,13 +823,57 @@ pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDe
         .iter()
         .filter(|entry| entry.default_accel.is_some())
         .find(|entry| {
-            entry.id != except_id && effective_accel(entry.id).as_deref() == Some(normalized)
+            entry.id != except_id
+                && effective_accel(entry.id)
+                    .is_some_and(|effective| same_accel(normalized, &effective))
         })
+}
+
+/// Whether two accelerator texts are the same key press. GTK names a pressed
+/// Ctrl+R `<Control>r` where the defaults say `<Primary>r`, so text is
+/// compared as keys: letter case does not matter, and Shift does not for a
+/// symbol some keyboards need it for (`?`). Text GTK cannot parse is
+/// compared as written.
+fn same_accel(a: &str, b: &str) -> bool {
+    use relm4::gtk::gdk::ModifierType;
+    let (Some((key_a, mods_a)), Some((key_b, mods_b))) = (
+        relm4::gtk::accelerator_parse(a),
+        relm4::gtk::accelerator_parse(b),
+    ) else {
+        return a.trim() == b.trim();
+    };
+    let shift_counts = key_a.to_unicode().is_none_or(char::is_alphabetic);
+    let mut mask = ModifierType::CONTROL_MASK
+        | ModifierType::ALT_MASK
+        | ModifierType::SUPER_MASK
+        | ModifierType::META_MASK;
+    if shift_counts {
+        mask |= ModifierType::SHIFT_MASK;
+    }
+    key_a.to_lower() == key_b.to_lower() && (mods_a & mask) == (mods_b & mask)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GTK 4 names the key a person presses `<Control>r` (and Shift+Ctrl+?
+    /// `<Shift><Control>question`), while the defaults say `<Primary>r` and
+    /// `<Primary>question`: the same keys.
+    #[test]
+    fn a_key_is_in_use_however_gtk_spells_it() {
+        crate::test_helpers::gtk_test_run(|| {
+            assert!(same_accel("<Control>r", "<Primary>r"));
+            assert!(same_accel("<Shift>I", "<Shift>i"));
+            assert!(same_accel("<Shift><Control>question", "<Primary>question"));
+            assert!(
+                !same_accel("<Control><Shift>r", "<Primary>r"),
+                "Shift makes another key"
+            );
+            assert!(!same_accel("<Control>r", "<Control>t"));
+            assert!(same_accel("not a key", "not a key"));
+        });
+    }
 
     #[test]
     fn fuzzy_empty_needle_scores_zero() {
