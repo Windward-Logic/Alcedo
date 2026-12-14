@@ -1,0 +1,20 @@
+/* The network icon at the end of the status bar: 12 px and in the text
+   colour, as GNOME's; the parts of a "not online" icon that are faded, and
+   the red mark of a limited network. */
+.status-network {
+  display: inline-flex;
+  align-items: center;
+  color: var(--window-fg);
+}
+
+.status-network-faded {
+  opacity: 0.35;
+}
+
+.status-network-badge {
+  fill: var(--destructive-fg);
+}
+
+.status-network-badge-mark {
+  stroke: var(--window-bg);
+}

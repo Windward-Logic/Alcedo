@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
+import type { NetworkDto } from '../bindings/NetworkDto';
+import type { NetworkStateDto } from '../bindings/NetworkStateDto';
 import type { StatusDto } from '../bindings/StatusDto';
 import { Icon } from './Icon';
+import './StatusBar.css';
 
 /** GNOME keeps the spinner for at least this long, so a sync that ends at
  * once does not flash. */
@@ -16,8 +19,9 @@ interface Props {
   onRefreshClock(): void;
 }
 
-/** Sync state, folder, counts, position and last sync, in GNOME's order.
- * Rust writes every word; the state at the left opens the activity log. */
+/** Sync state, folder, counts, position, last sync and the network, in
+ * GNOME's order. Rust writes every word; the state at the left opens the
+ * activity log. */
 export function StatusBar({ status, onRun, onRefreshClock }: Props) {
   useEffect(() => {
     const timer = window.setInterval(onRefreshClock, CLOCK_MS);
@@ -45,7 +49,78 @@ export function StatusBar({ status, onRun, onRefreshClock }: Props) {
         </>
       )}
       <span className="status-last-sync">{status.last_sync_text}</span>
+      {status.network && <NetworkIcon network={status.network} />}
     </footer>
+  );
+}
+
+/** Line art in the manner of GNOME's network icons: both arrows when
+ * online; faded arrows under a mark when not (GNOME draws Local with the
+ * Offline icon too); faded signal bars with three dots behind a sign-in
+ * page. */
+const ARROWS = 'M2.5 5h10M10 2.5L12.5 5 10 7.5M13.5 11h-10M6 8.5L3.5 11 6 13.5';
+const ARROWS_UNDER_A_MARK = 'M2.5 5h9M9.5 2.5L12 5 9.5 7.5M8 10.5H3.5M6 8L3.5 10.5 6 13';
+const BARS = 'M3 13.5v-2M6.3 13.5v-4M9.7 13.5v-6M13 13.5v-8';
+const CROSS = 'M10.5 10.5l3 3M13.5 10.5l-3 3';
+
+function networkArt(state: NetworkStateDto) {
+  switch (state) {
+    case 'online':
+      return <path d={ARROWS} />;
+    case 'limited':
+      return (
+        <>
+          <path className="status-network-faded" d={ARROWS_UNDER_A_MARK} />
+          <circle className="status-network-badge" cx="11.5" cy="11.5" r="3.5" stroke="none" />
+          <path className="status-network-badge-mark" d="M10 11.5h3" />
+        </>
+      );
+    case 'portal':
+      return (
+        <>
+          <path className="status-network-faded" d={BARS} />
+          <g stroke="none" fill="currentColor">
+            <circle cx="4.5" cy="5" r="1.4" />
+            <circle cx="8" cy="5" r="1.4" />
+            <circle cx="11.5" cy="5" r="1.4" />
+          </g>
+        </>
+      );
+    case 'local':
+    case 'offline':
+      return (
+        <>
+          <path className="status-network-faded" d={ARROWS_UNDER_A_MARK} />
+          <path d={CROSS} />
+        </>
+      );
+  }
+}
+
+/** The network state as an icon, its words as tooltip and name (GNOME
+ * labels the icon the same way). */
+function NetworkIcon({ network }: { network: NetworkDto }) {
+  return (
+    <span
+      className={`status-network status-network-${network.state}`}
+      role="img"
+      aria-label={network.caption}
+      title={network.caption}
+    >
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {networkArt(network.state)}
+      </svg>
+    </span>
   );
 }
 

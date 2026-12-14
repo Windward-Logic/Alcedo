@@ -60,4 +60,20 @@ describe('StatusBar', () => {
     const { view } = bar(status);
     expect(view.container.querySelector('.status-spinner')).toBeNull();
   });
+
+  it('shows no network icon while Rust knows no network state', () => {
+    bar(status);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it("names the network state with Rust's words, last in the bar", () => {
+    const { view, again } = bar({ ...status, network: { state: 'offline', caption: 'Offline' } });
+    const icon = screen.getByRole('img', { name: 'Offline' });
+    expect(icon).toHaveAttribute('title', 'Offline');
+    expect(view.container.querySelector('.status-bar')?.lastElementChild).toBe(icon);
+
+    again({ ...status, network: { state: 'portal', caption: 'Captive portal' } });
+    expect(screen.getByRole('img', { name: 'Captive portal' })).toHaveClass('status-network-portal');
+    expect(screen.queryByRole('img', { name: 'Offline' })).toBeNull();
+  });
 });
