@@ -373,3 +373,34 @@ fn copy_code_with_clean_up_from_a_window_trashes_the_message_and_closes_the_wind
     assert_eq!(toast.text, "Code copied. Moved to Trash.");
     assert!(toast.undo && toast.message_window.is_none());
 }
+
+#[test]
+fn a_window_closes_when_its_account_is_removed_and_stays_for_another() {
+    let mut session = Session::inbox();
+    let id = session.row(1);
+    let account = session.state.list.find(id).unwrap().account_id;
+    let other = session
+        .state
+        .accounts
+        .iter()
+        .map(|account| account.id)
+        .find(|other| *other != account)
+        .expect("a second account");
+    open_window(&mut session, id);
+
+    let out = session
+        .state
+        .apply_event(SyncEvent::AccountRemoved(other), &base());
+    assert!(closed(&out).is_empty());
+    assert_eq!(windows(&session).len(), 1);
+
+    let out = session
+        .state
+        .apply_event(SyncEvent::AccountRemoved(account), &base());
+    assert_eq!(
+        closed(&out),
+        [id],
+        "its mail left the store with the account"
+    );
+    assert!(windows(&session).is_empty());
+}

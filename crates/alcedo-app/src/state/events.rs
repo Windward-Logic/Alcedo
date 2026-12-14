@@ -592,6 +592,19 @@ fn remove_account<Tz: TimeZone>(
         .collect();
     state.accounts.retain(|a| a.id != account);
     state.unread.remove(&account);
+    // Its mail left the store: a window showing one closes (decision 12).
+    let windows_of_account: Vec<_> = state
+        .window_readers
+        .iter()
+        .filter(|(_, reader)| {
+            reader
+                .pinned
+                .as_ref()
+                .is_some_and(|envelope| envelope.account_id == account)
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    message_windows::messages_left(state, &windows_of_account, out);
     let had_notice = state.auth_required.remove(&account).is_some();
     out.patch(PatchKind::Accounts {
         accounts: state.account_dtos(),
