@@ -815,6 +815,27 @@ pub fn scope_subtitle(scope: ShortcutScope) -> &'static str {
 }
 
 pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDef> {
+    accel_holder(trigger, except_id, effective_accel)
+}
+
+/// The command that would keep a key if `entry` got its default key back:
+/// another command may have taken that key since.
+pub fn default_accel_in_use(entry: &CommandDef) -> Option<&'static CommandDef> {
+    default_accel_holder(entry, effective_accel)
+}
+
+fn default_accel_holder(
+    entry: &CommandDef,
+    effective: impl Fn(&str) -> Option<String>,
+) -> Option<&'static CommandDef> {
+    accel_holder(entry.default_accel?, entry.id, effective)
+}
+
+fn accel_holder(
+    trigger: &str,
+    except_id: &str,
+    effective: impl Fn(&str) -> Option<String>,
+) -> Option<&'static CommandDef> {
     let normalized = trigger.trim();
     if normalized.is_empty() {
         return None;
@@ -824,8 +845,7 @@ pub fn accel_in_use(trigger: &str, except_id: &str) -> Option<&'static CommandDe
         .filter(|entry| entry.default_accel.is_some())
         .find(|entry| {
             entry.id != except_id
-                && effective_accel(entry.id)
-                    .is_some_and(|effective| same_accel(normalized, &effective))
+                && effective(entry.id).is_some_and(|accel| same_accel(normalized, &accel))
         })
 }
 
@@ -872,6 +892,27 @@ mod tests {
             );
             assert!(!same_accel("<Control>r", "<Control>t"));
             assert!(same_accel("not a key", "not a key"));
+        });
+    }
+
+    #[test]
+    fn restoring_a_default_key_another_command_holds_is_refused() {
+        crate::test_helpers::gtk_test_run(|| {
+            let select_all = catalog_entry("win.mail-select-all").unwrap();
+            let default = select_all.default_accel.unwrap();
+            // Reply was remapped to Select All's default key.
+            let effective = |id: &str| match id {
+                "win.mail-reply" => Some(default.to_string()),
+                other => catalog_entry(other).and_then(|e| e.default_accel.map(str::to_string)),
+            };
+            assert_eq!(
+                default_accel_holder(select_all, effective).map(|c| c.id),
+                Some("win.mail-reply")
+            );
+            // With Reply on its own key, the default is free.
+            let untouched =
+                |id: &str| catalog_entry(id).and_then(|e| e.default_accel.map(str::to_string));
+            assert!(default_accel_holder(select_all, untouched).is_none());
         });
     }
 
