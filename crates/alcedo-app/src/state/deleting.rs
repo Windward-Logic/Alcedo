@@ -72,6 +72,20 @@ fn remove<Tz: TimeZone>(
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
+    remove_known(state, split, &[], DeleteToast::Default, now, out);
+}
+
+/// [`remove`] for messages the list may not hold (a notification's): `known`
+/// are their rows, so Undo can bring them back. `trash_toast` is the toast's
+/// kind when some go to Trash.
+pub(super) fn remove_known<Tz: TimeZone>(
+    state: &mut AppState,
+    split: DeleteSplit,
+    known: &[Envelope],
+    trash_toast: DeleteToast,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
     let all: Vec<MessageId> = split
         .to_trash
         .iter()
@@ -80,7 +94,13 @@ fn remove<Tz: TimeZone>(
         .collect();
     let envelopes: Vec<Envelope> = all
         .iter()
-        .filter_map(|id| state.list.find(*id).cloned())
+        .filter_map(|id| {
+            state
+                .list
+                .find(*id)
+                .or_else(|| known.iter().find(|envelope| envelope.id == *id))
+                .cloned()
+        })
         .collect();
     let sources: Vec<(MessageId, FolderId)> =
         envelopes.iter().map(|e| (e.id, e.folder_id)).collect();
@@ -98,7 +118,7 @@ fn remove<Tz: TimeZone>(
     let kind = if split.to_trash.is_empty() {
         DeleteToast::Permanent
     } else {
-        DeleteToast::Default
+        trash_toast
     };
     state.removals.begin(kind, &all, sources, undoable);
     if !split.to_trash.is_empty() {
@@ -292,12 +312,12 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    fn is_trash(&self, folder: FolderId) -> bool {
+    pub(super) fn is_trash(&self, folder: FolderId) -> bool {
         self.folder(folder)
             .is_some_and(|folder| folder.special == SpecialUse::Trash)
     }
 
-    fn has_trash(&self, account: alcedo_core::AccountId) -> bool {
+    pub(super) fn has_trash(&self, account: alcedo_core::AccountId) -> bool {
         self.folders.get(&account).is_some_and(|folders| {
             folders
                 .iter()

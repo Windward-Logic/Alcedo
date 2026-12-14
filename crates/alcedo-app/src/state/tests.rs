@@ -34,6 +34,7 @@ mod help;
 mod keyboard;
 mod menus;
 mod moves;
+mod notifying;
 mod preferences;
 mod preferences_tabs;
 mod questions;

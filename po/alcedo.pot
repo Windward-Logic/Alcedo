@@ -3107,6 +3107,14 @@ msgid_plural "{n} selected"
 msgstr[0] ""
 msgstr[1] ""
 
+#: crates/alcedo-app/src/state/desktop/notifying.rs:502
+#: crates/alcedo-ui/src/mail/delete.rs:584
+#: crates/alcedo-ui/src/mail/delete.rs:589
+#: crates/alcedo-ui/src/mail/notify.rs:40
+#: crates/alcedo-ui/src/verification_code.rs:103
+msgid "Code copied"
+msgstr ""
+
 #: crates/alcedo-app/src/state/drafting.rs:255
 #: crates/alcedo-ui/src/mail/sync_events/send.rs:239
 msgid "Couldn't save to Drafts: {reason}"
@@ -4798,13 +4806,6 @@ msgstr ""
 
 #: crates/alcedo-ui/src/help.rs:347
 msgid "Help could not be loaded."
-msgstr ""
-
-#: crates/alcedo-ui/src/mail/delete.rs:584
-#: crates/alcedo-ui/src/mail/delete.rs:589
-#: crates/alcedo-ui/src/mail/notify.rs:39
-#: crates/alcedo-ui/src/verification_code.rs:103
-msgid "Code copied"
 msgstr ""
 
 #: crates/alcedo-ui/src/mail/drafts.rs:368

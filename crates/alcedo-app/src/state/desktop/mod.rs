@@ -85,6 +85,7 @@ pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Ou
 /// After every event and intent: the areas that follow what the screen
 /// shows (the unread count on the tray and the badge) send what changed.
 pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
+    notifying::refresh(state, out);
     tray::refresh(state, out);
     attention::refresh(state, out);
 }
