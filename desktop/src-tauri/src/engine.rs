@@ -2,8 +2,8 @@
 //! user's mail store, or the `MockEngine` on fixture data (`ALCEDO_MOCK`).
 
 use alcedo_app::mock::{AUTH_REQUIRED_MODE, SERVER_RULES_MODE};
-use alcedo_app::mock_extras::EXTRAS_MODE;
 use alcedo_app::mock_engine::{MockEngine, MockFixture, SyncRefusal};
+use alcedo_app::mock_extras::EXTRAS_MODE;
 use alcedo_core::{SyncEvent, UiCommand};
 use alcedo_store::{StoreError, StoreHandle};
 use alcedo_sync::{SyncExtensions, SyncRuntime};

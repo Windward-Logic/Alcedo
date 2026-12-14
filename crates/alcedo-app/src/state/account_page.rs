@@ -127,6 +127,8 @@ pub(super) fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) 
     });
     out.commands
         .push(UiCommand::RefreshSmtpEnvelopePolicy { account });
+    // GNOME asks for the account's keys as its page opens.
+    out.commands.push(UiCommand::PgpRefreshState { account });
 }
 
 /// Whether the open page holds changes (GNOME's `subpage_is_dirty`).

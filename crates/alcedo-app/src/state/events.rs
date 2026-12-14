@@ -65,6 +65,7 @@ pub(super) fn apply<Tz: TimeZone>(
                 .map(|known| known.email.clone());
             remove_account(state, account, now, &mut out);
             rules::account_removed(state, account);
+            pgp_keys::account_removed(state, account);
             sign_in::account_removed(state, account, &mut out);
             sending::account_removed(state, account, &mut out);
             composing::accounts_changed(state, &mut out);
@@ -471,6 +472,7 @@ fn engine_error(
         .map(|a| a.email.clone());
     let toast = sync_error_toast(email.as_deref(), message);
     account_page::engine_refused(state, account, message, &toast);
+    pgp_keys::engine_refused(state, account, message, &toast);
     let title = redact_url_userinfo(message);
     state.record_sync_failure(account, &title, message);
     let elapsed = state.utc_now() - state.started_at.unwrap_or_else(|| state.utc_now());

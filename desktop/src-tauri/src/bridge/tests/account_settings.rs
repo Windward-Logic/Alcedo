@@ -53,7 +53,7 @@ fn account_in(kind: &PatchKind, id: AccountId) -> Option<AccountDto> {
 
 impl Running {
     /// "Account Settings…" on `account`'s heading; the page.
-    async fn open_account_page(&mut self, seen: &mut Vec<String>, id: AccountId) -> u32 {
+    pub(super) async fn open_account_page(&mut self, seen: &mut Vec<String>, id: AccountId) -> u32 {
         // The engine announces its accounts first.
         self.collect_until(seen, |kind| account_in(kind, id)).await;
         self.bridge

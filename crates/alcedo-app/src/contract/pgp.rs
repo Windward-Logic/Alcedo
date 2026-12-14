@@ -13,6 +13,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::accounts::FormSecret;
+use super::dto::ConfirmDto;
+use super::preferences::RemoveAnswer;
 
 /// What the account page's OpenPGP group says, and what it can do now.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +34,8 @@ pub struct AccountPgpDto {
     pub can_remove: bool,
     /// The passphrase dialog, while one is open over the page.
     pub dialog: Option<PassphraseDialogDto>,
+    /// "Remove OpenPGP key?", while it is asked; Cancel is the default.
+    pub remove_question: Option<ConfirmDto>,
 }
 
 /// The rows' words, GNOME's msgids.
@@ -123,6 +127,12 @@ pub enum PgpAction {
     },
     /// The Remove OpenPGP key row: "Remove OpenPGP key?" is asked first.
     AskRemove,
+    /// The answer to "Remove OpenPGP key?" `question`: Remove, or Cancel
+    /// (and Escape).
+    AnswerRemove {
+        question: u32,
+        answer: RemoveAnswer,
+    },
 }
 
 /// The reader's OpenPGP banner: the status of the message, or an Autocrypt

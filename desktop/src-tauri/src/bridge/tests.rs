@@ -30,6 +30,7 @@ mod account_settings;
 mod add_account;
 mod attachments;
 mod launch;
+mod pgp_keys;
 mod platform;
 mod remove_account;
 mod sign_in;
@@ -66,6 +67,8 @@ struct Recorded {
     pick_parents: Vec<u32>,
     /// Photo dialogs shown.
     photo_picks: u32,
+    /// OpenPGP key file dialogs shown.
+    key_file_picks: u32,
     /// Help shown, and reloaded in a new theme, in order.
     help: Vec<(bool, HelpTopic, ThemeName)>,
 }
@@ -106,6 +109,12 @@ impl Host for FakeHost {
     fn pick_files(&self, composer: u32, images_only: bool, extensions: &[String], done: PickDone) {
         self.recorded.lock().unwrap().pick_parents.push(composer);
         self.pick(images_only, extensions, done);
+    }
+    fn pick_key_file(&self, done: PickDone) {
+        let mut recorded = self.recorded.lock().unwrap();
+        recorded.key_file_picks += 1;
+        // The person picks at once.
+        done(recorded.offered_files.clone());
     }
     fn pick_photo(&self, done: PickDone) {
         let mut recorded = self.recorded.lock().unwrap();

@@ -18,6 +18,10 @@ use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW};
 /// The picture types GNOME's photo dialog offers (JPEG, PNG, GIF, WebP).
 const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "gif", "webp"];
 
+/// The key files GNOME's import dialog offers (`pick_pgp_key_file`).
+const KEY_FILE_EXTENSIONS: &[&str] = &["asc", "gpg", "pgp"];
+const KEY_FILE_MIME_TYPE: &str = "application/pgp-keys";
+
 pub struct TauriHost {
     app: AppHandle,
     /// `None` when the system has no config folder: settings then last for
@@ -114,7 +118,7 @@ impl Host for TauriHost {
             parent,
             title,
             multiple: true,
-            images: images_only.then(|| extensions.to_vec()),
+            filter: images_only.then(|| PickFilter::images(extensions.to_vec())),
             all_files: true,
         };
         pick_with_dialog(&self.app, request, done);
@@ -132,13 +136,38 @@ impl Host for TauriHost {
             parent: MAIN_WINDOW.to_owned(),
             title: alcedo_i18n::tr!("Choose chip photo"),
             multiple: false,
-            images: Some(
+            filter: Some(PickFilter::images(
                 PHOTO_EXTENSIONS
                     .iter()
                     .map(|ext| (*ext).to_owned())
                     .collect(),
-            ),
+            )),
             all_files: false,
+        };
+        pick_with_dialog(&self.app, request, done);
+    }
+
+    fn pick_key_file(&self, done: PickDone) {
+        // A test run answers for the dialog, which cannot be driven.
+        #[cfg(debug_assertions)]
+        if let Some(paths) = crate::e2e_files::offered_files() {
+            done(paths);
+            return;
+        }
+        // GNOME's filter, with "All files" beside it.
+        let request = PickDialog {
+            parent: MAIN_WINDOW.to_owned(),
+            title: alcedo_i18n::tr!("Import OpenPGP key"),
+            multiple: false,
+            filter: Some(PickFilter {
+                name: alcedo_i18n::tr!("OpenPGP keys"),
+                mime_types: vec![KEY_FILE_MIME_TYPE.to_owned()],
+                extensions: KEY_FILE_EXTENSIONS
+                    .iter()
+                    .map(|ext| (*ext).to_owned())
+                    .collect(),
+            }),
+            all_files: true,
         };
         pick_with_dialog(&self.app, request, done);
     }
@@ -304,17 +333,36 @@ fn save_with_dialog(_app: &AppHandle, _file_name: String, _text: String, done: S
     done(alcedo_app::state::SaveOutcome::Failed);
 }
 
-/// An "open" dialog: over which window, named what, for one picture or
-/// several files.
+/// An "open" dialog: over which window, named what, for one file or
+/// several.
 struct PickDialog {
     /// The window it stands over (the main window when that one is gone).
     parent: String,
     title: String,
     multiple: bool,
-    /// Pictures first, with these types besides `image/*`.
-    images: Option<Vec<String>>,
+    /// The files offered first.
+    filter: Option<PickFilter>,
     /// "All files" as another choice.
     all_files: bool,
+}
+
+/// A named choice of file types in the dialog.
+struct PickFilter {
+    name: String,
+    mime_types: Vec<String>,
+    /// Extensions without the dot.
+    extensions: Vec<String>,
+}
+
+impl PickFilter {
+    /// Pictures, with these types besides `image/*`.
+    fn images(extensions: Vec<String>) -> Self {
+        Self {
+            name: alcedo_i18n::tr!("Images"),
+            mime_types: vec!["image/*".to_owned()],
+            extensions,
+        }
+    }
 }
 
 /// The system's "open" dialog. `done` hears the files, or none when the
@@ -338,15 +386,17 @@ fn pick_with_dialog(app: &AppHandle, request: PickDialog, done: PickDone) {
             Some(&alcedo_i18n::tr!("Cancel")),
         );
         dialog.set_select_multiple(request.multiple);
-        if let Some(extensions) = &request.images {
-            let images = gtk::FileFilter::new();
-            images.set_name(Some(&alcedo_i18n::tr!("Images")));
-            images.add_mime_type("image/*");
-            for extension in extensions {
-                images.add_pattern(&format!("*.{extension}"));
+        if let Some(choice) = &request.filter {
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some(&choice.name));
+            for mime_type in &choice.mime_types {
+                filter.add_mime_type(mime_type);
             }
-            dialog.add_filter(images.clone());
-            dialog.set_filter(&images);
+            for extension in &choice.extensions {
+                filter.add_pattern(&format!("*.{extension}"));
+            }
+            dialog.add_filter(filter.clone());
+            dialog.set_filter(&filter);
         }
         if request.all_files {
             let all_files = gtk::FileFilter::new();
@@ -378,8 +428,8 @@ fn pick_with_dialog(app: &AppHandle, request: PickDialog, done: PickDone) {
 fn pick_with_dialog(_app: &AppHandle, request: PickDialog, done: PickDone) {
     tauri::async_runtime::spawn(async move {
         let mut dialog = rfd::AsyncFileDialog::new().set_title(request.title);
-        if let Some(extensions) = &request.images {
-            dialog = dialog.add_filter(alcedo_i18n::tr!("Images"), extensions);
+        if let Some(choice) = &request.filter {
+            dialog = dialog.add_filter(&choice.name, &choice.extensions);
         }
         let picked = if request.multiple {
             dialog.pick_files().await.unwrap_or_default()

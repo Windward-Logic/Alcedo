@@ -102,6 +102,8 @@ pub(super) enum Question {
     RemoveAccount,
     /// "Restore default shortcuts?".
     RestoreShortcuts,
+    /// "Remove OpenPGP key?" ([`super::pgp_keys`]).
+    RemovePgpKey,
 }
 
 /// "Preferences": open the window, or leave it as it is when open.

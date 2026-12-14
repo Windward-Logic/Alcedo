@@ -119,6 +119,12 @@ fn marked_account(state: &AppState, command: &UiCommand) -> Option<Option<Accoun
         UiCommand::RenameFolder { id, .. }
         | UiCommand::DeleteFolder(id)
         | UiCommand::EmptyFolder(id) => folder_account(*id),
+        UiCommand::PgpGenerate { account, .. }
+        | UiCommand::PgpImport { account, .. }
+        | UiCommand::PgpExportPublic { account }
+        | UiCommand::PgpSetSignOutgoing { account, .. }
+        | UiCommand::PgpDeleteKey { account }
+        | UiCommand::PgpAcceptPeer { account, .. } => Some(Some(*account)),
         UiCommand::UpsertIdentity(identity) => Some(Some(identity.account_id)),
         UiCommand::UpsertSignature(signature) => Some(Some(signature.account_id)),
         UiCommand::UpsertContact(_)

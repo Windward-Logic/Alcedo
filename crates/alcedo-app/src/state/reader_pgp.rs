@@ -4,7 +4,7 @@
 
 use alcedo_core::MessageId;
 
-use super::{AppState, IntentError, Outcome};
+use super::{AppState, IntentError, Outcome, pgp_keys};
 use crate::contract::{MessageAction, PgpBannerDto};
 
 /// What the banner keeps between intents, by message.
@@ -18,11 +18,15 @@ pub(super) fn banner_dto(_state: &AppState, _id: MessageId) -> Option<PgpBannerD
 
 /// "Use key", "Show details" and its close, for message `id`.
 pub(super) fn act(
-    _state: &mut AppState,
-    _id: MessageId,
-    _action: MessageAction,
-    _out: &mut Outcome,
+    state: &mut AppState,
+    id: MessageId,
+    action: MessageAction,
+    out: &mut Outcome,
 ) -> Result<(), IntentError> {
+    if action == MessageAction::AcceptAutocrypt {
+        pgp_keys::accept_autocrypt(state, id, out);
+        return Ok(());
+    }
     Err(IntentError::NotYet {
         what: "the reader's OpenPGP banner",
     })
@@ -31,11 +35,14 @@ pub(super) fn act(
 /// A message's sender offered a key through Autocrypt. The armoured key is
 /// kept by message; the page is only told the address and the fingerprint.
 pub(super) fn autocrypt_offer(
-    _state: &mut AppState,
-    _message: MessageId,
-    _email: String,
+    state: &mut AppState,
+    message: MessageId,
+    email: String,
     _fingerprint: String,
-    _armored: String,
+    armored: String,
     _out: &mut Outcome,
 ) {
+    // Kept with the account's keys (task 7.3, decision 6); the banner that
+    // shows it is 7.5's.
+    pgp_keys::keep_autocrypt_offer(state, message, email, armored);
 }

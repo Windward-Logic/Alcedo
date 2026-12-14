@@ -27,6 +27,11 @@ impl FormSecret {
     pub fn expose(&self) -> &str {
         &self.0
     }
+
+    /// Hand the text on to an engine command, still redacted.
+    pub fn into_secret(self) -> alcedo_core::SecretText {
+        alcedo_core::SecretText::from(self.0)
+    }
 }
 
 impl fmt::Debug for FormSecret {

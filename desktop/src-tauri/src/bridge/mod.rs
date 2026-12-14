@@ -42,10 +42,11 @@ use alcedo_app::contract::{
     RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ThemeName,
     ViewKey,
 };
+use alcedo_app::key_file::{KeyFileRefusal, read_key_file};
 use alcedo_app::state::SignInFailure;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::{AppState, Effect, IntentError, Outcome, SaveOutcome};
-use alcedo_core::{OAuthProvider, OAuthTokens, SyncEvent, UiCommand};
+use alcedo_core::{OAuthProvider, OAuthTokens, SecretText, SyncEvent, UiCommand};
 use alcedo_oauth::OpenAuthUrl;
 use chrono::{DateTime, Local};
 use tauri::http::Response;
@@ -94,6 +95,10 @@ pub trait Host: Send + 'static {
     /// Ask which picture to use as an account's chip photo: the system's
     /// file dialog over the main window, for one picture. Returns at once.
     fn pick_photo(&self, done: PickDone);
+    /// Ask which OpenPGP secret key file to import: the system's file
+    /// dialog over the main window, for one file, OpenPGP keys first
+    /// (GNOME's filter). Returns at once.
+    fn pick_key_file(&self, done: PickDone);
     /// Open the window of the message `composer`, named `title`, or bring it
     /// forward. Returns at once.
     fn show_composer_window(&self, composer: u32, title: &str);
@@ -228,6 +233,19 @@ enum Request {
         page: u32,
         pick: u32,
         result: Result<Vec<u8>, AvatarRefusal>,
+    },
+    /// The key file dialog of the pick `pick` ended with this file.
+    KeyFilePicked {
+        page: u32,
+        pick: u32,
+        path: PathBuf,
+    },
+    /// The key file of the pick `pick` was read off the bridge task. The
+    /// text is a `SecretText`: `Debug` cannot print it.
+    KeyFileRead {
+        page: u32,
+        pick: u32,
+        read: Result<SecretText, KeyFileRefusal>,
     },
     /// Files were read off the bridge task.
     FilesRead {
@@ -598,6 +616,20 @@ impl<H: Host> Bridge<H> {
                 let outcome = self.state.avatar_prepared(page, pick, result);
                 self.carry_out(outcome);
             }
+            Request::KeyFilePicked { page, pick, path } => {
+                let replies = self.replies.clone();
+                // A read of at most 1 MiB: still never on the bridge task.
+                tokio::task::spawn_blocking(move || {
+                    let read = read_key_file(&path);
+                    if let Some(replies) = replies.upgrade() {
+                        let _ = replies.send(Request::KeyFileRead { page, pick, read });
+                    }
+                });
+            }
+            Request::KeyFileRead { page, pick, read } => {
+                let outcome = self.state.pgp_key_file_read(page, pick, read);
+                self.carry_out(outcome);
+            }
             Request::FilesRead {
                 composer,
                 inline,
@@ -786,6 +818,20 @@ impl<H: Host> Bridge<H> {
                         let _ = replies.send(Request::AvatarPrepared { page, pick, result });
                     }
                 });
+            }
+            Effect::PickKeyFile { page, pick } => {
+                tracing::info!(page, "asking which OpenPGP key file to import");
+                let replies = self.replies.clone();
+                // The dialog answers on the window's thread: the read starts
+                // from the bridge task ([`Request::KeyFilePicked`]).
+                self.host.pick_key_file(Box::new(move |paths| {
+                    let Some(path) = paths.into_iter().next() else {
+                        return;
+                    };
+                    if let Some(replies) = replies.upgrade() {
+                        let _ = replies.send(Request::KeyFilePicked { page, pick, path });
+                    }
+                }));
             }
             Effect::AutosaveSoon { composer } => self.restart_autosave(composer),
             Effect::HoldSend { send, seconds } => {

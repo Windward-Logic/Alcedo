@@ -226,6 +226,12 @@ pub enum Effect {
     /// (`crate::avatar_rules`), without blocking; the answer comes back as
     /// [`AppState::avatar_prepared`] with `page` and `pick`.
     PrepareAvatar { page: u32, pick: u32, path: PathBuf },
+    /// Show the system's file dialog for an OpenPGP secret key over the
+    /// account page `page`, then read the file off this task
+    /// ([`crate::key_file::read_key_file`]); the text comes back as
+    /// [`AppState::pgp_key_file_read`] with `page` and `pick`, never through
+    /// an effect or the webview.
+    PickKeyFile { page: u32, pick: u32 },
     /// Show the help window at `topic` in `theme`, or move the open one
     /// there and bring it forward.
     OpenHelp {
@@ -316,6 +322,8 @@ pub enum IntentError {
     UnknownIdentity,
     #[error("that signature dialog is not open")]
     NoSignatureDialog,
+    #[error("that passphrase dialog is not open")]
+    NoPassphraseDialog,
     #[error("setting {key} is out of range")]
     SettingOutOfRange { key: &'static str },
     #[error("setting {key} is not a value it may take")]
@@ -620,6 +628,7 @@ impl AppState {
     fn refresh_areas(&mut self, out: &mut Outcome) {
         auth_banner::refresh(self, out);
         preferences::refresh(self, out);
+        pgp_keys::settle(self);
         contacts::refresh(self, out);
         rules::refresh(self, out);
         help::refresh(self, out);
