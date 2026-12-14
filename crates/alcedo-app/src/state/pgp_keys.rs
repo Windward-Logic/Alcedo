@@ -35,8 +35,8 @@ use super::account_page;
 use super::preferences::{self, Question};
 use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::contract::{
-    AccountPgpDto, AccountPgpLabels, ConfirmDto, PassphraseDialogDto, PassphraseKind, PgpAction,
-    RemoveAnswer,
+    AccountPgpDto, AccountPgpLabels, ConfirmDto, FormSecret, PassphraseDialogDto, PassphraseKind,
+    PgpAction, RemoveAnswer,
 };
 use crate::key_file::KeyFileRefusal;
 
@@ -115,88 +115,16 @@ pub(super) fn act(
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let account = account_page::page_mut(state, page)?.account;
+    let on = Row { page, account };
     match action {
         PgpAction::AskGenerate => open_dialog(state, page, account, DialogKind::Generate),
         PgpAction::Generate {
             dialog,
             passphrase,
             confirm,
-        } => {
-            let open = dialog_mut(state, page, dialog)?;
-            if !matches!(open.kind, DialogKind::Generate) {
-                return Err(IntentError::NoPassphraseDialog);
-            }
-            let refusal = if passphrase.is_empty() {
-                Some(DialogError::Empty)
-            } else if passphrase != confirm {
-                Some(DialogError::Mismatch)
-            } else {
-                None
-            };
-            if let Some(refusal) = refusal {
-                tracing::info!(page, ?refusal, "new OpenPGP key: passphrase refused");
-                open.error = Some(refusal);
-                return Ok(());
-            }
-            state.pgp_keys.dialog = None;
-            if has_key(state, account) {
-                return Ok(());
-            }
-            tracing::info!(page, account = ?account, "generating an OpenPGP key");
-            send(
-                state,
-                account,
-                UiCommand::PgpGenerate {
-                    account,
-                    passphrase: passphrase.into_secret(),
-                },
-                out,
-            );
-        }
-        PgpAction::PickKeyFile => {
-            if has_key(state, account) {
-                return Ok(());
-            }
-            let keys = &mut state.pgp_keys;
-            keys.last_pick = keys.last_pick.wrapping_add(1);
-            keys.picking = Some((page, keys.last_pick));
-            tracing::info!(page, "asking which OpenPGP key file to import");
-            out.effects.push(Effect::PickKeyFile {
-                page,
-                pick: keys.last_pick,
-            });
-        }
-        PgpAction::Import { dialog, passphrase } => {
-            dialog_mut(state, page, dialog)?;
-            let Some(PassphraseDialog {
-                kind: DialogKind::Import { key },
-                ..
-            }) = state.pgp_keys.dialog.take()
-            else {
-                return Err(IntentError::NoPassphraseDialog);
-            };
-            if has_key(state, account) {
-                return Ok(());
-            }
-            // Blank: the key is not encrypted (GNOME).
-            let passphrase = (!passphrase.is_empty()).then(|| passphrase.into_secret());
-            tracing::info!(
-                page,
-                account = ?account,
-                encrypted = passphrase.is_some(),
-                "importing an OpenPGP key"
-            );
-            send(
-                state,
-                account,
-                UiCommand::PgpImport {
-                    account,
-                    armored: key,
-                    passphrase,
-                },
-                out,
-            );
-        }
+        } => generate(state, on, dialog, passphrase, &confirm, out)?,
+        PgpAction::PickKeyFile => pick_key_file(state, on, out),
+        PgpAction::Import { dialog, passphrase } => import(state, on, dialog, passphrase, out)?,
         PgpAction::CancelDialog { dialog } => {
             if dialog_mut(state, page, dialog).is_ok() {
                 tracing::info!(page, "passphrase dialog cancelled");
@@ -209,46 +137,142 @@ pub(super) fn act(
                 send(state, account, UiCommand::PgpExportPublic { account }, out);
             }
         }
-        PgpAction::SetSignOutgoing { on } => {
-            let Some(keys) = state
-                .pgp_keys
-                .by_account
-                .get_mut(&account)
-                .filter(|keys| keys.own.is_some())
-            else {
-                return Ok(());
-            };
-            if keys.sign_outgoing == on {
-                return Ok(());
-            }
-            keys.sign_outgoing = on;
-            tracing::info!(page, account = ?account, on, "sign outgoing mail");
-            send(
-                state,
-                account,
-                UiCommand::PgpSetSignOutgoing {
-                    account,
-                    enabled: on,
-                },
-                out,
-            );
-        }
+        PgpAction::SetSignOutgoing { on: enabled } => set_sign_outgoing(state, on, enabled, out),
         PgpAction::AskRemove => {
             if has_key(state, account) && preferences::ask(state, Question::RemovePgpKey) {
                 tracing::info!(page, "asking before removing the OpenPGP key");
             }
         }
         PgpAction::AnswerRemove { question, answer } => {
-            if !preferences::take_question(state, question, Question::RemovePgpKey) {
-                return Ok(());
-            }
-            if answer == RemoveAnswer::Remove {
+            if preferences::take_question(state, question, Question::RemovePgpKey)
+                && answer == RemoveAnswer::Remove
+            {
                 tracing::info!(page, account = ?account, "removing the OpenPGP key");
                 send(state, account, UiCommand::PgpDeleteKey { account }, out);
             }
         }
     }
     Ok(())
+}
+
+/// The account page a row was used on, and its account.
+#[derive(Clone, Copy)]
+struct Row {
+    page: u32,
+    account: AccountId,
+}
+
+/// Continue in the Generate dialog: the pair checked, then the command.
+fn generate(
+    state: &mut AppState,
+    on: Row,
+    dialog: u32,
+    passphrase: FormSecret,
+    confirm: &FormSecret,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let open = dialog_mut(state, on.page, dialog)?;
+    if !matches!(open.kind, DialogKind::Generate) {
+        return Err(IntentError::NoPassphraseDialog);
+    }
+    let refusal = if passphrase.is_empty() {
+        Some(DialogError::Empty)
+    } else if passphrase != *confirm {
+        Some(DialogError::Mismatch)
+    } else {
+        None
+    };
+    if let Some(refusal) = refusal {
+        tracing::info!(
+            page = on.page,
+            ?refusal,
+            "new OpenPGP key: passphrase refused"
+        );
+        open.error = Some(refusal);
+        return Ok(());
+    }
+    state.pgp_keys.dialog = None;
+    if has_key(state, on.account) {
+        return Ok(());
+    }
+    tracing::info!(page = on.page, account = ?on.account, "generating an OpenPGP key");
+    let command = UiCommand::PgpGenerate {
+        account: on.account,
+        passphrase: passphrase.into_secret(),
+    };
+    send(state, on.account, command, out);
+    Ok(())
+}
+
+/// The Import key row: the system's file dialog, then Rust reads the file.
+fn pick_key_file(state: &mut AppState, on: Row, out: &mut Outcome) {
+    if has_key(state, on.account) {
+        return;
+    }
+    let keys = &mut state.pgp_keys;
+    keys.last_pick = keys.last_pick.wrapping_add(1);
+    keys.picking = Some((on.page, keys.last_pick));
+    tracing::info!(page = on.page, "asking which OpenPGP key file to import");
+    out.effects.push(Effect::PickKeyFile {
+        page: on.page,
+        pick: keys.last_pick,
+    });
+}
+
+/// Continue in the Import dialog: the held key and the passphrase go to the
+/// engine; blank means the key is not encrypted (GNOME).
+fn import(
+    state: &mut AppState,
+    on: Row,
+    dialog: u32,
+    passphrase: FormSecret,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    dialog_mut(state, on.page, dialog)?;
+    let Some(PassphraseDialog {
+        kind: DialogKind::Import { key },
+        ..
+    }) = state.pgp_keys.dialog.take()
+    else {
+        return Err(IntentError::NoPassphraseDialog);
+    };
+    if has_key(state, on.account) {
+        return Ok(());
+    }
+    let passphrase = (!passphrase.is_empty()).then(|| passphrase.into_secret());
+    tracing::info!(
+        page = on.page,
+        account = ?on.account,
+        encrypted = passphrase.is_some(),
+        "importing an OpenPGP key"
+    );
+    let command = UiCommand::PgpImport {
+        account: on.account,
+        armored: key,
+        passphrase,
+    };
+    send(state, on.account, command, out);
+    Ok(())
+}
+
+/// The Sign outgoing mail switch: only with a key (GNOME greys it out
+/// without one). The switch shows the new value at once.
+fn set_sign_outgoing(state: &mut AppState, on: Row, enabled: bool, out: &mut Outcome) {
+    let Some(keys) = state
+        .pgp_keys
+        .by_account
+        .get_mut(&on.account)
+        .filter(|keys| keys.own.is_some() && keys.sign_outgoing != enabled)
+    else {
+        return;
+    };
+    keys.sign_outgoing = enabled;
+    tracing::info!(page = on.page, account = ?on.account, enabled, "sign outgoing mail");
+    let command = UiCommand::PgpSetSignOutgoing {
+        account: on.account,
+        enabled,
+    };
+    send(state, on.account, command, out);
 }
 
 /// Open the passphrase dialog over `page`, in place of any other.
