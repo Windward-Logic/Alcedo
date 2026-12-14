@@ -2,6 +2,7 @@
 
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -62,6 +63,21 @@ class RpmReader(unittest.TestCase):
         bad = {**GOOD, 1116: (4, [0, 7])}
         with self.assertRaises(cp.PackageError):
             cp.read_rpm(rpm(bad))
+
+    def test_rejects_tags_of_the_wrong_type(self):
+        for tag, wrong in ((1118, (4, [1, 2])), (1117, (4, [1, 2])), (1116, (8, ["a", "b"])),
+                           (1049, (4, [1])), (1000, (4, [1]))):
+            with self.subTest(tag=tag), self.assertRaises(cp.PackageError):
+                cp.read_rpm(rpm({**GOOD, tag: wrong}))
+
+    def test_a_bad_payload_is_a_package_error(self):
+        main = {**GOOD, 1125: (6, "gzip")}
+        with tempfile.TemporaryDirectory() as work:
+            for payload in (b"", b"\x1f\x8b\x08\0not gzip", b"plain bytes"):
+                package = Path(work) / "x.rpm"
+                package.write_bytes(rpm(main) + payload)
+                with self.subTest(payload=payload), self.assertRaises(cp.PackageError):
+                    cp.open_rpm(package, Path(work) / f"out{len(payload)}", set())
 
     def test_flags_a_scriptlet_and_a_wrong_name(self):
         bad = {**GOOD, 1000: (6, "alcedo"), 1024: (6, "echo hi")}

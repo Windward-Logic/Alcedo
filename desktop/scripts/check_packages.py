@@ -19,12 +19,14 @@ run the runtime. Extracted files go to a folder under BUNDLE_DIR's parent
 """
 
 import gzip
+import io
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
@@ -75,6 +77,12 @@ PRO_EXEMPT_ROOTS = ("/usr/share/glib-2.0/schemas/",)
 SCRIPT_TAGS = {1023: "PREIN", 1024: "POSTIN", 1025: "PREUN", 1026: "POSTUN"}
 MAINTAINER_SCRIPTS = {"preinst", "postinst", "prerm", "postrm", "config"}
 MAX_RPM_HEADER = 16 * 1024 * 1024
+# The unpacked rpm payload; ours is under 100 MB.
+MAX_RPM_PAYLOAD = 1024 * 1024 * 1024
+# Tags whose values the checks use, by the type each must have.
+RPM_STRING_TAGS = (1000, 1001, 1002, 1022, 1125)
+RPM_STRING_LIST_TAGS = (1049, 1117, 1118)
+RPM_INT_LIST_TAGS = (1116,)
 
 
 class PackageError(Exception):
@@ -182,6 +190,22 @@ def _read_value(store: bytes, kind: int, offset: int, items: int, tag: int):
     return None  # a type we do not read (binary, int16...) is still counted as present
 
 
+def _check_tag_types(tags: dict) -> None:
+    """Each tag the checks read has the type they expect, or is absent."""
+    def is_list_of(value, kind):
+        return isinstance(value, list) and all(isinstance(item, kind) for item in value)
+
+    for tag in RPM_STRING_TAGS:
+        if tags.get(tag) is not None and not isinstance(tags[tag], str):
+            raise PackageError(f"rpm: tag {tag} is not a string")
+    for tag in RPM_STRING_LIST_TAGS:
+        if tags.get(tag) is not None and not is_list_of(tags[tag], str):
+            raise PackageError(f"rpm: tag {tag} is not a list of strings")
+    for tag in RPM_INT_LIST_TAGS:
+        if tags.get(tag) is not None and not is_list_of(tags[tag], int):
+            raise PackageError(f"rpm: tag {tag} is not a list of numbers")
+
+
 def read_rpm(data: bytes) -> RpmInfo:
     """Read the lead, the two headers and the file list. Raises `PackageError`, never crashes."""
     lead = _take(data, 0, 96, "lead")
@@ -189,6 +213,7 @@ def read_rpm(data: bytes) -> RpmInfo:
         raise PackageError("rpm: bad lead magic")
     _, position = _read_header(data, 96, signature=True)
     tags, payload = _read_header(data, position, signature=False)
+    _check_tag_types(tags)
     info = RpmInfo(tags=tags, payload_offset=payload)
     dirs, bases, indexes = tags.get(1118) or [], tags.get(1117) or [], tags.get(1116) or []
     if len(bases) != len(indexes):
@@ -266,13 +291,27 @@ def open_rpm(rpm: Path, work: Path, pro_files) -> Opened:
         raise PackageError(f"rpm: payload compression {compressor!r} is not read here")
     root = work / "rpm"
     root.mkdir(parents=True)
-    payload = gzip.decompress(data[info.payload_offset:])
+    payload = unpack_payload(data[info.payload_offset:])
     subprocess.run(
         ["cpio", "-idm", "--no-absolute-filenames", "--quiet"], input=payload, cwd=root, check=True
     )
     # The header lists folders too; a path that leads to another entry is one.
     parents = {str(parent) for path in info.paths for parent in PurePosixPath(path).parents}
     return Opened([(path, path in parents) for path in info.paths], root, problems)
+
+
+def unpack_payload(compressed: bytes) -> bytes:
+    """The gzip payload, unpacked; at most `MAX_RPM_PAYLOAD` bytes."""
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as stream:
+            payload = stream.read(MAX_RPM_PAYLOAD + 1)
+    except (OSError, EOFError, zlib.error) as error:
+        raise PackageError(f"rpm: the payload is not readable gzip ({error})") from error
+    if not payload:
+        raise PackageError("rpm: the payload is empty")
+    if len(payload) > MAX_RPM_PAYLOAD:
+        raise PackageError("rpm: the payload is too large")
+    return payload
 
 
 def elf_end(image: bytes, file_size: int) -> int:
