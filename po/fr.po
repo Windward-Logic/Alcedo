@@ -2500,6 +2500,10 @@ msgstr[1] "{n} comptes"
 msgid "{account} needs sign-in"
 msgstr "{account} nécessite une connexion"
 
+#: crates/alcedo-ui/src/folder_bar.rs:1176
+msgid "{n} accounts need sign-in"
+msgstr "{n} comptes nécessitent une connexion"
+
 #: crates/alcedo-ui/src/folder_bar.rs:1183
 msgid "{email} added"
 msgstr "{email} ajouté"

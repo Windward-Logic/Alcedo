@@ -1172,9 +1172,9 @@ pub(crate) fn account_switcher_status(
             "{account} needs sign-in",
             account = only.label()
         ))),
-        several => Some(attention(format!(
-            "{} accounts need sign-in",
-            several.len()
+        several => Some(attention(trf!(
+            "{n} accounts need sign-in",
+            n = several.len()
         ))),
     }
 }
