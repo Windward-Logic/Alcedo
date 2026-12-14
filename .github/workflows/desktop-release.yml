@@ -72,7 +72,9 @@ jobs:
           ${{ matrix.python }} scripts/i18n.py --domain alcedo-desktop check
       - name: Desktop script tests
         working-directory: desktop
-        run: ${{ matrix.python }} -I -m unittest discover -s scripts -p "test_*.py"
+        run: |
+          ${{ matrix.python }} -m pip install PyYAML==6.0.3
+          ${{ matrix.python }} -I -m unittest discover -s scripts -p "test_*.py"
 
   bundle:
     needs: test
