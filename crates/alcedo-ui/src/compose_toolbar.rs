@@ -1541,7 +1541,8 @@ fn build_markdown_table(rows: u32, cols: u32, header_row: bool) -> String {
     let cell = "|   ";
     let mut out = String::new();
     for row in 0..rows {
-        out.push('|');
+        // Each cell brings its own opening bar; a row starting with a second
+        // one has a cell more than the header rule and is no table at all.
         for _ in 0..cols {
             out.push_str(cell);
         }
@@ -1581,6 +1582,15 @@ mod tests {
         buffer
             .text(&buffer.start_iter(), &buffer.end_iter(), false)
             .to_string()
+    }
+
+    #[test]
+    fn an_inserted_markdown_table_renders_as_a_table() {
+        let table = build_markdown_table(2, 2, true);
+        assert_eq!(table, "|   |   |\n| --- | --- |\n|   |   |\n");
+        let html = alcedo_html::markdown_to_html(&table);
+        assert!(html.contains("<table>"), "{html}");
+        assert_eq!(build_markdown_table(1, 1, false), "|   |\n");
     }
 
     #[test]
