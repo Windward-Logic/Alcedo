@@ -528,7 +528,7 @@ fn push_account_subpage(
     let signature_row = adw::ActionRow::builder()
         .use_markup(false)
         .title(tr!("Signature"))
-        .subtitle(tr!("None"))
+        .subtitle(signature_row_text(signature))
         .activatable(true)
         .build();
     let signature_edit_btn = gtk::Button::builder()
@@ -2201,6 +2201,13 @@ fn signature_row_subtitle(sig: &AccountSignature) -> Option<String> {
     }
 }
 
+/// The Signature row's subtitle: the signature's first line, or "None".
+fn signature_row_text(signature: Option<&AccountSignature>) -> String {
+    signature
+        .and_then(signature_row_subtitle)
+        .unwrap_or_else(|| tr!("None"))
+}
+
 /// Refresh the signature row on the open account subpage.
 pub fn refresh_signature_subpage(page: &AccountsPage, signature: Option<&AccountSignature>) {
     let open = page.open.borrow();
@@ -2208,10 +2215,8 @@ pub fn refresh_signature_subpage(page: &AccountsPage, signature: Option<&Account
         return;
     };
     *open.signature.borrow_mut() = signature.cloned();
-    let subtitle = signature
-        .and_then(signature_row_subtitle)
-        .unwrap_or_else(|| "None".to_string());
-    open.signature_row.set_subtitle(&subtitle);
+    open.signature_row
+        .set_subtitle(&signature_row_text(signature));
 }
 
 /// Rebuild extra From identity rows on the open account subpage.
@@ -2429,12 +2434,54 @@ pub fn open_add_identity_dialog(
 
 #[cfg(test)]
 mod tests {
-    use super::unsaved_alert_leaves_now;
+    use super::*;
 
     #[test]
     fn save_on_unsaved_alert_does_not_leave_immediately() {
         assert!(!unsaved_alert_leaves_now("save"));
         assert!(unsaved_alert_leaves_now("discard"));
         assert!(!unsaved_alert_leaves_now("cancel"));
+    }
+
+    /// The Signature row names the signature the account already has as soon
+    /// as the page opens, not only after the next `SignaturesUpdated`.
+    #[test]
+    fn the_signature_row_shows_the_saved_signature_when_the_page_opens() {
+        crate::test_helpers::gtk_test_run(|| {
+            adw::init().expect("adw init");
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .expect("tokio runtime");
+            let (sender, _receiver) = relm4::channel::<MailMsg>();
+            let (_page, accounts) = build_accounts_page(sender.clone());
+            let dialog = adw::PreferencesDialog::new();
+            let account = alcedo_app::mock::MockData::new()
+                .accounts
+                .into_iter()
+                .next()
+                .expect("a demo account");
+            let signature = AccountSignature {
+                account_id: account.id,
+                format: ComposeFormat::Plain,
+                body: "\nAlice\nSent from Alcedo".into(),
+                inlines: Vec::new(),
+            };
+            present_account_editor(
+                &dialog,
+                &accounts,
+                &account,
+                &sender,
+                runtime.handle(),
+                Some(&signature),
+            );
+            let subtitle = accounts
+                .open
+                .borrow()
+                .as_ref()
+                .and_then(|open| open.signature_row.subtitle())
+                .map(|subtitle| subtitle.to_string());
+
+            assert_eq!(subtitle.as_deref(), Some("Alice"));
+        });
     }
 }
