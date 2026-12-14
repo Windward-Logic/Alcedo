@@ -49,6 +49,7 @@ pub mod menu;
 pub mod message_list;
 pub mod message_window;
 pub use alcedo_app::mock;
+pub(crate) mod mock_source;
 pub mod notifications;
 pub mod overflow_tooltip;
 pub mod pgp_banner;

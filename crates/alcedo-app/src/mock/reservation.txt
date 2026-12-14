@@ -1,0 +1,13 @@
+Juniper Kitchen
+Your table is booked
+
+Hello Bob, we are looking forward to seeing you. Here are the details of your reservation.
+
+Date: Friday
+Time: 7:30 pm
+Party size: 4 guests
+Reference: JK-20817
+
+Manage reservation: https://juniperkitchen.example.com/reservations/JK-20817
+
+Tables are held for 15 minutes. If your plans change, please let us know at least a day ahead.

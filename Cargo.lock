@@ -309,6 +309,7 @@ dependencies = [
  "alcedo-i18n",
  "alcedo-oauth",
  "alcedo-widgets",
+ "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "directories",
