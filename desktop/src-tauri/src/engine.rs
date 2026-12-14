@@ -2,6 +2,7 @@
 //! user's mail store, or the `MockEngine` on fixture data (`ALCEDO_MOCK`).
 
 use alcedo_app::mock::{AUTH_REQUIRED_MODE, SERVER_RULES_MODE};
+use alcedo_app::mock_extras::EXTRAS_MODE;
 use alcedo_app::mock_engine::{MockEngine, MockFixture, SyncRefusal};
 use alcedo_core::{SyncEvent, UiCommand};
 use alcedo_store::{StoreError, StoreHandle};
@@ -46,12 +47,15 @@ pub enum MockKind {
     /// Demo data whose first account's server runs another mail program's
     /// filters, for the server-rules screens.
     ServerRules,
+    /// Demo data plus five inbox mails and an OpenPGP key for the first
+    /// account, for the signing, reaction, code and unsubscribe screens.
+    Extras,
 }
 
 impl EngineChoice {
     /// From `ALCEDO_MOCK` (`1`, `large`, `hostile`, `sync-error`,
-    /// `network-error`, `send-error`, `draft-error`, `auth-required` or
-    /// `server-rules`) and, for `hostile`,
+    /// `network-error`, `send-error`, `draft-error`, `auth-required`,
+    /// `server-rules` or `extras`) and, for `hostile`,
     /// `ALCEDO_MOCK_TRACKER`. Unset means the real engine.
     pub fn from_env(mock: Option<&str>, tracker: Option<&str>) -> Self {
         let Some(mock) = mock else {
@@ -68,6 +72,7 @@ impl EngineChoice {
             "draft-error" => MockKind::DraftError,
             AUTH_REQUIRED_MODE => MockKind::AuthRequired,
             SERVER_RULES_MODE => MockKind::ServerRules,
+            EXTRAS_MODE => MockKind::Extras,
             "1" | "" | "standard" => MockKind::Standard,
             other => {
                 tracing::warn!(
@@ -194,6 +199,7 @@ fn fixture(kind: &MockKind) -> MockFixture {
         }
         MockKind::AuthRequired => MockFixture::auth_required(now),
         MockKind::ServerRules => MockFixture::server_rules(now),
+        MockKind::Extras => MockFixture::extras(now),
         MockKind::Large => MockFixture::large(LARGE_FIXTURE_MESSAGES, now),
         MockKind::Hostile { tracker: None } => MockFixture::hostile(now),
         MockKind::Hostile {

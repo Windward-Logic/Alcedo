@@ -40,6 +40,9 @@ impl MailModel {
                     {
                         sender.input(MailMsg::Sync(event));
                     }
+                    for event in self.mock_message_events() {
+                        sender.input(MailMsg::Sync(event));
+                    }
                 }
             }
             MailMsg::ApplyTheme => {

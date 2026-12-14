@@ -5,7 +5,8 @@
 //! tests of the sanitiser and the mail sandbox.
 
 use alcedo_core::{
-    Account, AccountId, Address, BodyAttachment, CidInline, Envelope, FolderId, MessageId,
+    Account, AccountId, Address, BodyAttachment, CidInline, Envelope, FolderId, ListUnsubscribe,
+    MessageId, PgpStatus,
 };
 use chrono::{DateTime, Duration, Utc};
 use sha2::{Digest, Sha256};
@@ -20,6 +21,10 @@ pub struct MockBody {
     pub text: String,
     pub cids: Vec<CidInline>,
     pub attachments: Vec<MockAttachment>,
+    /// The OpenPGP outcome the engine reports for this mail.
+    pub pgp: PgpStatus,
+    /// What its `List-Unsubscribe` header offers, if it has one.
+    pub list_unsubscribe: Option<ListUnsubscribe>,
 }
 
 /// An attachment with its bytes, so a front end can serve it.
@@ -30,7 +35,7 @@ pub struct MockAttachment {
 }
 
 impl MockAttachment {
-    fn new(filename: &str, mime: &str, bytes: Vec<u8>) -> Self {
+    pub(crate) fn new(filename: &str, mime: &str, bytes: Vec<u8>) -> Self {
         Self {
             meta: BodyAttachment {
                 filename: filename.to_string(),

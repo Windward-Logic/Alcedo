@@ -274,6 +274,9 @@ pub enum MockVariant {
     AuthRequired,
     /// [`SERVER_RULES_MODE`]: see [`mock_server_scripts`].
     ServerRules,
+    /// [`crate::mock_extras::EXTRAS_MODE`]: the demo with the Phase 7 extras
+    /// (five more mails, an OpenPGP key for the first account).
+    Extras,
 }
 
 impl MockVariant {
@@ -283,6 +286,7 @@ impl MockVariant {
         match value {
             AUTH_REQUIRED_MODE => Self::AuthRequired,
             SERVER_RULES_MODE => Self::ServerRules,
+            crate::mock_extras::EXTRAS_MODE => Self::Extras,
             _ => Self::Standard,
         }
     }
@@ -292,7 +296,7 @@ impl MockVariant {
     pub fn server_scripts(self, accounts: &[Account]) -> HashMap<AccountId, MockServerScript> {
         match self {
             Self::ServerRules => mock_server_scripts(accounts),
-            Self::Standard | Self::AuthRequired => HashMap::new(),
+            Self::Standard | Self::AuthRequired | Self::Extras => HashMap::new(),
         }
     }
 }

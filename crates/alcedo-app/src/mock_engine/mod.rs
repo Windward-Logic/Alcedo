@@ -10,7 +10,7 @@
 //!
 //! Differences from `SyncRuntime`, on purpose: at startup it does not send the
 //! unified-inbox list (that needs the user's list mode, so the front end asks
-//! with `SelectUnifiedInbox`) nor the PGP and remote-image-sender events; and
+//! with `SelectUnifiedInbox`) nor the remote-image-sender events or the PGP state of an account without a key; and
 //! it sends `UnreadCounts` right after the folder lists, standing in for the
 //! account workers that send them a little later in the real engine. In
 //! between it follows the real order: per account its folders, signature,
@@ -27,6 +27,7 @@ mod compose;
 mod contacts;
 mod delete;
 mod deliver;
+mod extras;
 mod fixture;
 mod folders;
 mod moves;
@@ -39,7 +40,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use alcedo_core::{
     AccountId, CidInline, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode,
-    PgpStatus, SpecialUse, SyncEvent, UiCommand, group_envelopes,
+    SpecialUse, SyncEvent, UiCommand, group_envelopes,
 };
 use chrono::{DateTime, Utc};
 use tokio::runtime::Handle;
@@ -48,6 +49,7 @@ pub use accounts::{MockAccountState, REFUSED_LOGIN_PASSWORD};
 use compose::ComposeState;
 pub use compose::{FAILING_RECIPIENT_DOMAIN, MockCompose};
 pub use deliver::{MockDelivery, UnknownDelivery};
+pub use extras::{MockRecord, MockRecorder, RecordedAttachment, RecordedSend};
 pub use fixture::{MockFixture, SyncRefusal};
 use moves::Destination;
 use probe::CatchUpAsk;
@@ -186,12 +188,15 @@ pub(crate) struct EngineState {
     clock: fn() -> DateTime<Utc>,
     /// Snippets, queued sends, drafts and the address book.
     compose: ComposeState,
+    /// OpenPGP keys, reactions, offers and the record of outside effects.
+    extras: extras::ExtrasState,
 }
 
 impl EngineState {
     pub(crate) fn new(fixture: MockFixture) -> Self {
         Self {
             compose: ComposeState::new(&fixture.compose),
+            extras: extras::ExtrasState::new(&fixture.reader_demo),
             fixture,
             images_allowed: HashSet::new(),
             image_senders: BTreeSet::new(),
@@ -228,6 +233,7 @@ impl EngineState {
         events.push(self.contacts_changed());
         events.push(self.snippets_changed());
         events.push(self.sent_recipients_changed());
+        events.extend(self.pgp_startup());
         events.extend(self.startup_rules());
         events
     }
@@ -291,10 +297,10 @@ impl EngineState {
             }
             UiCommand::OpenMessage(id) => self
                 .open_draft(id, true)
-                .unwrap_or_else(|| self.body_ready(id).into_iter().collect()),
+                .unwrap_or_else(|| self.body_and_offer(id)),
             UiCommand::PrefetchMessage(id) => self
                 .open_draft(id, false)
-                .unwrap_or_else(|| self.body_ready(id).into_iter().collect()),
+                .unwrap_or_else(|| self.body_and_offer(id)),
             UiCommand::SetFlag { id, seen, flagged } => self.set_flags(&[id], seen, flagged),
             UiCommand::SetFlags { ids, seen, flagged } => self.set_flags(&ids, seen, flagged),
             UiCommand::DeleteMessages { ids } => self.delete_messages(&ids),
@@ -374,6 +380,23 @@ impl EngineState {
             UiCommand::AdoptServerRules(account) => self.adopt_server_rules(account),
             // The real engine ignores it too.
             UiCommand::Compose(_) => Vec::new(),
+            UiCommand::FetchRawMessage(id) => self.fetch_raw_message(id),
+            UiCommand::LoadReactions { target_id } => self.load_reactions(target_id),
+            UiCommand::LoadReactionOriginal { id } => self.load_reaction_original(id),
+            UiCommand::OneClickUnsubscribe(id) => self.one_click_unsubscribe(id),
+            UiCommand::PgpGenerate { account, .. } => self.pgp_generate(account),
+            UiCommand::PgpImport {
+                account,
+                passphrase,
+                ..
+            } => self.pgp_import(account, passphrase.is_some()),
+            UiCommand::PgpExportPublic { account } => self.pgp_export_public(account),
+            UiCommand::PgpSetSignOutgoing { account, enabled } => {
+                self.pgp_set_sign_outgoing(account, enabled)
+            }
+            UiCommand::PgpDeleteKey { account } => self.pgp_delete_key(account),
+            UiCommand::PgpAcceptPeer { account, email, .. } => self.pgp_accept_peer(account, email),
+            UiCommand::PgpRefreshState { account } => self.pgp_refresh_state(account),
             other => {
                 log_ignored(&other);
                 Vec::new()
@@ -544,6 +567,14 @@ impl EngineState {
         })
     }
 
+    /// The body, then the Autocrypt offer its mail carries, as the real
+    /// engine sends them when it fetches a message.
+    fn body_and_offer(&mut self, id: MessageId) -> Vec<SyncEvent> {
+        let mut events: Vec<SyncEvent> = self.body_ready(id).into_iter().collect();
+        events.extend(self.autocrypt_offer_for(id));
+        events
+    }
+
     fn body_ready(&self, id: MessageId) -> Option<SyncEvent> {
         let Some(envelope) = self.fixture.envelopes.iter().find(|e| e.id == id) else {
             tracing::debug!("mock engine: open for a message it does not have");
@@ -578,11 +609,11 @@ impl EngineState {
             cids,
             attachments,
             allow_remote_images: self.images_allowed.contains(&id),
-            list_unsubscribe: None,
+            list_unsubscribe: body.list_unsubscribe,
             message_id_hdr: Some(format!("<mock-{}@alcedo.mock>", id.0)),
             in_reply_to: None,
             references_hdr: None,
-            pgp: PgpStatus::default(),
+            pgp: body.pgp,
             attachments_pending: false,
             attachments_failed: false,
         })

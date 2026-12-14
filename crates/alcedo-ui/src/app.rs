@@ -311,6 +311,9 @@ impl Component for AppModel {
         let (accounts, folders, envelopes, source_envelopes, bodies, mock_rich) = if init.mock {
             let mut mock = MockData::new();
             mock.add_conversation_replies();
+            if init.mock_variant == alcedo_app::mock::MockVariant::Extras {
+                mock.add_extras();
+            }
             let source_envelopes = mock.envelopes.clone();
             (
                 mock.accounts,

@@ -472,7 +472,22 @@
       "save_all": {
         "state": "hidden"
       },
-      "unsubscribe_available": false
+      "extras": {
+        "pgp": null,
+        "invite": null,
+        "code": null,
+        "reactions": {
+          "chips": [],
+          "button": null,
+          "line": null,
+          "original": null
+        },
+        "unsubscribe": {
+          "state": "unavailable",
+          "label": ""
+        },
+        "options": []
+      }
     },
     "status": {
       "folder_text": "Everything",
@@ -1007,7 +1022,9 @@
       "hidden": null,
       "min_width": 180,
       "max_width": 560
-    }
+    },
+    "message_windows": [],
+    "source_viewer": null
   },
   "window": {
     "view": {
@@ -2910,7 +2927,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -4255,7 +4274,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -4391,7 +4425,8 @@
           "undo_label": "Undo",
           "action_label": null,
           "timeout_ms": 8000,
-          "window": null
+          "window": null,
+          "message_window": null
         }
       ],
       "confirm": null,
@@ -4800,7 +4835,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -6119,7 +6156,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -6755,7 +6807,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -8100,7 +8154,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -8790,7 +8859,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -10135,7 +10206,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -10747,7 +10833,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -12092,7 +12180,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -12730,7 +12833,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -14075,7 +14180,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -14701,7 +14821,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -16046,7 +16168,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -16581,7 +16718,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -17962,7 +18101,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Search · Everything",
@@ -18497,7 +18651,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -19062,7 +19218,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -20010,7 +20181,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -21355,7 +21528,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -22342,7 +22530,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {
@@ -23687,7 +23877,22 @@
         "save_all": {
           "state": "hidden"
         },
-        "unsubscribe_available": false
+        "extras": {
+          "pgp": null,
+          "invite": null,
+          "code": null,
+          "reactions": {
+            "chips": [],
+            "button": null,
+            "line": null,
+            "original": null
+          },
+          "unsubscribe": {
+            "state": "unavailable",
+            "label": ""
+          },
+          "options": []
+        }
       },
       "status": {
         "folder_text": "Everything",
@@ -24273,7 +24478,9 @@
         "hidden": null,
         "min_width": 180,
         "max_width": 560
-      }
+      },
+      "message_windows": [],
+      "source_viewer": null
     },
     "window": {
       "view": {

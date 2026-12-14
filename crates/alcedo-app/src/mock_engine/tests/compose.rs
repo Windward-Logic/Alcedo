@@ -14,7 +14,7 @@ fn account_id(state: &EngineState, index: usize) -> AccountId {
     state.fixture.accounts[index].id
 }
 
-fn draft_for(account: AccountId, to: &str, subject: &str) -> ComposeDraft {
+pub(super) fn draft_for(account: AccountId, to: &str, subject: &str) -> ComposeDraft {
     serde_json::from_value(serde_json::json!({
         "account_id": account,
         "to": [to], "cc": [], "bcc": [],

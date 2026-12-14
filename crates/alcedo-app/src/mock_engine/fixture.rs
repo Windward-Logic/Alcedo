@@ -5,16 +5,18 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, MessageRule, SpecialUse,
+    Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, MessageRule, PgpStatus,
+    SpecialUse,
 };
 use chrono::{DateTime, Duration, Utc};
 
 use super::accounts::MockAccountState;
 use super::compose::MockCompose;
 use crate::mock::{
-    MockData, MockServerScript, mock_accounts, mock_folders, mock_rules, mock_server_scripts,
-    mock_sign_in_refusals, mock_thread_id,
+    MockData, MockServerScript, MockVariant, mock_accounts, mock_folders, mock_rules,
+    mock_server_scripts, mock_sign_in_refusals, mock_thread_id,
 };
+use crate::mock_extras::{ReaderDemo, demo_pgp_state, message_demos, seed_invite};
 use crate::mock_rich::{
     MockBody, MockMail, account_photo_probe_mail, hostile_account_photo, hostile_mails,
     hostile_mails_reaching, remote_image_control_mail,
@@ -73,6 +75,9 @@ pub struct MockFixture {
     /// What each account's server holds for filters; an account with no
     /// entry cannot run rules on the server.
     pub server_scripts: HashMap<AccountId, MockServerScript>,
+    /// OpenPGP keys, reactions, Autocrypt offers and the like, by account and
+    /// message (see `mock_extras`). The bodies carry the rest.
+    pub reader_demo: ReaderDemo,
 }
 
 impl MockFixture {
@@ -82,6 +87,12 @@ impl MockFixture {
     pub fn standard(base: DateTime<Utc>) -> Self {
         let mut data = MockData::new_at(base);
         data.add_conversation_replies();
+        let mut fixture = Self::from_data(data);
+        fixture.apply_demos(base, MockVariant::Standard);
+        fixture
+    }
+
+    fn from_data(data: MockData) -> Self {
         let mut bodies: HashMap<MessageId, MockBody> = data
             .bodies
             .into_iter()
@@ -121,10 +132,58 @@ impl MockFixture {
             account_state: MockAccountState::default(),
             rules,
             server_scripts: HashMap::new(),
+            reader_demo: ReaderDemo::default(),
         };
         fixture.add_archive_folder();
         fixture.recount_folders();
         fixture
+    }
+
+    /// [`Self::standard`] plus five inbox mails and an OpenPGP key for the
+    /// first account (`ALCEDO_MOCK=extras`; see [`crate::mock_extras`]).
+    pub fn extras(base: DateTime<Utc>) -> Self {
+        let mut data = MockData::new_at(base);
+        data.add_conversation_replies();
+        data.add_extras();
+        let mut fixture = Self::from_data(data);
+        fixture.apply_demos(base, MockVariant::Extras);
+        fixture
+    }
+
+    /// Put each demo state on its message: the OpenPGP result and the
+    /// unsubscribe header go into the body, the rest stays in `reader_demo`.
+    fn apply_demos(&mut self, base: DateTime<Utc>, variant: MockVariant) {
+        let demos = message_demos(&self.envelopes, &self.accounts, variant);
+        seed_invite(&mut self.bodies, &self.envelopes, &self.accounts, base);
+        for (id, demo) in &demos {
+            if demo.pgp == PgpStatus::default() && demo.list_unsubscribe.is_none() {
+                continue;
+            }
+            let body = self.bodies.entry(*id).or_insert_with(|| MockBody {
+                text: self
+                    .envelopes
+                    .iter()
+                    .find(|envelope| envelope.id == *id)
+                    .map(|envelope| envelope.snippet.clone())
+                    .unwrap_or_default(),
+                ..MockBody::default()
+            });
+            body.pgp = demo.pgp.clone();
+            body.list_unsubscribe = demo.list_unsubscribe.clone();
+        }
+        self.reader_demo = ReaderDemo {
+            pgp: if variant == MockVariant::Extras {
+                self.accounts
+                    .first()
+                    .map(|account| (account.id, demo_pgp_state(account.id)))
+                    .into_iter()
+                    .collect()
+            } else {
+                HashMap::new()
+            },
+            demos,
+            recorder: self.reader_demo.recorder.clone(),
+        };
     }
 
     /// [`Self::standard`] whose server refuses the stored sign-in of the
@@ -224,6 +283,7 @@ impl MockFixture {
             account_state: MockAccountState::default(),
             rules: Vec::new(),
             server_scripts: HashMap::new(),
+            reader_demo: ReaderDemo::default(),
         };
         fixture.recount_folders();
         fixture
@@ -264,6 +324,7 @@ impl MockFixture {
             account_state: MockAccountState::default(),
             rules: Vec::new(),
             server_scripts: HashMap::new(),
+            reader_demo: ReaderDemo::default(),
         };
         fixture.recount_folders();
         fixture

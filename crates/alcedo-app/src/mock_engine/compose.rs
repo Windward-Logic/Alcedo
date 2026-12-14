@@ -353,6 +353,7 @@ impl EngineState {
                 "Could not queue message for sending"
             )))];
         };
+        self.record_send(&draft);
         let mut events = vec![progress(SendState::Sending)];
         if let Some(reason) = self.refusal_to_send(&draft) {
             events.push(progress(SendState::Failed(reason)));

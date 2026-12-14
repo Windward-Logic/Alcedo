@@ -140,6 +140,7 @@ mod layout;
 mod list;
 mod list_actions;
 mod message_lookup;
+mod mock_demo;
 mod notify;
 mod reactions;
 use reactions::ReactionOriginal;

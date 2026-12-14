@@ -53,6 +53,7 @@ pub mod mailto;
 pub mod message_list;
 pub mod mock;
 pub mod mock_engine;
+pub mod mock_extras;
 pub mod mock_rich;
 pub mod move_rules;
 pub mod network;

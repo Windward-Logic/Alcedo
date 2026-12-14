@@ -369,12 +369,8 @@ fn sender_remote_image_choice_is_reported_sorted_and_can_be_undone() {
 #[test]
 fn other_commands_are_ignored() {
     let mut state = engine();
-    let account = state.fixture.accounts[0].id;
-    assert!(
-        state
-            .handle(UiCommand::PgpRefreshState { account })
-            .is_empty()
-    );
+    let message = alcedo_core::ExtensionMessage::new("none", &serde_json::Value::Null);
+    assert!(state.handle(UiCommand::Extension(message)).is_empty());
 }
 
 #[test]
@@ -662,6 +658,7 @@ mod accounts;
 mod compose;
 mod contacts;
 mod delete;
+mod extras;
 mod folders;
 mod moves;
 mod rules;
