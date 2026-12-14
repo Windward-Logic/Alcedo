@@ -19,6 +19,7 @@
 
 pub mod choose;
 mod clipboard;
+pub mod e2e_backends;
 pub mod fakes;
 #[cfg(test)]
 mod guard_tests;

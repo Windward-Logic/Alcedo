@@ -28,6 +28,7 @@ use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
 use crate::host::TauriHost;
 use crate::platform::choose::{self, Choices, Os};
+use crate::platform::e2e_backends::E2eSwitches;
 use crate::platform::fakes::Recording;
 use crate::platform::real;
 use crate::sign_in::{self, SignInSetup};
@@ -122,11 +123,9 @@ pub fn run() {
     // Any set value, even one that is not UTF-8, is another database: it
     // must never get the default run's instance name.
     let database = std::env::var_os("ALCEDO_DB").map(|path| path.to_string_lossy().into_owned());
-    let choices = choose::choose(
-        choose::run_kind(choice.is_mock(), cfg!(debug_assertions), in_e2e_sandbox()),
-        Os::current(),
-        database.as_deref(),
-    );
+    let kind = choose::run_kind(choice.is_mock(), cfg!(debug_assertions), in_e2e_sandbox());
+    let choices = choose::choose(kind, Os::current(), database.as_deref());
+    let e2e = E2eSwitches::for_run(kind, |name| std::env::var_os(name));
     // Never a fixed key: without random bits the photos would be open to
     // any mail (review finding 6), so the run stops here.
     let Some(avatar_key) = new_avatar_key() else {
@@ -143,6 +142,7 @@ pub fn run() {
     let start = PendingStart {
         choice,
         choices: choices.clone(),
+        e2e,
         runtime: runtime.handle().clone(),
         trusted: trusted.clone(),
         avatar_key,
@@ -256,6 +256,7 @@ fn on_run_event(handle: &AppHandle, event: RunEvent) {
 struct PendingStart {
     choice: EngineChoice,
     choices: Choices,
+    e2e: E2eSwitches,
     runtime: tokio::runtime::Handle,
     trusted: TrustedOrigins,
     avatar_key: AvatarKey,
@@ -394,6 +395,7 @@ fn start_bridge_and_window(
     let trusted = pending.trusted.clone();
     let handle = app.handle().clone();
     let choices = pending.choices.clone();
+    let e2e = pending.e2e.clone();
     let bridge = bridge::spawn(
         &pending.runtime,
         state,
@@ -404,8 +406,7 @@ fn start_bridge_and_window(
             trusted.clone(),
             spell_language.clone(),
         ),
-        // An e2e run's fakes write to a log nobody reads yet (6.2b).
-        move |events| real::build(&handle, &choices, &Recording::default(), events),
+        move |events| real::build(&handle, &choices, &Recording::default(), &e2e, events),
         engine,
         BridgeConfig {
             autosave_pauses: bridge::AutosavePauses::default(),

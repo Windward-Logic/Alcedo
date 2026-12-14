@@ -6,7 +6,7 @@
 //! |---|---|---|---|
 //! | tray, notifier, badge | real (talks to the sandbox's fake bus) | real | real |
 //! | file opener, save dialog, clipboard | recording fake | real | real |
-//! | network | real | real | real |
+//! | network | real, or fixed by `ALCEDO_E2E_NETWORK` | real | real |
 //! | single instance | `….Demo` | `….Demo` | `dev.alcedo.Desktop`, or `….Db<hash>` on another database |
 //!
 //! `cargo test` builds no back end at all (`guard_tests.rs`). On Windows and
