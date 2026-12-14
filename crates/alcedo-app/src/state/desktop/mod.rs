@@ -21,7 +21,7 @@ pub mod notifying;
 pub mod tray;
 pub mod window_state;
 
-use alcedo_core::SyncEvent;
+use alcedo_core::{AccountId, SyncEvent};
 use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome};
@@ -101,6 +101,7 @@ pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
     notifying::refresh(state, out);
     tray::refresh(state, out);
     attention::refresh(state, out);
+    network::refresh(state, out);
 }
 
 pub(super) fn attachment_intent(
@@ -115,4 +116,11 @@ pub(super) fn attachment_intent(
 /// (`should_toast_sync_failure`).
 pub(super) fn network_is_up(state: &AppState) -> bool {
     network::is_up(state)
+}
+
+/// Whether an engine error for `account` answers a command the person just
+/// sent, so it toasts whatever the filter says (Phase 5 finding 9). Uses the
+/// mark up.
+pub(super) fn take_command_mark(state: &mut AppState, account: Option<AccountId>) -> bool {
+    network::take_command_mark(state, account)
 }

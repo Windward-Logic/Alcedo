@@ -252,8 +252,7 @@ impl AppState {
                 self.status_account().map(|account| account.email.as_str()),
                 raw_sync,
             ),
-            // A placeholder until 6.8's network monitor.
-            network: None,
+            network: super::desktop::network::dto(self),
         }
     }
 

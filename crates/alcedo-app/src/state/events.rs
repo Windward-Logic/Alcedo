@@ -415,7 +415,7 @@ fn engine_error(
         elapsed.to_std().unwrap_or_default(),
         already,
     );
-    if !worth_a_toast {
+    if !desktop::take_command_mark(state, account) && !worth_a_toast {
         return;
     }
     if looks_like_network_failure(message) {

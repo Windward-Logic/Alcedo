@@ -9,7 +9,6 @@ use std::path::PathBuf;
 use super::*;
 use crate::state::desktop::PlatformEvent;
 use crate::state::desktop::attachments_open::{AttachmentEvent, DesktopFileEvent};
-use crate::state::desktop::network::{NetworkEvent, NetworkLevel};
 use crate::state::desktop::notifying::{NotificationAction, NotificationEvent};
 use crate::state::desktop::window_state::{MainWindowEvent, is_attended};
 
@@ -36,9 +35,6 @@ fn every_event() -> Vec<PlatformEvent> {
         PlatformEvent::Attachment(AttachmentEvent::Desktop(DesktopFileEvent::Copied {
             path: PathBuf::from("/tmp/opened-attachments/abcd1234_a.pdf"),
         })),
-        PlatformEvent::Network(NetworkEvent::Changed {
-            level: NetworkLevel::Offline,
-        }),
         PlatformEvent::Window(MainWindowEvent::CloseRequested),
         PlatformEvent::Window(MainWindowEvent::Moved { x: 10, y: 20 }),
         PlatformEvent::Window(MainWindowEvent::Resized {
@@ -72,10 +68,4 @@ fn the_main_window_counts_as_attended_while_it_has_the_keyboard() {
     assert!(is_attended(&state));
     state.platform_event(focus(false), &base());
     assert!(!is_attended(&state));
-}
-
-#[test]
-fn the_status_bar_has_no_network_icon_until_the_monitor_is_built() {
-    let (_, state, _) = inbox_state();
-    assert_eq!(state.snapshot(0, &base()).status.network, None);
 }

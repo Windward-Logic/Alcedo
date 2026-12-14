@@ -36,6 +36,7 @@ mod keyboard;
 mod launch;
 mod menus;
 mod moves;
+mod network;
 mod notifying;
 mod preferences;
 mod preferences_tabs;
