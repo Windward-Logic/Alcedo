@@ -135,6 +135,8 @@ mod drafts;
 mod folder_ops;
 mod folder_peek;
 mod folders;
+#[cfg(test)]
+mod gnome_compose_pgp_tests;
 mod layout;
 mod list;
 mod list_actions;

@@ -251,6 +251,16 @@ impl ComposerWidgets {
     pub fn set_sign_toggle_active(&self, active: bool) {
         self.sign_toggle.set_active(active);
     }
+
+    /// What the Sign and Encrypt switches show: (row drawn, Sign on, Encrypt on).
+    #[cfg(test)]
+    pub(crate) fn pgp_switches(&self) -> (bool, bool, bool) {
+        (
+            self.pgp_disclosure.is_visible(),
+            self.sign_toggle.is_active(),
+            self.encrypt_toggle.is_active(),
+        )
+    }
 }
 
 /// Send button chrome (spinner + label) shared by inline and detached composers.
