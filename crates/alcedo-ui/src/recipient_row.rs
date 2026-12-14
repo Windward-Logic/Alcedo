@@ -1348,8 +1348,9 @@ fn contact_rank(contact: &Contact, q: &str) -> (bool, String) {
     let email = contact.email.to_ascii_lowercase();
     let name = contact.display_name.to_ascii_lowercase();
     let nick = contact.nickname.to_ascii_lowercase();
+    // `false` sorts first: a name that starts with the query comes first.
     (
-        email.starts_with(q) || name.starts_with(q) || nick.starts_with(q),
+        !(email.starts_with(q) || name.starts_with(q) || nick.starts_with(q)),
         contact.display_name.clone(),
     )
 }
@@ -1357,7 +1358,7 @@ fn contact_rank(contact: &Contact, q: &str) -> (bool, String) {
 fn sent_rank(addr: &Address, q: &str) -> (bool, String) {
     let email = addr.email.to_ascii_lowercase();
     let name = addr.display_name().to_ascii_lowercase();
-    (email.starts_with(q) || name.starts_with(q), email)
+    (!(email.starts_with(q) || name.starts_with(q)), email)
 }
 
 #[cfg(test)]
@@ -1621,6 +1622,72 @@ mod tests {
         assert!(emails.contains(&"carol@example.com"));
         assert!(emails.contains(&"jordan@example.com"));
         assert!(emails.contains(&"bob@example.com"));
+    }
+
+    fn approved_contact(id: i64, name: &str, email: &str) -> Contact {
+        Contact {
+            id: ContactId(id),
+            email: email.to_string(),
+            display_name: name.to_string(),
+            nickname: String::new(),
+            organization: String::new(),
+            notes: String::new(),
+            status: ContactStatus::Approved,
+            group_ids: Vec::new(),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            last_used_at: None,
+        }
+    }
+
+    fn suggested_emails(items: &[AutocompleteItem]) -> Vec<&str> {
+        items
+            .iter()
+            .filter_map(|item| match item {
+                AutocompleteItem::Person { email, .. } => Some(email.as_str()),
+                AutocompleteItem::Group { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_name_that_starts_with_the_query_comes_before_one_that_only_holds_it() {
+        let book = ContactBook {
+            contacts: vec![
+                approved_contact(1, "Isabel", "isabel@example.com"),
+                approved_contact(2, "Sam Rivera", "sam@example.com"),
+                approved_contact(3, "Rosa", "rosa@example.com"),
+            ],
+            groups: Vec::new(),
+        };
+        let items = autocomplete_items("sa", &book, &[]);
+        assert_eq!(
+            suggested_emails(&items),
+            ["sam@example.com", "isabel@example.com", "rosa@example.com"]
+        );
+    }
+
+    #[test]
+    fn a_sent_address_that_starts_with_the_query_comes_before_one_that_only_holds_it() {
+        let book = ContactBook {
+            contacts: Vec::new(),
+            groups: Vec::new(),
+        };
+        let sent = vec![
+            Address {
+                name: None,
+                email: "elsa@example.com".to_string(),
+            },
+            Address {
+                name: None,
+                email: "sam@example.com".to_string(),
+            },
+        ];
+        let items = autocomplete_items("sa", &book, &sent);
+        assert_eq!(
+            suggested_emails(&items),
+            ["sam@example.com", "elsa@example.com"]
+        );
     }
 
     #[test]
