@@ -1,11 +1,12 @@
 //! The main window's events, told to the bridge as platform events: focus,
-//! close asked, moved, resized (with whether it is maximised). The help
+//! close asked, moved and resized (each with how it is shown now). The help
 //! window goes with it. The state and the bridge's window area decide (6.3,
 //! 6.9a); only the close is stopped here while close to tray is on, since it
 //! cannot wait for them.
 
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
+use alcedo_app::window_state::WindowMode;
 use tauri::{Manager, WebviewWindow, WindowEvent};
 
 use crate::bridge::BridgeHandle;
@@ -44,6 +45,7 @@ fn main_window_event(window: &WebviewWindow, event: &WindowEvent) -> Option<Main
             Some(MainWindowEvent::Moved {
                 x: logical.x.round() as i32,
                 y: logical.y.round() as i32,
+                mode: mode(window),
             })
         }
         WindowEvent::Resized(size) => {
@@ -51,10 +53,26 @@ fn main_window_event(window: &WebviewWindow, event: &WindowEvent) -> Option<Main
             Some(MainWindowEvent::Resized {
                 width: logical.width.round() as u32,
                 height: logical.height.round() as u32,
-                maximized: window.is_maximized().unwrap_or(false),
+                mode: mode(window),
             })
         }
         _ => None,
+    }
+}
+
+/// How the window is shown now. There is no event for maximising (spike
+/// S10), so each move and resize asks; a window that cannot say counts as
+/// normal. Minimised first: a maximised window can be minimised too.
+fn mode(window: &WebviewWindow) -> WindowMode {
+    let asks = |answer: tauri::Result<bool>| answer.unwrap_or(false);
+    if asks(window.is_minimized()) {
+        WindowMode::Minimized
+    } else if asks(window.is_fullscreen()) {
+        WindowMode::Fullscreen
+    } else if asks(window.is_maximized()) {
+        WindowMode::Maximized
+    } else {
+        WindowMode::Normal
     }
 }
 

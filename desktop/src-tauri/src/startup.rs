@@ -18,11 +18,14 @@ use std::path::PathBuf;
 
 use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
 use alcedo_app::contract::SettingsDto;
+use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::launch::LaunchEvent;
+use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use alcedo_app::state::{AppConfig, AppState};
+use alcedo_app::window_state::{Placing, Rect, SavedWindow, restore_plan};
 use alcedo_i18n::{tr, trf};
 use chrono::Local;
-use tauri::{App, AppHandle, Manager, RunEvent, Wry};
+use tauri::{App, AppHandle, Manager, Monitor, RunEvent, Wry};
 
 use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
@@ -384,7 +387,7 @@ fn start_bridge_and_window(
             "first run: list mode chosen"
         );
     }
-    let size = (settings.window_width, settings.window_height);
+    let saved_window = SavedWindow::from_settings(&settings);
     let spell_language = settings.spell_check_language.clone();
     let state = AppState::new(
         AppConfig {
@@ -428,25 +431,80 @@ fn start_bridge_and_window(
     );
     app.manage(bridge.clone());
     app.state::<LaunchInbox>().open(bridge.clone());
-    open_main_window(app, bridge, trusted, size, &spell_language)
+    open_main_window(app, bridge, trusted, &saved_window, &spell_language)
 }
 
 /// The main window ([`windows::open_main_window`]), with what only it has:
-/// rounded corners, and its events told to the bridge.
+/// its size, place and maximised state from the last run, rounded corners,
+/// and its events told to the bridge.
 fn open_main_window(
     app: &App,
     bridge: BridgeHandle,
     trusted: TrustedOrigins,
-    size: (u32, u32),
+    saved: &SavedWindow,
     spell_language: &str,
 ) -> tauri::Result<()> {
-    let window = windows::open_main_window(app, bridge.clone(), trusted, size, spell_language)?;
+    let placing = window_placing();
+    let restore = restore_plan(saved, &work_areas(app), placing);
+    tracing::debug!(?placing, ?restore, "opening the main window");
+    let window = windows::open_main_window(app, bridge.clone(), trusted, &restore, spell_language)?;
+    // Before the window's own events, which wait for this step to end.
+    bridge.platform(PlatformEvent::Window(MainWindowEvent::Opened { placing }));
     let frame = FrameState::default();
     app.manage(frame.clone());
     #[cfg(target_os = "linux")]
     window_frame::install(&window, frame)?;
     main_window_events::forward(&window, bridge);
     Ok(())
+}
+
+/// Whether this window system lets the app place its window: Wayland does
+/// not (it reads back 0,0 and ignores a place asked for, spike S10), so it is
+/// asked of the display, not of the API. Main thread only.
+fn window_placing() -> Placing {
+    #[cfg(target_os = "linux")]
+    if crate::platform::is_wayland() {
+        return Placing::BySystem;
+    }
+    Placing::ByApp
+}
+
+/// The monitors' work areas in logical pixels, each by its own scale, the
+/// primary one first when the system knows it (never on Wayland).
+fn work_areas(app: &App) -> Vec<Rect> {
+    let monitors = match app.available_monitors() {
+        Ok(monitors) => monitors,
+        Err(err) => {
+            tracing::warn!(%err, "the monitors could not be listed");
+            return Vec::new();
+        }
+    };
+    let primary = app.primary_monitor().ok().flatten();
+    let is_primary = |monitor: &Monitor| {
+        primary.as_ref().is_some_and(|primary| {
+            primary.position() == monitor.position() && primary.size() == monitor.size()
+        })
+    };
+    let mut areas: Vec<(bool, Rect)> = monitors
+        .iter()
+        .map(|monitor| (is_primary(monitor), logical_work_area(monitor)))
+        .collect();
+    // Stable: the rest keep the system's order.
+    areas.sort_by_key(|(primary, _)| !primary);
+    areas.into_iter().map(|(_, area)| area).collect()
+}
+
+fn logical_work_area(monitor: &Monitor) -> Rect {
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let position = area.position.to_logical::<f64>(scale);
+    let size = area.size.to_logical::<f64>(scale);
+    Rect {
+        x: position.x.round() as i32,
+        y: position.y.round() as i32,
+        width: size.width.round() as u32,
+        height: size.height.round() as u32,
+    }
 }
 
 /// This run's key on chip photo addresses: 128 bits from the system's

@@ -13,6 +13,7 @@ use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use alcedo_app::state::{AppConfig, AppState, SaveOutcome};
+use alcedo_app::window_state::WindowMode;
 use alcedo_core::{Folder, MessageId, SpecialUse, SyncEvent, UiCommand};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use tauri::http::{StatusCode, header};
@@ -33,6 +34,7 @@ mod platform;
 mod remove_account;
 mod sign_in;
 mod tray;
+mod window;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 
 const MAIL_ORIGIN: &str = "alcedo-mail://localhost";
@@ -578,7 +580,7 @@ async fn window_size_is_saved_on_flush_not_on_every_resize() {
             .platform(PlatformEvent::Window(MainWindowEvent::Resized {
                 width,
                 height: 700,
-                maximized: false,
+                mode: WindowMode::Normal,
             }));
     }
     app.bridge

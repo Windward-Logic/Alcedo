@@ -1003,12 +1003,16 @@ fn list_window_of_200_rows_is_fast_on_a_50000_message_folder() {
 #[test]
 fn window_size_is_saved_only_when_it_changes() {
     let mut state = AppState::new(config(), SettingsDto::default());
-    let out = state.remember_window_size(1600, 900);
+    let resized = crate::window_state::WindowChanges {
+        size: Some((1600, 900)),
+        ..Default::default()
+    };
+    let out = state.remember_window(resized);
     assert!(matches!(
         &out.effects[..],
         [Effect::SaveSettings { settings }] if (settings.window_width, settings.window_height) == (1600, 900)
     ));
-    assert!(state.remember_window_size(1600, 900).effects.is_empty());
+    assert!(state.remember_window(resized).effects.is_empty());
 }
 
 #[test]

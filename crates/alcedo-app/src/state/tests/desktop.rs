@@ -11,6 +11,7 @@ use crate::state::desktop::PlatformEvent;
 use crate::state::desktop::attachments_open::{AttachmentEvent, DesktopFileEvent};
 use crate::state::desktop::notifying::{NotificationAction, NotificationEvent};
 use crate::state::desktop::window_state::{MainWindowEvent, is_attended};
+use crate::window_state::{Placing, WindowMode};
 
 fn changes_nothing(out: &Outcome) -> bool {
     out.commands.is_empty() && out.patches.is_empty() && out.effects.is_empty()
@@ -36,11 +37,18 @@ fn every_event() -> Vec<PlatformEvent> {
             path: PathBuf::from("/tmp/opened-attachments/abcd1234_a.pdf"),
         })),
         PlatformEvent::Window(MainWindowEvent::CloseRequested),
-        PlatformEvent::Window(MainWindowEvent::Moved { x: 10, y: 20 }),
+        PlatformEvent::Window(MainWindowEvent::Opened {
+            placing: Placing::ByApp,
+        }),
+        PlatformEvent::Window(MainWindowEvent::Moved {
+            x: 10,
+            y: 20,
+            mode: WindowMode::Normal,
+        }),
         PlatformEvent::Window(MainWindowEvent::Resized {
             width: 900,
             height: 700,
-            maximized: true,
+            mode: WindowMode::Maximized,
         }),
     ]
 }
@@ -68,4 +76,45 @@ fn the_main_window_counts_as_attended_while_it_has_the_keyboard() {
     assert!(is_attended(&state));
     state.platform_event(focus(false), &base());
     assert!(!is_attended(&state));
+}
+
+#[test]
+fn the_main_window_is_remembered_maximised_with_its_normal_size_and_place() {
+    let (_, mut state, _) = inbox_state();
+    let normal = (
+        state.settings().window_width,
+        state.settings().window_height,
+    );
+    let out = state.remember_window(crate::window_state::WindowChanges {
+        size: None,
+        maximized: Some(true),
+        position: Some((200, 100)),
+    });
+    let [Effect::SaveSettings { settings }] = &out.effects[..] else {
+        panic!("one save: {out:?}");
+    };
+    assert!(settings.window_maximized);
+    assert_eq!((settings.window_width, settings.window_height), normal);
+    assert_eq!(
+        (settings.window_x, settings.window_y),
+        (Some(200), Some(100))
+    );
+    assert!(
+        out.patches.is_empty(),
+        "no window is told: only the file needs it"
+    );
+}
+
+#[test]
+fn a_remembered_place_far_off_is_kept_within_the_settings_range() {
+    let (_, mut state, _) = inbox_state();
+    let out = state.remember_window(crate::window_state::WindowChanges {
+        position: Some((-5_000_000, 240)),
+        ..Default::default()
+    });
+    let [Effect::SaveSettings { settings }] = &out.effects[..] else {
+        panic!("one save: {out:?}");
+    };
+    assert_eq!(settings.window_x, Some(-100_000));
+    assert_eq!(settings.window_y, Some(240));
 }

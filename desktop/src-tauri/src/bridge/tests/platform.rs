@@ -154,7 +154,11 @@ async fn os_events_reach_no_seam_until_their_tasks() {
         }),
         PlatformEvent::Window(MainWindowEvent::Focused { focused: true }),
         PlatformEvent::Window(MainWindowEvent::CloseRequested),
-        PlatformEvent::Window(MainWindowEvent::Moved { x: 4, y: 5 }),
+        PlatformEvent::Window(MainWindowEvent::Moved {
+            x: 4,
+            y: 5,
+            mode: WindowMode::Normal,
+        }),
     ] {
         app.bridge.platform(event);
     }
@@ -226,7 +230,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
         sink(PlatformEvent::Window(MainWindowEvent::Resized {
             width: 1234,
             height: 567,
-            maximized: false,
+            mode: WindowMode::Normal,
         }));
     })
     .join()

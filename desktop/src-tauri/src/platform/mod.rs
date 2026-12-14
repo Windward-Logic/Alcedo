@@ -37,6 +37,10 @@ mod save_dialog;
 #[cfg(any(windows, target_os = "macos"))]
 mod tray_tauri;
 
+/// Whether the display is Wayland (start-up's window placing asks it too).
+#[cfg(target_os = "linux")]
+pub(crate) use linux::clipboard_claim::is_wayland;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

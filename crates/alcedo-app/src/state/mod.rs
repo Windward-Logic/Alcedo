@@ -477,22 +477,6 @@ impl AppState {
         &self.settings
     }
 
-    /// Remember the window size for the next start.
-    pub fn remember_window_size(&mut self, width: u32, height: u32) -> Outcome {
-        let mut out = Outcome::default();
-        let resized = SettingsDto {
-            window_width: width,
-            window_height: height,
-            ..self.settings.clone()
-        }
-        .normalized();
-        if resized != self.settings {
-            self.settings = resized;
-            settings::save(self, &mut out);
-        }
-        out
-    }
-
     /// Ask the engine for the list of the view restored from settings. Folder
     /// ids are not checked here: folders may not have arrived yet.
     pub fn start(&mut self) -> Outcome {

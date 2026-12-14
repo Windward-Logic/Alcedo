@@ -144,8 +144,8 @@ fn write_clipboard(text: &str) {
 }
 
 /// The display's backend, by its type's name (no `gdkwayland` binding is in
-/// the lock).
-fn is_wayland() -> bool {
+/// the lock). Start-up asks it too (window placing, 6.9a).
+pub(crate) fn is_wayland() -> bool {
     gtk::gdk::Display::default().is_some_and(|display| is_wayland_display(display.type_().name()))
 }
 

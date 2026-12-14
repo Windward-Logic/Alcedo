@@ -1,10 +1,13 @@
 //! The main window's events in, present and hide out (tasks 6.3, 6.9a).
-//! Its size and place are kept here while they change, many times a second
-//! during a drag, so the state sees none of that; the size is saved once, at
-//! exit (as before Phase 6), and the place from 6.9a.
+//! Its moves and resizes are followed here while they come, many times a
+//! second during a drag, so the state sees none of that; what is worth
+//! keeping (`alcedo_app::window_state::WindowTracker`) is saved once, at
+//! exit ([`flush`]), as the size was before Phase 6. An app that is killed
+//! keeps what the file had.
 
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::window_state::{MainWindowEvent, WindowCall};
+use alcedo_app::window_state::WindowTracker;
 use chrono::{DateTime, Local};
 
 use super::to_state;
@@ -13,11 +16,7 @@ use crate::bridge::{Bridge, Host};
 /// What the bridge keeps of the main window.
 #[derive(Default)]
 pub(super) struct WindowBridge {
-    /// The latest size (logical pixels), saved by [`flush`].
-    pending_size: Option<(u32, u32)>,
-    /// The latest place (logical pixels).
-    #[allow(dead_code, reason = "6.9a saves it with the size")]
-    pending_position: Option<(i32, i32)>,
+    tracker: WindowTracker,
 }
 
 pub(super) fn on_event<H: Host>(
@@ -25,13 +24,18 @@ pub(super) fn on_event<H: Host>(
     event: MainWindowEvent,
     now: &DateTime<Local>,
 ) {
+    let tracker = &mut bridge.desktop.window.tracker;
     match event {
-        MainWindowEvent::Resized { width, height, .. } => {
-            bridge.desktop.window.pending_size = Some((width, height));
+        MainWindowEvent::Opened { placing } => {
+            tracing::debug!(?placing, "main window opened");
+            *tracker = WindowTracker::new(placing);
         }
-        MainWindowEvent::Moved { x, y } => {
-            bridge.desktop.window.pending_position = Some((x, y));
-        }
+        MainWindowEvent::Resized {
+            width,
+            height,
+            mode,
+        } => tracker.resized(width, height, mode),
+        MainWindowEvent::Moved { x, y, mode } => tracker.moved(x, y, mode),
         other => to_state(bridge, PlatformEvent::Window(other), now),
     }
 }
@@ -49,10 +53,19 @@ pub(super) fn carry_out<H: Host>(bridge: &mut Bridge<H>, call: WindowCall) {
     }
 }
 
+/// Uses only what the events carried: it runs while the main thread waits
+/// for it at exit, so asking the window anything here would never return.
 pub(super) fn flush<H: Host>(bridge: &mut Bridge<H>) {
-    if let Some((width, height)) = bridge.desktop.window.pending_size.take() {
-        tracing::debug!(width, height, "remembering the window size");
-        let outcome = bridge.state.remember_window_size(width, height);
-        bridge.carry_out(outcome);
+    let changes = bridge.desktop.window.tracker.take();
+    if changes.is_empty() {
+        return;
     }
+    tracing::debug!(
+        size = ?changes.size,
+        maximized = ?changes.maximized,
+        has_position = changes.position.is_some(),
+        "remembering the main window"
+    );
+    let outcome = bridge.state.remember_window(changes);
+    bridge.carry_out(outcome);
 }

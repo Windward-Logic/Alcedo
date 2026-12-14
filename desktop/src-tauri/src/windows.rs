@@ -17,6 +17,7 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
+use alcedo_app::window_state::{Place, RestorePlan};
 use alcedo_i18n::tr;
 use tauri::Url;
 
@@ -130,19 +131,25 @@ fn finish(
     Ok(())
 }
 
-/// The main window, `width` by `height`.
+/// The main window, at the size, place and maximised state of `restore`
+/// (`alcedo_app::window_state::restore_plan`), all set before it is first
+/// shown.
 pub fn open_main_window<M: Manager<Wry>>(
     manager: &M,
     bridge: BridgeHandle,
     trusted: TrustedOrigins,
-    (width, height): (u32, u32),
+    restore: &RestorePlan,
     spell_language: &str,
 ) -> tauri::Result<WebviewWindow> {
-    let window = mail_window(manager, MAIN_WINDOW, trusted.clone(), bridge)
+    let mut builder = mail_window(manager, MAIN_WINDOW, trusted.clone(), bridge)
         .title("Alcedo")
-        .inner_size(f64::from(width), f64::from(height))
+        .inner_size(f64::from(restore.width), f64::from(restore.height))
         .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
-        .build()?;
+        .maximized(restore.maximized);
+    if let Place::At { x, y } = restore.place {
+        builder = builder.position(f64::from(x), f64::from(y));
+    }
+    let window = builder.build()?;
     finish(&window, spell_language, trusted)?;
     Ok(window)
 }

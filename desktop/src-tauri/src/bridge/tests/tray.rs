@@ -43,7 +43,7 @@ fn quit_from_the_tray_flushes_settings_first() {
         PlatformEvent::Window(MainWindowEvent::Resized {
             width: 1111,
             height: 777,
-            maximized: false,
+            mode: WindowMode::Normal,
         }),
     );
     tell(&mut idle.bridge, PlatformEvent::Tray(TrayEvent::Quit));
