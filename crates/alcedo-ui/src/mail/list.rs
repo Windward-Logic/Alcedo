@@ -706,17 +706,19 @@ impl MailModel {
     /// The message to open when a re-sent list drops the open one (a rule moved
     /// it, say): its nearest neighbour that is still listed, the one after it
     /// first. Only for a new list of the view already shown: a search, a
-    /// search-backed view, typed text or a folder change keeps the first-row
-    /// rule. `old_rows` is what the list shows now; `new_ids` the incoming list.
+    /// search-backed view, typed or just-cleared search text or a folder
+    /// change keeps the first-row rule. `old_rows` is what the list shows now; `new_ids` the incoming list.
     pub(super) fn follow_after_dropped(
         &self,
         old_rows: &[Envelope],
         new_ids: &HashSet<MessageId>,
     ) -> Option<MessageId> {
         let open = self.selected?;
+        // A list that follows a cleared search keeps the first-row rule too.
         if self.mail_view == MailView::Search
             || self.is_search_backed(self.mail_view)
             || !self.search_entry.text().trim().is_empty()
+            || self.cleared_search
             || selected_ids(&self.list_view).len() > 1
         {
             return None;

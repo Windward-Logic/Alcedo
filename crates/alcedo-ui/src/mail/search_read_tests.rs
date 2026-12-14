@@ -168,3 +168,35 @@ fn clearing_the_search_opens_the_first_row_without_marking_it_read() {
         assert!(!harness.seen(top));
     });
 }
+
+/// Clearing a search keeps the first-row rule (nothing opened is marked read)
+/// for the list that follows, also when that list no longer has the result
+/// that was open: the neighbour rule is for a re-sent list of the same view.
+#[test]
+fn after_clearing_a_search_a_list_without_the_open_result_marks_nothing_read() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.search("is:unread");
+        harness.search("");
+        let open = harness.open();
+        let unread = |harness: &Harness| -> Vec<MessageId> {
+            harness
+                .rows()
+                .into_iter()
+                .filter(|id| !harness.seen(*id))
+                .collect()
+        };
+        let unread_before: Vec<MessageId> = unread(&harness)
+            .into_iter()
+            .filter(|id| *id != open)
+            .collect();
+
+        harness.resend_list_without(open);
+
+        assert_eq!(
+            unread(&harness),
+            unread_before,
+            "no message was marked read"
+        );
+    });
+}
