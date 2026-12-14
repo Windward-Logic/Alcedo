@@ -19,6 +19,9 @@ pub const MAIL_SCHEME: &str = "alcedo-mail";
 /// Path prefix of a mail document on the mail origin.
 pub const MESSAGE_PATH_PREFIX: &str = "/msg/";
 
+/// Path prefix of a message's source (the "Message Source" dialog's frame).
+pub const RAW_SOURCE_PATH_PREFIX: &str = "/raw/";
+
 /// Origin of the app's own pages in a build (Tauri serves custom schemes as
 /// `http://<scheme>.localhost` on Windows).
 pub fn app_origin() -> &'static str {
@@ -98,8 +101,8 @@ pub fn is_trusted_ipc_request(
 }
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
-/// own pages, a mail document, a Markdown preview or a compose editor on the
-/// mail origin, and the empty page a frame starts with. Links never navigate:
+/// own pages, a mail document, a message's source, a Markdown preview or a
+/// compose editor on the mail origin, and the empty page a frame starts with. Links never navigate:
 /// they ask for a new window, which the window's new-window handler turns
 /// into an `OpenLink` intent.
 pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
@@ -112,6 +115,7 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
     }
     is_mail_origin(&origin)
         && (url.path().starts_with(MESSAGE_PATH_PREFIX)
+            || url.path().starts_with(RAW_SOURCE_PATH_PREFIX)
             || url.path().starts_with(PREVIEW_PATH_PREFIX)
             || is_editor_page_path(url.path()))
 }
@@ -289,6 +293,14 @@ mod tests {
             &trusted
         ));
         assert!(may_load(&url("about:blank"), &trusted));
+    }
+
+    #[test]
+    fn a_message_source_may_load_in_a_frame_but_never_as_the_window() {
+        let trusted = built();
+        let source = url(&format!("{}/raw/4?k=ab", mail_origin()));
+        assert!(may_load(&source, &trusted));
+        assert!(!may_show_in_main_frame(&source, &trusted));
     }
 
     #[test]
