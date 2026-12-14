@@ -2,14 +2,24 @@
 // Rust owns what it is (its account, its format, whether it may be discarded);
 // this screen holds what is being typed and tells Rust: a header field on each
 // change, the body when typing pauses.
-import { type KeyboardEvent, type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type MutableRefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import type { ComposerChange } from '../bindings/ComposerChange';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { Intent } from '../bindings/Intent';
 import type { RecipientField as RecipientFieldName } from '../bindings/RecipientField';
 import { t } from '../i18n/t';
+import { ComposeOptionsMenu } from './ComposeOptionsMenu';
 import { ComposerBody } from './ComposerBody';
+import { ComposerPgpRow } from './ComposerPgpRow';
 import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
@@ -34,6 +44,20 @@ interface Props {
    * account's folder rewrites the body, so what was just typed must reach
    * Rust first. */
   sendAfterBodyRef?: MutableRefObject<((intent: Intent) => void) | null>;
+}
+
+/** GNOME's compact breakpoint (`layout_policy::COMPACT_MAX_WIDTH_SP`): below
+ * it the inline composer's header folds its extras into "Compose Options". */
+const COMPACT_QUERY = '(max-width: 1040px)';
+
+function useCompactHeader(isInline: boolean): boolean {
+  const media = () => (isInline && typeof window.matchMedia === 'function' ? window.matchMedia(COMPACT_QUERY) : null);
+  const subscribe = (notify: () => void) => {
+    const list = media();
+    list?.addEventListener('change', notify);
+    return () => list?.removeEventListener('change', notify);
+  };
+  return useSyncExternalStore(subscribe, () => media()?.matches ?? false);
 }
 
 type TextField = 'to' | 'cc' | 'bcc' | 'subject' | 'from';
@@ -133,6 +157,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
   }, [sendAfterBodyRef, flush, send]);
   const [showCc, setShowCc] = useState(composer.cc.chips.length > 0 || composer.cc.pending !== '');
   const [showBcc, setShowBcc] = useState(composer.bcc.chips.length > 0 || composer.bcc.pending !== '');
+  const isCompact = useCompactHeader(place === 'inline');
   const to = useRef<HTMLInputElement>(null);
   const cc = useRef<HTMLInputElement>(null);
   const bcc = useRef<HTMLInputElement>(null);
@@ -241,33 +266,55 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
         >
           <Icon name="trash" />
         </button>
-        <div className="composer-heading">
-          <h2 className="composer-title">{t('Compose')}</h2>
-          {composer.status && (
-            <p className="composer-status" role="status">
-              {composer.status}
-            </p>
-          )}
-        </div>
-        {/* GNOME's composer "?" (composer.rs). It has no menu here, so no
-            "Help" item in one either. */}
-        <HelpButton topic="compose" label={t('Help')} className="composer-help" send={send} />
-        <Toggle label={t('Cc')} on={showCc} showTitle={t('Show Cc')} hideTitle={t('Hide Cc')} onToggle={setShowCc} />
-        <Toggle label={t('Bcc')} on={showBcc} showTitle={t('Show Bcc')} hideTitle={t('Hide Bcc')} onToggle={setShowBcc} />
-        {place === 'inline' && (
-          <button
-            type="button"
-            className="composer-button"
-            title={t('Open in New Window')}
-            aria-label={t('Open in New Window')}
-            onClick={popOut}
-          >
-            <Icon name="newWindow" />
-          </button>
+        {isCompact ? (
+          <span className="composer-heading" />
+        ) : (
+          <div className="composer-heading">
+            <h2 className="composer-title">{t('Compose')}</h2>
+            {composer.status && (
+              <p className="composer-status" role="status">
+                {composer.status}
+              </p>
+            )}
+          </div>
         )}
-        <button type="button" className="composer-send" title={t('Send (Ctrl+Enter)')} onClick={sendMessage}>
+        {isCompact ? (
+          <ComposeOptionsMenu
+            showCc={showCc}
+            showBcc={showBcc}
+            onToggleCc={setShowCc}
+            onToggleBcc={setShowBcc}
+            onPopOut={place === 'inline' ? popOut : undefined}
+            send={send}
+          />
+        ) : (
+          <>
+            {/* GNOME's composer "?" (composer.rs). */}
+            <HelpButton topic="compose" label={t('Help')} className="composer-help" send={send} />
+            <Toggle label={t('Cc')} on={showCc} showTitle={t('Show Cc')} hideTitle={t('Hide Cc')} onToggle={setShowCc} />
+            <Toggle label={t('Bcc')} on={showBcc} showTitle={t('Show Bcc')} hideTitle={t('Hide Bcc')} onToggle={setShowBcc} />
+            {place === 'inline' && (
+              <button
+                type="button"
+                className="composer-button"
+                title={t('Open in New Window')}
+                aria-label={t('Open in New Window')}
+                onClick={popOut}
+              >
+                <Icon name="newWindow" />
+              </button>
+            )}
+          </>
+        )}
+        <button
+          type="button"
+          className="composer-send"
+          title={t('Send (Ctrl+Enter)')}
+          aria-label={isCompact ? t('Send') : undefined}
+          onClick={sendMessage}
+        >
           <Icon name="send" />
-          {t('Send')}
+          {!isCompact && t('Send')}
         </button>
       </header>
       {composer.disclosure && (
@@ -275,6 +322,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           {composer.disclosure}
         </p>
       )}
+      {composer.pgp && <ComposerPgpRow pgp={composer.pgp} change={change} />}
       <div className="composer-fields">
         <label className="composer-field composer-account">
           <span className="composer-label">{t('Account')}</span>

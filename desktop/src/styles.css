@@ -2898,6 +2898,60 @@ button.activity-row-head:hover {
   background: color-mix(in srgb, var(--view-bg) 92%, #7f7f7f);
 }
 
+/* The OpenPGP group (GNOME 82): rows that act, with their icon in front, and
+   Remove at the foot of the same card. A row that cannot act now is dimmed. */
+.key-row:disabled {
+  opacity: 0.5;
+}
+
+.key-row .icon {
+  flex: none;
+}
+
+.boxed-list > .button-row.destructive {
+  border-radius: 0 0 12px 12px;
+  box-shadow: none;
+}
+
+/* The passphrase dialogs (GNOME 88): the explanation, one or two fields with
+   an eye each, and Rust's reason when Continue kept the dialog open. */
+.dialog.passphrase-dialog {
+  max-width: 400px;
+}
+
+.passphrase-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 20px;
+  text-align: left;
+}
+
+.passphrase-field {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 14px;
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.passphrase-field.error {
+  box-shadow: inset 0 0 0 2px var(--destructive-fg);
+}
+
+.passphrase-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 0;
+  background: transparent;
+}
+
+.dialog p.passphrase-error {
+  margin: -8px 0 16px;
+  color: var(--destructive-fg);
+  font-weight: 700;
+}
+
 /* "Add Address": GNOME's button row at the foot of a list. */
 .button-row.add-address {
   display: flex;

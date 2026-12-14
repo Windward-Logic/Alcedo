@@ -146,6 +146,52 @@ describe('Composer', () => {
     ]);
   });
 
+  it('shows the Sign and Encrypt switches only when Rust sent them, and sends a switch as a change of the message', async () => {
+    const { update, sent } = renderComposer();
+    expect(screen.queryByRole('button', { name: 'Sign this message' })).toBeNull();
+    update({
+      ...draft,
+      pgp: { sign: false, encrypt: false, can_encrypt: true, sign_label: 'Sign this message', encrypt_label: 'Encrypt this message', note: null, disclosure: [] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign this message' }));
+    await settle();
+    expect(sent).toEqual([{ type: 'ComposerEdit', id: draft.id, change: { field: 'sign', on: true } }]);
+  });
+
+  describe('at a narrow width', () => {
+    const media = (matches: boolean) =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('folds Help, Cc, Bcc and Open in New Window into "Compose Options" and drops the title', () => {
+      media(true);
+      renderComposer();
+      expect(screen.getByRole('button', { name: 'Compose Options' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Compose' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Open in New Window' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    });
+
+    it('keeps the full header in a window of its own, whatever its width', () => {
+      media(true);
+      renderComposer(draft, fakeIpc(), 'window');
+      expect(screen.queryByRole('button', { name: 'Compose Options' })).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Compose' })).toBeInTheDocument();
+    });
+
+    it('keeps the full header at a wide width', () => {
+      media(false);
+      renderComposer();
+      expect(screen.queryByRole('button', { name: 'Compose Options' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument();
+    });
+  });
+
   it('sends on Ctrl+Enter, as GNOME does, and not on Enter alone', async () => {
     const { sent } = renderComposer();
     fireEvent.keyDown(bodyField(), { key: 'Enter' });

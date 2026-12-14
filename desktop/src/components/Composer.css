@@ -9,3 +9,41 @@
   font-weight: 700;
   text-align: center;
 }
+
+/* The Sign and Encrypt switches and their note (GNOME 91), under the header. */
+.composer-pgp {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.composer-pgp-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.composer-pgp-note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Compose Options": the header's overflow menu at a narrow width. */
+.composer-options-menu {
+  position: relative;
+  display: flex;
+}
+
+.composer-options-choices {
+  left: auto;
+  min-width: 200px;
+}
+
+.composer-options-choices [aria-checked='true']::before {
+  content: '✓ ';
+}

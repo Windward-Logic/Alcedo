@@ -42,6 +42,8 @@ const PATHS = {
   addressBook: 'M3.5 2.5h9v11h-9zM2.5 5h2M2.5 8h2M2.5 11h2M9 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM10.5 8v1a1 1 0 0 0 1.5-.8',
   // The commands' icons, by the names Rust gives them (`ActionIcon`).
   menu: 'M2.5 4h11M2.5 8h11M2.5 12h11',
+  // Adwaita's `view-more-symbolic`: three dots, one over the other.
+  more: 'M8 3v.01M8 8v.01M8 13v.01',
   newMessage: 'M7.5 3h-5v10.5H13v-5M6 10l.5-2.5 6-6 2 2-6 6z',
   reply: 'M6.5 3.5L2.5 7.5l4 4M2.5 7.5H9c3 0 4.5 2 4.5 5',
   replyAll: 'M5 3.5l-3.5 4 3.5 4M8.5 3.5l-3.5 4 3.5 4M5 7.5h5c2.8 0 4.2 2 4.2 5',
@@ -83,6 +85,12 @@ const PATHS = {
   password: 'M5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM7.5 8h6M11.5 8v2M13.5 8v1.5',
   // Adwaita's `dialog-information-symbolic` as GNOME draws it: a light bulb.
   bulb: 'M8 1.5a4.5 4.5 0 0 0-2.5 8.2v1.8h5V9.7A4.5 4.5 0 0 0 8 1.5zM6 13.5h4',
+  // The OpenPGP words' icons (Adwaita's `security-high`, `application-certificate`,
+  // `emblem-system`, `folder-open`), drawn as line icons like the rest.
+  shield: 'M8 1.8l5 1.7v4c0 3-2.2 5.2-5 6.7-2.8-1.5-5-3.7-5-6.7v-4zM5.8 8l1.7 1.7 3-3.4',
+  certificate: 'M8 2a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 1 0 8 2zM6.2 7.6L5 14l3-1.6 3 1.6-1.2-6.4',
+  gears: 'M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1',
+  folderOpen: 'M2 12.5V4h4l1.5 1.5H13V7M2 12.5l2-5h10.5l-2 5z',
 } as const;
 
 /** Solid glyphs, filled with the text colour and drawn with the even-odd rule,

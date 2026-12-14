@@ -156,3 +156,80 @@
   color: inherit;
   font: inherit;
 }
+
+/* The OpenPGP banner (GNOME 79, 81): the accent tint for a good or neutral
+   result, the warning colours when the message may not be what it claims. */
+
+.pgp-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-soft);
+  background: var(--accent-soft);
+}
+
+.pgp-banner.warning {
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
+}
+
+.pgp-banner .icon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.pgp-banner-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pgp-banner-accept,
+.pgp-banner-details {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.pgp-banner-accept {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.pgp-banner-details:hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+/* "OpenPGP Details": three property rows, a caption over a selectable value. */
+.pgp-details-dialog {
+  min-width: 340px;
+}
+
+.pgp-details-rows {
+  margin: 0 0 20px;
+  text-align: left;
+}
+
+.pgp-details-row {
+  padding: 8px 14px;
+}
+
+.pgp-details-row dt {
+  font-size: calc(11 * var(--text-px));
+  color: var(--dim-fg);
+}
+
+.pgp-details-row dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.pgp-details-row dd.mono {
+  font-family: ui-monospace, monospace;
+}

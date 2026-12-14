@@ -6,6 +6,7 @@ import type { AccountSettingsDto } from '../bindings/AccountSettingsDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { Intent } from '../bindings/Intent';
 import { AccountChip } from './AccountChip';
+import { AccountPgpSection } from './AccountPgpSection';
 import { ColorButton } from './ColorButton';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Icon } from './Icon';
@@ -296,6 +297,10 @@ export function AccountSettingsPage({ page, question, removeQuestion, send, send
           )}
         </div>
       </section>
+
+      {page.pgp && (
+        <AccountPgpSection page={id} pgp={page.pgp} peekLabel={labels.show_password} helpLabel={helpLabel} send={send} />
+      )}
 
       <section className="prefs-group">
         <button type="button" className="button-row suggested" disabled={!page.can_save} onClick={save}>
