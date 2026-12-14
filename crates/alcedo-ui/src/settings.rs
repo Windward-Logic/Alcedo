@@ -506,16 +506,27 @@ pub fn bind_tracking_pixel_url(widget: &impl IsA<glib::Object>) {
 
 /// Effective tracking pixel URL when insert is enabled and URL is HTTPS.
 pub fn effective_tracking_pixel_url() -> Option<String> {
-    if !insert_tracking_pixel() {
+    tracking_pixel_url_to_use(insert_tracking_pixel(), &tracking_pixel_url())
+}
+
+/// The tracking pixel's address, only when inserting it is on and the address
+/// is an HTTPS one without a user name or password.
+fn tracking_pixel_url_to_use(insert: bool, url: &str) -> Option<String> {
+    if !insert {
         return None;
     }
-    let url = tracking_pixel_url();
     let trimmed = url.trim();
-    if trimmed.starts_with("https://") {
-        Some(trimmed.to_string())
-    } else {
-        None
+    if !trimmed.starts_with("https://") {
+        return None;
     }
+    // The address goes into every message sent: a user name or password in it
+    // would go to every recipient.
+    if let Ok(parsed) = url::Url::parse(trimmed)
+        && (!parsed.username().is_empty() || parsed.password().is_some())
+    {
+        return None;
+    }
+    Some(trimmed.to_string())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1996,6 +2007,27 @@ mod tests {
 
     use alcedo_core::{AccountId, ComposeFormat, ExtensionListId};
     use uuid::Uuid;
+
+    /// The address goes into every message sent: a user name or password in
+    /// it would go to every recipient.
+    #[test]
+    fn a_tracking_pixel_url_with_a_user_or_password_is_never_used() {
+        for bad in [
+            "https://user:secret@track.example/p.gif",
+            "https://user@track.example/p.gif",
+            "https://:secret@track.example/p.gif",
+        ] {
+            assert_eq!(super::tracking_pixel_url_to_use(true, bad), None, "{bad}");
+        }
+        assert_eq!(
+            super::tracking_pixel_url_to_use(true, " https://track.example/p.gif "),
+            Some("https://track.example/p.gif".to_string())
+        );
+        assert_eq!(
+            super::tracking_pixel_url_to_use(false, "https://track.example/p.gif"),
+            None
+        );
+    }
 
     #[test]
     fn compiled_schema_is_readable_without_system_install() {
