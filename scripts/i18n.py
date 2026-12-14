@@ -220,11 +220,18 @@ def js_unescape(text):
     return JS_ESCAPE.sub(one, text)
 
 
+# A string on one line, and a block comment closed on the same line: what comes
+# before a call on its line once they are taken out says whether it is a comment.
+JS_LINE_STRING = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\\n]|\\.)*`""")
+JS_CLOSED_BLOCK_COMMENT = re.compile(r"/\*.*?\*/")
+
+
 def in_comment(text, start):
-    """True when offset `start` of `text` is on a comment line or after `//`."""
+    """True when offset `start` of `text` is on a comment line, after `//`, or after a
+    `/*` not closed before it on that line. `//` inside a string ("https://") does not count."""
     line_start = text.rfind("\n", 0, start) + 1
-    before = text[line_start:start]
-    return before.lstrip().startswith(("*", "/*")) or "//" in before
+    code = JS_CLOSED_BLOCK_COMMENT.sub(" ", JS_LINE_STRING.sub('""', text[line_start:start]))
+    return code.lstrip().startswith("*") or "//" in code or "/*" in code
 
 
 def find_web_messages(text):

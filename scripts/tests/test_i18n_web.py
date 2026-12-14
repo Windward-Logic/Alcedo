@@ -37,6 +37,15 @@ class FindWebMessages(unittest.TestCase):
         text = "x.t('no'); const format = (a) => a; // t('commented')\n * t('doc')\nconst split('no');\n"
         self.assertEqual(web_messages(text), [])
 
+    def test_a_comment_marker_inside_a_string_or_a_closed_comment_hides_nothing(self):
+        text = (
+            '<a href="https://example.org" title={t(\'Open site\')}>\n'
+            "/* note */ const a = t('After a comment');\n"
+            "const b = '//'; // t('commented')\n"
+            "f(); /* t('in an open comment')\n"
+        )
+        self.assertEqual([m for m, _ in web_messages(text)], ["Open site", "After a comment"])
+
     def test_keeps_a_translators_comment_above_the_call(self):
         text = "// TRANSLATORS: an example address.\nconst a = t('https://');\n"
         self.assertEqual(web_messages(text), [("https://", ["TRANSLATORS: an example address."])])
