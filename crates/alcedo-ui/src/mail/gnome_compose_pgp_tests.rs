@@ -1,0 +1,97 @@
+//! The Sign and Encrypt switches of a message that starts from an account with
+//! a key. These drive a real `MailModel` on demo data.
+
+use super::account_move_tests::Harness;
+use super::*;
+
+use alcedo_core::{PgpAccountState, PgpKeySource, PgpPeerInfo};
+
+use crate::test_helpers::gtk_test_run;
+
+/// An account with a key of its own and one known peer, as the engine reports
+/// it.
+fn pgp_state_with_a_key(account: AccountId) -> PgpAccountState {
+    let info = |email: &str, source| PgpPeerInfo {
+        email: email.to_string(),
+        fingerprint: "aa".repeat(20),
+        source,
+        armored: None,
+    };
+    PgpAccountState {
+        account_id: account,
+        sign_outgoing: false,
+        own: Some(info("alice@example.com", PgpKeySource::Own)),
+        peers: vec![info("jordan@example.com", PgpKeySource::Import)],
+    }
+}
+
+impl Harness {
+    /// The first account gets a key (and signs by default, if asked) the way
+    /// the engine reports it, after the window started.
+    fn give_first_account_a_key(&self, sign_outgoing: bool) -> AccountId {
+        let account = self.mail.model().accounts[0].id;
+        let mut state = pgp_state_with_a_key(account);
+        state.sign_outgoing = sign_outgoing;
+        self.send(MailMsg::Sync(SyncEvent::PgpState(state)));
+        account
+    }
+
+    /// "New Message" as the app window asks for it (`AppMsg::Compose`).
+    fn new_message_like_the_app(&self) {
+        self.send(MailMsg::Compose);
+        self.send(MailMsg::ShowComposer);
+    }
+
+    /// (row drawn, Sign on, Encrypt on)
+    fn switches(&self) -> (bool, bool, bool) {
+        self.mail.model().composer.pgp_switches()
+    }
+}
+
+#[test]
+fn new_message_shows_the_switches_when_the_account_has_a_key() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.give_first_account_a_key(false);
+        harness.new_message_like_the_app();
+        let (shown, _, _) = harness.switches();
+        assert!(
+            shown,
+            "Sign and Encrypt are drawn for an account with a key"
+        );
+    });
+}
+
+#[test]
+fn a_mailto_launch_keeps_its_fields_in_the_new_message() {
+    use crate::composer::{MailtoPrefill, set_mailto_launch, take_mailto_prefill};
+
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        // What a `mailto:` launched from another program parks for the composer.
+        set_mailto_launch(MailtoPrefill {
+            to: "carol@example.com, dan@example.com".to_string(),
+            cc: "erin@example.com".to_string(),
+            bcc: String::new(),
+            subject: "Lunch".to_string(),
+            body: "See you at noon.".to_string(),
+        });
+        harness.new_message_like_the_app();
+        let composer = harness.mail.model().composer.clone();
+        let parked = take_mailto_prefill();
+
+        assert_eq!(
+            composer.to_field.strings(),
+            ["carol@example.com", "dan@example.com"]
+        );
+        assert_eq!(composer.cc_field.strings(), ["erin@example.com"]);
+        assert_eq!(composer.subject_entry.text(), "Lunch");
+        assert!(
+            composer
+                .toolbar
+                .body_text_for_send(&composer.body_view)
+                .starts_with("See you at noon."),
+        );
+        assert!(parked.is_none(), "the link's fields are used up");
+    });
+}

@@ -94,6 +94,22 @@ pub fn set_mailto_launch(prefill: MailtoPrefill) {
     MAILTO_OPEN_COMPOSER.store(true, Ordering::SeqCst);
 }
 
+/// Takes the fields of a parked `mailto:` launch, if there is one. The next
+/// message starts from them.
+pub fn take_mailto_prefill() -> Option<MailtoPrefill> {
+    MAILTO_PREFILL.lock().ok().and_then(|mut slot| slot.take())
+}
+
+/// Starts `draft` from a `mailto:` link's fields. Its body goes in as the
+/// message text, so a signature is added below it afterwards.
+pub fn fill_draft_from_mailto(draft: &mut ComposeDraft, prefill: &MailtoPrefill) {
+    draft.to = split_addresses(&prefill.to);
+    draft.cc = split_addresses(&prefill.cc);
+    draft.bcc = split_addresses(&prefill.bcc);
+    draft.subject = prefill.subject.clone();
+    draft.body_text = prefill.body.clone();
+}
+
 /// Whether a `mailto:` launch requested the composer.
 pub fn mailto_open_pending() -> bool {
     MAILTO_OPEN_COMPOSER.load(Ordering::SeqCst)
@@ -363,6 +379,16 @@ impl ComposerWidgets {
 
     pub fn set_sign_toggle_active(&self, active: bool) {
         self.sign_toggle.set_active(active);
+    }
+
+    /// What the Sign and Encrypt switches show: (row drawn, Sign on, Encrypt on).
+    #[cfg(test)]
+    pub(crate) fn pgp_switches(&self) -> (bool, bool, bool) {
+        (
+            self.pgp_disclosure.is_visible(),
+            self.sign_toggle.is_active(),
+            self.encrypt_toggle.is_active(),
+        )
     }
 }
 
@@ -2625,7 +2651,7 @@ pub fn clear_composer(widgets: &ComposerWidgets) {
     widgets.draft_saved_account.set(None);
     widgets.include_signature.set(true);
     widgets.toolbar.include_signature.set_active(true);
-    let prefill = MAILTO_PREFILL.lock().ok().and_then(|mut slot| slot.take());
+    let prefill = take_mailto_prefill();
     let default_format = settings::compose_format_for_account(widgets.from_account.get());
 
     refresh_disclosure_banner(&widgets.disclosure_banner);

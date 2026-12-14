@@ -48,10 +48,18 @@ impl Harness {
                 envelopes: mock.envelopes,
                 bodies: mock.bodies,
                 mock_rich: mock.rich,
-                app_sender,
+                app_sender: app_sender.clone(),
                 activity: ActivityLog::new(),
             })
             .detach();
+        // Events about accounts repaint the preferences pages.
+        mail.emit(MailMsg::SetPreferences(Rc::new(
+            crate::preferences::build_preferences_dialog(
+                app_sender,
+                mail.sender().clone(),
+                runtime.handle().clone(),
+            ),
+        )));
         let harness = Self {
             mail,
             window,

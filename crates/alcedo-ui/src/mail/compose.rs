@@ -45,6 +45,11 @@ impl MailModel {
                         imap_draft: None,
                         reaction_emoji: None,
                     };
+                    // A `mailto:` launch parks its fields until a message
+                    // starts: they are this message's, not the empty draft's.
+                    if let Some(prefill) = take_mailto_prefill() {
+                        fill_draft_from_mailto(&mut draft, &prefill);
+                    }
                     draft.body_text = apply_signature(
                         &draft.body_text,
                         draft.format,

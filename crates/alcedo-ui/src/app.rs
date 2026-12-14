@@ -586,8 +586,12 @@ impl Component for AppModel {
     fn update(&mut self, msg: Self::Input, sender: ComponentSender<Self>, root: &Self::Root) {
         match msg {
             AppMsg::Compose => {
-                self.show_pane(ContentPane::Composer);
+                // The mail pane must see whether a message is open before the
+                // pane is shown (as for `ComposeMailto`): showing the composer
+                // first makes it look open, and the new message then never
+                // binds the account's keys, signature or format.
                 self.mail.emit(MailMsg::Compose);
+                self.show_pane(ContentPane::Composer);
             }
             AppMsg::ComposeMailto(address) => {
                 // The mail pane must see whether a draft is open before the
