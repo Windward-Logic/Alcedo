@@ -30,6 +30,7 @@ use alcedo_i18n::{ntr, tr, trf, trs};
 use chrono::{DateTime, TimeZone};
 
 use super::asking::{self, Ask};
+use super::composer_pgp;
 use super::composing::{self, Composer, Place, Was, WindowTitle};
 use super::deleting::{self, toasts_patch};
 use super::drafting;
@@ -103,8 +104,19 @@ impl Sending {
 /// Send was pressed. What is typed in a recipient field becomes chips first,
 /// so it is checked and sent with the rest.
 pub(super) fn send(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(), IntentError> {
+    composing::known(state, id)?;
+    let was_encrypting = composer_pgp::encrypting(state, id);
     if composing::known(state, id)?.commit_typed_recipients() {
         composing::patch(state, id, out);
+    }
+    // A typed address with no key would switch Encrypt off right here, and
+    // the message would go out in the clear: it does not go.
+    if was_encrypting
+        && !composer_pgp::encrypting(state, id)
+        && let Some(note) = composer_pgp::missing_keys_note(state, id)
+    {
+        notices::say_about(state, id, note, out);
+        return Ok(());
     }
     go_on(state, id, Confirmed::Nothing, out);
     Ok(())

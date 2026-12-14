@@ -32,7 +32,9 @@ use alcedo_core::{
 use alcedo_i18n::{tr, trf};
 
 use super::account_page;
+use super::composer_pgp;
 use super::preferences::{self, Question};
+use super::reader_extras::readers_changed;
 use super::{AppState, Effect, IntentError, Outcome, notices};
 use crate::contract::{
     AccountPgpDto, AccountPgpLabels, ConfirmDto, FormSecret, PassphraseDialogDto, PassphraseKind,
@@ -476,10 +478,16 @@ impl AppState {
 }
 
 /// The engine's word on an account's keys and sign switch.
-pub(super) fn state_updated(state: &mut AppState, keys: PgpAccountState, _out: &mut Outcome) {
+pub(super) fn state_updated(state: &mut AppState, keys: PgpAccountState, out: &mut Outcome) {
     let account = keys.account_id;
     state.pgp_keys.waiting.remove(&account);
     state.pgp_keys.by_account.insert(account, keys);
+    composer_pgp::keys_changed(state, account, out);
+}
+
+/// The engine's word on `account`'s keys, as last sent.
+pub(super) fn account_keys(state: &AppState, account: AccountId) -> Option<&PgpAccountState> {
+    state.pgp_keys.by_account.get(&account)
 }
 
 /// The account's public key is ready: to the clipboard, with GNOME's toast.
@@ -566,16 +574,38 @@ pub(super) fn keep_autocrypt_offer(
     );
 }
 
+/// The address the sender of `message` offered a key for, while the offer
+/// stands (the reader's banner says it).
+pub(super) fn offer_email(state: &AppState, message: MessageId) -> Option<&str> {
+    state
+        .pgp_keys
+        .offers
+        .get(&message)
+        .map(|offer| offer.email.as_str())
+}
+
 /// "Use key" on the offer of `message`: the engine adds the key. Offers of
 /// the same address go with it; a second press finds none and sends nothing.
+/// Every reader that showed one of those offers is drawn again.
 pub(super) fn accept_autocrypt(state: &mut AppState, message: MessageId, out: &mut Outcome) {
     let Some(offer) = state.pgp_keys.offers.remove(&message) else {
         return;
     };
+    let mut gone: Vec<MessageId> = state
+        .pgp_keys
+        .offers
+        .iter()
+        .filter(|(_, other)| other.email == offer.email)
+        .map(|(id, _)| *id)
+        .collect();
+    gone.push(message);
     state
         .pgp_keys
         .offers
         .retain(|_, other| other.email != offer.email);
+    for id in gone {
+        readers_changed(state, id, out);
+    }
     tracing::info!(account = ?offer.account, "using a key offered through Autocrypt");
     send(
         state,

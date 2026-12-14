@@ -24,6 +24,7 @@ mod asking;
 mod attaching;
 mod auth_banner;
 mod columns;
+mod composer_pgp;
 mod composing;
 mod contacts;
 mod conversations;

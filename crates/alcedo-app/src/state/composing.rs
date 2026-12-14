@@ -18,6 +18,7 @@ use alcedo_i18n::{ntr, tr, trf};
 use sha2::{Digest, Sha256};
 
 use super::asking::{self, Ask};
+use super::composer_pgp::{self, PgpChoice};
 use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
 use super::signing::{self, Signing};
@@ -269,6 +270,8 @@ pub(super) struct Composer {
     pub(super) snippet_text: String,
     /// See [`ComposerDto::close_request`].
     close_request: u32,
+    /// The Sign and Encrypt switches as the user left them ([`composer_pgp`]).
+    pub(super) pgp: PgpChoice,
 }
 
 impl Composer {
@@ -519,6 +522,7 @@ fn blank(state: &mut AppState, account: AccountId) -> Composer {
         snippet_request: 0,
         snippet_text: String::new(),
         close_request: 0,
+        pgp: composer_pgp::starting(state, account),
     }
 }
 
@@ -721,6 +725,10 @@ pub(super) fn open_from_draft(
         });
     }
     composer.copy = DraftCopy::of_saved(draft.imap_draft, composer.account);
+    composer.pgp = PgpChoice {
+        sign: draft.sign,
+        encrypt: draft.encrypt,
+    };
     composer.focus = ComposerFocus::Body;
     composer.focus_request += 1;
     composer.note_markdown_look();
@@ -772,6 +780,7 @@ pub(super) fn draft_from(
         Some(account) => composer.identity_for_from(account, identities),
         None => composer.typed_from(),
     };
+    let (sign, encrypt) = composer_pgp::effective(state, composer);
     let strings = |field: &Recipients| -> Vec<String> {
         let typed = field.pending.trim();
         field
@@ -831,8 +840,8 @@ pub(super) fn draft_from(
             .and_then(|t| t.references.clone()),
         thread_id: composer.threading.as_ref().and_then(|t| t.thread),
         approve_contact_email: None,
-        sign: false,
-        encrypt: false,
+        sign,
+        encrypt,
         autocrypt_header: None,
         identity_id,
         custom_from,
@@ -862,6 +871,15 @@ impl Composer {
         [&self.to, &self.cc, &self.bcc]
             .iter()
             .any(|field| !field.chips.is_empty())
+    }
+
+    /// What the chips of To, Cc and Bcc say, for the keys they need.
+    pub(super) fn recipient_texts(&self) -> Vec<String> {
+        [&self.to, &self.cc, &self.bcc]
+            .into_iter()
+            .flat_map(|field| &field.chips)
+            .map(|chip| chip.text.clone())
+            .collect()
     }
 
     /// The first chip that is not an email address, as it was typed.
@@ -930,15 +948,12 @@ pub(super) fn edit(
         changed(state, id, out);
         return Ok(());
     }
-    // The page holds what was typed already, so nothing is sent back.
+    // The switches' own answer: Rust may keep Encrypt off, so the page is told.
     if matches!(
         change,
         ComposerChange::Sign { .. } | ComposerChange::Encrypt { .. }
     ) {
-        known(state, id)?;
-        return Err(IntentError::NotYet {
-            what: "the composer's Sign and Encrypt switches",
-        });
+        return composer_pgp::set(state, id, &change, out);
     }
     let composer = known(state, id)?;
     match change {
@@ -1451,6 +1466,7 @@ fn retarget(state: &mut AppState, id: u32, account: AccountId, out: &mut Outcome
     }
     let from = account_email(state, account);
     let format = starting_format(state, account);
+    let signs = composer_pgp::signs_by_default(state, account);
     if let Some(composer) = state.composing.get_mut(id) {
         // The copy in the old account's Drafts folder is retired; the next
         // save starts one in the new account.
@@ -1458,6 +1474,8 @@ fn retarget(state: &mut AppState, id: u32, account: AccountId, out: &mut Outcome
         composer.account = account;
         composer.from = from;
         composer.revision += 1;
+        // GNOME's `bind_composer_from_choice`: a Sign the user turned on stays on.
+        composer.pgp.sign |= signs;
         // The old signature goes before the body is converted, so that it is
         // found, and not carried over as text; the new one comes after.
         composer.take_out_signature();
@@ -1733,8 +1751,7 @@ impl AppState {
             ),
             close_request: composer.close_request,
             confirm: self.window_confirm_dto(composer.id),
-            // Task 7.5: Sign and Encrypt, when the From account has a key.
-            pgp: None,
+            pgp: composer_pgp::dto(self, composer),
         })
     }
 }

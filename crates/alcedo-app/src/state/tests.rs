@@ -41,6 +41,7 @@ mod moves;
 mod network;
 mod notifying;
 mod pgp_keys;
+mod pgp_screens;
 mod preferences;
 mod preferences_tabs;
 mod questions;

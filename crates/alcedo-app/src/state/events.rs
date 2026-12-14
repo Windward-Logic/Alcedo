@@ -323,9 +323,9 @@ pub(super) fn apply<Tz: TimeZone>(
         SyncEvent::PgpAutocryptOffer {
             message_id,
             email,
-            fingerprint,
+            fingerprint: _,
             armored,
-        } => reader_pgp::autocrypt_offer(state, message_id, email, fingerprint, armored, &mut out),
+        } => reader_pgp::autocrypt_offer(state, message_id, email, armored, &mut out),
         SyncEvent::RawMessageReady { id, raw } => raw_source::raw_ready(state, id, raw, &mut out),
         SyncEvent::UnsubscribeFinished { id, ok, message } => {
             unsubscribe::finished(state, id, ok, message, &mut out);

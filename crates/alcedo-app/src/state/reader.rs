@@ -52,7 +52,6 @@ pub(super) struct LoadedBody {
     #[allow(dead_code, reason = "read by the Unsubscribe button (task 7.6)")]
     pub list_unsubscribe: Option<ListUnsubscribe>,
     /// The OpenPGP outcome the engine reported for this message.
-    #[allow(dead_code, reason = "read by the reader's PGP banner (task 7.5)")]
     pub pgp: PgpStatus,
     /// The engine already allows remote images for this message.
     pub engine_allows_remote: bool,
