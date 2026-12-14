@@ -120,9 +120,7 @@ impl MailModel {
                     self.send_in_flight.set(false);
                 }
                 SendState::Failed(msg) => {
-                    if let Some(response) = self.pending_invite_response.take() {
-                        self.invite_banner(response.message_id).mark_rsvp_idle();
-                    }
+                    self.invite_response_not_sent();
                     // Always unlock compose surfaces; a detached-window send must not leave
                     // the inline composer stuck in "Sending…" with fields disabled.
                     self.composer_send.set_sending(&self.composer, false);

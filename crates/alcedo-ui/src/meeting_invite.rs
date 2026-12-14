@@ -314,6 +314,11 @@ impl MeetingBanner {
         self.rsvp_box.set_sensitive(true);
     }
 
+    #[cfg(test)]
+    pub(crate) fn rsvp_buttons_enabled(&self) -> bool {
+        self.rsvp_box.is_sensitive()
+    }
+
     pub(crate) fn handles(&self) -> MeetingBannerHandles {
         MeetingBannerHandles::new(self.add_btn.clone(), self.root.clone(), self.state.clone())
     }

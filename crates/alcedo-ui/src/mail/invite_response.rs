@@ -149,8 +149,16 @@ impl MailModel {
             status,
         });
         if !self.queue_outgoing_send(draft, None) {
-            self.pending_invite_response = None;
-            self.invite_banner(message_id).mark_rsvp_idle();
+            self.invite_response_not_sent();
+        }
+    }
+
+    /// The reply did not go (refused, failed or taken back with Undo): forget
+    /// it, so a later send is not taken for it, and let the banner's buttons be
+    /// pressed again.
+    pub(super) fn invite_response_not_sent(&mut self) {
+        if let Some(response) = self.pending_invite_response.take() {
+            self.invite_banner(response.message_id).mark_rsvp_idle();
         }
     }
 

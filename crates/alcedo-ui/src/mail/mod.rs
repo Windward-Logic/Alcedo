@@ -148,6 +148,8 @@ mod folders;
 mod gnome_compose_pgp_tests;
 #[cfg(test)]
 mod gnome_compose_tests;
+#[cfg(test)]
+mod gnome_invite_tests;
 mod layout;
 mod list;
 mod list_actions;
