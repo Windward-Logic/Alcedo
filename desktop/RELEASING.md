@@ -44,12 +44,17 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
    `python3 ../scripts/i18n.py check`, `python3 ../scripts/i18n.py --domain alcedo-desktop check`.
 4. **Tag.** Commit, then `git tag desktop-vX.Y.Z`. You push the tag yourself
    (`git push origin desktop-vX.Y.Z`); nothing here pushes. The tag starts the workflow. You can
-   also start it by hand from the Actions tab on any branch.
+   also start it by hand from the Actions tab on any branch, but GitHub shows the "Run workflow"
+   button only once the workflow file is on the default branch.
 5. **Get the files.** When the run is green, download the artifacts:
    `alcedo-desktop-linux`, `alcedo-desktop-windows`, `alcedo-desktop-macos` and
    `alcedo-desktop-SHA256SUMS`. Put all files in one folder and run `sha256sum -c SHA256SUMS`
    (macOS: `shasum -a 256 -c SHA256SUMS`; Windows PowerShell: `Get-FileHash <file>` and compare).
-6. **Publish** the files and `SHA256SUMS` in a GitHub release by hand.
+   Artifact zips drop the executable bit: `chmod +x` the AppImage before a smoke test.
+6. **Publish** the files and `SHA256SUMS` in a GitHub release by hand. GitHub turns spaces in an
+   asset name into dots, so the Windows installer (`Alcedo Desktop_X.Y.Z_x64-setup.exe`) would no
+   longer match its `SHA256SUMS` line: upload it under the same name with the space replaced by a
+   dot, and change that line to match.
 
 The Linux job builds the AppImage only on a clean GitHub runner. A local AppImage carries the
 build computer's GLib schemas (for example another app's), so do not ship one built on your
