@@ -1,7 +1,9 @@
 //! Emoji reactions: chips, button eligibility and sending.
 
-use super::reply::apply_reply_from;
 use super::*;
+use alcedo_app::reaction_rules::{
+    ReactionFacts, ReactionTarget, build_reaction_draft, reaction_block,
+};
 use alcedo_i18n::{tr, trs};
 
 /// The stored message a reaction row points at.
@@ -230,23 +232,17 @@ impl MailModel {
             .collect::<HashSet<_>>()
             .len();
         let plan = self.reply_planner_for(envelope).plan(ReplyMode::All);
-        reaction_block_reason(
-            envelope.draft,
-            self.reaction_message_ids.contains(&id),
+        reaction_block(&ReactionFacts {
+            is_draft: envelope.draft,
+            is_reaction: self.reaction_message_ids.contains(&id),
             has_message_id,
             list_has_action,
             to_cc_count,
-            plan.to.len() + plan.cc.len(),
-            self.own_reaction_emojis(id).len(),
-        )
-        .or({
-            if !self.mock && !self.pgp_by_message.contains_key(&id) {
-                Some(trs!("Wait until the message finishes loading"))
-            } else {
-                None
-            }
+            reply_all_recipient_count: plan.to.len() + plan.cc.len(),
+            own_reaction_count: self.own_reaction_emojis(id).len(),
+            is_loaded: self.mock || self.pgp_by_message.contains_key(&id),
+            is_encrypted: self.is_encrypted(id),
         })
-        .or_else(|| encrypted_reaction_block(self.is_encrypted(id)))
     }
 
     fn is_encrypted(&self, id: MessageId) -> bool {
@@ -303,19 +299,20 @@ impl MailModel {
         };
         let plan = self.reply_planner_for(&envelope).plan(ReplyMode::All);
         let (in_reply_to, references) = self.threading_for_reply(id);
-        let mut draft = build_reaction_draft(
-            &envelope,
-            envelope.account_id,
-            &account.email,
-            &account.sender_name,
-            &account.display_name,
-            plan.to,
-            plan.cc,
+        let draft = build_reaction_draft(
+            ReactionTarget {
+                envelope: &envelope,
+                account_email: &account.email,
+                sender_name: &account.sender_name,
+                account_display_name: &account.display_name,
+                to: plan.to,
+                cc: plan.cc,
+                from: &plan.from,
+                in_reply_to,
+                references,
+            },
             emoji.clone(),
-            in_reply_to,
-            references,
         );
-        apply_reply_from(&mut draft, &plan.from, account);
         self.optimistic_reactions
             .entry(id)
             .or_default()
@@ -329,53 +326,6 @@ impl MailModel {
         self.pending_send_draft = Some(draft.clone());
         self.send_in_flight.set(true);
         self.cmd.emit(UiCommand::Send(draft));
-    }
-}
-
-pub(super) fn build_reaction_draft(
-    envelope: &Envelope,
-    account_id: AccountId,
-    account_email: &str,
-    sender_name: &str,
-    account_display_name: &str,
-    to: Vec<String>,
-    cc: Vec<String>,
-    emoji: String,
-    in_reply_to: Option<String>,
-    references: Option<String>,
-) -> ComposeDraft {
-    let decoded_subject = envelope.display_subject();
-    let subject = if decoded_subject.is_empty() {
-        tr!("Reaction")
-    } else {
-        decoded_subject
-    };
-    let reaction_name = reaction_from_display_name(sender_name, account_display_name);
-    let (plain, _, _) = reaction_bodies(&reaction_name, account_email, &emoji);
-    ComposeDraft {
-        account_id,
-        to,
-        cc,
-        bcc: Vec::new(),
-        subject,
-        body_text: plain,
-        format: ComposeFormat::Plain,
-        request_mdn: false,
-        tracking_pixel_url: None,
-        attachments: Vec::new(),
-        inlines: Vec::new(),
-        collect_outgoing_contacts: false,
-        in_reply_to,
-        references,
-        thread_id: Some(envelope.thread_id),
-        approve_contact_email: None,
-        sign: false,
-        encrypt: false,
-        autocrypt_header: None,
-        identity_id: None,
-        custom_from: None,
-        imap_draft: None,
-        reaction_emoji: Some(emoji),
     }
 }
 

@@ -63,6 +63,7 @@ pub mod open_read;
 pub mod pending_delete;
 pub mod preferences_rows;
 pub mod preferences_search;
+pub mod reaction_rules;
 pub mod reader_body;
 pub mod recipient_autocomplete;
 pub mod recipient_picker;
