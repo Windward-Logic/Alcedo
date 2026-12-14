@@ -496,4 +496,20 @@ mod tests {
         assert_ne!(a.as_slice(), b.as_slice());
         assert_eq!(format!("{a:?}"), "KeyBytes(<redacted>)");
     }
+
+    /// "Delete app data" in the Windows uninstaller (`windows/hooks.nsh`)
+    /// must name this vault's folder and its key's credential, or it leaves
+    /// the person's secrets behind.
+    #[test]
+    fn the_uninstaller_removes_this_vault_and_its_key() {
+        let hooks = include_str!("../../windows/hooks.nsh");
+        let target = format!(
+            "\"{}/{VAULT_KEY_ITEM}\"",
+            alcedo_oauth::secrets::APPLICATION
+        );
+        assert!(hooks.contains(&target), "no credential {target}");
+        // Windows paths ignore case.
+        let folder = format!("RMDir /r \"$LOCALAPPDATA\\{VAULT_FOLDER}\"").to_lowercase();
+        assert!(hooks.to_lowercase().contains(&folder), "no {folder}");
+    }
 }

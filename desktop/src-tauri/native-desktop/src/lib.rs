@@ -1,6 +1,6 @@
 //! The Windows and macOS calls the Alcedo desktop app makes outside Tauri:
-//! notifications with buttons, the clipboard, the network state and the
-//! preferred display languages (8.2).
+//! notifications with buttons, the clipboard, the network state, the
+//! preferred display languages (8.2) and the process's AppUserModelID (8.5).
 //!
 //! Each module belongs to one Phase 6 task (6.5b: toasts, macOS
 //! notifications, clipboard; 6.8: network). On Linux the crate holds only
@@ -10,6 +10,8 @@
 //! `x86_64-apple-darwin` reaches the system calls on the build machine; they
 //! are never run there.
 
+#[cfg(windows)]
+pub mod app_user_model_id;
 #[cfg(any(windows, target_os = "macos"))]
 pub mod clipboard;
 #[cfg(target_os = "macos")]

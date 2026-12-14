@@ -190,7 +190,18 @@ fn set_program_name() {
     gtk::glib::set_prgname(Some(choose::APP_ID));
 }
 
-#[cfg(not(target_os = "linux"))]
+/// Sets the process's AppUserModelID to the one the installer puts on the
+/// Start-menu shortcut, so the taskbar and the toasts match it whichever way
+/// the app was started. Read from source, not run: this crate is not
+/// cross-checked for Windows.
+#[cfg(windows)]
+fn set_program_name() {
+    if let Err(err) = native_desktop::app_user_model_id::set_for_process(choose::APP_ID) {
+        tracing::warn!(%err, "could not set the AppUserModelID");
+    }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 fn set_program_name() {}
 
 /// Only a debug build ever reads the e2e switch: a release build is never an
