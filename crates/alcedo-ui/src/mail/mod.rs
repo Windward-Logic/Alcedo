@@ -157,6 +157,8 @@ mod gnome_message_window_tests;
 mod layout;
 mod list;
 mod list_actions;
+#[cfg(test)]
+mod list_follow_tests;
 mod message_lookup;
 mod notify;
 mod reactions;

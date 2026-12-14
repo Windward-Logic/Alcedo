@@ -79,8 +79,10 @@ impl MailModel {
                     envelopes
                 };
                 strip_pending_envelopes(&mut envelopes, &self.pending_deleted_messages);
+                let new_ids: HashSet<MessageId> = envelopes.iter().map(|env| env.id).collect();
+                let follow = self.follow_after_dropped(&self.envelopes, &new_ids);
                 self.envelopes = envelopes;
-                self.refresh_list();
+                self.refresh_list_following(follow);
                 self.finish_pending_notification(sender);
             }
             SyncEvent::ConversationsReplaced {
@@ -143,9 +145,20 @@ impl MailModel {
                 self.clear_pending_virtual_sync(sender);
                 let mut conversations = conversations;
                 strip_pending_conversations(&mut conversations, &self.pending_deleted_messages);
+                let new_ids: HashSet<MessageId> =
+                    flatten_conversation_rows(&conversations, &self.expanded_threads)
+                        .iter()
+                        .map(|row| row.envelope.id)
+                        .collect();
+                let old_rows: Vec<Envelope> = self
+                    .list_rows()
+                    .iter()
+                    .map(|row| row.envelope.clone())
+                    .collect();
+                let follow = self.follow_after_dropped(&old_rows, &new_ids);
                 self.envelopes = Self::conversation_lookup_envelopes(&conversations);
                 self.conversations = conversations;
-                self.refresh_list();
+                self.refresh_list_following(follow);
                 self.finish_pending_notification(sender);
             }
             SyncEvent::EnvelopesAppended { folder, envelopes } => {

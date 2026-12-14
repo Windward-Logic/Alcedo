@@ -136,3 +136,18 @@ fn returning_to_the_row_search_opened_marks_it_read() {
         assert!(harness.seen(first));
     });
 }
+
+#[test]
+fn a_new_search_list_that_drops_the_open_result_opens_nothing_new_as_read() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        harness.search("is:unread");
+        let (first, second) = (harness.rows()[0], harness.rows()[1]);
+        assert_eq!(harness.open(), first);
+
+        harness.resend_list_without(first);
+
+        assert_eq!(harness.open(), second, "the first row, as search opens it");
+        assert!(!harness.seen(second), "the neighbour rule is not used here");
+    });
+}
