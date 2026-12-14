@@ -26,9 +26,7 @@ const LOOK_EVERY: Duration = Duration::from_millis(100);
 /// check. A thread of its own watches the folder (reading a folder blocks,
 /// so not on the async runtime) and ends when the engine is gone.
 pub fn deliveries() -> Option<flume::Receiver<MockDelivery>> {
-    // Never on the real mail store: the switch works on mock data only.
-    std::env::var_os("ALCEDO_MOCK")?;
-    let folder = PathBuf::from(std::env::var_os(DELIVER_ENV)?);
+    let folder = watched_folder(|name| std::env::var_os(name))?;
     let (asked, deliveries) = flume::unbounded();
     let watching = std::thread::Builder::new()
         .name("e2e-deliver".into())
@@ -50,6 +48,17 @@ pub fn deliveries() -> Option<flume::Receiver<MockDelivery>> {
         return None;
     }
     Some(deliveries)
+}
+
+/// The folder to watch, or `None` when the hook is off. `env` reads one
+/// variable, so a test never touches the real environment.
+fn watched_folder(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    // Never on the real mail store: the switch works on mock data only.
+    env("ALCEDO_MOCK")?;
+    // The hook deletes the files in the folder it names, so it also needs the
+    // e2e sandbox, as every other Phase 6 e2e seam does.
+    env("ALCEDO_E2E_SANDBOX")?;
+    env(DELIVER_ENV).map(PathBuf::from)
 }
 
 /// The deliveries the files in `folder` ask for, in name order; each file
@@ -136,6 +145,23 @@ mod tests {
         left.sort();
         assert_eq!(left, [".hidden", "5-contact"]);
         assert!(take_deliveries(dir.path()).is_empty(), "each file once");
+    }
+
+    /// Only reads the answer for the names given; it never touches a folder.
+    fn env_with<'a>(set: &'a [&str]) -> impl Fn(&str) -> Option<std::ffi::OsString> + 'a {
+        move |name| {
+            set.contains(&name)
+                .then(|| "/nonexistent/alcedo-e2e".into())
+        }
+    }
+
+    #[test]
+    fn the_hook_is_off_without_the_sandbox_or_without_mock_data() {
+        let on = ["ALCEDO_MOCK", "ALCEDO_E2E_SANDBOX", DELIVER_ENV];
+        assert!(watched_folder(env_with(&on)).is_some());
+        assert!(watched_folder(env_with(&["ALCEDO_MOCK", DELIVER_ENV])).is_none());
+        assert!(watched_folder(env_with(&["ALCEDO_E2E_SANDBOX", DELIVER_ENV])).is_none());
+        assert!(watched_folder(env_with(&["ALCEDO_MOCK", "ALCEDO_E2E_SANDBOX"])).is_none());
     }
 
     #[test]
