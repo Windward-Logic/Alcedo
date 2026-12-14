@@ -510,7 +510,7 @@ pub fn effective_tracking_pixel_url() -> Option<String> {
 }
 
 /// The tracking pixel's address, only when inserting it is on and the address
-/// is an HTTPS one without a user name or password.
+/// is a well-formed HTTPS one with a host and no user name or password.
 fn tracking_pixel_url_to_use(insert: bool, url: &str) -> Option<String> {
     if !insert {
         return None;
@@ -519,11 +519,12 @@ fn tracking_pixel_url_to_use(insert: bool, url: &str) -> Option<String> {
     if !trimmed.starts_with("https://") {
         return None;
     }
-    // The address goes into every message sent: a user name or password in it
-    // would go to every recipient.
-    if let Ok(parsed) = url::Url::parse(trimmed)
-        && (!parsed.username().is_empty() || parsed.password().is_some())
-    {
+    // The engine refuses to send a malformed address, so it is left out here
+    // instead of making every send fail. A user name or password in it would
+    // go to every recipient.
+    let parsed = url::Url::parse(trimmed).ok()?;
+    let has_credentials = !parsed.username().is_empty() || parsed.password().is_some();
+    if parsed.scheme() != "https" || parsed.host_str().is_none() || has_credentials {
         return None;
     }
     Some(trimmed.to_string())
@@ -2027,6 +2028,17 @@ mod tests {
             super::tracking_pixel_url_to_use(false, "https://track.example/p.gif"),
             None
         );
+    }
+
+    #[test]
+    fn a_malformed_tracking_pixel_url_is_never_used() {
+        for bad in [
+            "https://",
+            "https://exa mple.com/p.gif",
+            "https://[::1/p.gif",
+        ] {
+            assert_eq!(super::tracking_pixel_url_to_use(true, bad), None, "{bad}");
+        }
     }
 
     #[test]
