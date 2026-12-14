@@ -200,6 +200,14 @@ fn blocked(email: &str) -> Contact {
     }
 }
 
+fn search_for(query: &str) -> Intent {
+    Intent::Search {
+        query: query.into(),
+        scope: crate::contract::SearchScope::Current,
+        filter: None,
+    }
+}
+
 const CODE_SUBJECT: &str = "Your verification code";
 const CODE_SNIPPET: &str = "Your code is 482193";
 
@@ -441,6 +449,44 @@ fn click_opens_via_everything_then_folder() {
 }
 
 #[test]
+fn the_account_switcher_follows_the_folder_shown_for_a_click_at_once() {
+    let other_sent = {
+        let fixture = MockFixture::standard(base());
+        special_folder(&fixture, 1, SpecialUse::Sent)
+    };
+    let mut inbox = Inbox::showing(ViewKey::Folder { id: other_sent });
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let number = inbox.notified(&mail);
+    let without: Vec<Envelope> = inbox
+        .listed
+        .iter()
+        .filter(|envelope| envelope.id != mail.id)
+        .cloned()
+        .collect();
+    inbox.press(number, NotificationAction::Default);
+
+    let unified = inbox.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: without,
+            kind: EnvelopeListKind::UnifiedInbox,
+        },
+        &base(),
+    );
+
+    assert_eq!(inbox.state.view, ViewKey::Folder { id: inbox.inbox });
+    let first_account = inbox.fixture.accounts[0].id;
+    let picker = unified.patches.iter().find_map(|patch| match patch {
+        PatchKind::AccountPicker { picker } => Some(picker.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        picker.flatten().and_then(|picker| picker.current),
+        Some(first_account),
+        "with the list that showed the folder, not one event late"
+    );
+}
+
+#[test]
 fn click_gives_up_quietly_when_the_message_is_nowhere() {
     let mut inbox = Inbox::showing(ViewKey::Everything);
     let without = inbox.listed.clone();
@@ -527,14 +573,7 @@ fn click_during_a_search_goes_to_everything() {
     let number = inbox.notified(&mail);
     inbox
         .state
-        .apply_intent(
-            Intent::Search {
-                query: "invoice".into(),
-                scope: crate::contract::SearchScope::Current,
-                filter: None,
-            },
-            &base(),
-        )
+        .apply_intent(search_for("invoice"), &base())
         .unwrap();
     assert_eq!(inbox.state.view, ViewKey::Search);
     inbox.state.apply_event(
@@ -559,6 +598,25 @@ fn click_during_a_search_goes_to_everything() {
 }
 
 #[test]
+fn click_while_a_search_is_still_running_opens_the_row_on_screen() {
+    let mut inbox = Inbox::new();
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let number = inbox.notified(&mail);
+    // As in GNOME, the rows stay until the results arrive.
+    inbox
+        .state
+        .apply_intent(search_for("hello"), &base())
+        .unwrap();
+    assert!(inbox.state.list.find(mail.id).is_some());
+
+    let out = inbox.press(number, NotificationAction::Default);
+
+    assert_eq!(inbox.state.view, ViewKey::Search);
+    assert_eq!(inbox.state.open_id(), Some(mail.id));
+    assert_eq!(withdrawn(&out), [number]);
+}
+
+#[test]
 fn mark_as_read_marks_the_row_and_takes_the_notification_down() {
     let mut inbox = Inbox::new();
     let open_before = inbox.state.open_id();
@@ -572,6 +630,33 @@ fn mark_as_read_marks_the_row_and_takes_the_notification_down() {
     assert_eq!(withdrawn(&out), [number]);
     assert!(!presents_the_window(&out), "stays in the background");
     assert_eq!(inbox.state.open_id(), open_before, "nothing else opens");
+}
+
+#[test]
+fn mark_as_read_of_the_open_unread_message_redraws_the_reader() {
+    let mut inbox = Inbox::new();
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let number = inbox.notified(&mail);
+    // A search's own first result opens without being marked read.
+    inbox
+        .state
+        .apply_intent(search_for("hello"), &base())
+        .unwrap();
+    inbox.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: vec![mail.clone()],
+            kind: EnvelopeListKind::Search,
+        },
+        &base(),
+    );
+    assert_eq!(inbox.state.open_id(), Some(mail.id));
+    assert!(!inbox.state.list.find(mail.id).unwrap().seen);
+
+    let out = inbox.press(number, NotificationAction::MarkRead);
+
+    assert!(sent_exactly(&out, vec![seen_command(mail.id)]));
+    assert!(reader_patch(&out).is_some(), "the reader shows it read");
+    assert_eq!(inbox.state.open_id(), Some(mail.id));
 }
 
 #[test]
@@ -604,6 +689,26 @@ fn read_elsewhere_withdraws() {
     assert!(
         late.commands.is_empty() && notify_calls(&late).is_empty(),
         "a button of a notification already gone does nothing"
+    );
+}
+
+#[test]
+fn read_in_another_app_withdraws() {
+    let mut inbox = Inbox::new();
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let number = inbox.notified(&mail);
+    for envelope in inbox.listed.iter_mut() {
+        if envelope.id == mail.id {
+            envelope.seen = true;
+        }
+    }
+
+    let out = inbox.deliver(&[]);
+
+    assert_eq!(withdrawn(&out), [number]);
+    assert!(
+        !sent(&out, seen_command(mail.id)),
+        "the engine knows already"
     );
 }
 
@@ -712,6 +817,51 @@ fn delete_of_a_message_not_on_screen_still_has_undo() {
 }
 
 #[test]
+fn delete_where_there_is_no_trash_asks_in_the_window_first() {
+    let mut inbox = Inbox::new();
+    let account = inbox.fixture.accounts[0].id;
+    let trash = inbox.special(SpecialUse::Trash);
+    let folders: Vec<Folder> = inbox.fixture.folders[0]
+        .1
+        .iter()
+        .filter(|folder| folder.id != trash)
+        .cloned()
+        .collect();
+    inbox
+        .state
+        .apply_event(SyncEvent::FoldersUpdated { account, folders }, &base());
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let number = inbox.notified(&mail);
+
+    let out = inbox.press(number, NotificationAction::Delete);
+
+    assert!(presents_the_window(&out), "the question needs the window");
+    assert!(inbox.state.snapshot(0, &base()).confirm.is_some());
+    assert!(
+        sent_exactly(&out, vec![seen_command(mail.id)]),
+        "nothing erased yet"
+    );
+    assert_eq!(withdrawn(&out), [number]);
+    let id = inbox.state.snapshot(0, &base()).confirm.unwrap().id;
+    let yes = inbox
+        .state
+        .apply_intent(
+            Intent::AnswerConfirm {
+                id,
+                accept: true,
+                date: None,
+                other: false,
+            },
+            &base(),
+        )
+        .unwrap();
+    assert!(sent(
+        &yes,
+        UiCommand::ExpungeMessages { ids: vec![mail.id] }
+    ));
+}
+
+#[test]
 fn delete_from_a_notification_after_another_delete_takes_the_undo() {
     let mut inbox = Inbox::new();
     let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
@@ -786,9 +936,27 @@ fn copy_with_cleanup_of_a_code_already_being_deleted_says_nothing_more() {
     inbox.set(SettingChange::CleanupVerificationCodes(true));
     let mail = inbox.mail("Bank", "bank@example.com", CODE_SUBJECT, CODE_SNIPPET);
     let number = inbox.notified(&mail);
-    inbox.state.apply_intent(click(mail.id), &base()).unwrap();
+    // Two rows selected: nothing opens, so nothing is marked read.
+    let other = inbox.listed[1].id;
+    inbox
+        .state
+        .apply_intent(
+            Intent::Select {
+                ids: vec![mail.id, other],
+                mode: crate::contract::SelectMode::Replace,
+            },
+            &base(),
+        )
+        .unwrap();
     inbox.state.apply_intent(Intent::Delete, &base()).unwrap();
-    assert!(withdrawn(&inbox.press(number, NotificationAction::Copy)).is_empty());
+    let toasts_before = inbox.toasts();
+
+    let out = inbox.press(number, NotificationAction::Copy);
+
+    assert_eq!(copied(&out), ["482193"]);
+    assert_eq!(withdrawn(&out), [number]);
+    assert!(out.commands.is_empty(), "no second delete: {out:?}");
+    assert_eq!(inbox.toasts(), toasts_before, "no \"Code copied\" over it");
 }
 
 #[test]

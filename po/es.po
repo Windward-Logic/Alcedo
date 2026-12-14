@@ -97,7 +97,7 @@ msgstr "Esta dirección ya es una dirección de remitente de esta cuenta"
 #: crates/alcedo-app/src/account_settings_form.rs:248
 #: crates/alcedo-app/src/message_list/columns.rs:79
 #: crates/alcedo-app/src/state/activity.rs:94
-#: crates/alcedo-app/src/state/events.rs:431
+#: crates/alcedo-app/src/state/events.rs:432
 #: crates/alcedo-app/src/state/rules/editor.rs:451
 #: crates/alcedo-app/src/state/rules.rs:639
 #: crates/alcedo-ui/src/account_settings.rs:1545
@@ -3107,7 +3107,7 @@ msgid_plural "{n} selected"
 msgstr[0] "{n} seleccionado"
 msgstr[1] "{n} seleccionados"
 
-#: crates/alcedo-app/src/state/desktop/notifying.rs:502
+#: crates/alcedo-app/src/state/desktop/notifying.rs:527
 #: crates/alcedo-ui/src/mail/delete.rs:584
 #: crates/alcedo-ui/src/mail/delete.rs:589
 #: crates/alcedo-ui/src/mail/notify.rs:40

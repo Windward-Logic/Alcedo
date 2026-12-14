@@ -22,6 +22,7 @@ pub mod tray;
 pub mod window_state;
 
 use alcedo_core::SyncEvent;
+use chrono::{DateTime, TimeZone};
 
 use super::{AppState, IntentError, Outcome};
 use crate::contract::AttachmentAction;
@@ -80,6 +81,17 @@ pub(super) fn platform_event(state: &mut AppState, event: PlatformEvent, out: &m
 /// mail (new mail for notifications) look at it here.
 pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Outcome) {
     notifying::engine_event(state, event, out);
+}
+
+/// After the screen took an engine event (one that changed nothing else
+/// returns early and skips this): a click on a notification waiting for its
+/// message looks in the list that arrived.
+pub(super) fn engine_event_done<Tz: TimeZone>(
+    state: &mut AppState,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
+    notifying::engine_event_done(state, now, out);
 }
 
 /// After every event and intent: the areas that follow what the screen

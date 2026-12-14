@@ -299,6 +299,7 @@ pub(super) fn apply<Tz: TimeZone>(
             );
         }
     }
+    desktop::engine_event_done(state, now, &mut out);
     out
 }
 

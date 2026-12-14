@@ -11,10 +11,11 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, SyncEvent, UiCommand,
+    AccountId, Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, SyncEvent,
+    UiCommand,
 };
 use alcedo_i18n::tr;
-use chrono::{DateTime, FixedOffset};
+use chrono::{DateTime, FixedOffset, TimeZone};
 
 use super::PlatformCall;
 use super::window_state::{WindowCall, is_attended};
@@ -163,7 +164,7 @@ pub(super) fn on_event(state: &mut AppState, event: NotificationEvent, out: &mut
         NotificationEvent::Action {
             notification,
             action,
-        } => act(state, notification, action, out),
+        } => act(state, notification, action, &now(state), out),
         // Gone from the screen: nothing of it can be pressed any more.
         NotificationEvent::Closed { notification } => {
             forget_number(state, notification);
@@ -177,6 +178,7 @@ pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Ou
     match event {
         SyncEvent::EnvelopesReplaced { envelopes, kind } => {
             observe_list(state, envelopes, *kind, out);
+            withdraw_seen(state, envelopes, out);
         }
         SyncEvent::ConversationsReplaced {
             conversations,
@@ -187,9 +189,14 @@ pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Ou
                 .flat_map(|conversation| conversation_members_ordered(conversation).to_vec())
                 .collect();
             observe_list(state, &envelopes, *kind, out);
+            withdraw_seen(state, &envelopes, out);
         }
         SyncEvent::EnvelopesAppended { folder, envelopes } => {
             observe_inbox(state, *folder, envelopes, true, out);
+            withdraw_seen(state, envelopes, out);
+        }
+        SyncEvent::EnvelopeUpdated(envelope) => {
+            withdraw_seen(state, std::slice::from_ref(envelope), out);
         }
         SyncEvent::EnvelopeRemoved { id } => {
             let notifying = &mut state.desktop.notifying;
@@ -200,37 +207,49 @@ pub(super) fn engine_event(state: &mut AppState, event: &SyncEvent, out: &mut Ou
             withdraw(state, *id, out);
         }
         SyncEvent::UnreadCounts { account, inbox, .. } => {
-            // As GNOME's `apply_unread`: an account's first count is no news,
-            // and unread at zero takes every notification down.
-            let previous = state
-                .unread
-                .contains_key(account)
-                .then(|| inbox_unread(state));
-            let others = inbox_unread(state)
-                .saturating_sub(state.unread.get(account).map_or(0, |(inbox, _)| *inbox));
-            let current = others.saturating_add(*inbox);
-            if classify_unread_attention(previous, current, is_attended(state))
-                == UnreadAttention::Clear
-            {
-                withdraw_all(state, out);
-            }
+            unread_changed(state, *account, *inbox, out);
         }
         _ => {}
     }
 }
 
-/// After every event and intent: a message the app marked read loses its
-/// notification (GNOME's `mark_message_seen`), and a waiting click looks for
-/// its message in the list that arrived.
-pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
-    withdraw_read(state, out);
+/// As GNOME's `apply_unread`: an account's first count is no news, and
+/// unread at zero takes every notification down. Runs before the count is
+/// kept, so `state.unread` still holds the one before.
+fn unread_changed(state: &mut AppState, account: AccountId, inbox: u32, out: &mut Outcome) {
+    let previous = state
+        .unread
+        .contains_key(&account)
+        .then(|| inbox_unread(state));
+    let others = inbox_unread(state)
+        .saturating_sub(state.unread.get(&account).map_or(0, |(inbox, _)| *inbox));
+    let current = others.saturating_add(inbox);
+    if classify_unread_attention(previous, current, is_attended(state)) == UnreadAttention::Clear {
+        withdraw_all(state, out);
+    }
+}
+
+/// After the screen took an engine event: a waiting click looks for its
+/// message in the list that arrived. Before the other areas refresh, so what
+/// it shows reaches the screen with this event.
+pub(super) fn engine_event_done<Tz: TimeZone>(
+    state: &mut AppState,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
+) {
     let Some(opening) = state.desktop.notifying.opening.as_mut() else {
         return;
     };
     if !std::mem::take(&mut opening.list_arrived) {
         return;
     }
-    take_open_step(state, out);
+    take_open_step(state, &now.fixed_offset(), out);
+}
+
+/// After every event and intent: a message the app marked read loses its
+/// notification (GNOME's `mark_message_seen`).
+pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
+    withdraw_read(state, out);
 }
 
 /// Take every notification down (unread reached zero; 6.3's Quit).
@@ -357,7 +376,13 @@ fn show(
 
 /// A button or the banner of a notification this run showed. Anything else
 /// (an old number, one already gone) does nothing.
-fn act(state: &mut AppState, notification: u32, action: NotificationAction, out: &mut Outcome) {
+fn act(
+    state: &mut AppState,
+    notification: u32,
+    action: NotificationAction,
+    now: &Now,
+    out: &mut Outcome,
+) {
     let Some(message) = state
         .desktop
         .notifying
@@ -375,27 +400,27 @@ fn act(state: &mut AppState, notification: u32, action: NotificationAction, out:
         "notification button"
     );
     match action.follow_up() {
-        MailNotificationAction::Open => open(state, notification, out),
-        MailNotificationAction::CopyCode => copy_code(state, notification, out),
+        MailNotificationAction::Open => open(state, notification, now, out),
+        MailNotificationAction::CopyCode => copy_code(state, notification, now, out),
         MailNotificationAction::MarkRead => {
             let Some(shown) = take_for_follow_up(state, notification, out) else {
                 return;
             };
-            mark_read_anywhere(state, &shown.envelope, out);
+            mark_read_anywhere(state, &shown.envelope, now, out);
         }
         MailNotificationAction::Delete => {
             let Some(shown) = take_for_follow_up(state, notification, out) else {
                 return;
             };
-            mark_read_anywhere(state, &shown.envelope, out);
-            delete(state, &shown.envelope, DeleteToast::Default, out);
+            mark_read_anywhere(state, &shown.envelope, now, out);
+            delete(state, &shown.envelope, DeleteToast::Default, now, out);
         }
     }
 }
 
 /// The banner: show the main window and the mail, then open the message by
 /// GNOME's steps ([`open_step`]). The notification stays until it is open.
-fn open(state: &mut AppState, notification: u32, out: &mut Outcome) {
+fn open(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
     let Some(envelope) = state
         .desktop
         .notifying
@@ -415,10 +440,10 @@ fn open(state: &mut AppState, notification: u32, out: &mut Outcome) {
         .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
     contacts::mail_shown(state);
     state.desktop.notifying.opening = Some(opening);
-    take_open_step(state, out);
+    take_open_step(state, now, out);
 }
 
-fn take_open_step(state: &mut AppState, out: &mut Outcome) {
+fn take_open_step(state: &mut AppState, now: &Now, out: &mut Outcome) {
     let Some(opening) = state.desktop.notifying.opening else {
         return;
     };
@@ -434,13 +459,13 @@ fn take_open_step(state: &mut AppState, out: &mut Outcome) {
         "opening a notified message"
     );
     match step {
-        OpenStep::Open => open_now(state, opening.message, out),
-        OpenStep::ShowEverything => show_view(state, ViewKey::Everything, out),
+        OpenStep::Open => open_now(state, opening.message, now, out),
+        OpenStep::ShowEverything => show_view(state, ViewKey::Everything, now, out),
         OpenStep::ShowFolder => {
             if let Some(opening) = state.desktop.notifying.opening.as_mut() {
                 opening.tried_folder = true;
             }
-            show_view(state, ViewKey::Folder { id: opening.folder }, out);
+            show_view(state, ViewKey::Folder { id: opening.folder }, now, out);
         }
         OpenStep::Wait => {}
         OpenStep::GiveUp => state.desktop.notifying.opening = None,
@@ -450,7 +475,7 @@ fn take_open_step(state: &mut AppState, out: &mut Outcome) {
 /// As a click on its row: the composer is left, the row selected, the
 /// message opened and marked read. A reply folded into its conversation is
 /// shown by opening the conversation first.
-fn open_now(state: &mut AppState, message: MessageId, out: &mut Outcome) {
+fn open_now(state: &mut AppState, message: MessageId, now: &Now, out: &mut Outcome) {
     state.desktop.notifying.opening = None;
     if state.list.position(message).is_none()
         && let Some(thread) = state.list.find(message).map(|envelope| envelope.thread_id)
@@ -462,15 +487,15 @@ fn open_now(state: &mut AppState, message: MessageId, out: &mut Outcome) {
         ids: vec![message],
         mode: SelectMode::Replace,
     };
-    match intents::apply(state, select, &now(state)) {
+    match intents::apply(state, select, now) {
         Ok(chosen) => out.append(chosen),
         Err(error) => tracing::debug!(%error, "the notified message could not be opened"),
     }
     withdraw(state, message, out);
 }
 
-fn show_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
-    match intents::apply(state, Intent::SelectView { view }, &now(state)) {
+fn show_view(state: &mut AppState, view: ViewKey, now: &Now, out: &mut Outcome) {
+    match intents::apply(state, Intent::SelectView { view }, now) {
         Ok(shown) => out.append(shown),
         Err(error) => {
             tracing::debug!(%error, "no view to look for the notified message in");
@@ -482,7 +507,7 @@ fn show_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
 /// Copy: the code to the clipboard, the notification down, then "Code
 /// copied" or, with "Delete verification codes after copying", the message
 /// to Trash with Undo.
-fn copy_code(state: &mut AppState, notification: u32, out: &mut Outcome) {
+fn copy_code(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
     let Some(Shown { envelope, code }) = forget_number(state, notification) else {
         return;
     };
@@ -501,7 +526,13 @@ fn copy_code(state: &mut AppState, notification: u32, out: &mut Outcome) {
         AfterCodeCopied::Nothing => {}
         AfterCodeCopied::SayCopied => notices::say(state, tr!("Code copied"), out),
         AfterCodeCopied::MoveToTrash => {
-            delete(state, &envelope, DeleteToast::AfterVerificationCopy, out);
+            delete(
+                state,
+                &envelope,
+                DeleteToast::AfterVerificationCopy,
+                now,
+                out,
+            );
         }
     }
 }
@@ -522,7 +553,7 @@ fn take_for_follow_up(state: &mut AppState, notification: u32, out: &mut Outcome
 }
 
 /// Mark the message read, on screen when listed; else the engine alone.
-fn mark_read_anywhere(state: &mut AppState, envelope: &Envelope, out: &mut Outcome) {
+fn mark_read_anywhere(state: &mut AppState, envelope: &Envelope, now: &Now, out: &mut Outcome) {
     let id = envelope.id;
     if state.list.find(id).is_none() {
         out.commands.push(UiCommand::SetFlag {
@@ -542,32 +573,57 @@ fn mark_read_anywhere(state: &mut AppState, envelope: &Envelope, out: &mut Outco
         status: state.status_dto(),
     });
     if state.open_id() == Some(id) {
-        let reader = state.reader_dto(&now(state));
+        let reader = state.reader_dto(now);
         out.patch(crate::contract::PatchKind::Reader { reader });
     }
 }
 
 /// The app's delete for one message, listed or not: to Trash with Undo, or
 /// asked about first when it can only be erased.
-fn delete(state: &mut AppState, envelope: &Envelope, toast: DeleteToast, out: &mut Outcome) {
+fn delete(
+    state: &mut AppState,
+    envelope: &Envelope,
+    toast: DeleteToast,
+    now: &Now,
+    out: &mut Outcome,
+) {
     let disposition = delete_disposition(
         state.is_trash(envelope.folder_id),
         state.has_trash(envelope.account_id),
     );
     let split = DeleteSplit::new([(envelope.id, disposition)]);
     if split.needs_question() {
+        // The question needs the window, which may be behind others.
+        out.effects
+            .push(Effect::Platform(PlatformCall::Window(WindowCall::Present)));
         asking::ask(state, Ask::Delete(split), out);
         return;
     }
-    let now = now(state);
     deleting::remove_known(
         state,
         split,
         std::slice::from_ref(envelope),
         toast,
-        &now,
+        now,
         out,
     );
+}
+
+/// Messages read in another app (the engine lists them seen) lose their
+/// notification too. GNOME keeps those until unread reaches zero.
+fn withdraw_seen(state: &mut AppState, envelopes: &[Envelope], out: &mut Outcome) {
+    let numbers = &state.desktop.notifying.numbers;
+    if numbers.is_empty() {
+        return;
+    }
+    let read: Vec<MessageId> = envelopes
+        .iter()
+        .filter(|envelope| envelope.seen && numbers.contains_key(&envelope.id))
+        .map(|envelope| envelope.id)
+        .collect();
+    for id in read {
+        withdraw(state, id, out);
+    }
 }
 
 /// Messages this outcome marks read lose their notification.
@@ -658,8 +714,11 @@ fn inbox_unread(state: &AppState) -> u32 {
         .fold(0, u32::saturating_add)
 }
 
-/// The time of the call being handled, in the user's zone: the state reads
-/// no clock.
-fn now(state: &AppState) -> DateTime<FixedOffset> {
+/// The time of the call being handled, in the user's zone.
+type Now = DateTime<FixedOffset>;
+
+/// A platform event brings no time of its own: the one `platform_event` was
+/// handed, which the state keeps (it reads no clock).
+fn now(state: &AppState) -> Now {
     state.utc_now().with_timezone(&state.zone)
 }
