@@ -13,7 +13,7 @@ mod types;
 pub mod wire;
 
 pub use alcedo_core::PgpStatus;
-pub use backend::PgpBackend;
+pub use backend::{PASSPHRASE_NEEDED, PgpBackend, WRONG_PASSPHRASE};
 pub use inspect::{IncomingKind, inspect_incoming};
 pub use types::{
     AutocryptPeer, CertSummary, DecryptResult, GeneratedCert, PgpBodyParts, PgpMimeKind,

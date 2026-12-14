@@ -289,6 +289,7 @@ async fn generate_and_import_put_the_key_and_passphrase_in_the_secret_store_only
     for (armored, passphrase) in [
         (secret_key.as_str(), Some(WRONG_PASSPHRASE)),
         (NOT_A_KEY, Some(PASSPHRASE)),
+        (secret_key.as_str(), None),
     ] {
         engine
             .commands
@@ -301,6 +302,12 @@ async fn generate_and_import_put_the_key_and_passphrase_in_the_secret_store_only
         errors.push(engine.error(importer.id).await);
     }
     assert_eq!(recording.value(importer.id, SecretKind::PgpSecretKey), None);
+    // The person is told what to do, not the crypto library's words.
+    assert_eq!(errors[0], "Wrong passphrase for this key.");
+    assert_eq!(
+        errors[2],
+        "This key is protected. Enter its passphrase to import it."
+    );
 
     // Import with the right passphrase: the same key, kept for the other account.
     engine

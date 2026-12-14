@@ -57,10 +57,19 @@ pub fn armored_secret_to_cert(armored: &str, passphrase: Option<&str>) -> Result
                 .key()
                 .clone()
                 .decrypt_secret(&pass)
-                .map_err(|e| Error::Pgp(e.to_string()))?;
+                // The cert parsed, so a failed unlock means the passphrase is
+                // wrong; Sequoia's own text ("unexpected EOF") says nothing useful.
+                .map_err(|_| Error::Pgp(alcedo_pgp_api::WRONG_PASSPHRASE.into()))?;
         }
     }
     Ok(cert)
+}
+
+/// True when any secret key of `cert` is locked by a passphrase.
+pub fn has_protected_secret(cert: &Cert) -> bool {
+    cert.keys()
+        .secret()
+        .any(|ka| ka.key().secret().is_encrypted())
 }
 
 pub fn signing_keypair(

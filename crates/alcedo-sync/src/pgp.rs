@@ -2,6 +2,7 @@
 
 use alcedo_core::{AccountId, Error, Result, SecretText, SyncEvent};
 use alcedo_core::{PgpAccountState, PgpKeySource};
+use alcedo_i18n::tr;
 use alcedo_oauth::{SecretKind, delete_secret, get_secret, store_secret};
 use alcedo_pgp_api::PgpBackend;
 use alcedo_store::StoreHandle;
@@ -88,6 +89,20 @@ pub async fn pgp_generate(
     Ok(())
 }
 
+/// The backend's passphrase refusals become words the person can act on, in
+/// their language; other errors pass through unchanged.
+fn import_refusal(err: Error) -> Error {
+    match &err {
+        Error::Pgp(message) if message == alcedo_pgp_api::WRONG_PASSPHRASE => {
+            Error::Other(tr!("Wrong passphrase for this key."))
+        }
+        Error::Pgp(message) if message == alcedo_pgp_api::PASSPHRASE_NEEDED => Error::Other(tr!(
+            "This key is protected. Enter its passphrase to import it."
+        )),
+        _ => err,
+    }
+}
+
 pub async fn pgp_import(
     account_id: AccountId,
     email: &str,
@@ -101,7 +116,8 @@ pub async fn pgp_import(
         Pgp::parse_secret(armored.expose(), pass.as_ref().map(SecretText::expose))
     })
     .await
-    .map_err(|e| Error::Pgp(e.to_string()))??;
+    .map_err(|e| Error::Pgp(e.to_string()))?
+    .map_err(import_refusal)?;
 
     store_secret(
         account_id.0,
