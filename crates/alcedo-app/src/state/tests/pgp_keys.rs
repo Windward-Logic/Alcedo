@@ -509,3 +509,42 @@ fn use_key_sends_the_offered_key_once() {
     ));
     assert!(second.commands.is_empty(), "the offer went with the first");
 }
+
+#[test]
+fn use_key_keeps_another_accounts_offer_of_the_same_address() {
+    let fixture = MockFixture::standard(base());
+    let mut session = Session::new(fixture, ViewKey::Everything);
+    let first = session.row(0);
+    let first_account = session.state.list.find(first).unwrap().account_id;
+    let other = session
+        .ids()
+        .into_iter()
+        .find(|id| session.state.list.find(*id).unwrap().account_id != first_account)
+        .expect("a message of another account");
+    for message in [first, other] {
+        session.state.apply_event(
+            SyncEvent::PgpAutocryptOffer {
+                message_id: message,
+                email: "peer@example.com".into(),
+                fingerprint: "b0b0".into(),
+                armored: DEMO_PUBLIC_KEY_BLOCK.into(),
+            },
+            &base(),
+        );
+    }
+
+    session.apply(Intent::Message {
+        id: first,
+        action: MessageAction::AcceptAutocrypt,
+    });
+
+    assert_eq!(
+        super::super::pgp_keys::offer_email(&session.state, other),
+        Some("peer@example.com"),
+        "the other account has not taken the key"
+    );
+    assert_eq!(
+        super::super::pgp_keys::offer_email(&session.state, first),
+        None
+    );
+}

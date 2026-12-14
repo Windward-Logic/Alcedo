@@ -585,7 +585,8 @@ pub(super) fn offer_email(state: &AppState, message: MessageId) -> Option<&str> 
 }
 
 /// "Use key" on the offer of `message`: the engine adds the key. Offers of
-/// the same address go with it; a second press finds none and sends nothing.
+/// the same address for the same account go with it (another account's offer
+/// stays: that account has not taken the key); a second press finds none and sends nothing.
 /// Every reader that showed one of those offers is drawn again.
 pub(super) fn accept_autocrypt(state: &mut AppState, message: MessageId, out: &mut Outcome) {
     let Some(offer) = state.pgp_keys.offers.remove(&message) else {
@@ -595,14 +596,14 @@ pub(super) fn accept_autocrypt(state: &mut AppState, message: MessageId, out: &m
         .pgp_keys
         .offers
         .iter()
-        .filter(|(_, other)| other.email == offer.email)
+        .filter(|(_, other)| other.account == offer.account && other.email == offer.email)
         .map(|(id, _)| *id)
         .collect();
     gone.push(message);
     state
         .pgp_keys
         .offers
-        .retain(|_, other| other.email != offer.email);
+        .retain(|_, other| other.account != offer.account || other.email != offer.email);
     for id in gone {
         readers_changed(state, id, out);
     }
