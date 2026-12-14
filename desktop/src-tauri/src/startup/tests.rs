@@ -85,17 +85,109 @@ fn a_store_that_cannot_open_ends_start_up_before_the_wipe_and_the_window() {
     assert_eq!(steps.ran, ["instance", "secret store", "sign-in", "engine"]);
 }
 
-/// Until 6.6 handles a second launch, no run checks: a second launch would
-/// otherwise close with nothing shown.
+/// Each run checks the name `choose` gave it: a demo or e2e run never finds
+/// (and hands its launch to) the person's own app, nor GNOME's.
 #[test]
-fn the_instance_check_is_off_until_a_second_launch_is_handled() {
-    for kind in [
-        choose::RunKind::Real,
-        choose::RunKind::Demo,
-        choose::RunKind::E2e,
-    ] {
-        let choices = choose::choose(kind, Os::Linux, None);
-        assert!(choices.instance.is_some(), "the name is ready for 6.6");
-        assert_eq!(instance_check(&choices), None);
+fn every_run_checks_its_own_instance_name() {
+    let name = |kind, db| {
+        let choices = choose::choose(kind, Os::Linux, db);
+        instance_check(&choices).map(str::to_owned)
+    };
+    assert_eq!(
+        name(choose::RunKind::Real, None).as_deref(),
+        Some("dev.alcedo.Desktop")
+    );
+    for kind in [choose::RunKind::Demo, choose::RunKind::E2e] {
+        assert_eq!(name(kind, None).as_deref(), Some("dev.alcedo.Desktop.Demo"));
     }
+    let other = name(choose::RunKind::Real, Some("/tmp/other.db")).unwrap();
+    assert!(other.starts_with("dev.alcedo.Desktop.Db"), "{other}");
+    let off_linux = choose::choose(choose::RunKind::Demo, Os::Mac, None);
+    assert_eq!(instance_check(&off_linux), None);
+}
+
+/// Steps on a real store: the engine step opens the database at `path`, as
+/// `ALCEDO_DB` points a real run at it, and holds it as the engine does.
+struct OnAStore {
+    answer: InstanceAnswer,
+    path: PathBuf,
+    store: Option<alcedo_store::StoreHandle>,
+    ran: Vec<&'static str>,
+}
+
+impl OnAStore {
+    fn new(answer: InstanceAnswer, path: PathBuf) -> Self {
+        Self {
+            answer,
+            path,
+            store: None,
+            ran: Vec::new(),
+        }
+    }
+}
+
+impl StartSteps for OnAStore {
+    fn check_instance(&mut self) -> InstanceAnswer {
+        self.answer
+    }
+    fn install_secret_store(&mut self) {}
+    fn set_up_sign_in(&mut self) {}
+    fn start_engine(&mut self) -> Result<(), StartError> {
+        self.ran.push("engine");
+        let store =
+            alcedo_store::StoreHandle::try_open_path(&self.path).map_err(|err| match err {
+                alcedo_store::StoreError::AlreadyOpen { .. } => StartError::AlreadyRunning,
+                other => StartError::StoreFailed(other),
+            })?;
+        self.store = Some(store);
+        Ok(())
+    }
+    fn wipe_opened_attachments(&mut self) {
+        self.ran.push("wipe");
+    }
+    fn open_main_window(&mut self) -> tauri::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn second_launch_never_opens_the_store() {
+    let folder = tempfile::tempdir().unwrap();
+    let database = folder.path().join("mail.db");
+
+    // The first run holds the store, as the running app does.
+    let mut first = OnAStore::new(InstanceAnswer::First, database.clone());
+    assert!(matches!(run_steps(&mut first), Ok(Started::Running)));
+    assert!(database.exists());
+    let made = std::fs::metadata(&database).unwrap().modified().unwrap();
+
+    // A second start on the same database, handed over: it never meets the
+    // store's lock (no "Alcedo is already running"), opens nothing, wipes
+    // nothing.
+    let mut second = OnAStore::new(InstanceAnswer::Forwarded, database.clone());
+    assert!(matches!(run_steps(&mut second), Ok(Started::Forwarded)));
+    assert!(second.ran.is_empty(), "{:?}", second.ran);
+    assert!(second.store.is_none());
+    assert_eq!(
+        std::fs::metadata(&database).unwrap().modified().unwrap(),
+        made
+    );
+
+    // Had it gone on, it would have met the lock.
+    let mut not_handed_over = OnAStore::new(InstanceAnswer::First, database);
+    assert!(matches!(
+        run_steps(&mut not_handed_over),
+        Err(StartFailure::Engine(StartError::AlreadyRunning))
+    ));
+    drop(first);
+}
+
+#[test]
+fn a_second_launch_on_a_fresh_database_leaves_no_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let database = folder.path().join("nested").join("mail.db");
+    let mut second = OnAStore::new(InstanceAnswer::Forwarded, database.clone());
+    assert!(matches!(run_steps(&mut second), Ok(Started::Forwarded)));
+    assert!(!database.exists());
+    assert!(!database.parent().unwrap().exists());
 }

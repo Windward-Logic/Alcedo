@@ -10,6 +10,7 @@
 //!
 //! `ALCEDO_MOCK` starts the mock engine and never opens the mail store.
 
+mod instance;
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +18,6 @@ use std::path::PathBuf;
 
 use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
 use alcedo_app::contract::SettingsDto;
-use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::launch::LaunchEvent;
 use alcedo_app::state::{AppConfig, AppState};
 use alcedo_i18n::{tr, trf};
@@ -38,6 +38,7 @@ use crate::{
     local_files, mail_resource_handler, main_window_events, origin_guarded_commands, secret_stores,
     settings_store, windows,
 };
+use instance::LaunchInbox;
 
 /// What the instance check found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,7 +148,13 @@ pub fn run() {
         trusted: trusted.clone(),
         avatar_key,
     };
+    // Before the builder: a second start can hand over its launch from
+    // `build()` on, before the bridge exists.
+    let launches: LaunchInbox = LaunchInbox::new(LaunchEvent::Started {
+        args: instance::command_line(std::env::args_os()),
+    });
     let built = with_instance_check(tauri::Builder::default(), instance_check(&choices))
+        .manage(launches)
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(
             MAIL_SCHEME,
@@ -193,16 +200,13 @@ fn in_e2e_sandbox() -> bool {
     }
 }
 
-/// The single-instance name to check on this run, or none. Off on every run
-/// until task 6.6 handles a second launch: turned on before that, a second
-/// launch (an e2e run's restart among them) would close at once with
-/// nothing shown. 6.6 returns `choices.instance` here.
+/// The single-instance name to check on this run, or none: scoped by
+/// [`choose`], so a demo, an e2e run or another database never hands its
+/// launch to the person's own app, and nothing is named like GNOME's.
 fn instance_check(choices: &Choices) -> Option<&str> {
-    tracing::debug!(
-        name = choices.instance.as_deref(),
-        "single-instance check off until task 6.6"
-    );
-    None
+    let name = choices.instance.as_deref();
+    tracing::debug!(name, "single-instance check");
+    name
 }
 
 /// Registers the single-instance plugin first, as it requires: a second
@@ -221,13 +225,12 @@ fn with_instance_check(builder: tauri::Builder<Wry>, name: Option<&str>) -> taur
 }
 
 /// External input: never the arguments in a log (they can hold a `mailto:`
-/// link); the state checks them (6.6).
+/// link); the state checks them. The working folder is never used. Runs on
+/// the plugin's own thread.
 fn on_second_launch(app: &AppHandle, args: Vec<String>, _cwd: String) {
     tracing::info!(arguments = args.len(), "a second launch handed over");
-    match app.try_state::<BridgeHandle>() {
-        Some(bridge) => bridge.platform(PlatformEvent::Launch(LaunchEvent::SecondLaunch { args })),
-        None => tracing::debug!("a second launch came before the bridge; dropped"),
-    }
+    app.state::<LaunchInbox>()
+        .deliver(LaunchEvent::SecondLaunch { args });
 }
 
 fn on_run_event(handle: &AppHandle, event: RunEvent) {
@@ -243,10 +246,10 @@ fn on_run_event(handle: &AppHandle, event: RunEvent) {
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             tracing::info!(urls = urls.len(), "the system opened links with the app");
-            if let Some(bridge) = handle.try_state::<BridgeHandle>() {
-                let urls = urls.iter().map(ToString::to_string).collect();
-                bridge.platform(PlatformEvent::Launch(LaunchEvent::OpenedUrls { urls }));
-            }
+            let urls = urls.iter().map(ToString::to_string).collect();
+            handle
+                .state::<LaunchInbox>()
+                .deliver(LaunchEvent::OpenedUrls { urls });
         }
         _ => {}
     }
@@ -299,8 +302,8 @@ struct RealSteps<'a> {
 }
 
 impl StartSteps for RealSteps<'_> {
-    /// The plugin has already run in `build()`: a launch handed over never
-    /// gets here. 6.6 fills in what it cannot answer.
+    /// The plugin has already run in `build()`: a launch it handed over
+    /// exits there and never gets here.
     fn check_instance(&mut self) -> InstanceAnswer {
         InstanceAnswer::First
     }
@@ -416,6 +419,7 @@ fn start_bridge_and_window(
         },
     );
     app.manage(bridge.clone());
+    app.state::<LaunchInbox>().open(bridge.clone());
     open_main_window(app, bridge, trusted, size, &spell_language)
 }
 
