@@ -513,7 +513,8 @@ fn engine_delivers_new_mail_when_asked_and_answers_on_after_the_asking_ends() {
     runtime.block_on(async {
         delivery_tx.send(MockDelivery::Contact).unwrap();
         let appended = next_matching(&event_rx, |event| {
-            matches!(event, SyncEvent::EnvelopesAppended { .. })
+            matches!(event, SyncEvent::EnvelopesAppended { envelopes, .. }
+                if envelopes.iter().any(|e| !known.contains(&e.id)))
         })
         .await;
         let SyncEvent::EnvelopesAppended { envelopes, .. } = appended else {

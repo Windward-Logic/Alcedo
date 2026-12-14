@@ -123,6 +123,9 @@ pub(crate) struct EngineState {
     images_allowed: HashSet<MessageId>,
     /// Senders whose remote images always load (lower case, sorted).
     image_senders: BTreeSet<String>,
+    /// Inboxes a delivery has already sent whole, as the start-up sync the
+    /// mock skips would have (`deliver.rs`).
+    synced_inboxes: HashSet<FolderId>,
     /// The list mode of the last view asked for, used when the engine sends a
     /// list on its own (after a delete).
     list_mode: MessageListMode,
@@ -139,6 +142,7 @@ impl EngineState {
             fixture,
             images_allowed: HashSet::new(),
             image_senders: BTreeSet::new(),
+            synced_inboxes: HashSet::new(),
             list_mode: MessageListMode::Flat,
             clock: Utc::now,
         }

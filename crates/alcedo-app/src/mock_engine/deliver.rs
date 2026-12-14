@@ -5,6 +5,12 @@
 //! `emit_folder_envelopes`): the account's folders (their unread counts
 //! moved), the Inbox's whole list again, then every account's unread counts.
 //!
+//! The real engine also sends each Inbox whole once at start, after its first
+//! sync; the mock does not (the app asks for the unified inbox). A new-mail
+//! rule (GNOME's `observe_inbox_batch`) takes a folder's first whole list as
+//! what was already there, so a delivery would never be new. The first
+//! delivery to an Inbox therefore sends its list as it was first.
+//!
 //! The desktop's debug builds feed these from a folder the e2e test writes
 //! (`ALCEDO_E2E_DELIVER`); the engine itself reads no file.
 
@@ -93,6 +99,10 @@ impl EngineState {
             tracing::debug!("mock engine: no inbox to deliver to");
             return Vec::new();
         };
+        let mut events = Vec::new();
+        if self.synced_inboxes.insert(inbox) {
+            events.extend(self.restored_list(inbox));
+        }
         let mail = delivery.mail();
         let id = self.next_message_id();
         let uid = self
@@ -144,7 +154,7 @@ impl EngineState {
         );
         self.fixture.recount_folders();
         tracing::debug!(id = id.0, "mock engine: new mail delivered");
-        let mut events: Vec<SyncEvent> = self.folder_list(account.id).into_iter().collect();
+        events.extend(self.folder_list(account.id));
         events.extend(self.restored_list(inbox));
         events.extend(self.all_unread_counts());
         events
@@ -153,13 +163,15 @@ impl EngineState {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use alcedo_core::{ContactStatus, MessageId};
     use chrono::{DateTime, TimeZone, Utc};
 
     use super::*;
     use crate::mock::mock_contacts;
     use crate::mock_engine::MockFixture;
-    use crate::notifications::notification_otp_code;
+    use crate::notifications::{notification_otp_code, observe_inbox_batch};
 
     fn arrival() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 9, 9, 12, 30, 0).unwrap()
@@ -216,29 +228,81 @@ mod tests {
         assert_eq!(state.fixture.folder_unread(inbox), unread_before + 1);
     }
 
+    /// One word per event: what the order tests compare.
+    fn shape(events: &[SyncEvent], new_id: MessageId) -> Vec<&'static str> {
+        events
+            .iter()
+            .map(|event| match event {
+                SyncEvent::FoldersUpdated { .. } => "folders",
+                SyncEvent::EnvelopesAppended { envelopes, .. }
+                    if envelopes.iter().any(|e| e.id == new_id) =>
+                {
+                    "inbox with it"
+                }
+                SyncEvent::EnvelopesAppended { .. } => "inbox before it",
+                SyncEvent::UnreadCounts { .. } => "counts",
+                _ => "other",
+            })
+            .collect()
+    }
+
     #[test]
     fn a_delivery_is_announced_as_a_sync_announces_new_mail() {
         let mut state = engine();
-        let account = state.fixture.accounts[0].id;
-        let inbox = state.special_folder(account, &SpecialUse::Inbox).unwrap();
+        let first = state.deliver(MockDelivery::Contact);
+        let first_id = state.fixture.envelopes.last().unwrap().id;
+        let second = state.deliver(MockDelivery::Contact);
+        let second_id = state.fixture.envelopes.last().unwrap().id;
 
-        let events = state.deliver(MockDelivery::Contact);
+        // The first sends the Inbox as it was, as the start-up sync would have.
+        assert_eq!(
+            shape(&first, first_id),
+            [
+                "inbox before it",
+                "folders",
+                "inbox with it",
+                "counts",
+                "counts",
+                "counts"
+            ]
+        );
+        assert_eq!(
+            shape(&second, second_id),
+            ["folders", "inbox with it", "counts", "counts", "counts"]
+        );
+    }
 
-        let new_id = state.fixture.envelopes.last().unwrap().id;
-        assert!(matches!(
-            &events[0],
-            SyncEvent::FoldersUpdated { account: a, .. } if *a == account
-        ));
-        assert!(matches!(
-            &events[1],
-            SyncEvent::EnvelopesAppended { folder, envelopes }
-                if *folder == inbox && envelopes.iter().any(|e| e.id == new_id)
-        ));
-        let counts = events[2..]
+    /// GNOME's new-mail rule, fed what the app sees: the unified inbox at
+    /// start (not a whole folder), then the delivery's events.
+    fn notified_by(state: &mut EngineState, delivery: MockDelivery) -> Vec<MessageId> {
+        let mut known = HashSet::new();
+        let mut ready = HashSet::new();
+        let inbox = state
+            .special_folder(state.fixture.accounts[0].id, &SpecialUse::Inbox)
+            .unwrap();
+        let unified: Vec<Envelope> = state
+            .fixture
+            .envelopes
             .iter()
-            .filter(|event| matches!(event, SyncEvent::UnreadCounts { .. }))
-            .count();
-        assert_eq!(counts, state.fixture.accounts.len());
+            .filter(|e| e.folder_id == inbox)
+            .cloned()
+            .collect();
+        observe_inbox_batch(&mut known, &mut ready, inbox, &unified, false);
+        let mut notified = Vec::new();
+        for event in state.deliver(delivery) {
+            if let SyncEvent::EnvelopesAppended { folder, envelopes } = event {
+                let new = observe_inbox_batch(&mut known, &mut ready, folder, &envelopes, true);
+                notified.extend(new.iter().map(|e| e.id));
+            }
+        }
+        notified
+    }
+
+    #[test]
+    fn the_first_delivery_of_a_run_is_new_mail_to_gnomes_rule() {
+        let mut state = engine();
+        let notified = notified_by(&mut state, MockDelivery::Contact);
+        assert_eq!(notified, [state.fixture.envelopes.last().unwrap().id]);
     }
 
     #[test]
