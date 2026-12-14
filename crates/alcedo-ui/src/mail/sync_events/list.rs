@@ -205,8 +205,18 @@ impl MailModel {
                                     &mut envelopes,
                                     &self.pending_deleted_messages,
                                 );
+                                // The list after the merge: other folders' rows
+                                // stay, this folder's are replaced.
+                                let new_ids: HashSet<MessageId> = self
+                                    .envelopes
+                                    .iter()
+                                    .filter(|env| env.folder_id != folder)
+                                    .chain(&envelopes)
+                                    .map(|env| env.id)
+                                    .collect();
+                                let follow = self.follow_after_dropped(&self.envelopes, &new_ids);
                                 self.merge_appended_envelopes(folder, envelopes);
-                                self.refresh_list();
+                                self.refresh_list_following(follow);
                             }
                             self.finish_pending_notification(sender);
                         }
@@ -232,6 +242,9 @@ impl MailModel {
                                 pending_ids_released(&confirm_ids, &self.pending_deleted_messages);
                             self.confirm_deleted_ids(&released, sender);
                             strip_pending_envelopes(&mut envelopes, &self.pending_deleted_messages);
+                            let new_ids: HashSet<MessageId> =
+                                envelopes.iter().map(|env| env.id).collect();
+                            let follow = self.follow_after_dropped(&self.envelopes, &new_ids);
                             self.envelopes = envelopes;
                             if self.folder_is_trash(folder) {
                                 self.envelopes.sort_by(|a, b| {
@@ -242,7 +255,7 @@ impl MailModel {
                             } else {
                                 self.envelopes.sort_by(|a, b| b.date.cmp(&a.date));
                             }
-                            self.refresh_list();
+                            self.refresh_list_following(follow);
                         }
                         self.finish_pending_notification(sender);
                     }

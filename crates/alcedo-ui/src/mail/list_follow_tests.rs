@@ -66,6 +66,46 @@ impl Harness {
     }
 }
 
+impl Harness {
+    /// The sync worker sends the open message's folder again, as after rules
+    /// ran in the flat list (`EnvelopesAppended`), without `gone`.
+    fn append_folder_list_without(&self, gone: MessageId) {
+        let (folder, envelopes) = {
+            let model = self.mail.model();
+            let folder = model
+                .envelopes
+                .iter()
+                .find(|env| env.id == gone)
+                .expect("listed")
+                .folder_id;
+            let envelopes: Vec<Envelope> = model
+                .envelopes
+                .iter()
+                .filter(|env| env.folder_id == folder && env.id != gone)
+                .cloned()
+                .collect();
+            (folder, envelopes)
+        };
+        self.send(MailMsg::Sync(SyncEvent::EnvelopesAppended {
+            folder,
+            envelopes,
+        }));
+    }
+}
+
+#[test]
+fn the_message_after_the_open_one_opens_when_a_folder_update_drops_it() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        let rows = harness.listed();
+        harness.open_row(1);
+
+        harness.append_folder_list_without(rows[1]);
+
+        assert_eq!(harness.open_message(), Some(rows[2]), "row 3, not row 1");
+    });
+}
+
 #[test]
 fn the_message_after_the_open_one_opens_when_a_new_list_drops_it() {
     gtk_test_run(|| {
@@ -105,5 +145,32 @@ fn the_open_message_stays_when_a_new_list_still_has_it() {
         harness.resend_list_without(rows[4]);
 
         assert_eq!(harness.open_message(), Some(rows[1]));
+    });
+}
+
+#[test]
+fn in_a_folder_the_message_after_the_open_one_opens_when_an_update_drops_it() {
+    gtk_test_run(|| {
+        let harness = Harness::launch();
+        let inbox = harness
+            .mail
+            .model()
+            .folders
+            .values()
+            .flatten()
+            .find(|folder| folder.special == SpecialUse::Inbox)
+            .expect("a demo inbox")
+            .id;
+        harness.send(MailMsg::SelectFolder(inbox));
+        let rows = harness.listed();
+        harness.open_row(1);
+
+        harness.append_folder_list_without(rows[1]);
+        let opened = harness.open_message();
+        // The folder is remembered in the (shared, in-memory) settings: later
+        // tests start in the Unified Inbox.
+        harness.send(MailMsg::SelectUnifiedInbox);
+
+        assert_eq!(opened, Some(rows[2]), "row 3, not row 1");
     });
 }
