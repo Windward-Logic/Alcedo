@@ -367,6 +367,19 @@ fn is_invisible_filler(ch: char) -> bool {
     )
 }
 
+/// Whether a received attachment asks before it is opened or saved: its
+/// name or declared type is on the risky lists (no sniffing), the name read
+/// also as it is written to disk. Cleaning drops invisible characters, so
+/// `report.ex\u{200B}e` is opened or saved as `report.exe`.
+pub fn received_attachment_is_risky(
+    lists: &alcedo_core::AttachmentLists,
+    filename: &str,
+    mime: &str,
+) -> bool {
+    lists.attachment_is_risky(filename, mime, None)
+        || lists.extension_is_risky(&sanitize_filename(filename, "attachment"))
+}
+
 /// The one filename sanitizer: keep the base name only; keep ASCII letters,
 /// digits, `.`, `-`, `_` and Unicode letters, digits and combining marks;
 /// drop non-ASCII control, format and invisible characters; replace anything
@@ -609,6 +622,51 @@ mod tests {
         assert_eq!(fs::read(dir.join("photo.png")).unwrap(), b"old");
         assert_eq!(fs::read(&path).unwrap(), b"new");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn exe_is_risky() -> alcedo_core::AttachmentLists {
+        alcedo_core::AttachmentLists {
+            risky_extensions: vec!["exe".into()],
+            risky_mime_types: Vec::new(),
+            typical_inline_image_extensions: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_listed_type_or_declared_mime_is_risky() {
+        let lists = exe_is_risky();
+        assert!(received_attachment_is_risky(
+            &lists,
+            "setup.EXE",
+            "application/octet-stream"
+        ));
+        assert!(!received_attachment_is_risky(
+            &lists,
+            "notes.txt",
+            "text/plain"
+        ));
+    }
+
+    /// Opened and saved files get their cleaned name, which drops invisible
+    /// characters: `report.ex\u{200B}e` is written as `report.exe`.
+    #[test]
+    fn an_invisible_character_does_not_hide_a_risky_type() {
+        let lists = exe_is_risky();
+        for name in [
+            "report.ex\u{200B}e",
+            "report.e\u{2060}xe",
+            "report\u{200D}.exe",
+        ] {
+            assert!(
+                received_attachment_is_risky(&lists, name, "application/octet-stream"),
+                "{name:?}"
+            );
+        }
+        assert!(!received_attachment_is_risky(
+            &lists,
+            "report.exe_",
+            "application/octet-stream"
+        ));
     }
 
     #[test]
