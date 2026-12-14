@@ -14,7 +14,9 @@ mod contacts;
 mod dto;
 mod folder_pane;
 mod help;
+mod message_extras;
 mod messages;
+mod pgp;
 mod preferences;
 mod rules;
 mod settings;
@@ -56,6 +58,8 @@ pub use attachments::*;
 pub use contacts::*;
 pub use folder_pane::*;
 pub use help::*;
+pub use message_extras::*;
+pub use pgp::*;
 pub use preferences::*;
 pub use rules::*;
 

@@ -63,6 +63,7 @@ impl Notices {
                 action_label: action.map(ToastAction::label),
                 timeout_ms: Some(NOTICE_MS),
                 window,
+                message_window: None,
             },
             action,
         });

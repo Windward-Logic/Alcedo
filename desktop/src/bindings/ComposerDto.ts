@@ -3,6 +3,7 @@ import type { AttachmentChipDto } from "./AttachmentChipDto";
 import type { BodyFormat } from "./BodyFormat";
 import type { ComposerAccountDto } from "./ComposerAccountDto";
 import type { ComposerFocus } from "./ComposerFocus";
+import type { ComposerPgpDto } from "./ComposerPgpDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { InlineImageDto } from "./InlineImageDto";
 import type { RecipientFieldDto } from "./RecipientFieldDto";
@@ -116,4 +117,9 @@ close_request: number,
  * The question over the composer's own window; the main window's
  * questions are in [`Snapshot::confirm`](super::Snapshot).
  */
-confirm: ConfirmDto | null, };
+confirm: ConfirmDto | null, 
+/**
+ * The Sign and Encrypt switches; `None` unless the From account has its
+ * own OpenPGP key.
+ */
+pgp: ComposerPgpDto | null, };

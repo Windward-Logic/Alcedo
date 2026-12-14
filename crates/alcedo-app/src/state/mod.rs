@@ -38,15 +38,21 @@ mod folding;
 mod help;
 mod identities;
 mod intents;
+mod invites;
 mod keyboard;
 mod list;
+mod message_actions;
 mod message_windows;
 mod moving;
 mod notices;
 mod overlays;
 mod palette;
+mod pgp_keys;
 mod preferences;
+mod raw_source;
 mod reader;
+mod reader_extras;
+mod reader_pgp;
 mod removals;
 mod removing_account;
 mod replying;
@@ -408,6 +414,18 @@ pub struct AppState {
     /// The desktop's tray, badge, notifications, launch, attachments,
     /// network and main window (Phase 6).
     desktop: desktop::Desktop,
+    /// Phase 7's areas: each keeps its own part, by message where it is per
+    /// message, and reads it once its task builds it.
+    #[allow(dead_code, reason = "task 7.3 reads it")]
+    pgp_keys: pgp_keys::PgpKeys,
+    #[allow(dead_code, reason = "task 7.5 reads it")]
+    reader_pgp: reader_pgp::ReaderPgp,
+    #[allow(dead_code, reason = "task 7.4 reads it")]
+    raw_source: raw_source::RawSource,
+    #[allow(dead_code, reason = "task 7.4 reads it")]
+    invites: invites::Invites,
+    #[allow(dead_code, reason = "task 7.6 reads it")]
+    extras: reader_extras::ReaderExtras,
 }
 
 impl AppState {
@@ -471,6 +489,11 @@ impl AppState {
             shown_picker: account_picker::ShownPicker::default(),
             folder_pane: folder_pane::FolderPane::default(),
             desktop: desktop::Desktop::default(),
+            pgp_keys: pgp_keys::PgpKeys::default(),
+            reader_pgp: reader_pgp::ReaderPgp::default(),
+            raw_source: raw_source::RawSource::default(),
+            invites: invites::Invites::default(),
+            extras: reader_extras::ReaderExtras::default(),
         };
         // What the first snapshot holds is not news to send.
         state.shown_picker.0 = state.account_picker_dto();
@@ -526,6 +549,8 @@ impl AppState {
             about: self.about_dto(),
             account_picker: self.account_picker_dto(),
             folder_pane: self.folder_pane_dto(),
+            message_windows: self.message_window_dtos(now),
+            source_viewer: raw_source::dto(self),
         }
     }
 

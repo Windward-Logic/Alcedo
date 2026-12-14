@@ -17,6 +17,7 @@ import type { FolderPaneDto } from '../bindings/FolderPaneDto';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { ListMeta } from '../bindings/ListMeta';
+import type { MessageWindowDto } from '../bindings/MessageWindowDto';
 import type { MenuDto } from '../bindings/MenuDto';
 import type { PaletteDto } from '../bindings/PaletteDto';
 import type { Patch } from '../bindings/Patch';
@@ -26,6 +27,7 @@ import type { RulesDto } from '../bindings/RulesDto';
 import type { SettingsDto } from '../bindings/SettingsDto';
 import type { ShortcutsDialogDto } from '../bindings/ShortcutsDialogDto';
 import type { SignInDto } from '../bindings/SignInDto';
+import type { SourceViewerDto } from '../bindings/SourceViewerDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
 import type { ToastDto } from '../bindings/ToastDto';
@@ -85,6 +87,10 @@ export interface Screen {
   accountPicker: AccountPickerDto | null;
   /** The stacked layout's headings, the hidden accounts and the divider's limits. */
   folderPane: FolderPaneDto;
+  /** The messages open in windows of their own, by message id. */
+  messageWindows: MessageWindowDto[];
+  /** The "Message Source" dialog over the main window, while it is open. */
+  sourceViewer: SourceViewerDto | null;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -132,6 +138,9 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     // A recording from before the slot existed has none.
     accountPicker: snapshot.account_picker ?? null,
     folderPane: snapshot.folder_pane,
+    // A recording from before the slots existed has neither.
+    messageWindows: snapshot.message_windows ?? [],
+    sourceViewer: snapshot.source_viewer ?? null,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -238,6 +247,12 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'FolderPane':
       next.folderPane = kind.pane;
       break;
+    case 'MessageWindow':
+      next.messageWindows = upsertMessageWindow(screen.messageWindows, kind.id, kind.window);
+      break;
+    case 'SourceViewer':
+      next.sourceViewer = kind.viewer;
+      break;
   }
   return { kind: 'applied', screen: next };
 }
@@ -246,6 +261,12 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
 function upsertWindow(windows: ComposerDto[], id: number, composer: ComposerDto | null): ComposerDto[] {
   const others = windows.filter((open) => open.id !== id);
   return composer ? [...others, composer].sort((a, b) => a.id - b.id) : others;
+}
+
+/** Replace the message window `id`, add it, or (`null`) take it out. */
+function upsertMessageWindow(windows: MessageWindowDto[], id: number, window: MessageWindowDto | null): MessageWindowDto[] {
+  const others = windows.filter((open) => open.id !== id);
+  return window ? [...others, window].sort((a, b) => a.id - b.id) : others;
 }
 
 /** Replace the account's tree, or add it in account order. */

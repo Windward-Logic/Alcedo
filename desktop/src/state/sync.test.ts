@@ -10,7 +10,7 @@ const base = standardScreen.snapshot;
 
 /** Any patch with a visible effect: one toast with this text. */
 function toastPatch(seq: number, text = `toast ${seq}`): Patch {
-  return { seq, kind: { type: 'Toasts', toasts: [{ id: seq, text, undo: false, undo_label: '', action_label: null, timeout_ms: null, window: null }] } };
+  return { seq, kind: { type: 'Toasts', toasts: [{ id: seq, text, undo: false, undo_label: '', action_label: null, timeout_ms: null, window: null, message_window: null }] } };
 }
 
 const shown = (screen: Screen) => screen.toasts.map((toast) => toast.text);

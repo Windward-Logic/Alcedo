@@ -16,6 +16,7 @@ use super::{
     preferences, removing_account, replying, rules, search, sending, settings, sign_in,
     signature_dialog, signing,
 };
+use super::{message_actions, pgp_keys};
 use crate::actions::{self, GET_PRO_URL};
 use crate::contract::{
     FolderPath, Intent, MessageListMode, PatchKind, PickerMode, PreferencesTab, SettingChange,
@@ -347,6 +348,10 @@ pub(super) fn apply<Tz: TimeZone>(
         }
         Intent::SetFolderPaneWidth { width } => folder_pane::set_width(state, width, &mut out),
         Intent::Attachment { action } => desktop::attachment_intent(state, action, &mut out)?,
+        Intent::Pgp { page, action } => pgp_keys::act(state, page, action, &mut out)?,
+        Intent::Message { id, action } => {
+            message_actions::act(state, id, action, now, &mut out)?;
+        }
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;

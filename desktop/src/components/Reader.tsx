@@ -6,9 +6,17 @@ import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SenderPopoverDto } from '../bindings/SenderPopoverDto';
 import { t } from '../i18n/t';
 import { readerDateLabel } from '../state/dates';
+import { InviteBanner } from './InviteBanner';
+import { OtpBanner } from './OtpBanner';
+import { PgpBanner } from './PgpBanner';
+import { ReactionStrip } from './ReactionStrip';
 import { ReaderAttachments } from './ReaderAttachments';
+import { ReaderOptionsMenu } from './ReaderOptionsMenu';
 import { RemoteImagesBanner } from './RemoteImagesBanner';
 import { type Anchor, SenderPopover } from './SenderPopover';
+import { UnsubscribeButton } from './UnsubscribeButton';
+
+const NO_SEND = () => {};
 
 interface Props {
   reader: ReaderDto | null;
@@ -49,6 +57,8 @@ export function Reader({
       </section>
     );
   }
+  const { extras } = reader;
+  const dispatch = send ?? NO_SEND;
   const openSender = (email: string, at: Anchor) => {
     setAnchor(at);
     send?.({ type: 'Contacts', action: { kind: 'open_sender', email } });
@@ -66,13 +76,16 @@ export function Reader({
         </div>
         <div className="reader-meta">
           <time dateTime={new Date(reader.date.utc_ms).toISOString()}>{readerDateLabel(reader.date)}</time>
-          <button type="button" className="link-button" disabled title={t('Coming soon')}>
-            {t('Unsubscribe')}
-          </button>
+          <UnsubscribeButton unsubscribe={reader.extras.unsubscribe} message={reader.id} send={dispatch} />
+          <ReaderOptionsMenu options={reader.extras.options} message={reader.id} send={dispatch} />
         </div>
       </header>
       {/* Keyed by message: an open chip menu must not outlive its message. */}
       <ReaderAttachments key={reader.id} reader={reader} send={send} />
+      {extras.pgp && <PgpBanner banner={extras.pgp} message={reader.id} send={dispatch} />}
+      {extras.invite && <InviteBanner invite={extras.invite} message={reader.id} send={dispatch} />}
+      {extras.code && <OtpBanner code={extras.code} message={reader.id} send={dispatch} />}
+      <ReactionStrip reactions={extras.reactions} message={reader.id} send={dispatch} />
       {reader.has_blocked_remote_images && (
         <RemoteImagesBanner
           onLoad={() => onLoadRemoteImages(reader.id)}

@@ -100,6 +100,7 @@ export function accountPage(overrides: Partial<AccountSettingsDto> = {}): Accoun
     ],
     identity_dialog: null,
     signature_dialog: null,
+    pgp: null,
     ...overrides,
   };
 }

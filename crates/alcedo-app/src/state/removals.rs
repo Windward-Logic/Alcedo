@@ -428,6 +428,7 @@ impl Removals {
             action_label: None,
             timeout_ms,
             window: None,
+            message_window: None,
         }
     }
 

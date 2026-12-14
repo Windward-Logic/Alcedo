@@ -21,4 +21,9 @@ timeout_ms: number | null,
  * The composer window it shows in, being about that message; `None`
  * for the main window.
  */
-window: number | null, };
+window: number | null, 
+/**
+ * The message window it shows in, being about that message; `None`
+ * unless it is. A toast has at most one of `window` and `message_window`.
+ */
+message_window: number | null, };

@@ -25,6 +25,7 @@ use alcedo_core::{Account, AccountId, OAuthTokens, UiCommand};
 use alcedo_i18n::tr;
 
 use super::identities::{self, IdentityDialog};
+use super::pgp_keys;
 use super::preferences::{self, Window};
 use super::sign_in::{self, SignInFailure};
 use super::signature_dialog::{self, SignatureDialog};
@@ -590,6 +591,7 @@ impl AppState {
             from_addresses: self.extra_from_address_dtos(page),
             identity_dialog: identities::dialog_dto(page),
             signature_dialog: self.signature_dialog_dto(page),
+            pgp: pgp_keys::account_dto(self, account.id),
         })
     }
 }

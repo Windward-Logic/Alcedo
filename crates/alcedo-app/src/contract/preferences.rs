@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::accounts::{AccountFormField, DialogToastDto, FormSecret, SmtpSecurityChoice};
 use super::dto::{BodyFormat, ConfirmDto, InlineImageDto};
 use super::help::{HelpTopic, ShortcutGroupDto};
+use super::pgp::AccountPgpDto;
 use super::settings::SettingChange;
 
 /// A tab of the Preferences window, in GNOME's page order. A tab shows only
@@ -508,6 +509,8 @@ pub struct AccountSettingsDto {
     pub identity_dialog: Option<IdentityDialogDto>,
     /// The signature dialog, while it is open over the page.
     pub signature_dialog: Option<SignatureDialogDto>,
+    /// The OpenPGP group; boxed as it holds a dozen labels.
+    pub pgp: Option<Box<AccountPgpDto>>,
 }
 
 /// One of the account's extra From addresses.

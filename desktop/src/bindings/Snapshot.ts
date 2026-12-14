@@ -17,6 +17,7 @@ import type { FolderPickerDto } from "./FolderPickerDto";
 import type { FolderTreeDto } from "./FolderTreeDto";
 import type { ListMeta } from "./ListMeta";
 import type { MenuDto } from "./MenuDto";
+import type { MessageWindowDto } from "./MessageWindowDto";
 import type { PaletteDto } from "./PaletteDto";
 import type { PreferencesDto } from "./PreferencesDto";
 import type { ReaderDto } from "./ReaderDto";
@@ -24,6 +25,7 @@ import type { RulesDto } from "./RulesDto";
 import type { SettingsDto } from "./SettingsDto";
 import type { ShortcutsDialogDto } from "./ShortcutsDialogDto";
 import type { SignInDto } from "./SignInDto";
+import type { SourceViewerDto } from "./SourceViewerDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UnreadDto } from "./UnreadDto";
@@ -94,4 +96,12 @@ account_picker: AccountPickerDto | null,
 /**
  * The stacked layout's headings, the hidden accounts and the divider.
  */
-folder_pane: FolderPaneDto, };
+folder_pane: FolderPaneDto, 
+/**
+ * The messages open in windows of their own, by message id.
+ */
+message_windows: Array<MessageWindowDto>, 
+/**
+ * The "Message Source" dialog over the main window, while it is open.
+ */
+source_viewer: SourceViewerDto | null, };

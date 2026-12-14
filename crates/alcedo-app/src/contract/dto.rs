@@ -5,6 +5,8 @@ use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, Snippe
 use serde::{Deserialize, Serialize};
 
 use super::attachments::{AttachmentDto, SaveAllDto};
+use super::message_extras::ReaderExtrasDto;
+use super::pgp::ComposerPgpDto;
 use super::settings::SortColumn;
 use crate::date_label::DateLabelKind;
 
@@ -408,7 +410,9 @@ pub struct ReaderDto {
     pub attachments_pending: bool,
     /// The "Save all" button.
     pub save_all: SaveAllDto,
-    pub unsubscribe_available: bool,
+    /// The OpenPGP banner, invite, code box, reactions, Unsubscribe button and
+    /// options menu of this message. Boxed: it is large and mostly empty.
+    pub extras: Box<ReaderExtrasDto>,
 }
 
 /// Status bar. Text is already written in the user's language, except the
@@ -539,6 +543,10 @@ pub struct ToastDto {
     /// The composer window it shows in, being about that message; `None`
     /// for the main window.
     pub window: Option<u32>,
+    /// The message window it shows in, being about that message; `None`
+    /// unless it is. A toast has at most one of `window` and `message_window`.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub message_window: Option<MessageId>,
 }
 
 /// A question to answer before something that cannot be undone.
@@ -803,6 +811,9 @@ pub struct ComposerDto {
     /// The question over the composer's own window; the main window's
     /// questions are in [`Snapshot::confirm`](super::Snapshot).
     pub confirm: Option<ConfirmDto>,
+    /// The Sign and Encrypt switches; `None` unless the From account has its
+    /// own OpenPGP key.
+    pub pgp: Option<Box<ComposerPgpDto>>,
 }
 
 /// A snippet in the compose toolbar's menu.
@@ -865,6 +876,14 @@ pub enum ComposerChange {
     Account {
         #[cfg_attr(feature = "ts", ts(type = "string"))]
         account: AccountId,
+    },
+    /// The Sign switch. Rust checks it again at send.
+    Sign {
+        on: bool,
+    },
+    /// The Encrypt switch; refused while a recipient has no key.
+    Encrypt {
+        on: bool,
     },
 }
 

@@ -258,6 +258,7 @@ fn show_toast(state: &mut AppState, text: String, undo: bool, out: &mut Outcome)
         action_label: None,
         timeout_ms: None,
         window: None,
+        message_window: None,
     });
     out.patch(toasts_patch(state));
 }

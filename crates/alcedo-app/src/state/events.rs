@@ -13,10 +13,11 @@ use chrono::{DateTime, TimeZone};
 
 use super::deleting::{self, toasts_patch};
 use super::reader::LoadedBody;
+use super::reader_extras::{reactions, unsubscribe};
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
     conversations, desktop, drafting, folder_pane, folding, identities, message_windows, notices,
-    overlays, replying, rules, sending, sign_in, signing,
+    overlays, pgp_keys, raw_source, reader_pgp, replying, rules, sending, sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -309,6 +310,53 @@ pub(super) fn apply<Tz: TimeZone>(
             if first_time {
                 sign_in_lost(state, account, &message, &mut out);
             }
+        }
+        SyncEvent::PgpState(keys) => pgp_keys::state_updated(state, keys, &mut out),
+        SyncEvent::PgpPublicKey {
+            account,
+            armored,
+            fingerprint,
+        } => pgp_keys::public_key_ready(state, account, fingerprint, armored, &mut out),
+        SyncEvent::PgpAutocryptOffer {
+            message_id,
+            email,
+            fingerprint,
+            armored,
+        } => reader_pgp::autocrypt_offer(state, message_id, email, fingerprint, armored, &mut out),
+        SyncEvent::RawMessageReady { id, raw } => raw_source::raw_ready(state, id, raw, &mut out),
+        SyncEvent::UnsubscribeFinished { id, ok, message } => {
+            unsubscribe::finished(state, id, ok, message, &mut out);
+        }
+        SyncEvent::ReactionsLoaded { target_id, people } => {
+            reactions::loaded(state, target_id, people, &mut out);
+        }
+        SyncEvent::ReactionReceived {
+            reaction_id,
+            target_id,
+            emoji,
+            from_name,
+            subject,
+            notify,
+        } => reactions::received(
+            state,
+            reactions::ReactionArrived {
+                reaction: reaction_id,
+                target: target_id,
+                emoji,
+                from_name,
+                subject,
+                notify,
+            },
+            &mut out,
+        ),
+        SyncEvent::ReactionOriginalReady {
+            reaction_id,
+            target_id,
+            subject,
+            text,
+            html,
+        } => {
+            reactions::original_ready(state, reaction_id, target_id, subject, text, html, &mut out)
         }
         other => {
             tracing::debug!(

@@ -6,15 +6,62 @@ use alcedo_core::{Envelope, MessageId};
 use chrono::{DateTime, TimeZone};
 
 use super::reader::ReaderSlot;
-use super::{AppState, Outcome};
+use super::{AppState, IntentError, Outcome, raw_source};
+use crate::contract::{MessageAction, MessageWindowDto, PatchKind};
 
-/// A window reader's state changed: nothing tells the page yet.
-pub(super) fn window_changed<Tz: TimeZone>(
-    _state: &AppState,
+/// Open or close the window of message `id` (task 7.8 builds the window
+/// itself; a reader is already kept per message, see `open_reader`).
+pub(super) fn act<Tz: TimeZone>(
+    _state: &mut AppState,
     _id: MessageId,
+    _action: MessageAction,
     _now: &DateTime<Tz>,
     _out: &mut Outcome,
+) -> Result<(), IntentError> {
+    Err(IntentError::NotYet {
+        what: "message windows",
+    })
+}
+
+impl AppState {
+    /// The messages open in windows of their own, by message id.
+    pub(super) fn message_window_dtos<Tz: TimeZone>(
+        &self,
+        now: &DateTime<Tz>,
+    ) -> Vec<MessageWindowDto> {
+        let mut ids: Vec<MessageId> = self.window_readers.keys().copied().collect();
+        ids.sort_by_key(|id| id.0);
+        ids.into_iter()
+            .filter_map(|id| self.message_window_dto(id, now))
+            .collect()
+    }
+
+    fn message_window_dto<Tz: TimeZone>(
+        &self,
+        id: MessageId,
+        now: &DateTime<Tz>,
+    ) -> Option<MessageWindowDto> {
+        let reader = self.window_readers.get(&id)?;
+        Some(MessageWindowDto {
+            id,
+            reader: self.reader_dto_for(reader.id, now),
+            source_viewer: raw_source::window_dto(self, id),
+            confirm: None,
+        })
+    }
+}
+
+/// A window reader's state changed: tell the page.
+pub(super) fn window_changed<Tz: TimeZone>(
+    state: &AppState,
+    id: MessageId,
+    now: &DateTime<Tz>,
+    out: &mut Outcome,
 ) {
+    out.patch(PatchKind::MessageWindow {
+        id,
+        window: state.message_window_dto(id, now).map(Box::new),
+    });
 }
 
 /// Give `id` a reader of its own and ask the engine for its body. Nothing is

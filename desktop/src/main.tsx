@@ -5,14 +5,25 @@ import { App } from './App';
 import { IpcContext } from './ipc/context';
 import { currentWindowLabel, tauriIpc } from './ipc/tauri';
 import type { Ipc } from './ipc/types';
+import { MessageWindowApp } from './MessageWindowApp';
 import { PopOutApp } from './PopOut';
-import { composerOfWindow } from './windowRole';
+import { composerOfWindow, messageOfWindow } from './windowRole';
 import './styles.css';
+
+/** Which page the window shows, from its label. */
+type Page = { kind: 'main' } | { kind: 'composer'; message: number } | { kind: 'message'; message: number };
 
 interface Start {
   ipc: Ipc;
-  /** The message this window is for, or null for the main window. */
-  composer: number | null;
+  page: Page;
+}
+
+function pageOf(label: string): Page {
+  const composer = composerOfWindow(label);
+  if (composer !== null) return { kind: 'composer', message: composer };
+  const message = messageOfWindow(label);
+  if (message !== null) return { kind: 'message', message };
+  return { kind: 'main' };
 }
 
 /** The screenshot run (`npm run screens`) feeds a recorded snapshot instead of
@@ -20,18 +31,26 @@ interface Start {
 async function chooseStart(): Promise<Start> {
   if (import.meta.env.VITE_SCREENSHOT_FIXTURE) {
     const { fixtureIpc } = await import('./test/fixtureIpc');
-    return { ipc: fixtureIpc(), composer: null };
+    return { ipc: fixtureIpc(), page: { kind: 'main' } };
   }
-  return { ipc: tauriIpc, composer: composerOfWindow(currentWindowLabel()) };
+  return { ipc: tauriIpc, page: pageOf(currentWindowLabel()) };
 }
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html has no #root');
 
-void chooseStart().then(({ ipc, composer }) => {
+void chooseStart().then(({ ipc, page }) => {
   createRoot(root).render(
     <StrictMode>
-      <IpcContext.Provider value={ipc}>{composer === null ? <App /> : <PopOutApp composer={composer} />}</IpcContext.Provider>
+      <IpcContext.Provider value={ipc}>
+        {page.kind === 'composer' ? (
+          <PopOutApp composer={page.message} />
+        ) : page.kind === 'message' ? (
+          <MessageWindowApp message={page.message} />
+        ) : (
+          <App />
+        )}
+      </IpcContext.Provider>
     </StrictMode>,
   );
 });

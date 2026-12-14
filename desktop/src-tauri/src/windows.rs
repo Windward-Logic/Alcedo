@@ -372,8 +372,11 @@ mod tests {
     }
 
     #[test]
-    fn only_the_main_and_composer_windows_get_ipc() {
-        assert_eq!(strings(&capability()["windows"]), ["main", "composer-*"]);
+    fn only_the_main_composer_and_message_windows_get_ipc() {
+        assert_eq!(
+            strings(&capability()["windows"]),
+            ["main", "composer-*", "message-*"]
+        );
         assert!(
             capability().get("webviews").is_none(),
             "no other webview is named"
@@ -385,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn a_composer_window_may_only_listen_as_the_main_window_does() {
+    fn a_composer_or_message_window_may_only_listen_as_the_main_window_does() {
         // The same capability, so it can be no wider: no window, webview or
         // plugin command, and the app's commands are guarded by origin.
         assert_eq!(
@@ -405,7 +408,7 @@ mod tests {
                 "$schema": "../gen/schemas/desktop-schema.json",
                 "identifier": "main",
                 "description": capability()["description"],
-                "windows": ["main", "composer-*"],
+                "windows": ["main", "composer-*", "message-*"],
                 "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"],
             })
         );
@@ -521,6 +524,7 @@ mod tests {
             );
         }
         assert!(names("composer-*", "composer-1-1"), "the matcher matches");
+        assert!(names("message-*", "message-1-1"), "the matcher matches");
 
         use crate::webview_policy::{
             app_origin, help_page_url, is_trusted_ipc_request, mail_origin,

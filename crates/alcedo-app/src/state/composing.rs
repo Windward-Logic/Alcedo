@@ -931,6 +931,15 @@ pub(super) fn edit(
         return Ok(());
     }
     // The page holds what was typed already, so nothing is sent back.
+    if matches!(
+        change,
+        ComposerChange::Sign { .. } | ComposerChange::Encrypt { .. }
+    ) {
+        known(state, id)?;
+        return Err(IntentError::NotYet {
+            what: "the composer's Sign and Encrypt switches",
+        });
+    }
     let composer = known(state, id)?;
     match change {
         ComposerChange::To { value } => composer.to.pending = value,
@@ -938,7 +947,9 @@ pub(super) fn edit(
         ComposerChange::Bcc { value } => composer.bcc.pending = value,
         ComposerChange::Subject { value } => composer.subject = value,
         ComposerChange::From { value } => composer.from = value,
-        ComposerChange::Account { .. } => {}
+        ComposerChange::Account { .. }
+        | ComposerChange::Sign { .. }
+        | ComposerChange::Encrypt { .. } => {}
     }
     changed(state, id, out);
     Ok(())
@@ -1722,6 +1733,8 @@ impl AppState {
             ),
             close_request: composer.close_request,
             confirm: self.window_confirm_dto(composer.id),
+            // Task 7.5: Sign and Encrypt, when the From account has a key.
+            pgp: None,
         })
     }
 }

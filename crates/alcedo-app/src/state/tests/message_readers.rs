@@ -76,3 +76,46 @@ fn a_changed_look_prepares_every_open_reader_again() {
         main_before.doc_url
     );
 }
+
+#[test]
+fn a_window_reader_is_in_the_snapshot_and_its_body_makes_a_patch() {
+    let mut session = Session::inbox();
+    let second = session.row(1);
+    let mut out = Outcome::default();
+    message_windows::open_reader(&mut session.state, second, &mut out);
+    session.unsent.extend(out.commands);
+    let patched: Vec<MessageId> = session
+        .answer()
+        .iter()
+        .flat_map(|outcome| outcome.patches.iter())
+        .filter_map(|patch| match patch {
+            PatchKind::MessageWindow { id, window } => window.as_ref().map(|_| *id),
+            _ => None,
+        })
+        .collect();
+    assert!(patched.contains(&second));
+
+    let windows = session.state.snapshot(0, &base()).message_windows;
+    assert_eq!(windows.len(), 1);
+    assert_eq!(windows[0].id, second);
+    assert!(
+        windows[0]
+            .reader
+            .as_ref()
+            .is_some_and(|r| r.doc_url.is_some())
+    );
+}
+
+#[test]
+fn the_window_buttons_wait_for_their_task() {
+    let mut session = Session::inbox();
+    let id = session.row(0);
+    let refused = session.state.apply_intent(
+        Intent::Message {
+            id,
+            action: crate::contract::MessageAction::OpenWindow,
+        },
+        &base(),
+    );
+    assert!(matches!(refused, Err(IntentError::NotYet { .. })));
+}

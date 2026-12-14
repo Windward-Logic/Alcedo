@@ -3,4 +3,4 @@
 /**
  * One change to the composer's header.
  */
-export type ComposerChange = { "field": "to", value: string, } | { "field": "cc", value: string, } | { "field": "bcc", value: string, } | { "field": "subject", value: string, } | { "field": "from", value: string, } | { "field": "account", account: string, };
+export type ComposerChange = { "field": "to", value: string, } | { "field": "cc", value: string, } | { "field": "bcc", value: string, } | { "field": "subject", value: string, } | { "field": "from", value: string, } | { "field": "account", account: string, } | { "field": "sign", on: boolean, } | { "field": "encrypt", on: boolean, };

@@ -2,6 +2,7 @@
 import type { AddressDto } from "./AddressDto";
 import type { AttachmentDto } from "./AttachmentDto";
 import type { DateDto } from "./DateDto";
+import type { ReaderExtrasDto } from "./ReaderExtrasDto";
 import type { SaveAllDto } from "./SaveAllDto";
 
 /**
@@ -16,4 +17,9 @@ doc_url: string | null, has_blocked_remote_images: boolean, attachments: Array<A
 /**
  * The "Save all" button.
  */
-save_all: SaveAllDto, unsubscribe_available: boolean, };
+save_all: SaveAllDto, 
+/**
+ * The OpenPGP banner, invite, code box, reactions, Unsubscribe button and
+ * options menu of this message. Boxed: it is large and mostly empty.
+ */
+extras: ReaderExtrasDto, };

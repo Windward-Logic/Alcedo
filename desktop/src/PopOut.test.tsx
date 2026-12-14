@@ -53,13 +53,13 @@ describe('a message in a window of its own', () => {
 
   it('shows only the toasts about its message', async () => {
     const { emit } = await renderPopOut();
-    const toast = { undo: false, undo_label: '', action_label: null, timeout_ms: null };
+    const toast = { undo: false, undo_label: '', action_label: null, timeout_ms: null, message_window: null };
     emit({
       type: 'Toasts',
       toasts: [
-        { ...toast, id: 1, text: 'Add at least one recipient', window: mine.id },
-        { ...toast, id: 2, text: 'Moved to Trash.', window: null },
-        { ...toast, id: 3, text: 'Something else', window: other.id },
+        { ...toast, id: 1, text: 'Add at least one recipient', window: mine.id, message_window: null },
+        { ...toast, id: 2, text: 'Moved to Trash.', window: null, message_window: null },
+        { ...toast, id: 3, text: 'Something else', window: other.id, message_window: null },
       ],
     });
     expect(screen.getByText('Add at least one recipient')).toBeInTheDocument();
@@ -125,8 +125,8 @@ describe('typing just before an act in a window of its own', () => {
 
   it('sends the body typed a moment ago before an Undo from a toast', async () => {
     const { ipc, emit } = await renderPopOut();
-    const toast = { undo: true, undo_label: 'Undo', action_label: null, timeout_ms: null };
-    emit({ type: 'Toasts', toasts: [{ ...toast, id: 4, text: 'Sending…', window: mine.id }] });
+    const toast = { undo: true, undo_label: 'Undo', action_label: null, timeout_ms: null, message_window: null };
+    emit({ type: 'Toasts', toasts: [{ ...toast, id: 4, text: 'Sending…', window: mine.id, message_window: null }] });
     typeBody('Last words');
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await act(async () => {});

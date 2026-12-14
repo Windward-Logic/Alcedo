@@ -10,7 +10,8 @@ use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::desktop::attachments_open;
-use super::reader::{LoadedBody, OpenReader, ReaderSlot};
+use super::reader::{OpenReader, ReaderSlot};
+use super::reader_extras;
 use super::selecting::action_context;
 use super::{AppState, Outcome};
 use crate::actions::{header_dto, selection_bar_dto};
@@ -399,7 +400,6 @@ impl AppState {
 
     /// What the reader showing message `id` (the main one, else the one in
     /// its own window) shows.
-    #[cfg_attr(not(test), allow(dead_code, reason = "task 7.8's windows ask for it"))]
     pub(super) fn reader_dto_for<Tz: TimeZone>(
         &self,
         id: MessageId,
@@ -438,7 +438,7 @@ impl AppState {
             attachments: attachments_open::attachment_dtos(self, reader),
             attachments_pending: body.is_some_and(|body| body.attachments_pending),
             save_all: attachments_open::save_all_dto(self, reader),
-            unsubscribe_available: body.is_some_and(LoadedBody::unsubscribe_available),
+            extras: Box::new(reader_extras::extras_dto(self, envelope.id)),
         })
     }
 }

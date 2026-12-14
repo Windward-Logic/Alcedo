@@ -15,6 +15,8 @@ use super::dto::{
 };
 use super::folder_pane::{AccountPickerDto, FolderPaneDto};
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
+use super::message_extras::{MessageAction, MessageWindowDto, SourceViewerDto};
+use super::pgp::PgpAction;
 use super::preferences::{
     AccountPasswords, AccountSettingsChange, FromAddressChange, LeaveAnswer, PreferencesAction,
     PreferencesDto, RemoveAnswer,
@@ -651,6 +653,21 @@ pub enum Intent {
     Attachment {
         action: AttachmentAction,
     },
+    /// The OpenPGP group of the account page `page`: its dialogs, key and
+    /// sign switch. Passphrases cross here once, as [`FormSecret`]s.
+    ///
+    /// [`FormSecret`]: super::FormSecret
+    Pgp {
+        page: u32,
+        action: PgpAction,
+    },
+    /// A button or menu item of the message `id`, in the main window's reader
+    /// or in its own window.
+    Message {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+        action: MessageAction,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -770,6 +787,10 @@ pub struct Snapshot {
     pub account_picker: Option<AccountPickerDto>,
     /// The stacked layout's headings, the hidden accounts and the divider.
     pub folder_pane: FolderPaneDto,
+    /// The messages open in windows of their own, by message id.
+    pub message_windows: Vec<MessageWindowDto>,
+    /// The "Message Source" dialog over the main window, while it is open.
+    pub source_viewer: Option<Box<SourceViewerDto>>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -907,6 +928,17 @@ pub enum PatchKind {
     /// The folder pane's headings, hidden accounts and divider now.
     FolderPane {
         pane: FolderPaneDto,
+    },
+    /// The message window for `id` changed; `None` when it left and the
+    /// window closes.
+    MessageWindow {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
+        id: MessageId,
+        window: Option<Box<MessageWindowDto>>,
+    },
+    /// The main window's "Message Source" dialog on screen now, if any.
+    SourceViewer {
+        viewer: Option<Box<SourceViewerDto>>,
     },
 }
 

@@ -1,0 +1,53 @@
+// A message open in a window of its own (GNOME's message window). The same
+// reader as the main window's, with its own question, source dialog and
+// toasts. Rust keeps one screen for every window; this page shows the one
+// message its window is for. Task 7.8 builds the window's toolbar and keys.
+import { useCallback } from 'react';
+
+import type { Intent } from './bindings/Intent';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { Reader } from './components/Reader';
+import { SourceViewerDialog } from './components/SourceViewerDialog';
+import { Toasts } from './components/Toasts';
+import { t } from './i18n/t';
+import { sendIntent, useIpc } from './ipc/context';
+import { useRefuseStrayDrops } from './state/dragMessages';
+import { useScreen } from './state/useScreen';
+import { ThemeContext, useAppearance } from './theme';
+
+export function MessageWindowApp({ message }: { message: number }) {
+  const ipc = useIpc();
+  const screen = useScreen(ipc);
+  const send = useCallback((intent: Intent) => sendIntent(ipc, intent), [ipc]);
+  const undo = useCallback((toast: number) => send({ type: 'UndoToast', id: toast }), [send]);
+  const toastAction = useCallback((toast: number) => send({ type: 'ToastAction', id: toast }), [send]);
+  const dismiss = useCallback((toast: number) => send({ type: 'DismissToast', id: toast }), [send]);
+  useRefuseStrayDrops();
+  useAppearance(screen?.appearance);
+  if (!screen) return <div className="starting">{t('Loading…')}</div>;
+  // Gone once its message leaves; Rust closes the window then.
+  const open = screen.messageWindows.find((window) => window.id === message);
+  if (!open) return <div className="starting" />;
+  const { confirm, source_viewer: sourceViewer } = open;
+  return (
+    <ThemeContext.Provider value={screen.appearance.theme}>
+      <div className="window message-window">
+        <Reader
+          reader={open.reader}
+          onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
+          onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
+          send={send}
+        />
+        <Toasts toasts={screen.toasts.filter((toast) => toast.message_window === message)} onUndo={undo} onAction={toastAction} onDismiss={dismiss} />
+        {confirm && (
+          <ConfirmDialog
+            key={confirm.id}
+            confirm={confirm}
+            onAnswer={(accept, date, other = false) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
+          />
+        )}
+        {sourceViewer && <SourceViewerDialog viewer={sourceViewer} />}
+      </div>
+    </ThemeContext.Provider>
+  );
+}

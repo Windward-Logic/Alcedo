@@ -23,6 +23,7 @@ import { Reader } from './components/Reader';
 import { RulesDialog, rulesKeyScope } from './components/RulesDialog';
 import { SearchBar } from './components/SearchBar';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
+import { SourceViewerDialog } from './components/SourceViewerDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
@@ -277,8 +278,11 @@ function Overlays({
   const dismiss = useCallback((id: number) => send({ type: 'DismissToast', id }), [send]);
   const closeActivity = useCallback(() => send({ type: 'CloseActivityLog' }), [send]);
   const { confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
-  // A composer window shows the toasts about its own message.
-  const mainToasts = useMemo(() => screen.toasts.filter((toast) => toast.window === null), [screen.toasts]);
+  // A composer window or a message window shows the toasts about its own message.
+  const mainToasts = useMemo(
+    () => screen.toasts.filter((toast) => toast.window === null && toast.message_window === null),
+    [screen.toasts],
+  );
   return (
     <>
       <Toasts toasts={mainToasts} onUndo={undo} onAction={toastAction} onDismiss={dismiss} />
@@ -299,6 +303,7 @@ function Overlays({
           onAnswer={(accept, date, other = false) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
         />
       )}
+      {screen.sourceViewer && <SourceViewerDialog viewer={screen.sourceViewer} />}
       {folderEditor && (
         <FolderEditorDialog
           key={folderEditor.id}

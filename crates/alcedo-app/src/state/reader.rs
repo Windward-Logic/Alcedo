@@ -49,6 +49,7 @@ pub(super) struct LoadedBody {
     pub attachments: Vec<BodyAttachment>,
     pub attachments_pending: bool,
     /// What the `List-Unsubscribe` header offers, when it offers something.
+    #[allow(dead_code, reason = "read by the Unsubscribe button (task 7.6)")]
     pub list_unsubscribe: Option<ListUnsubscribe>,
     /// The OpenPGP outcome the engine reported for this message.
     #[allow(dead_code, reason = "read by the reader's PGP banner (task 7.5)")]
@@ -149,15 +150,6 @@ fn document_key(id: MessageId, body: &MailBody, allow_remote: bool, look: &Docum
     let digest = hash.finalize();
     let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     hex[..DOC_KEY_HEX_LEN].to_string()
-}
-
-impl LoadedBody {
-    /// The reader's "Unsubscribe" button has something to do.
-    pub fn unsubscribe_available(&self) -> bool {
-        self.list_unsubscribe
-            .as_ref()
-            .is_some_and(ListUnsubscribe::has_action)
-    }
 }
 
 impl AppState {
