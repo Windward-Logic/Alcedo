@@ -158,13 +158,20 @@ fn close(state: &mut AppState, id: MessageId, out: &mut Outcome) {
 }
 
 /// The engine sent the message's raw bytes: open the viewer or save them, as
-/// was asked. Bytes nobody asked for (or asked for and since closed) are
-/// dropped.
+/// was asked. Bytes nobody waits for, or of a message no reader shows any
+/// more, are dropped.
 pub(super) fn raw_ready(state: &mut AppState, id: MessageId, raw: Vec<u8>, out: &mut Outcome) {
     let Some(waiting) = state.raw_source.waiting.remove(&id) else {
         tracing::debug!(message = id.0, "a message source nobody waits for; dropped");
         return;
     };
+    if state.reader_of(id).is_none() {
+        tracing::debug!(
+            message = id.0,
+            "a message source for a closed reader; dropped"
+        );
+        return;
+    }
     let bytes = RawBytes::from(raw);
     if waiting.save {
         ask_where_to_save(state, id, bytes.clone(), out);
@@ -174,14 +181,14 @@ pub(super) fn raw_ready(state: &mut AppState, id: MessageId, raw: Vec<u8>, out: 
     }
 }
 
-/// Ask the engine for the source of `id`, once however often it is asked.
+/// Ask the engine for the source of `id`. Asked again on each press: a
+/// fetch that failed says so only through the engine's error, so a press
+/// must be able to try again. The answers after the first find nobody
+/// waiting and are dropped.
 fn ask_engine<'a>(state: &'a mut AppState, id: MessageId, out: &mut Outcome) -> &'a mut Waiting {
-    let waiting = &mut state.raw_source.waiting;
-    if !waiting.contains_key(&id) {
-        tracing::debug!(message = id.0, "asking the engine for a message's source");
-        out.commands.push(UiCommand::FetchRawMessage(id));
-    }
-    waiting.entry(id).or_default()
+    tracing::debug!(message = id.0, "asking the engine for a message's source");
+    out.commands.push(UiCommand::FetchRawMessage(id));
+    state.raw_source.waiting.entry(id).or_default()
 }
 
 /// The bytes of `id` a viewer holds.

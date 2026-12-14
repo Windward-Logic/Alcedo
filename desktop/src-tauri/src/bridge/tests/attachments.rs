@@ -136,6 +136,25 @@ fn mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o777
 }
 
+/// "Add to Calendar" and Accept (task 7.4) open a meeting invite as any
+/// file: checked, copied into this run's folder, the copy opened.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_invitation_opens_as_a_private_copy() {
+    const ICS: &[u8] = b"BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n";
+    let mut area = area(None);
+    area.keep(vec![kept(&[("text/calendar", ICS)])]);
+    area.call([AttachmentCall::Open {
+        file: file("invite.ics", ICS),
+    }]);
+    let AttachmentEvent::Desktop(DesktopFileEvent::Copied { path }) = area.step().await else {
+        panic!("the copy is written");
+    };
+    assert_eq!(path.parent(), Some(area.opened_folder.as_path()));
+    assert!(path.to_string_lossy().ends_with("_invite.ics"));
+    assert_eq!(std::fs::read(&path).unwrap(), ICS);
+    assert_eq!(area.opened(), [path]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn open_writes_a_private_copy_then_opens() {
     let mut area = area(None);

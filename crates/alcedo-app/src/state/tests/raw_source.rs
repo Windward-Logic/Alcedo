@@ -54,12 +54,10 @@ fn key_of(viewer: &SourceViewerDto) -> String {
 }
 
 #[test]
-fn view_source_asks_the_engine_once_and_opens_when_the_bytes_come() {
+fn view_source_asks_the_engine_and_opens_when_the_bytes_come() {
     let (mut session, id) = opened();
     let out = act(&mut session, id, MessageAction::ViewSource);
     assert_eq!(fetches(&out), [id]);
-    let again = act(&mut session, id, MessageAction::ViewSource);
-    assert!(fetches(&again).is_empty(), "already on its way");
     assert!(viewer(&session).is_none(), "GNOME opens it with the bytes");
 
     let outcomes = session.answer();
@@ -152,6 +150,42 @@ fn save_from_the_menu_fetches_saves_and_keeps_nothing() {
     assert!(
         session.state.raw_sources(id).is_empty(),
         "and no address serves it"
+    );
+}
+
+#[test]
+fn a_fetch_that_never_answered_can_be_asked_again() {
+    let (mut session, id) = opened();
+    act(&mut session, id, MessageAction::ViewSource);
+    // The engine could not fetch it: only its generic error comes.
+    session.unsent.clear();
+    let again = act(&mut session, id, MessageAction::ViewSource);
+    assert_eq!(fetches(&again), [id], "a press tries again");
+    session.answer();
+    assert!(viewer(&session).is_some());
+    assert_eq!(
+        session.state.raw_sources(id).len(),
+        1,
+        "one viewer, one key"
+    );
+}
+
+#[test]
+fn bytes_for_a_message_no_longer_shown_open_nothing() {
+    let (mut session, id) = opened();
+    act(&mut session, id, MessageAction::ViewSource);
+    act(&mut session, id, MessageAction::SaveSource);
+    let held = std::mem::take(&mut session.unsent);
+    let other = session.row(1);
+    session.apply(click(other));
+    session.answer();
+    session.unsent = held;
+    let outcomes = session.answer();
+    assert!(viewer(&session).is_none());
+    assert!(session.state.raw_sources(id).is_empty());
+    assert!(
+        saves(&outcomes).is_empty(),
+        "nor a save dialog over another mail"
     );
 }
 
