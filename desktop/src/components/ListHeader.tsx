@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 
 import type { ColumnDto } from '../bindings/ColumnDto';
+import type { HeaderToggleDto } from '../bindings/HeaderToggleDto';
 import type { SortColumn } from '../bindings/SortColumn';
 import type { SortDto } from '../bindings/SortDto';
 import { t } from '../i18n/t';
@@ -30,7 +31,13 @@ export interface HeaderActions {
   onOpenColumnMenu(at: Point): void;
 }
 
-interface Props extends HeaderActions {
+/** An extension view's own switch in the header (`ExtensionListDto.header_toggle`). */
+export interface HeaderToggleProps {
+  toggle?: HeaderToggleDto | null;
+  onToggle?(active: boolean): void;
+}
+
+interface Props extends HeaderActions, HeaderToggleProps {
   columns: ColumnDto[];
   sort: SortDto;
   hasGutter: boolean;
@@ -43,7 +50,7 @@ interface Props extends HeaderActions {
   onScrollSideways(left: number): void;
 }
 
-export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, cellsRef, onScrollSideways, ...actions }: Props) {
+export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, cellsRef, onScrollSideways, toggle, onToggle, ...actions }: Props) {
   // A resize ends in a click that must not sort, and must not start a drag.
   const resized = useRef(false);
   const movable = columns.map((column) => column.id).filter((id) => id !== FIXED_COLUMN);
@@ -153,6 +160,18 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ce
           );
         })}
       </div>
+      {toggle && (
+        <button
+          type="button"
+          className={'header-toggle' + (toggle.busy ? ' busy' : '')}
+          aria-pressed={toggle.active}
+          aria-label={toggle.tooltip}
+          title={toggle.tooltip}
+          onClick={() => onToggle?.(!toggle.active)}
+        >
+          <Icon name="refresh" />
+        </button>
+      )}
       <ColumnsButton onOpen={actions.onOpenColumnMenu} />
     </div>
   );

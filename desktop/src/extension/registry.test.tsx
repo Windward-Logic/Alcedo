@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Intent } from '../bindings/Intent';
+import { standardScreen } from '../test/screenFixture';
+import { applyPatch, fromSnapshot } from '../state/screen';
+import { extensionRegistry } from './registry';
+import type { ExtensionHost } from './types';
+
+const screen = fromSnapshot(standardScreen.snapshot);
+
+function install(names: string[]) {
+  const sent: Intent[] = [];
+  const hosts = new Map<string, ExtensionHost>();
+  const onPatch = new Map(names.map((name) => [name, vi.fn()]));
+  extensionRegistry.install(
+    names.map((name) => ({
+      name,
+      onPatch: onPatch.get(name),
+      preferencesPages: { main: () => null },
+    })),
+    (intent) => sent.push(intent),
+  );
+  // The host a page would be given.
+  for (const name of names) hosts.set(name, extensionRegistry.pageOf(name, 'main')!.host);
+  return { sent, hosts, onPatch };
+}
+
+const patchFor = (extension: string, payload: unknown) =>
+  applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Extension', extension, payload } });
+
+describe('web extensions', () => {
+  it('extension_patch_reaches_only_its_subscribers', () => {
+    const { hosts, onPatch } = install(['a', 'b']);
+    const heardByA = vi.fn();
+    const heardByB = vi.fn();
+    const stop = hosts.get('a')!.subscribe(heardByA);
+    hosts.get('b')!.subscribe(heardByB);
+
+    const result = patchFor('a', { n: 1 });
+
+    expect(result.kind).toBe('applied');
+    expect(heardByA).toHaveBeenCalledExactlyOnceWith({ n: 1 });
+    expect(onPatch.get('a')).toHaveBeenCalledExactlyOnceWith({ n: 1 });
+    expect(heardByB).not.toHaveBeenCalled();
+    expect(onPatch.get('b')).not.toHaveBeenCalled();
+
+    stop();
+    patchFor('a', { n: 2 });
+    expect(heardByA).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a patch for an extension nobody registered', () => {
+    const { onPatch } = install(['a']);
+    expect(patchFor('ghost', 1).kind).toBe('applied');
+    expect(onPatch.get('a')).not.toHaveBeenCalled();
+  });
+
+  it('host_send_wraps_the_payload_with_the_extension_name', () => {
+    const { sent, hosts } = install(['a', 'b']);
+    hosts.get('b')!.send({ type: 'ping' });
+    hosts.get('a')!.openView('7');
+    expect(sent).toEqual([
+      { type: 'Extension', extension: 'b', payload: { type: 'ping' } },
+      { type: 'SelectView', view: { kind: 'extension', id: '7' } },
+    ]);
+  });
+
+  it('keeps going when one listener throws', () => {
+    const { hosts } = install(['a']);
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const later = vi.fn();
+    hosts.get('a')!.subscribe(() => {
+      throw new Error('boom');
+    });
+    hosts.get('a')!.subscribe(later);
+    patchFor('a', 1);
+    expect(later).toHaveBeenCalled();
+    quiet.mockRestore();
+  });
+});

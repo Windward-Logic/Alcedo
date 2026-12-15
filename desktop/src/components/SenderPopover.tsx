@@ -124,6 +124,18 @@ export function SenderPopover({
         >
           {popover.contact}
         </button>
+        {popover.extension_actions.map((item) => (
+          <button
+            key={item.action}
+            type="button"
+            className="popover-button"
+            disabled={!item.enabled}
+            // Rust closes the popover when it runs an address action.
+            onClick={() => send({ type: 'RunAction', id: item.action })}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
     </>
   );

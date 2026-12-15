@@ -1,0 +1,42 @@
+// What a web extension is and what it is given. Nothing here reaches Tauri:
+// an extension only ever sees the `host` below.
+import type { ComponentType } from 'react';
+
+import type { UiLanguage } from '../bindings/UiLanguage';
+
+/** Text in the user's language; `{name}` placeholders are filled in. */
+export type Translate = (text: string, values?: Record<string, string | number>) => string;
+
+/** One extension's catalogues: source text to translation. A language it
+ * lacks, or a text a catalogue lacks, shows the source text. */
+export type ExtensionCatalogues = Partial<Record<UiLanguage, Readonly<Record<string, string>>>>;
+
+/** Everything an extension's components may do. It carries no `invoke`, no
+ * `Ipc` object and no other extension's channel. */
+export interface ExtensionHost {
+  /** Sends `payload` to this extension's Rust side (`Intent::Extension`). */
+  send(payload: unknown): void;
+  /** Calls `handler` for each patch this extension's Rust side forwards;
+   * returns the function that stops it. */
+  subscribe(handler: (payload: unknown) => void): () => void;
+  /** Builds a `t` for the current UI language from this extension's own texts. */
+  t(catalogues: ExtensionCatalogues): Translate;
+  /** A short message over the bottom of the main window. */
+  toast(text: string): void;
+  /** Shows the extension list `id` (the id its Rust side gave the view). */
+  openView(id: string): void;
+}
+
+export interface ExtensionPageProps {
+  host: ExtensionHost;
+}
+
+/** A front-end extension. B1 has two slots: Preferences pages and patches. */
+export interface WebExtension {
+  /** The name its Rust side registered under. */
+  name: string;
+  /** Pages for the Preferences tabs Rust lists, by the tab's `page`. */
+  preferencesPages?: Record<string, ComponentType<ExtensionPageProps>>;
+  /** Called for every patch this extension's Rust side forwards. */
+  onPatch?: (payload: unknown) => void;
+}

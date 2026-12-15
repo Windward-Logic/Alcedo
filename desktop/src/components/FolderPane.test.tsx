@@ -337,3 +337,32 @@ describe('FolderPane', () => {
     });
   });
 });
+
+describe('FolderPane extension rows', () => {
+  const row = (id: string, title: string, unread: number, section: { title: string; collapsed: boolean } | null) => ({
+    id,
+    extension: 'x',
+    title,
+    icon: 'search',
+    tooltip: `${title} tip`,
+    unread,
+    section,
+  });
+
+  it('folder_pane_lists_extension_rows_with_unread', async () => {
+    const props = renderPane({
+      extensionRows: [row('1', 'Related', 3, null), row('2', 'Saved', 0, { title: 'Searches', collapsed: false })],
+    });
+    const related = screen.getByRole('button', { name: /Related/ });
+    expect(within(related).getByLabelText('3 unread')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Searches' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Saved/ }));
+    expect(props.onSelect).toHaveBeenCalledWith({ kind: 'extension', id: '2' });
+  });
+
+  it('marks only the open extension list', () => {
+    renderPane({ extensionRows: [row('1', 'Related', 0, null), row('2', 'Saved', 0, null)], view: { kind: 'extension', id: '2' } });
+    expect(screen.getByRole('button', { name: /Saved/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: /Related/ })).not.toHaveAttribute('aria-current');
+  });
+});

@@ -157,6 +157,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             picker={screen.accountPicker}
             unread={screen.unread}
             pane={screen.folderPane}
+            extensionRows={screen.extensionRows}
             view={screen.view}
             width={settings.folder_pane_width}
             menuButton={screen.list.header.main_menu.map((button) => (
@@ -204,6 +205,9 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                 send({ type: 'OpenRowMenu', id });
               }}
               onSort={(column) => send({ type: 'SortBy', column })}
+              onToggle={(active) =>
+                screen.view.kind === 'extension' && send({ type: 'ExtensionHeaderToggle', id: screen.view.id, active })
+              }
               onMoveColumn={(column, before) => send({ type: 'SetColumns', change: { kind: 'move', column, before } })}
               onResizeColumn={(column, width) => send({ type: 'SetColumns', change: { kind: 'resize', column, width } })}
               onOpenColumnMenu={(at) => {

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 import type { ColumnDto } from '../bindings/ColumnDto';
 import type { ListDensity } from '../bindings/ListDensity';
+import type { ExtensionListDto } from '../bindings/ExtensionListDto';
 import type { ListMeta } from '../bindings/ListMeta';
 import type { RowDto } from '../bindings/RowDto';
 import type { SelectMode } from '../bindings/SelectMode';
@@ -14,7 +15,7 @@ import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
 import type { Point } from './ContextMenu';
 import { CELLS, type CellProps } from './ListCells';
-import { ListHeader, type HeaderActions } from './ListHeader';
+import { ListHeader, type HeaderActions, type HeaderToggleProps } from './ListHeader';
 import { SelectionBar } from './SelectionBar';
 
 /** What a row can ask for; the keyboard goes through the action table. */
@@ -26,7 +27,7 @@ export interface RowActions extends Pick<CellProps, 'onSetSeen' | 'onSetFlagged'
   onOpenMenu(id: number, at: Point): void;
 }
 
-interface Props extends RowActions, HeaderActions {
+interface Props extends RowActions, HeaderActions, Pick<HeaderToggleProps, 'onToggle'> {
   /** A button of the selection bar: an action id. */
   onRunAction(id: string): void;
   list: ListMeta;
@@ -83,6 +84,7 @@ export function MessageList({
   onMoveColumn,
   onResizeColumn,
   onOpenColumnMenu,
+  onToggle,
   onRunAction,
   ...actions
 }: Props) {
@@ -137,7 +139,10 @@ export function MessageList({
         onMoveColumn={onMoveColumn}
         onResizeColumn={onResizeColumn}
         onOpenColumnMenu={onOpenColumnMenu}
+        toggle={list.extension?.header_toggle}
+        onToggle={onToggle}
       />
+      {list.extension && list.total === 0 && <ExtensionEmpty list={list.extension} />}
       <div
         className="list-scroll"
         ref={scrollRef}
@@ -217,6 +222,22 @@ function Row({
         const Cell = CELLS[column.id];
         return Cell && <Cell key={column.id} {...{ row, showPreview, onSetSeen, onSetFlagged, onToggleThread }} />;
       })}
+    </div>
+  );
+}
+
+/** What an empty extension list says: a spinner while it fills, else its own words. */
+function ExtensionEmpty({ list }: { list: ExtensionListDto }) {
+  return (
+    <div className="extension-empty" role="status">
+      {list.loading ? (
+        <p>{t('Loading…')}</p>
+      ) : (
+        <>
+          <h3>{list.empty_title}</h3>
+          {list.empty_description && <p>{list.empty_description}</p>}
+        </>
+      )}
     </div>
   );
 }

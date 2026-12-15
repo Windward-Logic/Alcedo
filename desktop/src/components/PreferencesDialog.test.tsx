@@ -6,6 +6,7 @@ import type { AccountSettingsDto } from '../bindings/AccountSettingsDto';
 import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { SignatureDialogDto } from '../bindings/SignatureDialogDto';
+import { extensionRegistry } from '../extension/registry';
 import { IpcContext } from '../ipc/context';
 import { fakeIpc } from '../test/fakeIpc';
 import { CAROL, MASK, WORK, accountPage, preferences } from '../test/preferencesFixture';
@@ -443,5 +444,54 @@ describe('AccountSettingsPage', () => {
       await settle();
       expect(sent).toEqual([{ type: 'CloseSignatureDialog', dialog: 7 }]);
     });
+  });
+});
+
+describe('PreferencesDialog extension tabs', () => {
+  const tab = { id: 'x:main', extension: 'x', page: 'main', title: 'Pro', icon: 'lock' };
+  const shown = () => preferences({ tabs: [{ tab: 'general', label: 'General' }], tab: 'general', extension_tabs: [tab], extension_tab: 'x:main' });
+  const open = (dto: PreferencesDto) =>
+    render(
+      <IpcContext.Provider value={fakeIpc().ipc}>
+        <PreferencesDialog preferences={dto} submit={vi.fn(async () => {})} sendAfterBody={vi.fn()} fontPx={14} spellCheck={false} />
+      </IpcContext.Provider>,
+    );
+
+  it('extension_tab_mounts_the_registered_component', async () => {
+    const submit = vi.fn(async () => {});
+    extensionRegistry.install([{ name: 'x', preferencesPages: { main: () => <p>Unlocked</p> } }], () => {});
+    render(
+      <IpcContext.Provider value={fakeIpc().ipc}>
+        <PreferencesDialog preferences={shown()} submit={submit} sendAfterBody={vi.fn()} fontPx={14} spellCheck={false} />
+      </IpcContext.Provider>,
+    );
+    expect(screen.getByText('Unlocked')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Pro' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(screen.getByRole('tab', { name: 'General' }));
+    expect(submit).toHaveBeenCalledWith({ type: 'Preferences', id: 2, action: { kind: 'show_tab', tab: 'general' } });
+  });
+
+  it('an_unregistered_extension_tab_shows_nothing', () => {
+    extensionRegistry.install([], () => {});
+    open(shown());
+    expect(document.querySelector('.extension-page')).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Pro' })).toBeInTheDocument();
+  });
+
+  it('asks Rust for an extension tab when it is pressed', async () => {
+    const submit = vi.fn(async () => {});
+    render(
+      <IpcContext.Provider value={fakeIpc().ipc}>
+        <PreferencesDialog
+          preferences={{ ...shown(), extension_tab: null }}
+          submit={submit}
+          sendAfterBody={vi.fn()}
+          fontPx={14}
+          spellCheck={false}
+        />
+      </IpcContext.Provider>,
+    );
+    await userEvent.click(screen.getByRole('tab', { name: 'Pro' }));
+    expect(submit).toHaveBeenCalledWith({ type: 'Preferences', id: 2, action: { kind: 'show_extension_tab', id: 'x:main' } });
   });
 });

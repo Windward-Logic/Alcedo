@@ -5,7 +5,7 @@ import { draftComposer } from '../test/composerFixture';
 import { contactsPane } from '../test/contactsFixture';
 import { rulesDialog } from '../test/rulesFixture';
 import { standardScreen } from '../test/screenFixture';
-import { applyPatch, fromSnapshot } from './screen';
+import { applyPatch, fromSnapshot, sameView } from './screen';
 
 const screen = fromSnapshot(standardScreen.snapshot);
 
@@ -160,5 +160,20 @@ describe('applyPatch: composer windows', () => {
     const closed = window(renamed, 4, null);
     expect(closed.windows.map((open) => open.id)).toEqual([9]);
     expect(closed.composer).toBe(screen.composer);
+  });
+});
+
+describe('extension views', () => {
+  it('tells two extension lists apart', () => {
+    expect(sameView({ kind: 'extension', id: 'a' }, { kind: 'extension', id: 'b' })).toBe(false);
+    expect(sameView({ kind: 'extension', id: 'a' }, { kind: 'extension', id: 'a' })).toBe(true);
+    expect(sameView({ kind: 'extension', id: 'a' }, { kind: 'folder', id: 1 })).toBe(false);
+  });
+
+  it('replaces the sidebar rows', () => {
+    const rows = [{ id: 'r', extension: 'x', title: 'Related', icon: 'search', tooltip: '', unread: 2, section: null }];
+    const result = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'ExtensionRows', rows } });
+    if (result.kind !== 'applied') throw new Error(result.kind);
+    expect(result.screen.extensionRows).toEqual(rows);
   });
 });

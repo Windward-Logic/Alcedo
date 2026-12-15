@@ -106,6 +106,12 @@ const SOLID_PATHS = {
 
 export type IconName = keyof typeof PATHS | keyof typeof SOLID_PATHS;
 
+/** Whether `name` is an icon this page draws; an extension names its icons
+ * with strings Rust cannot check against this list. */
+export function hasIcon(name: string): name is IconName {
+  return Object.hasOwn(PATHS, name) || Object.hasOwn(SOLID_PATHS, name);
+}
+
 function isSolid(name: IconName): name is keyof typeof SOLID_PATHS {
   return name in SOLID_PATHS;
 }

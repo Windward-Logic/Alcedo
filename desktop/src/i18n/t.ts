@@ -30,7 +30,8 @@ function translated(text: string): string {
   return Object.hasOwn(catalogue, text) ? (catalogue[text] as string) : text;
 }
 
-function fill(text: string, values?: Record<string, string | number>): string {
+/** Fills `{name}` placeholders; a name with no value stays as written. */
+export function fillValues(text: string, values?: Record<string, string | number>): string {
   if (!values) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }
@@ -38,7 +39,7 @@ function fill(text: string, values?: Record<string, string | number>): string {
 /** Text in the user's language, with `{name}` placeholders filled in. The
  * first argument must be a string literal: the extractor reads it. */
 export function t(text: string, values?: Record<string, string | number>): string {
-  return fill(translated(text), values);
+  return fillValues(translated(text), values);
 }
 
 /** Marks `text` for translation where it sits in a table or constant, and

@@ -3,31 +3,40 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import {
+  ignores,
+  nodeFiles,
+  noTauriImports,
+  presets,
+  sourceFiles,
+  tauriAllowedFiles,
+  testFiles,
+  testRules,
+} from './eslint.rules.js';
+
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'src-tauri', 'src/bindings', 'test-screens'] },
-  js.configs.recommended,
-  ...tseslint.configs.strict,
+  { ignores },
+  js.configs[presets.js],
+  ...tseslint.configs[presets.typescript],
   {
-    files: ['**/*.{ts,tsx}'],
+    files: sourceFiles,
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: {
-      ...reactHooks.configs.recommended.rules,
-      // Only src/ipc may talk to Tauri; everything else goes through it.
-      'no-restricted-imports': ['error', { patterns: [{ group: ['@tauri-apps/*'], message: 'Use src/ipc instead.' }] }],
+      ...reactHooks.configs[presets.reactHooks].rules,
+      'no-restricted-imports': noTauriImports,
     },
   },
   {
-    files: ['src/ipc/**', 'scripts/**', 'src/test/**'],
+    files: tauriAllowedFiles,
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    // Tests index into known fixtures; a wrong index fails the test anyway.
-    files: ['**/*.test.{ts,tsx}', 'src/test/**'],
-    rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
+    files: testFiles,
+    rules: testRules,
   },
   {
-    files: ['scripts/**', 'e2e/**'],
+    files: nodeFiles,
     languageOptions: { globals: globals.node },
   },
 );

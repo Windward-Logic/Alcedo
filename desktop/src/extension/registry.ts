@@ -1,0 +1,70 @@
+// The extensions this page was started with, and who listens to their patches.
+import type { ComponentType } from 'react';
+
+import type { Intent } from '../bindings/Intent';
+import { createHost } from './host';
+import type { ExtensionHost, ExtensionPageProps, WebExtension } from './types';
+
+type Handler = (payload: unknown) => void;
+
+interface Entry {
+  extension: WebExtension;
+  host: ExtensionHost;
+  subscribers: Set<Handler>;
+}
+
+export class ExtensionRegistry {
+  private entries = new Map<string, Entry>();
+  private toastListeners = new Set<(text: string) => void>();
+
+  /** Replaces what was installed. `sendIntent` is the only way out to Rust. */
+  install(extensions: WebExtension[], sendIntent: (intent: Intent) => void): void {
+    this.entries = new Map();
+    for (const extension of extensions) {
+      if (this.entries.has(extension.name)) throw new Error(`two web extensions are named ${extension.name}`);
+      const host = createHost(extension.name, {
+        sendIntent,
+        subscribe: (name, handler) => this.subscribe(name, handler),
+        toast: (text) => this.toastListeners.forEach((listener) => listener(text)),
+      });
+      this.entries.set(extension.name, { extension, host, subscribers: new Set() });
+    }
+  }
+
+  /** The page an extension registered under `page`, with its host. */
+  pageOf(extension: string, page: string): { Component: ComponentType<ExtensionPageProps>; host: ExtensionHost } | null {
+    const entry = this.entries.get(extension);
+    const pages = entry?.extension.preferencesPages;
+    if (!entry || !pages || !Object.hasOwn(pages, page)) return null;
+    return { Component: pages[page] as ComponentType<ExtensionPageProps>, host: entry.host };
+  }
+
+  /** Hands `payload` to the named extension only. A name nobody registered
+   * is dropped; a listener that throws does not stop the others. */
+  dispatch(extension: string, payload: unknown): void {
+    const entry = this.entries.get(extension);
+    if (!entry) return;
+    for (const handler of [entry.extension.onPatch, ...entry.subscribers]) {
+      try {
+        handler?.(payload);
+      } catch (error: unknown) {
+        console.error('web extension handler failed', extension, error);
+      }
+    }
+  }
+
+  onToast(listener: (text: string) => void): () => void {
+    this.toastListeners.add(listener);
+    return () => this.toastListeners.delete(listener);
+  }
+
+  private subscribe(extension: string, handler: Handler): () => void {
+    const entry = this.entries.get(extension);
+    if (!entry) return () => {};
+    entry.subscribers.add(handler);
+    return () => entry.subscribers.delete(handler);
+  }
+}
+
+/** The one registry of this page; `bootstrap` installs into it. */
+export const extensionRegistry = new ExtensionRegistry();

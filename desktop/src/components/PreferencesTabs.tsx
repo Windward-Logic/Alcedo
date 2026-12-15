@@ -4,6 +4,7 @@
 // setting change, and Rust checks it, keeps it and draws the row again.
 import { useEffect, useRef, useState } from 'react';
 
+import type { ExtensionTabDto } from '../bindings/ExtensionTabDto';
 import type { HelpTopic } from '../bindings/HelpTopic';
 import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
@@ -15,7 +16,7 @@ import type { PreferencesTabDto } from '../bindings/PreferencesTabDto';
 import type { RowControlDto } from '../bindings/RowControlDto';
 import type { SettingChange } from '../bindings/SettingChange';
 import { HelpButton } from './HelpButton';
-import { Icon, type IconName } from './Icon';
+import { hasIcon, Icon, type IconName } from './Icon';
 import { ChoiceRow, EntryRow, SwitchRow } from './rows';
 import { SnippetsGroup } from './SnippetsGroup';
 import './PreferencesTabs.css';
@@ -82,10 +83,18 @@ export function PreferencesTabBar({
   tabs,
   current,
   onShow,
+  extensionTabs = [],
+  currentExtension = null,
+  onShowExtension,
 }: {
   tabs: PreferencesTabDto[];
   current: PreferencesTab;
   onShow(tab: PreferencesTab): void;
+  /** The tabs extensions add, after the built-in ones. */
+  extensionTabs?: ExtensionTabDto[];
+  /** The id of the extension tab shown instead of `current`, if any. */
+  currentExtension?: string | null;
+  onShowExtension?(id: string): void;
 }) {
   return (
     <nav className="prefs-tabs" role="tablist">
@@ -95,11 +104,24 @@ export function PreferencesTabBar({
           type="button"
           role="tab"
           className="prefs-tab"
-          aria-selected={tab === current}
-          onClick={() => tab !== current && onShow(tab)}
+          aria-selected={currentExtension === null && tab === current}
+          onClick={() => (currentExtension !== null || tab !== current) && onShow(tab)}
         >
           <Icon name={TAB_ICONS[tab]} />
           <span>{label}</span>
+        </button>
+      ))}
+      {extensionTabs.map(({ id, title, icon }) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          className="prefs-tab"
+          aria-selected={id === currentExtension}
+          onClick={() => id !== currentExtension && onShowExtension?.(id)}
+        >
+          <Icon name={hasIcon(icon) ? icon : 'settings'} />
+          <span>{title}</span>
         </button>
       ))}
     </nav>

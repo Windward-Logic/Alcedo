@@ -44,6 +44,14 @@ describe('the sender popover', () => {
     ]);
   });
 
+  it("draws an extension's address actions and runs one by its id", () => {
+    const item = { action: 'ext:x:find', label: 'Find all messages', enabled: true, checked: null, shortcut: null, submenu: null };
+    const { send } = renderReader(senderPopover({ extension_actions: [item, { ...item, action: 'ext:x:off', label: 'Off', enabled: false }] }));
+    expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Find all messages' }));
+    expect(send.mock.calls).toEqual([[{ type: 'RunAction', id: 'ext:x:find' }]]);
+  });
+
   it('views a stored contact instead of adding it, and Escape closes', () => {
     const { send } = renderReader(senderPopover({ contact: 'Kontakt anzeigen', opens_contact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Kontakt anzeigen' }));

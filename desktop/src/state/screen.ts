@@ -12,6 +12,7 @@ import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { ContactsDto } from '../bindings/ContactsDto';
+import type { ExtensionRowDto } from '../bindings/ExtensionRowDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
 import type { FolderPaneDto } from '../bindings/FolderPaneDto';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
@@ -33,12 +34,15 @@ import type { StatusDto } from '../bindings/StatusDto';
 import type { ToastDto } from '../bindings/ToastDto';
 import type { UnreadDto } from '../bindings/UnreadDto';
 import type { ViewKey } from '../bindings/ViewKey';
+import { extensionRegistry } from '../extension/registry';
 
 export interface Screen {
   /** Number of the last patch applied. */
   seq: number;
   accounts: AccountDto[];
   folderTrees: FolderTreeDto[];
+  /** The extensions' lists in the sidebar. */
+  extensionRows: ExtensionRowDto[];
   unread: UnreadDto[];
   view: ViewKey;
   list: ListMeta;
@@ -109,6 +113,8 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     seq: snapshot.seq,
     accounts: snapshot.accounts,
     folderTrees: snapshot.folder_trees,
+    // A recording from before extensions existed has none.
+    extensionRows: snapshot.extension_rows ?? [],
     unread: snapshot.unread,
     view: snapshot.view,
     list: snapshot.list,
@@ -146,7 +152,13 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
   };
 }
 
-export function applyPatch(screen: Screen, patch: Patch): PatchResult {
+/** `onExtension` receives the payload of an extension's patch; the page's
+ * registry by default, which hands it to that extension only. */
+export function applyPatch(
+  screen: Screen,
+  patch: Patch,
+  onExtension: (extension: string, payload: unknown) => void = (extension, payload) => extensionRegistry.dispatch(extension, payload),
+): PatchResult {
   if (patch.seq <= screen.seq) return { kind: 'stale' };
   if (patch.seq !== screen.seq + 1) return { kind: 'gap' };
   const next: Screen = { ...screen, seq: patch.seq };
@@ -253,6 +265,13 @@ export function applyPatch(screen: Screen, patch: Patch): PatchResult {
     case 'SourceViewer':
       next.sourceViewer = kind.viewer;
       break;
+    case 'ExtensionRows':
+      next.extensionRows = kind.rows;
+      break;
+    case 'Extension':
+      // Nothing on the screen changes; the extension's own page reacts.
+      onExtension(kind.extension, kind.payload);
+      break;
   }
   return { kind: 'applied', screen: next };
 }
@@ -286,5 +305,5 @@ export function sameView(a: ViewKey, b: ViewKey): boolean {
 }
 
 export function viewId(view: ViewKey): string {
-  return view.kind === 'folder' ? `folder:${view.id}` : view.kind;
+  return view.kind === 'folder' || view.kind === 'extension' ? `${view.kind}:${view.id}` : view.kind;
 }

@@ -4,6 +4,7 @@ import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { PreferencesSearchDto } from '../bindings/PreferencesSearchDto';
 import type { RevealDto } from '../bindings/RevealDto';
+import { ExtensionPage } from '../extension/ExtensionPage';
 import { AccountChip } from './AccountChip';
 import { AccountSettingsPage } from './AccountSettingsPage';
 import { Icon } from './Icon';
@@ -36,6 +37,8 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
   const send = useInOrder(submit);
   const box = useRef<HTMLDivElement>(null);
   const { id, labels, page, tab, tabs, search, reveal } = preferences;
+  const extensionTabs = preferences.extension_tabs;
+  const extensionTab = extensionTabs.find((each) => each.id === preferences.extension_tab) ?? null;
   const close = () => send({ type: 'ClosePreferences', id });
   const back = () => page && send({ type: 'LeaveAccountPage', page: page.id });
   // Whether the search field shows (libadwaita's search mode). What it finds
@@ -155,6 +158,8 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
               spellCheck={spellCheck}
               helpLabel={labels.help}
             />
+          ) : extensionTab ? (
+            <ExtensionPage key={extensionTab.id} extension={extensionTab.extension} page={extensionTab.page} />
           ) : tab === 'accounts' ? (
             <AccountsTab preferences={preferences} send={send} />
           ) : tab === 'keyboard' && preferences.keyboard ? (
@@ -163,11 +168,14 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
             <PreferencesGroups key={tab} preferences={preferences} send={send} />
           )}
         </div>
-        {!page && !search && tabs.length > 1 && (
+        {!page && !search && tabs.length + extensionTabs.length > 1 && (
           <PreferencesTabBar
             tabs={tabs}
             current={tab}
             onShow={(shown) => void send({ type: 'Preferences', id, action: { kind: 'show_tab', tab: shown } })}
+            extensionTabs={extensionTabs}
+            currentExtension={extensionTab?.id ?? null}
+            onShowExtension={(shown) => void send({ type: 'Preferences', id, action: { kind: 'show_extension_tab', id: shown } })}
           />
         )}
         <DialogToast toast={preferences.toast} />

@@ -4,7 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { IpcContext } from './ipc/context';
 import { currentWindowLabel, tauriIpc } from './ipc/tauri';
+import { sendIntent } from './ipc/context';
 import type { Ipc } from './ipc/types';
+import { ExtensionToasts } from './extension/ExtensionToasts';
+import { extensionRegistry } from './extension/registry';
+import type { WebExtension } from './extension/types';
 import { MessageWindowApp } from './MessageWindowApp';
 import { PopOutApp } from './PopOut';
 import { composerOfWindow, messageOfWindow } from './windowRole';
@@ -36,21 +40,30 @@ async function chooseStart(): Promise<Start> {
   return { ipc: tauriIpc, page: pageOf(currentWindowLabel()) };
 }
 
-const root = document.getElementById('root');
-if (!root) throw new Error('index.html has no #root');
+/** Starts the page. The free app calls it with no extensions (`entry.tsx`);
+ * a build with extensions calls it with theirs. Window-label routing is the
+ * same either way. */
+export function bootstrap(extensions: WebExtension[]): void {
+  const root = document.getElementById('root');
+  if (!root) throw new Error('index.html has no #root');
 
-void chooseStart().then(({ ipc, page }) => {
-  createRoot(root).render(
-    <StrictMode>
-      <IpcContext.Provider value={ipc}>
-        {page.kind === 'composer' ? (
-          <PopOutApp composer={page.message} />
-        ) : page.kind === 'message' ? (
-          <MessageWindowApp message={page.message} />
-        ) : (
-          <App />
-        )}
-      </IpcContext.Provider>
-    </StrictMode>,
-  );
-});
+  void chooseStart().then(({ ipc, page }) => {
+    extensionRegistry.install(extensions, (intent) => sendIntent(ipc, intent));
+    createRoot(root).render(
+      <StrictMode>
+        <IpcContext.Provider value={ipc}>
+          {page.kind === 'composer' ? (
+            <PopOutApp composer={page.message} />
+          ) : page.kind === 'message' ? (
+            <MessageWindowApp message={page.message} />
+          ) : (
+            <>
+              <App />
+              <ExtensionToasts />
+            </>
+          )}
+        </IpcContext.Provider>
+      </StrictMode>,
+    );
+  });
+}

@@ -3101,3 +3101,35 @@ button.activity-row-head:hover {
   color: var(--view-fg);
   font: inherit;
 }
+
+/* An extension view's header switch, beside the Columns button. */
+.header-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--button-slot);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.header-toggle[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.header-toggle.busy .icon {
+  animation: header-toggle-spin 1.2s linear infinite;
+}
+
+@keyframes header-toggle-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.extension-empty {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--dim-fg);
+}

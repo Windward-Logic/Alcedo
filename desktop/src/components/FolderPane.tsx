@@ -2,6 +2,7 @@ import { type DragEvent, type MouseEvent, type ReactNode, useState } from 'react
 
 import type { AccountDto } from '../bindings/AccountDto';
 import type { AccountPickerDto } from '../bindings/AccountPickerDto';
+import type { ExtensionRowDto } from '../bindings/ExtensionRowDto';
 import type { FolderNodeDto } from '../bindings/FolderNodeDto';
 import type { FolderPaneDto } from '../bindings/FolderPaneDto';
 import type { FolderTreeDto } from '../bindings/FolderTreeDto';
@@ -16,7 +17,7 @@ import { sameView } from '../state/screen';
 import { AccountChip } from './AccountChip';
 import { AccountSwitcher } from './AccountSwitcher';
 import type { Point } from './ContextMenu';
-import { Icon } from './Icon';
+import { hasIcon, Icon } from './Icon';
 import { PaneDivider } from './PaneDivider';
 import './FolderPane.css';
 
@@ -46,6 +47,9 @@ interface Props {
   /** The stacked layout's headings, the hidden accounts and the divider's
    * limits, as Rust decides them. */
   pane: FolderPaneDto;
+  /** The extensions' lists: rows without a section after "Everything", the
+   * others in their sections at the foot of the pane. */
+  extensionRows?: ExtensionRowDto[];
   view: ViewKey;
   width: number;
   onSelect(view: ViewKey): void;
@@ -74,6 +78,7 @@ export function FolderPane({
   picker = null,
   unread = [],
   pane,
+  extensionRows = [],
   view,
   width,
   onSelect,
@@ -225,6 +230,11 @@ export function FolderPane({
           <Icon name="everything" />
           <span>{t('Everything')}</span>
         </button>
+        {extensionRows
+          .filter((row) => row.section === null)
+          .map((row) => (
+            <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} />
+          ))}
         {picker
           ? (() => {
               // One account's folders, with no heading and never folded away.
@@ -240,6 +250,7 @@ export function FolderPane({
                 {pane.hidden?.expanded && pane.hidden.accounts.map(section)}
               </>
             )}
+        <ExtensionSections rows={extensionRows} view={view} onSelect={onSelect} menuFor={menuFor} />
       </div>
       {/* In the picker layout "Add Account" is in the switcher's popover. */}
       {!picker && (
@@ -353,5 +364,98 @@ function FolderRow({
         <Badge count={unread} />
       </button>
     </li>
+  );
+}
+
+/** One of an extension's lists, drawn as the unified inbox is. */
+function ExtensionRow({
+  row,
+  view,
+  onSelect,
+  onContextMenu,
+}: {
+  row: ExtensionRowDto;
+  view: ViewKey;
+  onSelect(view: ViewKey): void;
+  onContextMenu(event: MouseEvent): void;
+}) {
+  const target: ViewKey = { kind: 'extension', id: row.id };
+  const selected = sameView(view, target);
+  return (
+    <button
+      type="button"
+      className={'everything extension-row' + (selected ? ' selected' : '')}
+      title={row.tooltip}
+      aria-current={selected ? 'true' : undefined}
+      onClick={() => onSelect(target)}
+      onContextMenu={onContextMenu}
+    >
+      <Icon name={hasIcon(row.icon) ? row.icon : 'folder'} />
+      <span>{row.title}</span>
+      <Badge count={row.unread} />
+    </button>
+  );
+}
+
+/** The rows that have a section, grouped by section in the order given. A
+ * titled section folds; an untitled one is a plain group after a separator. */
+function ExtensionSections({
+  rows,
+  view,
+  onSelect,
+  menuFor,
+}: {
+  rows: ExtensionRowDto[];
+  view: ViewKey;
+  onSelect(view: ViewKey): void;
+  menuFor(target: MenuTarget): (event: MouseEvent) => void;
+}) {
+  const groups: { title: string; collapsed: boolean; rows: ExtensionRowDto[] }[] = [];
+  for (const row of rows) {
+    if (row.section === null) continue;
+    const last = groups[groups.length - 1];
+    if (last && last.title === row.section.title) last.rows.push(row);
+    else groups.push({ title: row.section.title, collapsed: row.section.collapsed, rows: [row] });
+  }
+  return (
+    <>
+      {groups.map((group) => (
+        <ExtensionSection key={group.title} {...group} view={view} onSelect={onSelect} menuFor={menuFor} />
+      ))}
+    </>
+  );
+}
+
+function ExtensionSection({
+  title,
+  collapsed,
+  rows,
+  view,
+  onSelect,
+  menuFor,
+}: {
+  title: string;
+  collapsed: boolean;
+  rows: ExtensionRowDto[];
+  view: ViewKey;
+  onSelect(view: ViewKey): void;
+  menuFor(target: MenuTarget): (event: MouseEvent) => void;
+}) {
+  // Rust sends where it starts; there is no intent to keep the fold, so it
+  // lasts as long as the pane does.
+  const [folded, setFolded] = useState(collapsed);
+  return (
+    <section className="account extension-section" aria-label={title === '' ? undefined : title}>
+      {title !== '' && (
+        <button type="button" className="account-header" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
+          <Icon name={folded ? 'chevronRight' : 'chevronDown'} />
+          <span className="account-label">{title}</span>
+        </button>
+      )}
+      {!folded &&
+        rows.map((row) => (
+          <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} />
+        ))}
+    </section>
   );
 }
