@@ -1,9 +1,40 @@
 # Alcedo
 
-Native GTK4/libadwaita IMAP/SMTP mail client for GNOME (Ubuntu 26.04 / GNOME 50).
+Native GTK4/libadwaita IMAP/SMTP mail client for GNOME (Ubuntu 26.04 / GNOME 50). Alcedo is a free, open-source
+email client for GNOME/Linux, written in Rust.
 
 Website: [alcedo.email](https://alcedo.email). Alcedo is free software under the GPL-3.0-or-later. Alcedo Pro is a
 paid edition with extra features, sold on the website; its source is not in this repository.
+
+**Install:** [alcedo.email/install](https://alcedo.email/install) (signed apt repository and Flatpak), or see
+[Install (Ubuntu 26.04)](#install-ubuntu-2604) below.
+
+![Alcedo showing a unified inbox with the folder pane, message list and reader](data/screenshots/01-mail.png)
+
+More screenshots: [reader](data/screenshots/02-reader.png), [compose](data/screenshots/03-compose.png),
+[contacts](data/screenshots/05-contacts.png).
+
+## Features
+
+- **IMAP and SMTP** accounts over TLS (rustls), with a unified inbox across accounts and several From identities
+- **Gmail, Yahoo and generic IMAP** accounts with app passwords
+- **OAuth2 sign-in for Google and Microsoft** in your browser (PKCE, loopback redirect); see
+  [Microsoft sign-in](#microsoft-sign-in) and [OAuth](#oauth-advanced-optional)
+- **Secrets in the system keyring** (via `oo7`), never in the SQLite database
+- **Privacy defaults:** HTML mail is sanitized and shown in a sandboxed WebKitGTK view, and remote images and
+  tracking pixels are blocked until you opt in
+- **OpenPGP** signing and encryption built on Sequoia, with Autocrypt
+- **Composer** with plain text, HTML (formatting toolbar) and Markdown editing, spell check, signatures, snippets
+  and drafts synced over IMAP
+- **Search** with `from:`, `has:attachment` and `larger:` style operators, a command palette, and client-side rules
+- **Meeting invitations:** ICS invites with Accept, Tentative and Decline, plus a contacts view
+- **GNOME integration:** `mailto:` handler, GSettings, light and dark styles, and French, Spanish, German and
+  Italian translations
+- **Extensible:** the `alcedo` crate can be embedded so another binary can register extensions
+  (see [`architecture.md`](architecture.md))
+
+Synced calendars (CalDAV, Google, Microsoft), server-side rules with Sieve, and AI-assisted rewriting with your own
+API key are part of [Alcedo Pro](https://alcedo.email), whose source is not in this repository.
 
 ## Install (Ubuntu 26.04)
 
@@ -160,6 +191,8 @@ Run the full 3-pane shell with fake mail and no network:
 ```bash
 ALCEDO_MOCK=1 cargo run -p alcedo
 ```
+
+The mock accounts (Alice Gmail, Bob Outlook, Carol Yahoo) hold short plain-text emails plus a few HTML messages with a text alternative: a newsletter, an order receipt, a product announcement with an inline `cid:` image, a reservation confirmation and a personal email. They live in `crates/alcedo-app/src/mock/` and load nothing remote.
 
 ## Dragging messages
 

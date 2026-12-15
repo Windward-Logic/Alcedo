@@ -4,6 +4,8 @@
 // the page, as move.mjs does); delete with Cancel, then Delete; run the rules
 // on Alice's Inbox: the demo's invoice leaves the list, and the engine's
 // "Ran rules" line is in the activity log. Run with ALCEDO_MOCK=1 ... run-e2e.sh rules.mjs.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -14,8 +16,19 @@ const INVOICE = 'Invoice #1042 attached';
 // An activity title names the account first.
 const RAN = 'alice@gmail.com · Ran rules: 2 messages updated.';
 
+// The reader beside the list, at the GNOME captures' size: the list then has the
+// height to draw every row of Alice's Inbox (the invoice is below the HTML samples).
+const configDir = process.env.ALCEDO_DESKTOP_CONFIG_DIR;
+if (!configDir) throw new Error('run through run-e2e.sh: ALCEDO_DESKTOP_CONFIG_DIR is not set');
+mkdirSync(configDir, { recursive: true });
+writeFileSync(
+  join(configDir, 'settings-mock.json'),
+  JSON.stringify({ reading_pane: 'right', folder_pane_accounts: 'stacked', window_width: 1600, window_height: 900 }),
+);
+
 const app = await openApp(application);
 try {
+  await app.request('POST', '/window/rect', { width: 1600, height: 900 });
   const element = (selector) => app.find('css selector', selector);
   const clickOn = async (selector) => app.click(await element(selector));
   const names = () =>

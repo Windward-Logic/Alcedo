@@ -11,7 +11,7 @@ use crate::contract::{
 use crate::mock_engine::{MockRecord, MockRecorder};
 use crate::mock_extras::{BAD_SIGNATURE_SUBJECT, DEMO_PUBLIC_KEY_BLOCK, demo_pgp_state};
 
-const SIGNED: &str = "Welcome to Alcedo mock mode";
+const SIGNED: &str = "Welcome to the team";
 const ENCRYPTED: &str = "Fwd: Conference registration";
 const OFFER: &str = "Quick question about the API";
 

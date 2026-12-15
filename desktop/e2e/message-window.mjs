@@ -64,8 +64,20 @@ try {
       actions: [{ type: 'key', id: 'keyboard', actions: [{ type: 'keyDown', value: key }, { type: 'keyUp', value: key }] }],
     });
   const rowOf = (subject) => `(() => [...document.querySelectorAll('.row:not(.placeholder)')].find((row) => row.querySelector('.subject-line')?.textContent === ${JSON.stringify(subject)}))()`;
+  // The list draws only the rows in view, and the demo's HTML samples push some mails
+  // below it: each try that misses scrolls the list on by half a page (back to the top at the end).
+  const scrollListOn = `(() => {
+    const list = document.querySelector('.list-scroll');
+    if (!list) return;
+    const end = list.scrollHeight - list.clientHeight;
+    list.scrollTop = list.scrollTop >= end ? 0 : Math.min(end, list.scrollTop + list.clientHeight / 2);
+  })()`;
   const selectRow = async (subject) => {
-    await waitUntil(`the row ${subject}`, () => value(`Boolean(${rowOf(subject)})`), 30_000);
+    await waitUntil(
+      `the row ${subject}`,
+      () => value(`Boolean(${rowOf(subject)}) || (${scrollListOn}, false)`),
+      30_000,
+    );
     await app.run(`${rowOf(subject)}.click()`);
     await waitUntil(`${subject} selected`, () => value(`${rowOf(subject)}.classList.contains('selected')`));
   };

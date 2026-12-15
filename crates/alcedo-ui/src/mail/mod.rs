@@ -188,7 +188,7 @@ mod window_actions;
 pub use self::calendar::mock_seed_meeting_invite;
 use self::chrome::{apply_reading_pane, wire_folder_pane_persist};
 pub use self::reactions::ReactionMsg;
-use self::reader::{BodyCache, body_cache, mock_html_bodies, mock_seed_rich_messages};
+use self::reader::{BodyCache, body_cache, mock_seed_rich_messages};
 use self::window_actions::setup_mail_window_actions;
 
 /// Mail-space messages handled by [`MailModel`].
@@ -1094,7 +1094,7 @@ impl Component for MailModel {
 
         let cid_cache = init.cid_cache.clone();
         let mut attachments_by_id = HashMap::new();
-        let mut html_bodies = mock_html_bodies(init.mock, &bodies);
+        let mut html_bodies = HashMap::new();
         let mut inline_cid_sha = HashMap::new();
         let mut unsubscribe_by_id = HashMap::new();
         if init.mock {
@@ -1106,7 +1106,10 @@ impl Component for MailModel {
                 &mut inline_cid_sha,
                 &cid_cache,
             );
-            if let Some(env) = envelopes.first() {
+            if let Some(env) = envelopes
+                .iter()
+                .find(|env| env.subject == crate::mock::MOCK_NEWSLETTER_SUBJECT)
+            {
                 unsubscribe_by_id.insert(
                     env.id,
                     ListUnsubscribe {

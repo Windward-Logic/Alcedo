@@ -44,7 +44,7 @@ pub const DEMO_PUBLIC_KEY_BLOCK: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\
 const MEETING_SUBJECT: &str = "Meeting moved to Thursday";
 /// Used only when the mail has no body of its own.
 const MEETING_TEXT: &str = "Please join the team standup on Thursday.\n";
-const SIGNED_SUBJECT: &str = "Welcome to Alcedo mock mode";
+const SIGNED_SUBJECT: &str = "Welcome to the team";
 const ENCRYPTED_SUBJECT: &str = "Fwd: Conference registration";
 const OFFER_SUBJECT: &str = "Quick question about the API";
 /// The mail the demo reaction reacts to (in the first account's Sent folder).

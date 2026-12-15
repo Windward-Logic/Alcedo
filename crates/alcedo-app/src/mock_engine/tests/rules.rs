@@ -446,7 +446,7 @@ fn running_the_rules_on_alices_inbox_stars_the_alert_then_moves_the_invoice() {
             "counts",
             // A clean move sends no removal: the Inbox's list (folder 1)
             // follows once, one message shorter.
-            "list 12 of 1",
+            "list 14 of 1",
             "status Ran rules: 2 messages updated.",
             // The worker reports itself ready again at once.
             "status IDLE",

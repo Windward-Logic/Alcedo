@@ -107,7 +107,7 @@ try {
   await leftSearch();
 
   // from: and a name, typed. Each account's inbox holds Sam's invoice and
-  // conference mail, and Alice's also has Sam's contract and Sam's answer
+  // API question, and Alice's also has Sam's contract and Sam's answer
   // about lunch: eight messages from three accounts, with the Folder and
   // Account columns added.
   await typeIn('from:sam');
@@ -128,6 +128,12 @@ try {
   // As in GNOME, the open mail left the results, so the first one is opened.
   await waitUntil('the first result to open', async () => (await rows())[0]?.selected);
 
+  // Alice wrote to Sam (her demo Sent mail), so the field still offers him, and
+  // that list lies over the filter buttons: Escape closes it and keeps the text.
+  if ((await offered()).length > 0) {
+    await typeIn(ESCAPE);
+    await offers('the list closed', (items) => items.length === 0);
+  }
   // A filter button writes its operator into the field.
   await clickOn('.search-toggle[aria-label="Unread"]');
   await waitUntil('the operator in the field', async () => (await fieldText()) === 'from:sam is:unread');

@@ -55,7 +55,7 @@ try {
   }
 
   // 1. Signed.
-  await openMail('Welcome to Alcedo mock mode');
+  await openMail('Welcome to the team');
   await waitUntil('the banner', hasBanner);
   const signed = await banner();
   console.log(JSON.stringify({ signed, buttons: await buttons() }));

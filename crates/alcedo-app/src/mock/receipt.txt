@@ -1,0 +1,23 @@
+Thanks for your order
+Order #48213 - Placed with Example Shop
+
+Hi Carol, we have received your payment and your parcel is being packed. This is your receipt.
+
+Item                            Qty     Price
+Ceramic pour-over set             1    $42.00
+Linen tea towels (set of 2)       2    $36.00
+Whole-bean coffee, 250 g          1    $14.50
+
+Subtotal                               $92.50
+Shipping                                $5.00
+Tax                                     $7.40
+Total                                 $104.90
+
+Shipping to:
+Carol Yahoo
+42 Maple Street
+Springfield, 12345
+
+View your order: https://shop.example.net/orders/48213
+
+Questions? Reply to this email or visit https://shop.example.net/help

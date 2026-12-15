@@ -81,6 +81,7 @@ dependencies = [
  "alcedo-core",
  "alcedo-html",
  "alcedo-i18n",
+ "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "directories",

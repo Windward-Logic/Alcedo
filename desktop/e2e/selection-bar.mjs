@@ -92,8 +92,9 @@ try {
     console.log('saved', out);
   }
 
-  // Star: all three get a star, the button turns on and offers Unstar; again takes them off.
-  await attributeIs(button('Star'), 'aria-pressed', 'false');
+  // Star: one of the three (the demo's HTML sample) has a star, so the button is half
+  // pressed; Star gives all three one, the button turns on and offers Unstar; again takes them off.
+  await attributeIs(button('Star'), 'aria-pressed', 'mixed');
   await clickOn(button('Star'));
   await attributeIs(button('Unstar'), 'aria-pressed', 'true');
   await clickOn(button('Unstar'));

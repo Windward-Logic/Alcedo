@@ -10,6 +10,8 @@ description = "Screen rules and mock engine shared by every Alcedo front end (no
 alcedo-core = { workspace = true }
 alcedo-html = { workspace = true }
 alcedo-i18n = { workspace = true }
+# The demo's message source (View Source, Save As); already in the lock through `alcedo-html`.
+base64 = { workspace = true }
 chrono = { workspace = true }
 # The invite banner's viewer zone; already in the lock through `alcedo-core`.
 chrono-tz = { workspace = true }

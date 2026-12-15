@@ -1,0 +1,19 @@
+Introducing Orbit 2.0
+
+Today we are shipping the biggest update to Orbit since launch. Boards load faster, the sidebar is calmer, and your team can finally work on the same page at the same time.
+
+What is new:
+- Faster boards. Large projects open up to three times quicker.
+- Shared cursors. See who is editing, right where they are working.
+- Quiet mode. Mute everything except the things that mention you.
+
+See what is new: https://orbit.example.org/whats-new
+Upgrade your workspace: https://orbit.example.org/upgrade
+
+Thank you for building with us. We would love to hear what you think, so just reply to this email.
+
+The Orbit team
+
+--
+You are getting this email because you have an Orbit workspace.
+Manage product emails: https://orbit.example.org/notifications

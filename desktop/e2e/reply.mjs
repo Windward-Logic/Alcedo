@@ -57,7 +57,7 @@ try {
   };
 
   // Alice's Sent folder holds the demo mails she wrote: one to Jordan, one to
-  // Alice at example.com with Priya in Cc.
+  // Sam Rivera with Priya in Cc.
   const sent = '.account[aria-label="Alice Gmail"] .folder-button.kind-sent';
   await waitUntil('the Sent folder', () => value(`Boolean(document.querySelector('${sent}'))`), 30_000);
   await clickOn(sent);
@@ -76,11 +76,11 @@ try {
   );
   await app.click(await app.find('xpath', "//*[@role='menuitem'][normalize-space()='Reply All']"));
   await composerShown('the reply all');
-  check('To', (await chips('to')).join('|') === 'alice@example.com', await chips('to'));
+  check('To', (await chips('to')).join('|') === 'sam@client.org', await chips('to'));
   check('Cc', (await chips('cc')).join('|') === 'priya@company.io', await chips('cc'));
   check('subject', (await subject()) === 'Re: Design review feedback', await subject());
   const quoted = await bodyText();
-  check('the mail is quoted', quoted.includes('wrote:') && quoted.includes('> I left a few comments inline.'), quoted);
+  check('the mail is quoted', quoted.includes('wrote:') && quoted.includes('> I left a few comments inline on the latest mockups.'), quoted);
   check('the keyboard is in the body', (await activeLabel()) === 'Message body', await activeLabel());
 
   // Discard asks (a reply has recipients), and Discard closes it.
@@ -91,7 +91,7 @@ try {
   await app.type(await element('.list-scroll'), `${CONTROL}r${RELEASE}`);
   await composerShown('the reply from Ctrl+R');
   check('Ctrl+R did not reload the page', (await value(`window.__stayed`)) === 1, await value(`window.__stayed`));
-  check('Ctrl+R wrote to the sender', (await chips('to')).join('|') === 'alice@example.com', await chips('to'));
+  check('Ctrl+R wrote to the sender', (await chips('to')).join('|') === 'sam@client.org', await chips('to'));
   check('and no Cc', (await chips('cc')).length === 0, await chips('cc'));
   await discardWritten();
 

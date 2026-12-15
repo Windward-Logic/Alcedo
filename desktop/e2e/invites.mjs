@@ -57,8 +57,18 @@ const clickInvite = async (label) =>
 
 /** The invite is on one of the three same-named mails: try each row until the banner shows. */
 async function openInviteMail() {
+  // The list draws only the rows in view, and the demo's HTML samples push the invite
+  // mails below it: each try that finds none scrolls the list on by half a page.
   const count = await waitUntil('rows of the invite mail', () =>
-    value(`[...document.querySelectorAll('.row:not(.placeholder)')].filter((r) => r.querySelector('.subject-line')?.textContent.includes(${JSON.stringify(SUBJECT)})).length`),
+    value(`(() => {
+      const found = [...document.querySelectorAll('.row:not(.placeholder)')].filter((r) => r.querySelector('.subject-line')?.textContent.includes(${JSON.stringify(SUBJECT)})).length;
+      const list = document.querySelector('.list-scroll');
+      if (!found && list) {
+        const end = list.scrollHeight - list.clientHeight;
+        list.scrollTop = list.scrollTop >= end ? 0 : Math.min(end, list.scrollTop + list.clientHeight / 2);
+      }
+      return found;
+    })()`),
   );
   for (let nth = 0; nth < count; nth += 1) {
     const index = await value(`(() => {
