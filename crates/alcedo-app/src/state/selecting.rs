@@ -283,7 +283,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
                 id,
                 is_mutable: folder_is_mutable(folder),
             }),
-            ViewKey::Everything | ViewKey::Search => None,
+            ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
         },
         show_preview: state.settings.show_message_preview,
         grouped: state.list_mode() == MessageListMode::Conversation,

@@ -456,7 +456,7 @@ fn open_run_picker(state: &mut AppState, out: &mut Outcome) {
 fn dialog_account(state: &AppState) -> Option<AccountId> {
     let on_screen = match state.view {
         ViewKey::Folder { id } => state.folder(id).map(|folder| folder.account_id),
-        ViewKey::Everything | ViewKey::Search => None,
+        ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
     };
     let current = state
         .settings

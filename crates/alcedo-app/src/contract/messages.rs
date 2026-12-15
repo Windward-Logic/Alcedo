@@ -1,6 +1,8 @@
 //! What crosses the IPC channel: user actions in, snapshots and patches out.
 
-use alcedo_core::{AccountId, FolderId, GroupId, IdentityId, MessageId, SnippetId};
+use alcedo_core::{
+    AccountId, ExtensionListId, FolderId, GroupId, IdentityId, MessageId, SnippetId,
+};
 use serde::{Deserialize, Serialize};
 
 use super::accounts::{AccountForm, AccountFormChange, AddAccountDto};
@@ -9,9 +11,9 @@ use super::attachments::AttachmentAction;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
-    ComposerDto, ConfirmDto, FilterChange, FolderEditorDto, FolderPickerDto, FolderTreeDto,
-    ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode, SearchScope,
-    SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
+    ComposerDto, ConfirmDto, ExtensionRowDto, FilterChange, FolderEditorDto, FolderPickerDto,
+    FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode,
+    SearchScope, SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::folder_pane::{AccountPickerDto, FolderPaneDto};
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
@@ -668,6 +670,21 @@ pub enum Intent {
         id: MessageId,
         action: MessageAction,
     },
+    /// A request from the web module of the extension `extension`, for that
+    /// extension only. Refused when no extension has that name, or when
+    /// `payload` weighs more than
+    /// [`crate::extension_rules::EXTENSION_PAYLOAD_MAX`] serialised.
+    Extension {
+        extension: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        payload: serde_json::Value,
+    },
+    /// The list header's toggle of the extension view `id`.
+    ExtensionHeaderToggle {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        id: ExtensionListId,
+        active: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -743,6 +760,8 @@ pub struct Snapshot {
     pub seq: u64,
     pub accounts: Vec<AccountDto>,
     pub folder_trees: Vec<FolderTreeDto>,
+    /// The extensions' lists in the sidebar.
+    pub extension_rows: Vec<ExtensionRowDto>,
     pub unread: Vec<UnreadDto>,
     pub view: ViewKey,
     pub list: ListMeta,
@@ -942,6 +961,17 @@ pub enum PatchKind {
     /// The main window's "Message Source" dialog on screen now, if any.
     SourceViewer {
         viewer: Option<Box<SourceViewerDto>>,
+    },
+    /// Something the extension `extension` sent its web module on purpose.
+    /// Only that extension's module sees it.
+    Extension {
+        extension: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        payload: Box<serde_json::Value>,
+    },
+    /// The extensions' sidebar rows now.
+    ExtensionRows {
+        rows: Vec<ExtensionRowDto>,
     },
 }
 

@@ -345,7 +345,10 @@ impl AppState {
 
     pub(super) fn menu_dto(&self) -> Option<MenuDto> {
         match self.overlays.menu? {
-            OpenMenu::Row => Some(row_menu_dto(&action_context(self))),
+            OpenMenu::Row => Some(super::extensions::with_message_items(
+                self,
+                row_menu_dto(&action_context(self)),
+            )),
             OpenMenu::Folder(target) => folder_menus::dto(self, target),
             OpenMenu::Columns => Some(column_menu_dto(&action_context(self))),
             OpenMenu::Main => Some(main_menu_dto(&action_context(self))),

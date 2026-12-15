@@ -297,6 +297,7 @@
         "personal": null
       }
     ],
+    "extension_rows": [],
     "unread": [
       {
         "account": "11111111-1111-1111-1111-111111111111",
@@ -441,7 +442,8 @@
           }
         ],
         "mail_label": "Message actions"
-      }
+      },
+      "extension": null
     },
     "reader": {
       "id": 31,
@@ -2370,6 +2372,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -2562,7 +2565,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": null,
       "status": {
@@ -4413,6 +4417,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -4557,7 +4562,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 40,
@@ -6466,6 +6472,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -6610,7 +6617,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 34,
@@ -8635,6 +8643,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -8779,7 +8788,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 40,
@@ -10858,6 +10868,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -11002,7 +11013,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 40,
@@ -13003,6 +13015,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -13147,7 +13160,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 34,
@@ -15174,6 +15188,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -15318,7 +15333,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 34,
@@ -17333,6 +17349,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -17477,7 +17494,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 31,
@@ -19401,6 +19419,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -19581,7 +19600,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 4,
@@ -20595,6 +20615,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -20739,7 +20760,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 31,
@@ -23076,6 +23098,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -23220,7 +23243,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 31,
@@ -25596,6 +25620,7 @@
           "personal": null
         }
       ],
+      "extension_rows": [],
       "unread": [
         {
           "account": "11111111-1111-1111-1111-111111111111",
@@ -25740,7 +25765,8 @@
             }
           ],
           "mail_label": "Message actions"
-        }
+        },
+        "extension": null
       },
       "reader": {
         "id": 40,

@@ -11,6 +11,7 @@ import type { AuthNoticeDto } from "./AuthNoticeDto";
 import type { ComposerDto } from "./ComposerDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { ContactsDto } from "./ContactsDto";
+import type { ExtensionRowDto } from "./ExtensionRowDto";
 import type { FolderEditorDto } from "./FolderEditorDto";
 import type { FolderPaneDto } from "./FolderPaneDto";
 import type { FolderPickerDto } from "./FolderPickerDto";
@@ -39,7 +40,11 @@ export type Snapshot = {
 /**
  * The `seq` of the last patch this snapshot includes.
  */
-seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, 
+seq: number, accounts: Array<AccountDto>, folder_trees: Array<FolderTreeDto>, 
+/**
+ * The extensions' lists in the sidebar.
+ */
+extension_rows: Array<ExtensionRowDto>, unread: Array<UnreadDto>, view: ViewKey, list: ListMeta, reader: ReaderDto | null, status: StatusDto, auth_required: Array<AuthNoticeDto>, 
 /**
  * The sign-in banner, while an account must sign in again.
  */

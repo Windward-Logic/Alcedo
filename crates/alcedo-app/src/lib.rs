@@ -38,6 +38,7 @@ pub mod contract;
 pub mod date_label;
 pub mod delete_text;
 pub mod draft_rules;
+pub mod extension_rules;
 pub mod extension_views;
 pub mod folder_bar;
 pub mod folder_editor;

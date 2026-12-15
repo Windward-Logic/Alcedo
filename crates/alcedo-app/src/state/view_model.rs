@@ -190,6 +190,7 @@ impl AppState {
             columns: self.column_dtos(),
             search: self.search_dto(),
             header: header_dto(&context),
+            extension: super::extensions::list_dto(self),
         }
     }
 
@@ -202,6 +203,12 @@ impl AppState {
                 };
             }
             ViewKey::Folder { id } => id,
+            ViewKey::Extension { id } => {
+                return super::extensions::status_title(self, id)
+                    .map_or(StatusFolder::None, |(title, detail)| {
+                        StatusFolder::Extension { title, detail }
+                    });
+            }
         };
         let Some((account, folder)) = self.folders.iter().find_map(|(account, folders)| {
             Some((*account, folders.iter().find(|folder| folder.id == id)?))

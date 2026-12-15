@@ -26,6 +26,7 @@ mod engine;
 mod extensions;
 mod help_page;
 mod host;
+mod host_extension;
 mod legal_page;
 mod local_files;
 mod main_window_events;
@@ -53,7 +54,9 @@ use help_page::HelpPage;
 use legal_page::{ThirdPartyNotice, is_notice_path};
 use webview_policy::{TrustedOrigins, is_trusted_ipc_request};
 
-pub use extensions::{DesktopExtensions, ExtensionRules, HostExtension};
+pub use alcedo_app::extension_rules::ExtensionRules;
+pub use extensions::DesktopExtensions;
+pub use host_extension::{HostContext, HostExtension, NotAWebPage};
 pub use startup::run_with;
 
 /// gettext domain shared with the GNOME app, so the same strings stay

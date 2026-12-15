@@ -29,6 +29,7 @@ mod conversations;
 mod delete;
 mod desktop;
 mod drafting;
+mod extensions;
 mod folder_pane;
 mod folders;
 mod from_addresses;
@@ -106,6 +107,7 @@ fn saved(view: ViewKey) -> LastFolder {
         ViewKey::Everything => LastFolder::Everything,
         ViewKey::Folder { id } => LastFolder::Folder { id },
         ViewKey::Search => unreachable!("a search is never saved"),
+        ViewKey::Extension { .. } => unreachable!("an extension's view is never saved"),
     }
 }
 

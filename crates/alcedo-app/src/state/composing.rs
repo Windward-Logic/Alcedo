@@ -1519,7 +1519,7 @@ pub(super) fn chosen_account(state: &AppState) -> Option<AccountId> {
 pub(super) fn account_of(state: &AppState, view: ViewKey) -> Option<AccountId> {
     match view {
         ViewKey::Folder { id } => state.folder(id).map(|folder| folder.account_id),
-        ViewKey::Everything | ViewKey::Search => None,
+        ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
     }
 }
 

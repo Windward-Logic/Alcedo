@@ -32,6 +32,7 @@ mod tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use alcedo_app::attachment_reader::{FileRead, read_files};
@@ -53,6 +54,7 @@ use tauri::http::Response;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::engine::EngineLink;
+use crate::host_extension::{HostContext, HostExtension, HostReply, ReplySink};
 use crate::platform::{Platform, PlatformSink};
 use crate::protocol;
 use crate::sign_in::SignInSetup;
@@ -162,6 +164,9 @@ pub struct BridgeConfig {
     /// (`local_files::opened_attachments_folder`); None: they cannot be
     /// opened.
     pub opened_attachments: Option<PathBuf>,
+    /// The extensions' host sides; an extension's request reaches only the
+    /// one with its name.
+    pub host_extensions: Vec<Arc<dyn HostExtension>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -211,6 +216,11 @@ enum Request {
     },
     /// The operating system told the app something (`platform/`).
     Platform(PlatformEvent),
+    /// A host extension asked for something. Its payload is never logged.
+    Extension {
+        extension: &'static str,
+        reply: HostReply,
+    },
     /// The person closed the window of the message `composer`.
     ComposerWindowClosing {
         composer: u32,
@@ -468,6 +478,7 @@ pub fn spawn<H: Host>(
         autosave_pauses: config.autosave_pauses,
         sign_in: config.sign_in,
         signing_in: HashMap::new(),
+        host_extensions: config.host_extensions,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -498,6 +509,7 @@ struct Bridge<H> {
     /// The browser sign-ins running now, one per place. Owned by this task
     /// alone; dropping one stops its flow.
     signing_in: HashMap<SignInPlace, RunningSignIn>,
+    host_extensions: Vec<Arc<dyn HostExtension>>,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -607,6 +619,7 @@ impl<H: Host> Bridge<H> {
                 }
             }
             Request::Platform(event) => platform::on_event(self, event, &now),
+            Request::Extension { extension, reply } => self.on_host_reply(extension, reply),
             Request::ComposerWindowClosing { composer } => {
                 tracing::debug!(composer, "a composer window's close button");
                 let outcome = self.state.composer_window_closing(composer);
@@ -702,6 +715,44 @@ impl<H: Host> Bridge<H> {
         }
     }
 
+    /// Hand `payload` to the host extension `name`, with what it may do.
+    fn to_host_extension(&self, name: &str, payload: serde_json::Value) {
+        let Some(extension) = self
+            .host_extensions
+            .iter()
+            .find(|extension| extension.name() == name)
+        else {
+            tracing::warn!(extension = name, "request for no host extension dropped");
+            return;
+        };
+        let replies = self.replies.clone();
+        let sink: ReplySink = Arc::new(move |extension, reply| {
+            if let Some(replies) = replies.upgrade() {
+                let _ = replies.send(Request::Extension { extension, reply });
+            }
+        });
+        let ctx = HostContext::new(extension.name(), self.engine_commands.clone(), sink);
+        extension.handle(payload, ctx);
+    }
+
+    /// What a host extension asked of the screen.
+    fn on_host_reply(&mut self, extension: &'static str, reply: HostReply) {
+        match reply {
+            HostReply::ToWeb(payload) => self.emit(PatchKind::Extension {
+                extension: extension.to_string(),
+                payload: Box::new(payload),
+            }),
+            HostReply::Toast(text) => {
+                let outcome = self.state.extension_toast(text);
+                self.carry_out(outcome);
+            }
+            HostReply::OpenUrl(url) => {
+                tracing::info!(extension, scheme = url.scheme(), "extension opens a page");
+                self.host.open_external(url.as_str());
+            }
+        }
+    }
+
     fn apply_intent(&mut self, intent: Intent, now: &DateTime<Local>) -> Result<(), IntentError> {
         let outcome = self.state.apply_intent(intent, now).inspect_err(|err| {
             tracing::debug!(%err, "intent refused");
@@ -753,6 +804,7 @@ impl<H: Host> Bridge<H> {
                 tracing::info!(scheme = scheme_of(&url), "opening a link in the browser");
                 self.host.open_external(&url);
             }
+            Effect::Extension { extension, payload } => self.to_host_extension(&extension, payload),
             Effect::SaveSettings { settings } => self.host.save_settings(&settings),
             Effect::CopyText { text } => {
                 tracing::info!(

@@ -32,6 +32,7 @@ mod deleting;
 pub mod desktop;
 mod drafting;
 mod events;
+mod extensions;
 mod folder_editing;
 mod folder_menus;
 mod folder_pane;
@@ -92,6 +93,7 @@ use crate::appearance::canvas_paint;
 use crate::contract::{
     Intent, LastFolder, ListWindow, PatchKind, SettingsDto, Snapshot, UiLanguage, ViewKey,
 };
+use crate::extension_rules::ExtensionRules;
 use crate::mail_document::{DocumentLook, PreparedDocument};
 use crate::open_read::{OpenCause, marks_read};
 use crate::pending_delete::adjacent_after_removed;
@@ -273,6 +275,12 @@ pub enum Effect {
     /// the badge, the main window, an attachment's app or dialog). The
     /// desktop carries it out through its platform seams.
     Platform(desktop::PlatformCall),
+    /// Hand `payload` to the host side of the extension `extension` (the
+    /// desktop's `HostExtension` of that name), and to no other.
+    Extension {
+        extension: String,
+        payload: serde_json::Value,
+    },
 }
 
 /// What one event or intent caused, in the order it should happen.
@@ -364,6 +372,18 @@ pub enum IntentError {
     UnknownContact,
     #[error("no such rule")]
     UnknownRule,
+    /// Holds the name only (cut to a few dozen characters), never the
+    /// payload, so a log of the error shows no more.
+    #[error("no extension named {name:?}")]
+    UnknownExtension { name: String },
+    #[error("the extension request is larger than allowed")]
+    ExtensionPayloadTooLarge,
+    #[error("the extension refused the request: {0}")]
+    ExtensionRefused(#[from] crate::extension_rules::ExtensionRefusal),
+    #[error("no such extension view")]
+    UnknownExtensionView,
+    #[error("no such extension page")]
+    UnknownExtensionTab,
 }
 
 pub struct AppState {
@@ -456,6 +476,8 @@ pub struct AppState {
     invites: invites::Invites,
     #[allow(dead_code, reason = "task 7.6 reads it")]
     extras: reader_extras::ReaderExtras,
+    /// The extensions' rules, and what of theirs the screen last showed.
+    extensions: extensions::Extensions,
 }
 
 impl AppState {
@@ -470,7 +492,7 @@ impl AppState {
             view: start.view,
             restoring_folder: match start.view {
                 ViewKey::Folder { id } => Some(id),
-                ViewKey::Everything | ViewKey::Search => None,
+                ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
             },
             folder_work: FolderWork::restoring(start.pending_restore),
             config,
@@ -524,11 +546,18 @@ impl AppState {
             raw_source: raw_source::RawSource::default(),
             invites: invites::Invites::default(),
             extras: reader_extras::ReaderExtras::default(),
+            extensions: extensions::Extensions::default(),
         };
         // What the first snapshot holds is not news to send.
         state.shown_picker.0 = state.account_picker_dto();
         state.folder_pane.shown = Some(state.folder_pane_dto());
         state
+    }
+
+    /// The state with the app's extension rules, before anything is shown.
+    pub fn with_extension_rules(mut self, rules: Vec<Box<dyn ExtensionRules + Send>>) -> Self {
+        self.extensions = extensions::Extensions::new(rules);
+        self
     }
 
     pub fn settings(&self) -> &SettingsDto {
@@ -540,7 +569,7 @@ impl AppState {
     pub fn start(&mut self) -> Outcome {
         let mut out = Outcome::default();
         self.awaiting_list = Some(self.view);
-        out.commands.push(self.select_command(self.view));
+        out.commands.extend(self.select_command(self.view));
         out
     }
 
@@ -549,6 +578,7 @@ impl AppState {
             seq,
             accounts: self.account_dtos(),
             folder_trees: self.folder_tree_dtos(),
+            extension_rows: extensions::rows(self),
             unread: self.unread_dtos(),
             view: self.view,
             list: self.list_meta(),
@@ -678,9 +708,11 @@ impl AppState {
         self.settings.message_list_mode.into()
     }
 
-    fn select_command(&self, view: ViewKey) -> UiCommand {
+    /// The engine command that lists `view`; none for an extension's view,
+    /// which the extension fills itself.
+    fn select_command(&self, view: ViewKey) -> Option<UiCommand> {
         let mode = self.list_mode();
-        match view {
+        Some(match view {
             ViewKey::Everything => UiCommand::SelectUnifiedInbox { mode },
             ViewKey::Folder { id } => UiCommand::SelectFolder {
                 folder: id,
@@ -688,19 +720,20 @@ impl AppState {
                 sync: true,
             },
             ViewKey::Search => self.search_command(),
-        }
+            ViewKey::Extension { .. } => return None,
+        })
     }
 
     /// Ask for the view's list again from the store, without a server sync.
-    fn reselect_command(&self) -> UiCommand {
-        match self.select_command(self.view) {
+    fn reselect_command(&self) -> Option<UiCommand> {
+        Some(match self.select_command(self.view)? {
             UiCommand::SelectFolder { folder, mode, .. } => UiCommand::SelectFolder {
                 folder,
                 mode,
                 sync: false,
             },
             command => command,
-        }
+        })
     }
 
     /// Whether the view lists the messages of this folder. A search may hold
@@ -710,6 +743,8 @@ impl AppState {
             ViewKey::Everything => self.is_inbox(folder),
             ViewKey::Folder { id } => id == folder,
             ViewKey::Search => true,
+            // The extension chooses its list's messages.
+            ViewKey::Extension { .. } => false,
         }
     }
 
@@ -746,7 +781,7 @@ impl AppState {
     fn account_on_screen(&self) -> Option<AccountId> {
         match self.view {
             ViewKey::Folder { id } => self.folder(id).map(|folder| folder.account_id),
-            ViewKey::Everything | ViewKey::Search => None,
+            ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
         }
         .or_else(|| self.ordered_accounts().first().map(|account| account.id))
     }

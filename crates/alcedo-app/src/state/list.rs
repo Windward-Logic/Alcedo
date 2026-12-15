@@ -50,6 +50,7 @@ pub(super) fn list_kind_matches_view(view: ViewKey, kind: EnvelopeListKind) -> b
         (ViewKey::Everything, EnvelopeListKind::UnifiedInbox) => true,
         (ViewKey::Folder { id }, EnvelopeListKind::Folder(folder)) => id == folder,
         (ViewKey::Search, EnvelopeListKind::Search) => true,
+        (ViewKey::Extension { id }, EnvelopeListKind::Extension(list)) => id == list,
         _ => false,
     }
 }

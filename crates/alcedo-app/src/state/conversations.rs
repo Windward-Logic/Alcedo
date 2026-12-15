@@ -55,9 +55,10 @@ pub(super) fn folder_appended<Tz: TimeZone>(
         // Only the store can group: a folder's grouped list follows by itself,
         // the unified inbox's has to be asked for.
         match state.view {
-            ViewKey::Everything => out.commands.push(state.reselect_command()),
+            ViewKey::Everything => out.commands.extend(state.reselect_command()),
             ViewKey::Folder { .. } => state.awaiting_list = None,
-            ViewKey::Search => {}
+            // `view_covers` never holds for an extension's list.
+            ViewKey::Search | ViewKey::Extension { .. } => {}
         }
         return;
     }
@@ -89,7 +90,7 @@ pub(super) fn set_mode<Tz: TimeZone>(
     state.selection.clear();
     state.reader = None;
     state.list.set_order(state.list_order());
-    out.commands.push(state.reselect_command());
+    out.commands.extend(state.reselect_command());
     out.patch(PatchKind::Reader { reader: None });
     state.show_selection(now, out);
 }

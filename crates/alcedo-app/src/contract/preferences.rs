@@ -38,6 +38,8 @@ pub enum PreferencesTab {
 pub enum PreferencesAction {
     /// A tab of the tab bar.
     ShowTab { tab: PreferencesTab },
+    /// An extension's tab, by its [`ExtensionTabDto::id`].
+    ShowExtensionTab { id: String },
     /// A row's control changed its setting. Rust checks it as
     /// `Intent::SetSetting` does, and says in the window why it refused one.
     Set { change: SettingChange },
@@ -136,6 +138,23 @@ pub struct PreferencesDto {
     pub search: Option<PreferencesSearchDto>,
     /// The row a search result opened, to scroll to and give the keyboard.
     pub reveal: Option<RevealDto>,
+    /// The extensions' pages, after the built-in tabs.
+    pub extension_tabs: Vec<ExtensionTabDto>,
+    /// The extension page shown in place of `tab`, by its id.
+    pub extension_tab: Option<String>,
+}
+
+/// A Preferences tab an extension adds. Its page is the web component the
+/// extension `extension` registered as `page`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionTabDto {
+    /// `<extension>:<page>`, unique in the window.
+    pub id: String,
+    pub extension: String,
+    pub page: String,
+    pub title: String,
+    pub icon: String,
 }
 
 /// GNOME's Keyboard page: a row per changeable key, by category.

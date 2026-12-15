@@ -11,10 +11,10 @@ use super::selecting::{FlagChange, action_context, change_flags, select};
 use super::{AppState, Effect, IntentError, Outcome};
 use super::{
     account_page, account_picker, activity, adding_account, appearance, asking, attaching,
-    auth_banner, columns, composing, contacts, conversations, deleting, desktop, folder_editing,
-    folder_menus, folder_pane, folding, help, identities, moving, notices, overlays, palette,
-    preferences, removing_account, replying, rules, search, sending, settings, sign_in,
-    signature_dialog, signing,
+    auth_banner, columns, composing, contacts, conversations, deleting, desktop, extensions,
+    folder_editing, folder_menus, folder_pane, folding, help, identities, moving, notices,
+    overlays, palette, preferences, removing_account, replying, rules, search, sending, settings,
+    sign_in, signature_dialog, signing,
 };
 use super::{message_actions, pgp_keys};
 use crate::actions::{self, GET_PRO_URL};
@@ -116,8 +116,17 @@ pub(super) fn apply<Tz: TimeZone>(
             let left = state.view;
             switch_view(state, view, &mut out);
             composing::view_chosen(state, left, &mut out);
-            state.settings.last_folder = Some(state.last_folder_for(view));
-            settings::save(state, &mut out);
+            // An extension's view is not reopened at the next start.
+            if !matches!(view, ViewKey::Extension { .. }) {
+                state.settings.last_folder = Some(state.last_folder_for(view));
+                settings::save(state, &mut out);
+            }
+        }
+        Intent::Extension { extension, payload } => {
+            extensions::web_intent(state, &extension, payload, &mut out)?;
+        }
+        Intent::ExtensionHeaderToggle { id, active } => {
+            extensions::header_toggled(state, id, active, &mut out)?;
         }
         Intent::Search {
             query,
@@ -183,6 +192,11 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::CopyActivityLog => activity::copy(state, &mut out),
         Intent::SaveActivityLog => activity::save(state, &mut out),
         Intent::RefreshClock => state.refresh_clock(&mut out),
+        Intent::RunAction { id } if extensions::is_extension_action(&id) => {
+            overlays::close_menu(state, &mut out);
+            palette::close_any(state, &mut out);
+            extensions::run_action(state, &id, &mut out)?;
+        }
         Intent::RunAction { id } => {
             // Read before anything closes: the menu says which folder is
             // meant, and an open palette or main menu that its keys close it.
@@ -463,6 +477,7 @@ pub(super) fn apply<Tz: TimeZone>(
 
 /// Show another view: empty list until the engine answers, nothing open.
 pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome) {
+    let left = state.view;
     overlays::close_menu(state, out);
     let left_trash = state.is_trash_view();
     state.left_search = false;
@@ -476,7 +491,7 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     state.reader = None;
     state.restoring.clear();
     state.awaiting_list = Some(view);
-    out.commands.push(state.select_command(view));
+    out.commands.extend(state.select_command(view));
     out.patch(PatchKind::ListChanged {
         list: state.list_meta(),
     });
@@ -484,6 +499,7 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     out.patch(PatchKind::Status {
         status: state.status_dto(),
     });
+    extensions::view_switched(state, left, view, out);
 }
 
 /// Refuse rows the list does not hold before anything changes: a refused intent
@@ -501,7 +517,10 @@ fn known_view(state: &AppState, view: ViewKey) -> Result<(), IntentError> {
         ViewKey::Folder { id } if state.folder(id).is_none() => Err(IntentError::UnknownFolder),
         // Entered by searching only; there is nothing to sync or mark.
         ViewKey::Search => Err(IntentError::FolderNotAllowed),
-        ViewKey::Folder { .. } | ViewKey::Everything => Ok(()),
+        ViewKey::Extension { id } if !extensions::has_view(state, id) => {
+            Err(IntentError::UnknownExtensionView)
+        }
+        ViewKey::Folder { .. } | ViewKey::Everything | ViewKey::Extension { .. } => Ok(()),
     }
 }
 

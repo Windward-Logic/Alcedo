@@ -29,6 +29,7 @@ use crate::sign_in::SignInSetup;
 mod account_settings;
 mod add_account;
 mod attachments;
+mod extensions;
 mod launch;
 mod pgp_keys;
 mod platform;
@@ -236,11 +237,30 @@ fn start_in(
     settings: SettingsDto,
     left_behind: Vec<RecoveredDraft>,
 ) -> Running {
-    start_full(fixture, settings, left_behind, demo_sign_in())
+    start_full(
+        fixture,
+        settings,
+        left_behind,
+        demo_sign_in(),
+        TestExtensions::default(),
+    )
 }
 
 fn start_with_sign_in(fixture: MockFixture, sign_in: SignInSetup) -> Running {
-    start_full(fixture, SettingsDto::default(), Vec::new(), sign_in)
+    start_full(
+        fixture,
+        SettingsDto::default(),
+        Vec::new(),
+        sign_in,
+        TestExtensions::default(),
+    )
+}
+
+/// The extensions a test runs; none by default, as the free app.
+#[derive(Default)]
+struct TestExtensions {
+    rules: Vec<Box<dyn crate::ExtensionRules + Send>>,
+    host: Vec<Arc<dyn crate::HostExtension>>,
 }
 
 fn start_full(
@@ -248,6 +268,7 @@ fn start_full(
     settings: SettingsDto,
     left_behind: Vec<RecoveredDraft>,
     sign_in: SignInSetup,
+    extensions: TestExtensions,
 ) -> Running {
     let runtime = tokio::runtime::Handle::current();
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
@@ -273,7 +294,8 @@ fn start_full(
             ui_language: alcedo_app::contract::UiLanguage::En,
         },
         settings,
-    );
+    )
+    .with_extension_rules(extensions.rules);
     let platform = Recording::default();
     let bridge = spawn(
         &runtime,
@@ -300,6 +322,7 @@ fn start_full(
             clock: fixed_now,
             sign_in,
             opened_attachments: None,
+            host_extensions: extensions.host,
         },
     );
     Running {

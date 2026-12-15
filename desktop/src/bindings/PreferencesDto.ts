@@ -3,6 +3,7 @@ import type { AccountRowDto } from "./AccountRowDto";
 import type { AccountSettingsDto } from "./AccountSettingsDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { DialogToastDto } from "./DialogToastDto";
+import type { ExtensionTabDto } from "./ExtensionTabDto";
 import type { KeyboardTabDto } from "./KeyboardTabDto";
 import type { PreferencesGroupDto } from "./PreferencesGroupDto";
 import type { PreferencesLabels } from "./PreferencesLabels";
@@ -72,4 +73,12 @@ search: PreferencesSearchDto | null,
 /**
  * The row a search result opened, to scroll to and give the keyboard.
  */
-reveal: RevealDto | null, };
+reveal: RevealDto | null, 
+/**
+ * The extensions' pages, after the built-in tabs.
+ */
+extension_tabs: Array<ExtensionTabDto>, 
+/**
+ * The extension page shown in place of `tab`, by its id.
+ */
+extension_tab: string | null, };

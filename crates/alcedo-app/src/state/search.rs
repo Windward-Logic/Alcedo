@@ -9,7 +9,7 @@ use alcedo_core::{
 use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, IntentError, Outcome, columns, intents, overlays};
+use super::{AppState, IntentError, Outcome, columns, extensions, intents, overlays};
 use crate::contract::{
     FilterChange, LabelPartDto, PatchKind, SearchDto, SearchFilter, SearchScope,
     SearchSuggestionDto, SuggestionKind, ViewKey,
@@ -64,7 +64,8 @@ impl AppState {
                     .collect(),
             ),
             ViewKey::Folder { id } => Some(vec![id]),
-            ViewKey::Search => None,
+            // An extension's list is no folder: "this folder" means all mail.
+            ViewKey::Search | ViewKey::Extension { .. } => None,
         }
     }
 
@@ -86,6 +87,8 @@ impl AppState {
                 .folder(id)
                 .map_or_else(|| tr!("Folder"), folder_display_name),
             ViewKey::Search => tr!("All mail"),
+            ViewKey::Extension { id } => extensions::status_title(self, id)
+                .map_or_else(|| tr!("All mail"), |(title, _)| title),
         }
     }
 
@@ -284,11 +287,13 @@ fn token_of(filter: SearchFilter) -> &'static str {
 fn enter(state: &mut AppState, out: &mut Outcome) {
     overlays::close_menu(state, out);
     let left_trash = state.is_trash_view();
+    let left = state.view;
     state.view = ViewKey::Search;
     state.restoring_folder = None;
     state.folder_work.end_restore();
     state.restoring.clear();
     columns::view_switched(state, left_trash);
+    extensions::view_switched(state, left, ViewKey::Search, out);
 }
 
 /// Back to the view the search was started from, or "Everything" when that

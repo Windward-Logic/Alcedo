@@ -16,9 +16,9 @@ use super::reader::LoadedBody;
 use super::reader_extras::{self, reactions, unsubscribe};
 use super::{
     AppState, Effect, Outcome, account_page, adding_account, asking, columns, composing, contacts,
-    conversations, desktop, drafting, folder_pane, folding, identities, invites, message_windows,
-    notices, overlays, pgp_keys, raw_source, reader_pgp, replying, rules, sending, sign_in,
-    signing,
+    conversations, desktop, drafting, extensions, folder_pane, folding, identities, invites,
+    message_windows, notices, overlays, pgp_keys, raw_source, reader_pgp, replying, rules, sending,
+    sign_in, signing,
 };
 use crate::activity_log::is_settled_status;
 use crate::contract::{PatchKind, ViewKey};
@@ -364,6 +364,7 @@ pub(super) fn apply<Tz: TimeZone>(
         } => {
             reactions::original_ready(state, reaction_id, target_id, subject, text, html, &mut out)
         }
+        SyncEvent::Extension(message) => extensions::engine_event(state, message, &mut out),
         other => {
             tracing::debug!(
                 event = variant_name(&other),
@@ -626,7 +627,8 @@ fn remove_account<Tz: TimeZone>(
             state.search_origin(),
             Some(ViewKey::Folder { id }) if folder_ids.contains(&id)
         ),
-        ViewKey::Everything => false,
+        // The extension changes its own list (its rules hear of the account).
+        ViewKey::Everything | ViewKey::Extension { .. } => false,
     };
     if showed_the_account {
         super::intents::switch_view(state, ViewKey::Everything, out);

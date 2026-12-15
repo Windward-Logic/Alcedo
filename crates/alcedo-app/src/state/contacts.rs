@@ -205,7 +205,7 @@ pub(super) fn act<Tz: TimeZone>(
             answer(state, question, accept, out)?;
         }
         ContactsAction::OpenSender { email } => open_sender(state, &email)?,
-        ContactsAction::CloseSender => state.contacts_screen.sender = None,
+        ContactsAction::CloseSender => close_sender(state),
         ContactsAction::CopySenderEmail => {
             let email = popover_email(state)?;
             out.effects.push(Effect::CopyText { text: email });
@@ -567,7 +567,12 @@ fn open_sender(state: &mut AppState, email: &str) -> Result<(), IntentError> {
     Ok(())
 }
 
-fn popover_email(state: &AppState) -> Result<String, IntentError> {
+/// The popover goes (Escape, a click elsewhere, or one of its buttons).
+pub(super) fn close_sender(state: &mut AppState) {
+    state.contacts_screen.sender = None;
+}
+
+pub(super) fn popover_email(state: &AppState) -> Result<String, IntentError> {
     state
         .contacts_screen
         .sender
@@ -1084,6 +1089,7 @@ impl AppState {
                 tr!("Add to Contacts")
             },
             opens_contact: stored.is_some(),
+            extension_actions: self.extension_address_items(),
         }
     }
 }

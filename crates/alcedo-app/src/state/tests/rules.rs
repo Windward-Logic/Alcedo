@@ -219,7 +219,9 @@ fn alice_session() -> Session {
 fn alice_inbox(session: &Session) -> FolderId {
     match session.state.view {
         ViewKey::Folder { id } => id,
-        ViewKey::Everything | ViewKey::Search => panic!("a folder on screen"),
+        ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => {
+            panic!("a folder on screen")
+        }
     }
 }
 

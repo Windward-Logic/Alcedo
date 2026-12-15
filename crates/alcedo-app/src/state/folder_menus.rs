@@ -40,6 +40,10 @@ fn row_of(state: &AppState, target: MenuTarget) -> Option<Row<'_>> {
         folder: None,
     };
     Some(match target {
+        // An extension's row has no folder menu.
+        MenuTarget::View {
+            view: ViewKey::Extension { .. },
+        } => return None,
         MenuTarget::View {
             view: ViewKey::Everything,
         } => Row {

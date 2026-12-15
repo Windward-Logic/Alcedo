@@ -122,6 +122,8 @@ export function preferences(overrides: Partial<PreferencesDto> = {}): Preference
     },
     tabs: [{ tab: 'accounts', label: 'Accounts' }],
     tab: 'accounts',
+    extension_tabs: [],
+    extension_tab: null,
     groups: [],
     snippets: null,
     snippet_dialog: null,

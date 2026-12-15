@@ -281,7 +281,7 @@ pub(super) fn delete_failed(
     tracing::info!(count = ids.len(), "desktop: delete failed");
     let email = state.email_of_pending(ids);
     let failure = state.removals.failed(ids, reason);
-    out.commands.push(state.reselect_command());
+    out.commands.extend(state.reselect_command());
     if let Some(title) = failure {
         // As GNOME writes it: the account, and the reason without a password.
         state.record_activity(

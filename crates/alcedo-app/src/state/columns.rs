@@ -40,7 +40,7 @@ impl AppState {
             ViewKey::Folder { id } => self
                 .folder(id)
                 .is_some_and(|folder| folder.special == SpecialUse::Trash),
-            ViewKey::Everything | ViewKey::Search => false,
+            ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => false,
         }
     }
 
@@ -88,7 +88,9 @@ impl AppState {
     fn column_scope(&self) -> ColumnScope {
         match self.view {
             ViewKey::Everything => ColumnScope::UnifiedInbox,
-            ViewKey::Search => ColumnScope::Search,
+            // An extension's list is a search of its own kind: it shares the
+            // results' layout.
+            ViewKey::Search | ViewKey::Extension { .. } => ColumnScope::Search,
             ViewKey::Folder { id } => {
                 self.folder(id)
                     .map_or(ColumnScope::Folder(id), |folder| ColumnScope::Mailbox {

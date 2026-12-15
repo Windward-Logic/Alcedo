@@ -1,7 +1,9 @@
 //! Screen-shaped data the web front end draws. Built from engine types by
 //! [`crate::state::AppState`]; never carries secrets or raw bytes.
 
-use alcedo_core::{AccountId, ComposeFormat, FolderId, GroupId, MessageId, SnippetId, SpecialUse};
+use alcedo_core::{
+    AccountId, ComposeFormat, ExtensionListId, FolderId, GroupId, MessageId, SnippetId, SpecialUse,
+};
 use serde::{Deserialize, Serialize};
 
 use super::attachments::{AttachmentDto, SaveAllDto};
@@ -25,6 +27,59 @@ pub enum ViewKey {
     /// searching; what is searched for is not part of the key, so typing does
     /// not make a new view of every letter.
     Search,
+    /// A list an extension fills ([`ExtensionRowDto`]).
+    Extension {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        id: ExtensionListId,
+    },
+}
+
+/// A sidebar row of an extension's list, in the order the sidebar shows
+/// them: rows without a section after the unified inbox, then each section.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionRowDto {
+    #[cfg_attr(feature = "ts", ts(type = "string"))]
+    pub id: ExtensionListId,
+    /// The extension the list belongs to.
+    pub extension: String,
+    pub title: String,
+    pub icon: String,
+    pub tooltip: String,
+    pub unread: u32,
+    /// The sidebar group it sits in at the bottom; `None` after the unified
+    /// inbox.
+    pub section: Option<ExtensionSectionDto>,
+}
+
+/// A sidebar group of extension rows. An empty `title` is a plain group
+/// after a separator, with no header.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionSectionDto {
+    pub title: String,
+    pub collapsed: bool,
+}
+
+/// What the list shows of the extension view on screen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionListDto {
+    pub title: String,
+    /// Still filling: an empty list shows a spinner instead of `empty_title`.
+    pub loading: bool,
+    pub empty_title: String,
+    pub empty_description: Option<String>,
+    /// The toggle in the list header; it sends `ExtensionHeaderToggle`.
+    pub header_toggle: Option<HeaderToggleDto>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct HeaderToggleDto {
+    pub active: bool,
+    pub busy: bool,
+    pub tooltip: String,
 }
 
 /// Where a search looks. A `folder:` or `in:` operator in the query overrides
@@ -248,6 +303,9 @@ pub struct ListMeta {
     pub search: Option<SearchDto>,
     /// What the buttons at the top can do now.
     pub header: HeaderDto,
+    /// The extension view's title, empty text and header toggle, while
+    /// `view` is one. Boxed: most lists are not.
+    pub extension: Option<Box<ExtensionListDto>>,
 }
 
 /// The column the rows are sorted by.

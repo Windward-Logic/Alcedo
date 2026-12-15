@@ -19,9 +19,11 @@ mod tests;
 mod text;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
 use alcedo_app::contract::{SettingsDto, UiLanguage};
+use alcedo_app::extension_rules::ExtensionRules;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::launch::LaunchEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
@@ -36,6 +38,7 @@ use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
 use crate::extensions::DesktopExtensions;
 use crate::host::TauriHost;
+use crate::host_extension::HostExtension;
 use crate::legal_page::ThirdPartyNotice;
 use crate::main_window_rebuild::MainWindowRebuild;
 use crate::platform::choose::{self, Choices, Os};
@@ -179,6 +182,10 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         runtime: runtime.handle().clone(),
         trusted: trusted.clone(),
         sync: extensions.sync,
+        screen_extensions: ScreenExtensions {
+            rules: extensions.rules,
+            host: extensions.host,
+        },
     };
     // Before the builder: a second start can hand over its launch from
     // `build()` on, before the bridge exists.
@@ -308,6 +315,16 @@ struct PendingStart {
     screen: ScreenFacts,
     /// The binary's engine extensions, taken by the engine step.
     sync: SyncExtensions,
+    /// The binary's screen and host extensions, taken by the bridge step.
+    screen_extensions: ScreenExtensions,
+}
+
+/// The extensions the bridge runs: their rules in the screen state, their
+/// host sides beside it.
+#[derive(Default)]
+struct ScreenExtensions {
+    rules: Vec<Box<dyn ExtensionRules + Send>>,
+    host: Vec<Arc<dyn HostExtension>>,
 }
 
 /// What the app binary is, as the screen state is told it.
@@ -449,18 +466,40 @@ impl StartSteps for RealSteps<'_> {
             unreachable!("run_steps starts the engine and sign-in first");
         };
         let opened_attachments = self.opened_attachments.take();
-        start_bridge_and_window(self.app, &self.pending, engine, sign_in, opened_attachments)
+        let extensions = std::mem::take(&mut self.pending.screen_extensions);
+        start_bridge_and_window(
+            self.app,
+            &self.pending,
+            BridgeParts {
+                engine,
+                sign_in,
+                opened_attachments,
+                extensions,
+            },
+        )
     }
+}
+
+/// What the earlier start-up steps made for the bridge.
+struct BridgeParts {
+    engine: EngineLink,
+    sign_in: SignInSetup,
+    opened_attachments: Option<PathBuf>,
+    extensions: ScreenExtensions,
 }
 
 /// Start the bridge on the running engine, then open the window.
 fn start_bridge_and_window(
     app: &mut App,
     pending: &PendingStart,
-    engine: EngineLink,
-    sign_in: SignInSetup,
-    opened_attachments: Option<PathBuf>,
+    parts: BridgeParts,
 ) -> tauri::Result<()> {
+    let BridgeParts {
+        engine,
+        sign_in,
+        opened_attachments,
+        extensions,
+    } = parts;
     let mock = pending.choice.is_mock();
     let settings_path = settings_store::settings_path(mock);
     let defaults = if mock {
@@ -487,7 +526,8 @@ fn start_bridge_and_window(
             .screen
             .app_config(engine.has_accounts, alcedo_core::system_zone_name()),
         settings,
-    );
+    )
+    .with_extension_rules(extensions.rules);
     // Made here, in one place, so a mock run can only ever get a folder under
     // its config folder.
     let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
@@ -517,6 +557,7 @@ fn start_bridge_and_window(
             clock: Local::now,
             sign_in,
             opened_attachments,
+            host_extensions: extensions.host,
         },
     );
     app.manage(bridge.clone());

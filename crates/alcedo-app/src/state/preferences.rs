@@ -72,6 +72,8 @@ pub(super) struct Preferences {
     /// The tab shown, kept while the window is closed; none before the first
     /// opening (General).
     tab: Option<PreferencesTab>,
+    /// An extension's page shown in place of `tab`, by its tab id.
+    extension_tab: Option<String>,
     /// The window as last sent.
     shown: Option<PreferencesDto>,
 }
@@ -235,6 +237,9 @@ pub(super) fn act<Tz: TimeZone>(
             return snippets_prefs::close(state, id, dialog, out);
         }
         PreferencesAction::ShowTab { tab } => return show_tab(state, tab, out),
+        PreferencesAction::ShowExtensionTab { id } => {
+            return show_extension_tab(state, id, out);
+        }
         PreferencesAction::Set { change } => return set(state, change, now, out),
         PreferencesAction::Search { query } => search(state, &query),
         PreferencesAction::OpenSearchResult { result } => open_result(state, result),
@@ -304,6 +309,25 @@ fn show_tab(
     }
     tracing::debug!(tab = ?tab, "preferences: tab shown");
     state.preferences.tab = Some(tab);
+    state.preferences.extension_tab = None;
+    refresh(state, out);
+    Ok(())
+}
+
+/// An extension's tab; only one an extension lists now.
+fn show_extension_tab(
+    state: &mut AppState,
+    id: String,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if !state.extension_tab_dtos().iter().any(|tab| tab.id == id) {
+        return Err(IntentError::UnknownExtensionTab);
+    }
+    if window(state).is_some_and(|window| window.page.is_some()) {
+        return Ok(());
+    }
+    tracing::debug!(tab = %id, "preferences: extension tab shown");
+    state.preferences.extension_tab = Some(id);
     refresh(state, out);
     Ok(())
 }
@@ -529,6 +553,7 @@ impl AppState {
                 }
             })
             .collect();
+        let extension_tabs = self.extension_tab_dtos();
         Some(PreferencesDto {
             id: window.id,
             labels: PreferencesLabels {
@@ -595,6 +620,10 @@ impl AppState {
                 }
             }),
             reveal: window.reveal.clone(),
+            extension_tab: self.preferences.extension_tab.clone().filter(|id| {
+                window.page.is_none() && extension_tabs.iter().any(|tab| &tab.id == id)
+            }),
+            extension_tabs,
         })
     }
 

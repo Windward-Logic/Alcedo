@@ -9,23 +9,10 @@
 
 use std::sync::Arc;
 
+use alcedo_app::extension_rules::ExtensionRules;
 use alcedo_sync::SyncExtensions;
 
-/// The screen state's synchronous decisions for one extension: pure rules,
-/// no I/O. Only its name so far; the hooks come with the contract that
-/// carries them (and the trait moves into `alcedo-app` then).
-pub trait ExtensionRules {
-    /// The extension's name, as its messages carry it.
-    fn name(&self) -> &'static str;
-}
-
-/// The app-side work of one extension that needs I/O (secrets the user
-/// types, sign-in, events). Only its name so far; its requests come with the
-/// contract that carries them.
-pub trait HostExtension: Send + Sync {
-    /// The extension's name, as its messages carry it.
-    fn name(&self) -> &'static str;
-}
+use crate::host_extension::HostExtension;
 
 /// Everything an app binary adds, by layer.
 #[derive(Default)]

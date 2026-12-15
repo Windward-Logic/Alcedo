@@ -76,6 +76,7 @@ pub(super) fn idle_bridge_with(
         autosave_pauses: AutosavePauses::default(),
         sign_in: demo_sign_in(),
         signing_in: HashMap::new(),
+        host_extensions: Vec::new(),
         replies: requests_tx.downgrade(),
     };
     Idle {
@@ -251,6 +252,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
             clock: fixed_now,
             sign_in: demo_sign_in(),
             opened_attachments: None,
+            host_extensions: Vec::new(),
         },
     );
     let sink = sink.lock().unwrap().take().expect("the seams were built");
@@ -319,6 +321,7 @@ async fn the_network_state_at_start_is_on_the_first_screen() {
             clock: fixed_now,
             sign_in: demo_sign_in(),
             opened_attachments: None,
+            host_extensions: Vec::new(),
         },
     );
 

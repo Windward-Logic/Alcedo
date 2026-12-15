@@ -96,6 +96,7 @@ export function senderPopover(overrides: Partial<SenderPopoverDto> = {}): Sender
     allow_remote_images: true,
     contact: 'Zu Kontakten hinzufügen',
     opens_contact: false,
+    extension_actions: [],
     ...overrides,
   };
 }

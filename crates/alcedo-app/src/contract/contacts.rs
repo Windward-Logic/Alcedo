@@ -386,6 +386,9 @@ pub struct SenderPopoverDto {
     /// The contact button opens a stored contact (`ViewSender`) rather than
     /// the add dialog (`AddSender`).
     pub opens_contact: bool,
+    /// Extensions' buttons for the address; each runs its `action` with
+    /// `RunAction`.
+    pub extension_actions: Vec<super::MenuItemDto>,
 }
 
 /// "Add contact" from the sender popover (GNOME's `prompt_add_contact`).
