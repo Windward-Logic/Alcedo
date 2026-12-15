@@ -52,6 +52,8 @@ describe('applyPatch', () => {
       keyboard: null,
       search: null,
       reveal: null,
+      extension_tabs: [],
+      extension_tab: null,
     };
     const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });
     if (opened.kind !== 'applied') throw new Error(opened.kind);
