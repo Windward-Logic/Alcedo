@@ -433,7 +433,7 @@ mod tests {
     /// must name this folder (`%APPDATA%` is the config folder there).
     #[test]
     fn the_uninstaller_removes_this_settings_folder() {
-        let hooks = include_str!("../windows/hooks.nsh");
+        let hooks = include_str!("../../windows/hooks.nsh");
         let folder = format!("RMDir /r \"$APPDATA\\{CONFIG_FOLDER}\"");
         assert!(hooks.contains(&folder), "no {folder}");
     }

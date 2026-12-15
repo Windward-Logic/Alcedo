@@ -9,6 +9,9 @@
 //! launch was handed over.
 //!
 //! `ALCEDO_MOCK` starts the mock engine and never opens the mail store.
+//!
+//! The app binary gives its own context (conf, capabilities, front end) and
+//! extensions to [`run_with`]; nothing here names a binary.
 
 mod instance;
 #[cfg(test)]
@@ -25,11 +28,13 @@ use alcedo_app::state::desktop::window_state::MainWindowEvent;
 use alcedo_app::state::{AppConfig, AppState};
 use alcedo_app::window_state::{Placing, Rect, SavedWindow, restore_plan};
 use alcedo_i18n::{tr, trf};
+use alcedo_sync::SyncExtensions;
 use chrono::Local;
-use tauri::{App, AppHandle, Manager, Monitor, RunEvent, Wry};
+use tauri::{App, AppHandle, Manager, Monitor, PackageInfo, RunEvent, Wry};
 
 use crate::bridge::{self, BridgeConfig, BridgeHandle};
 use crate::engine::{self, EngineChoice, EngineLink, StartError};
+use crate::extensions::DesktopExtensions;
 use crate::host::TauriHost;
 use crate::legal_page::ThirdPartyNotice;
 use crate::main_window_rebuild::MainWindowRebuild;
@@ -97,11 +102,10 @@ pub(crate) fn run_steps(steps: &mut impl StartSteps) -> Result<Started, StartFai
     Ok(Started::Running)
 }
 
-/// Start the app and block until it quits.
-pub fn run() {
-    // Only builds the app's context (it names the resource folder); no
-    // thread starts here.
-    let context = tauri::generate_context!();
+/// Start the app with the binary's `context` (its own conf, capabilities
+/// and front end, from `tauri::generate_context!()`) and `extensions`, and
+/// block until it quits.
+pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
     // First, while the process has one thread: it calls setlocale.
     let text = text::set_up_text(crate::I18N_DOMAIN, context.package_info());
 
@@ -122,6 +126,13 @@ pub fn run() {
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
     text.report();
+    tracing::info!(
+        sync = extensions.sync.commands.len(),
+        host = extensions.host.len(),
+        rules = extensions.rules.len(),
+        is_pro = extensions.is_pro,
+        "desktop extensions"
+    );
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
@@ -155,14 +166,19 @@ pub fn run() {
     );
 
     let start = PendingStart {
+        screen: ScreenFacts {
+            mock: choice.is_mock(),
+            build: BuildFacts::new(context.package_info(), &extensions),
+            avatar_key,
+            ui_language: text.ui_language(),
+            has_third_party_licenses: has_notice,
+        },
         choice,
         choices: choices.clone(),
         e2e,
         runtime: runtime.handle().clone(),
         trusted: trusted.clone(),
-        avatar_key,
-        ui_language: text.ui_language(),
-        has_third_party_licenses: has_notice,
+        sync: extensions.sync,
     };
     // Before the builder: a second start can hand over its launch from
     // `build()` on, before the bridge exists.
@@ -289,11 +305,55 @@ struct PendingStart {
     e2e: E2eSwitches,
     runtime: tokio::runtime::Handle,
     trusted: TrustedOrigins,
+    screen: ScreenFacts,
+    /// The binary's engine extensions, taken by the engine step.
+    sync: SyncExtensions,
+}
+
+/// What the app binary is, as the screen state is told it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BuildFacts {
+    /// The binary's own version (its conf, else its package), so another
+    /// app's About shows its own rather than this library's.
+    version: String,
+    /// The paid edition is installed, so "Get Pro" is not offered.
+    is_pro: bool,
+}
+
+impl BuildFacts {
+    fn new(package: &PackageInfo, extensions: &DesktopExtensions) -> Self {
+        Self {
+            version: package.version.to_string(),
+            is_pro: extensions.is_pro,
+        }
+    }
+}
+
+/// What the screen state is told at start, beside what the engine found.
+struct ScreenFacts {
+    mock: bool,
+    build: BuildFacts,
     avatar_key: AvatarKey,
     /// The language every window shows, from the text set up first.
     ui_language: UiLanguage,
     /// The licence notice is shipped, so About has its row.
     has_third_party_licenses: bool,
+}
+
+impl ScreenFacts {
+    fn app_config(&self, had_accounts: bool, time_zone: Option<String>) -> AppConfig {
+        AppConfig {
+            mail_origin: mail_origin().to_string(),
+            mock: self.mock,
+            had_accounts,
+            pro_installed: self.build.is_pro,
+            version: self.build.version.clone(),
+            has_third_party_licenses: self.has_third_party_licenses,
+            avatar_key: self.avatar_key.clone(),
+            time_zone,
+            ui_language: self.ui_language,
+        }
+    }
 }
 
 impl PendingStart {
@@ -362,7 +422,12 @@ impl StartSteps for RealSteps<'_> {
     }
 
     fn start_engine(&mut self) -> Result<(), StartError> {
-        self.engine = Some(engine::start(&self.pending.choice, &self.pending.runtime)?);
+        let extensions = std::mem::take(&mut self.pending.sync);
+        self.engine = Some(engine::start(
+            &self.pending.choice,
+            &self.pending.runtime,
+            extensions,
+        )?);
         Ok(())
     }
 
@@ -418,18 +483,9 @@ fn start_bridge_and_window(
     let saved_window = SavedWindow::from_settings(&settings);
     let spell_language = settings.spell_check_language.clone();
     let state = AppState::new(
-        AppConfig {
-            mail_origin: mail_origin().to_string(),
-            mock,
-            had_accounts: engine.has_accounts,
-            // Only the free build exists on the desktop so far; the paid one sets this.
-            pro_installed: false,
-            version: env!("CARGO_PKG_VERSION").to_string(),
-            has_third_party_licenses: pending.has_third_party_licenses,
-            avatar_key: pending.avatar_key.clone(),
-            time_zone: alcedo_core::system_zone_name(),
-            ui_language: pending.ui_language,
-        },
+        pending
+            .screen
+            .app_config(engine.has_accounts, alcedo_core::system_zone_name()),
         settings,
     );
     // Made here, in one place, so a mock run can only ever get a folder under

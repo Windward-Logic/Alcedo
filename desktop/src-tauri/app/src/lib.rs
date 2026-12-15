@@ -1,6 +1,10 @@
 //! Alcedo desktop app: the Tauri wiring around the bridge. Start-up, in its
 //! named steps, is in `startup.rs`; the operating system's surfaces are
 //! behind the seams of `platform/`.
+//!
+//! A library, so that an app binary brings its own conf, capabilities and
+//! front end (`tauri::generate_context!()`) and its own [`DesktopExtensions`],
+//! then calls [`run_with`]. The free app's binary is `src-tauri/src/main.rs`.
 
 mod avatar_image;
 mod bridge;
@@ -19,6 +23,7 @@ mod e2e_guard;
 mod e2e_sign_in_hold;
 mod editor_page;
 mod engine;
+mod extensions;
 mod help_page;
 mod host;
 mod legal_page;
@@ -48,14 +53,12 @@ use help_page::HelpPage;
 use legal_page::{ThirdPartyNotice, is_notice_path};
 use webview_policy::{TrustedOrigins, is_trusted_ipc_request};
 
+pub use extensions::{DesktopExtensions, ExtensionRules, HostExtension};
+pub use startup::run_with;
+
 /// gettext domain shared with the GNOME app, so the same strings stay
 /// translated. At the crate root: `tr!` looks for it there.
 const I18N_DOMAIN: &str = "alcedo";
-
-/// Start the app and block until it quits.
-pub fn run() {
-    startup::run();
-}
 
 /// The app's commands, refused unless the request comes from the app's own
 /// page. The spike showed the capability file alone lets a frame on the

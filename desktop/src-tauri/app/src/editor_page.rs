@@ -18,8 +18,8 @@ pub const EDITOR_PATH_PREFIX: &str = "/compose/";
 const SCRIPT_PATH: &str = "/compose/editor.js";
 
 /// The two files the GNOME app also uses, from its resource folder.
-const EDITOR_HTML: &str = include_str!("../../../data/resources/compose/editor.html");
-const EDITOR_JS: &str = include_str!("../../../data/resources/compose/editor.js");
+const EDITOR_HTML: &str = include_str!("../../../../data/resources/compose/editor.html");
+const EDITOR_JS: &str = include_str!("../../../../data/resources/compose/editor.js");
 
 /// Where the host's origin goes: right after the charset, before anything runs.
 const CHARSET_META: &str = r#"<meta charset="utf-8" />"#;

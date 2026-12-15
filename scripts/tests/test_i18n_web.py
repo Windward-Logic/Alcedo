@@ -80,10 +80,10 @@ class WebProject(unittest.TestCase):
         (self.root / "po").mkdir()
         (self.root / "crates" / "app" / "src").mkdir(parents=True)
         (self.root / "desktop" / "src").mkdir(parents=True)
-        (self.root / "desktop" / "src-tauri" / "src").mkdir(parents=True)
+        (self.root / "desktop" / "src-tauri" / "app" / "src").mkdir(parents=True)
         self.gnome = i18n.Project.for_repository(self.root, "alcedo", [self.root / "crates" / "app" / "src"], "Alcedo", "GPL")
         self.shared = i18n.Project.for_repository(
-            self.root, "alcedo", [self.root / "desktop" / "src-tauri" / "src"], "Alcedo", "GPL")
+            self.root, "alcedo", [self.root / "desktop" / "src-tauri" / "app" / "src"], "Alcedo", "GPL")
         self.web = i18n.Project(
             self.root, "alcedo-desktop", (self.root / "desktop" / "src",), self.root / "po" / "alcedo-desktop",
             self.root / "target" / "locale", "Alcedo Desktop", "GPL", extractor="ts",
@@ -151,7 +151,7 @@ class WebProject(unittest.TestCase):
 
     def test_check_fails_when_gnomes_catalogue_lacks_a_desktop_rust_message(self):
         self.write_source("t('Send');")
-        (self.root / "desktop" / "src-tauri" / "src" / "lib.rs").write_text('fn f() { tr!("Missing in GNOME"); }')
+        (self.root / "desktop" / "src-tauri" / "app" / "src" / "lib.rs").write_text('fn f() { tr!("Missing in GNOME"); }')
         self.run_command("update")
         self.run_command("compile-json")
         out = io.StringIO()

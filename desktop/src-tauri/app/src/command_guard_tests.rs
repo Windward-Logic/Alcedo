@@ -5,8 +5,12 @@
 //!
 //! Tauri sends `plugin:*` commands to the plugin's own handler, never to the
 //! app's, so a plugin's commands skip the origin guard: only the capability
-//! (pinned in `windows.rs`) stops them. Hence the plugin list is pinned too,
-//! and single instance must be registered before any other plugin.
+//! (pinned by the binary's `config_guard_tests.rs`) stops them. Hence the
+//! plugin list is pinned too, and single instance must be registered before
+//! any other plugin.
+//!
+//! The scan reads this library's `src/` and the free app binary's (`../src/`),
+//! so the binary cannot add a command, a handler or a plugin unnoticed.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -15,13 +19,21 @@ use std::path::{Path, PathBuf};
 /// This file names the patterns it looks for, so it is left out of the scan.
 const THIS_FILE: &str = "command_guard_tests.rs";
 
-/// Every `.rs` file under `src/` but this one, with its text.
+/// Every `.rs` file of the scan but this one, with its text.
 fn sources() -> Vec<(PathBuf, String)> {
     sources_except(THIS_FILE)
 }
 
-/// Every `.rs` file under `src/` but the one named `skip` (a scan names the
-/// patterns it looks for), with its text. Also used by
+/// The folders the scans read: this library's sources, then the free app
+/// binary's (one folder up: the library sits inside the binary's package).
+/// Not `../../src`, which is the web front end.
+pub(crate) fn source_roots() -> [PathBuf; 2] {
+    let library = Path::new(env!("CARGO_MANIFEST_DIR"));
+    [library.join("src"), library.join("../src")]
+}
+
+/// Every `.rs` file under the [`source_roots`] but the one named `skip` (a
+/// scan names the patterns it looks for), with its text. Also used by
 /// `platform/guard_tests.rs`.
 pub(crate) fn sources_except(skip: &str) -> Vec<(PathBuf, String)> {
     fn walk(dir: &Path, skip: &str, found: &mut Vec<(PathBuf, String)>) {
@@ -38,12 +50,15 @@ pub(crate) fn sources_except(skip: &str) -> Vec<(PathBuf, String)> {
         }
     }
     let mut found = Vec::new();
-    walk(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        skip,
-        &mut found,
+    let [library, binary] = source_roots();
+    walk(&library, skip, &mut found);
+    assert!(found.len() > 5, "the scan found the library's sources");
+    let library_files = found.len();
+    walk(&binary, skip, &mut found);
+    assert!(
+        found.len() > library_files,
+        "the scan found the binary's main.rs"
     );
-    assert!(found.len() > 5, "the scan found the sources");
     found
 }
 

@@ -85,7 +85,7 @@ ALCEDO = _alcedo_project()
 def _desktop_project():
     """The desktop app's web text. Its Rust text stays in GNOME's domain."""
     root = ALCEDO.root
-    rust = Project.for_repository(root, "alcedo", [root / "desktop" / "src-tauri" / "src"], "Alcedo", "GPL-3.0-or-later")
+    rust = Project.for_repository(root, "alcedo", [root / "desktop" / "src-tauri" / "app" / "src"], "Alcedo", "GPL-3.0-or-later")
     return Project(
         root, "alcedo-desktop", (root / "desktop" / "src",), root / "po" / "alcedo-desktop",
         root / "target" / "locale", "Alcedo Desktop", "GPL-3.0-or-later",

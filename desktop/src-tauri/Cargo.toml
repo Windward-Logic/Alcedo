@@ -9,13 +9,11 @@ publish = false
 
 # Its own workspace: Tauri's crates stay out of the GNOME app's Cargo.lock.
 [workspace]
-members = ["native-secrets", "native-desktop", "tray-features"]
-# Tests, clippy and builds of this folder cover the native crates too.
-default-members = [".", "native-secrets", "native-desktop"]
-
-[lib]
-name = "alcedo_desktop"
-path = "src/lib.rs"
+# The library holds the app; this package is only the thin binary (its build
+# script, conf, capabilities and `generate_context!()`).
+members = ["app", "native-secrets", "native-desktop", "tray-features"]
+# Tests, clippy and builds of this folder cover the library and the native crates too.
+default-members = [".", "app", "native-secrets", "native-desktop"]
 
 [[bin]]
 name = "alcedo-desktop"
@@ -25,63 +23,12 @@ path = "src/main.rs"
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-alcedo-app = { path = "../../crates/alcedo-app", features = ["tray"] }
-alcedo-core = { path = "../../crates/alcedo-core" }
-alcedo-i18n = { path = "../../crates/alcedo-i18n" }
-# The macOS Keychain and Windows Credential Manager calls (secret_stores/).
-alcedo-native-secrets = { path = "native-secrets" }
-# Notifications with buttons, clipboard and network state on Windows and macOS.
-alcedo-native-desktop = { path = "native-desktop" }
-# Tauri's tray feature on Windows and macOS (kept out of this manifest on purpose).
-alcedo-tray-features = { path = "tray-features" }
-alcedo-oauth = { path = "../../crates/alcedo-oauth" }
-alcedo-store = { path = "../../crates/alcedo-store" }
-alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
-# AES-256-GCM for the secrets vault (secret_vault/): the crate rustls already
-# uses here, with the features rustls turns on, so the lock gains no name.
-aws-lc-rs = { version = "1.18", default-features = false, features = ["aws-lc-sys"] }
-# The help page's script hash in its CSP (help_page.rs): the version the
-# workspace's other crates use, already in this lock.
-base64 = "0.22"
+alcedo-desktop-app = { path = "app" }
+# Direct on purpose: tauri-build panics without DEP_TAURI_DEV, and reads the
+# core permission files from DEP_TAURI_*; Cargo gives DEP_* only to direct
+# dependents. The same version as the library's.
 tauri = { version = "2.13", features = [] }
-tauri-plugin-opener = "2.7"
-# A second launch hands its arguments to the running app (needs Rust 1.90; a
-# later 2.5.x may move to zbus 6, so the version is exact).
-tauri-plugin-single-instance = "=2.5.5"
-chrono = { version = "0.4", features = ["serde"] }
-directories = "6"
-flume = "0.11"
-# Chip photos (avatar_image.rs): decode, turn upright, crop and write PNG, as
-# GNOME does with GdkPixbuf. Only the four picture types GNOME offers.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-# Native error dialog at start-up (the Tauri dialog plugin needs Rust 1.94).
-rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
-rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-# Account ids in the secrets vault (the type the SecretStore trait uses; already in the lock).
-uuid = "1"
-# Wipes the vault key and decrypted secrets from memory (already in the lock).
-zeroize = "1.9"
-
-# Rounded window corners (window_frame.rs): the same GTK 3 bindings Tauri uses.
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = "0.19"
-# Spell checking (spell_check.rs): the WebKitGTK bindings Tauri already uses.
-# gtk also gives gio for the badge and the network monitor.
-webkit2gtk = "3.1"
-# The notification proxy (platform/linux/notifications.rs); already in the lock.
-zbus = "5.19"
-# StreamExt for zbus's signal streams; already in the lock.
-futures-util = "0.3"
 
 [dev-dependencies]
-# The shared SecretStore behaviour tests, run against the vault.
-alcedo-oauth = { path = "../../crates/alcedo-oauth", features = ["test-support"] }
-tempfile = "3"
-# Paused time, so the autosave pauses are tested without waiting.
-tokio = { version = "1", features = ["test-util"] }
+# The guard tests on this package's conf and capability files.
+serde_json = "1"

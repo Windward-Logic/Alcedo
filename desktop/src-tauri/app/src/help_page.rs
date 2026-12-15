@@ -19,7 +19,7 @@ use crate::protocol::{not_found, with_common_headers};
 pub const HELP_PATH: &str = "/help/";
 
 /// The page GNOME's help window shows (`crates/alcedo-ui/src/help.rs`).
-const HELP_HTML: &str = include_str!("../../../data/resources/help/index.html");
+const HELP_HTML: &str = include_str!("../../../../data/resources/help/index.html");
 
 /// The page's root element, and the same in the dark theme (GNOME adds the
 /// class with injected script; here the page is served with it).

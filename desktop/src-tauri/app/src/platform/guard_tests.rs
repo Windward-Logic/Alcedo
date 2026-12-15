@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::command_guard_tests::sources_except;
+use crate::command_guard_tests::{source_roots, sources_except};
 
 /// This file names the patterns it looks for.
 const THIS_FILE: &str = "guard_tests.rs";
@@ -44,12 +44,16 @@ fn sources() -> Vec<(PathBuf, String)> {
     sources_except(THIS_FILE)
 }
 
+/// A library file by its path under `src/`; a binary file as `bin:` and its
+/// path under the binary's `src/`, so it never passes for a library file.
 fn relative(path: &Path) -> String {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    path.strip_prefix(&src)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
+    let [library, binary] = source_roots();
+    let (prefix, rest) = match (path.strip_prefix(&library), path.strip_prefix(&binary)) {
+        (Ok(rest), _) => ("", rest),
+        (_, Ok(rest)) => ("bin:", rest),
+        _ => ("", path),
+    };
+    format!("{prefix}{}", rest.to_string_lossy().replace('\\', "/"))
 }
 
 /// Each type that implements a seam, with the file it does so in. The

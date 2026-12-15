@@ -502,7 +502,7 @@ mod tests {
     /// the person's secrets behind.
     #[test]
     fn the_uninstaller_removes_this_vault_and_its_key() {
-        let hooks = include_str!("../../windows/hooks.nsh");
+        let hooks = include_str!("../../../windows/hooks.nsh");
         let target = format!(
             "\"{}/{VAULT_KEY_ITEM}\"",
             alcedo_oauth::secrets::APPLICATION

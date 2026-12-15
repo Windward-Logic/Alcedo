@@ -728,7 +728,7 @@ struct ScreenState {
 
 const SCREEN_FIXTURE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../src/test/fixtures/standard.json"
+    "/../../src/test/fixtures/standard.json"
 );
 
 /// The zone the committed fixture has always been made in. Date labels

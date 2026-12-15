@@ -102,6 +102,16 @@ dependencies = [
 name = "alcedo-desktop"
 version = "1.0.25"
 dependencies = [
+ "alcedo-desktop-app",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+]
+
+[[package]]
+name = "alcedo-desktop-app"
+version = "1.0.25"
+dependencies = [
  "alcedo-app",
  "alcedo-core",
  "alcedo-i18n",
@@ -124,7 +134,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
- "tauri-build",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tempfile",

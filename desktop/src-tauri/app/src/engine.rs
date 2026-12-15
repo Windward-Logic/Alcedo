@@ -109,46 +109,70 @@ pub enum StartError {
 }
 
 /// Start the chosen engine on `runtime`. The real engine opens the mail store
-/// first; mock engines never touch it.
-pub fn start(choice: &EngineChoice, runtime: &Handle) -> Result<EngineLink, StartError> {
-    let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
-    let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
-    let has_accounts = match choice {
+/// first and runs the app's `extensions`; mock engines never touch the store
+/// and run no extension.
+pub fn start(
+    choice: &EngineChoice,
+    runtime: &Handle,
+    extensions: SyncExtensions,
+) -> Result<EngineLink, StartError> {
+    match choice {
         EngineChoice::Real => {
             let store = StoreHandle::try_open_xdg().map_err(classify_store_error)?;
-            let has_accounts = store_has_accounts(&store, runtime);
-            SyncRuntime::start(
-                runtime.clone(),
-                store,
-                event_tx,
-                cmd_rx,
-                cmd_tx.clone(),
-                SyncExtensions::default(),
-            );
-            has_accounts
+            Ok(start_real(store, runtime, extensions))
         }
         EngineChoice::Mock(kind) => {
-            let mut fixture = fixture(kind);
-            // Queued sends live in the throwaway config folder, so one queued
-            // before a kill is still there at the next start.
-            fixture.compose.queued_sends_file =
-                local_files::mock_queued_sends_file(settings_store::config_dir().as_deref());
-            let has_accounts = !fixture.accounts.is_empty();
-            MockEngine::start_with_deliveries(
-                runtime.clone(),
-                event_tx,
-                cmd_rx,
-                e2e_deliveries(),
-                fixture,
-            );
-            has_accounts
+            if !extensions.commands.is_empty() || extensions.server_rules.is_some() {
+                tracing::info!(
+                    extensions = extensions.commands.len(),
+                    "the demo engine runs no sync extension"
+                );
+            }
+            Ok(start_mock(kind, runtime))
         }
-    };
-    Ok(EngineLink {
+    }
+}
+
+/// The real engine on an open `store`.
+fn start_real(store: StoreHandle, runtime: &Handle, extensions: SyncExtensions) -> EngineLink {
+    let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
+    let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
+    let has_accounts = store_has_accounts(&store, runtime);
+    tracing::info!(
+        extensions = extensions.commands.len(),
+        server_rules = extensions.server_rules.is_some(),
+        "starting the mail engine"
+    );
+    SyncRuntime::start(
+        runtime.clone(),
+        store,
+        event_tx,
+        cmd_rx,
+        cmd_tx.clone(),
+        extensions,
+    );
+    EngineLink {
         events: event_rx,
         commands: cmd_tx,
         has_accounts,
-    })
+    }
+}
+
+fn start_mock(kind: &MockKind, runtime: &Handle) -> EngineLink {
+    let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
+    let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
+    let mut fixture = fixture(kind);
+    // Queued sends live in the throwaway config folder, so one queued
+    // before a kill is still there at the next start.
+    fixture.compose.queued_sends_file =
+        local_files::mock_queued_sends_file(settings_store::config_dir().as_deref());
+    let has_accounts = !fixture.accounts.is_empty();
+    MockEngine::start_with_deliveries(runtime.clone(), event_tx, cmd_rx, e2e_deliveries(), fixture);
+    EngineLink {
+        events: event_rx,
+        commands: cmd_tx,
+        has_accounts,
+    }
 }
 
 /// New mail an e2e check asks the demo for (debug builds only).
@@ -236,6 +260,55 @@ mod tests {
         runtime.block_on(store.upsert_account(&account)).unwrap();
 
         assert!(store_has_accounts(&store, runtime.handle()));
+    }
+
+    /// Records that the engine started it.
+    struct StartRecorder(flume::Sender<()>);
+
+    impl alcedo_sync::SyncExtension for StartRecorder {
+        fn name(&self) -> &'static str {
+            "recorder"
+        }
+
+        fn start(
+            &self,
+            _ctx: alcedo_sync::SyncContext,
+        ) -> alcedo_sync::server_rules::BoxFuture<'_, ()> {
+            let _ = self.0.send(());
+            Box::pin(std::future::ready(()))
+        }
+
+        fn handle_command(
+            &self,
+            _payload: serde_json::Value,
+            _ctx: alcedo_sync::SyncContext,
+        ) -> alcedo_sync::server_rules::BoxFuture<'_, ()> {
+            Box::pin(std::future::ready(()))
+        }
+    }
+
+    /// The real engine, on a throwaway store with no account (so it reads no
+    /// secret), runs the extensions it is given.
+    #[test]
+    fn engine_starts_the_given_sync_extensions() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = StoreHandle::try_open_path(&dir.path().join("mail.db")).unwrap();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let (started_tx, started_rx) = flume::bounded(1);
+        let extensions = SyncExtensions {
+            commands: vec![std::sync::Arc::new(StartRecorder(started_tx))],
+            ..SyncExtensions::default()
+        };
+
+        let _link = start_real(store, runtime.handle(), extensions);
+
+        started_rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the engine started the extension");
     }
 
     #[test]

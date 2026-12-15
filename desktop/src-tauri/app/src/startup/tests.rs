@@ -191,3 +191,39 @@ fn a_second_launch_on_a_fresh_database_leaves_no_file() {
     assert!(!database.exists());
     assert!(!database.parent().unwrap().exists());
 }
+
+/// The binary's extensions decide what the screen state is told: the free
+/// app's none leave "Get Pro" on offer, the paid edition's take it away.
+#[test]
+fn free_build_reports_not_pro() {
+    let package = PackageInfo {
+        name: "Alcedo".into(),
+        version: "9.8.7".parse().expect("a version"),
+        authors: "",
+        description: "",
+        crate_name: "alcedo-desktop",
+    };
+    let config = |extensions: &DesktopExtensions| {
+        ScreenFacts {
+            mock: false,
+            build: BuildFacts::new(&package, extensions),
+            avatar_key: AvatarKey::from_bytes([7; AVATAR_KEY_HEX_LEN / 2]),
+            ui_language: UiLanguage::default(),
+            has_third_party_licenses: false,
+        }
+        .app_config(true, None)
+    };
+
+    let free = config(&DesktopExtensions::default());
+    assert!(!free.pro_installed);
+    assert_eq!(
+        free.version, "9.8.7",
+        "the binary's version, not the library's"
+    );
+
+    let pro = config(&DesktopExtensions {
+        is_pro: true,
+        ..DesktopExtensions::default()
+    });
+    assert!(pro.pro_installed);
+}
