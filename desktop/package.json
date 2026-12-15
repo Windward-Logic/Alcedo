@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:test-ext": "vite build --config vite.test-ext.config.ts",
     "check": "tsc --noEmit && eslint . && vitest run",
     "test": "vitest run",
     "tauri": "tauri",

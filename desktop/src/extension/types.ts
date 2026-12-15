@@ -20,7 +20,7 @@ export interface ExtensionHost {
    * returns the function that stops it. */
   subscribe(handler: (payload: unknown) => void): () => void;
   /** Builds a `t` for the current UI language from this extension's own texts. */
-  t(catalogues: ExtensionCatalogues): Translate;
+  t: (catalogues: ExtensionCatalogues) => Translate;
   /** A short message over the bottom of the main window. */
   toast(text: string): void;
   /** Shows the extension list `id` (the id its Rust side gave the view). */

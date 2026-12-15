@@ -19,6 +19,8 @@ if [ "${1:-}" = --seed-and-run ]; then
   DB="$ALCEDO_E2E_SANDBOX/mail.db"
   "$ALCEDO_SEED_BIN" "$DB" || exit 1
   export ALCEDO_DB="$DB"
+  # Tells run-e2e.sh to use the real engine on this file (and only this file).
+  export ALCEDO_E2E_SEEDED=1
   exec "$@"
 fi
 

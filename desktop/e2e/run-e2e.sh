@@ -18,6 +18,9 @@
 # password one the mock server takes.
 # server-rules.mjs runs on ALCEDO_MOCK=server-rules: Alice's server has another
 # program's filters, and Replace puts the demo's rules there.
+# extension.mjs runs through seeded.sh (e2e/seeded.sh e2e/headless.sh e2e/run-e2e.sh
+# extension.mjs) against the test binary: APP=.../alcedo-desktop-test-ext, the real
+# engine and the seeded demo database; the accounts are offline at once.
 # Every run also has fake-desktop-bus.py on the private bus (a notification
 # server and a tray watcher, which the headless shell lacks); it is stopped,
 # and checked gone, when the run ends. desktop-bus.mjs checks it answers.
@@ -109,8 +112,17 @@ export PATH="$WORK/bin:$PATH"
 # Also where an e2e run's file opener writes each file it opens (one path a
 # line): attachments never reach a real program.
 export E2E_OPENED_LOG="$WORK/opened.log"
-# Mock engine and throwaway settings only: the real mail store is never opened.
-export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
+# Mock engine and throwaway settings. The one exception is a seeded run
+# (seeded.sh, for extension.mjs): the real engine on the demo database that
+# seeded.sh wrote INSIDE this sandbox. ALCEDO_DB must name a file there, or the
+# run falls back to the mock engine: the owner's own mail store is never opened.
+if [ -n "${ALCEDO_DB:-}" ] && [ "${ALCEDO_E2E_SEEDED:-}" = 1 ] && [ -f "$ALCEDO_DB" ] &&
+  [ "$(dirname "$(realpath "$ALCEDO_DB")")" = "$(realpath "$ALCEDO_E2E_SANDBOX")" ]; then
+  unset ALCEDO_MOCK
+else
+  unset ALCEDO_DB ALCEDO_E2E_SEEDED
+  export ALCEDO_MOCK=${ALCEDO_MOCK:-1}
+fi
 export ALCEDO_DESKTOP_CONFIG_DIR="$WORK/config"
 # A second guard: whatever asks the system for the user's data folder (local
 # compose drafts, the webview's own storage) gets the throwaway one.

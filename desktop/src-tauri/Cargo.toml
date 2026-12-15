@@ -11,7 +11,9 @@ publish = false
 [workspace]
 # The library holds the app; this package is only the thin binary (its build
 # script, conf, capabilities and `generate_context!()`).
-members = ["app", "native-secrets", "native-desktop", "tray-features"]
+# "../test-extension" is the echo test binary: a member (one lock) but never a
+# default member, and never bundled.
+members = ["app", "native-secrets", "native-desktop", "tray-features", "../test-extension"]
 # Tests, clippy and builds of this folder cover the library and the native crates too.
 default-members = [".", "app", "native-secrets", "native-desktop"]
 

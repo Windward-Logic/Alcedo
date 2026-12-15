@@ -125,6 +125,16 @@ has a do-nothing default, so the app runs unchanged with none.
   groups and whole preference pages, help sections and help-window header widgets, mail-window views
   (`MailView::Extension`, filled by `EnvelopeListKind::Extension` lists), message and address actions, and
   extension events. `MailContext` lets hooks send commands, open their views and show toasts.
+- **Desktop** (Tauri app, `desktop/src-tauri/app`): `alcedo_desktop_app::run_with(context, DesktopExtensions)` starts
+  the app from a thin binary that owns its conf, capabilities and web build. `DesktopExtensions` carries an
+  extension's three Rust sides: `ExtensionRules` (`alcedo_app::extension_rules`, pure screen decisions: sidebar
+  lists, menu actions, Preferences pages, header toggle), `HostExtension` (I/O on the app side, through a
+  `HostContext`) and `SyncExtension` (the engine side, as above). Its web side is a `WebExtension` passed to
+  `bootstrap` (`desktop/src/extension`, the SDK: `host.send`, `subscribe`, `toast`, `openView`). Payloads are JSON,
+  capped at 64 KB; an unknown extension name is refused. Nothing reaches the page unless the rules forward it.
+  Extension code is trusted: it is built into the binary and its web code is bundled at build time, never loaded at
+  run time, and it adds no command, capability or CSP entry. `desktop/test-extension` is the public proof: the
+  "echo" extension on a separate test binary (`alcedo-desktop-test-ext`, never bundled), driven by `e2e/extension.mjs`.
 - **Commands and events** (`alcedo-core::ExtensionMessage`): `UiCommand::Extension` and `SyncEvent::Extension`
   carry a JSON payload addressed to one extension by name.
 - **Sync** (`alcedo-sync::extension`): `SyncExtension` handles that extension's commands with a `SyncContext`
@@ -155,6 +165,7 @@ reason to add a stable hook instead.
 |---|---|---|
 | Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
 | UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
+| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`), `alcedo_app::extension_views::MailViewSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`WebExtension`, `ExtensionHost`) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |

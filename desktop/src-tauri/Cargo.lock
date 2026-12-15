@@ -148,6 +148,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alcedo-desktop-test-ext"
+version = "1.0.25"
+dependencies = [
+ "alcedo-app",
+ "alcedo-core",
+ "alcedo-desktop-app",
+ "alcedo-sync",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "uuid",
+]
+
+[[package]]
 name = "alcedo-html"
 version = "1.0.25"
 dependencies = [

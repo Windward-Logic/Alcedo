@@ -1,0 +1,35 @@
+[package]
+name = "alcedo-desktop-test-ext"
+version = "1.0.25"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.93"
+description = "Test binary: the desktop app plus the echo extension, to prove the extension seam in end-to-end runs. Never bundled or shipped."
+publish = false
+# The desktop workspace (and its lock) is the thin binary's, so this package
+# resolves the same crate versions. It is a member but not a default member:
+# plain `cargo test` and `cargo build` of src-tauri never build it, because
+# `generate_context!()` needs this package's own web build (`dist-test-ext`).
+workspace = "../src-tauri"
+
+[lib]
+name = "alcedo_test_extension"
+path = "src/lib.rs"
+
+[[bin]]
+name = "alcedo-desktop-test-ext"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+alcedo-desktop-app = { path = "../src-tauri/app" }
+alcedo-app = { path = "../../crates/alcedo-app" }
+alcedo-core = { path = "../../crates/alcedo-core" }
+alcedo-sync = { path = "../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = "1"
+# Direct on purpose, as in the thin binary: tauri-build needs DEP_TAURI_*.
+tauri = { version = "2.13", features = [] }

@@ -1,0 +1,71 @@
+//! The "echo" extension: the smallest extension that uses every layer of the
+//! desktop extension seam, so the public repository can prove the seam in
+//! end-to-end runs without any private code.
+//!
+//! One name, `echo`, ties its three sides together:
+//! - [`EchoRules`] (screen rules): the "Echo" list in the sidebar, the "Echo"
+//!   row action and the "Echo" Preferences page;
+//! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
+//!   list from the stored Inbox;
+//! - the web module in `web/`, which draws the Preferences page.
+//!
+//! Test code, built only into `alcedo-desktop-test-ext`, which is never
+//! bundled or shipped.
+
+mod rules;
+mod sync;
+
+use alcedo_core::ExtensionListId;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+pub use rules::EchoRules;
+pub use sync::EchoSync;
+
+/// The extension's name on every side.
+pub const NAME: &str = "echo";
+
+/// The one list this extension shows. Fixed, so the e2e run can name it.
+pub const LIST: ExtensionListId =
+    ExtensionListId(Uuid::from_u128(0xec80_0000_0000_4000_8000_0000_0000_0001));
+
+/// How many Inbox messages the list holds.
+pub const LIST_LENGTH: u32 = 3;
+
+/// What the page and the rules ask of the engine side.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum Request {
+    Ping { n: u32 },
+    Fill { list: ExtensionListId },
+}
+
+/// What the engine side tells the rules.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum Event {
+    Pong { n: u32 },
+}
+
+/// The engine side's answer to `request` that needs no store: `Ping{n}` is
+/// answered with `Pong{n}`.
+pub fn reply_to(request: &Request) -> Option<Event> {
+    match request {
+        Request::Ping { n } => Some(Event::Pong { n: *n }),
+        Request::Fill { .. } => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ping_answers_pong() {
+        assert_eq!(
+            reply_to(&Request::Ping { n: 7 }),
+            Some(Event::Pong { n: 7 })
+        );
+        assert_eq!(reply_to(&Request::Fill { list: LIST }), None);
+    }
+}

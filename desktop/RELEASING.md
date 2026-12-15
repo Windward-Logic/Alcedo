@@ -62,6 +62,8 @@ own machine. To build the three Linux packages locally anyway (for testing, neve
 AppImage): `cd desktop && bash scripts/bundle-linux.sh`, then
 `python3 -I scripts/check_packages.py src-tauri/target/release/bundle`.
 
+`desktop/test-extension` (the `alcedo-desktop-test-ext` test binary and its `dist-test-ext` web build) is for end-to-end runs only: it is never a default workspace member, never bundled and never shipped; `e2e/check-release.sh` and `check_packages.py` must find none of it in a release.
+
 The Windows and macOS steps are the commands the workflow runs, from `desktop/`:
 `cargo fetch --locked --manifest-path src-tauri/Cargo.toml` (the licence notice reads the
 fetched crates), `python scripts/bundle_inputs.py`, then
