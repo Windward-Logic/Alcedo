@@ -2,6 +2,9 @@
 //!
 //! - Every demo run (`ALCEDO_MOCK`), on every system: the memory store, so a
 //!   demo never reaches the system's keyring.
+//! - A real run inside an end-to-end sandbox of a debug build, on a database
+//!   inside that sandbox ([`sandbox_allows_memory`]): the memory store, so
+//!   the run never reaches the owner's keyring. A release build never does.
 //! - A real run on Linux: nothing is installed, so the Secret Service keyring
 //!   (oo7) stays the default, as in the GNOME app.
 //! - A real run on macOS: the Keychain, one item per secret ([`keychain`]).
@@ -17,6 +20,8 @@ mod fake_items;
 pub mod keychain;
 pub mod unavailable;
 pub mod windows_vault;
+
+use std::path::{Path, PathBuf};
 
 use alcedo_oauth::secrets::{self, MemoryStore, SecretStore};
 
@@ -73,6 +78,62 @@ pub fn store_plan(choice: &EngineChoice, os: Os) -> StorePlan {
     }
 }
 
+/// Whether a real run may keep its secrets in memory: only a debug build,
+/// with `sandbox` an existing end-to-end sandbox folder and the database
+/// `db` inside it. Both paths are expected in canonical form (see
+/// [`SandboxEnv::from_process`]); a `..` in `db` is refused.
+pub fn sandbox_allows_memory(is_debug: bool, sandbox: Option<&Path>, db: Option<&Path>) -> bool {
+    let (true, Some(sandbox), Some(db)) = (is_debug, sandbox, db) else {
+        return false;
+    };
+    let has_parent_step = db
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir));
+    !has_parent_step && db.starts_with(sandbox) && db != sandbox
+}
+
+/// The run's sandbox settings as read from the environment.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SandboxEnv {
+    sandbox: Option<PathBuf>,
+    db: Option<PathBuf>,
+}
+
+impl SandboxEnv {
+    /// `ALCEDO_E2E_SANDBOX` (kept only when it names an existing folder) and
+    /// `ALCEDO_DB`, both made canonical. A release build reads neither, so
+    /// no setting can reach the memory store there.
+    fn from_process() -> Self {
+        if !cfg!(debug_assertions) {
+            return Self::default();
+        }
+        let sandbox = std::env::var_os("ALCEDO_E2E_SANDBOX")
+            .map(PathBuf::from)
+            .and_then(|p| p.canonicalize().ok())
+            .filter(|p| p.is_dir());
+        // The database may not exist yet, so resolve its folder.
+        let db = std::env::var_os("ALCEDO_DB")
+            .map(PathBuf::from)
+            .and_then(|p| {
+                let name = p.file_name()?.to_owned();
+                let parent = p
+                    .parent()
+                    .filter(|d| !d.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                Some(parent.canonicalize().ok()?.join(name))
+            });
+        Self { sandbox, db }
+    }
+
+    fn allows_memory(&self) -> bool {
+        sandbox_allows_memory(
+            cfg!(debug_assertions),
+            self.sandbox.as_deref(),
+            self.db.as_deref(),
+        )
+    }
+}
+
 /// Install the run's secret store. Call it before `engine::start`: the
 /// engine reads secrets as soon as it runs.
 ///
@@ -81,7 +142,10 @@ pub fn store_plan(choice: &EngineChoice, os: Os) -> StorePlan {
 /// first secret call), and a run must stop rather than keep secrets in a
 /// store it did not choose (a demo in the keyring, or a real run in memory).
 pub fn install_secret_store(choice: &EngineChoice) {
-    let plan = store_plan(choice, Os::current());
+    let mut plan = store_plan(choice, Os::current());
+    if SandboxEnv::from_process().allows_memory() {
+        plan = StorePlan::Memory;
+    }
     tracing::info!(?plan, "choosing the secret store");
     let Some(store) = build(plan) else {
         return;
@@ -128,6 +192,31 @@ mod tests {
                     "{kind:?} on {os:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn memory_secrets_only_inside_the_sandbox_in_debug() {
+        let sandbox = Path::new("/tmp/box");
+        let inside = Path::new("/tmp/box/mail.db");
+        let outside = Path::new("/home/me/.local/share/alcedo/mail.db");
+        // (debug?, sandbox set?, db, expected)
+        let table: [(bool, bool, Option<&Path>, bool); 8] = [
+            (true, true, Some(inside), true),
+            (false, true, Some(inside), false),
+            (true, false, Some(inside), false),
+            (true, true, Some(outside), false),
+            (true, true, None, false),
+            (true, true, Some(Path::new("/tmp/box/../x/mail.db")), false),
+            (true, true, Some(Path::new("/tmp/box2/mail.db")), false),
+            (true, true, Some(sandbox), false),
+        ];
+        for (debug, has_sandbox, db, expected) in table {
+            let got = sandbox_allows_memory(debug, has_sandbox.then_some(sandbox), db);
+            assert_eq!(
+                got, expected,
+                "debug={debug} sandbox={has_sandbox} db={db:?}"
+            );
         }
     }
 
