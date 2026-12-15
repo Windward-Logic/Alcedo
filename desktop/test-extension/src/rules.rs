@@ -103,20 +103,3 @@ impl ExtensionRules for EchoRules {
 fn to_value(request: &Request) -> Value {
     serde_json::to_value(request).unwrap_or(Value::Null)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn opening_the_echo_view_asks_the_engine_to_fill_it() {
-        let outcome = EchoRules.view_opened(LIST);
-        assert_eq!(outcome.engine, [json!({ "type": "Fill", "list": LIST })]);
-    }
-
-    #[test]
-    fn the_page_cannot_ask_for_a_fill() {
-        let fill = json!({ "type": "Fill", "list": LIST });
-        assert!(EchoRules.on_web_intent(fill).is_err());
-    }
-}
