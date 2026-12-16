@@ -4,12 +4,13 @@
 //!
 //! One name, `echo`, ties its three sides together:
 //! - [`EchoRules`] (screen rules): the "Echo" list in the sidebar, the "Echo"
-//!   row action, the "Echo" Preferences page, and the "Echo searches" section
-//!   with its row menu and save item;
+//!   row action, the "Echo" Preferences page, the "Echo searches" section
+//!   with its row menu and save item, the reader bar over mail opened in the
+//!   "Echo" list and the "Echo group" switch under General;
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
 //!   list from the stored Inbox;
-//! - the web module in `web/`, which draws the Preferences page and the
-//!   overlay the save item opens.
+//! - the web module in `web/`, which draws the Preferences page and group,
+//!   the reader bar and the overlay the save item opens.
 //!
 //! Test code, built only into `alcedo-desktop-test-ext`, which is never
 //! bundled or shipped.

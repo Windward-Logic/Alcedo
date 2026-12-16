@@ -495,3 +495,27 @@ describe('PreferencesDialog extension tabs', () => {
     expect(submit).toHaveBeenCalledWith({ type: 'Preferences', id: 2, action: { kind: 'show_extension_tab', id: 'x:main' } });
   });
 });
+
+describe('PreferencesDialog extension groups', () => {
+  const general = (groups: PreferencesDto['extension_groups']) =>
+    preferences({ tabs: [{ tab: 'general', label: 'General' }], tab: 'general', extension_groups: groups });
+
+  it('preferences_group_mounts_only_when_listed', () => {
+    extensionRegistry.install(
+      [{ name: 'x', preferencesGroups: { listed: () => <p>Listed group</p>, other: () => <p>Other group</p> } }],
+      () => {},
+    );
+    const draw = (dto: PreferencesDto) => (
+      <IpcContext.Provider value={fakeIpc().ipc}>
+        <PreferencesDialog preferences={dto} submit={vi.fn(async () => {})} sendAfterBody={vi.fn()} fontPx={14} spellCheck={false} />
+      </IpcContext.Provider>
+    );
+    const { rerender } = render(draw(general([])));
+    expect(screen.queryByText('Listed group')).toBeNull();
+
+    rerender(draw(general([{ id: 'x:listed', extension: 'x', group: 'listed' }])));
+    expect(screen.getByText('Listed group')).toBeInTheDocument();
+    expect(screen.queryByText('Other group')).toBeNull();
+    extensionRegistry.install([], () => {});
+  });
+});

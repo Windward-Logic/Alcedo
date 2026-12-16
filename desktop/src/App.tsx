@@ -27,6 +27,7 @@ import { SourceViewerDialog } from './components/SourceViewerDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { ExtensionOverlays } from './extension/ExtensionOverlays';
+import { ExtensionReaderBars } from './extension/ExtensionReaderBars';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
 import { useRefuseStrayDrops } from './state/dragMessages';
@@ -232,6 +233,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
                       send(opens);
                     }}
                   />}
+                bars={<ExtensionReaderBars messageId={screen.reader?.id ?? null} />}
                 onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
                 onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
                 senderPopover={contacts.sender}

@@ -1,2 +1,9 @@
 // What a web extension imports.
-export type { ExtensionCatalogues, ExtensionHost, ExtensionPageProps, Translate, WebExtension } from './types';
+export type {
+  ExtensionCatalogues,
+  ExtensionHost,
+  ExtensionPageProps,
+  ReaderBarProps,
+  Translate,
+  WebExtension,
+} from './types';

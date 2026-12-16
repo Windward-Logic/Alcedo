@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { ExtensionPageProps, WebExtension } from '../../src/extension';
+import type { ExtensionPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
 
 /** What the Rust side forwards to this page. */
 interface Pong {
@@ -80,8 +80,84 @@ function EchoOverlay({ host }: ExtensionPageProps) {
   );
 }
 
+/** Which message the reader bar is for, if any. */
+interface BarState {
+  type: 'Bar';
+  message: number | null;
+}
+
+/** Whether the group's switch is on. */
+interface SwitchState {
+  type: 'Switch';
+  on: boolean;
+}
+
+function isBarState(payload: unknown): payload is BarState {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Bar';
+}
+
+function isSwitchState(payload: unknown): payload is SwitchState {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Switch';
+}
+
+/** The reader bar: shown while the open message is the one Rust named. */
+function EchoBar({ host, messageId }: ReaderBarProps) {
+  const [named, setNamed] = useState<number | null>(null);
+
+  useEffect(() => {
+    const stop = host.subscribe((payload) => {
+      if (isBarState(payload)) setNamed(payload.message);
+    });
+    host.send({ type: 'GetState' });
+    return stop;
+  }, [host]);
+
+  if (named === null || named !== messageId) return null;
+  return (
+    <div className="echo-bar" role="region" aria-label="Echo bar">
+      Echo bar{' '}
+      <button type="button" className="echo-bar-run" onClick={() => host.toast('Echo bar ran')}>
+        Run echo
+      </button>
+    </div>
+  );
+}
+
+/** The group under General: a switch that shows only what Rust says. */
+function EchoGroup({ host }: ExtensionPageProps) {
+  const [isOn, setOn] = useState(false);
+
+  useEffect(() => {
+    const stop = host.subscribe((payload) => {
+      if (isSwitchState(payload)) setOn(payload.on);
+    });
+    host.send({ type: 'GetState' });
+    return stop;
+  }, [host]);
+
+  return (
+    <section className="prefs-group echo-group">
+      <div className="prefs-group-header">
+        <h3 className="prefs-group-title">Echo group</h3>
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          role="switch"
+          className="echo-switch"
+          checked={isOn}
+          onChange={(event) => host.send({ type: 'SetSwitch', on: event.target.checked })}
+        />{' '}
+        Echo switch
+      </label>
+    </section>
+  );
+}
+
 export const echo: WebExtension = {
   name: 'echo',
   preferencesPages: { echo: EchoPage },
   overlays: EchoOverlay,
+  readerBars: EchoBar,
+  preferencesGroups: { group: EchoGroup },
 };

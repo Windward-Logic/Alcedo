@@ -16,6 +16,10 @@
 // 7. Its row menu offers "Echo menu", which shows a toast.
 // 8. A search for "lunch" shows the Save button; "Save as echo…" opens the extension's
 //    overlay with the query.
+// 9. A message opened in the "Echo" list has the extension's reader bar, whose button
+//    shows a toast; one opened elsewhere has none.
+// 10. General has the "Echo group" switch; its state is Rust's, so it is still on when
+//    Preferences is opened again.
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -43,6 +47,15 @@ try {
   await app.click(await element('button[aria-label="Main Menu"]'));
   await app.click(await byXpath('Preferences in the main menu', menuItem('Preferences')));
   await waitUntil('the Preferences window', () => value(`Boolean(document.querySelector('.prefs-dialog'))`));
+  // 10. The group under General. The offline toasts may lie over it, so it is clicked
+  // from the page.
+  const switchIs = (on) =>
+    waitUntil(`the Echo switch ${on ? 'on' : 'off'}`, async () =>
+      (await value(`document.querySelector('.echo-group .echo-switch')?.checked`)) === on,
+    );
+  await switchIs(false);
+  await app.run(`document.querySelector('.echo-switch').click(); return 1`);
+  await switchIs(true);
   const tab = `//*[contains(@class,"prefs-tabs")]//button[.//span[.="Echo"]]`;
   await waitUntil('the Echo tab to be uncovered', () =>
     value(`(() => {
@@ -59,8 +72,18 @@ try {
     await app.click(await element('.echo-ping'));
     await waitUntil(`"Pong ${n}"`, async () => (await text('.echo-answer')) === `Pong ${n}`);
   }
-  await app.click(await element('.prefs-dialog .round-close'));
-  await waitUntil('Preferences to close', async () => !(await value(`Boolean(document.querySelector('.prefs-dialog'))`)));
+  const closePreferences = async () => {
+    await app.click(await element('.prefs-dialog .round-close'));
+    await waitUntil('Preferences to close', async () => !(await value(`Boolean(document.querySelector('.prefs-dialog'))`)));
+  };
+  await closePreferences();
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  await app.click(await byXpath('Preferences in the main menu', menuItem('Preferences')));
+  await waitUntil('the Preferences window again', () => value(`Boolean(document.querySelector('.prefs-dialog'))`));
+  // It may open on the Echo tab, shown last.
+  await app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === 'General')?.click(); return 1`);
+  await switchIs(true);
+  await closePreferences();
 
   // 3. The Echo row: the Inbox's first three messages.
   await app.click(await byXpath('the Echo row', `//button[contains(@class,"extension-row")][.//span[.="Echo"]]`));
@@ -90,6 +113,23 @@ try {
   await app.click(await byXpath('Echo in the row menu', `//button[@role="menuitem"][.="Echo" or .//*[.="Echo"]]`));
   await waitUntil('the Echo toast', () =>
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith('Echo: '))`),
+  );
+
+  // 9. The reader bar, only over mail opened in the Echo list.
+  const openFirstRow = async () => app.click(await element('.message-list .row:not(.placeholder)'));
+  const hasBar = () => value(`Boolean(document.querySelector('.reader .echo-bar'))`);
+  await closeToasts();
+  await openFirstRow();
+  await app.click(await waitUntil('the Echo bar', () => element('.echo-bar-run').catch(() => null)));
+  await waitUntil('the Echo bar toast', () =>
+    value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo bar ran')`),
+  );
+  await app.click(await element('.everything:not(.extension-row)'));
+  await waitUntil('the Echo list to be left', async () => (await rows()) > 3);
+  await closeToasts();
+  await openFirstRow();
+  await waitUntil('a message without the Echo bar', async () =>
+    (await value(`Boolean(document.querySelector('.reader .reader-subject'))`)) && !(await hasBar()),
   );
 
   // 5. The section of saved searches: fold, unfold, reorder.

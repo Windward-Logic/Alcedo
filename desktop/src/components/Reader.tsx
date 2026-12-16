@@ -24,6 +24,9 @@ interface Props {
   placeholder?: string | null;
   /** The buttons above the message. */
   toolbar?: ReactNode;
+  /** What extensions put between the buttons and the message. It keeps its
+   * place with and without a message, so it stays mounted. */
+  bars?: ReactNode;
   onLoadRemoteImages(id: number): void;
   onAlwaysLoadFrom(emails: string[]): void;
   /** The popover of an address, while one is open. */
@@ -41,6 +44,7 @@ export function Reader({
   reader,
   placeholder,
   toolbar,
+  bars,
   onLoadRemoteImages,
   onAlwaysLoadFrom,
   senderPopover = null,
@@ -51,6 +55,7 @@ export function Reader({
     return (
       <section className="reader empty" aria-label={t('Message')}>
         {toolbar}
+        {bars}
         <div className="reader-nothing">
           {placeholder ? <p className="reader-placeholder">{placeholder}</p> : <p>{t('No message selected')}</p>}
         </div>
@@ -66,6 +71,7 @@ export function Reader({
   return (
     <section className="reader" aria-label={t('Message')}>
       {toolbar}
+      {bars}
       {senderPopover && send && <SenderPopover popover={senderPopover} anchor={anchor} send={send} />}
       <header className="reader-header">
         <div className="reader-heading">

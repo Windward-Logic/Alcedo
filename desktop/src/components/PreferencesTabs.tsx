@@ -2,7 +2,7 @@
 // and rows Rust lists for the shown tab. Each row id has one control in
 // ROW_CONTROLS (tsc fails if a row has none); a control sends the typed
 // setting change, and Rust checks it, keeps it and draws the row again.
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import type { ExtensionTabDto } from '../bindings/ExtensionTabDto';
 import type { HelpTopic } from '../bindings/HelpTopic';
@@ -133,8 +133,8 @@ export function GroupHelp({ topic, label, send }: { topic: HelpTopic; label: str
   return <HelpButton topic={topic} label={label} className="prefs-group-help" send={send} />;
 }
 
-/** The shown tab's groups. */
-export function PreferencesGroups({ preferences, send }: { preferences: PreferencesDto; send: Send }) {
+/** The shown tab's groups; `children` are drawn after them. */
+export function PreferencesGroups({ preferences, send, children }: { preferences: PreferencesDto; send: Send; children?: ReactNode }) {
   const { id, groups, labels } = preferences;
   const change = (change: SettingChange) => send({ type: 'Preferences', id, action: { kind: 'set', change } });
   return (
@@ -150,6 +150,7 @@ export function PreferencesGroups({ preferences, send }: { preferences: Preferen
           help={<GroupHelp topic={preferences.snippets.help} label={labels.help} send={send} />}
         />
       )}
+      {children}
     </div>
   );
 }

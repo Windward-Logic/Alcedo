@@ -31,7 +31,14 @@ export interface ExtensionPageProps {
   host: ExtensionHost;
 }
 
-/** A front-end extension. Its slots: Preferences pages, overlays and patches. */
+/** A reader bar learns which message is open and nothing else of it. */
+export interface ReaderBarProps extends ExtensionPageProps {
+  /** The message in the main window's reader, or `null` with none. */
+  messageId: number | null;
+}
+
+/** A front-end extension. Its slots: Preferences pages and groups, overlays,
+ * reader bars and patches. */
 export interface WebExtension {
   /** The name its Rust side registered under. */
   name: string;
@@ -40,6 +47,13 @@ export interface WebExtension {
   /** Mounted once in the main window, over it: dialogs and the like. It draws
    * nothing until a patch tells it to. */
   overlays?: ComponentType<ExtensionPageProps>;
+  /** Mounted above the main window's reader, not in message windows. It draws
+   * nothing until told. It is remounted after an inline composer, and patches
+   * are not replayed, so it asks its Rust side for its state when it mounts. */
+  readerBars?: ComponentType<ReaderBarProps>;
+  /** Groups under a built-in tab's own (General only, for now), by the group
+   * Rust lists. Mounted each time the tab is shown. */
+  preferencesGroups?: Record<string, ComponentType<ExtensionPageProps>>;
   /** Called for every patch this extension's Rust side forwards. */
   onPatch?: (payload: unknown) => void;
 }

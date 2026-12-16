@@ -3,7 +3,7 @@ import type { ComponentType } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import { createHost } from './host';
-import type { ExtensionHost, ExtensionPageProps, WebExtension } from './types';
+import type { ExtensionHost, ExtensionPageProps, ReaderBarProps, WebExtension } from './types';
 
 type Handler = (payload: unknown) => void;
 
@@ -11,6 +11,18 @@ interface Entry {
   extension: WebExtension;
   host: ExtensionHost;
   subscribers: Set<Handler>;
+}
+
+interface Registered {
+  Component: ComponentType<ExtensionPageProps>;
+  host: ExtensionHost;
+}
+
+/** A slot every extension that has it is mounted in. */
+interface Mounted<Props> {
+  extension: string;
+  Component: ComponentType<Props>;
+  host: ExtensionHost;
 }
 
 export class ExtensionRegistry {
@@ -32,18 +44,34 @@ export class ExtensionRegistry {
   }
 
   /** The page an extension registered under `page`, with its host. */
-  pageOf(extension: string, page: string): { Component: ComponentType<ExtensionPageProps>; host: ExtensionHost } | null {
-    const entry = this.entries.get(extension);
-    const pages = entry?.extension.preferencesPages;
-    if (!entry || !pages || !Object.hasOwn(pages, page)) return null;
-    return { Component: pages[page] as ComponentType<ExtensionPageProps>, host: entry.host };
+  pageOf(extension: string, page: string): Registered | null {
+    return this.named(extension, 'preferencesPages', page);
+  }
+
+  /** The Preferences group an extension registered as `group`, with its host. */
+  groupOf(extension: string, group: string): Registered | null {
+    return this.named(extension, 'preferencesGroups', group);
   }
 
   /** Every extension's overlay component with its host, in install order. */
-  overlays(): { extension: string; Component: ComponentType<ExtensionPageProps>; host: ExtensionHost }[] {
+  overlays(): Mounted<ExtensionPageProps>[] {
     return [...this.entries.values()].flatMap(({ extension, host }) =>
       extension.overlays ? [{ extension: extension.name, Component: extension.overlays, host }] : [],
     );
+  }
+
+  /** Every extension's reader bar with its host, in install order. */
+  readerBars(): Mounted<ReaderBarProps>[] {
+    return [...this.entries.values()].flatMap(({ extension, host }) =>
+      extension.readerBars ? [{ extension: extension.name, Component: extension.readerBars, host }] : [],
+    );
+  }
+
+  private named(extension: string, slot: 'preferencesPages' | 'preferencesGroups', key: string): Registered | null {
+    const entry = this.entries.get(extension);
+    const components = entry?.extension[slot];
+    if (!entry || !components || !Object.hasOwn(components, key)) return null;
+    return { Component: components[key] as ComponentType<ExtensionPageProps>, host: entry.host };
   }
 
   /** Hands `payload` to the named extension only. A name nobody registered

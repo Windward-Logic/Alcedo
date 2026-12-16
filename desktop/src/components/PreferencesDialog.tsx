@@ -4,6 +4,7 @@ import type { Intent } from '../bindings/Intent';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
 import type { PreferencesSearchDto } from '../bindings/PreferencesSearchDto';
 import type { RevealDto } from '../bindings/RevealDto';
+import { ExtensionGroups } from '../extension/ExtensionGroups';
 import { ExtensionPage } from '../extension/ExtensionPage';
 import { AccountChip } from './AccountChip';
 import { AccountSettingsPage } from './AccountSettingsPage';
@@ -165,7 +166,9 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
           ) : tab === 'keyboard' && preferences.keyboard ? (
             <KeyboardTab id={id} keyboard={preferences.keyboard} helpLabel={labels.help} send={send} />
           ) : (
-            <PreferencesGroups key={tab} preferences={preferences} send={send} />
+            <PreferencesGroups key={tab} preferences={preferences} send={send}>
+              {tab === 'general' && <ExtensionGroups groups={preferences.extension_groups} />}
+            </PreferencesGroups>
           )}
         </div>
         {!page && !search && tabs.length + extensionTabs.length > 1 && (

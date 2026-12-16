@@ -1,11 +1,13 @@
 //! The echo extension's screen rules: pure decisions, no I/O.
 
+use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
-    ExtActionSpec, ExtOutcome, ExtensionPageSpec, ExtensionRefusal, ExtensionRules,
-    SearchSaveContext,
+    ExtActionSpec, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal,
+    ExtensionRules, SearchSaveContext,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
-use alcedo_core::{ExtensionListId, MessageId};
+use alcedo_core::{Envelope, ExtensionListId, MessageId};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{Event, LIST, NAME, Request, STARRED, UNREAD};
@@ -18,11 +20,27 @@ const MENU_ACTION: &str = "menu";
 const SAVE_ACTION: &str = "save";
 /// The sidebar section of the two saved searches.
 const SECTION: &str = "Echo searches";
+/// The web component of the group under General.
+const GROUP: &str = "group";
+
+/// What the page asks of the rules alone; the engine side never sees it.
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+enum PageRequest {
+    /// Asked by the reader bar and the group each time they are mounted.
+    GetState,
+    SetSwitch {
+        on: bool,
+    },
+}
 
 pub struct EchoRules {
     /// The saved searches in sidebar order.
     searches: Vec<ExtensionListId>,
     is_folded: bool,
+    /// The message the reader bar is for: one opened in the "Echo" list.
+    bar_message: Option<MessageId>,
+    is_switch_on: bool,
 }
 
 impl Default for EchoRules {
@@ -30,11 +48,35 @@ impl Default for EchoRules {
         Self {
             searches: vec![STARRED, UNREAD],
             is_folded: false,
+            bar_message: None,
+            is_switch_on: false,
         }
     }
 }
 
 impl EchoRules {
+    fn bar_state(&self) -> Value {
+        json!({ "type": "Bar", "message": self.bar_message })
+    }
+
+    fn switch_state(&self) -> Value {
+        json!({ "type": "Switch", "on": self.is_switch_on })
+    }
+
+    fn answer(&mut self, request: PageRequest) -> ExtOutcome {
+        let web = match request {
+            PageRequest::GetState => vec![self.bar_state(), self.switch_state()],
+            PageRequest::SetSwitch { on } => {
+                self.is_switch_on = on;
+                vec![self.switch_state()]
+            }
+        };
+        ExtOutcome {
+            web,
+            ..ExtOutcome::default()
+        }
+    }
+
     fn search_view(&self, id: ExtensionListId) -> MailViewSpec {
         let (title, query) = if id == STARRED {
             ("Echo starred", "is:starred")
@@ -190,6 +232,27 @@ impl ExtensionRules for EchoRules {
         }]
     }
 
+    fn reader_message_changed(
+        &mut self,
+        view: Option<ExtensionListId>,
+        message: Option<&Envelope>,
+    ) -> ExtOutcome {
+        self.bar_message = message
+            .filter(|_| view == Some(LIST))
+            .map(|envelope| envelope.id);
+        ExtOutcome {
+            web: vec![self.bar_state()],
+            ..ExtOutcome::default()
+        }
+    }
+
+    fn preferences_groups(&self) -> Vec<ExtensionGroupSpec> {
+        vec![ExtensionGroupSpec {
+            id: GROUP.into(),
+            tab: PreferencesTab::General,
+        }]
+    }
+
     fn on_event(&mut self, payload: &Value) -> ExtOutcome {
         match serde_json::from_value::<Event>(payload.clone()) {
             Ok(Event::Pong { n }) => ExtOutcome {
@@ -201,14 +264,18 @@ impl ExtensionRules for EchoRules {
     }
 
     fn on_web_intent(&mut self, payload: Value) -> Result<ExtOutcome, ExtensionRefusal> {
-        // Only a ping comes from the page; the list is filled by the rules.
+        if let Ok(request) = PageRequest::deserialize(&payload) {
+            return Ok(self.answer(request));
+        }
+        // Of the engine's requests only a ping comes from the page; the list
+        // is filled by the rules.
         match serde_json::from_value::<Request>(payload) {
             Ok(ping @ Request::Ping { .. }) => Ok(ExtOutcome {
                 engine: vec![to_value(&ping)],
                 ..ExtOutcome::default()
             }),
             _ => Err(ExtensionRefusal {
-                reason: "the echo page only sends ping",
+                reason: "the echo page does not send that",
             }),
         }
     }
