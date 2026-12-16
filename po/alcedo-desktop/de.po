@@ -10,25 +10,26 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: desktop/src/App.tsx:45
+#: desktop/src/App.tsx:46
 #: desktop/src/MessageWindowApp.tsx:29
 #: desktop/src/PopOut.tsx:38
+#: desktop/src/components/MessageList.tsx:234
 #: desktop/src/components/Reader.tsx:106
 msgid "Loading…"
 msgstr "Wird geladen …"
 
 #: desktop/src/components/AccountSwitcher.tsx:131
-#: desktop/src/components/FolderPane.tsx:192
+#: desktop/src/components/FolderPane.tsx:202
 msgid "Sign-in required"
 msgstr "Anmeldung erforderlich"
 
 #: desktop/src/components/AccountSwitcher.tsx:156
-#: desktop/src/components/FolderPane.tsx:249
+#: desktop/src/components/FolderPane.tsx:265
 msgid "Add Account"
 msgstr "Konto hinzufügen"
 
 #: desktop/src/components/AccountSwitcher.tsx:41
-#: desktop/src/components/FolderPane.tsx:30
+#: desktop/src/components/FolderPane.tsx:36
 msgid "{n} unread"
 msgstr "{n} ungelesen"
 
@@ -106,8 +107,8 @@ msgstr "In neuem Fenster öffnen"
 
 #: desktop/src/components/ComposeOptionsMenu.tsx:90
 #: desktop/src/components/Composer.tsx:293
-#: desktop/src/components/SearchBar.tsx:112
-#: desktop/src/components/SearchBar.tsx:165
+#: desktop/src/components/SearchBar.tsx:116
+#: desktop/src/components/SearchBar.tsx:179
 msgid "Help"
 msgstr "Hilfe"
 
@@ -348,24 +349,24 @@ msgid "Message body"
 msgstr "Nachrichtentext"
 
 #: desktop/src/components/FolderDisclosure.tsx:22
-#: desktop/src/components/FolderPane.tsx:335
+#: desktop/src/components/FolderPane.tsx:351
 msgid "Collapse {name}"
 msgstr "{name} einklappen"
 
 #: desktop/src/components/FolderDisclosure.tsx:22
-#: desktop/src/components/FolderPane.tsx:335
+#: desktop/src/components/FolderPane.tsx:351
 msgid "Expand {name}"
 msgstr "{name} ausklappen"
 
-#: desktop/src/components/FolderPane.tsx:202
+#: desktop/src/components/FolderPane.tsx:212
 msgid "Folders"
 msgstr "Ordner"
 
-#: desktop/src/components/FolderPane.tsx:205
+#: desktop/src/components/FolderPane.tsx:215
 msgid "Alcedo"
 msgstr "Alcedo"
 
-#: desktop/src/components/FolderPane.tsx:226
+#: desktop/src/components/FolderPane.tsx:236
 msgid "Everything"
 msgstr "Alles"
 
@@ -396,9 +397,9 @@ msgid "Rows"
 msgstr "Zeilen"
 
 #: desktop/src/components/InsertDialogs.tsx:97
-#: desktop/src/components/ListHeader.tsx:164
-#: desktop/src/components/ListHeader.tsx:168
-#: desktop/src/components/ListHeader.tsx:170
+#: desktop/src/components/ListHeader.tsx:183
+#: desktop/src/components/ListHeader.tsx:187
+#: desktop/src/components/ListHeader.tsx:189
 msgid "Columns"
 msgstr "Spalten"
 
@@ -411,7 +412,7 @@ msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
 #: desktop/src/components/ListCells.tsx:23
-#: desktop/src/components/SearchBar.tsx:123
+#: desktop/src/components/SearchBar.tsx:127
 msgid "Unread"
 msgstr "Ungelesen"
 
@@ -431,7 +432,7 @@ msgstr "Unterhaltung einklappen"
 msgid "Expand thread"
 msgstr "Unterhaltung ausklappen"
 
-#: desktop/src/components/MessageList.tsx:121
+#: desktop/src/components/MessageList.tsx:123
 msgid "Messages"
 msgstr "Nachrichten"
 
@@ -632,40 +633,52 @@ msgstr "Externe Bilder laden"
 msgid "Always from this sender"
 msgstr "Immer von diesem Absender"
 
-#: desktop/src/components/SearchBar.tsx:102
+#: desktop/src/components/SearchBar.tsx:106
 msgid "Clear search"
 msgstr "Suche leeren"
 
-#: desktop/src/components/SearchBar.tsx:124
+#: desktop/src/components/SearchBar.tsx:128
 msgid "Starred"
 msgstr "Markiert"
 
-#: desktop/src/components/SearchBar.tsx:125
+#: desktop/src/components/SearchBar.tsx:129
 msgid "Has attachment"
 msgstr "Mit Anhang"
 
-#: desktop/src/components/SearchBar.tsx:130
+#: desktop/src/components/SearchBar.tsx:144
 msgid "Search this folder"
 msgstr "Diesen Ordner durchsuchen"
 
-#: desktop/src/components/SearchBar.tsx:131
+#: desktop/src/components/SearchBar.tsx:145
 msgid "All mail"
 msgstr "Alle E-Mails"
 
-#: desktop/src/components/SearchBar.tsx:131
+#: desktop/src/components/SearchBar.tsx:145
 msgid "Search all folders"
 msgstr "Alle Ordner durchsuchen"
 
-#: desktop/src/components/SearchBar.tsx:134
+#: desktop/src/components/SearchBar.tsx:148
 msgid "Search filters"
 msgstr "Suchfilter"
 
-#: desktop/src/components/SearchBar.tsx:143
+#: desktop/src/components/SearchBar.tsx:157
 msgid "Folder is set in the search query"
 msgstr "Der Ordner ist in der Suchanfrage festgelegt"
 
-#: desktop/src/components/SearchBar.tsx:78
-#: desktop/src/components/SearchBar.tsx:79
+#: desktop/src/components/SearchBar.tsx:195
+msgid "Save search"
+msgstr "Suche speichern"
+
+#: desktop/src/components/SearchBar.tsx:203
+msgid "Save"
+msgstr "Speichern"
+
+#: desktop/src/components/SearchBar.tsx:209
+msgid "Back"
+msgstr "Zurück"
+
+#: desktop/src/components/SearchBar.tsx:82
+#: desktop/src/components/SearchBar.tsx:83
 msgid "Search"
 msgstr "Suchen"
 

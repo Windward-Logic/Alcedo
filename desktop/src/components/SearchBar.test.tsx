@@ -31,13 +31,14 @@ const sentSearch = (query: string, more = {}) => ({ type: 'Search', query, scope
 
 function draw(search: SearchDto | null, view: ViewKey, fake = fakeIpc()) {
   const send = vi.fn();
+  const onRun = vi.fn();
   const bar = (next: SearchDto | null, at: ViewKey, focusRequest = 0) => (
     <IpcContext.Provider value={fake.ipc}>
-      <SearchBar search={next} view={at} focusRequest={focusRequest} selectOnFocus send={send} />
+      <SearchBar search={next} view={at} focusRequest={focusRequest} selectOnFocus send={send} onRun={onRun} />
     </IpcContext.Provider>
   );
   const { rerender } = render(bar(search, view));
-  return { send, show: (next: SearchDto | null, at: ViewKey, focus = 0) => rerender(bar(next, at, focus)) };
+  return { send, onRun, show: (next: SearchDto | null, at: ViewKey, focus = 0) => rerender(bar(next, at, focus)) };
 }
 
 describe('SearchBar', () => {
@@ -251,5 +252,21 @@ describe('SearchBar suggestions', () => {
     await drawOffering();
     act(() => field().blur());
     expect(options()).toEqual([]);
+  });
+
+  it('search_save_menu_lists_and_runs_the_items', () => {
+    const save = (action: string, label: string) => ({ action, label, enabled: true, checked: null, shortcut: null, submenu: null });
+    const { onRun, show } = draw(found(), results);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+
+    show(found({ save_items: [save('ext:a:new', 'Save as new…'), save('ext:a:update', 'Update')] }), results);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button).toHaveAttribute('title', 'Save search');
+    fireEvent.click(button);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Save as new…', 'Update']);
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Update' }));
+    expect(onRun).toHaveBeenCalledExactlyOnceWith('ext:a:update');
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });

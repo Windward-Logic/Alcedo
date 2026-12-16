@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
+import { extensionRegistry } from './extension/registry';
 import type { MenuDto } from './bindings/MenuDto';
 import type { MenuItemDto } from './bindings/MenuItemDto';
 import type { MenuSectionDto } from './bindings/MenuSectionDto';
@@ -428,5 +429,22 @@ describe('the Phase 5 areas', () => {
     emit({ type: 'About', dialog: ABOUT });
     pressDelete();
     expect(ipc.intent).not.toHaveBeenCalled();
+  });
+});
+
+describe('App extensions', () => {
+  it('overlays_mount_once_per_extension_in_the_main_window', async () => {
+    const overlay = (name: string) => () => <p data-testid="overlay">{name}</p>;
+    extensionRegistry.install(
+      [{ name: 'a', overlays: overlay('a') }, { name: 'b', overlays: overlay('b') }, { name: 'none' }],
+      () => {},
+    );
+    try {
+      const { emit } = await renderApp();
+      emit({ type: 'FocusSearch', select_all: false });
+      expect(screen.getAllByTestId('overlay').map((element) => element.textContent)).toEqual(['a', 'b']);
+    } finally {
+      extensionRegistry.install([], () => {});
+    }
   });
 });

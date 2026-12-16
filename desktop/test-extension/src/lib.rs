@@ -4,10 +4,12 @@
 //!
 //! One name, `echo`, ties its three sides together:
 //! - [`EchoRules`] (screen rules): the "Echo" list in the sidebar, the "Echo"
-//!   row action and the "Echo" Preferences page;
+//!   row action, the "Echo" Preferences page, and the "Echo searches" section
+//!   with its row menu and save item;
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
 //!   list from the stored Inbox;
-//! - the web module in `web/`, which draws the Preferences page.
+//! - the web module in `web/`, which draws the Preferences page and the
+//!   overlay the save item opens.
 //!
 //! Test code, built only into `alcedo-desktop-test-ext`, which is never
 //! bundled or shipped.
@@ -28,6 +30,12 @@ pub const NAME: &str = "echo";
 /// The one list this extension shows. Fixed, so the e2e run can name it.
 pub const LIST: ExtensionListId =
     ExtensionListId(Uuid::from_u128(0xec80_0000_0000_4000_8000_0000_0000_0001));
+
+/// The two saved searches in the "Echo searches" section, fixed as [`LIST`] is.
+pub const STARRED: ExtensionListId =
+    ExtensionListId(Uuid::from_u128(0xec80_0000_0000_4000_8000_0000_0000_0002));
+pub const UNREAD: ExtensionListId =
+    ExtensionListId(Uuid::from_u128(0xec80_0000_0000_4000_8000_0000_0000_0003));
 
 /// How many Inbox messages the list holds.
 pub const LIST_LENGTH: u32 = 3;

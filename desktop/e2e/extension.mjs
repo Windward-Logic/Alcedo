@@ -10,6 +10,12 @@
 // 3. The sidebar's "Echo" row opens a list of the seeded Inbox's first three messages
 //    (filled by the engine extension).
 // 4. The row menu of a message offers "Echo", and running it shows the extension's toast.
+// 5. The "Echo searches" section: its header folds and unfolds it, and dragging "Echo
+//    unread" onto "Echo starred" swaps the rows (synthetic drag events, as in move.mjs).
+// 6. "Echo starred" puts is:starred in the search field and lists starred seeded mail.
+// 7. Its row menu offers "Echo menu", which shows a toast.
+// 8. A search for "lunch" shows the Save button; "Save as echo…" opens the extension's
+//    overlay with the query.
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -64,15 +70,20 @@ try {
 
   // 4. The row menu offers "Echo". The offline toasts lie over the window's foot, where
   // the menu's last item is: close them first.
-  await waitUntil('the toasts to be closed', async () => {
-    await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
-    return (await value(`document.querySelectorAll('.toast').length`)) === 0;
-  });
-  await app.run(`
-    const target = document.querySelector('.message-list .row:not(.placeholder)');
-    const { x, y } = target.getBoundingClientRect();
-    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x + 40, clientY: y + 10 }));
-    return 1;`);
+  const closeToasts = () =>
+    waitUntil('the toasts to be closed', async () => {
+      await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+      return (await value(`document.querySelectorAll('.toast').length`)) === 0;
+    });
+  const openMenuOf = (selector) =>
+    app.run(`
+      const target = document.querySelector('${selector}');
+      target.scrollIntoView({ block: 'center' });
+      const { x, y } = target.getBoundingClientRect();
+      target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x + 40, clientY: y + 10 }));
+      return 1;`);
+  await closeToasts();
+  await openMenuOf('.message-list .row:not(.placeholder)');
   await waitUntil('Echo in the row menu', () =>
     value(`[...document.querySelectorAll('.menu button[role="menuitem"]')].some((b) => b.textContent.trim() === 'Echo')`),
   );
@@ -80,6 +91,68 @@ try {
   await waitUntil('the Echo toast', () =>
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith('Echo: '))`),
   );
+
+  // 5. The section of saved searches: fold, unfold, reorder.
+  const section = '.extension-section[aria-label="Echo searches"]';
+  const names = () =>
+    value(`[...document.querySelectorAll('${section} .extension-row > span:not(.badge)')].map((s) => s.textContent).join()`);
+  const namesAre = (wanted) => waitUntil(`the rows ${wanted || '(none)'}`, async () => (await names()) === wanted);
+  const searchRow = (title) =>
+    byXpath(`the row ${title}`, `//button[contains(@class,"extension-row")][.//span[.="${title}"]]`);
+  const toggleSection = async () => {
+    await app.run(`document.querySelector('${section} .account-header').scrollIntoView({ block: 'center' }); return 1`);
+    await app.click(await element(`${section} .account-header`));
+  };
+  await closeToasts();
+  await namesAre('Echo starred,Echo unread');
+  await toggleSection();
+  await namesAre('');
+  await toggleSection();
+  await namesAre('Echo starred,Echo unread');
+  const taken = await app.run(`
+    const [starred, unread] = document.querySelectorAll('${section} .extension-row');
+    const data = new DataTransfer();
+    const fire = (target, type) => {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+      return !target.dispatchEvent(event);
+    };
+    fire(unread, 'dragstart');
+    const taken = fire(starred, 'dragover');
+    fire(starred, 'drop');
+    return taken;`);
+  if (!taken) throw new Error('the row did not take the drag');
+  await namesAre('Echo unread,Echo starred');
+
+  // 6. A saved search fills its list and shows its query.
+  const query = () => value(`document.querySelector('.search-field input').value`);
+  await app.click(await searchRow('Echo starred'));
+  await waitUntil('is:starred in the search field', async () => (await query()) === 'is:starred');
+  await waitUntil('starred mail in the list', () =>
+    value(`(() => {
+      const listed = [...document.querySelectorAll('.message-list .row:not(.placeholder)')];
+      return listed.length > 0 && listed.every((row) => row.querySelector('.col-star.flagged'));
+    })()`),
+  );
+
+  // 7. Its row menu runs the extension's view action.
+  await closeToasts();
+  await openMenuOf(`${section} .extension-row[title="is:starred"]`);
+  await app.click(await byXpath('Echo menu in the row menu', menuItem('Echo menu')));
+  await waitUntil('the Echo menu toast', () =>
+    value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo menu ran')`),
+  );
+
+  // 8. A search of its own, saved by the extension. From "Everything", since a
+  // saved search's view would keep itself as the origin.
+  await closeToasts();
+  await app.click(await element('.everything:not(.extension-row)'));
+  await waitUntil('the field to empty', async () => (await query()) === '');
+  await app.type(await element('.search-field input'), 'lunch');
+  await app.click(await waitUntil('the Save button', () => element('.search-save').catch(() => null)));
+  await app.click(await byXpath('Save as echo', menuItem('Save as echo…')));
+  await waitUntil('the echo overlay', async () => (await text('.echo-save-text')) === 'Echo save: lunch');
+  await app.click(await element('.echo-save-close'));
+  await waitUntil('the overlay to close', async () => !(await value(`Boolean(document.querySelector('.echo-save'))`)));
 } finally {
   await app.close();
 }

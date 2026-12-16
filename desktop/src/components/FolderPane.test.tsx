@@ -367,3 +367,44 @@ describe('FolderPane extension rows', () => {
     expect(screen.getByRole('button', { name: /Related/ })).not.toHaveAttribute('aria-current');
   });
 });
+
+describe('FolderPane extension sections and reordering', () => {
+  const row = (id: string, extension: string, collapsed = false) => ({
+    id,
+    extension,
+    title: `Row ${id}`,
+    icon: 'search',
+    tooltip: '',
+    unread: 0,
+    section: { title: `Section ${extension}`, collapsed },
+    reorderable: true,
+  });
+
+  it('section_header_sends_the_toggle_and_draws_rusts_fold', async () => {
+    const props = renderPane({ extensionRows: [row('1', 'a'), row('2', 'b', true)] });
+    const open = screen.getByRole('button', { name: 'Section a' });
+    await userEvent.click(open);
+    expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'ExtensionSectionToggled', title: 'Section a' });
+    // Rust has not answered yet, so nothing folds.
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Row 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Section b' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Row 2' })).toBeNull();
+  });
+
+  it('a_reorderable_row_dropped_on_a_sibling_sends_the_reorder', () => {
+    const props = renderPane({ extensionRows: [row('1', 'a'), row('2', 'a'), row('3', 'b')] });
+    const at = (id: string) => screen.getByRole('button', { name: `Row ${id}` });
+    const dataTransfer = fakeDataTransfer({});
+    fireEvent.dragStart(at('2'), { dataTransfer });
+
+    // Another extension's row refuses the drag.
+    expect(fireEvent.dragOver(at('3'), { dataTransfer })).toBe(true);
+    fireEvent.drop(at('3'), { dataTransfer });
+    expect(props.send).not.toHaveBeenCalled();
+
+    expect(fireEvent.dragOver(at('1'), { dataTransfer })).toBe(false);
+    fireEvent.drop(at('1'), { dataTransfer });
+    expect(props.send).toHaveBeenCalledExactlyOnceWith({ type: 'ExtensionViewsReordered', dragged: '2', target: '1' });
+  });
+});

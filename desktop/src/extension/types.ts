@@ -31,12 +31,15 @@ export interface ExtensionPageProps {
   host: ExtensionHost;
 }
 
-/** A front-end extension. B1 has two slots: Preferences pages and patches. */
+/** A front-end extension. Its slots: Preferences pages, overlays and patches. */
 export interface WebExtension {
   /** The name its Rust side registered under. */
   name: string;
   /** Pages for the Preferences tabs Rust lists, by the tab's `page`. */
   preferencesPages?: Record<string, ComponentType<ExtensionPageProps>>;
+  /** Mounted once in the main window, over it: dialogs and the like. It draws
+   * nothing until a patch tells it to. */
+  overlays?: ComponentType<ExtensionPageProps>;
   /** Called for every patch this extension's Rust side forwards. */
   onPatch?: (payload: unknown) => void;
 }

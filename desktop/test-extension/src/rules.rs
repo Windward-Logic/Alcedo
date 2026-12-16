@@ -2,18 +2,106 @@
 
 use alcedo_app::extension_rules::{
     ExtActionSpec, ExtOutcome, ExtensionPageSpec, ExtensionRefusal, ExtensionRules,
+    SearchSaveContext,
 };
-use alcedo_app::extension_views::MailViewSpec;
+use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_core::{ExtensionListId, MessageId};
 use serde_json::{Value, json};
 
-use crate::{Event, LIST, NAME, Request};
+use crate::{Event, LIST, NAME, Request, STARRED, UNREAD};
 
 /// The action id of the row menu's "Echo".
 const ECHO_ACTION: &str = "echo";
+/// The action id of a saved search row's "Echo menu".
+const MENU_ACTION: &str = "menu";
+/// The action id of the save menu's "Save as echo…".
+const SAVE_ACTION: &str = "save";
+/// The sidebar section of the two saved searches.
+const SECTION: &str = "Echo searches";
 
-#[derive(Default)]
-pub struct EchoRules;
+pub struct EchoRules {
+    /// The saved searches in sidebar order.
+    searches: Vec<ExtensionListId>,
+    is_folded: bool,
+}
+
+impl Default for EchoRules {
+    fn default() -> Self {
+        Self {
+            searches: vec![STARRED, UNREAD],
+            is_folded: false,
+        }
+    }
+}
+
+impl EchoRules {
+    fn search_view(&self, id: ExtensionListId) -> MailViewSpec {
+        let (title, query) = if id == STARRED {
+            ("Echo starred", "is:starred")
+        } else {
+            ("Echo unread", "is:unread")
+        };
+        MailViewSpec {
+            title: title.into(),
+            icon_name: "search",
+            tooltip: query.into(),
+            search_query: Some(query.into()),
+            section: Some(ViewSection {
+                title: SECTION.into(),
+                collapsed: self.is_folded,
+            }),
+            reorderable: true,
+            empty_title: "No messages",
+            ..echo_view(id)
+        }
+    }
+}
+
+/// The plain "Echo" list, which the other views start from.
+fn echo_view(id: ExtensionListId) -> MailViewSpec {
+    MailViewSpec {
+        id,
+        title: "Echo".into(),
+        icon_name: "mail",
+        tooltip: "The first messages of the Inbox, from the echo extension".into(),
+        unread: 0,
+        status_detail: String::new(),
+        column_scope: NAME.into(),
+        search_query: None,
+        section: None,
+        reorderable: false,
+        restore_on_start: false,
+        inbox_like: false,
+        sort_newest_first: true,
+        loading: false,
+        empty_title: "Nothing echoed yet",
+        empty_description: None,
+        header_toggle: None,
+        handles_delete: false,
+    }
+}
+
+fn action(id: &str, label: &str) -> ExtActionSpec {
+    ExtActionSpec {
+        id: id.into(),
+        label: label.into(),
+        needs_one_message: false,
+    }
+}
+
+fn toast(text: impl Into<String>) -> ExtOutcome {
+    ExtOutcome {
+        toast: Some(text.into()),
+        ..ExtOutcome::default()
+    }
+}
+
+fn redraw() -> ExtOutcome {
+    ExtOutcome {
+        views_changed: true,
+        ..ExtOutcome::default()
+    }
+}
 
 impl ExtensionRules for EchoRules {
     fn name(&self) -> &'static str {
@@ -21,51 +109,77 @@ impl ExtensionRules for EchoRules {
     }
 
     fn mail_views(&self) -> Vec<MailViewSpec> {
-        vec![MailViewSpec {
-            id: LIST,
-            title: "Echo".into(),
-            icon_name: "mail",
-            tooltip: "The first messages of the Inbox, from the echo extension".into(),
-            unread: 0,
-            status_detail: String::new(),
-            column_scope: NAME.into(),
-            search_query: None,
-            section: None,
-            reorderable: false,
-            restore_on_start: false,
-            inbox_like: false,
-            sort_newest_first: true,
-            loading: false,
-            empty_title: "Nothing echoed yet",
-            empty_description: None,
-            header_toggle: None,
-            handles_delete: false,
-        }]
+        let searches = self.searches.iter().map(|id| self.search_view(*id));
+        std::iter::once(echo_view(LIST)).chain(searches).collect()
     }
 
     fn view_opened(&mut self, id: ExtensionListId) -> ExtOutcome {
+        // A saved search is filled by the app; filling it too would replace
+        // its results.
+        if id != LIST {
+            return ExtOutcome::default();
+        }
         ExtOutcome {
             engine: vec![to_value(&Request::Fill { list: id })],
             ..ExtOutcome::default()
         }
     }
 
+    fn section_toggled(&mut self, title: &str) -> ExtOutcome {
+        if title != SECTION {
+            return ExtOutcome::default();
+        }
+        self.is_folded = !self.is_folded;
+        redraw()
+    }
+
+    fn views_reordered(&mut self, dragged: ExtensionListId, target: ExtensionListId) -> ExtOutcome {
+        let position = |id| self.searches.iter().position(|search| *search == id);
+        let (Some(from), Some(to)) = (position(dragged), position(target)) else {
+            return ExtOutcome::default();
+        };
+        let moved = self.searches.remove(from);
+        self.searches.insert(to, moved);
+        redraw()
+    }
+
+    fn view_menu(&self, id: ExtensionListId) -> Vec<ExtActionSpec> {
+        if !self.searches.contains(&id) {
+            return Vec::new();
+        }
+        vec![action(MENU_ACTION, "Echo menu")]
+    }
+
+    fn run_view_action(&mut self, id: &str, _view: ExtensionListId) -> ExtOutcome {
+        if id != MENU_ACTION {
+            return ExtOutcome::default();
+        }
+        toast("Echo menu ran")
+    }
+
+    fn search_save_actions(&self, _search: &SearchSaveContext) -> Vec<ExtActionSpec> {
+        vec![action(SAVE_ACTION, "Save as echo…")]
+    }
+
+    fn run_search_save_action(&mut self, id: &str, search: &SearchSaveContext) -> ExtOutcome {
+        if id != SAVE_ACTION {
+            return ExtOutcome::default();
+        }
+        ExtOutcome {
+            web: vec![json!({ "type": "SaveEcho", "query": search.query })],
+            ..ExtOutcome::default()
+        }
+    }
+
     fn message_actions(&self) -> Vec<ExtActionSpec> {
-        vec![ExtActionSpec {
-            id: ECHO_ACTION.into(),
-            label: "Echo".into(),
-            needs_one_message: false,
-        }]
+        vec![action(ECHO_ACTION, "Echo")]
     }
 
     fn run_message_action(&mut self, id: &str, selection: &[MessageId]) -> ExtOutcome {
         if id != ECHO_ACTION {
             return ExtOutcome::default();
         }
-        ExtOutcome {
-            toast: Some(format!("Echo: {} message(s)", selection.len())),
-            ..ExtOutcome::default()
-        }
+        toast(format!("Echo: {} message(s)", selection.len()))
     }
 
     fn preferences_pages(&self) -> Vec<ExtensionPageSpec> {
@@ -102,4 +216,23 @@ impl ExtensionRules for EchoRules {
 
 fn to_value(request: &Request) -> Value {
     serde_json::to_value(request).unwrap_or(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn echo_reorder_swaps_its_rows() {
+        let mut rules = EchoRules::default();
+        let ids = |rules: &EchoRules| -> Vec<ExtensionListId> {
+            rules.mail_views().iter().map(|view| view.id).collect()
+        };
+        assert_eq!(ids(&rules), [LIST, STARRED, UNREAD]);
+
+        let outcome = rules.views_reordered(UNREAD, STARRED);
+
+        assert!(outcome.views_changed);
+        assert_eq!(ids(&rules), [LIST, UNREAD, STARRED]);
+    }
 }

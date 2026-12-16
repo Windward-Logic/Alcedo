@@ -43,7 +43,45 @@ function EchoPage({ host }: ExtensionPageProps) {
   );
 }
 
+/** What "Save as echo…" sends. */
+interface SaveEcho {
+  type: 'SaveEcho';
+  query: string;
+}
+
+function isSaveEcho(payload: unknown): payload is SaveEcho {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'SaveEcho';
+}
+
+/** The overlay: nothing until a search is saved, then its query and Close. */
+function EchoOverlay({ host }: ExtensionPageProps) {
+  const [query, setQuery] = useState<string | null>(null);
+
+  useEffect(
+    () =>
+      host.subscribe((payload) => {
+        if (isSaveEcho(payload)) setQuery(payload.query);
+      }),
+    [host],
+  );
+
+  if (query === null) return null;
+  return (
+    <div className="dialog-backdrop">
+      <div className="dialog echo-save" role="dialog" aria-label="Echo save">
+        <p className="echo-save-text">Echo save: {query}</p>
+        <div className="dialog-buttons">
+          <button type="button" className="echo-save-close" onClick={() => setQuery(null)}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export const echo: WebExtension = {
   name: 'echo',
   preferencesPages: { echo: EchoPage },
+  overlays: EchoOverlay,
 };

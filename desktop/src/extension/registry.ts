@@ -39,6 +39,13 @@ export class ExtensionRegistry {
     return { Component: pages[page] as ComponentType<ExtensionPageProps>, host: entry.host };
   }
 
+  /** Every extension's overlay component with its host, in install order. */
+  overlays(): { extension: string; Component: ComponentType<ExtensionPageProps>; host: ExtensionHost }[] {
+    return [...this.entries.values()].flatMap(({ extension, host }) =>
+      extension.overlays ? [{ extension: extension.name, Component: extension.overlays, host }] : [],
+    );
+  }
+
   /** Hands `payload` to the named extension only. A name nobody registered
    * is dropped; a listener that throws does not stop the others. */
   dispatch(extension: string, payload: unknown): void {

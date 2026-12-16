@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import type { Intent } from '../bindings/Intent';
+import type { MenuItemDto } from '../bindings/MenuItemDto';
 import type { SearchDto } from '../bindings/SearchDto';
 import type { SearchFilter } from '../bindings/SearchFilter';
 import type { SearchScope } from '../bindings/SearchScope';
@@ -9,6 +10,7 @@ import { t } from '../i18n/t';
 import { SEARCH_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useSearchField, type SearchField } from '../state/useSearchField';
 import { useSearchSuggestions } from '../state/useSearchSuggestions';
+import { ContextMenu, type Point } from './ContextMenu';
 import { HelpButton } from './HelpButton';
 import { Icon, type IconName } from './Icon';
 import { SearchSuggestions, SUGGESTION_LIST_ID, suggestionId } from './SearchSuggestions';
@@ -22,11 +24,13 @@ interface Props {
   /** Select the field's text with it, rather than put the cursor at the end. */
   selectOnFocus: boolean;
   send(intent: Intent): void;
+  /** Runs an item of the save menu. */
+  onRun(action: string): void;
 }
 
 /** The search field over the list and, while searching, its filters. Rust
  * reads the query; nothing here knows its operators. */
-export function SearchBar({ search, view, focusRequest, selectOnFocus, send }: Props) {
+export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onRun }: Props) {
   const field = useSearchField(search, view, send);
   const input = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -114,7 +118,7 @@ export function SearchBar({ search, view, focusRequest, selectOnFocus, send }: P
       {isOpen && (
         <SearchSuggestions items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />
       )}
-      {search && <Filters search={search} submit={field.submit} send={send} />}
+      {search && <Filters search={search} submit={field.submit} send={send} onRun={onRun} />}
     </div>
   );
 }
@@ -125,7 +129,17 @@ const FILTERS: { filter: SearchFilter; icon: IconName; label: () => string }[] =
   { filter: 'attachment', icon: 'attachment', label: () => t('Has attachment') },
 ];
 
-function Filters({ search, submit, send }: { search: SearchDto; submit: SearchField['submit']; send(intent: Intent): void }) {
+function Filters({
+  search,
+  submit,
+  send,
+  onRun,
+}: {
+  search: SearchDto;
+  submit: SearchField['submit'];
+  send(intent: Intent): void;
+  onRun(action: string): void;
+}) {
   const scopes: { scope: SearchScope; label: string; title: string }[] = [
     { scope: 'current', label: search.here_label, title: t('Search this folder') },
     { scope: 'all', label: t('All mail'), title: t('Search all folders') },
@@ -163,6 +177,45 @@ function Filters({ search, submit, send }: { search: SearchDto; submit: SearchFi
         ))}
       </div>
       <HelpButton topic="search" label={t('Help')} className="search-help" send={send} />
+      <SaveMenu items={search.save_items} onRun={onRun} />
     </div>
+  );
+}
+
+/** GNOME's "Save" menu button: nothing until an extension offers to save the
+ * search. Rust says what is in it. */
+function SaveMenu({ items, onRun }: { items: MenuItemDto[]; onRun(action: string): void }) {
+  const [at, setAt] = useState<Point | null>(null);
+  if (items.length === 0) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="search-scope search-save"
+        title={t('Save search')}
+        aria-haspopup="menu"
+        aria-expanded={at !== null}
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          setAt({ x: box.left, y: box.bottom });
+        }}
+      >
+        {t('Save')}
+      </button>
+      {at && (
+        // The open menu keeps its keys from the window's shortcuts.
+        <div style={{ display: 'contents' }} onKeyDown={(event) => event.stopPropagation()}>
+          <ContextMenu
+            menu={{ anchor: 'pointer', back_label: t('Back'), sections: [{ title: null, style: 'list', items }] }}
+            at={at}
+            onRun={(action) => {
+              setAt(null);
+              onRun(action);
+            }}
+            onClose={() => setAt(null)}
+          />
+        </div>
+      )}
+    </>
   );
 }

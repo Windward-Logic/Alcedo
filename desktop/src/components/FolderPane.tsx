@@ -24,6 +24,11 @@ import './FolderPane.css';
 /** What an account heading carries while it is dragged onto another. */
 const ACCOUNT_DRAG = 'application/x-alcedo-account';
 
+/** What an extension's row carries while it is dragged. The extension is in
+ * the type, because a row under the drag can read types but not data. The
+ * browser lowercases types. */
+const viewDrag = (extension: string) => `application/x-alcedo-view-${extension}`.toLowerCase();
+
 /** An unread count; nothing when there is none. */
 function Badge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -233,7 +238,7 @@ export function FolderPane({
         {extensionRows
           .filter((row) => row.section === null)
           .map((row) => (
-            <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} />
+            <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} send={send} />
           ))}
         {picker
           ? (() => {
@@ -250,7 +255,7 @@ export function FolderPane({
                 {pane.hidden?.expanded && pane.hidden.accounts.map(section)}
               </>
             )}
-        <ExtensionSections rows={extensionRows} view={view} onSelect={onSelect} menuFor={menuFor} />
+        <ExtensionSections rows={extensionRows} view={view} onSelect={onSelect} menuFor={menuFor} send={send} />
       </div>
       {/* In the picker layout "Add Account" is in the switcher's popover. */}
       {!picker && (
@@ -373,18 +378,44 @@ function ExtensionRow({
   view,
   onSelect,
   onContextMenu,
+  send,
 }: {
   row: ExtensionRowDto;
   view: ViewKey;
   onSelect(view: ViewKey): void;
   onContextMenu(event: MouseEvent): void;
+  send(intent: Intent): void;
 }) {
+  const [isDropTarget, setDropTarget] = useState(false);
   const target: ViewKey = { kind: 'extension', id: row.id };
   const selected = sameView(view, target);
+  const dragType = viewDrag(row.extension);
+  const takesDrag = (event: DragEvent) => event.dataTransfer.types.includes(dragType);
   return (
     <button
       type="button"
-      className={'everything extension-row' + (selected ? ' selected' : '')}
+      className={'everything extension-row' + (selected ? ' selected' : '') + (isDropTarget ? ' drop-target' : '')}
+      draggable={row.reorderable || undefined}
+      onDragStart={(event) => {
+        event.dataTransfer.setData(dragType, row.id);
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+      onDragOver={(event) => {
+        if (!takesDrag(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setDropTarget(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(false);
+      }}
+      onDrop={(event) => {
+        setDropTarget(false);
+        if (!takesDrag(event)) return;
+        event.preventDefault();
+        const dragged = event.dataTransfer.getData(dragType);
+        if (dragged && dragged !== row.id) send({ type: 'ExtensionViewsReordered', dragged, target: row.id });
+      }}
       title={row.tooltip}
       aria-current={selected ? 'true' : undefined}
       onClick={() => onSelect(target)}
@@ -398,17 +429,20 @@ function ExtensionRow({
 }
 
 /** The rows that have a section, grouped by section in the order given. A
- * titled section folds; an untitled one is a plain group after a separator. */
+ * titled section folds, as Rust says; an untitled one is a plain group after
+ * a separator. */
 function ExtensionSections({
   rows,
   view,
   onSelect,
   menuFor,
+  send,
 }: {
   rows: ExtensionRowDto[];
   view: ViewKey;
   onSelect(view: ViewKey): void;
   menuFor(target: MenuTarget): (event: MouseEvent) => void;
+  send(intent: Intent): void;
 }) {
   const groups: { title: string; collapsed: boolean; rows: ExtensionRowDto[] }[] = [];
   for (const row of rows) {
@@ -420,7 +454,7 @@ function ExtensionSections({
   return (
     <>
       {groups.map((group) => (
-        <ExtensionSection key={group.title} {...group} view={view} onSelect={onSelect} menuFor={menuFor} />
+        <ExtensionSection key={group.title} {...group} view={view} onSelect={onSelect} menuFor={menuFor} send={send} />
       ))}
     </>
   );
@@ -433,6 +467,7 @@ function ExtensionSection({
   view,
   onSelect,
   menuFor,
+  send,
 }: {
   title: string;
   collapsed: boolean;
@@ -440,21 +475,24 @@ function ExtensionSection({
   view: ViewKey;
   onSelect(view: ViewKey): void;
   menuFor(target: MenuTarget): (event: MouseEvent) => void;
+  send(intent: Intent): void;
 }) {
-  // Rust sends where it starts; there is no intent to keep the fold, so it
-  // lasts as long as the pane does.
-  const [folded, setFolded] = useState(collapsed);
   return (
     <section className="account extension-section" aria-label={title === '' ? undefined : title}>
       {title !== '' && (
-        <button type="button" className="account-header" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          <Icon name={folded ? 'chevronRight' : 'chevronDown'} />
+        <button
+          type="button"
+          className="account-header"
+          aria-expanded={!collapsed}
+          onClick={() => send({ type: 'ExtensionSectionToggled', title })}
+        >
+          <Icon name={collapsed ? 'chevronRight' : 'chevronDown'} />
           <span className="account-label">{title}</span>
         </button>
       )}
-      {!folded &&
+      {!collapsed &&
         rows.map((row) => (
-          <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} />
+          <ExtensionRow key={row.id} row={row} view={view} onSelect={onSelect} onContextMenu={menuFor({ kind: 'view', view: { kind: 'extension', id: row.id } })} send={send} />
         ))}
     </section>
   );

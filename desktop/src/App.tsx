@@ -26,6 +26,7 @@ import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { SourceViewerDialog } from './components/SourceViewerDialog';
 import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
+import { ExtensionOverlays } from './extension/ExtensionOverlays';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
 import { useRefuseStrayDrops } from './state/dragMessages';
@@ -187,6 +188,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             focusRequest={screen.searchFocus}
             selectOnFocus={screen.searchSelectAll}
             send={send}
+            onRun={runAction}
           />
           <div className="panes">
             <MessageList
@@ -252,6 +254,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         <Overlays screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} menuAt={menuAt} />
       </div>
       <StatusBar status={screen.status} onRun={runAction} onRefreshClock={() => send({ type: 'RefreshClock' })} />
+      <ExtensionOverlays />
     </div>
   );
 }

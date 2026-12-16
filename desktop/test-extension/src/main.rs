@@ -15,7 +15,7 @@ fn main() {
             commands: vec![Arc::new(EchoSync)],
             ..SyncExtensions::default()
         },
-        rules: vec![Box::new(EchoRules)],
+        rules: vec![Box::new(EchoRules::default())],
         ..DesktopExtensions::default()
     };
     alcedo_desktop_app::run_with(tauri::generate_context!(), extensions);
