@@ -19560,7 +19560,8 @@
           "folder_in_query": false,
           "unread": false,
           "starred": false,
-          "attachment": false
+          "attachment": false,
+          "save_items": []
         },
         "header": {
           "main_menu": [

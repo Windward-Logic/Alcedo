@@ -110,7 +110,7 @@ impl AppState {
         let mut visible = self.visible_column_ids();
         // Results come from many places, so while searching these show where
         // from, whatever is saved.
-        if self.view == ViewKey::Search {
+        if self.search.is_some() {
             visible.extend(columns::SEARCH_COLUMNS.iter().map(|id| id.to_string()));
         }
         columns::shown_columns(

@@ -280,8 +280,9 @@ pub(super) fn mark_read<Tz: TimeZone>(
 pub(super) fn sync_view(state: &AppState, view: ViewKey, out: &mut Outcome) {
     match view {
         ViewKey::Folder { id } => out.commands.push(UiCommand::SyncFolder(id)),
-        ViewKey::Search | ViewKey::Extension { .. } => {}
-        ViewKey::Everything => out.commands.extend(
+        ViewKey::Extension { id } if !super::extensions::is_inbox_like(state, id) => {}
+        ViewKey::Search => {}
+        ViewKey::Everything | ViewKey::Extension { .. } => out.commands.extend(
             state
                 .accounts
                 .iter()

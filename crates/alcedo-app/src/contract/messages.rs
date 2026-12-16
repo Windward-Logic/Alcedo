@@ -685,6 +685,19 @@ pub enum Intent {
         id: ExtensionListId,
         active: bool,
     },
+    /// The header of the sidebar section of extension rows titled `title`
+    /// was clicked (at most
+    /// [`crate::extension_rules::SECTION_TITLE_MAX_CHARS`] characters).
+    ExtensionSectionToggled {
+        title: String,
+    },
+    /// The extension row `dragged` was dropped on the row `target`.
+    ExtensionViewsReordered {
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        dragged: ExtensionListId,
+        #[cfg_attr(feature = "ts", ts(type = "string"))]
+        target: ExtensionListId,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

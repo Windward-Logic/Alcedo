@@ -18,8 +18,9 @@ pub struct MailViewSpec {
     pub status_detail: String,
     /// Settings key for this list's column layout.
     pub column_scope: String,
-    /// Fill the list by running this search, keeping it in the search bar
-    /// (and conversation mode available). `None`: the extension fills it.
+    /// Fill the list by running this search over all mail, keeping it in the
+    /// search bar (and conversation mode available). `None`: the extension
+    /// fills it.
     pub search_query: Option<String>,
     /// Group the row under a collapsible sidebar section at the bottom,
     /// instead of after the inboxes.

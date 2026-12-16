@@ -50,6 +50,9 @@ pub struct ExtensionRowDto {
     /// The sidebar group it sits in at the bottom; `None` after the unified
     /// inbox.
     pub section: Option<ExtensionSectionDto>,
+    /// It can be dragged onto another row of the same extension, which sends
+    /// `ExtensionViewsReordered`.
+    pub reorderable: bool,
 }
 
 /// A sidebar group of extension rows. An empty `title` is a plain group
@@ -131,6 +134,9 @@ pub struct SearchDto {
     pub unread: bool,
     pub starred: bool,
     pub attachment: bool,
+    /// The extensions' save menu, each run by `RunAction`; empty when none
+    /// offers to save this search.
+    pub save_items: Vec<MenuItemDto>,
 }
 
 /// One thing the search field offers to put in place of the word at the cursor.

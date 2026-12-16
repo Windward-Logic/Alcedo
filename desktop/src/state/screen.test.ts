@@ -171,7 +171,7 @@ describe('extension views', () => {
   });
 
   it('replaces the sidebar rows', () => {
-    const rows = [{ id: 'r', extension: 'x', title: 'Related', icon: 'search', tooltip: '', unread: 2, section: null }];
+    const rows = [{ id: 'r', extension: 'x', title: 'Related', icon: 'search', tooltip: '', unread: 2, section: null, reorderable: false }];
     const result = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'ExtensionRows', rows } });
     if (result.kind !== 'applied') throw new Error(result.kind);
     expect(result.screen.extensionRows).toEqual(rows);

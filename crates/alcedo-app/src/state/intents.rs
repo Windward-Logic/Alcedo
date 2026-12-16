@@ -128,6 +128,12 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::ExtensionHeaderToggle { id, active } => {
             extensions::header_toggled(state, id, active, &mut out)?;
         }
+        Intent::ExtensionSectionToggled { title } => {
+            extensions::section_toggled(state, &title, &mut out)?;
+        }
+        Intent::ExtensionViewsReordered { dragged, target } => {
+            extensions::views_reordered(state, dragged, target, &mut out);
+        }
         Intent::Search {
             query,
             scope,
@@ -193,9 +199,11 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::SaveActivityLog => activity::save(state, &mut out),
         Intent::RefreshClock => state.refresh_clock(&mut out),
         Intent::RunAction { id } if extensions::is_extension_action(&id) => {
+            // Read before the menu closes: it says which row is meant.
+            let row = state.overlays.folder_menu_target();
             overlays::close_menu(state, &mut out);
             palette::close_any(state, &mut out);
-            extensions::run_action(state, &id, &mut out)?;
+            extensions::run_action(state, &id, row, &mut out)?;
         }
         Intent::RunAction { id } => {
             // Read before anything closes: the menu says which folder is
@@ -483,6 +491,7 @@ pub(super) fn switch_view(state: &mut AppState, view: ViewKey, out: &mut Outcome
     state.left_search = false;
     state.view = view;
     state.search = None;
+    search::show_saved_query(state, view);
     state.restoring_folder = None;
     state.folder_work.end_restore();
     state.list.clear();

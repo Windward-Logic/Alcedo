@@ -44,9 +44,15 @@ pub(super) struct ViewList {
 }
 
 /// Does a list the engine sent belong to the view on screen? A reply for a
-/// folder the user already left must not replace the list.
-pub(super) fn list_kind_matches_view(view: ViewKey, kind: EnvelopeListKind) -> bool {
+/// folder the user already left must not replace the list. `is_searching`:
+/// an extension view filled by a saved search also takes the search results.
+pub(super) fn list_kind_matches_view(
+    view: ViewKey,
+    kind: EnvelopeListKind,
+    is_searching: bool,
+) -> bool {
     match (view, kind) {
+        (ViewKey::Extension { .. }, EnvelopeListKind::Search) => is_searching,
         (ViewKey::Everything, EnvelopeListKind::UnifiedInbox) => true,
         (ViewKey::Folder { id }, EnvelopeListKind::Folder(folder)) => id == folder,
         (ViewKey::Search, EnvelopeListKind::Search) => true,

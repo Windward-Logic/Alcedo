@@ -67,7 +67,9 @@ pub(super) fn choose(
     }
     state.folder_work.pending_account = None;
     state.settings.last_account = Some(account);
-    let default_folder = (state.view != ViewKey::Search)
+    let default_folder = state
+        .search
+        .is_none()
         .then(|| find_default_folder(state.account_folders(account)))
         .flatten();
     match default_folder {
@@ -75,7 +77,7 @@ pub(super) fn choose(
         None => {
             // The view stays (a search, or folders still to come); a message
             // being written follows the account all the same.
-            if state.view != ViewKey::Search {
+            if state.search.is_none() {
                 state.folder_work.pending_account = Some(account);
             }
             composing::account_chosen(state, account, out);
@@ -92,7 +94,7 @@ pub(super) fn folders_arrived(state: &mut AppState, account: AccountId, out: &mu
     if state.folder_work.pending_account != Some(account) {
         return;
     }
-    if state.view == ViewKey::Search {
+    if state.search.is_some() {
         state.folder_work.pending_account = None;
         return;
     }

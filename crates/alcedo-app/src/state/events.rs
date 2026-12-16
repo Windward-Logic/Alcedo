@@ -84,6 +84,7 @@ pub(super) fn apply<Tz: TimeZone>(
         // The search field and the recipient fields ask when they need them.
         SyncEvent::ContactsChanged { contacts, groups } => {
             contacts::contacts_changed(state, contacts, groups, &mut out);
+            extensions::mail_changed(state, &mut out);
         }
         SyncEvent::RulesUpdated {
             account,
@@ -182,6 +183,7 @@ pub(super) fn apply<Tz: TimeZone>(
             out.patch(PatchKind::Unread {
                 unread: state.unread_dtos(),
             });
+            extensions::mail_changed(state, &mut out);
         }
         SyncEvent::BodyReady {
             id,

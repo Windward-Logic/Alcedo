@@ -384,6 +384,8 @@ pub enum IntentError {
     UnknownExtensionView,
     #[error("no such extension page")]
     UnknownExtensionTab,
+    #[error("the sidebar section title is too long")]
+    SectionTitleTooLong,
 }
 
 pub struct AppState {
@@ -434,7 +436,8 @@ pub struct AppState {
     /// fixture, a folder deleted elsewhere) may no longer know.
     restoring_folder: Option<FolderId>,
     folder_work: FolderWork,
-    /// Set exactly while `view` is [`ViewKey::Search`].
+    /// Set while search results are on screen: `view` is then
+    /// [`ViewKey::Search`], or an extension view filled by a saved search.
     search: Option<ActiveSearch>,
     /// See [`crate::contract::SearchDto::text_revision`].
     search_text_revision: u32,
@@ -708,8 +711,8 @@ impl AppState {
         self.settings.message_list_mode.into()
     }
 
-    /// The engine command that lists `view`; none for an extension's view,
-    /// which the extension fills itself.
+    /// The engine command that lists `view`; none for a view the extension
+    /// fills itself.
     fn select_command(&self, view: ViewKey) -> Option<UiCommand> {
         let mode = self.list_mode();
         Some(match view {
@@ -720,7 +723,10 @@ impl AppState {
                 sync: true,
             },
             ViewKey::Search => self.search_command(),
-            ViewKey::Extension { .. } => return None,
+            // Only a view filled by a saved search has a search to run.
+            ViewKey::Extension { .. } => {
+                return self.search.as_ref().map(|_| self.search_command());
+            }
         })
     }
 
@@ -739,6 +745,9 @@ impl AppState {
     /// Whether the view lists the messages of this folder. A search may hold
     /// any of them, so a message Undo brings back returns to the results.
     fn view_covers(&self, folder: FolderId) -> bool {
+        if self.search.is_some() {
+            return true;
+        }
         match self.view {
             ViewKey::Everything => self.is_inbox(folder),
             ViewKey::Folder { id } => id == folder,
@@ -969,7 +978,7 @@ impl AppState {
             self.selection.replace(&[first]);
             if self.open_id() != Some(first) {
                 let left_search = std::mem::take(&mut self.left_search);
-                let of_search = self.view == ViewKey::Search || left_search;
+                let of_search = self.search.is_some() || left_search;
                 let cause = OpenCause::FirstRow { of_search };
                 return self.open_message(first, cause, now, out);
             }

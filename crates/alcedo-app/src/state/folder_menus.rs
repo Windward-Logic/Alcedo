@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use alcedo_core::{Folder, SpecialUse, folder_display_name, folder_is_mutable};
 
 use super::selecting::action_context;
-use super::{AppState, IntentError, Outcome, overlays};
+use super::{AppState, IntentError, Outcome, extensions, overlays};
 use crate::actions::{FolderFacts, folder_menu_dto};
 use crate::contract::{MenuDto, MenuTarget, ViewKey};
 use crate::folder_bar::build_folder_tree;
@@ -18,10 +18,19 @@ pub(super) fn open(
     target: MenuTarget,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
-    row_of(state, target).ok_or(match target {
-        MenuTarget::Account { .. } => IntentError::UnknownAccount,
-        MenuTarget::View { .. } | MenuTarget::Pane => IntentError::UnknownFolder,
-    })?;
+    let has_menu = match target {
+        // An extension's row has a menu only when there is something on it.
+        MenuTarget::View {
+            view: ViewKey::Extension { id },
+        } => extensions::view_menu_dto(state, id).is_some(),
+        _ => row_of(state, target).is_some(),
+    };
+    if !has_menu {
+        return Err(match target {
+            MenuTarget::Account { .. } => IntentError::UnknownAccount,
+            MenuTarget::View { .. } | MenuTarget::Pane => IntentError::UnknownFolder,
+        });
+    }
     overlays::open_folder_menu(state, target, out);
     Ok(())
 }
@@ -40,10 +49,19 @@ fn row_of(state: &AppState, target: MenuTarget) -> Option<Row<'_>> {
         folder: None,
     };
     Some(match target {
-        // An extension's row has no folder menu.
+        // Only an inbox-like extension row is a row to the actions (its
+        // Sync); its menu's items are the extension's, see [`dto`].
         MenuTarget::View {
-            view: ViewKey::Extension { .. },
-        } => return None,
+            view: view @ ViewKey::Extension { id },
+        } => {
+            if !extensions::is_inbox_like(state, id) {
+                return None;
+            }
+            Row {
+                view: Some(view),
+                ..header(FolderMenuKind::Unified)
+            }
+        }
         MenuTarget::View {
             view: ViewKey::Everything,
         } => Row {
@@ -147,6 +165,12 @@ fn spec(state: &AppState, target: MenuTarget) -> Option<FolderMenuSpec> {
 
 /// The menu to draw, or `None` when its row is gone.
 pub(super) fn dto(state: &AppState, target: MenuTarget) -> Option<MenuDto> {
+    if let MenuTarget::View {
+        view: ViewKey::Extension { id },
+    } = target
+    {
+        return extensions::view_menu_dto(state, id);
+    }
     Some(folder_menu_dto(
         &spec(state, target)?,
         &action_context(state),

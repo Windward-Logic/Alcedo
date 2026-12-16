@@ -24,11 +24,12 @@ pub(super) fn list_replaced<Tz: TimeZone>(
     // delete is done.
     deleting::confirm_from_replacement(state, kind, &envelopes, out);
     state.removals.listed(&envelopes);
-    if !list_kind_matches_view(state.view, kind) || state.list_mode() != mode {
+    let is_searching = state.search.is_some();
+    if !list_kind_matches_view(state.view, kind, is_searching) || state.list_mode() != mode {
         return;
     }
     // A folder's first answer can be empty while the engine fetches.
-    if !envelopes.is_empty() || matches!(state.view, ViewKey::Everything | ViewKey::Search) {
+    if !envelopes.is_empty() || is_searching || state.view == ViewKey::Everything {
         state.awaiting_list = None;
     }
     deleting::prepare_rows(state, &mut envelopes, None);
@@ -48,7 +49,7 @@ pub(super) fn folder_appended<Tz: TimeZone>(
     // The engine sends the folder's whole list again, not only new mail.
     state.removals.listed(&envelopes);
     // As in GNOME, a folder's new mail does not change a search's results.
-    if state.view == ViewKey::Search || !state.view_covers(folder) {
+    if state.search.is_some() || !state.view_covers(folder) {
         return;
     }
     if state.list_mode() == MessageListMode::Conversation {

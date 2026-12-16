@@ -3,8 +3,8 @@
 //! parsed only by `alcedo-core`.
 
 use alcedo_core::{
-    Folder, FolderId, FolderToken, SearchQuery, SpecialUse, UiCommand, apply_is_token,
-    folder_display_name, parse_search_query,
+    Folder, FolderId, FolderToken, ScopeBake, SearchQuery, SpecialUse, UiCommand, apply_is_token,
+    ensure_scope_in_query, folder_display_name, parse_search_query,
 };
 use alcedo_i18n::tr;
 use chrono::{DateTime, TimeZone};
@@ -14,6 +14,7 @@ use crate::contract::{
     FilterChange, LabelPartDto, PatchKind, SearchDto, SearchFilter, SearchScope,
     SearchSuggestionDto, SuggestionKind, ViewKey,
 };
+use crate::extension_rules::SearchSaveContext;
 use crate::search_suggestions::{
     SEARCH_OPERATORS, SuggestionContext, SuggestionIcon, apply_insert, highlight_needle,
     split_matches, suggestions_for_token, token_span, token_text, with_operator,
@@ -29,7 +30,9 @@ pub(super) struct ActiveSearch {
     /// Trimmed and never empty.
     query: String,
     scope: SearchScope,
-    /// The view the search was started from; never the search itself.
+    /// The view the search was started from; never the search itself. An
+    /// extension view filled by a saved search stays on screen as its own
+    /// origin.
     origin: ViewKey,
 }
 
@@ -54,7 +57,7 @@ impl AppState {
         if parsed.folder.is_some() || search.scope == SearchScope::All {
             return None;
         }
-        match search.origin {
+        match self.as_inboxes(search.origin) {
             ViewKey::Everything => Some(
                 self.folders
                     .values()
@@ -64,9 +67,51 @@ impl AppState {
                     .collect(),
             ),
             ViewKey::Folder { id } => Some(vec![id]),
-            // An extension's list is no folder: "this folder" means all mail.
+            // Any other extension list is no folder: "this folder" means all
+            // mail.
             ViewKey::Search | ViewKey::Extension { .. } => None,
         }
+    }
+
+    /// `view`, or "Everything" when `view` is an inbox-like extension view,
+    /// for what treats the two the same way.
+    fn as_inboxes(&self, view: ViewKey) -> ViewKey {
+        match view {
+            ViewKey::Extension { id } if extensions::is_inbox_like(self, id) => ViewKey::Everything,
+            view => view,
+        }
+    }
+
+    /// What the extensions' save menu is about; `None` outside a search.
+    pub(super) fn search_save_context(&self) -> Option<SearchSaveContext> {
+        let search = self.search.as_ref()?;
+        let view = match self.view {
+            ViewKey::Extension { id } => Some(id),
+            ViewKey::Everything | ViewKey::Folder { .. } | ViewKey::Search => None,
+        };
+        Some(SearchSaveContext {
+            view,
+            query: search.query.clone(),
+            saved_query: self.query_with_scope(search),
+        })
+    }
+
+    /// The query with the search's scope written into it, as GNOME saves it.
+    fn query_with_scope(&self, search: &ActiveSearch) -> String {
+        let origin = match search.scope {
+            SearchScope::All => ViewKey::Search,
+            SearchScope::Current => self.as_inboxes(search.origin),
+        };
+        let (bake, folder) = match origin {
+            ViewKey::Everything => (ScopeBake::CurrentUnified, None),
+            ViewKey::Folder { id } => (ScopeBake::CurrentFolder, self.folder(id)),
+            ViewKey::Search | ViewKey::Extension { .. } => (ScopeBake::All, None),
+        };
+        ensure_scope_in_query(
+            &search.query,
+            bake,
+            folder.map(|folder| folder.imap_name.as_str()),
+        )
     }
 
     /// The view the search on screen was started from.
@@ -117,6 +162,7 @@ impl AppState {
             unread: parsed.unread == Some(true),
             starred: parsed.starred == Some(true),
             attachment: parsed.has_attachment,
+            save_items: extensions::save_items(self),
         })
     }
 }
@@ -252,13 +298,18 @@ pub(super) fn submit(
             origin
         }
     };
+    // A saved search is over all mail, however its query is edited.
+    let scope = match saved_query(state, origin) {
+        Some(_) => SearchScope::All,
+        None => scope,
+    };
     state.search = Some(ActiveSearch {
         query,
         scope,
         origin,
     });
     // An empty answer is a real one, unlike a folder's first.
-    state.awaiting_list = Some(ViewKey::Search);
+    state.awaiting_list = Some(state.view);
     // A mail Undo brought back and the engine has moved back is in the store
     // again, so this search finds it if it matches; holding it would add it
     // to results it does not match. One still being moved back stays held:
@@ -272,6 +323,31 @@ pub(super) fn submit(
         status: state.status_dto(),
     });
     Ok(())
+}
+
+/// The query that fills `view`, when a saved search does.
+fn saved_query(state: &AppState, view: ViewKey) -> Option<String> {
+    let ViewKey::Extension { id } = view else {
+        return None;
+    };
+    let query = extensions::search_query(state, id)?;
+    let query = query.trim();
+    (!query.is_empty()).then(|| query.to_string())
+}
+
+/// `view` is being shown: when a saved search fills it, that search is the one
+/// on screen, with the view as where it started.
+pub(super) fn show_saved_query(state: &mut AppState, view: ViewKey) {
+    let Some(query) = saved_query(state, view) else {
+        return;
+    };
+    state.search = Some(ActiveSearch {
+        query,
+        scope: SearchScope::All,
+        origin: view,
+    });
+    // The field takes this query in place of what it holds.
+    state.search_text_revision += 1;
 }
 
 fn token_of(filter: SearchFilter) -> &'static str {
@@ -304,6 +380,7 @@ fn leave(state: &mut AppState, out: &mut Outcome) {
     };
     let view = match origin {
         ViewKey::Folder { id } if state.folder(id).is_none() => ViewKey::Everything,
+        ViewKey::Extension { id } if !extensions::has_view(state, id) => ViewKey::Everything,
         view => view,
     };
     intents::switch_view(state, view, out);

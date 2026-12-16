@@ -20,6 +20,7 @@ const found = (over: Partial<SearchDto> = {}): SearchDto => ({
   unread: false,
   starred: false,
   attachment: false,
+  save_items: [],
   ...over,
 });
 

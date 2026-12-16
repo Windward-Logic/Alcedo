@@ -15,6 +15,9 @@ use crate::extension_views::MailViewSpec;
 /// The most an extension request from the page may weigh, serialised.
 pub const EXTENSION_PAYLOAD_MAX: usize = 64 * 1024;
 
+/// The longest sidebar section title taken from the page, in characters.
+pub const SECTION_TITLE_MAX_CHARS: usize = 200;
+
 /// Why the person left an extension's view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewLeave {
@@ -24,15 +27,30 @@ pub enum ViewLeave {
     OtherList,
 }
 
-/// An item an extension adds to a menu: the row menu (a message action) or
-/// the reader's address popover (an address action).
+/// What is on screen when the search bar's save menu is drawn or used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchSaveContext {
+    /// The extension view filled by a saved search that the query belongs
+    /// to; `None` for a search of its own.
+    pub view: Option<ExtensionListId>,
+    /// The query on screen.
+    pub query: String,
+    /// `query` with the chosen scope written in, so a saved copy finds the
+    /// same mail later.
+    pub saved_query: String,
+}
+
+/// An item an extension adds to a menu: the row menu (a message action), the
+/// reader's address popover (an address action), one of its sidebar rows'
+/// menu (a view action) or the search bar's save menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtActionSpec {
     /// Unique within the extension; the menu item's action is
     /// `ext:<extension>:<id>`.
     pub id: String,
     pub label: String,
-    /// Offered only while exactly one message is selected.
+    /// Offered only while exactly one message is selected. Ignored outside
+    /// the message row menu.
     pub needs_one_message: bool,
 }
 
@@ -61,6 +79,8 @@ pub struct ExtOutcome {
     /// [`ExtensionRules::mail_views`] or [`ExtensionRules::preferences_pages`]
     /// changed: the sidebar rows and the open view are drawn again.
     pub views_changed: bool,
+    /// Put the keyboard in the search field.
+    pub focus_search: bool,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -92,6 +112,47 @@ pub trait ExtensionRules {
 
     /// The toggle in the list header of its view `id`.
     fn header_toggled(&mut self, _id: ExtensionListId, _active: bool) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The header of the sidebar section titled `title` was clicked. Every
+    /// extension is told; one ignores a title that is not its own.
+    fn section_toggled(&mut self, _title: &str) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Its reorderable row `dragged` was dropped on its row `target`.
+    fn views_reordered(
+        &mut self,
+        _dragged: ExtensionListId,
+        _target: ExtensionListId,
+    ) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The row menu of its view `id`.
+    fn view_menu(&self, _id: ExtensionListId) -> Vec<ExtActionSpec> {
+        Vec::new()
+    }
+
+    /// The row menu item `action` of its view `view`.
+    fn run_view_action(&mut self, _action: &str, _view: ExtensionListId) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The search bar's save menu while a search is on screen.
+    fn search_save_actions(&self, _search: &SearchSaveContext) -> Vec<ExtActionSpec> {
+        Vec::new()
+    }
+
+    /// The save menu item `action`.
+    fn run_search_save_action(&mut self, _action: &str, _search: &SearchSaveContext) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Unread counts or contacts changed: what it shows of the mail may be
+    /// out of date.
+    fn mail_changed(&mut self) -> ExtOutcome {
         ExtOutcome::default()
     }
 

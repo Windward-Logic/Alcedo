@@ -766,15 +766,15 @@ fn note_list_for_opening(state: &mut AppState, event: &SyncEvent) {
     let mode = state.list_mode();
     let lists_the_view = match event {
         SyncEvent::EnvelopesReplaced { kind, .. } => {
-            mode == MessageListMode::Flat && list_kind_matches_view(state.view, *kind)
+            mode == MessageListMode::Flat
+                && list_kind_matches_view(state.view, *kind, state.search.is_some())
         }
         SyncEvent::ConversationsReplaced { kind, .. } => {
-            mode == MessageListMode::Conversation && list_kind_matches_view(state.view, *kind)
+            mode == MessageListMode::Conversation
+                && list_kind_matches_view(state.view, *kind, state.search.is_some())
         }
         SyncEvent::EnvelopesAppended { folder, .. } => {
-            mode == MessageListMode::Flat
-                && state.view != ViewKey::Search
-                && state.view_covers(*folder)
+            mode == MessageListMode::Flat && state.search.is_none() && state.view_covers(*folder)
         }
         _ => false,
     };

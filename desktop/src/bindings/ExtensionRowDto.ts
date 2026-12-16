@@ -14,4 +14,9 @@ extension: string, title: string, icon: string, tooltip: string, unread: number,
  * The sidebar group it sits in at the bottom; `None` after the unified
  * inbox.
  */
-section: ExtensionSectionDto | null, };
+section: ExtensionSectionDto | null, 
+/**
+ * It can be dragged onto another row of the same extension, which sends
+ * `ExtensionViewsReordered`.
+ */
+reorderable: boolean, };

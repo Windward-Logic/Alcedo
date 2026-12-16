@@ -347,6 +347,7 @@ describe('FolderPane extension rows', () => {
     tooltip: `${title} tip`,
     unread,
     section,
+    reorderable: false,
   });
 
   it('folder_pane_lists_extension_rows_with_unread', async () => {

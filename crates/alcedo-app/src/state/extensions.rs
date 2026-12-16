@@ -1,5 +1,6 @@
-//! The extensions' part of the screen: their sidebar rows, their views, their
-//! menu items and Preferences pages, and the routing of their payloads.
+//! The extensions' part of the screen: their sidebar rows and sections, their
+//! views, their menu items and Preferences pages, and the routing of their
+//! payloads.
 //!
 //! - A payload goes only to the extension it names: an engine event to that
 //!   extension's rules, a page request to them, and what the rules ask for
@@ -12,17 +13,21 @@
 use std::collections::HashMap;
 
 use alcedo_core::{AccountId, ExtensionListId, ExtensionMessage, UiCommand};
+use alcedo_i18n::tr;
 
 use super::{AppState, Effect, IntentError, Outcome, contacts, intents, notices};
 use crate::contract::{
     ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto, HeaderToggleDto,
-    MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, PatchKind, ViewKey,
+    MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PatchKind,
+    ViewKey,
 };
 use crate::extension_rules::{
-    EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules, ViewLeave,
+    EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules, SECTION_TITLE_MAX_CHARS,
+    ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
+use crate::folder_menu::FOLDER_SYNC;
 
 /// Prefix of an extension's menu actions: `ext:<extension>:<action>`.
 const ACTION_PREFIX: &str = "ext:";
@@ -47,6 +52,13 @@ impl Extensions {
         // What the first snapshot holds is not news to send.
         extensions.shown_rows = extensions.rows();
         extensions
+    }
+
+    fn named(&self, name: &str) -> Option<&(dyn ExtensionRules + Send)> {
+        self.rules
+            .iter()
+            .find(|rules| rules.name() == name)
+            .map(AsRef::as_ref)
     }
 
     fn named_mut(&mut self, name: &str) -> Option<&mut Box<dyn ExtensionRules + Send>> {
@@ -87,6 +99,7 @@ impl Extensions {
                 title: section.title.clone(),
                 collapsed: section.collapsed,
             }),
+            reorderable: spec.reorderable,
         };
         let mut rows: Vec<ExtensionRowDto> = specs
             .iter()
@@ -115,6 +128,7 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
         show_view,
         toast,
         views_changed: changed,
+        focus_search,
     } = outcome;
     out.commands.extend(engine.into_iter().map(|payload| {
         UiCommand::Extension(ExtensionMessage {
@@ -147,6 +161,10 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
             _ => tracing::warn!(extension = name, "extension asked to show a view it lacks"),
         }
     }
+    // Last, so the field of the view just shown takes the keyboard.
+    if focus_search {
+        out.patch(PatchKind::FocusSearch { select_all: false });
+    }
 }
 
 /// The rows, the list's title and toggle, and the status bar, drawn again.
@@ -159,6 +177,12 @@ fn views_changed(state: &mut AppState, out: &mut Outcome) {
         out.patch(PatchKind::ExtensionRows { rows });
     }
     let ViewKey::Extension { id } = state.view else {
+        // The save menu of the search on screen is the extensions' too.
+        if state.search.is_some() {
+            out.patch(PatchKind::ListChanged {
+                list: state.list_meta(),
+            });
+        }
         return;
     };
     if state.extensions.view(id).is_none() {
@@ -243,6 +267,135 @@ pub(super) fn header_toggled(
     let outcome = rules.header_toggled(id, active);
     apply(state, name, outcome, out);
     Ok(())
+}
+
+/// A click on the header of the sidebar section titled `title`.
+pub(super) fn section_toggled(
+    state: &mut AppState,
+    title: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    if title.chars().count() > SECTION_TITLE_MAX_CHARS {
+        tracing::warn!("over-long sidebar section title refused");
+        return Err(IntentError::SectionTitleTooLong);
+    }
+    tell_all(state, out, |rules| rules.section_toggled(title));
+    Ok(())
+}
+
+/// Mail or contacts changed.
+pub(super) fn mail_changed(state: &mut AppState, out: &mut Outcome) {
+    tell_all(state, out, |rules| rules.mail_changed());
+}
+
+fn tell_all(
+    state: &mut AppState,
+    out: &mut Outcome,
+    mut hook: impl FnMut(&mut Box<dyn ExtensionRules + Send>) -> ExtOutcome,
+) {
+    for index in 0..state.extensions.rules.len() {
+        let rules = &mut state.extensions.rules[index];
+        let name = rules.name();
+        let outcome = hook(rules);
+        apply(state, name, outcome, out);
+    }
+}
+
+/// The row `dragged` dropped on the row `target`: told to their extension,
+/// when one extension shows both and `dragged` can be moved.
+pub(super) fn views_reordered(
+    state: &mut AppState,
+    dragged: ExtensionListId,
+    target: ExtensionListId,
+    out: &mut Outcome,
+) {
+    let (Some((name, spec)), Some((owner, _))) = (
+        state.extensions.view(dragged),
+        state.extensions.view(target),
+    ) else {
+        tracing::debug!("reorder of an extension view that is gone ignored");
+        return;
+    };
+    if name != owner || !spec.reorderable {
+        tracing::debug!(extension = name, "extension rows cannot be reordered so");
+        return;
+    }
+    let Some(rules) = state.extensions.named_mut(name) else {
+        return;
+    };
+    let outcome = rules.views_reordered(dragged, target);
+    apply(state, name, outcome, out);
+}
+
+/// The query that fills the view `id`, when a saved search does.
+pub(super) fn search_query(state: &AppState, id: ExtensionListId) -> Option<String> {
+    state.extensions.view(id)?.1.search_query
+}
+
+/// Whether the view `id` behaves like the unified inbox.
+pub(super) fn is_inbox_like(state: &AppState, id: ExtensionListId) -> bool {
+    state
+        .extensions
+        .view(id)
+        .is_some_and(|(_, spec)| spec.inbox_like)
+}
+
+/// The menu of the row of view `id`: its extension's items, after Sync when
+/// the view is inbox-like. `None` when there is nothing to offer.
+pub(super) fn view_menu_dto(state: &AppState, id: ExtensionListId) -> Option<MenuDto> {
+    let (name, spec) = state.extensions.view(id)?;
+    let sync = spec.inbox_like.then(|| MenuItemDto {
+        action: FOLDER_SYNC.to_string(),
+        label: tr!("Sync"),
+        enabled: !state.accounts.is_empty(),
+        checked: None,
+        shortcut: None,
+        submenu: None,
+    });
+    let own: Vec<MenuItemDto> = state
+        .extensions
+        .named(name)?
+        .view_menu(id)
+        .into_iter()
+        .map(|spec| item(name, &spec, true))
+        .collect();
+    let sections: Vec<MenuSectionDto> = [sync.into_iter().collect(), own]
+        .into_iter()
+        .filter(|items: &Vec<MenuItemDto>| !items.is_empty())
+        .map(list_section)
+        .collect();
+    (!sections.is_empty()).then_some(MenuDto {
+        anchor: MenuAnchor::Pointer,
+        sections,
+        back_label: tr!("Back"),
+    })
+}
+
+/// The save menu of the search on screen.
+pub(super) fn save_items(state: &AppState) -> Vec<MenuItemDto> {
+    let Some(search) = state.search_save_context() else {
+        return Vec::new();
+    };
+    state
+        .extensions
+        .rules
+        .iter()
+        .flat_map(|rules| {
+            let name = rules.name();
+            rules
+                .search_save_actions(&search)
+                .into_iter()
+                .map(move |spec| item(name, &spec, true))
+        })
+        .collect()
+}
+
+fn list_section(items: Vec<MenuItemDto>) -> MenuSectionDto {
+    MenuSectionDto {
+        title: None,
+        style: MenuSectionStyle::List,
+        items,
+    }
 }
 
 /// Whether some extension shows the view `id`.
@@ -341,11 +494,7 @@ fn message_items(state: &AppState) -> Vec<MenuItemDto> {
 pub(super) fn with_message_items(state: &AppState, mut menu: MenuDto) -> MenuDto {
     let items = message_items(state);
     if !items.is_empty() {
-        menu.sections.push(MenuSectionDto {
-            title: None,
-            style: MenuSectionStyle::List,
-            items,
-        });
+        menu.sections.push(list_section(items));
     }
     menu
 }
@@ -383,27 +532,43 @@ pub(super) fn is_extension_action(action: &str) -> bool {
     action.starts_with(ACTION_PREFIX)
 }
 
-/// Run `ext:<extension>:<action>`: a message action on the selected
-/// messages, or an address action on the open popover's address. An action
-/// no extension offers, or one not offered now, is `UnknownAction`.
+/// Run `ext:<extension>:<action>`: a view action of the row whose menu is
+/// open (`menu`), a message action on the selected messages, an address action
+/// on the open popover's address, or a save action on the search on screen. An
+/// action no extension offers, or one not offered now, is `UnknownAction`.
 pub(super) fn run_action(
     state: &mut AppState,
     action: &str,
+    menu: Option<MenuTarget>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
     let (extension, id) = action
         .strip_prefix(ACTION_PREFIX)
         .and_then(|rest| rest.split_once(':'))
         .ok_or(IntentError::UnknownAction)?;
+    let row = match menu {
+        Some(MenuTarget::View {
+            view: ViewKey::Extension { id },
+        }) => state
+            .extensions
+            .view(id)
+            .filter(|(owner, _)| *owner == extension)
+            .map(|_| id),
+        _ => None,
+    };
     let selection: Vec<_> = state.selected_rows().iter().map(|row| row.id).collect();
     let account = open_message_account(state);
     let popover_email = contacts::popover_email(state).ok();
+    let search = state.search_save_context();
     let Some(rules) = state.extensions.named_mut(extension) else {
         return Err(IntentError::UnknownAction);
     };
     let name = rules.name();
     let offered = |specs: Vec<ExtActionSpec>| specs.into_iter().find(|spec| spec.id == id);
-    let outcome = if let Some(spec) = offered(rules.message_actions()) {
+    let outcome = if let Some(view) = row.filter(|view| offered(rules.view_menu(*view)).is_some()) {
+        tracing::info!(extension = name, action = id, "extension view action");
+        rules.run_view_action(id, view)
+    } else if let Some(spec) = offered(rules.message_actions()) {
         if spec.needs_one_message && selection.len() != 1 {
             return Err(IntentError::UnknownAction);
         }
@@ -415,6 +580,15 @@ pub(super) fn run_action(
         let outcome = rules.run_address_action(id, account, &email);
         contacts::close_sender(state);
         outcome
+    } else if let Some(search) =
+        search.filter(|search| offered(rules.search_save_actions(search)).is_some())
+    {
+        tracing::info!(
+            extension = name,
+            action = id,
+            "extension search save action"
+        );
+        rules.run_search_save_action(id, &search)
     } else {
         return Err(IntentError::UnknownAction);
     };
