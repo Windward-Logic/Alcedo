@@ -9,6 +9,7 @@
 //! no capability, and the origin guard refuses the mail origin.
 
 use alcedo_app::contract::ThemeName;
+use alcedo_app::help_sections::{HelpSectionSpec, merge_help_sections};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tauri::http::{Response, header};
@@ -50,6 +51,20 @@ impl HelpPage {
     /// inline script and nothing else that runs, the usual root element).
     pub fn bundled() -> Option<Self> {
         Self::from_html(HELP_HTML)
+    }
+
+    /// The bundled page with the extensions' `sections` merged in. A merged
+    /// page that is not as this code expects is not served: the bundled page
+    /// is, and the warning names the sections.
+    pub fn with_sections(sections: &[HelpSectionSpec]) -> Option<Self> {
+        Self::from_html(&merge_help_sections(HELP_HTML, sections)).or_else(|| {
+            let ids: Vec<&str> = sections.iter().map(|section| section.id.as_str()).collect();
+            tracing::warn!(
+                sections = ?ids,
+                "the help page with these sections is not as expected; showing it without them"
+            );
+            Self::bundled()
+        })
     }
 
     fn from_html(html: &str) -> Option<Self> {
@@ -239,6 +254,37 @@ mod tests {
         let no_root = HELP_HTML.replacen(LIGHT_ROOT, "<html>", 1);
         for html in [two, external, handler, no_root] {
             assert!(HelpPage::from_html(&html).is_none());
+        }
+    }
+
+    fn section(html: &str) -> HelpSectionSpec {
+        HelpSectionSpec {
+            id: "added".into(),
+            nav_label: "Added".into(),
+            html: html.into(),
+            after: "search".into(),
+        }
+    }
+
+    #[test]
+    fn help_page_with_sections_keeps_its_one_script() {
+        let merged = HelpPage::with_sections(&[section("<h2>Added section</h2>")]).unwrap();
+
+        assert_eq!(merged.csp, page().csp, "the same script hash");
+        for served in [&merged.light, &merged.dark] {
+            assert!(served.contains("<h2>Added section</h2>"));
+            assert!(served.contains("<a href=\"#added\">Added</a>"));
+            assert_eq!(served.matches("<script").count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_section_with_a_script_or_handler_falls_back_to_the_bundled_page() {
+        for html in ["<script>x()</script>", "<p onclick=\"x()\">Added</p>"] {
+            let served = HelpPage::with_sections(&[section(html)]).unwrap();
+
+            assert_eq!(served.light, page().light, "{html}");
+            assert_eq!(served.csp, page().csp, "{html}");
         }
     }
 

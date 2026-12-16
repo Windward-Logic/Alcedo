@@ -624,6 +624,7 @@ impl AppState {
                 window.page.is_none() && extension_tabs.iter().any(|tab| &tab.id == id)
             }),
             extension_tabs,
+            extension_groups: self.extension_group_dtos(tab),
         })
     }
 

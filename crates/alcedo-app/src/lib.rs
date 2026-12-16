@@ -46,6 +46,7 @@ pub mod folder_menu;
 pub mod folder_picker;
 pub mod folder_text;
 pub mod from_addresses;
+pub mod help_sections;
 pub mod invite_banner;
 pub mod invite_reply;
 pub mod key_file;

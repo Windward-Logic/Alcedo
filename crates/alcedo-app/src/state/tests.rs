@@ -29,6 +29,7 @@ mod conversations;
 mod delete;
 mod desktop;
 mod drafting;
+mod extension_hooks;
 mod extensions;
 mod folder_pane;
 mod folders;

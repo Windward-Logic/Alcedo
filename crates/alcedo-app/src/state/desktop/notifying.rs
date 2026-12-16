@@ -23,8 +23,8 @@ use crate::contract::{Intent, SelectMode, ViewKey};
 use crate::delete_text::DeleteToast;
 use crate::message_list::row::conversation_members_ordered;
 use crate::notification_rules::{
-    AfterCodeCopied, CodePlace, MailNotificationAction, OpenFacts, OpenStep, after_code_copied,
-    notify_allowed, open_step,
+    AfterCodeCopied, CodePlace, MailNotificationAction, NotifyVerdict, OpenFacts, OpenStep,
+    after_code_copied, notify_verdict, open_step,
 };
 use crate::notifications::{
     UnreadAttention, classify_unread_attention, notification_body, notification_otp_code,
@@ -34,7 +34,7 @@ use crate::pending_delete::{DeleteSplit, delete_disposition};
 use crate::state::asking::{self, Ask};
 use crate::state::list::list_kind_matches_view;
 use crate::state::reader_extras::reactions::ReactionArrived;
-use crate::state::{AppState, Effect, Outcome, contacts, deleting, intents, notices};
+use crate::state::{AppState, Effect, Outcome, contacts, deleting, extensions, intents, notices};
 
 /// A notification's button, from the fixed set this app offers. The
 /// banner itself is `Default`.
@@ -344,12 +344,26 @@ fn observe_inbox(
         } else {
             None
         };
-        if !notify_allowed(envelope, code.as_deref(), &state.contacts) {
-            tracing::debug!(message = envelope.id.0, "no notification: blocked sender");
+        if !may_notify(state, envelope, code.as_deref()) {
             continue;
         }
         show(state, envelope.clone(), code, is_prominent, out);
     }
+}
+
+/// GNOME's `should_notify`: a code always, a blocked sender's mail never,
+/// else unless an extension holds it back.
+fn may_notify(state: &AppState, envelope: &Envelope, code: Option<&str>) -> bool {
+    let held_by = match notify_verdict(envelope, code, &state.contacts) {
+        NotifyVerdict::Always => return true,
+        NotifyVerdict::Never => "blocked sender",
+        NotifyVerdict::UnlessHeldBack if extensions::allows_notification(state, envelope) => {
+            return true;
+        }
+        NotifyVerdict::UnlessHeldBack => "held back by an extension",
+    };
+    tracing::debug!(message = envelope.id.0, held_by, "no notification");
+    false
 }
 
 fn show(

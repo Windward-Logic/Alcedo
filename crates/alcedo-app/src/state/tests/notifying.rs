@@ -5,6 +5,7 @@
 
 use alcedo_core::{Address, Contact, ContactId, ContactStatus, Envelope};
 
+use super::extension_hooks::Probe;
 use super::session::special_folder;
 use super::*;
 use crate::contract::{ContactsAction, SettingChange};
@@ -398,6 +399,37 @@ fn blocked_sender_gets_none_but_a_code_does() {
             NotificationAction::Delete
         ]
     );
+}
+
+#[test]
+fn an_extension_can_hold_back_a_notification_but_not_a_code() {
+    for (holds_back, is_blocked, subject, snippet, notified) in [
+        (true, false, "Lunch?", "", 0),
+        (true, false, CODE_SUBJECT, CODE_SNIPPET, 1),
+        (false, true, "Lunch?", "", 0),
+        (false, false, "Lunch?", "", 1),
+    ] {
+        let mut inbox = Inbox::new();
+        inbox.state = inbox.state.with_extension_rules(vec![Box::new(Probe {
+            holds_back,
+            ..Probe::default()
+        })]);
+        if is_blocked {
+            inbox.state.apply_event(
+                SyncEvent::ContactsChanged {
+                    contacts: vec![blocked("sam@example.com")],
+                    groups: Vec::new(),
+                },
+                &base(),
+            );
+        }
+        let mail = inbox.mail("Sam", "sam@example.com", subject, snippet);
+
+        let out = inbox.deliver(std::slice::from_ref(&mail));
+
+        let case = format!("held {holds_back}, blocked {is_blocked}, {subject}");
+        assert_eq!(shown(&out).len(), notified, "{case}");
+    }
 }
 
 #[test]

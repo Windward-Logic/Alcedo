@@ -17,8 +17,8 @@ pub enum NotifyVerdict {
     Always,
     /// A blocked sender's mail never shows.
     Never,
-    /// It shows unless something of the app's own holds it back (GNOME's
-    /// extensions; the desktop has none).
+    /// It shows unless something of the app's own holds it back (an
+    /// extension).
     UnlessHeldBack,
 }
 
@@ -40,11 +40,6 @@ pub fn notify_verdict(
     } else {
         NotifyVerdict::UnlessHeldBack
     }
-}
-
-/// [`notify_verdict`] for an app with nothing that holds a notification back.
-pub fn notify_allowed(envelope: &Envelope, otp: Option<&str>, contacts: &[Contact]) -> bool {
-    notify_verdict(envelope, otp, contacts) != NotifyVerdict::Never
 }
 
 /// What a click on a new-mail notification does.
@@ -231,7 +226,6 @@ mod tests {
             notify_verdict(&mail, None, &[]),
             NotifyVerdict::UnlessHeldBack
         );
-        assert!(notify_allowed(&mail, None, &[]));
     }
 
     #[test]
@@ -239,7 +233,6 @@ mod tests {
         let mail = mail_from("Spam@Example.com");
         let blocked = [contact("spam@example.com", ContactStatus::Blocked)];
         assert_eq!(notify_verdict(&mail, None, &blocked), NotifyVerdict::Never);
-        assert!(!notify_allowed(&mail, None, &blocked));
     }
 
     #[test]
@@ -251,14 +244,16 @@ mod tests {
             NotifyVerdict::Always,
             "nothing may hold a code back"
         );
-        assert!(notify_allowed(&mail, Some("482193"), &blocked));
     }
 
     #[test]
     fn a_known_contact_is_not_blocked() {
         let mail = mail_from("ada@example.com");
         let known = [contact("ada@example.com", ContactStatus::Approved)];
-        assert!(notify_allowed(&mail, None, &known));
+        assert_eq!(
+            notify_verdict(&mail, None, &known),
+            NotifyVerdict::UnlessHeldBack
+        );
     }
 
     #[test]
@@ -266,7 +261,10 @@ mod tests {
         let mut mail = mail_from("x@example.com");
         mail.from.clear();
         let blocked = [contact("x@example.com", ContactStatus::Blocked)];
-        assert!(notify_allowed(&mail, None, &blocked));
+        assert_eq!(
+            notify_verdict(&mail, None, &blocked),
+            NotifyVerdict::UnlessHeldBack
+        );
     }
 
     #[test]

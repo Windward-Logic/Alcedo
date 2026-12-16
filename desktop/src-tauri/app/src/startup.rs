@@ -133,6 +133,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         sync = extensions.sync.commands.len(),
         host = extensions.host.len(),
         rules = extensions.rules.len(),
+        help_sections = extensions.help_sections.len(),
         is_pro = extensions.is_pro,
         "desktop extensions"
     );
@@ -197,7 +198,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(
             MAIL_SCHEME,
-            mail_resource_handler(trusted.clone(), notice),
+            mail_resource_handler(trusted.clone(), notice, &extensions.help_sections),
         )
         .invoke_handler(origin_guarded_commands(trusted))
         .setup(move |app| {

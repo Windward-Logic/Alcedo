@@ -142,6 +142,19 @@ pub struct PreferencesDto {
     pub extension_tabs: Vec<ExtensionTabDto>,
     /// The extension page shown in place of `tab`, by its id.
     pub extension_tab: Option<String>,
+    /// The extensions' groups on `tab`, after `groups`.
+    pub extension_groups: Vec<ExtensionGroupDto>,
+}
+
+/// A group an extension adds to a built-in tab. It is the web component the
+/// extension `extension` registered as `group`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionGroupDto {
+    /// `<extension>:<group>`, unique in the window.
+    pub id: String,
+    pub extension: String,
+    pub group: String,
 }
 
 /// A Preferences tab an extension adds. Its page is the web component the

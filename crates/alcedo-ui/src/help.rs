@@ -1,5 +1,6 @@
 //! In-app help window backed by bundled HTML with section anchors.
 
+use alcedo_app::help_sections::{HelpSectionSpec, merge_help_sections};
 use alcedo_i18n::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -199,8 +200,14 @@ fn help_html(bundled: &str) -> String {
     let sections: Vec<_> = extension::registered()
         .iter()
         .flat_map(|ext| ext.help_sections())
+        .map(|section| HelpSectionSpec {
+            id: section.id.to_string(),
+            nav_label: section.nav_label.to_string(),
+            html: section.html,
+            after: section.after.to_string(),
+        })
         .collect();
-    extension::merge_help_sections(bundled, &sections)
+    merge_help_sections(bundled, &sections)
 }
 
 /// Section ids added by extensions; valid topics alongside `TOPICS`.

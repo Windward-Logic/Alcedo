@@ -4,7 +4,7 @@ use crate::commands::AccountDraft;
 use crate::ids::{AccountId, FolderId};
 use crate::mail_provider::{GoogleMail, MailProvider, MicrosoftMail};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum AuthMethod {
     OAuth2 { provider: OAuthProvider },
     Password,
@@ -67,7 +67,7 @@ fn host_eq(actual: &str, expected: &str) -> bool {
 }
 
 /// Access and refresh tokens from an OAuth flow or refresh.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct OAuthTokens {
     pub access_token: String,
     pub refresh_token: Option<String>,

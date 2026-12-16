@@ -14,7 +14,7 @@ use crate::rules::MessageRule;
 use crate::secret_text::SecretText;
 use crate::snippet::{AccountSignature, Snippet};
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum UiCommand {
     AddAccount(AccountDraft),
     UpdateAccount {
@@ -216,7 +216,7 @@ pub enum UiCommand {
     Extension(ExtensionMessage),
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct AccountDraft {
     pub email: String,
     pub username: String,
@@ -258,7 +258,7 @@ impl std::fmt::Debug for AccountDraft {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct AccountSettingsUpdate {
     /// Mailbox address. Default From, and the SMTP envelope unless a saved From address is used.
     pub email: String,
@@ -472,7 +472,7 @@ impl ComposeFormat {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComposeAttachment {
     pub filename: String,
     pub mime: String,
@@ -518,7 +518,7 @@ pub struct ImapDraftRef {
     pub last_internaldate: Option<chrono::DateTime<chrono::Utc>>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct ComposeDraft {
     pub account_id: AccountId,
     pub to: Vec<String>,

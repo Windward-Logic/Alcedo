@@ -12,14 +12,17 @@
 
 use std::collections::HashMap;
 
-use alcedo_core::{AccountId, ExtensionListId, ExtensionMessage, UiCommand};
+use alcedo_core::{
+    AccountId, Envelope, ExtensionListId, ExtensionMessage, ListUnsubscribe, MessageId, UiCommand,
+};
 use alcedo_i18n::tr;
 
+use super::reader::ReaderSlot;
 use super::{AppState, Effect, IntentError, Outcome, contacts, intents, notices};
 use crate::contract::{
-    ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto, HeaderToggleDto,
-    MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PatchKind,
-    ViewKey,
+    ExtensionGroupDto, ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto,
+    HeaderToggleDto, MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle,
+    MenuTarget, PatchKind, PreferencesTab, ViewKey,
 };
 use crate::extension_rules::{
     EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules, SECTION_TITLE_MAX_CHARS,
@@ -35,12 +38,16 @@ const ACTION_PREFIX: &str = "ext:";
 /// The most of an unknown extension name an error keeps.
 const NAME_SHOWN_CHARS: usize = 64;
 
-/// The extensions' rules, in the order the app gave them, and the sidebar
-/// rows as last sent. Owned by [`AppState`] alone.
+/// The extensions' rules, in the order the app gave them, the sidebar rows as
+/// last sent and what they were last told of the reader. Owned by
+/// [`AppState`] alone.
 #[derive(Default)]
 pub(super) struct Extensions {
     rules: Vec<Box<dyn ExtensionRules + Send>>,
     shown_rows: Vec<ExtensionRowDto>,
+    /// The extension view and main reader message of the last
+    /// `reader_message_changed`.
+    told_reader: (Option<ExtensionListId>, Option<MessageId>),
 }
 
 impl Extensions {
@@ -48,6 +55,7 @@ impl Extensions {
         let mut extensions = Self {
             rules,
             shown_rows: Vec::new(),
+            told_reader: (None, None),
         };
         // What the first snapshot holds is not news to send.
         extensions.shown_rows = extensions.rows();
@@ -122,6 +130,7 @@ pub(super) fn rows(state: &AppState) -> Vec<ExtensionRowDto> {
 /// hook names that the extension does not show is let go.
 fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mut Outcome) {
     let ExtOutcome {
+        commands,
         engine,
         web,
         host,
@@ -130,6 +139,7 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
         views_changed: changed,
         focus_search,
     } = outcome;
+    out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
         UiCommand::Extension(ExtensionMessage {
             extension: name.to_string(),
@@ -299,6 +309,62 @@ fn tell_all(
         let outcome = hook(rules);
         apply(state, name, outcome, out);
     }
+}
+
+/// The address book is new or changed.
+pub(super) fn contacts_changed(state: &mut AppState, out: &mut Outcome) {
+    if state.extensions.rules.is_empty() {
+        return;
+    }
+    let contacts = state.contacts.clone();
+    tell_all(state, out, |rules| rules.contacts_changed(&contacts));
+}
+
+/// Tell the rules when the main reader's message, or the extension view it is
+/// read in, is not what they were last told. Called after every change to the
+/// screen, so no way of opening or closing a message can miss it. As with a
+/// view's own hooks, a view asked for here is let go.
+pub(super) fn reader_changed(state: &mut AppState, out: &mut Outcome) {
+    if state.extensions.rules.is_empty() {
+        return;
+    }
+    let view = match state.view {
+        ViewKey::Extension { id } => Some(id),
+        _ => None,
+    };
+    let shown = state.envelope_of(ReaderSlot::Main);
+    let now = (view, shown.map(|envelope| envelope.id));
+    if now == state.extensions.told_reader {
+        return;
+    }
+    let message = shown.cloned();
+    state.extensions.told_reader = now;
+    tell_all(state, out, |rules| ExtOutcome {
+        show_view: None,
+        ..rules.reader_message_changed(view, message.as_ref())
+    });
+}
+
+/// Whether any extension wants the sender of a reply approved.
+pub(super) fn approves_on_reply(
+    state: &AppState,
+    from: &str,
+    list_unsubscribe: &ListUnsubscribe,
+) -> bool {
+    state
+        .extensions
+        .rules
+        .iter()
+        .any(|rules| rules.approve_contact_on_reply(from, Some(list_unsubscribe), &state.contacts))
+}
+
+/// Whether no extension holds back the notification of `envelope`.
+pub(super) fn allows_notification(state: &AppState, envelope: &Envelope) -> bool {
+    state
+        .extensions
+        .rules
+        .iter()
+        .all(|rules| rules.allow_notification(envelope, &state.contacts))
 }
 
 /// The row `dragged` dropped on the row `target`: told to their extension,
@@ -622,6 +688,26 @@ impl AppState {
                         page: page.id,
                         title: page.title,
                         icon: page.icon,
+                    })
+            })
+            .collect()
+    }
+
+    /// The extensions' groups on the built-in tab `tab`, in order.
+    pub(super) fn extension_group_dtos(&self, tab: PreferencesTab) -> Vec<ExtensionGroupDto> {
+        self.extensions
+            .rules
+            .iter()
+            .flat_map(|rules| {
+                let name = rules.name();
+                rules
+                    .preferences_groups()
+                    .into_iter()
+                    .filter(move |group| group.tab == tab)
+                    .map(move |group| ExtensionGroupDto {
+                        id: format!("{name}:{}", group.id),
+                        extension: name.to_string(),
+                        group: group.id,
                     })
             })
             .collect()

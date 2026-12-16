@@ -40,7 +40,7 @@ use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone};
 
 use super::account_page::Leave;
-use super::{AppState, Effect, IntentError, Outcome, notices, preferences};
+use super::{AppState, Effect, IntentError, Outcome, extensions, notices, preferences};
 use crate::contact_rules::{
     ContactFilter, GroupNames, already_in_contacts, avatar_colour, avatar_initials,
     contact_subtitle, contact_title, contacts_deleted_toast, delete_contacts_heading,
@@ -722,7 +722,7 @@ pub(super) fn contacts_changed(
     screen.pending_deleted.retain(|id| present.contains(id));
     screen.engine_contacts = contacts;
     screen.engine_groups = groups;
-    show_engine_book(state);
+    show_engine_book(state, out);
     settle_awaited_save(state, out);
     settle_promote(state, out);
     groups::settle(state, out);
@@ -730,7 +730,8 @@ pub(super) fn contacts_changed(
 }
 
 /// `AppState::contacts` is the engine's book less the deletes not answered.
-fn show_engine_book(state: &mut AppState) {
+/// The extensions are told of each new one.
+fn show_engine_book(state: &mut AppState, out: &mut Outcome) {
     let screen = &state.contacts_screen;
     let mut contacts = screen.engine_contacts.clone();
     let mut groups = screen.engine_groups.clone();
@@ -741,6 +742,7 @@ fn show_engine_book(state: &mut AppState) {
     state.contacts = contacts;
     state.groups = groups;
     state.contacts_screen.book_revision += 1;
+    extensions::contacts_changed(state, out);
 }
 
 /// The awaited save is in the new book: say so, and an editor that saved a
@@ -842,7 +844,7 @@ pub(super) fn engine_refused(
             "deleted contacts shown again after an engine error"
         );
         state.contacts_screen.pending_deleted.clear();
-        show_engine_book(state);
+        show_engine_book(state, out);
     }
 }
 

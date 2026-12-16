@@ -235,6 +235,8 @@ pub(super) struct Composer {
     /// Set for a reply or a forward: they stay with the account of the mail
     /// they answer, and carry its thread.
     threading: Option<Threading>,
+    /// The sender this reply approves as a contact once it is sent.
+    approve_contact: Option<String>,
     /// See [`ComposerDto::revision`].
     revision: u32,
     /// See [`ComposerDto::pending_revision`].
@@ -506,6 +508,7 @@ fn blank(state: &mut AppState, account: AccountId) -> Composer {
         focus_request: 0,
         focus: ComposerFocus::To,
         threading: None,
+        approve_contact: None,
         revision: 0,
         pending_revision: 0,
         body_revision: 0,
@@ -839,7 +842,7 @@ pub(super) fn draft_from(
             .as_ref()
             .and_then(|t| t.references.clone()),
         thread_id: composer.threading.as_ref().and_then(|t| t.thread),
-        approve_contact_email: None,
+        approve_contact_email: composer.approve_contact.clone(),
         sign,
         encrypt,
         autocrypt_header: None,
@@ -1385,6 +1388,7 @@ pub(super) fn open_prepared(
     composer.body = prepared.text.body_text;
     composer.format = prepared.format;
     composer.threading = Some(prepared.threading);
+    composer.approve_contact = prepared.approve_contact;
     composer.focus = prepared.focus;
     composer.focus_request += 1;
     composer.has_signature = prepared.has_signature;

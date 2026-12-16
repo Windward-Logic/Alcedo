@@ -55,8 +55,10 @@ use legal_page::{ThirdPartyNotice, is_notice_path};
 use webview_policy::{TrustedOrigins, is_trusted_ipc_request};
 
 pub use alcedo_app::extension_rules::ExtensionRules;
+pub use alcedo_app::help_sections::HelpSectionSpec;
 pub use extensions::DesktopExtensions;
 pub use host_extension::{HostContext, HostExtension, NotAWebPage};
+pub use settings_store::config_dir;
 pub use startup::run_with;
 
 /// gettext domain shared with the GNOME app, so the same strings stay
@@ -107,14 +109,15 @@ pub(crate) fn origin_guarded_commands(
     }
 }
 
-/// The `alcedo-mail` protocol's handler. Made once: the help page's script
-/// hash is worked out from the bundled file at start-up.
+/// The `alcedo-mail` protocol's handler. Made once: the help page, with the
+/// extensions' sections, and its script hash are worked out at start-up.
 pub(crate) fn mail_resource_handler(
     trusted: TrustedOrigins,
     notice: Option<ThirdPartyNotice>,
+    help_sections: &[HelpSectionSpec],
 ) -> impl Fn(UriSchemeContext<'_, Wry>, Request<Vec<u8>>, UriSchemeResponder) + Send + Sync + 'static
 {
-    let help = HelpPage::bundled();
+    let help = HelpPage::with_sections(help_sections);
     if help.is_none() {
         tracing::error!("the bundled help page is not as expected; help shows nothing");
     }

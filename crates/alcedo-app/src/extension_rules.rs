@@ -8,8 +8,11 @@
 //! toast. Nothing reaches the page unless a hook puts it in
 //! [`ExtOutcome::web`].
 
-use alcedo_core::{AccountId, ExtensionListId, MessageId};
+use alcedo_core::{
+    AccountId, Contact, Envelope, ExtensionListId, ListUnsubscribe, MessageId, UiCommand,
+};
 
+use crate::contract::PreferencesTab;
 use crate::extension_views::MailViewSpec;
 
 /// The most an extension request from the page may weigh, serialised.
@@ -63,10 +66,22 @@ pub struct ExtensionPageSpec {
     pub icon: String,
 }
 
+/// A group an extension adds under the groups of a built-in Preferences tab.
+/// The group itself is the extension's web component registered under `id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtensionGroupSpec {
+    pub id: String,
+    pub tab: PreferencesTab,
+}
+
 /// What a hook asks for. Each payload goes only to the same extension's
 /// other side.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ExtOutcome {
+    /// The app's own engine commands, sent as the app sends its own and
+    /// before `engine`. Only rules fill this: nothing from a page becomes a
+    /// command unless a rule decides it.
+    pub commands: Vec<UiCommand>,
     /// To its `SyncExtension`, as `UiCommand::Extension`.
     pub engine: Vec<serde_json::Value>,
     /// To its web module, as `PatchKind::Extension`.
@@ -154,6 +169,44 @@ pub trait ExtensionRules {
     /// out of date.
     fn mail_changed(&mut self) -> ExtOutcome {
         ExtOutcome::default()
+    }
+
+    /// The address book, new or changed.
+    fn contacts_changed(&mut self, _contacts: &[Contact]) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The main window's reader now shows `message` (`None`: none, or more
+    /// than one is selected), while `view` is the extension view on screen,
+    /// if one is. A `show_view` in the answer is let go.
+    fn reader_message_changed(
+        &mut self,
+        _view: Option<ExtensionListId>,
+        _message: Option<&Envelope>,
+    ) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Whether replying to `from` should make them an approved contact once
+    /// the reply is sent. `list_unsubscribe` is the mail's header, empty when
+    /// it has none.
+    fn approve_contact_on_reply(
+        &self,
+        _from: &str,
+        _list_unsubscribe: Option<&ListUnsubscribe>,
+        _contacts: &[Contact],
+    ) -> bool {
+        false
+    }
+
+    /// Whether new mail may show a notification. A verification code is shown
+    /// and a blocked sender's mail is not, whatever this says.
+    fn allow_notification(&self, _envelope: &Envelope, _contacts: &[Contact]) -> bool {
+        true
+    }
+
+    fn preferences_groups(&self) -> Vec<ExtensionGroupSpec> {
+        Vec::new()
     }
 
     fn message_actions(&self) -> Vec<ExtActionSpec> {

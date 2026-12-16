@@ -2,8 +2,8 @@
 //! `ALCEDO_E2E_DELIVER`, each file a check puts there makes the demo engine
 //! deliver one new Inbox mail (`alcedo_app::mock_engine::MockDelivery`). The
 //! file's name says which, after an optional order prefix up to the last
-//! `-`: `1-contact`, `2-code`, `3-blocked`. Files are taken in name order
-//! and deleted once taken, which tells the check its file was read.
+//! `-`: `1-contact`, `2-code`, `3-blocked`, `4-stranger`. Files are taken in
+//! name order and deleted once taken, which tells the check its file was read.
 //! `e2e/run-e2e.sh` names the folder.
 //!
 //! The module is compiled into debug builds only (`lib.rs`), so a release
@@ -84,7 +84,9 @@ fn take_deliveries(folder: &Path) -> Vec<MockDelivery> {
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         match delivery_named(&name) {
             Some(delivery) => taken.push(delivery),
-            None => tracing::warn!(file = %name, "not an e2e delivery (contact, code, blocked)"),
+            None => {
+                tracing::warn!(file = %name, "not an e2e delivery (contact, code, blocked, stranger)")
+            }
         }
     }
     taken

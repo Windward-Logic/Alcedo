@@ -10,6 +10,7 @@
 use std::sync::Arc;
 
 use alcedo_app::extension_rules::ExtensionRules;
+use alcedo_app::help_sections::HelpSectionSpec;
 use alcedo_sync::SyncExtensions;
 
 use crate::host_extension::HostExtension;
@@ -22,6 +23,8 @@ pub struct DesktopExtensions {
     pub sync: SyncExtensions,
     pub host: Vec<Arc<dyn HostExtension>>,
     pub rules: Vec<Box<dyn ExtensionRules + Send>>,
+    /// Added to the in-app help guide.
+    pub help_sections: Vec<HelpSectionSpec>,
     /// The paid edition is installed, so "Get Pro" is not offered.
     pub is_pro: bool,
 }

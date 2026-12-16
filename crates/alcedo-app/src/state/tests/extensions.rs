@@ -130,7 +130,7 @@ impl Fakes {
     }
 }
 
-fn list_id(n: u128) -> ExtensionListId {
+pub(super) fn list_id(n: u128) -> ExtensionListId {
     ExtensionListId(Uuid::from_u128(n))
 }
 
@@ -405,7 +405,7 @@ fn header_toggle_reaches_the_extension() {
 }
 
 /// A view filled by a saved search.
-fn saved_search(n: u128, query: &str) -> MailViewSpec {
+pub(super) fn saved_search(n: u128, query: &str) -> MailViewSpec {
     MailViewSpec {
         search_query: Some(query.into()),
         ..view(n, "Saved")

@@ -7,15 +7,16 @@
 //! before the body arrived waits for it (GNOME would quote nothing).
 
 use alcedo_core::{
-    ComposeFormat, ComposeFromChoice, MessageId, ReplyFrom, ReplyMode, ReplyPlanner, SelfAddresses,
-    SpecialUse, reply_in_reply_to, reply_references,
+    ComposeFormat, ComposeFromChoice, Envelope, ListUnsubscribe, MessageId, ReplyFrom, ReplyMode,
+    ReplyPlanner, SelfAddresses, SpecialUse, reply_in_reply_to, reply_references,
 };
 use chrono::{DateTime, TimeZone};
 
 use super::asking::Ask;
 use super::composing::Place;
+use super::reader::LoadedBody;
 use super::reader_extras::envelope_of_message;
-use super::{AppState, IntentError, Outcome, asking, composing};
+use super::{AppState, IntentError, Outcome, asking, composing, extensions};
 use crate::compose_attachments::strip_cid_images;
 use crate::compose_rules::from_label;
 use crate::contract::ComposerFocus;
@@ -51,6 +52,9 @@ pub(super) struct Prepared {
     pub focus: ComposerFocus,
     /// The text carries the account's signature.
     pub has_signature: bool,
+    /// The sender to approve once the reply is sent, when an extension says
+    /// so. A forward approves nobody.
+    pub approve_contact: Option<String>,
 }
 
 /// The user asked to reply to, or forward, the open message `id`, at `place`.
@@ -220,5 +224,23 @@ fn prepare<Tz: TimeZone>(
         },
         focus: planned.focus,
         has_signature: has_text(signature),
+        approve_contact: match reply {
+            Reply::To(_) => approved_on_reply(state, envelope, body),
+            Reply::Forward => None,
+        },
     })
+}
+
+/// GNOME's `reply_draft_for`: the sender, when an extension wants them
+/// approved. The rules read a missing header as "not known", so a loaded mail
+/// without one is passed as an empty header.
+fn approved_on_reply(state: &AppState, envelope: &Envelope, body: &LoadedBody) -> Option<String> {
+    let from = &envelope.from.first()?.email;
+    let no_header = ListUnsubscribe {
+        https: None,
+        mailto: None,
+        one_click: false,
+    };
+    let header = body.list_unsubscribe.as_ref().unwrap_or(&no_header);
+    extensions::approves_on_reply(state, from, header).then(|| from.clone())
 }

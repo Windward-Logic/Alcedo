@@ -31,25 +31,28 @@ pub enum MockDelivery {
     VerificationCode,
     /// From the demo's blocked sender, which GNOME never notifies about.
     BlockedSender,
+    /// From an address that is no contact of the demo address book.
+    NewSender,
 }
 
 impl FromStr for MockDelivery {
     type Err = UnknownDelivery;
 
     /// The words an e2e test names a delivery with: `contact`, `code`,
-    /// `blocked`.
+    /// `blocked`, `stranger`.
     fn from_str(word: &str) -> Result<Self, Self::Err> {
         match word {
             "contact" => Ok(Self::Contact),
             "code" => Ok(Self::VerificationCode),
             "blocked" => Ok(Self::BlockedSender),
+            "stranger" => Ok(Self::NewSender),
             _ => Err(UnknownDelivery),
         }
     }
 }
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
-#[error("not a demo delivery (contact, code or blocked)")]
+#[error("not a demo delivery (contact, code, blocked or stranger)")]
 pub struct UnknownDelivery;
 
 /// What a delivered mail says.
@@ -81,6 +84,12 @@ impl MockDelivery {
                 from_email: BLOCKED_CONTACT_EMAIL,
                 subject: "Today only: 70% off everything",
                 snippet: "Our biggest sale of the year ends at midnight.",
+            },
+            Self::NewSender => DeliveredMail {
+                from_name: "Dana Okafor",
+                from_email: "dana.okafor@example.org",
+                subject: "A question about the venue",
+                snippet: "We have not met yet. Could you tell me who looks after the venue?",
             },
         }
     }
@@ -169,7 +178,7 @@ mod tests {
     use chrono::{DateTime, TimeZone, Utc};
 
     use super::*;
-    use crate::mock::mock_contacts;
+    use crate::mock::{mock_contacts, mock_extra_contacts};
     use crate::mock_engine::MockFixture;
     use crate::notifications::{notification_otp_code, observe_inbox_batch};
 
@@ -205,6 +214,7 @@ mod tests {
         assert_eq!("contact".parse(), Ok(MockDelivery::Contact));
         assert_eq!("code".parse(), Ok(MockDelivery::VerificationCode));
         assert_eq!("blocked".parse(), Ok(MockDelivery::BlockedSender));
+        assert_eq!("stranger".parse(), Ok(MockDelivery::NewSender));
         assert_eq!("Contact".parse::<MockDelivery>(), Err(UnknownDelivery));
         assert_eq!("".parse::<MockDelivery>(), Err(UnknownDelivery));
     }
@@ -359,6 +369,23 @@ mod tests {
             .find(|c| c.email == sender)
             .expect("a contact");
         assert_eq!(contact.status, ContactStatus::Blocked);
+    }
+
+    #[test]
+    fn stranger_delivery_comes_from_no_contact() {
+        let mut state = engine();
+        let before = ids(&state);
+        state.deliver(MockDelivery::NewSender);
+        let mail = delivered(&state, &before);
+        let (contacts, _) = mock_contacts(arrival());
+        assert!(
+            contacts
+                .iter()
+                .chain(&mock_extra_contacts(arrival()))
+                .all(|contact| !contact.email.eq_ignore_ascii_case(&mail.from[0].email))
+        );
+        // A code would be shown whatever holds the sender back.
+        assert_eq!(notification_otp_code(&mail.subject, &mail.snippet), None);
     }
 
     #[test]

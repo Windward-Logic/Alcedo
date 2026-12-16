@@ -3,6 +3,7 @@ import type { AccountRowDto } from "./AccountRowDto";
 import type { AccountSettingsDto } from "./AccountSettingsDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { DialogToastDto } from "./DialogToastDto";
+import type { ExtensionGroupDto } from "./ExtensionGroupDto";
 import type { ExtensionTabDto } from "./ExtensionTabDto";
 import type { KeyboardTabDto } from "./KeyboardTabDto";
 import type { PreferencesGroupDto } from "./PreferencesGroupDto";
@@ -81,4 +82,8 @@ extension_tabs: Array<ExtensionTabDto>,
 /**
  * The extension page shown in place of `tab`, by its id.
  */
-extension_tab: string | null, };
+extension_tab: string | null, 
+/**
+ * The extensions' groups on `tab`, after `groups`.
+ */
+extension_groups: Array<ExtensionGroupDto>, };

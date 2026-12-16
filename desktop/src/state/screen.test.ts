@@ -53,6 +53,7 @@ describe('applyPatch', () => {
       search: null,
       reveal: null,
       extension_tabs: [],
+      extension_groups: [],
       extension_tab: null,
     };
     const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });
