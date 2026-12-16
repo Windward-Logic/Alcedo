@@ -165,7 +165,7 @@ reason to add a stable hook instead.
 |---|---|---|
 | Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
 | UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
-| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`), `alcedo_app::extension_views::MailViewSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`WebExtension`, `ExtensionHost`) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
+| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars` and `onPatch`) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |
@@ -174,7 +174,15 @@ reason to add a stable hook instead.
 
 The per-table store functions are the most likely to break an extension, because they follow the app's schema:
 an extension that calls them inside `extension_read` / `extension_write` must be rebuilt and retested against
-every new tag. The incidental UI items above are candidates for stable hooks: OAuth sign-in for non-mail
+every new tag.
+
+The desktop hooks in `ExtensionRules` cover: views (opened, left, header toggle), sidebar sections and reordering, row
+and search-save menus, message and address actions, changed mail and contacts, the message in the main reader,
+approving a contact on reply, holding back a notification, and Preferences pages and groups. Two extensions may not
+share a name, and a name may not hold `:`; the desktop app stops at start-up otherwise. A list the extension sends
+keeps its shape (flat or grouped) in either list mode. `alcedo_sync::extension` lets an extension ask an account's
+server for a search (refused while the account is offline) and send a draft and await the result
+(`SyncContext::send_draft`, `SendOutcome`). The incidental UI items above are candidates for stable hooks: OAuth sign-in for non-mail
 accounts (`launch_auth_url`, `oauth_provider_config`) belongs in `alcedo-oauth`, and opening an attachment, the
 activity log and desktop notifications fit on `AppContext` / `MailContext`.
 

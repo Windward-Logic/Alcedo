@@ -739,6 +739,47 @@ fn reorder_reaches_only_the_owner_of_two_reorderable_views() {
 }
 
 #[test]
+fn reorder_onto_a_fixed_view_is_refused() {
+    let movable = MailViewSpec {
+        reorderable: true,
+        ..view(1, "Saved")
+    };
+    let (mut state, fakes) = with_fakes(plain_state(), vec![movable, view(4, "Fixed")]);
+
+    state
+        .apply_intent(
+            Intent::ExtensionViewsReordered {
+                dragged: list_id(1),
+                target: list_id(4),
+            },
+            &base(),
+        )
+        .unwrap();
+
+    assert!(fakes.log().is_empty(), "{:?}", fakes.log());
+}
+
+#[test]
+fn duplicate_or_colon_extension_names_are_refused() {
+    let named = |name| -> Box<dyn ExtensionRules + Send> {
+        Box::new(Fake {
+            name,
+            log: Log::default(),
+            views: Arc::default(),
+            answer: Arc::default(),
+        })
+    };
+    let cases: [&[&str]; 2] = [&["a", "b", "a"], &["a:b"]];
+    for names in cases {
+        let rules = names.iter().copied().map(named).collect();
+        let installed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            plain_state().with_extension_rules(rules)
+        }));
+        assert!(installed.is_err(), "{names:?} were accepted");
+    }
+}
+
+#[test]
 fn focus_search_outcome_focuses_the_search_field() {
     let (mut state, fakes) = with_fakes(plain_state(), vec![saved_search(1, "lunch")]);
     *fakes.answer.lock().unwrap() = ExtOutcome {

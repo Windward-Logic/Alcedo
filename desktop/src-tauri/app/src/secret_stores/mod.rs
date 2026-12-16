@@ -112,7 +112,10 @@ impl SandboxEnv {
             .and_then(|p| p.canonicalize().ok())
             .filter(|p| p.is_dir());
         // The database may not exist yet, so resolve its folder.
-        let db = std::env::var_os("ALCEDO_DB")
+        // Read as the store reads it (a value that is not UTF-8 counts as
+        // unset), so the two never disagree about which database is open.
+        let db = std::env::var("ALCEDO_DB")
+            .ok()
             .map(PathBuf::from)
             .and_then(|p| {
                 let name = p.file_name()?.to_owned();

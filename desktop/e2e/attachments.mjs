@@ -1,6 +1,6 @@
 // Files and pictures in the composer, in the real app on mock data (task 3.5).
 // The native file dialog cannot be driven, so a debug build answers it from a
-// folder (ALCEDO_E2E_PICK_DIR, set by run-e2e.sh; see src-tauri/src/e2e_files.rs,
+// folder (ALCEDO_E2E_PICK_DIR, set by run-e2e.sh; see src-tauri/app/src/e2e_files.rs,
 // which a release binary does not hold). The check:
 // - attaches two files, removes one, and attaches a risky one (a warning);
 // - pastes a picture into the HTML editor frame: it arrives in Rust as raw bytes

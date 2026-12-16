@@ -31,11 +31,16 @@ export function useSearchField(search: SearchDto | null, view: ViewKey, send: (i
   // Adjusted while rendering, so the field never shows a stale text.
   if (seen.view !== here || seen.revision !== revision) {
     setSeen({ view: here, revision });
-    const isRewritten = seen.revision !== revision && !isPending;
+    // Opening a search-backed view brings its own query, which replaces what
+    // was still waiting to be sent.
+    const isOpened = seen.view !== here && view.kind === 'extension';
+    const isRewritten = seen.revision !== revision && (!isPending || isOpened);
     // Typing after an emptied field must survive the way back arriving.
     const isLeft = seen.view !== here && here !== 'search' && !(isPending && seen.view === 'search');
-    if (search && isRewritten) setText(search.query);
-    else if (isLeft) {
+    if (search && isRewritten) {
+      setText(search.query);
+      setPending(false);
+    } else if (isLeft) {
       setText('');
       setPending(false);
     }

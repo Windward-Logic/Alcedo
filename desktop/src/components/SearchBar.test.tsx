@@ -120,6 +120,15 @@ describe('SearchBar', () => {
     expect(send).toHaveBeenLastCalledWith(sentSearch('pri'));
   });
 
+  it('a_search_view_opened_right_after_typing_shows_its_query', () => {
+    const { send, show } = draw(null, inbox);
+    typeText('pri');
+    show(found({ query: 'is:starred', text_revision: 1 }), { kind: 'extension', id: '7' });
+    expect(field().value).toBe('is:starred');
+    pause();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('locks the scope while the query names a folder', () => {
     draw(found({ folder_in_query: true }), results);
     expect(screen.getByRole('button', { name: 'Inbox' })).toBeDisabled();

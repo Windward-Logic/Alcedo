@@ -1,5 +1,5 @@
 // Which page a window shows, from the label Rust gave it. The labels are made
-// in desktop/src-tauri/src/windows.rs; the capability file allows exactly
+// in desktop/src-tauri/app/src/windows.rs; the capability file allows exactly
 // "main", "composer-*" and "message-*".
 
 const COMPOSER_WINDOW_PREFIX = 'composer-';

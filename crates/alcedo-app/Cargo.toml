@@ -42,3 +42,8 @@ tempfile = { workspace = true }
 [features]
 ts = ["dep:ts-rs"]
 tray = ["dep:ksni"]
+
+# Its tests run with the crate's; an example is skipped by `cargo test` otherwise.
+[[example]]
+name = "seed_demo_db"
+test = true

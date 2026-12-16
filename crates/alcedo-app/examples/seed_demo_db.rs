@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use alcedo_app::mock::MockData;
-use alcedo_core::{AccountId, Envelope, Folder, FolderId, ThreadId};
+use alcedo_core::{AccountId, Envelope, Folder, FolderId, MessageId, ThreadId};
 use alcedo_store::StoreHandle;
 
 /// The refused-at-once address every seeded account points at.
@@ -103,6 +103,42 @@ async fn seed_threading_headers(
     Ok(replies)
 }
 
+/// Write the HTML bodies. The store gives each message its own row id, so the
+/// rows are looked up by folder and uid, one call per folder.
+async fn seed_rich_bodies(
+    store: &StoreHandle,
+    data: &MockData,
+    folder_ids: &HashMap<FolderId, FolderId>,
+) -> Result<(), SeedError> {
+    let mut by_folder: HashMap<FolderId, HashMap<u32, &MessageId>> = HashMap::new();
+    for envelope in &data.envelopes {
+        if data.rich.contains_key(&envelope.id) {
+            by_folder
+                .entry(envelope.folder_id)
+                .or_default()
+                .insert(envelope.uid, &envelope.id);
+        }
+    }
+    for (demo_folder, demo_ids) in by_folder {
+        let folder = *folder_ids
+            .get(&demo_folder)
+            .ok_or_else(|| store_err(format!("unknown folder {}", demo_folder.0)))?;
+        let uids: Vec<u32> = demo_ids.keys().copied().collect();
+        let rows = store
+            .messages_by_uids(folder, &uids)
+            .await
+            .map_err(store_err)?;
+        for (row_id, uid, _) in rows {
+            let rich = &data.rich[demo_ids[&uid]];
+            store
+                .save_message_body(row_id, Some(&rich.text), Some(&rich.html), None)
+                .await
+                .map_err(store_err)?;
+        }
+    }
+    Ok(())
+}
+
 /// Write `data` into a new database at `path`.
 async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
     if path.exists() {
@@ -159,14 +195,9 @@ async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
             .upsert_envelopes(std::slice::from_ref(&envelope), body)
             .await
             .map_err(store_err)?;
-        if let Some(rich) = data.rich.get(&envelope.id) {
-            store
-                .save_message_body(envelope.id, Some(&rich.text), Some(&rich.html), None)
-                .await
-                .map_err(store_err)?;
-        }
         counts.messages += 1;
     }
+    seed_rich_bodies(&store, data, &folder_ids).await?;
     counts.replies = seed_threading_headers(&store, &data.envelopes, &folder_ids).await?;
     Ok(counts)
 }
@@ -238,6 +269,39 @@ mod tests {
         let first = &data.envelopes[0];
         let stored = store.get_message(first.id).await.unwrap().unwrap();
         assert!(stored.body_text.is_some() || stored.body_html.is_some());
+    }
+
+    #[tokio::test]
+    async fn rich_messages_keep_their_html_body() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mail.db");
+        let data = demo_data();
+        seed(&path, &data).await.unwrap();
+        let store = StoreHandle::try_open_path(&path).unwrap();
+        let (envelope, rich) = data
+            .envelopes
+            .iter()
+            .find_map(|e| Some((e, data.rich.get(&e.id)?)))
+            .unwrap();
+        let imap_name = &data.folders[&envelope.account_id]
+            .iter()
+            .find(|f| f.id == envelope.folder_id)
+            .unwrap()
+            .imap_name;
+        let folder = store
+            .list_folders(envelope.account_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|f| &f.imap_name == imap_name)
+            .unwrap();
+        let rows = store
+            .messages_by_uids(folder.id, &[envelope.uid])
+            .await
+            .unwrap();
+        let stored = store.get_message(rows[0].0).await.unwrap().unwrap();
+        assert_eq!(stored.subject, envelope.subject);
+        assert_eq!(stored.body_html.as_deref(), Some(rich.html.as_str()));
     }
 
     #[tokio::test]

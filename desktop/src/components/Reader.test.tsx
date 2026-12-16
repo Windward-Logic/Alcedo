@@ -80,21 +80,24 @@ describe('Reader', () => {
       return <p>bar for {props.messageId ?? 'none'}</p>;
     };
     extensionRegistry.install([{ name: 'a', readerBars: Bar }], () => {});
-    const show = (reader: ReaderDto | null) => (
-      <Reader
-        reader={reader}
-        bars={<ExtensionReaderBars messageId={reader?.id ?? null} />}
-        onLoadRemoteImages={vi.fn()}
-        onAlwaysLoadFrom={vi.fn()}
-      />
-    );
-    const { rerender } = render(show(opened));
-    const bar = screen.getByText(`bar for ${opened.id}`);
-    expect(Object.keys(drawn.at(-1)!).sort()).toEqual(['host', 'messageId']);
+    try {
+      const show = (reader: ReaderDto | null) => (
+        <Reader
+          reader={reader}
+          bars={<ExtensionReaderBars messageId={reader?.id ?? null} />}
+          onLoadRemoteImages={vi.fn()}
+          onAlwaysLoadFrom={vi.fn()}
+        />
+      );
+      const { rerender } = render(show(opened));
+      const bar = screen.getByText(`bar for ${opened.id}`);
+      expect(Object.keys(drawn.at(-1)!).sort()).toEqual(['host', 'messageId']);
 
-    // The same element, not a new one: a bar that remounted would lose what it was told.
-    rerender(show(null));
-    expect(screen.getByText('bar for none')).toBe(bar);
-    extensionRegistry.install([], () => {});
+      // The same element, not a new one: a bar that remounted would lose what it was told.
+      rerender(show(null));
+      expect(screen.getByText('bar for none')).toBe(bar);
+    } finally {
+      extensionRegistry.install([], () => {});
+    }
   });
 });

@@ -1,5 +1,5 @@
 // The screen recorded from the mock engine by the Rust test
-// `export_screen_fixture_when_asked` (see desktop/src-tauri/src/bridge/tests.rs).
+// `export_screen_fixture_when_asked` (see desktop/src-tauri/app/src/bridge/tests.rs).
 import type { ListWindow } from '../bindings/ListWindow';
 import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';

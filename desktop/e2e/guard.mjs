@@ -1,7 +1,7 @@
 // Origin guard check: a page on the mail origin, with scripts allowed and the
 // real invoke key, calls an app command and must be refused by the guard in
 // lib.rs, first in a composer window of its own (task 3.10), then in the main
-// window. The page is a test-only route (src-tauri/src/e2e_guard.rs). Run with
+// window. The page is a test-only route (src-tauri/app/src/e2e_guard.rs). Run with
 // run-guard.sh.
 import { readFileSync } from 'node:fs';
 import { stripVTControlCharacters } from 'node:util';

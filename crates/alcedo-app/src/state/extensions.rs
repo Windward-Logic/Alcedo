@@ -10,7 +10,7 @@
 //!   weighs more than [`EXTENSION_PAYLOAD_MAX`]. Logs carry names, never
 //!   payloads.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
     AccountId, Envelope, ExtensionListId, ExtensionMessage, ListUnsubscribe, MessageId, UiCommand,
@@ -51,7 +51,16 @@ pub(super) struct Extensions {
 }
 
 impl Extensions {
+    /// # Panics
+    /// If two extensions share a name, or a name holds `:`. Names route
+    /// payloads and are cut out of `<extension>:<id>` action ids, so a build
+    /// with such a set must not start.
     pub(super) fn new(rules: Vec<Box<dyn ExtensionRules + Send>>) -> Self {
+        let mut names = HashSet::new();
+        for name in rules.iter().map(|rules| rules.name()) {
+            assert!(!name.contains(':'), "extension name {name:?} holds ':'");
+            assert!(names.insert(name), "two extensions are named {name:?}");
+        }
         let mut extensions = Self {
             rules,
             shown_rows: Vec::new(),
@@ -368,21 +377,21 @@ pub(super) fn allows_notification(state: &AppState, envelope: &Envelope) -> bool
 }
 
 /// The row `dragged` dropped on the row `target`: told to their extension,
-/// when one extension shows both and `dragged` can be moved.
+/// when one extension shows both and both can be moved.
 pub(super) fn views_reordered(
     state: &mut AppState,
     dragged: ExtensionListId,
     target: ExtensionListId,
     out: &mut Outcome,
 ) {
-    let (Some((name, spec)), Some((owner, _))) = (
+    let (Some((name, spec)), Some((owner, target_spec))) = (
         state.extensions.view(dragged),
         state.extensions.view(target),
     ) else {
         tracing::debug!("reorder of an extension view that is gone ignored");
         return;
     };
-    if name != owner || !spec.reorderable {
+    if name != owner || !spec.reorderable || !target_spec.reorderable {
         tracing::debug!(extension = name, "extension rows cannot be reordered so");
         return;
     }
