@@ -138,7 +138,7 @@ has a do-nothing default, so the app runs unchanged with none.
 - **Commands and events** (`alcedo-core::ExtensionMessage`): `UiCommand::Extension` and `SyncEvent::Extension`
   carry a JSON payload addressed to one extension by name.
 - **Sync** (`alcedo-sync::extension`): `SyncExtension` handles that extension's commands with a `SyncContext`
-  (store, events, a cross-folder IMAP search import). `ServerRulesBackend` lets rules run on the server; without
+  (store, events, a cross-folder IMAP search import, a send that reports its result). `ServerRulesBackend` lets rules run on the server; without
   one, every rule runs client-side. Its `can_publish` says which rules a publish really sends; only those are
   marked `RuleExecution::Server` and skipped by the client-side pass.
 - **Store** (`alcedo-store`): an extension keeps its own tables, created with

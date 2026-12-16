@@ -10,6 +10,7 @@ use super::search_import::refuse_held_server_searches;
 use super::send::smtp_send_compose;
 use super::watched::{poll_watched_folders, prime_watched_folders, watched_poll_delay};
 use super::*;
+use crate::extension::SendOutcome;
 use alcedo_i18n::{tr, trf};
 
 pub(super) fn is_recoverable_disconnect(err: &Error) -> bool {
@@ -82,7 +83,10 @@ pub(super) fn liveness_probe_due(last_io: SystemTime, now: SystemTime) -> bool {
 }
 
 pub(super) fn is_smtp_worker_command(cmd: &WorkerCommand) -> bool {
-    matches!(cmd, WorkerCommand::Send(_))
+    matches!(
+        cmd,
+        WorkerCommand::Send(_) | WorkerCommand::SendForExtension { .. }
+    )
 }
 
 pub(super) fn idle_task_needs_spawn(task: &Option<tokio::task::JoinHandle<()>>) -> bool {
@@ -560,45 +564,55 @@ pub(super) async fn smtp_worker_loop(
     token_cache: Arc<Mutex<Option<String>>>,
     auth_notified: Arc<AtomicBool>,
 ) {
+    let app_progress = |state| {
+        let _ = events.send(SyncEvent::SendProgress {
+            id: MessageId(0),
+            state,
+        });
+    };
     while let Some(msg) = smtp_rx.recv().await {
         match msg {
             WorkerMsg::Shutdown => return,
             WorkerMsg::Command(cmd) => match cmd {
                 WorkerCommand::Send(draft) => {
-                    let mut cache = token_cache.lock().await.clone();
-                    let mut auth_flag = auth_notified.load(Ordering::Relaxed);
-                    match smtp_send_compose(
+                    if let Ok(sent) = send_with_shared_auth(
                         &account,
                         draft,
                         &store,
                         &events,
-                        &mut cache,
-                        &mut auth_flag,
+                        &app_progress,
+                        &token_cache,
+                        &auth_notified,
                     )
                     .await
                     {
-                        Ok(finish) => {
-                            auth_notified.store(auth_flag, Ordering::Relaxed);
-                            *token_cache.lock().await = cache;
-                            if imap_tx
-                                .send(WorkerMsg::Command(WorkerCommand::FinishSend {
-                                    draft: finish.draft,
-                                    rfc822: finish.rfc822,
-                                    message_id_hdr: finish.message_id_hdr,
-                                }))
-                                .await
-                                .is_err()
-                            {
-                                warn!(
-                                    account = ?account.id,
-                                    "IMAP worker gone; FinishSend dropped after SMTP success"
-                                );
-                            }
-                        }
-                        Err(_) => {
-                            auth_notified.store(auth_flag, Ordering::Relaxed);
-                            *token_cache.lock().await = cache;
-                        }
+                        queue_sent_copy(&account, &imap_tx, sent).await;
+                    }
+                }
+                WorkerCommand::SendForExtension { draft, reply } => {
+                    let result = send_with_shared_auth(
+                        &account,
+                        draft,
+                        &store,
+                        &events,
+                        &|_| {},
+                        &token_cache,
+                        &auth_notified,
+                    )
+                    .await;
+                    // Answer before the Sent copy hand-off, which waits while
+                    // the IMAP worker's queue is full.
+                    let outcome = match &result {
+                        Ok(sent) => SendOutcome::Sent {
+                            message_id_hdr: sent.message_id_hdr.clone(),
+                        },
+                        Err(err) => SendOutcome::Failed(err.to_string()),
+                    };
+                    if reply.try_send(outcome).is_err() {
+                        debug!(account = ?account.id, "nobody is waiting for a send result");
+                    }
+                    if let Ok(sent) = result {
+                        queue_sent_copy(&account, &imap_tx, sent).await;
                     }
                 }
                 other => {
@@ -608,6 +622,53 @@ pub(super) async fn smtp_worker_loop(
                 }
             },
         }
+    }
+}
+
+/// [`smtp_send_compose`] with the OAuth token and sign-in notice the account's
+/// tasks share.
+async fn send_with_shared_auth(
+    account: &Account,
+    draft: ComposeDraft,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+    report: &(dyn Fn(SendState) + Send + Sync),
+    token_cache: &Mutex<Option<String>>,
+    auth_notified: &AtomicBool,
+) -> Result<SmtpSendResult> {
+    let mut cache = token_cache.lock().await.clone();
+    let mut auth_flag = auth_notified.load(Ordering::Relaxed);
+    let result = smtp_send_compose(
+        account,
+        draft,
+        store,
+        events,
+        report,
+        &mut cache,
+        &mut auth_flag,
+    )
+    .await;
+    auth_notified.store(auth_flag, Ordering::Relaxed);
+    *token_cache.lock().await = cache;
+    result
+}
+
+/// Hands a sent message to the IMAP worker, which shows and files the Sent copy.
+async fn queue_sent_copy(
+    account: &Account,
+    imap_tx: &mpsc::Sender<WorkerMsg>,
+    sent: SmtpSendResult,
+) {
+    let command = WorkerCommand::FinishSend {
+        draft: sent.draft,
+        rfc822: sent.rfc822,
+        message_id_hdr: sent.message_id_hdr,
+    };
+    if imap_tx.send(WorkerMsg::Command(command)).await.is_err() {
+        warn!(
+            account = ?account.id,
+            "IMAP worker gone; FinishSend dropped after SMTP success"
+        );
     }
 }
 

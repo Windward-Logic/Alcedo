@@ -7,11 +7,13 @@
 
 use std::sync::Arc;
 
-use alcedo_core::{AccountId, SyncEvent};
+use alcedo_core::{AccountId, ComposeDraft, SyncEvent};
+use alcedo_i18n::tr;
 use alcedo_store::StoreHandle;
 
 use crate::runtime::SharedWorkers;
 use crate::server_rules::{BoxFuture, ServerRulesBackend};
+use crate::worker::WorkerCommand;
 
 /// Handles commands for one extension, on the sync runtime.
 pub trait SyncExtension: Send + Sync + 'static {
@@ -45,6 +47,15 @@ impl std::fmt::Debug for SearchProgress {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("SearchProgress")
     }
+}
+
+/// How a send started with [`SyncContext::send_draft`] ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SendOutcome {
+    /// The SMTP server accepted the message.
+    Sent { message_id_hdr: String },
+    /// Why it was not sent, as text for the user.
+    Failed(String),
 }
 
 /// What an extension can reach on the sync side.
@@ -93,6 +104,26 @@ impl SyncContext {
             account: None,
             message: message.into(),
         });
+    }
+
+    /// Send `draft` as the app's own Send does, Sent copy included, and wait for
+    /// the SMTP result. No [`SyncEvent::SendProgress`] is emitted, so the app's
+    /// send in flight is left alone.
+    ///
+    /// Takes as long as the send does, up to the SMTP timeout: await it in a
+    /// spawned task, not in [`SyncExtension::handle_command`] or
+    /// [`SyncExtension::start`], which hold up every later command.
+    pub async fn send_draft(&self, draft: ComposeDraft) -> SendOutcome {
+        let account = draft.account_id;
+        let (reply, outcome) = flume::bounded(1);
+        let command = WorkerCommand::SendForExtension { draft, reply };
+        if self.workers.send(account, command).await
+            && let Ok(outcome) = outcome.recv_async().await
+        {
+            return outcome;
+        }
+        // No worker, or it stopped (account removed) before it could answer.
+        SendOutcome::Failed(tr!("This account isn't connected"))
     }
 
     /// Search every selectable folder of `account` on the server with the IMAP

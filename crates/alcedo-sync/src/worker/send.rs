@@ -277,36 +277,29 @@ pub(super) async fn file_sent_on_imap(
     .await
 }
 
+/// Sends `draft` over SMTP. `report` hears `Sending`, then `Sent` or `Failed`;
+/// every `Failed` carries the text of the returned error.
 pub(super) async fn smtp_send_compose(
     account: &Account,
     mut draft: ComposeDraft,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
+    report: &(dyn Fn(SendState) + Send + Sync),
     token_cache: &mut Option<String>,
     auth_notified: &mut bool,
 ) -> Result<SmtpSendResult> {
-    let placeholder_id = MessageId(0);
-    let _ = events.send(SyncEvent::SendProgress {
-        id: placeholder_id,
-        state: SendState::Sending,
-    });
+    report(SendState::Sending);
 
     let pixel_url = draft.tracking_pixel_url.clone();
     if let Some(url) = pixel_url.as_deref()
         && let Err(err) = validate_https_pixel_url(url)
     {
-        let _ = events.send(SyncEvent::SendProgress {
-            id: placeholder_id,
-            state: SendState::Failed(err.to_string()),
-        });
+        report(SendState::Failed(err.to_string()));
         return Err(err);
     }
 
     if let Err(err) = validate_compose_draft(&mut draft) {
-        let _ = events.send(SyncEvent::SendProgress {
-            id: placeholder_id,
-            state: SendState::Failed(err.to_string()),
-        });
+        report(SendState::Failed(err.to_string()));
         return Err(err);
     }
 
@@ -323,10 +316,7 @@ pub(super) async fn smtp_send_compose(
         )
     {
         let err = Error::Other(reason.to_string());
-        let _ = events.send(SyncEvent::SendProgress {
-            id: placeholder_id,
-            state: SendState::Failed(err.to_string()),
-        });
+        report(SendState::Failed(err.to_string()));
         return Err(err);
     }
     if !is_reaction
@@ -334,10 +324,7 @@ pub(super) async fn smtp_send_compose(
             crate::pgp::attach_outbound_autocrypt(account.id, &account.email, &mut draft, store)
                 .await
     {
-        let _ = events.send(SyncEvent::SendProgress {
-            id: placeholder_id,
-            state: SendState::Failed(err.to_string()),
-        });
+        report(SendState::Failed(err.to_string()));
         return Err(err);
     }
 
@@ -355,10 +342,7 @@ pub(super) async fn smtp_send_compose(
     let mut opts = match smtp_options_for_compose(account, &draft, store, token_cache).await {
         Ok(opts) => opts,
         Err(err) => {
-            let _ = events.send(SyncEvent::SendProgress {
-                id: placeholder_id,
-                state: SendState::Failed(err.to_string()),
-            });
+            report(SendState::Failed(err.to_string()));
             return Err(err);
         }
     };
@@ -376,10 +360,7 @@ pub(super) async fn smtp_send_compose(
             opts = match smtp_options_for_compose(account, &draft, store, token_cache).await {
                 Ok(opts) => opts,
                 Err(err) => {
-                    let _ = events.send(SyncEvent::SendProgress {
-                        id: placeholder_id,
-                        state: SendState::Failed(err.to_string()),
-                    });
+                    report(SendState::Failed(err.to_string()));
                     return Err(err);
                 }
             };
@@ -396,10 +377,7 @@ pub(super) async fn smtp_send_compose(
             match retry {
                 Ok(sent) => sent,
                 Err(retry_err) => {
-                    let _ = events.send(SyncEvent::SendProgress {
-                        id: placeholder_id,
-                        state: SendState::Failed(retry_err.to_string()),
-                    });
+                    report(SendState::Failed(retry_err.to_string()));
                     if is_auth_failure(&retry_err) && !*auth_notified {
                         let _ = events.send(SyncEvent::AuthRequired {
                             account: account.id,
@@ -412,19 +390,13 @@ pub(super) async fn smtp_send_compose(
             }
         }
         Err(err) => {
-            let _ = events.send(SyncEvent::SendProgress {
-                id: placeholder_id,
-                state: SendState::Failed(err.to_string()),
-            });
+            report(SendState::Failed(err.to_string()));
             return Err(err);
         }
     };
 
-    let _ = events.send(SyncEvent::SendProgress {
-        id: placeholder_id,
-        state: SendState::Sent {
-            message_id_hdr: message_id_hdr.clone(),
-        },
+    report(SendState::Sent {
+        message_id_hdr: message_id_hdr.clone(),
     });
     maybe_collect_outgoing(account, &draft, store, events).await;
     maybe_approve_contact(&draft, store, events).await;

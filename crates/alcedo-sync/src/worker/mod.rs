@@ -119,6 +119,7 @@ use self::session::{
     smtp_worker_loop,
 };
 use self::watched::{backfill_folder_page, prefetch_folder_bodies, sync_folder_recent};
+use crate::extension::SendOutcome;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(60);
 /// DONE + inbox sync while IDLE when EXISTS never arrives (Gmail often stays
@@ -327,6 +328,12 @@ pub enum WorkerCommand {
     },
     DeleteFolder(FolderId),
     Send(ComposeDraft),
+    /// [`WorkerCommand::Send`] for an extension: the result goes to `reply`
+    /// instead of the app's send progress.
+    SendForExtension {
+        draft: ComposeDraft,
+        reply: flume::Sender<SendOutcome>,
+    },
     UpsertSignature(AccountSignature),
     UpsertIdentity(AccountIdentity),
     DeleteIdentity {
@@ -854,7 +861,7 @@ async fn handle_worker_command(
                 .await
                 .map(|()| None)
         }
-        WorkerCommand::Send(_) => {
+        WorkerCommand::Send(_) | WorkerCommand::SendForExtension { .. } => {
             warn!(
                 account = ?account.id,
                 "Send reached IMAP worker; should be routed to SMTP"
@@ -1067,6 +1074,129 @@ mod tests {
                 "a refusal is answered by the return value alone"
             );
         }
+    }
+
+    fn draft_that_fails_validation(account_id: AccountId) -> ComposeDraft {
+        ComposeDraft {
+            account_id,
+            to: vec!["to@example.com".to_string()],
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            subject: "Hello".to_string(),
+            body_text: String::new(),
+            format: Default::default(),
+            request_mdn: false,
+            tracking_pixel_url: None,
+            attachments: vec![ComposeAttachment {
+                filename: "a/b".to_string(),
+                mime: "text/plain".to_string(),
+                bytes: Vec::new(),
+            }],
+            inlines: Vec::new(),
+            collect_outgoing_contacts: false,
+            in_reply_to: None,
+            references: None,
+            thread_id: None,
+            approve_contact_email: None,
+            sign: false,
+            encrypt: false,
+            autocrypt_header: None,
+            identity_id: None,
+            custom_from: None,
+            imap_draft: None,
+            reaction_emoji: None,
+        }
+    }
+
+    /// An extension's context over one account whose SMTP task is running.
+    /// Nothing reads the IMAP channel, so a send routed there fails at once.
+    fn context_with_smtp_task(
+        store: &StoreHandle,
+        account: Account,
+    ) -> (
+        crate::extension::SyncContext,
+        crate::runtime::SharedWorkers,
+        flume::Receiver<SyncEvent>,
+    ) {
+        let (imap_tx, _) = mpsc::channel(4);
+        let (smtp_tx, smtp_rx) = mpsc::channel(4);
+        let (events, received) = flume::unbounded();
+        let worker = WorkerHandle {
+            imap_tx: imap_tx.clone(),
+            smtp_tx,
+            idle_ctrl: Arc::new(Mutex::new(None)),
+            search_import_generation: Arc::new(AtomicU64::new(0)),
+            is_connected: Arc::new(AtomicBool::new(false)),
+        };
+        let id = account.id;
+        tokio::spawn(smtp_worker_loop(
+            account,
+            smtp_rx,
+            imap_tx,
+            store.clone(),
+            events.clone(),
+            Arc::new(Mutex::new(None)),
+            Arc::new(AtomicBool::new(false)),
+        ));
+        let workers = Arc::new(crate::runtime::WorkerRegistry::with_worker(id, worker));
+        let ctx = crate::extension::SyncContext::new(store.clone(), events, workers.clone());
+        (ctx, workers, received)
+    }
+
+    fn send_states(events: &flume::Receiver<SyncEvent>) -> Vec<SendState> {
+        events
+            .try_iter()
+            .filter_map(|event| match event {
+                SyncEvent::SendProgress { state, .. } => Some(state),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn an_extension_send_reports_a_failure_and_leaves_the_apps_send_alone() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+        let account = test_support::account_with_imap_host("imap.example.com");
+        let id = account.id;
+        let (ctx, workers, events) = context_with_smtp_task(&store, account);
+        let failed = "store: filename not allowed".to_string();
+
+        let outcome = ctx.send_draft(draft_that_fails_validation(id)).await;
+
+        assert_eq!(outcome, SendOutcome::Failed(failed.clone()));
+        assert!(send_states(&events).is_empty());
+
+        // The control: the app's send of the same draft still reports itself.
+        // The SMTP task is serial, so the second answer comes after it.
+        let app_send = WorkerCommand::Send(draft_that_fails_validation(id));
+        assert!(workers.send(id, app_send).await);
+        ctx.send_draft(draft_that_fails_validation(id)).await;
+        let states = send_states(&events);
+        assert!(
+            matches!(
+                states.as_slice(),
+                [SendState::Sending, SendState::Failed(reason)] if *reason == failed
+            ),
+            "{states:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_extension_send_to_an_account_without_a_worker_fails_at_once() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+        let account = test_support::account_with_imap_host("imap.example.com");
+        let (ctx, _workers, events) = context_with_smtp_task(&store, account);
+        let other = AccountId(uuid::Uuid::from_u128(9));
+
+        let outcome = ctx.send_draft(draft_that_fails_validation(other)).await;
+
+        assert_eq!(
+            outcome,
+            SendOutcome::Failed("This account isn't connected".to_string())
+        );
+        assert!(send_states(&events).is_empty());
     }
 
     #[test]
