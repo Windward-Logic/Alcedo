@@ -628,15 +628,20 @@ fn shown_view(state: &AppState) -> Option<ExtensionListId> {
 
 /// The selected messages as the rules are told of them.
 fn selected_messages(state: &AppState) -> Vec<SelectedMessage> {
+    // Built once: a large selection must not search the folders for each row.
+    let roles: HashMap<_, _> = state
+        .folders
+        .values()
+        .flatten()
+        .filter(|folder| folder.special != SpecialUse::Other)
+        .map(|folder| (folder.id, &folder.special))
+        .collect();
     state
         .selected_rows()
         .iter()
         .map(|envelope| SelectedMessage {
             id: envelope.id,
-            folder_role: state
-                .folder(envelope.folder_id)
-                .map(|folder| folder.special.clone())
-                .filter(|special| *special != SpecialUse::Other),
+            folder_role: roles.get(&envelope.folder_id).copied().cloned(),
             thread_id: envelope.thread_id,
             has_message_id: false,
         })
