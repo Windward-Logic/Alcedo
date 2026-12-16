@@ -20,6 +20,8 @@
 //    shows a toast; one opened elsewhere has none.
 // 10. General has the "Echo group" switch; its state is Rust's, so it is still on when
 //    Preferences is opened again.
+// 11. With Grouping set to "Conversations", the Echo list (which the extension sends
+//    flat) still shows its three messages as three rows.
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -193,6 +195,34 @@ try {
   await waitUntil('the echo overlay', async () => (await text('.echo-save-text')) === 'Echo save: lunch');
   await app.click(await element('.echo-save-close'));
   await waitUntil('the overlay to close', async () => !(await value(`Boolean(document.querySelector('.echo-save'))`)));
+
+  // 11. Conversations mode: the Echo list (sent flat) still shows one row per message.
+  await closeToasts();
+  await app.click(await element('.everything:not(.extension-row)'));
+  await waitUntil('the field to empty again', async () => (await query()) === '');
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  await app.click(await byXpath('Preferences in the main menu', menuItem('Preferences')));
+  await waitUntil('the Preferences window for Grouping', () => value(`Boolean(document.querySelector('.prefs-dialog'))`));
+  await app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === 'General')?.click(); return 1`);
+  const choiceOf = (title) =>
+    value(`[...document.querySelectorAll('.prefs-dialog .choice-button')]
+      .find((b) => b.querySelector('.row-title')?.textContent === '${title}')
+      ?.querySelector('.choice-value')?.textContent ?? ''`);
+  await app.click(await byXpath('the Grouping row', `//*[contains(@class,"prefs-dialog")]//button[contains(@class,"choice-button")][.//*[contains(@class,"row-title")][.="Grouping"]]`));
+  await app.click(await byXpath('Conversations in the list', `//ul[contains(@class,"choice-popover")]//button[.//span[.="Conversations"]]`));
+  await waitUntil('Grouping to show Conversations', async () => (await choiceOf('Grouping')) === 'Conversations');
+  await closePreferences();
+  const threadButtons = () => value(`document.querySelectorAll('.message-list .thread-slot button').length`);
+  await app.click(await byXpath('the Echo row', `//button[contains(@class,"extension-row")][.//span[.="Echo"]]`));
+  await waitUntil('three rows in the Echo list in Conversations mode', async () => (await rows()) === 3);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const shown = {
+    rows: await rows(),
+    threadButtons: await threadButtons(),
+    subjects: await value(`[...document.querySelectorAll('.message-list .row:not(.placeholder) .subject-line')].map((s) => s.textContent)`),
+  };
+  if (shown.rows !== 3) throw new Error(`the Echo list holds ${shown.rows} rows in Conversations mode`);
+  console.log(`extension: Conversations mode, Echo list ${JSON.stringify(shown)}`);
 } finally {
   await app.close();
 }

@@ -588,6 +588,8 @@ pub struct WorkerHandle {
     smtp_tx: mpsc::Sender<WorkerMsg>,
     idle_ctrl: Arc<Mutex<Option<mpsc::Sender<IdleControl>>>>,
     search_import_generation: Arc<AtomicU64>,
+    /// The worker has a live IMAP session. Written only by the worker's loop.
+    is_connected: Arc<AtomicBool>,
 }
 
 impl WorkerHandle {
@@ -595,6 +597,27 @@ impl WorkerHandle {
         self.search_import_generation
             .store(generation, Ordering::Relaxed);
     }
+
+    /// Queue a server search, or refuse it (false) while the worker has no
+    /// session. Unlike other commands, a search does not wait for a reconnect:
+    /// its caller is waiting on a scan the user started.
+    pub(crate) async fn import_server_search(
+        &self,
+        criteria: String,
+        generation: u64,
+        progress: crate::extension::SearchProgress,
+    ) -> bool {
+        if !self.is_connected.load(Ordering::Relaxed) {
+            return false;
+        }
+        self.send_async(WorkerCommand::ImportServerSearch {
+            criteria,
+            generation,
+            progress,
+        })
+        .await
+    }
+
     fn route_tx(&self, command: &WorkerCommand) -> &mpsc::Sender<WorkerMsg> {
         if is_smtp_worker_command(command) {
             &self.smtp_tx
@@ -647,6 +670,7 @@ pub fn spawn_account_worker(
     let token_cache = Arc::new(Mutex::new(None));
     let auth_notified = Arc::new(AtomicBool::new(false));
     let search_import_generation = Arc::new(AtomicU64::new(0));
+    let is_connected = Arc::new(AtomicBool::new(false));
     let server_rules = Arc::new(Mutex::new(ServerRulesSession::new(server_rules_backend)));
 
     let worker_handle = WorkerHandle {
@@ -654,6 +678,7 @@ pub fn spawn_account_worker(
         smtp_tx: smtp_tx.clone(),
         idle_ctrl: idle_ctrl.clone(),
         search_import_generation: search_import_generation.clone(),
+        is_connected: is_connected.clone(),
     };
 
     handle.spawn(smtp_worker_loop(
@@ -679,6 +704,7 @@ pub fn spawn_account_worker(
         handle.clone(),
         imap_tx.downgrade(),
         search_import_generation,
+        is_connected,
     ));
 
     worker_handle
@@ -999,6 +1025,47 @@ mod tests {
             watched: WatchedFolders::default(),
             search_import_generation: Arc::new(AtomicU64::new(0)),
             last_io: SystemTime::now(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_search_on_a_disconnected_account_is_refused_at_once() {
+        use crate::worker::search_import::tests::RecordingProgress;
+
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+        let account = AccountId(uuid::Uuid::nil());
+        // A connected worker is the control: the same call queues the search.
+        for connected in [false, true] {
+            let (imap_tx, mut imap_rx) = mpsc::channel(4);
+            let (smtp_tx, _smtp_rx) = mpsc::channel(4);
+            let worker = WorkerHandle {
+                imap_tx,
+                smtp_tx,
+                idle_ctrl: Arc::new(Mutex::new(None)),
+                search_import_generation: Arc::new(AtomicU64::new(0)),
+                is_connected: Arc::new(AtomicBool::new(connected)),
+            };
+            let workers = Arc::new(crate::runtime::WorkerRegistry::with_worker(account, worker));
+            let (events, _received) = flume::unbounded();
+            let ctx = crate::extension::SyncContext::new(store.clone(), events, workers);
+            let progress = Arc::new(RecordingProgress::default());
+
+            let queued = ctx
+                .import_server_search(account, "ALL".to_string(), 1, progress.clone())
+                .await;
+
+            assert_eq!(queued, connected, "connected: {connected}");
+            assert_eq!(
+                imap_rx.try_recv().is_ok(),
+                connected,
+                "queued only when connected"
+            );
+            assert_eq!(
+                progress.finished.load(Ordering::Relaxed),
+                0,
+                "a refusal is answered by the return value alone"
+            );
         }
     }
 

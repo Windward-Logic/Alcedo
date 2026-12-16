@@ -787,3 +787,188 @@ fn mail_changed_follows_unread_counts_and_contacts() {
         ]
     );
 }
+
+/// The demo conversation of three ("Team lunch on Friday?"), oldest first.
+fn lunch_thread(fixture: &MockFixture) -> Vec<alcedo_core::Envelope> {
+    let reply = format!("Re: {}", crate::mock::CONVERSATION_SUBJECT);
+    let thread = fixture
+        .envelopes
+        .iter()
+        .find(|envelope| envelope.subject == reply)
+        .expect("a demo reply")
+        .thread_id;
+    let mut members: Vec<_> = fixture
+        .envelopes
+        .iter()
+        .filter(|envelope| envelope.thread_id == thread)
+        .cloned()
+        .collect();
+    members.sort_by_key(|envelope| envelope.date);
+    assert_eq!(members.len(), 3, "the demo conversation has three messages");
+    members
+}
+
+/// The demo data in `mode`, with "a" showing `views`, on the unified inbox.
+fn state_in_mode(
+    fixture: &MockFixture,
+    mode: crate::contract::MessageListMode,
+    views: Vec<MailViewSpec>,
+) -> (AppState, Fakes) {
+    let settings = SettingsDto {
+        message_list_mode: mode,
+        ..SettingsDto::default()
+    };
+    with_fakes(state_from(fixture, settings), views)
+}
+
+fn show_extension_view(state: &mut AppState, n: u128) {
+    state
+        .apply_intent(
+            Intent::SelectView {
+                view: ViewKey::Extension { id: list_id(n) },
+            },
+            &base(),
+        )
+        .unwrap();
+}
+
+/// Whether the list says it is grouped, to the page and to the menus.
+fn grouped_flags(state: &AppState) -> (bool, bool) {
+    (
+        state.list_meta().conversations,
+        super::super::selecting::action_context(state).grouped,
+    )
+}
+
+#[test]
+fn a_flat_extension_list_shows_every_message_in_conversations_mode() {
+    let fixture = MockFixture::standard(base());
+    let (mut state, _fakes) = state_in_mode(
+        &fixture,
+        crate::contract::MessageListMode::Conversation,
+        vec![view(1, "Related")],
+    );
+    show_extension_view(&mut state, 1);
+
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: lunch_thread(&fixture),
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+
+    assert_eq!(state.list.len(), 3, "one row per message");
+    assert_eq!(grouped_flags(&state), (false, false));
+}
+
+#[test]
+fn a_grouped_extension_list_still_groups_in_conversations_mode() {
+    let fixture = MockFixture::standard(base());
+    let (mut state, _fakes) = state_in_mode(
+        &fixture,
+        crate::contract::MessageListMode::Conversation,
+        vec![view(1, "People")],
+    );
+    show_extension_view(&mut state, 1);
+
+    state.apply_event(
+        SyncEvent::ConversationsReplaced {
+            conversations: alcedo_core::group_envelopes(&lunch_thread(&fixture)),
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+
+    assert_eq!(state.list.len(), 1, "the conversation is one row");
+    assert_eq!(state.list.message_count(), 3);
+    assert_eq!(grouped_flags(&state), (true, true));
+
+    // A list that follows the setting follows the switch at once, as before.
+    state
+        .apply_intent(Intent::SetConversationMode { enabled: false }, &base())
+        .unwrap();
+    assert_eq!(state.list.len(), 3, "one row per message after the switch");
+    assert_eq!(grouped_flags(&state), (false, false));
+}
+
+#[test]
+fn a_folder_list_of_the_other_mode_is_still_ignored() {
+    use crate::contract::MessageListMode::{Conversation, Flat};
+
+    let fixture = MockFixture::standard(base());
+    let lunch = lunch_thread(&fixture);
+    let folder = lunch[0].folder_id;
+    let flat = || SyncEvent::EnvelopesReplaced {
+        envelopes: lunch.clone(),
+        kind: EnvelopeListKind::Folder(folder),
+    };
+    let grouped = || SyncEvent::ConversationsReplaced {
+        conversations: alcedo_core::group_envelopes(&lunch),
+        kind: EnvelopeListKind::Folder(folder),
+    };
+    // (setting, the list of that mode, the list of the other mode)
+    let cases = [(Conversation, grouped(), flat()), (Flat, flat(), grouped())];
+    for (mode, own, other) in cases {
+        let (mut state, _fakes) = state_in_mode(&fixture, mode, Vec::new());
+        state
+            .apply_intent(
+                Intent::SelectView {
+                    view: ViewKey::Folder { id: folder },
+                },
+                &base(),
+            )
+            .unwrap();
+        state.apply_event(own, &base());
+        let shown: Vec<_> = state.list.messages().map(|e| e.id).collect();
+        assert!(!shown.is_empty(), "{mode:?}: its own list shows");
+
+        let out = state.apply_event(other, &base());
+
+        let after: Vec<_> = state.list.messages().map(|e| e.id).collect();
+        assert_eq!(after, shown, "{mode:?}: the other mode's list is ignored");
+        assert!(
+            !out.patches
+                .iter()
+                .any(|patch| matches!(patch, PatchKind::ListChanged { .. })),
+            "{mode:?}: nothing redrawn"
+        );
+    }
+}
+
+#[test]
+fn search_results_in_a_search_backed_view_keep_the_mode_check() {
+    let fixture = MockFixture::standard(base());
+    let lunch = lunch_thread(&fixture);
+    let (mut state, _fakes) = state_in_mode(
+        &fixture,
+        crate::contract::MessageListMode::Conversation,
+        vec![saved_search(1, "lunch")],
+    );
+    show_extension_view(&mut state, 1);
+    assert!(state.search.is_some(), "the view runs its saved search");
+
+    for kind in [
+        EnvelopeListKind::Search,
+        EnvelopeListKind::Extension(list_id(1)),
+    ] {
+        state.apply_event(
+            SyncEvent::EnvelopesReplaced {
+                envelopes: lunch.clone(),
+                kind,
+            },
+            &base(),
+        );
+        assert_eq!(state.list.len(), 0, "a flat {kind:?} list is not shown");
+    }
+
+    state.apply_event(
+        SyncEvent::ConversationsReplaced {
+            conversations: alcedo_core::group_envelopes(&lunch),
+            kind: EnvelopeListKind::Search,
+        },
+        &base(),
+    );
+    assert_eq!(state.list.len(), 1, "grouped results group");
+    assert_eq!(grouped_flags(&state), (true, true));
+}

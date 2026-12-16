@@ -6,6 +6,7 @@ use super::idle::{idle_session_loop, idle_wait_cycle, poll_wait_cycle};
 use super::mailbox_sync::{UnchangedEmit, sync_folders, sync_inbox};
 use super::queue::{command_batch_reselects_inbox, drain_worker_msgs, run_command_batch};
 use super::rules::probe_and_maybe_upload;
+use super::search_import::refuse_held_server_searches;
 use super::send::smtp_send_compose;
 use super::watched::{poll_watched_folders, prime_watched_folders, watched_poll_delay};
 use super::*;
@@ -129,9 +130,11 @@ pub(super) enum AuthPark {
 ///
 /// A command wakes the worker immediately and may prompt to unlock the keyring.
 /// A timer wake retries without another keyring dialog, so a keyring that
-/// unlocks after login can recover on its own.
+/// unlocks after login can recover on its own. The waking command replaces the
+/// held ones; a server search among those is answered, so its scan ends.
 pub(super) async fn park_for_auth_retry(
     msg_rx: &mut mpsc::Receiver<WorkerMsg>,
+    events: &flume::Sender<SyncEvent>,
     email: &str,
     retry_cmd: &mut Vec<WorkerCommand>,
     attempt: &mut u32,
@@ -150,7 +153,8 @@ pub(super) async fn park_for_auth_retry(
         msg = msg_rx.recv() => match msg {
             None | Some(WorkerMsg::Shutdown) => return AuthPark::Shutdown,
             Some(WorkerMsg::Command(cmd)) => {
-                *retry_cmd = vec![cmd];
+                let replaced = std::mem::replace(retry_cmd, vec![cmd]);
+                refuse_held_server_searches(replaced, events).await;
                 *attempt = 0;
                 *keyring_quiet = false;
             }
@@ -185,7 +189,12 @@ pub(super) async fn account_worker_loop(
     runtime_handle: Handle,
     command_tx: mpsc::WeakSender<WorkerMsg>,
     search_import_generation: Arc<AtomicU64>,
+    is_connected: Arc<AtomicBool>,
 ) {
+    // `is_connected` is written only here: set once the session is up, cleared
+    // before every wait for a reconnect or a sign-in. The handle reads it to
+    // refuse a server search at once instead of queueing it behind the wait.
+    let disconnected = || is_connected.store(false, Ordering::Relaxed);
     let mut retry_cmd: Vec<WorkerCommand> = Vec::new();
     let mut watched = WatchedFolders::default();
     let mut idle_split;
@@ -196,6 +205,7 @@ pub(super) async fn account_worker_loop(
     let mut keyring_quiet = false;
 
     loop {
+        disconnected();
         emit_status(&events, &account, tr!("Syncing…"));
 
         let mut token_guard = token_cache.lock().await;
@@ -218,15 +228,18 @@ pub(super) async fn account_worker_loop(
                 auth_notified.store(false, Ordering::Relaxed);
                 auth_attempt = 0;
                 keyring_quiet = false;
+                is_connected.store(true, Ordering::Relaxed);
                 state
             }
             Err(err) if is_auth_failure(&err) => {
                 notify_auth_required(&events, &account, &auth_notified, &err);
                 drop(rules_guard);
                 drop(token_guard);
+                retry_cmd = refuse_held_server_searches(retry_cmd, &events).await;
                 if matches!(
                     park_for_auth_retry(
                         &mut msg_rx,
+                        &events,
                         &account.email,
                         &mut retry_cmd,
                         &mut auth_attempt,
@@ -244,6 +257,7 @@ pub(super) async fn account_worker_loop(
                 emit_error(&events, Some(account.id), err.to_string());
                 drop(rules_guard);
                 drop(token_guard);
+                retry_cmd = refuse_held_server_searches(retry_cmd, &events).await;
                 tokio::time::sleep(RECONNECT_DELAY).await;
                 continue;
             }
@@ -268,15 +282,18 @@ pub(super) async fn account_worker_loop(
         if let Err(err) = prime_watched_folders(&mut state, &account, &store, &events, true).await {
             warn!(account = ?account.id, %err, "startup watched folder sweep failed");
             if is_recoverable_disconnect(&err) {
+                disconnected();
                 emit_status(&events, &account, tr!("Reconnecting…"));
                 tokio::time::sleep(RECONNECT_DELAY).await;
                 continue;
             }
             if is_auth_failure(&err) {
+                disconnected();
                 notify_auth_required(&events, &account, &auth_notified, &err);
                 if matches!(
                     park_for_auth_retry(
                         &mut msg_rx,
+                        &events,
                         &account.email,
                         &mut retry_cmd,
                         &mut auth_attempt,
@@ -387,15 +404,16 @@ pub(super) async fn account_worker_loop(
                 Ok(WaitOutcome::Continue) => {}
                 Ok(WaitOutcome::Shutdown) => return,
                 Ok(WaitOutcome::Reconnect { retry }) => {
+                    disconnected();
                     info!(
                         account = ?account.id,
                         retry = !retry.is_empty(),
                         "IMAP still down after reconnect; retrying"
                     );
-                    retry_cmd = retry;
                     emit_status(&events, &account, tr!("Reconnecting…"));
                     auth_notified.store(auth_flag, Ordering::Relaxed);
                     drop(rules_guard);
+                    retry_cmd = refuse_held_server_searches(retry, &events).await;
                     tokio::time::sleep(RECONNECT_DELAY).await;
                     continue;
                 }
@@ -467,6 +485,11 @@ pub(super) async fn account_worker_loop(
                 result
             };
 
+            // Anything but `Continue` leaves this session: from here on a
+            // server search is refused rather than queued.
+            if !matches!(wait_result, Ok(WaitOutcome::Continue)) {
+                disconnected();
+            }
             match wait_result {
                 Ok(WaitOutcome::Shutdown) => return,
                 Ok(WaitOutcome::Continue) => {}
@@ -476,7 +499,7 @@ pub(super) async fn account_worker_loop(
                         retry = !retry.is_empty(),
                         "IMAP session dead; reconnecting"
                     );
-                    retry_cmd = retry;
+                    retry_cmd = refuse_held_server_searches(retry, &events).await;
                     emit_status(&events, &account, tr!("Reconnecting…"));
                     tokio::time::sleep(RECONNECT_DELAY).await;
                     break;
@@ -486,6 +509,7 @@ pub(super) async fn account_worker_loop(
                     if matches!(
                         park_for_auth_retry(
                             &mut msg_rx,
+                            &events,
                             &account.email,
                             &mut retry_cmd,
                             &mut auth_attempt,
@@ -764,6 +788,43 @@ mod tests {
             .count();
         assert_eq!((auth, status), (1, 2));
         assert!(notified.load(Ordering::Relaxed));
+    }
+
+    #[tokio::test]
+    async fn a_search_replaced_while_parked_for_sign_in_is_answered() {
+        use crate::worker::search_import::tests::{
+            RecordingProgress, not_connected_errors, server_search,
+        };
+
+        let progress = Arc::new(RecordingProgress::default());
+        let mut held = vec![server_search(&progress)];
+        let (msg_tx, mut msg_rx) = mpsc::channel(4);
+        // A command already waiting wakes the park at once: no timer runs out.
+        msg_tx
+            .send(WorkerMsg::Command(WorkerCommand::OpenMessage(MessageId(3))))
+            .await
+            .expect("queued");
+        let (events, received) = flume::unbounded();
+        let (mut attempt, mut keyring_quiet) = (2, true);
+
+        let parked = park_for_auth_retry(
+            &mut msg_rx,
+            &events,
+            "a@example.com",
+            &mut held,
+            &mut attempt,
+            &mut keyring_quiet,
+            false,
+        )
+        .await;
+
+        assert!(matches!(parked, AuthPark::Continue));
+        assert!(
+            matches!(held[..], [WorkerCommand::OpenMessage(MessageId(3))]),
+            "{held:?}"
+        );
+        assert_eq!(progress.finished.load(Ordering::Relaxed), 1);
+        assert_eq!(not_connected_errors(&received), 1);
     }
 
     #[test]

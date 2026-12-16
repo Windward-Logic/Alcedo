@@ -175,7 +175,7 @@ impl AppState {
             view: self.view,
             version: self.list.version(),
             total: self.list.len() as u32,
-            conversations: self.list_mode() == MessageListMode::Conversation,
+            conversations: self.shown_list_mode() == MessageListMode::Conversation,
             selection: SelectionDto {
                 count,
                 focus,

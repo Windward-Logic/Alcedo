@@ -12,7 +12,6 @@ use alcedo_store::StoreHandle;
 
 use crate::runtime::SharedWorkers;
 use crate::server_rules::{BoxFuture, ServerRulesBackend};
-use crate::worker::WorkerCommand;
 
 /// Handles commands for one extension, on the sync runtime.
 pub trait SyncExtension: Send + Sync + 'static {
@@ -99,7 +98,11 @@ impl SyncContext {
     /// Search every selectable folder of `account` on the server with the IMAP
     /// SEARCH `criteria`, storing messages that are not local yet. A later
     /// call or [`Self::cancel_server_search`] with a new `generation` stops it.
-    /// Returns false when the account has no running worker.
+    ///
+    /// Returns false, and queues nothing, when the account has no running
+    /// worker or the worker is not connected (offline, or waiting for sign-in).
+    /// A search queued before the connection was lost ends with an error event
+    /// and [`ServerSearchProgress::finished`] instead.
     pub async fn import_server_search(
         &self,
         account: AccountId,
@@ -110,14 +113,7 @@ impl SyncContext {
         self.workers
             .set_search_import_generation(account, generation);
         self.workers
-            .send(
-                account,
-                WorkerCommand::ImportServerSearch {
-                    criteria,
-                    generation,
-                    progress: SearchProgress(progress),
-                },
-            )
+            .import_server_search(account, criteria, generation, SearchProgress(progress))
             .await
     }
 

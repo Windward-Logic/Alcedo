@@ -75,8 +75,8 @@ impl AppState {
             }
             _ => {}
         }
-        let conversations =
-            (self.list_mode() == MessageListMode::Conversation).then(|| self.expanded.clone());
+        let conversations = (self.shown_list_mode() == MessageListMode::Conversation)
+            .then(|| self.expanded.clone());
         ListOrder {
             sort,
             labels,

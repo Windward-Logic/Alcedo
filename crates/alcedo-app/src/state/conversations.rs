@@ -11,7 +11,9 @@ use super::{AppState, IntentError, Outcome, deleting};
 use crate::contract::{PatchKind, ViewKey};
 
 /// A full list from the engine, grouped (`mode` is conversation) or not. The
-/// list of the other mode only counts as news of what is still in the store.
+/// list of the other mode only counts as news of what is still in the store,
+/// except an extension's list for its own view: as in GNOME, that one is
+/// shown in the shape the extension sent it.
 pub(super) fn list_replaced<Tz: TimeZone>(
     state: &mut AppState,
     mut envelopes: Vec<Envelope>,
@@ -25,8 +27,16 @@ pub(super) fn list_replaced<Tz: TimeZone>(
     deleting::confirm_from_replacement(state, kind, &envelopes, out);
     state.removals.listed(&envelopes);
     let is_searching = state.search.is_some();
-    if !list_kind_matches_view(state.view, kind, is_searching) || state.list_mode() != mode {
+    if !list_kind_matches_view(state.view, kind, is_searching) {
         return;
+    }
+    match kind {
+        // Before `list_order` below, which arranges the rows by this shape.
+        EnvelopeListKind::Extension(list) if !is_searching => {
+            state.extension_list_mode = Some((list, mode));
+        }
+        _ if state.list_mode() != mode => return,
+        _ => {}
     }
     // A folder's first answer can be empty while the engine fetches.
     if !envelopes.is_empty() || is_searching || state.view == ViewKey::Everything {
@@ -87,6 +97,10 @@ pub(super) fn set_mode<Tz: TimeZone>(
         return;
     }
     state.settings.message_list_mode = mode.into();
+    // An extension's list on screen is arranged by the new setting, as before
+    // extensions kept their shape: nothing asks the extension again, and a
+    // list the extension fills in the user's mode must follow the switch.
+    state.extension_list_mode = None;
     // As in GNOME, nothing stays selected across the change.
     state.selection.clear();
     state.reader = None;

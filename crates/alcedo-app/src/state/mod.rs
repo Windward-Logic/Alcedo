@@ -82,8 +82,8 @@ pub use raw_source::RawBytes;
 pub use sign_in::SignInFailure;
 
 use alcedo_core::{
-    Account, AccountId, Address, CidInline, Contact, ContactGroup, Envelope, Folder, FolderId,
-    MessageId, MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand,
+    Account, AccountId, Address, CidInline, Contact, ContactGroup, Envelope, ExtensionListId,
+    Folder, FolderId, MessageId, MessageListMode, SpecialUse, SyncEvent, ThreadId, UiCommand,
     should_load_remote_images,
 };
 use chrono::{DateTime, FixedOffset, Offset, TimeZone, Utc};
@@ -417,6 +417,9 @@ pub struct AppState {
     /// The view whose first list from the engine has not arrived. An empty one
     /// may come before the fetch finishes and proves nothing.
     awaiting_list: Option<ViewKey>,
+    /// The shape of the last list an extension sent for its own view: flat or
+    /// grouped, whatever the setting (see [`Self::shown_list_mode`]).
+    extension_list_mode: Option<(ExtensionListId, MessageListMode)>,
     /// The search was just cleared: the first row of the folder it returns to
     /// is opened without marking it read, as a search's own result is.
     left_search: bool,
@@ -516,6 +519,7 @@ impl AppState {
             restoring: Restoring::default(),
             overlays: Overlays::default(),
             awaiting_list: None,
+            extension_list_mode: None,
             left_search: false,
             remote_senders: HashSet::new(),
             remote_allowed: HashSet::new(),
@@ -709,8 +713,23 @@ impl AppState {
         self.latest_at.unwrap_or_default()
     }
 
+    /// The setting: how the engine is asked for lists.
     fn list_mode(&self) -> MessageListMode {
         self.settings.message_list_mode.into()
+    }
+
+    /// How the list on screen is arranged. The setting, except in an
+    /// extension's own list, which keeps the shape the extension sent (as
+    /// GNOME): a flat list stays one row per message in conversation mode.
+    fn shown_list_mode(&self) -> MessageListMode {
+        match (self.view, self.extension_list_mode) {
+            (ViewKey::Extension { id }, Some((list, mode)))
+                if id == list && self.search.is_none() =>
+            {
+                mode
+            }
+            _ => self.list_mode(),
+        }
     }
 
     /// The engine command that lists `view`; none for a view the extension

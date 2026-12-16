@@ -15,7 +15,7 @@ use alcedo_oauth::{SecretKind, delete_secret, get_secret, relabel_account_secret
 use alcedo_store::StoreHandle;
 use chrono::Utc;
 use tokio::runtime::Handle;
-use tracing::warn;
+use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::aggregator::{
@@ -152,12 +152,7 @@ impl WorkerRegistry {
     }
 
     pub(crate) async fn send(&self, account_id: AccountId, command: WorkerCommand) -> bool {
-        let worker = self
-            .workers
-            .read()
-            .ok()
-            .and_then(|guard| guard.get(&account_id).cloned());
-        if let Some(worker) = worker {
+        if let Some(worker) = self.worker(account_id) {
             worker.send_async(command).await
         } else {
             warn!(?account_id, "no worker for account command");
@@ -166,14 +161,49 @@ impl WorkerRegistry {
     }
 
     pub(crate) fn set_search_import_generation(&self, account_id: AccountId, generation: u64) {
-        let worker = self
-            .workers
-            .read()
-            .ok()
-            .and_then(|guard| guard.get(&account_id).cloned());
-        if let Some(worker) = worker {
+        if let Some(worker) = self.worker(account_id) {
             worker.set_search_import_generation(generation);
         }
+    }
+
+    /// See [`WorkerHandle::import_server_search`]; false also when the account
+    /// has no worker.
+    pub(crate) async fn import_server_search(
+        &self,
+        account_id: AccountId,
+        criteria: String,
+        generation: u64,
+        progress: crate::extension::SearchProgress,
+    ) -> bool {
+        let Some(worker) = self.worker(account_id) else {
+            warn!(?account_id, "no worker for a server search");
+            return false;
+        };
+        let queued = worker
+            .import_server_search(criteria, generation, progress)
+            .await;
+        if !queued {
+            info!(?account_id, "server search refused: account not connected");
+        }
+        queued
+    }
+
+    fn worker(&self, account_id: AccountId) -> Option<WorkerHandle> {
+        self.workers
+            .read()
+            .ok()
+            .and_then(|guard| guard.get(&account_id).cloned())
+    }
+
+    /// A registry holding only `worker`, for tests that need no runtime.
+    #[cfg(test)]
+    pub(crate) fn with_worker(account_id: AccountId, worker: WorkerHandle) -> Self {
+        let (command_tx, _) = flume::unbounded();
+        let registry = Self::new(SyncExtensions::default(), command_tx);
+        if let Ok(mut guard) = registry.workers.write() {
+            guard.insert(account_id, worker);
+        }
+        registry
     }
 
     fn clone_for_route(&self) -> WorkerRoute {

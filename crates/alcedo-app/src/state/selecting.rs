@@ -286,7 +286,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
             ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
         },
         show_preview: state.settings.show_message_preview,
-        grouped: state.list_mode() == MessageListMode::Conversation,
+        grouped: state.shown_list_mode() == MessageListMode::Conversation,
         rail_visible: state.settings.rail_visible,
         color_scheme: Some(state.settings.color_scheme),
         reading_pane: Some(state.settings.reading_pane),
