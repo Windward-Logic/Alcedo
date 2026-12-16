@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use alcedo_app::mock::MockData;
-use alcedo_core::{Folder, FolderId};
+use alcedo_core::{AccountId, Envelope, Folder, FolderId, ThreadId};
 use alcedo_store::StoreHandle;
 
 /// The refused-at-once address every seeded account points at.
@@ -23,6 +23,8 @@ struct SeedCounts {
     accounts: usize,
     folders: usize,
     messages: usize,
+    /// Messages with a parent (`In-Reply-To`).
+    replies: usize,
 }
 
 #[derive(Debug)]
@@ -44,6 +46,63 @@ fn store_err(e: impl std::fmt::Display) -> SeedError {
     SeedError::Store(e.to_string())
 }
 
+/// One row for `set_threading_hdrs`: uid, Message-ID, In-Reply-To, References.
+type ThreadingRow = (u32, String, Option<String>, Option<String>);
+
+fn message_id_hdr(envelope: &Envelope) -> String {
+    format!("<demo-{}@alcedo.invalid>", envelope.id.0)
+}
+
+/// Threading headers for every message, by the demo data's folder id. In a
+/// conversation, every later mail answers the earliest one.
+fn threading_rows(envelopes: &[Envelope]) -> HashMap<FolderId, Vec<ThreadingRow>> {
+    let mut originals: HashMap<(AccountId, ThreadId), &Envelope> = HashMap::new();
+    for envelope in envelopes {
+        let original = originals
+            .entry((envelope.account_id, envelope.thread_id))
+            .or_insert(envelope);
+        if envelope.date < original.date {
+            *original = envelope;
+        }
+    }
+    let mut rows: HashMap<FolderId, Vec<ThreadingRow>> = HashMap::new();
+    for envelope in envelopes {
+        let original = originals[&(envelope.account_id, envelope.thread_id)];
+        let parent = (original.id != envelope.id).then(|| message_id_hdr(original));
+        rows.entry(envelope.folder_id).or_default().push((
+            envelope.uid,
+            message_id_hdr(envelope),
+            parent.clone(),
+            parent,
+        ));
+    }
+    rows
+}
+
+/// Write the threading headers, one call per stored folder. Returns how many
+/// messages have a parent.
+async fn seed_threading_headers(
+    store: &StoreHandle,
+    envelopes: &[Envelope],
+    folder_ids: &HashMap<FolderId, FolderId>,
+) -> Result<usize, SeedError> {
+    let mut replies = 0;
+    for (demo_folder, rows) in threading_rows(envelopes) {
+        let folder = *folder_ids
+            .get(&demo_folder)
+            .ok_or_else(|| store_err(format!("unknown folder {}", demo_folder.0)))?;
+        replies += rows
+            .iter()
+            .filter(|(_, _, parent, _)| parent.is_some())
+            .count();
+        store
+            .set_threading_hdrs(folder, &rows)
+            .await
+            .map_err(store_err)?;
+    }
+    Ok(replies)
+}
+
 /// Write `data` into a new database at `path`.
 async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
     if path.exists() {
@@ -54,6 +113,7 @@ async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
         accounts: 0,
         folders: 0,
         messages: 0,
+        replies: 0,
     };
     let mut folder_ids: HashMap<FolderId, FolderId> = HashMap::new();
     for account in &data.accounts {
@@ -107,7 +167,16 @@ async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
         }
         counts.messages += 1;
     }
+    counts.replies = seed_threading_headers(&store, &data.envelopes, &folder_ids).await?;
     Ok(counts)
+}
+
+/// The demo mail with its one conversation. The replies are added here, not in
+/// `MockData::new`, which the mock fixtures and screenshots depend on.
+fn demo_data() -> MockData {
+    let mut data = MockData::new();
+    data.add_conversation_replies();
+    data
 }
 
 #[tokio::main]
@@ -116,10 +185,10 @@ async fn main() {
         eprintln!("usage: seed_demo_db PATH_TO_NEW_MAIL_DB");
         std::process::exit(2);
     };
-    match seed(Path::new(&path), &MockData::new()).await {
+    match seed(Path::new(&path), &demo_data()).await {
         Ok(c) => println!(
-            "seeded {} accounts, {} folders, {} messages",
-            c.accounts, c.folders, c.messages
+            "seeded {} accounts, {} folders, {} messages, {} replies",
+            c.accounts, c.folders, c.messages, c.replies
         ),
         Err(e) => {
             eprintln!("seed_demo_db: {e}");
@@ -130,16 +199,19 @@ async fn main() {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
 
     #[tokio::test]
     async fn seeded_database_holds_the_demo_accounts_and_messages() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
-        let data = MockData::new();
+        let data = demo_data();
         let counts = seed(&path, &data).await.unwrap();
         assert_eq!(counts.accounts, data.accounts.len());
-        assert_eq!(counts.messages, data.envelopes.len());
+        assert_eq!(counts.messages, MockData::new().envelopes.len() + 2);
+        assert_eq!(counts.replies, 2);
         assert_eq!(
             counts.folders,
             data.folders.values().map(Vec::len).sum::<usize>()
@@ -176,5 +248,53 @@ mod tests {
         let err = seed(&path, &MockData::new()).await.unwrap_err();
         assert!(matches!(err, SeedError::Exists(_)));
         assert_eq!(std::fs::read(&path).unwrap(), b"not yours");
+    }
+
+    #[tokio::test]
+    async fn every_seeded_message_has_a_message_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mail.db");
+        let data = demo_data();
+        seed(&path, &data).await.unwrap();
+        let store = StoreHandle::try_open_path(&path).unwrap();
+        // Rows and demo ids both run from 1 to the message count, so the demo
+        // ids name every row once (though not the same message).
+        let mut stored = HashSet::new();
+        for envelope in &data.envelopes {
+            let message = store.get_message(envelope.id).await.unwrap().unwrap();
+            stored.insert(message.message_id_hdr.unwrap());
+        }
+        assert_eq!(stored, data.envelopes.iter().map(message_id_hdr).collect());
+    }
+
+    #[tokio::test]
+    async fn replies_point_at_the_original_and_share_its_thread() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mail.db");
+        let data = demo_data();
+        seed(&path, &data).await.unwrap();
+        let store = StoreHandle::try_open_path(&path).unwrap();
+        let reply = data
+            .envelopes
+            .iter()
+            .find(|e| e.subject.starts_with("Re: Team lunch"))
+            .unwrap();
+        let thread = store
+            .thread_messages_all_folders(reply.account_id, reply.thread_id)
+            .await
+            .unwrap();
+        assert_eq!(thread.len(), 3);
+        let mut messages = Vec::new();
+        for envelope in &thread {
+            messages.push(store.get_message(envelope.id).await.unwrap().unwrap());
+        }
+        let (originals, replies): (Vec<_>, Vec<_>) =
+            messages.iter().partition(|m| m.in_reply_to.is_none());
+        assert_eq!(originals.len(), 1);
+        assert_eq!(originals[0].subject, "Team lunch on Friday?");
+        for reply in replies {
+            assert_eq!(reply.in_reply_to, originals[0].message_id_hdr);
+            assert_eq!(reply.references_hdr, originals[0].message_id_hdr);
+        }
     }
 }
