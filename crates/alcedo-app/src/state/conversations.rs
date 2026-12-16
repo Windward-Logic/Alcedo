@@ -3,11 +3,11 @@
 //! (`mail/list.rs` and `sync_events/list.rs`). The grouping itself is in
 //! `message_list::conversations`.
 
-use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode};
+use alcedo_core::{Envelope, EnvelopeListKind, FolderId, MessageId, MessageListMode, UiCommand};
 use chrono::{DateTime, TimeZone};
 
 use super::list::list_kind_matches_view;
-use super::{AppState, IntentError, Outcome, deleting};
+use super::{AppState, IntentError, Outcome, deleting, extensions};
 use crate::contract::{PatchKind, ViewKey};
 
 /// A full list from the engine, grouped (`mode` is conversation) or not. The
@@ -97,17 +97,28 @@ pub(super) fn set_mode<Tz: TimeZone>(
         return;
     }
     state.settings.message_list_mode = mode.into();
-    // An extension's list on screen is arranged by the new setting, as before
-    // extensions kept their shape: nothing asks the extension again, and a
-    // list the extension fills in the user's mode must follow the switch.
-    state.extension_list_mode = None;
     // As in GNOME, nothing stays selected across the change.
     state.selection.clear();
     state.reader = None;
     state.list.set_order(state.list_order());
     out.commands.extend(state.reselect_command());
+    refill_extension_list(state, mode, out);
     out.patch(PatchKind::Reader { reader: None });
     state.show_selection(now, out);
+}
+
+/// An extension's own list keeps its shape until the extension sends another,
+/// so the extension is asked again, as GNOME reissues the view's list. The
+/// engine fills such lists in the mode it last heard of, and only a list
+/// request tells it; the unified inbox's is the cheapest, and its answer is
+/// ignored here. Search-backed views are asked by `reselect_command`.
+fn refill_extension_list(state: &mut AppState, mode: MessageListMode, out: &mut Outcome) {
+    let view = state.view;
+    if !matches!(view, ViewKey::Extension { .. }) || state.search.is_some() {
+        return;
+    }
+    out.commands.push(UiCommand::SelectUnifiedInbox { mode });
+    extensions::view_switched(state, view, view, out);
 }
 
 /// The expander on the first row of the conversation holding `id`.

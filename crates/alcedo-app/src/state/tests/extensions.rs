@@ -859,7 +859,8 @@ fn a_flat_extension_list_shows_every_message_in_conversations_mode() {
     );
 
     assert_eq!(state.list.len(), 3, "one row per message");
-    assert_eq!(grouped_flags(&state), (false, false));
+    // The list is not grouped; "Group by Conversation" still shows the setting.
+    assert_eq!(grouped_flags(&state), (false, true));
 }
 
 #[test]
@@ -883,13 +884,6 @@ fn a_grouped_extension_list_still_groups_in_conversations_mode() {
     assert_eq!(state.list.len(), 1, "the conversation is one row");
     assert_eq!(state.list.message_count(), 3);
     assert_eq!(grouped_flags(&state), (true, true));
-
-    // A list that follows the setting follows the switch at once, as before.
-    state
-        .apply_intent(Intent::SetConversationMode { enabled: false }, &base())
-        .unwrap();
-    assert_eq!(state.list.len(), 3, "one row per message after the switch");
-    assert_eq!(grouped_flags(&state), (false, false));
 }
 
 #[test]
@@ -971,4 +965,91 @@ fn search_results_in_a_search_backed_view_keep_the_mode_check() {
     );
     assert_eq!(state.list.len(), 1, "grouped results group");
     assert_eq!(grouped_flags(&state), (true, true));
+}
+
+#[test]
+fn group_by_conversation_shows_and_changes_the_setting_in_a_flat_extension_list() {
+    use crate::contract::MessageListMode::{Conversation, Flat};
+
+    let fixture = MockFixture::standard(base());
+    let (mut state, _fakes) = state_in_mode(&fixture, Conversation, vec![view(1, "Related")]);
+    show_extension_view(&mut state, 1);
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: lunch_thread(&fixture),
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+    let toggle = || Intent::RunAction {
+        id: "app.message-list-mode".into(),
+    };
+
+    // (the setting the click leaves, whether the menu item then reads grouped)
+    for (setting, checked) in [(Flat, false), (Conversation, true)] {
+        state.apply_intent(toggle(), &base()).unwrap();
+
+        assert_eq!(state.settings.message_list_mode, setting);
+        assert_eq!(grouped_flags(&state), (false, checked), "{setting:?}");
+        assert_eq!(
+            state.list.len(),
+            3,
+            "{setting:?}: still one row per message"
+        );
+    }
+}
+
+#[test]
+fn a_mode_switch_in_an_extension_view_tells_the_engine_and_asks_for_the_list_again() {
+    use crate::contract::MessageListMode::Conversation;
+
+    let fixture = MockFixture::standard(base());
+    let lunch = lunch_thread(&fixture);
+    let (mut state, fakes) = state_in_mode(&fixture, Conversation, vec![view(1, "People")]);
+    show_extension_view(&mut state, 1);
+    state.apply_event(
+        SyncEvent::ConversationsReplaced {
+            conversations: alcedo_core::group_envelopes(&lunch),
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+    *fakes.answer.lock().unwrap() = ExtOutcome {
+        engine: vec![json!({"reload": 1})],
+        ..ExtOutcome::default()
+    };
+
+    let out = state
+        .apply_intent(Intent::SetConversationMode { enabled: false }, &base())
+        .unwrap();
+
+    // The engine fills an extension's list in the mode it last heard of, so
+    // it hears of the new one before the extension asks again.
+    let sent: Vec<&str> = out
+        .commands
+        .iter()
+        .map(|command| match command {
+            UiCommand::SelectUnifiedInbox {
+                mode: MessageListMode::Flat,
+            } => "flat mode",
+            UiCommand::Extension(_) => "extension",
+            _ => "other",
+        })
+        .collect();
+    assert_eq!(sent, ["flat mode", "extension"]);
+    assert_eq!(
+        fakes.log(),
+        ["a: opened", "a: opened"],
+        "asked again, not left"
+    );
+
+    state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: lunch,
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+    assert_eq!(state.list.len(), 3, "the reload shows in the new mode");
+    assert_eq!(grouped_flags(&state), (false, false));
 }
