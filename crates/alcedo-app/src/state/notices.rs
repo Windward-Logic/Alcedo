@@ -12,8 +12,9 @@ use alcedo_core::{AccountId, MessageId};
 use alcedo_i18n::tr;
 
 use super::deleting::toasts_patch;
-use super::{AppState, Outcome, desktop};
+use super::{AppState, Outcome, desktop, extensions};
 use crate::contract::{ToastDto, ViewKey};
+use crate::extension_rules::{SentFacts, UndoToast};
 use crate::folder_bar::find_default_folder;
 
 /// How long a message stays, as for the other results.
@@ -23,23 +24,42 @@ const SHOWN_AT_ONCE: usize = 3;
 
 /// What a message's button does. The page only says which toast was pressed.
 /// A new button is a new variant here and an arm in [`press_action`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(super) enum ToastAction {
     /// "Open inbox" on "{email} added": show that account's Inbox.
     OpenInbox(AccountId),
+    /// An extension's button on "Message sent".
+    ExtensionSent {
+        extension: &'static str,
+        action: String,
+        label: String,
+        sent: SentFacts,
+    },
+    /// The Undo button of an extension's toast.
+    ExtensionUndo {
+        extension: &'static str,
+        payload: serde_json::Value,
+    },
 }
 
 impl ToastAction {
-    fn label(self) -> String {
+    /// The words on the second button; Undo is a button of its own.
+    fn label(&self) -> Option<String> {
         match self {
-            Self::OpenInbox(_) => tr!("Open inbox"),
+            Self::OpenInbox(_) => Some(tr!("Open inbox")),
+            Self::ExtensionSent { label, .. } => Some(label.clone()),
+            Self::ExtensionUndo { .. } => None,
         }
+    }
+
+    fn is_undo(&self) -> bool {
+        matches!(self, Self::ExtensionUndo { .. })
     }
 }
 
-/// The window a toast shows in.
+/// The window a toast shows in, and a question an extension asks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Place {
+pub(super) enum Place {
     Main,
     /// The window of a message being written.
     Composer(u32),
@@ -60,15 +80,20 @@ pub(super) struct Notices {
 
 impl Notices {
     /// Show `text` under `id`. The same words already showing are replaced, so
-    /// an error that repeats keeps one toast, with its time started again.
+    /// an error that repeats keeps one toast, with its time started again. A
+    /// toast with an Undo stays beside one with the same words: each takes
+    /// back its own.
     fn say(&mut self, id: u32, text: String, place: Place, action: Option<ToastAction>) {
         let (window, message_window) = match place {
             Place::Main => (None, None),
             Place::Composer(composer) => (Some(composer), None),
             Place::MessageWindow(message) => (None, Some(message)),
         };
+        let is_undo = action.as_ref().is_some_and(ToastAction::is_undo);
         self.shown.retain(|notice| {
-            notice.toast.text != text
+            is_undo
+                || notice.action.as_ref().is_some_and(ToastAction::is_undo)
+                || notice.toast.text != text
                 || notice.toast.window != window
                 || notice.toast.message_window != message_window
         });
@@ -76,9 +101,9 @@ impl Notices {
             toast: ToastDto {
                 id,
                 text,
-                undo: false,
-                undo_label: String::new(),
-                action_label: action.map(ToastAction::label),
+                undo: is_undo,
+                undo_label: if is_undo { tr!("Undo") } else { String::new() },
+                action_label: action.as_ref().and_then(ToastAction::label),
                 timeout_ms: Some(NOTICE_MS),
                 window,
                 message_window,
@@ -113,13 +138,23 @@ impl Notices {
         self.shown.len() != before
     }
 
-    /// The button of toast `id`, which is used up: the toast goes with it.
-    fn take_action(&mut self, id: u32) -> Option<ToastAction> {
-        let at = self
-            .shown
-            .iter()
-            .position(|notice| notice.toast.id == id && notice.action.is_some())?;
-        self.shown.remove(at)?.action
+    /// The button of toast `id` that is its Undo (`is_undo`) or its other one.
+    /// It is used up: the toast goes with it, and says where it was.
+    fn take_action(&mut self, id: u32, is_undo: bool) -> Option<(ToastAction, Place)> {
+        let at = self.shown.iter().position(|notice| {
+            notice.toast.id == id
+                && notice
+                    .action
+                    .as_ref()
+                    .is_some_and(|action| action.is_undo() == is_undo)
+        })?;
+        let Notice { toast, action } = self.shown.remove(at)?;
+        let place = match (toast.window, toast.message_window) {
+            (Some(composer), _) => Place::Composer(composer),
+            (None, Some(message)) => Place::MessageWindow(message),
+            (None, None) => Place::Main,
+        };
+        Some((action?, place))
     }
 
     fn toasts(&self) -> impl Iterator<Item = &ToastDto> {
@@ -133,13 +168,50 @@ impl Notices {
 /// a toast for it has nowhere to show and is dropped, as in GNOME. Rebuilt
 /// later, the window would otherwise show something long past.
 pub(super) fn say(state: &mut AppState, text: String, out: &mut Outcome) {
-    if !desktop::window_state::is_open(state) {
-        tracing::debug!("a toast for the closed main window was dropped");
-        return;
-    }
+    say_at(state, text, Place::Main, None, out);
+}
+
+/// Show `text` in the window `place`, with the button of `action`. A window
+/// that has closed since leaves it to the main one, which drops it when it is
+/// closed too.
+fn say_at(
+    state: &mut AppState,
+    text: String,
+    place: Place,
+    action: Option<ToastAction>,
+    out: &mut Outcome,
+) {
+    let place = match place {
+        Place::Composer(composer) if state.composing.is_window(composer) => place,
+        Place::MessageWindow(message) if state.window_readers.contains_key(&message) => place,
+        _ if desktop::window_state::is_open(state) => Place::Main,
+        _ => {
+            tracing::debug!("a toast for the closed main window was dropped");
+            return;
+        }
+    };
     let id = state.removals.next_id();
-    state.notices.say(id, text, Place::Main, None);
+    state.notices.say(id, text, place, action);
     out.patch(toasts_patch(state));
+}
+
+/// Show what an extension asked for in the window `place`: plain words, or
+/// with its Undo.
+pub(super) fn say_extension(
+    state: &mut AppState,
+    extension: &'static str,
+    toast: Option<String>,
+    undo: Option<UndoToast>,
+    place: Place,
+    out: &mut Outcome,
+) {
+    if let Some(text) = toast {
+        say_at(state, text, place, None, out);
+    }
+    if let Some(UndoToast { text, payload }) = undo {
+        let action = ToastAction::ExtensionUndo { extension, payload };
+        say_at(state, text, place, Some(action), out);
+    }
 }
 
 /// Show `text`, which is about the mail `message`, in that mail's window
@@ -151,14 +223,7 @@ pub(super) fn say_for_message(
     text: String,
     out: &mut Outcome,
 ) {
-    if !state.window_readers.contains_key(&message) {
-        return say(state, text, out);
-    }
-    let id = state.removals.next_id();
-    state
-        .notices
-        .say(id, text, Place::MessageWindow(message), None);
-    out.patch(toasts_patch(state));
+    say_at(state, text, Place::MessageWindow(message), None, out);
 }
 
 /// The window of the mail `message` closed: its toasts go with it.
@@ -175,26 +240,57 @@ pub(super) fn say_with_action(
     action: ToastAction,
     out: &mut Outcome,
 ) {
-    if !desktop::window_state::is_open(state) {
-        return;
-    }
-    let id = state.removals.next_id();
-    state.notices.say(id, text, Place::Main, Some(action));
-    out.patch(toasts_patch(state));
+    say_at(state, text, Place::Main, Some(action), out);
+}
+
+/// Show `text` with a button that does `action`, where the mail `message` is
+/// shown when there is one, else in the main window.
+pub(super) fn say_with_action_for(
+    state: &mut AppState,
+    message: Option<MessageId>,
+    text: String,
+    action: ToastAction,
+    out: &mut Outcome,
+) {
+    let place = message.map_or(Place::Main, Place::MessageWindow);
+    say_at(state, text, place, Some(action), out);
 }
 
 /// The button of toast `id` was pressed. The toast closes, as a libadwaita
 /// toast does, and the view to show is returned. A toast that is gone, or one
 /// with no button, gives nothing; so does an account with no folder yet.
 pub(super) fn press_action(state: &mut AppState, id: u32, out: &mut Outcome) -> Option<ViewKey> {
-    let action = state.notices.take_action(id)?;
+    let (action, place) = state.notices.take_action(id, false)?;
     out.patch(toasts_patch(state));
     match action {
         ToastAction::OpenInbox(account) => {
             let folders = state.folders.get(&account)?;
             find_default_folder(folders).map(|id| ViewKey::Folder { id })
         }
+        ToastAction::ExtensionSent {
+            extension,
+            action,
+            sent,
+            ..
+        } => {
+            extensions::run_sent_toast_action(state, extension, &action, &sent, place, out);
+            None
+        }
+        // Undo has a button of its own: see [`press_undo`].
+        ToastAction::ExtensionUndo { .. } => None,
     }
+}
+
+/// Undo on toast `id`, when it is an extension's. False when it is not.
+pub(super) fn press_undo(state: &mut AppState, id: u32, out: &mut Outcome) -> bool {
+    let Some((action, place)) = state.notices.take_action(id, true) else {
+        return false;
+    };
+    out.patch(toasts_patch(state));
+    if let ToastAction::ExtensionUndo { extension, payload } = action {
+        extensions::undo(state, extension, payload, place, out);
+    }
+    true
 }
 
 /// Show `text`, which is about the message `composer`, where that message is

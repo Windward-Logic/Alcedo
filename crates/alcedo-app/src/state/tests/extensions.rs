@@ -134,7 +134,7 @@ pub(super) fn list_id(n: u128) -> ExtensionListId {
     ExtensionListId(Uuid::from_u128(n))
 }
 
-fn view(n: u128, title: &str) -> MailViewSpec {
+pub(super) fn view(n: u128, title: &str) -> MailViewSpec {
     MailViewSpec {
         id: list_id(n),
         title: title.into(),

@@ -2,11 +2,13 @@
 
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
-    ExtActionSpec, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal,
-    ExtensionRules, SearchSaveContext,
+    DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification, ExtOutcome,
+    ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules, SearchSaveContext,
+    SelectedMessage, SentFacts, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
-use alcedo_core::{Envelope, ExtensionListId, MessageId};
+use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -14,6 +16,12 @@ use crate::{Event, LIST, NAME, Request, STARRED, UNREAD};
 
 /// The action id of the row menu's "Echo".
 const ECHO_ACTION: &str = "echo";
+/// The action id of the row menu's "Echo when…".
+const WHEN_ACTION: &str = "when";
+/// The action id of the sent toast's "Echo sent".
+const SENT_ACTION: &str = "sent";
+/// The earliest year a typed date and time may have.
+const FIRST_YEAR: i32 = 2030;
 /// The action id of a saved search row's "Echo menu".
 const MENU_ACTION: &str = "menu";
 /// The action id of the save menu's "Save as echo…".
@@ -32,6 +40,8 @@ enum PageRequest {
     SetSwitch {
         on: bool,
     },
+    /// The reader bar's "Echo notify".
+    Notify,
 }
 
 pub struct EchoRules {
@@ -40,6 +50,8 @@ pub struct EchoRules {
     is_folded: bool,
     /// The message the reader bar is for: one opened in the "Echo" list.
     bar_message: Option<MessageId>,
+    /// The account of the message last read, which the echo draft is from.
+    read_account: Option<AccountId>,
     is_switch_on: bool,
 }
 
@@ -49,6 +61,7 @@ impl Default for EchoRules {
             searches: vec![STARRED, UNREAD],
             is_folded: false,
             bar_message: None,
+            read_account: None,
             is_switch_on: false,
         }
     }
@@ -70,9 +83,23 @@ impl EchoRules {
                 self.is_switch_on = on;
                 vec![self.switch_state()]
             }
+            PageRequest::Notify => return self.notice(),
         };
         ExtOutcome {
             web,
+            ..ExtOutcome::default()
+        }
+    }
+
+    /// A notification that opens the message the reader bar is for.
+    fn notice(&self) -> ExtOutcome {
+        ExtOutcome {
+            notify: Some(ExtNotification {
+                title: "Echo notice".into(),
+                body: "From the echo bar".into(),
+                open_message: self.bar_message,
+                tag: NAME.into(),
+            }),
             ..ExtOutcome::default()
         }
     }
@@ -94,6 +121,8 @@ impl EchoRules {
             }),
             reorderable: true,
             empty_title: "No messages",
+            // Delete in a saved search is the app's.
+            handles_delete: false,
             ..echo_view(id)
         }
     }
@@ -119,7 +148,7 @@ fn echo_view(id: ExtensionListId) -> MailViewSpec {
         empty_title: "Nothing echoed yet",
         empty_description: None,
         header_toggle: None,
-        handles_delete: false,
+        handles_delete: true,
     }
 }
 
@@ -135,6 +164,60 @@ fn toast(text: impl Into<String>) -> ExtOutcome {
     ExtOutcome {
         toast: Some(text.into()),
         ..ExtOutcome::default()
+    }
+}
+
+/// The question "Echo when…" asks, with why the last answer would not do.
+fn when_question(message: Option<&str>) -> ExtOutcome {
+    let presets = DateTime::from_timestamp(1_893_974_400, 0)
+        .map(|at| DateTimePreset {
+            label: "Echo Monday".into(),
+            at,
+        })
+        .into_iter()
+        .collect();
+    ExtOutcome {
+        ask_date_time: Some(DateTimeQuestion {
+            heading: "Echo when?".into(),
+            confirm_label: "Echo it".into(),
+            message: message.map(str::to_string),
+            presets,
+            default: NaiveDate::from_ymd_opt(FIRST_YEAR, 1, 2)
+                .and_then(|date| date.and_hms_opt(9, 0, 0))
+                .unwrap_or_default(),
+            composer: None,
+            token: Value::Null,
+        }),
+        ..ExtOutcome::default()
+    }
+}
+
+/// A message "activating" a row of the "Echo" list opens.
+fn echo_draft(account: AccountId) -> ComposeDraft {
+    ComposeDraft {
+        account_id: account,
+        to: vec!["echo@example.com".into()],
+        cc: Vec::new(),
+        bcc: Vec::new(),
+        subject: "Echo draft".into(),
+        body_text: "Echo body".into(),
+        format: ComposeFormat::Plain,
+        request_mdn: false,
+        tracking_pixel_url: None,
+        attachments: Vec::new(),
+        inlines: Vec::new(),
+        collect_outgoing_contacts: false,
+        in_reply_to: None,
+        references: None,
+        thread_id: None,
+        approve_contact_email: None,
+        sign: false,
+        encrypt: false,
+        autocrypt_header: None,
+        identity_id: None,
+        custom_from: None,
+        imap_draft: None,
+        reaction_emoji: None,
     }
 }
 
@@ -214,14 +297,73 @@ impl ExtensionRules for EchoRules {
     }
 
     fn message_actions(&self) -> Vec<ExtActionSpec> {
-        vec![action(ECHO_ACTION, "Echo")]
+        vec![
+            action(ECHO_ACTION, "Echo"),
+            action(WHEN_ACTION, "Echo when…"),
+        ]
+    }
+
+    fn message_action_enabled(
+        &self,
+        id: &str,
+        view: Option<ExtensionListId>,
+        _selection: &[SelectedMessage],
+    ) -> bool {
+        id != ECHO_ACTION || view == Some(LIST)
     }
 
     fn run_message_action(&mut self, id: &str, selection: &[MessageId]) -> ExtOutcome {
-        if id != ECHO_ACTION {
+        match id {
+            ECHO_ACTION => toast(format!("Echo: {} message(s)", selection.len())),
+            WHEN_ACTION => when_question(None),
+            _ => ExtOutcome::default(),
+        }
+    }
+
+    fn answered(&mut self, _token: Value, answer: DateTimeAnswer) -> ExtOutcome {
+        let when: NaiveDateTime = match answer {
+            DateTimeAnswer::Preset(at) => DateTime::<Utc>::naive_utc(&at),
+            DateTimeAnswer::Custom(typed) if typed.year() < FIRST_YEAR => {
+                return when_question(Some("Echo needs 2030 or later"));
+            }
+            DateTimeAnswer::Custom(typed) => typed,
+        };
+        let when = when.format("%Y-%m-%d %H:%M").to_string();
+        ExtOutcome {
+            undo_toast: Some(UndoToast {
+                text: format!("Echo at {when}"),
+                payload: Value::String(when),
+            }),
+            ..ExtOutcome::default()
+        }
+    }
+
+    fn undo(&mut self, payload: Value) -> ExtOutcome {
+        let when = payload.as_str().unwrap_or_default();
+        toast(format!("Echo undone: {when}"))
+    }
+
+    fn delete_in_view(&mut self, view: ExtensionListId, _ids: &[MessageId]) -> Option<ExtOutcome> {
+        (view == LIST).then(|| toast("Echo delete"))
+    }
+
+    fn activate_in_view(&mut self, view: ExtensionListId, _id: MessageId) -> Option<ExtOutcome> {
+        let account = self.read_account.filter(|_| view == LIST)?;
+        Some(ExtOutcome {
+            open_draft: Some(echo_draft(account)),
+            ..ExtOutcome::default()
+        })
+    }
+
+    fn sent_toast_action(&self, _sent: &SentFacts) -> Option<ExtActionSpec> {
+        Some(action(SENT_ACTION, "Echo sent"))
+    }
+
+    fn run_sent_toast_action(&mut self, id: &str, _sent: &SentFacts) -> ExtOutcome {
+        if id != SENT_ACTION {
             return ExtOutcome::default();
         }
-        toast(format!("Echo: {} message(s)", selection.len()))
+        toast("Echo sent ran")
     }
 
     fn preferences_pages(&self) -> Vec<ExtensionPageSpec> {
@@ -237,6 +379,9 @@ impl ExtensionRules for EchoRules {
         view: Option<ExtensionListId>,
         message: Option<&Envelope>,
     ) -> ExtOutcome {
+        self.read_account = message
+            .map(|envelope| envelope.account_id)
+            .or(self.read_account);
         self.bar_message = message
             .filter(|_| view == Some(LIST))
             .map(|envelope| envelope.id);

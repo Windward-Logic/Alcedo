@@ -16,7 +16,7 @@ const MEETING: &str = "Meeting moved to Thursday";
 
 /// The first account's inbox with the invite mail open, and the record of
 /// what the engine was asked.
-fn meeting_open(delay: u8) -> (Session, MockRecorder, MessageId) {
+pub(super) fn meeting_open(delay: u8) -> (Session, MockRecorder, MessageId) {
     let fixture = MockFixture::standard(base());
     let recorder = fixture.reader_demo.recorder.clone();
     let inbox = inbox_of(&fixture, 0).id;

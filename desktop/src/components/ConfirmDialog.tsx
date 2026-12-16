@@ -1,20 +1,32 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import type { ConfirmDto } from '../bindings/ConfirmDto';
+import type { DateTimeChoice } from '../bindings/DateTimeChoice';
 
 interface Props {
   confirm: ConfirmDto;
   /** `date` is the date field's value when the question has one. `other` is the
    * question's third answer; `accept` is false then. */
   onAnswer(accept: boolean, date: string | null, other?: boolean): void;
+  /** The answer to a question for a date and time (its date field has a time).
+   * Only the windows that can be asked one pass it. */
+  onPickTime?(choice: DateTimeChoice): void;
 }
 
 /** A question before something that cannot be undone, or before a link that
  * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. A question with no Cancel button (the saved drafts) puts the focus on
  * its suggested answer, and Escape still answers no. Give it the question's id as
  * `key`: the chosen date is held here. */
-export function ConfirmDialog({ confirm, onAnswer }: Props) {
+export function ConfirmDialog({ confirm, onAnswer, onPickTime }: Props) {
   const [date, setDate] = useState(confirm.date?.value ?? null);
+  const when = confirm.date?.time;
+  const [time, setTime] = useState(when?.value ?? '');
+  // Such a question's body is only the reason the last answer was refused.
+  const hasBody = !when || confirm.body !== '';
+  const accept = () => {
+    if (when) onPickTime?.({ kind: 'custom', date: date ?? '', time });
+    else onAnswer(true, date);
+  };
   const dialog = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
   const hasCancel = confirm.cancel_label !== '';
@@ -45,13 +57,26 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        aria-describedby="confirm-body"
+        aria-describedby={hasBody ? 'confirm-body' : undefined}
         ref={dialog}
         onKeyDown={onKeyDown}
       >
         <h2 id="confirm-title">{confirm.title}</h2>
-        <p id="confirm-body">{confirm.body}</p>
+        {hasBody && (
+          <p id="confirm-body" className={when ? 'dialog-error' : undefined}>
+            {confirm.body}
+          </p>
+        )}
         {confirm.detail && <p className="dialog-detail">{confirm.detail}</p>}
+        {when && (
+          <div className="dialog-buttons dialog-presets">
+            {when.presets.map((label, index) => (
+              <button type="button" key={index} onClick={() => onPickTime?.({ kind: 'preset', index })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {confirm.date && (
           <input
             type="date"
@@ -59,6 +84,15 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
             aria-label={confirm.date.label}
             value={date ?? ''}
             onChange={(event) => setDate(event.target.value)}
+          />
+        )}
+        {when && (
+          <input
+            type="time"
+            className="date-field"
+            aria-label={when.label}
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
           />
         )}
         <div className="dialog-buttons">
@@ -77,8 +111,8 @@ export function ConfirmDialog({ confirm, onAnswer }: Props) {
             ref={hasCancel ? undefined : first}
             className={confirm.is_destructive ? 'destructive' : 'suggested'}
             // A cleared date field has nothing to delete up to.
-            disabled={confirm.date !== null && !date}
-            onClick={() => onAnswer(true, date)}
+            disabled={confirm.date !== null && (!date || (when !== undefined && !time))}
+            onClick={accept}
           >
             {confirm.accept_label}
           </button>

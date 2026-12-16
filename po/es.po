@@ -2933,6 +2933,10 @@ msgstr "Inicio de sesión en el navegador"
 msgid "Click Add to open your browser and complete sign-in."
 msgstr "Haga clic en Añadir para abrir el navegador y completar el inicio de sesión."
 
+#: crates/alcedo-app/src/state/asking.rs:486
+msgid "Time"
+msgstr "Hora"
+
 #: crates/alcedo-app/src/state/asking.rs:402
 msgid "Open This Link?"
 msgstr "¿Abrir este enlace?"

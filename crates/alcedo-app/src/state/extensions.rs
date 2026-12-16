@@ -13,20 +13,23 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
-    AccountId, Envelope, ExtensionListId, ExtensionMessage, ListUnsubscribe, MessageId, UiCommand,
+    AccountId, ComposeDraft, Envelope, ExtensionListId, ExtensionMessage, ListUnsubscribe,
+    MessageId, SpecialUse, UiCommand,
 };
 use alcedo_i18n::tr;
 
+use super::composing;
+use super::desktop::{notifying, window_state};
 use super::reader::ReaderSlot;
-use super::{AppState, Effect, IntentError, Outcome, contacts, intents, notices};
+use super::{AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices};
 use crate::contract::{
     ExtensionGroupDto, ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto,
     HeaderToggleDto, MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle,
     MenuTarget, PatchKind, PreferencesTab, ViewKey,
 };
 use crate::extension_rules::{
-    EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules, SECTION_TITLE_MAX_CHARS,
-    ViewLeave,
+    DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules,
+    SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
@@ -135,9 +138,16 @@ pub(super) fn rows(state: &AppState) -> Vec<ExtensionRowDto> {
     state.extensions.rows()
 }
 
-/// What a hook asked for, carried out for the extension `name`. A view the
-/// hook names that the extension does not show is let go.
-fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mut Outcome) {
+/// What a hook asked for, carried out for the extension `name`; its toasts
+/// and questions show in the window `origin`, where the hook was called from.
+/// A view the hook names that the extension does not show is let go.
+fn apply(
+    state: &mut AppState,
+    name: &'static str,
+    outcome: ExtOutcome,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
     let ExtOutcome {
         commands,
         engine,
@@ -147,6 +157,10 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
         toast,
         views_changed: changed,
         focus_search,
+        notify,
+        open_draft: draft,
+        undo_toast,
+        ask_date_time,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -169,8 +183,9 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
     if changed {
         views_changed(state, out);
     }
-    if let Some(text) = toast {
-        notices::say(state, text, out);
+    notices::say_extension(state, name, toast, undo_toast, origin, out);
+    if let Some(notification) = notify {
+        notifying::extension_notice(state, name, notification, out);
     }
     if let Some(id) = show_view {
         match state.extensions.view(id) {
@@ -180,10 +195,45 @@ fn apply(state: &mut AppState, name: &'static str, outcome: ExtOutcome, out: &mu
             _ => tracing::warn!(extension = name, "extension asked to show a view it lacks"),
         }
     }
+    if let Some(draft) = draft {
+        open_draft(state, draft, out);
+    }
+    if let Some(question) = ask_date_time {
+        asking::ask_date_time(state, name, question, origin, out);
+    }
     // Last, so the field of the view just shown takes the keyboard.
     if focus_search {
         out.patch(PatchKind::FocusSearch { select_all: false });
     }
+}
+
+/// `draft` in the main window's composer, as GNOME shows an extension's: what
+/// was being written there goes to Drafts first. The extension may have given
+/// up its own copy, so the message is written down at once, and one whose
+/// account is gone moves to another rather than being dropped.
+fn open_draft(state: &mut AppState, mut draft: ComposeDraft, out: &mut Outcome) {
+    if !state
+        .accounts
+        .iter()
+        .any(|account| account.id == draft.account_id)
+    {
+        let Some(account) = state.account_on_screen() else {
+            tracing::warn!("an extension's draft has no account to open in");
+            return;
+        };
+        draft.account_id = account;
+        draft.identity_id = None;
+        draft.custom_from = None;
+    }
+    window_state::present(state, out);
+    contacts::mail_shown(state);
+    drafting::make_room(state, out);
+    let Some(id) = composing::open_from_draft(state, draft, composing::Place::Inline, out) else {
+        tracing::warn!("an extension's draft could not be opened");
+        return;
+    };
+    out.append(state.autosave_local(id));
+    out.effects.push(Effect::AutosaveSoon { composer: id });
 }
 
 /// The rows, the list's title and toggle, and the status bar, drawn again.
@@ -227,7 +277,7 @@ pub(super) fn engine_event(state: &mut AppState, message: ExtensionMessage, out:
     };
     let name = rules.name();
     let outcome = rules.on_event(&payload);
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
 }
 
 /// A request from an extension's page.
@@ -251,7 +301,7 @@ pub(super) fn web_intent(
         return Err(IntentError::ExtensionPayloadTooLarge);
     }
     let outcome = rules.on_web_intent(payload)?;
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
     Ok(())
 }
 
@@ -284,7 +334,7 @@ pub(super) fn header_toggled(
         return Err(IntentError::UnknownExtensionView);
     };
     let outcome = rules.header_toggled(id, active);
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
     Ok(())
 }
 
@@ -316,7 +366,7 @@ fn tell_all(
         let rules = &mut state.extensions.rules[index];
         let name = rules.name();
         let outcome = hook(rules);
-        apply(state, name, outcome, out);
+        apply(state, name, outcome, notices::Place::Main, out);
     }
 }
 
@@ -399,7 +449,7 @@ pub(super) fn views_reordered(
         return;
     };
     let outcome = rules.views_reordered(dragged, target);
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
 }
 
 /// The query that fills the view `id`, when a saved search does.
@@ -519,7 +569,7 @@ fn call_on_view(
         show_view: None,
         ..hook(rules)
     };
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
 }
 
 /// The title, empty text and toggle of the extension view on screen.
@@ -550,16 +600,45 @@ pub(super) fn status_title(state: &AppState, id: ExtensionListId) -> Option<(Str
 /// The row menu's extension items, for the selection now.
 fn message_items(state: &AppState) -> Vec<MenuItemDto> {
     let one = state.selection.len() == 1;
+    let view = shown_view(state);
+    let selected = selected_messages(state);
     state
         .extensions
         .rules
         .iter()
         .flat_map(|rules| {
             let name = rules.name();
-            rules
-                .message_actions()
-                .into_iter()
-                .map(move |spec| item(name, &spec, !spec.needs_one_message || one))
+            let selected = &selected;
+            rules.message_actions().into_iter().map(move |spec| {
+                let enabled = (!spec.needs_one_message || one)
+                    && rules.message_action_enabled(&spec.id, view, selected);
+                item(name, &spec, enabled)
+            })
+        })
+        .collect()
+}
+
+/// The extension view on screen, if one is.
+fn shown_view(state: &AppState) -> Option<ExtensionListId> {
+    match state.view {
+        ViewKey::Extension { id } => Some(id),
+        _ => None,
+    }
+}
+
+/// The selected messages as the rules are told of them.
+fn selected_messages(state: &AppState) -> Vec<SelectedMessage> {
+    state
+        .selected_rows()
+        .iter()
+        .map(|envelope| SelectedMessage {
+            id: envelope.id,
+            folder_role: state
+                .folder(envelope.folder_id)
+                .map(|folder| folder.special.clone())
+                .filter(|special| *special != SpecialUse::Other),
+            thread_id: envelope.thread_id,
+            has_message_id: false,
         })
         .collect()
 }
@@ -631,7 +710,9 @@ pub(super) fn run_action(
             .map(|_| id),
         _ => None,
     };
-    let selection: Vec<_> = state.selected_rows().iter().map(|row| row.id).collect();
+    let selected = selected_messages(state);
+    let selection: Vec<_> = selected.iter().map(|message| message.id).collect();
+    let view = shown_view(state);
     let account = open_message_account(state);
     let popover_email = contacts::popover_email(state).ok();
     let search = state.search_save_context();
@@ -644,7 +725,9 @@ pub(super) fn run_action(
         tracing::info!(extension = name, action = id, "extension view action");
         rules.run_view_action(id, view)
     } else if let Some(spec) = offered(rules.message_actions()) {
-        if spec.needs_one_message && selection.len() != 1 {
+        if (spec.needs_one_message && selection.len() != 1)
+            || !rules.message_action_enabled(id, view, &selected)
+        {
             return Err(IntentError::UnknownAction);
         }
         tracing::info!(extension = name, action = id, "extension message action");
@@ -667,8 +750,123 @@ pub(super) fn run_action(
     } else {
         return Err(IntentError::UnknownAction);
     };
-    apply(state, name, outcome, out);
+    apply(state, name, outcome, notices::Place::Main, out);
     Ok(())
+}
+
+/// Ask the owner of the view on screen about something done to its rows.
+/// `None` when no extension view is on screen or its owner leaves it to the
+/// app.
+fn ask_owner(
+    state: &mut AppState,
+    out: &mut Outcome,
+    hook: impl FnOnce(&mut Box<dyn ExtensionRules + Send>, &MailViewSpec) -> Option<ExtOutcome>,
+) -> Option<()> {
+    let (name, spec) = state.extensions.view(shown_view(state)?)?;
+    let outcome = hook(state.extensions.named_mut(name)?, &spec)?;
+    apply(state, name, outcome, notices::Place::Main, out);
+    Some(())
+}
+
+/// Whether Delete in the view on screen belongs to its extension. GNOME then
+/// offers no permanent delete there.
+pub(super) fn handles_delete(state: &AppState) -> bool {
+    shown_view(state)
+        .and_then(|id| state.extensions.view(id))
+        .is_some_and(|(_, spec)| spec.handles_delete)
+}
+
+/// Delete on `ids` in the view on screen: true when its extension dealt with
+/// it, so the app must not delete.
+pub(super) fn delete_in_view(state: &mut AppState, ids: &[MessageId], out: &mut Outcome) -> bool {
+    !ids.is_empty()
+        && ask_owner(state, out, |rules, spec| {
+            spec.handles_delete
+                .then(|| rules.delete_in_view(spec.id, ids))
+                .flatten()
+        })
+        .is_some()
+}
+
+/// Enter or a double click on the row `id`: true when the extension of the
+/// view on screen dealt with it.
+pub(super) fn activate_in_view(state: &mut AppState, id: MessageId, out: &mut Outcome) -> bool {
+    state.list.find(id).is_some()
+        && ask_owner(state, out, |rules, spec| {
+            rules.activate_in_view(spec.id, id)
+        })
+        .is_some()
+}
+
+/// The first button an extension offers for the toast saying `sent` went out.
+pub(super) fn sent_toast_action(
+    state: &AppState,
+    sent: &SentFacts,
+) -> Option<notices::ToastAction> {
+    state.extensions.rules.iter().find_map(|rules| {
+        let spec = rules.sent_toast_action(sent)?;
+        Some(notices::ToastAction::ExtensionSent {
+            extension: rules.name(),
+            action: spec.id,
+            label: spec.label,
+            sent: sent.clone(),
+        })
+    })
+}
+
+/// The sent toast's button was pressed in the window `origin`.
+pub(super) fn run_sent_toast_action(
+    state: &mut AppState,
+    extension: &'static str,
+    action: &str,
+    sent: &SentFacts,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, origin, out, |rules| {
+        rules.run_sent_toast_action(action, sent)
+    });
+}
+
+/// Undo on an extension's toast in the window `origin`.
+pub(super) fn undo(
+    state: &mut AppState,
+    extension: &'static str,
+    payload: serde_json::Value,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, origin, out, |rules| rules.undo(payload));
+}
+
+/// The answer to the date and time question `extension` asked in `origin`.
+pub(super) fn answered(
+    state: &mut AppState,
+    extension: &'static str,
+    token: serde_json::Value,
+    answer: DateTimeAnswer,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, origin, out, |rules| {
+        rules.answered(token, answer)
+    });
+}
+
+/// Call a hook of the extension `name` for something done in `origin`.
+fn call_from(
+    state: &mut AppState,
+    name: &str,
+    origin: notices::Place,
+    out: &mut Outcome,
+    hook: impl FnOnce(&mut Box<dyn ExtensionRules + Send>) -> ExtOutcome,
+) {
+    let Some(rules) = state.extensions.named_mut(name) else {
+        return;
+    };
+    let name = rules.name();
+    let outcome = hook(rules);
+    apply(state, name, outcome, origin, out);
 }
 
 /// The account of the message open in the reader, when it is listed.

@@ -2933,6 +2933,10 @@ msgstr ""
 msgid "Click Add to open your browser and complete sign-in."
 msgstr ""
 
+#: crates/alcedo-app/src/state/asking.rs:486
+msgid "Time"
+msgstr ""
+
 #: crates/alcedo-app/src/state/asking.rs:402
 msgid "Open This Link?"
 msgstr ""

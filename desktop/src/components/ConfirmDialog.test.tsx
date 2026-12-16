@@ -43,6 +43,40 @@ describe('ConfirmDialog with a date', () => {
   });
 });
 
+describe('ConfirmDialog for a date and time', () => {
+  it('confirm_dialog_shows_presets_and_a_time_field_only_when_asked', async () => {
+    const onAnswer = vi.fn();
+    const onPickTime = vi.fn();
+    const { rerender } = render(<ConfirmDialog confirm={dated} onAnswer={onAnswer} onPickTime={onPickTime} />);
+    expect(screen.queryByLabelText('Time')).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Delete']);
+
+    const asked = {
+      ...dated,
+      id: 4,
+      title: 'When?',
+      body: 'Choose a later time',
+      accept_label: 'Set',
+      is_destructive: false,
+      date: { label: 'Date', value: '2030-01-02', time: { label: 'Time', value: '08:00', presets: ['Tonight', 'Monday'] } },
+    };
+    rerender(<ConfirmDialog key={asked.id} confirm={asked} onAnswer={onAnswer} onPickTime={onPickTime} />);
+    expect(screen.getByText('Choose a later time')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Monday' }));
+    expect(onPickTime).toHaveBeenLastCalledWith({ kind: 'preset', index: 1 });
+
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Set' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:30' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(onPickTime).toHaveBeenLastCalledWith({ kind: 'custom', date: '2030-01-02', time: '17:30' });
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onAnswer).toHaveBeenCalledWith(false, null);
+  });
+});
+
 describe('ConfirmDialog with a third answer', () => {
   const restore = { ...dated, date: null, cancel_label: '', other_label: 'Discard', accept_label: 'Restore', is_destructive: false };
 

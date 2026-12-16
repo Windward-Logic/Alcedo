@@ -22,7 +22,16 @@
 //    Preferences is opened again.
 // 11. With Grouping set to "Conversations", the Echo list (which the extension sends
 //    flat) still shows its three messages as three rows.
-import { openApp, waitUntil } from './webdriver.mjs';
+// And, between 9's two halves:
+// 12. The reader bar's "Echo notify" reaches the desktop's notification server
+//     (run-e2e.sh's fake bus); clicking the notification later opens its message.
+// 13. "Echo when…" asks for a date and time: a preset answers it, the toast has
+//     Undo, and Undo runs the extension's undo.
+// 14. The same with a typed date and time, after one the extension refuses.
+// 15. A double click on a row of the Echo list opens the extension's draft.
+// 16. Delete in the Echo list goes to the extension, not to Trash.
+// 17. Outside the Echo list the row menu shows "Echo" disabled.
+import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 if (process.env.ALCEDO_MOCK) throw new Error('extension.mjs needs the real engine: run it through seeded.sh');
@@ -117,6 +126,33 @@ try {
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith('Echo: '))`),
   );
 
+  const toastStarting = (what) =>
+    value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith(${JSON.stringify(what)}))`);
+  const toast = (what) => waitUntil(`the toast "${what}"`, () => toastStarting(what));
+  const press = (script, what) =>
+    waitUntil(what, () => value(`(() => { const found = ${script}; found?.click(); return Boolean(found); })()`));
+  const rowMenuItem = (label) =>
+    `[...document.querySelectorAll('.menu button[role="menuitem"]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+  const runFromRowMenu = async (label) => {
+    await closeToasts();
+    await openMenuOf('.message-list .row:not(.placeholder)');
+    await press(rowMenuItem(label), `${label} in the row menu`);
+  };
+  const pressDialogButton = (label) =>
+    press(
+      `[...document.querySelectorAll('.dialog button')].find((b) => b.textContent === ${JSON.stringify(label)})`,
+      `the dialog's ${label}`,
+    );
+  const askedEcho = () => waitUntil('the date and time question', async () => (await text('.dialog h2')) === 'Echo when?');
+  const answered = () => waitUntil('the question to close', async () => !(await value(`Boolean(document.querySelector('.dialog'))`)));
+  // React reads an input's value from its own setter and an input event.
+  const fill = (selector, wanted) =>
+    app.run(`
+      const input = document.querySelector('${selector}');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '${wanted}');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return 1;`);
+
   // 9. The reader bar, only over mail opened in the Echo list.
   const openFirstRow = async () => app.click(await element('.message-list .row:not(.placeholder)'));
   const hasBar = () => value(`Boolean(document.querySelector('.reader .echo-bar'))`);
@@ -126,6 +162,63 @@ try {
   await waitUntil('the Echo bar toast', () =>
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo bar ran')`),
   );
+  // 12. A notification of the extension's own.
+  const noticed = await text('.reader .reader-subject');
+  await closeToasts();
+  await app.click(await element('.echo-bar-notify'));
+  const notice = await waitUntil('the echo notification', () =>
+    desktopBusRecords('notify').find((record) => record.summary === 'Echo notice'),
+  );
+  if (notice.body !== 'From the echo bar') throw new Error(`the notification says ${JSON.stringify(notice.body)}`);
+  console.log(`extension: notify, ${JSON.stringify({ summary: notice.summary, body: notice.body })}`);
+
+  // 13. A date and time from a preset, then Undo.
+  await runFromRowMenu('Echo when…');
+  await askedEcho();
+  await pressDialogButton('Echo Monday');
+  await answered();
+  await toast('Echo at 2030-01-07 00:00');
+  console.log('extension: ask with a preset, toast "Echo at 2030-01-07 00:00"');
+  await press(
+    `[...document.querySelectorAll('.toast')].find((t) => t.querySelector('.toast-text').textContent.startsWith('Echo at'))?.querySelector('.toast-button')`,
+    'Undo on the echo toast',
+  );
+  await toast('Echo undone: 2030-01-07 00:00');
+  console.log('extension: Undo, toast "Echo undone: 2030-01-07 00:00"');
+
+  // 14. A typed date and time; the first is too early for the extension.
+  await runFromRowMenu('Echo when…');
+  await askedEcho();
+  await fill('.dialog input[type="date"]', '2029-02-03');
+  await fill('.dialog input[type="time"]', '17:45');
+  await pressDialogButton('Echo it');
+  await waitUntil('the refusal', async () => (await text('.dialog-error')) === 'Echo needs 2030 or later');
+  await fill('.dialog input[type="date"]', '2030-02-03');
+  await fill('.dialog input[type="time"]', '17:45');
+  await pressDialogButton('Echo it');
+  await answered();
+  await toast('Echo at 2030-02-03 17:45');
+  console.log('extension: ask with a typed time, refused once, toast "Echo at 2030-02-03 17:45"');
+
+  // 15. Activating a row opens the extension's draft, not a message window.
+  await closeToasts();
+  await app.run(`document.querySelector('.message-list .row:not(.placeholder)').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return 1`);
+  const draftSubject = () =>
+    value(`[...document.querySelectorAll('.composer:not([hidden]) label')].find((l) => l.textContent.startsWith('Subject'))?.querySelector('input').value ?? ''`);
+  await waitUntil('the echo draft', async () => (await draftSubject()) === 'Echo draft');
+  console.log('extension: activate, the composer holds "Echo draft"');
+  await app.click(await element('.composer [aria-label="Discard Draft"]'));
+  await waitUntil('the discard question', async () => (await text('.dialog h2')) === 'Discard draft?');
+  await app.click(await element('.dialog-buttons .destructive'));
+  await waitUntil('the composer to close', async () => !(await value(`Boolean(document.querySelector('.composer'))`)));
+
+  // 16. Delete goes to the extension; nothing moves to Trash.
+  await runFromRowMenu('Delete');
+  await toast('Echo delete');
+  await waitUntil('two rows in the Echo list', async () => (await rows()) === 2);
+  if (await toastStarting('Moved to Trash')) throw new Error('the app deleted the message too');
+  console.log('extension: delete, toast "Echo delete" and two rows left');
+
   await app.click(await element('.everything:not(.extension-row)'));
   await waitUntil('the Echo list to be left', async () => (await rows()) > 3);
   await closeToasts();
@@ -133,6 +226,24 @@ try {
   await waitUntil('a message without the Echo bar', async () =>
     (await value(`Boolean(document.querySelector('.reader .reader-subject'))`)) && !(await hasBar()),
   );
+
+  // 17. "Echo" is enabled only in the Echo list (4 ran it there).
+  await closeToasts();
+  await openMenuOf('.message-list .row:not(.placeholder)');
+  await waitUntil('Echo disabled in the row menu', () => value(`${rowMenuItem('Echo')}?.disabled === true`));
+  console.log('extension: enabled, "Echo" is disabled outside the Echo list');
+  await app.run(`document.querySelector('.menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1`);
+  await waitUntil('the menu to close', async () => !(await value(`Boolean(document.querySelector('.menu'))`)));
+
+  // 12, the click: from another message, back to the notified one.
+  await app.run(`[...document.querySelectorAll('.message-list .row:not(.placeholder)')].at(-1).click(); return 1`);
+  await waitUntil('another message', async () => (await text('.reader .reader-subject')) !== noticed);
+  await fakeDesktop('InvokeAction', gv.u(notice.id), gv.s('default'));
+  await waitUntil('the notified message', async () => (await text('.reader .reader-subject')) === noticed);
+  await waitUntil('the notification to be taken down', () =>
+    desktopBusRecords('close-notification').some((record) => record.id === notice.id),
+  );
+  console.log(`extension: notify click opened ${JSON.stringify(noticed)}`);
 
   // 5. The section of saved searches: fold, unfold, reorder.
   const section = '.extension-section[aria-label="Echo searches"]';

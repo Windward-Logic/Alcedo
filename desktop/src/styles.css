@@ -1363,6 +1363,12 @@ button:disabled {
   opacity: 0.5;
 }
 
+/* The times a question offers, one under another over its fields. */
+.dialog-presets {
+  flex-direction: column;
+  margin-bottom: 20px;
+}
+
 .dialog.picker.folder-editor {
   width: 440px;
 }

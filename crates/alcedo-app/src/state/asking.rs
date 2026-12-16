@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 
 use alcedo_core::{ComposeFormat, Folder, FolderId, MessageId};
 use alcedo_i18n::{ntr, tr, trf};
-use chrono::{DateTime, NaiveDate, TimeZone};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, TimeZone};
 
 use super::composing::Place;
 use super::desktop::attachments_open::{self, AttachmentCall, FileRef};
@@ -17,12 +17,13 @@ use super::reader_extras::unsubscribe;
 use super::replying::{self, Reply};
 use super::sending::{self, Confirmed};
 use super::{
-    AppState, IntentError, Outcome, activity, composing, deleting, drafting, folding, intents,
-    message_windows,
+    AppState, IntentError, Outcome, activity, composing, deleting, drafting, extensions, folding,
+    intents, message_windows, notices,
 };
-use crate::contract::{ConfirmDto, DateFieldDto, PatchKind};
+use crate::contract::{ConfirmDto, DateFieldDto, DateTimeChoice, PatchKind, TimeFieldDto};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
 use crate::draft_rules::RecoveryChoice;
+use crate::extension_rules::{DateTimeAnswer, DateTimeQuestion};
 use crate::folder_text::{
     QuestionText, delete_before_date_label, delete_before_question, delete_folder_question,
     empty_folder_question,
@@ -33,6 +34,8 @@ use alcedo_core::compose_status::queued_send_recovery_text;
 
 /// The format a date field sends and is filled with.
 const DATE_FIELD: &str = "%Y-%m-%d";
+/// The same of a time field.
+const TIME_FIELD: &str = "%H:%M";
 
 #[derive(Debug, PartialEq)]
 pub(super) enum Ask {
@@ -98,6 +101,12 @@ pub(super) enum Ask {
     },
     /// Unsubscribe from the list `message` came from.
     Unsubscribe(MessageId),
+    /// The date and time an extension asks for, in the window `origin`.
+    ExtensionDateTime {
+        extension: &'static str,
+        origin: notices::Place,
+        question: Box<DateTimeQuestion>,
+    },
 }
 
 #[derive(Debug)]
@@ -117,6 +126,7 @@ impl Ask {
             | Ask::SwitchFormat { composer, .. }
             | Ask::ReplaceDraft { composer, .. }
             | Ask::ReplaceDraftForLink { composer } => Some(*composer),
+            Ask::ExtensionDateTime { question, .. } => question.composer,
             _ => None,
         }
     }
@@ -129,6 +139,12 @@ impl Ask {
             | Ask::SendFromOtherAccount(composer)
             | Ask::SendUnfinished(composer)
             | Ask::SwitchFormat { composer, .. } => Some(*composer),
+            Ask::ExtensionDateTime {
+                question, origin, ..
+            } => question.composer.or(match origin {
+                notices::Place::Composer(composer) => Some(*composer),
+                _ => None,
+            }),
             _ => None,
         }
     }
@@ -140,6 +156,11 @@ impl Ask {
     fn message(&self) -> Option<MessageId> {
         match self {
             Ask::Unsubscribe(message) => Some(*message),
+            Ask::ExtensionDateTime {
+                question,
+                origin: notices::Place::MessageWindow(message),
+                ..
+            } if question.composer.is_none() => Some(*message),
             _ => None,
         }
     }
@@ -182,6 +203,27 @@ pub(super) fn ask(state: &mut AppState, ask: Ask, out: &mut Outcome) {
             out.patch(confirm_patch(state));
         }
     }
+}
+
+/// Ask what `extension` wants to know: in the composer's window the question
+/// names, else in the window `origin`.
+pub(super) fn ask_date_time(
+    state: &mut AppState,
+    extension: &'static str,
+    question: DateTimeQuestion,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    let question = Box::new(question);
+    ask(
+        state,
+        Ask::ExtensionDateTime {
+            extension,
+            origin,
+            question,
+        },
+        out,
+    );
 }
 
 /// Whether a question is open over the main window, or waiting there.
@@ -295,6 +337,8 @@ pub(super) fn answer<Tz: TimeZone>(
         return Ok(());
     };
     let through = match question.ask {
+        // Only `AnswerDateTime` answers it; Cancel comes through here.
+        Ask::ExtensionDateTime { .. } if accept => return Err(IntentError::InvalidDate),
         Ask::DeleteBefore { .. } if accept => Some(
             date.and_then(|date| NaiveDate::parse_from_str(date, DATE_FIELD).ok())
                 .ok_or(IntentError::InvalidDate)?,
@@ -305,6 +349,62 @@ pub(super) fn answer<Tz: TimeZone>(
         return Ok(());
     };
     let answered = answer_question(state, question.ask, accept, other, through, now, out);
+    after_answer(state, asked, out);
+    answered
+}
+
+/// A date and time, or a preset, for the question `id`. One that cannot be
+/// read, or a preset it does not offer, keeps the question open; an answer to
+/// a question no longer asked does nothing.
+pub(super) fn answer_date_time(
+    state: &mut AppState,
+    id: u32,
+    choice: &DateTimeChoice,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let Some((asked, question)) = find_question(state, id) else {
+        return Ok(());
+    };
+    let Ask::ExtensionDateTime { question, .. } = &question.ask else {
+        return Ok(());
+    };
+    let answer = date_time_answer(question, choice).ok_or(IntentError::InvalidDate)?;
+    let Some(Question {
+        ask:
+            Ask::ExtensionDateTime {
+                extension,
+                origin,
+                question,
+            },
+        ..
+    }) = take_question(state, id, asked, out)
+    else {
+        return Ok(());
+    };
+    extensions::answered(state, extension, question.token, answer, origin, out);
+    after_answer(state, asked, out);
+    Ok(())
+}
+
+fn date_time_answer(
+    question: &DateTimeQuestion,
+    choice: &DateTimeChoice,
+) -> Option<DateTimeAnswer> {
+    match choice {
+        DateTimeChoice::Preset { index } => {
+            let preset = question.presets.get(usize::try_from(*index).ok()?)?;
+            Some(DateTimeAnswer::Preset(preset.at))
+        }
+        DateTimeChoice::Custom { date, time } => {
+            let date = NaiveDate::parse_from_str(date, DATE_FIELD).ok()?;
+            let time = NaiveTime::parse_from_str(time, TIME_FIELD).ok()?;
+            Some(DateTimeAnswer::Custom(NaiveDateTime::new(date, time)))
+        }
+    }
+}
+
+/// What every answer is followed by.
+fn after_answer(state: &mut AppState, asked: Asked, out: &mut Outcome) {
     if matches!(asked, Asked::Main) {
         drop_unaskable(state);
         out.patch(confirm_patch(state));
@@ -312,7 +412,6 @@ pub(super) fn answer<Tz: TimeZone>(
     // A recovery question that waited for this one is asked now.
     drafting::ask_about_recovered(state, out);
     sending::ask_about_queued(state, out);
-    answered
 }
 
 fn answer_question<Tz: TimeZone>(
@@ -372,8 +471,27 @@ fn answer_question<Tz: TimeZone>(
         }
         Ask::CantOpenAttachment { .. } => {}
         Ask::Unsubscribe(message) => unsubscribe::go(state, message, out),
+        // Cancelled: the extension is not told.
+        Ask::ExtensionDateTime { .. } => {}
     }
     Ok(())
+}
+
+/// The date field of an extension's question, with its time and presets.
+fn date_time_fields(question: &DateTimeQuestion) -> DateFieldDto {
+    DateFieldDto {
+        label: tr!("Date"),
+        value: question.default.format(DATE_FIELD).to_string(),
+        time: Some(Box::new(TimeFieldDto {
+            label: tr!("Time"),
+            value: question.default.format(TIME_FIELD).to_string(),
+            presets: question
+                .presets
+                .iter()
+                .map(|preset| preset.label.clone())
+                .collect(),
+        })),
+    }
 }
 
 /// A recovery question's three buttons: Restore (accept), Discard (the
@@ -482,6 +600,14 @@ impl AppState {
         let mut date = None;
         let mut detail = None;
         let text = match &question.ask {
+            Ask::ExtensionDateTime { question, .. } => {
+                date = Some(date_time_fields(question));
+                QuestionText {
+                    title: question.heading.clone(),
+                    body: question.message.clone().unwrap_or_default(),
+                    accept_label: question.confirm_label.clone(),
+                }
+            }
             Ask::OpenLink { url, named } => {
                 detail = Some(url.clone());
                 open_link_question(url, named)
@@ -528,6 +654,7 @@ impl AppState {
                 date = Some(DateFieldDto {
                     label: delete_before_date_label(),
                     value: today.format(DATE_FIELD).to_string(),
+                    time: None,
                 });
                 self.folder_question(*folder, delete_before_question)?
             }
@@ -575,6 +702,7 @@ impl AppState {
                     | Ask::SendUnfinished(_)
                     | Ask::CantOpenAttachment { .. }
                     | Ask::Unsubscribe(_)
+                    | Ask::ExtensionDateTime { .. }
             ),
         })
     }

@@ -11,9 +11,10 @@ use super::attachments::AttachmentAction;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
-    ComposerDto, ConfirmDto, ExtensionRowDto, FilterChange, FolderEditorDto, FolderPickerDto,
-    FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto, RecipientField, ReplyMode,
-    SearchScope, SignInDto, SignInPlace, SignInProvider, StatusDto, ToastDto, UnreadDto, ViewKey,
+    ComposerDto, ConfirmDto, DateTimeChoice, ExtensionRowDto, FilterChange, FolderEditorDto,
+    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto,
+    RecipientField, ReplyMode, SearchScope, SignInDto, SignInPlace, SignInProvider, StatusDto,
+    ToastDto, UnreadDto, ViewKey,
 };
 use super::folder_pane::{AccountPickerDto, FolderPaneDto};
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
@@ -384,6 +385,11 @@ pub enum Intent {
         /// `other_label` is set); `accept` is false then.
         #[serde(default)]
         other: bool,
+    },
+    /// The date and time chosen for the question `id`.
+    AnswerDateTime {
+        id: u32,
+        choice: DateTimeChoice,
     },
     /// A toast timed out or was closed.
     DismissToast {

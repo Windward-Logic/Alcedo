@@ -957,6 +957,38 @@ pub struct DateFieldDto {
     pub label: String,
     /// `YYYY-MM-DD`, as a date input holds it.
     pub value: String,
+    /// A time to choose too: the question is then for a date and time, and is
+    /// answered with `AnswerDateTime`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub time: Option<Box<TimeFieldDto>>,
+}
+
+/// The time field of a question for a date and time, and the buttons that
+/// answer it with one press.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct TimeFieldDto {
+    pub label: String,
+    /// `HH:MM`, as a time input holds it.
+    pub value: String,
+    /// The buttons' words; a press sends the button's place in this list.
+    pub presets: Vec<String>,
+}
+
+/// What answers a question for a date and time.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum DateTimeChoice {
+    Preset {
+        index: u32,
+    },
+    /// The values of the two fields.
+    Custom {
+        date: String,
+        time: String,
+    },
 }
 
 /// What a right-click in the folder pane was on.

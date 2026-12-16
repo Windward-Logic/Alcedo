@@ -1,5 +1,5 @@
-//! New-mail notifications and their buttons (tasks 6.5a and 6.5b), by
-//! GNOME's rules (`alcedo-ui/src/mail/notify.rs`): one per new unseen Inbox
+//! New-mail notifications and their buttons (tasks 6.5a and 6.5b), and the
+//! ones extensions ask for, by GNOME's rules (`alcedo-ui/src/mail/notify.rs`): one per new unseen Inbox
 //! message, none while the main window is attended, never more than the
 //! sender's name and the subject (or the code). Each button goes through the
 //! app's own paths: open as a click on the row, Mark as read, Delete with its
@@ -19,8 +19,10 @@ use chrono::{DateTime, FixedOffset, TimeZone};
 
 use super::PlatformCall;
 use super::window_state::is_attended;
+use crate::activity_log::{ActivityOutcome, KIND_MAIL};
 use crate::contract::{Intent, SelectMode, ViewKey};
 use crate::delete_text::DeleteToast;
+use crate::extension_rules::ExtNotification;
 use crate::message_list::row::conversation_members_ordered;
 use crate::notification_rules::{
     AfterCodeCopied, CodePlace, MailNotificationAction, NotifyVerdict, OpenFacts, OpenStep,
@@ -138,6 +140,9 @@ pub(in crate::state) struct Notifying {
     shown: HashMap<u32, Shown>,
     /// The number of each notified message.
     numbers: HashMap<MessageId, u32>,
+    /// The notifications on show that extensions asked for, by number. Kept
+    /// apart: reading a message or an empty inbox does not take them down.
+    from_extensions: HashMap<u32, ExtensionNotice>,
     last_number: u32,
     /// A click that waits for its message to be listed.
     opening: Option<Opening>,
@@ -154,10 +159,20 @@ struct Shown {
     is_reaction: bool,
 }
 
+/// A notification an extension asked for.
+#[derive(Debug)]
+struct ExtensionNotice {
+    extension: &'static str,
+    tag: String,
+    /// The message a click opens, with its folder when it was listed then.
+    open: Option<(MessageId, Option<FolderId>)>,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Opening {
     message: MessageId,
-    folder: FolderId,
+    /// Where to look when Everything does not hold it; `None` when not known.
+    folder: Option<FolderId>,
     tried_folder: bool,
     /// A list for the view arrived since the last step.
     list_arrived: bool,
@@ -172,6 +187,11 @@ pub(super) fn on_event(state: &mut AppState, event: NotificationEvent, out: &mut
         // Gone from the screen: nothing of it can be pressed any more.
         NotificationEvent::Closed { notification } => {
             forget_number(state, notification);
+            state
+                .desktop
+                .notifying
+                .from_extensions
+                .remove(&notification);
         }
     }
 }
@@ -229,7 +249,7 @@ fn unread_changed(state: &mut AppState, account: AccountId, inbox: u32, out: &mu
         .saturating_sub(state.unread.get(&account).map_or(0, |(inbox, _)| *inbox));
     let current = others.saturating_add(inbox);
     if classify_unread_attention(previous, current, is_attended(state)) == UnreadAttention::Clear {
-        withdraw_all(state, out);
+        withdraw_new_mail(state, out);
     }
 }
 
@@ -256,17 +276,94 @@ pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
     withdraw_read(state, out);
 }
 
-/// Take every notification down (unread reached zero; 6.3's Quit).
+/// Take every notification down (6.3's Quit).
 pub(in crate::state) fn withdraw_all(state: &mut AppState, out: &mut Outcome) {
     let notifying = &mut state.desktop.notifying;
-    if notifying.shown.is_empty() {
+    if notifying.shown.is_empty() && notifying.from_extensions.is_empty() {
         return;
     }
     notifying.shown.clear();
     notifying.numbers.clear();
+    notifying.from_extensions.clear();
     out.effects.push(Effect::Platform(PlatformCall::Notify(
         NotifyCall::WithdrawAll,
     )));
+}
+
+/// Unread reached zero: the new-mail notifications go, an extension's stay.
+fn withdraw_new_mail(state: &mut AppState, out: &mut Outcome) {
+    if state.desktop.notifying.from_extensions.is_empty() {
+        return withdraw_all(state, out);
+    }
+    let mut shown: Vec<MessageId> = state.desktop.notifying.numbers.keys().copied().collect();
+    shown.sort_unstable_by_key(|message| message.0);
+    for message in shown {
+        withdraw(state, message, out);
+    }
+}
+
+/// A notification the extension `extension` asked for: written to the
+/// activity log, and shown unless the person is at the main window, as GNOME
+/// does. What holds back new mail does not apply to it. It takes the place
+/// of the one on show with the same tag.
+pub(in crate::state) fn extension_notice(
+    state: &mut AppState,
+    extension: &'static str,
+    notification: ExtNotification,
+    out: &mut Outcome,
+) {
+    let ExtNotification {
+        title,
+        body,
+        open_message,
+        tag,
+    } = notification;
+    state.record_activity_detail(
+        KIND_MAIL,
+        ActivityOutcome::Info,
+        title.clone(),
+        body.clone(),
+        "",
+        String::new(),
+    );
+    if is_attended(state) {
+        return;
+    }
+    let replaced = state
+        .desktop
+        .notifying
+        .from_extensions
+        .iter()
+        .find(|(_, notice)| notice.extension == extension && notice.tag == tag)
+        .map(|(number, _)| *number);
+    if let Some(number) = replaced {
+        state.desktop.notifying.from_extensions.remove(&number);
+        withdraw_number(number, out);
+    }
+    let open = open_message.map(|message| {
+        let folder = state.list.find(message).map(|envelope| envelope.folder_id);
+        (message, folder)
+    });
+    let number = next_number(state);
+    tracing::debug!(notification = number, extension, "extension notification");
+    state.desktop.notifying.from_extensions.insert(
+        number,
+        ExtensionNotice {
+            extension,
+            tag,
+            open,
+        },
+    );
+    show_request(
+        NotificationRequest {
+            notification: number,
+            title,
+            body,
+            actions: Vec::new(),
+            is_prominent: true,
+        },
+        out,
+    );
 }
 
 /// A whole list from the engine. The unified inbox's may leave out older
@@ -400,9 +497,8 @@ fn push(
     is_prominent: bool,
     out: &mut Outcome,
 ) {
+    let notification = next_number(state);
     let notifying = &mut state.desktop.notifying;
-    notifying.last_number = notifying.last_number.wrapping_add(1);
-    let notification = notifying.last_number;
     let request = NotificationRequest {
         notification,
         title,
@@ -417,6 +513,16 @@ fn push(
     );
     notifying.numbers.insert(shown.envelope.id, notification);
     notifying.shown.insert(notification, shown);
+    show_request(request, out);
+}
+
+fn next_number(state: &mut AppState) -> u32 {
+    let notifying = &mut state.desktop.notifying;
+    notifying.last_number = notifying.last_number.wrapping_add(1);
+    notifying.last_number
+}
+
+fn show_request(request: NotificationRequest, out: &mut Outcome) {
     out.effects
         .push(Effect::Platform(PlatformCall::Notify(NotifyCall::Show(
             request,
@@ -484,6 +590,18 @@ fn act(
     now: &Now,
     out: &mut Outcome,
 ) {
+    if state
+        .desktop
+        .notifying
+        .from_extensions
+        .contains_key(&notification)
+    {
+        // It offers no buttons: only its banner does anything.
+        if action == NotificationAction::Default {
+            open_from_extension(state, notification, now, out);
+        }
+        return;
+    }
     let Some((message, is_reaction)) = state
         .desktop
         .notifying
@@ -536,10 +654,40 @@ fn open(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
     else {
         return;
     };
+    let (message, folder) = (envelope.id, envelope.folder_id);
+    open_message(state, message, Some(folder), now, out);
+}
+
+/// The banner of an extension's notification: it goes, the main window shows,
+/// and its message opens when it names one. One whose folder is not known is
+/// found only when the list or Everything holds it.
+fn open_from_extension(state: &mut AppState, notification: u32, now: &Now, out: &mut Outcome) {
+    let Some(notice) = state
+        .desktop
+        .notifying
+        .from_extensions
+        .remove(&notification)
+    else {
+        return;
+    };
+    withdraw_number(notification, out);
+    match notice.open {
+        Some((message, folder)) => open_message(state, message, folder, now, out),
+        None => super::window_state::present(state, out),
+    }
+}
+
+fn open_message(
+    state: &mut AppState,
+    message: MessageId,
+    folder: Option<FolderId>,
+    now: &Now,
+    out: &mut Outcome,
+) {
     let opening = Opening {
-        message: envelope.id,
-        folder: envelope.folder_id,
-        tried_folder: false,
+        message,
+        folder,
+        tried_folder: folder.is_none(),
         list_arrived: false,
     };
     super::window_state::present(state, out);
@@ -570,7 +718,10 @@ fn take_open_step(state: &mut AppState, now: &Now, out: &mut Outcome) {
             if let Some(opening) = state.desktop.notifying.opening.as_mut() {
                 opening.tried_folder = true;
             }
-            show_view(state, ViewKey::Folder { id: opening.folder }, now, out);
+            // Without a folder it counts as tried already.
+            if let Some(id) = opening.folder {
+                show_view(state, ViewKey::Folder { id }, now, out);
+            }
         }
         OpenStep::Wait => {}
         OpenStep::GiveUp => state.desktop.notifying.opening = None,

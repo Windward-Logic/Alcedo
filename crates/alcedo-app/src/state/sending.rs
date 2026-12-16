@@ -42,10 +42,11 @@ use super::composing::{self, Composer, Place, Was, WindowTitle};
 use super::deleting::{self, toasts_patch};
 use super::drafting;
 use super::reader_extras::reactions;
-use super::{AppState, Effect, IntentError, Outcome, invites, notices};
+use super::{AppState, Effect, IntentError, Outcome, extensions, invites, notices};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
 use crate::draft_rules::RecoveryChoice;
+use crate::extension_rules::SentFacts;
 use crate::send_privacy::SendOptions;
 use crate::send_rules::{
     UnsentDraftRestore, new_queued_send_id, pre_send_question,
@@ -556,12 +557,12 @@ pub(super) fn progress(state: &mut AppState, progress: SendState, out: &mut Outc
     }
     match progress {
         SendState::Queued | SendState::Sending => {}
-        SendState::Sent { .. } => sent(state, out),
+        SendState::Sent { message_id_hdr } => sent(state, message_id_hdr, out),
         SendState::Failed(reason) => failed(state, &reason, out),
     }
 }
 
-fn sent(state: &mut AppState, out: &mut Outcome) {
+fn sent(state: &mut AppState, message_id_hdr: String, out: &mut Outcome) {
     let Some(outgoing) = state.sending.current.take() else {
         return;
     };
@@ -587,18 +588,34 @@ fn sent(state: &mut AppState, out: &mut Outcome) {
         String::new(),
     );
     out.patch(toasts_patch(state));
-    say_about_send(
-        state,
-        outgoing.held.message(),
-        sent_toast_title(Some(&email)),
-        out,
-    );
+    say_sent(state, &outgoing.held, message_id_hdr, &email, out);
     if let Held::Made {
         made: Made::InviteReply { .. },
         ..
     } = outgoing.held
     {
         invites::reply_sent(state, out);
+    }
+}
+
+/// "Message sent", with an extension's button when one offers it.
+fn say_sent(
+    state: &mut AppState,
+    held: &Held,
+    message_id_hdr: String,
+    email: &str,
+    out: &mut Outcome,
+) {
+    let facts = SentFacts {
+        account: held.account(),
+        message_id_hdr,
+    };
+    let text = sent_toast_title(Some(email));
+    match extensions::sent_toast_action(state, &facts) {
+        Some(action) => {
+            notices::say_with_action_for(state, held.message(), text, action, out);
+        }
+        None => say_about_send(state, held.message(), text, out),
     }
 }
 

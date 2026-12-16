@@ -11,7 +11,9 @@ use chrono::{DateTime, TimeZone};
 use super::composing::{self, Place, WindowTitle};
 use super::reader::{OpenReader, ReaderSlot};
 use super::replying::{self, Reply};
-use super::{AppState, Effect, IntentError, Outcome, asking, drafting, notices, raw_source};
+use super::{
+    AppState, Effect, IntentError, Outcome, asking, drafting, extensions, notices, raw_source,
+};
 use crate::contract::{
     ActionIcon, MessageAction, MessageButtonDto, MessageWindowDto, PatchKind, ReplyMode,
 };
@@ -46,13 +48,17 @@ pub(super) fn act<Tz: TimeZone>(
 
 /// Enter or a double click on a row: the message in a window of its own, or
 /// that window brought forward. The message is read now, as in GNOME. A draft
-/// is not read but written, so it opens nothing here.
+/// is not read but written, so it opens nothing here. A row of an extension's
+/// view is its extension's first.
 fn open<Tz: TimeZone>(
     state: &mut AppState,
     id: MessageId,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) -> Result<(), IntentError> {
+    if extensions::activate_in_view(state, id, out) {
+        return Ok(());
+    }
     if !state.window_readers.contains_key(&id) {
         if state.list.find(id).is_none() {
             return Err(IntentError::UnknownMessage);

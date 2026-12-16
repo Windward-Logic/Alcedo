@@ -155,6 +155,7 @@ dependencies = [
  "alcedo-core",
  "alcedo-desktop-app",
  "alcedo-sync",
+ "chrono",
  "serde",
  "serde_json",
  "tauri",

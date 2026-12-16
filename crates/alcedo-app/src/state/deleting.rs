@@ -11,7 +11,7 @@ use chrono::{DateTime, TimeZone};
 
 use super::asking::{self, Ask};
 use super::removals::{UndoKind, Undoable};
-use super::{AppState, Outcome, moving};
+use super::{AppState, Outcome, extensions, moving};
 use crate::activity_log::{ActivityOutcome, KIND_MAIL};
 use crate::contract::{PatchKind, ViewKey};
 use crate::delete_text::DeleteToast;
@@ -23,12 +23,18 @@ use crate::pending_delete::{
 
 /// Delete the selected messages: to Trash at once, unless some of them can only
 /// be deleted for good. Then the whole selection is asked about first, and
-/// nothing moves until the answer is Yes (Phase 2 review finding 6).
+/// nothing moves until the answer is Yes (Phase 2 review finding 6). A view
+/// of an extension that handles Delete itself takes them instead.
 pub(super) fn delete_selection<Tz: TimeZone>(
     state: &mut AppState,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
+    let ids: Vec<MessageId> = state.selected_rows().iter().map(|row| row.id).collect();
+    if extensions::delete_in_view(state, &ids, out) {
+        state.drop_rows(&ids.into_iter().collect(), now, out);
+        return;
+    }
     let split = DeleteSplit::new(state.selected_rows().into_iter().map(|envelope| {
         let disposition = delete_disposition(
             state.is_trash(envelope.folder_id),
@@ -45,6 +51,10 @@ pub(super) fn delete_selection<Tz: TimeZone>(
 
 /// Delete Permanently: always asks first.
 pub(super) fn ask_to_expunge_selection(state: &mut AppState, out: &mut Outcome) {
+    // As in GNOME, not in a view whose extension handles Delete.
+    if extensions::handles_delete(state) {
+        return;
+    }
     let split = DeleteSplit::all_permanent(state.selected_rows().iter().map(|e| e.id));
     if split.is_empty() {
         return;

@@ -118,6 +118,9 @@ function EchoBar({ host, messageId }: ReaderBarProps) {
       Echo bar{' '}
       <button type="button" className="echo-bar-run" onClick={() => host.toast('Echo bar ran')}>
         Run echo
+      </button>{' '}
+      <button type="button" className="echo-bar-notify" onClick={() => host.send({ type: 'Notify' })}>
+        Echo notify
       </button>
     </div>
   );

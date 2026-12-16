@@ -9,8 +9,10 @@
 //! [`ExtOutcome::web`].
 
 use alcedo_core::{
-    AccountId, Contact, Envelope, ExtensionListId, ListUnsubscribe, MessageId, UiCommand,
+    AccountId, ComposeDraft, Contact, Envelope, ExtensionListId, ListUnsubscribe, MessageId,
+    SpecialUse, ThreadId, UiCommand,
 };
+use chrono::{DateTime, NaiveDateTime, Utc};
 
 use crate::contract::PreferencesTab;
 use crate::extension_views::MailViewSpec;
@@ -57,6 +59,86 @@ pub struct ExtActionSpec {
     pub needs_one_message: bool,
 }
 
+/// What the rules are told of one selected message, to say which actions
+/// apply to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectedMessage {
+    pub id: MessageId,
+    /// Special use of the folder it is in; `None` for an ordinary folder.
+    pub folder_role: Option<SpecialUse>,
+    pub thread_id: ThreadId,
+    /// Always false for now, as in GNOME: a listed message does not carry
+    /// its Message-ID.
+    pub has_message_id: bool,
+}
+
+/// A message the person sent, once the server has taken it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SentFacts {
+    pub account: AccountId,
+    /// The Message-ID header as sent; empty when unknown.
+    pub message_id_hdr: String,
+}
+
+/// A desktop notification an extension asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtNotification {
+    pub title: String,
+    pub body: String,
+    /// The message a click opens; `None` only brings the window forward.
+    pub open_message: Option<MessageId>,
+    /// A newer notification of the same extension with the same tag takes
+    /// this one's place.
+    pub tag: String,
+}
+
+/// A toast with an Undo button.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UndoToast {
+    pub text: String,
+    /// Handed to [`ExtensionRules::undo`] when Undo is pressed. It stays in
+    /// Rust: the page never sees it.
+    pub payload: serde_json::Value,
+}
+
+/// A time offered as one button.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateTimePreset {
+    pub label: String,
+    pub at: DateTime<Utc>,
+}
+
+/// A question for a date and time: the presets, or a date and time of the
+/// person's own. It is shown in the window the hook was called from. The
+/// rules decide whether an answer will do; to refuse one, they ask the same
+/// question again with a `message`. Cancel, or the window closing, ends it
+/// without telling them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DateTimeQuestion {
+    pub heading: String,
+    pub confirm_label: String,
+    /// Why the last answer was refused.
+    pub message: Option<String>,
+    pub presets: Vec<DateTimePreset>,
+    /// What the date and time fields start with, on the person's own clock.
+    pub default: NaiveDateTime,
+    /// The composer the question is about: it is asked in that composer's
+    /// window, when it has one, and dropped when the composer closes.
+    pub composer: Option<u32>,
+    /// Handed back with the answer. It stays in Rust: the page never sees it.
+    pub token: serde_json::Value,
+}
+
+/// What was chosen for a [`DateTimeQuestion`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateTimeAnswer {
+    /// The time of the preset pressed, as it was offered.
+    Preset(DateTime<Utc>),
+    /// The date and time typed, on the person's own clock: the rules give it
+    /// its time zone.
+    Custom(NaiveDateTime),
+}
+
 /// A Preferences page an extension adds after the built-in tabs. The page
 /// itself is the extension's web component registered under `id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +178,14 @@ pub struct ExtOutcome {
     pub views_changed: bool,
     /// Put the keyboard in the search field.
     pub focus_search: bool,
+    /// Written to the activity log and, unless the main window is attended,
+    /// shown as a desktop notification.
+    pub notify: Option<ExtNotification>,
+    /// A message to open in the composer. The app keeps a local copy at once,
+    /// so the rules may give up theirs.
+    pub open_draft: Option<ComposeDraft>,
+    pub undo_toast: Option<UndoToast>,
+    pub ask_date_time: Option<DateTimeQuestion>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -211,6 +301,52 @@ pub trait ExtensionRules {
 
     fn message_actions(&self) -> Vec<ExtActionSpec> {
         Vec::new()
+    }
+
+    /// Whether the message action `action` applies to `selection`, in the
+    /// extension view `view` if one is on screen. A disabled item cannot be
+    /// run.
+    fn message_action_enabled(
+        &self,
+        _action: &str,
+        _view: Option<ExtensionListId>,
+        _selection: &[SelectedMessage],
+    ) -> bool {
+        true
+    }
+
+    /// Delete pressed on `ids` in the view `view` of its own, when that
+    /// view's `handles_delete` is set. `None` lets the app delete as usual;
+    /// otherwise the rows leave the list once the outcome is carried out.
+    fn delete_in_view(&mut self, _view: ExtensionListId, _ids: &[MessageId]) -> Option<ExtOutcome> {
+        None
+    }
+
+    /// Enter or a double click on the row `id` of its view `view`. `None`
+    /// opens the message as usual.
+    fn activate_in_view(&mut self, _view: ExtensionListId, _id: MessageId) -> Option<ExtOutcome> {
+        None
+    }
+
+    /// A button for the toast saying a message was sent. Only the first
+    /// extension offering one is used.
+    fn sent_toast_action(&self, _sent: &SentFacts) -> Option<ExtActionSpec> {
+        None
+    }
+
+    /// The sent toast's button `action` was pressed.
+    fn run_sent_toast_action(&mut self, _action: &str, _sent: &SentFacts) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The answer to a [`DateTimeQuestion`] it asked, with its `token`.
+    fn answered(&mut self, _token: serde_json::Value, _answer: DateTimeAnswer) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Undo was pressed on an [`UndoToast`] it showed.
+    fn undo(&mut self, _payload: serde_json::Value) -> ExtOutcome {
+        ExtOutcome::default()
     }
 
     /// The message action `id`, on the selected messages.

@@ -173,12 +173,19 @@ pub(super) fn apply<Tz: TimeZone>(
         },
         Intent::DeletePermanently => deleting::ask_to_expunge_selection(state, &mut out),
         Intent::Undo => deleting::undo(state, now, &mut out),
-        Intent::UndoToast { id } => sending::undo_toast(state, id, now, &mut out),
+        Intent::UndoToast { id } => {
+            if !notices::press_undo(state, id, &mut out) {
+                sending::undo_toast(state, id, now, &mut out);
+            }
+        }
         Intent::ToastAction { id } => {
             if let Some(view) = notices::press_action(state, id, &mut out) {
                 let chosen = apply(state, Intent::SelectView { view }, now)?;
                 out.append(chosen);
             }
+        }
+        Intent::AnswerDateTime { id, choice } => {
+            asking::answer_date_time(state, id, &choice, &mut out)?;
         }
         Intent::AnswerConfirm {
             id,

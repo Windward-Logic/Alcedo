@@ -311,6 +311,7 @@ function Overlays({
           key={confirm.id}
           confirm={confirm}
           onAnswer={(accept, date, other = false) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
+          onPickTime={(choice) => send({ type: 'AnswerDateTime', id: confirm.id, choice })}
         />
       )}
       {screen.sourceViewer && <SourceViewerDialog viewer={screen.sourceViewer} />}
