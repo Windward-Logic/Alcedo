@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use alcedo_desktop_app::DesktopExtensions;
 use alcedo_sync::SyncExtensions;
-use alcedo_test_extension::{EchoRules, EchoSync};
+use alcedo_test_extension::{EchoHost, EchoRules, EchoSync};
 
 fn main() {
     let extensions = DesktopExtensions {
@@ -15,6 +15,7 @@ fn main() {
             commands: vec![Arc::new(EchoSync)],
             ..SyncExtensions::default()
         },
+        host: vec![Arc::new(EchoHost)],
         rules: vec![Box::new(EchoRules::default())],
         ..DesktopExtensions::default()
     };

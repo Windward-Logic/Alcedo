@@ -2,6 +2,11 @@
 //! bundled HTML. Shared by the GNOME help window and the desktop's help page.
 //! Pure. Moved from `alcedo-ui/src/extension.rs`.
 
+/// The plain text of a guide page, as the model in an extension's help
+/// reads it. Lives in `alcedo-html` (GTK-free); re-exported so an app crate
+/// needs no dependency of its own for it.
+pub use alcedo_html::help_guide_text;
+
 /// A section added to the help guide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelpSectionSpec {

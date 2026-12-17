@@ -3,6 +3,7 @@
 pub mod cid;
 pub mod compose;
 pub mod dark_mode;
+pub mod help_text;
 pub mod links;
 pub mod otp;
 pub mod pixel;
@@ -19,6 +20,7 @@ pub use compose::{
     wrap_html_document,
 };
 pub use dark_mode::adapt_html_for_dark_mode;
+pub use help_text::help_guide_text;
 pub use links::{DocumentLink, document_links};
 pub use otp::{
     MailText, VerificationCode, VerificationCodeDetector, VerificationCodeDetectors,

@@ -518,4 +518,20 @@ describe('PreferencesDialog extension groups', () => {
     expect(screen.queryByText('Other group')).toBeNull();
     extensionRegistry.install([], () => {});
   });
+
+  it('extension_groups_mount_on_the_composing_tab', () => {
+    extensionRegistry.install([{ name: 'x', preferencesGroups: { composing: () => <p>Composing group</p> } }], () => {});
+    const composing = preferences({
+      tabs: [{ tab: 'composing', label: 'Composing' }],
+      tab: 'composing',
+      extension_groups: [{ id: 'x:composing', extension: 'x', group: 'composing' }],
+    });
+    render(
+      <IpcContext.Provider value={fakeIpc().ipc}>
+        <PreferencesDialog preferences={composing} submit={vi.fn(async () => {})} sendAfterBody={vi.fn()} fontPx={14} spellCheck={false} />
+      </IpcContext.Provider>,
+    );
+    expect(screen.getByText('Composing group')).toBeInTheDocument();
+    extensionRegistry.install([], () => {});
+  });
 });

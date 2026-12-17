@@ -49,8 +49,8 @@ use crate::sign_in::{self, SignInSetup};
 use crate::webview_policy::{MAIL_SCHEME, TrustedOrigins, app_origin, mail_origin};
 use crate::window_frame::{self, FrameState};
 use crate::{
-    local_files, mail_resource_handler, main_window_events, origin_guarded_commands, secret_stores,
-    settings_store, windows,
+    HelpPage, local_files, mail_resource_handler, main_window_events, origin_guarded_commands,
+    secret_stores, settings_store, windows,
 };
 use instance::LaunchInbox;
 
@@ -169,6 +169,10 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         tauri::is_dev(),
     );
 
+    // Once: the page the app serves and the text of the same page.
+    let help = HelpPage::with_sections(&extensions.help_sections);
+    let guide_text = help.as_ref().map(HelpPage::guide_text).unwrap_or_default();
+
     let start = PendingStart {
         screen: ScreenFacts {
             mock: choice.is_mock(),
@@ -186,6 +190,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         screen_extensions: ScreenExtensions {
             rules: extensions.rules,
             host: extensions.host,
+            guide_text,
         },
     };
     // Before the builder: a second start can hand over its launch from
@@ -198,7 +203,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         .plugin(tauri_plugin_opener::init())
         .register_asynchronous_uri_scheme_protocol(
             MAIL_SCHEME,
-            mail_resource_handler(trusted.clone(), notice, &extensions.help_sections),
+            mail_resource_handler(trusted.clone(), notice, help),
         )
         .invoke_handler(origin_guarded_commands(trusted))
         .setup(move |app| {
@@ -326,6 +331,9 @@ struct PendingStart {
 struct ScreenExtensions {
     rules: Vec<Box<dyn ExtensionRules + Send>>,
     host: Vec<Arc<dyn HostExtension>>,
+    /// The guide as text, for the host sides ([`HostContext::help_guide_text`]
+    /// (crate::HostContext::help_guide_text)); the page the app serves.
+    guide_text: Arc<str>,
 }
 
 /// What the app binary is, as the screen state is told it.
@@ -559,6 +567,7 @@ fn start_bridge_and_window(
             sign_in,
             opened_attachments,
             host_extensions: extensions.host,
+            guide_text: extensions.guide_text,
         },
     );
     app.manage(bridge.clone());

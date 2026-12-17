@@ -242,6 +242,9 @@ pub struct ExtOutcome {
     /// without end.
     pub send_composer: Option<ComposerSend>,
     pub set_composer_body: Option<ComposerBodyChange>,
+    /// Open Preferences, on this built-in tab, in the main window. The tab
+    /// wins over an extension's own tab the window last showed.
+    pub open_preferences: Option<PreferencesTab>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -439,6 +442,27 @@ pub trait ExtensionRules {
         _composer: &ComposerFacts,
         _payload: Option<serde_json::Value>,
     ) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// What its host side told these rules with `HostContext::tell_rules`: a
+    /// result of I/O the rules asked for. Built into the binary, so the
+    /// payload is trusted as far as its own extension's code is. What the
+    /// rules answer is carried out in the main window, unless a part of it
+    /// names a composer.
+    fn host_replied(&mut self, _payload: serde_json::Value) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Items for the main menu, after "Help". Asked each time the menu
+    /// opens, so an item may come and go (a key was saved, say).
+    fn help_actions(&self) -> Vec<ExtActionSpec> {
+        Vec::new()
+    }
+
+    /// The main menu item `id` from [`Self::help_actions`] was chosen. It
+    /// runs in the main window.
+    fn run_help_action(&mut self, _id: &str) -> ExtOutcome {
         ExtOutcome::default()
     }
 

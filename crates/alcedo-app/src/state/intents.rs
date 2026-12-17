@@ -212,11 +212,15 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::SaveActivityLog => activity::save(state, &mut out),
         Intent::RefreshClock => state.refresh_clock(&mut out),
         Intent::RunAction { id } if extensions::is_extension_action(&id) => {
-            // Read before the menu closes: it says which row is meant.
+            // Read before the menu closes: it says which row is meant, and
+            // whether the item is one of the main menu's help items.
             let row = state.overlays.folder_menu_target();
+            let from_main_menu = state.overlays.is_main_menu_open();
             overlays::close_menu(state, &mut out);
             palette::close_any(state, &mut out);
-            extensions::run_action(state, &id, row, &mut out)?;
+            if !(from_main_menu && extensions::run_help_action(state, &id, &mut out)) {
+                extensions::run_action(state, &id, row, &mut out)?;
+            }
         }
         Intent::RunAction { id } => {
             // Read before anything closes: the menu says which folder is

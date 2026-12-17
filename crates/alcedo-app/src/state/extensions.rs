@@ -23,7 +23,8 @@ use super::composing;
 use super::desktop::{notifying, window_state};
 use super::reader::ReaderSlot;
 use super::{
-    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices, sending,
+    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices,
+    preferences, sending,
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
@@ -42,6 +43,9 @@ use crate::shortcuts::same_key;
 
 /// Prefix of an extension's menu actions: `ext:<extension>:<action>`.
 const ACTION_PREFIX: &str = "ext:";
+
+/// The main menu's "Help" item, which an extension's help items follow.
+const HELP_ACTION: &str = "app.help";
 
 /// The most of an unknown extension name an error keeps.
 const NAME_SHOWN_CHARS: usize = 64;
@@ -173,6 +177,7 @@ fn apply(
         ask_date_time,
         send_composer,
         set_composer_body,
+        open_preferences,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -213,6 +218,11 @@ fn apply(
     // Before a send, so a message sent with it goes with the new body.
     if let Some(change) = set_composer_body {
         composing::set_body_from_extension(state, name, change, out);
+    }
+    if let Some(tab) = open_preferences {
+        // As Manage Snippets does: the asking window may be a pop-out.
+        preferences::open_on_tab(state, tab, out);
+        window_state::present(state, out);
     }
     if let Some(question) = ask_date_time {
         asking::ask_date_time(state, name, question, origin, out);
@@ -691,6 +701,68 @@ pub(super) fn address_items(state: &AppState) -> Vec<MenuItemDto> {
                 .map(move |spec| item(name, &spec, true))
         })
         .collect()
+}
+
+/// The main menu with the extensions' help items right after "Help", in the
+/// order the extensions were given. With none, the menu is as it was.
+pub(super) fn with_help_items(state: &AppState, mut menu: MenuDto) -> MenuDto {
+    let items: Vec<MenuItemDto> = state
+        .extensions
+        .rules
+        .iter()
+        .flat_map(|rules| {
+            let name = rules.name();
+            rules
+                .help_actions()
+                .into_iter()
+                .map(move |spec| item(name, &spec, true))
+        })
+        .collect();
+    if items.is_empty() {
+        return menu;
+    }
+    let after_help = menu
+        .sections
+        .iter()
+        .enumerate()
+        .find_map(|(section, each)| {
+            let at = each
+                .items
+                .iter()
+                .position(|item| item.action == HELP_ACTION)?;
+            Some((section, at + 1))
+        });
+    match after_help {
+        Some((section, at)) => {
+            menu.sections[section].items.splice(at..at, items);
+        }
+        // Without a Help item the menu has no place to follow; end it.
+        None => menu.sections.push(list_section(items)),
+    }
+    menu
+}
+
+/// Run `ext:<extension>:<id>` as a help item of the main menu. `false` when
+/// no extension offers it now, so the caller may try it as another action.
+pub(super) fn run_help_action(state: &mut AppState, action: &str, out: &mut Outcome) -> bool {
+    let Some((extension, id)) = action
+        .strip_prefix(ACTION_PREFIX)
+        .and_then(|rest| rest.split_once(':'))
+    else {
+        return false;
+    };
+    let Some(rules) = state
+        .extensions
+        .named_mut(extension)
+        .filter(|rules| rules.help_actions().iter().any(|spec| spec.id == id))
+    else {
+        return false;
+    };
+    let name = rules.name();
+    tracing::info!(extension = name, action = id, "extension help action");
+    let outcome = rules.run_help_action(id);
+    apply(state, name, outcome, notices::Place::Main, out);
+    true
 }
 
 fn item(extension: &str, spec: &ExtActionSpec, enabled: bool) -> MenuItemDto {
@@ -1201,6 +1273,28 @@ impl AppState {
 }
 
 impl AppState {
+    /// What the host side of `extension` told its rules. One for an
+    /// extension with no rules is dropped, with its name logged (never the
+    /// payload).
+    pub fn extension_host_replied(
+        &mut self,
+        extension: &str,
+        payload: serde_json::Value,
+    ) -> Outcome {
+        let mut out = Outcome::default();
+        let Some(rules) = self.extensions.named_mut(extension) else {
+            tracing::warn!(
+                extension = %shown_name(extension),
+                "host reply for no extension dropped"
+            );
+            return out;
+        };
+        let name = rules.name();
+        let outcome = rules.host_replied(payload);
+        apply(self, name, outcome, notices::Place::Main, &mut out);
+        out
+    }
+
     /// A toast a host extension asked for.
     pub fn extension_toast(&mut self, text: String) -> Outcome {
         let mut out = Outcome::default();

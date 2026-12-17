@@ -77,6 +77,7 @@ pub(super) fn idle_bridge_with(
         sign_in: demo_sign_in(),
         signing_in: HashMap::new(),
         host_extensions: Vec::new(),
+        guide_text: Arc::from(""),
         replies: requests_tx.downgrade(),
     };
     Idle {
@@ -253,6 +254,7 @@ async fn a_seam_tells_the_bridge_through_the_sink_it_was_built_with() {
             sign_in: demo_sign_in(),
             opened_attachments: None,
             host_extensions: Vec::new(),
+            guide_text: Arc::from(""),
         },
     );
     let sink = sink.lock().unwrap().take().expect("the seams were built");
@@ -322,6 +324,7 @@ async fn the_network_state_at_start_is_on_the_first_screen() {
             sign_in: demo_sign_in(),
             opened_attachments: None,
             host_extensions: Vec::new(),
+            guide_text: Arc::from(""),
         },
     );
 

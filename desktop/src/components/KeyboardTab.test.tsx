@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Intent } from '../bindings/Intent';
 import type { KeyboardTabDto } from '../bindings/KeyboardTabDto';
 import type { PreferencesDto } from '../bindings/PreferencesDto';
+import { extensionRegistry } from '../extension/registry';
 import { IpcContext } from '../ipc/context';
 import { fakeIpc } from '../test/fakeIpc';
 import { preferences } from '../test/preferencesFixture';
@@ -288,5 +289,33 @@ describe('the Preferences search', () => {
     expect(document.activeElement?.textContent).toBe('AbwesendKlartext');
     redraw({ ...composing, reveal: { number: 2, target: { kind: 'add_snippet' } } });
     expect(document.activeElement?.textContent).toContain('Textbaustein hinzufügen');
+  });
+
+  it('the_snippet_jump_finds_the_snippets_group_wherever_it_is', () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    // An extension's group is drawn after the Snippets group, so the Snippets
+    // group is not the page's last: the jump must still land in it.
+    extensionRegistry.install([{ name: 'x', preferencesGroups: { g: () => <section className="prefs-group"><div className="boxed-list"><button type="button">Fremd</button></div></section> } }], () => {});
+    const composing = preferences({
+      tabs: [{ tab: 'composing', label: 'Verfassen' }],
+      tab: 'composing',
+      groups: [],
+      extension_groups: [{ id: 'x:g', extension: 'x', group: 'g' }],
+      snippets: {
+        title: 'Textbausteine',
+        description: 'Einfügen aus der Werkzeugleiste.',
+        help: 'snippets',
+        add_label: 'Textbaustein hinzufügen',
+        delete_label: 'Löschen',
+        rows: [{ snippet: 's1', name: 'Danke', format_label: 'Klartext' }],
+      },
+    });
+    const { redraw } = renderPrefs(composing);
+    expect(screen.getByText('Fremd')).toBeInTheDocument();
+    redraw({ ...composing, reveal: { number: 1, target: { kind: 'snippet', snippet: 's1' } } });
+    expect(document.activeElement?.textContent).toBe('DankeKlartext');
+    redraw({ ...composing, reveal: { number: 2, target: { kind: 'add_snippet' } } });
+    expect(document.activeElement?.textContent).toContain('Textbaustein hinzufügen');
+    extensionRegistry.install([], () => {});
   });
 });

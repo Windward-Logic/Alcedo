@@ -13,7 +13,7 @@ use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{Event, LIST, NAME, Request, STARRED, UNREAD};
+use crate::{Event, HostAnswer, HostRequest, LIST, NAME, Request, STARRED, UNREAD};
 
 /// The action id of the row menu's "Echo".
 const ECHO_ACTION: &str = "echo";
@@ -31,8 +31,11 @@ const MENU_ACTION: &str = "menu";
 const SAVE_ACTION: &str = "save";
 /// The sidebar section of the two saved searches.
 const SECTION: &str = "Echo searches";
-/// The web component of the group under General.
+/// The web components of the groups under General and under Composing.
 const GROUP: &str = "group";
+const COMPOSING_GROUP: &str = "composing";
+/// The action id of the main menu's "Echo guide".
+const GUIDE_ACTION: &str = "guide";
 /// The composer tool "Echo tool", and its letter for Ctrl+Shift.
 const TOOL: &str = "tool";
 const TOOL_LETTER: char = 'e';
@@ -58,6 +61,8 @@ enum PageRequest {
     },
     /// The reader bar's "Echo notify".
     Notify,
+    /// The Echo page's "Echo host": the host side answers the rules.
+    AskHost,
 }
 
 pub struct EchoRules {
@@ -100,6 +105,7 @@ impl EchoRules {
                 vec![self.switch_state()]
             }
             PageRequest::Notify => return self.notice(),
+            PageRequest::AskHost => return host_request(&HostRequest::Hello),
         };
         ExtOutcome {
             web,
@@ -173,6 +179,14 @@ fn action(id: &str, label: &str) -> ExtActionSpec {
         id: id.into(),
         label: label.into(),
         needs_one_message: false,
+    }
+}
+
+/// `request` for the host side.
+fn host_request(request: &HostRequest) -> ExtOutcome {
+    ExtOutcome {
+        host: serde_json::to_value(request).into_iter().collect(),
+        ..ExtOutcome::default()
     }
 }
 
@@ -499,10 +513,34 @@ impl ExtensionRules for EchoRules {
     }
 
     fn preferences_groups(&self) -> Vec<ExtensionGroupSpec> {
-        vec![ExtensionGroupSpec {
-            id: GROUP.into(),
-            tab: PreferencesTab::General,
-        }]
+        vec![
+            ExtensionGroupSpec {
+                id: GROUP.into(),
+                tab: PreferencesTab::General,
+            },
+            ExtensionGroupSpec {
+                id: COMPOSING_GROUP.into(),
+                tab: PreferencesTab::Composing,
+            },
+        ]
+    }
+
+    fn help_actions(&self) -> Vec<ExtActionSpec> {
+        vec![action(GUIDE_ACTION, "Echo guide")]
+    }
+
+    fn run_help_action(&mut self, id: &str) -> ExtOutcome {
+        if id != GUIDE_ACTION {
+            return ExtOutcome::default();
+        }
+        host_request(&HostRequest::GuideLength)
+    }
+
+    fn host_replied(&mut self, payload: Value) -> ExtOutcome {
+        match serde_json::from_value::<HostAnswer>(payload) {
+            Ok(HostAnswer::Hi) => toast("Echo host replied"),
+            Err(_) => ExtOutcome::default(),
+        }
     }
 
     fn on_event(&mut self, payload: &Value) -> ExtOutcome {

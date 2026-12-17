@@ -8,6 +8,9 @@ import type { SnippetsGroupDto } from '../bindings/SnippetsGroupDto';
 import { Icon } from './Icon';
 import './SnippetEditor.css';
 
+/** Marks the group, so a jump to a snippet finds it wherever the tab puts it. */
+export const SNIPPETS_GROUP_ATTRIBUTE = 'data-snippets-group';
+
 interface Props {
   group: SnippetsGroupDto;
   /** The Preferences window's number. */
@@ -20,7 +23,7 @@ interface Props {
 export function SnippetsGroup({ group, window, help, send }: Props) {
   const act = (action: Extract<Intent, { type: 'Preferences' }>['action']) => send({ type: 'Preferences', id: window, action });
   return (
-    <section className="prefs-group">
+    <section className="prefs-group" {...{ [SNIPPETS_GROUP_ATTRIBUTE]: '' }}>
       <div className="prefs-group-header">
         <h3 className="prefs-group-title">{group.title}</h3>
         {help}

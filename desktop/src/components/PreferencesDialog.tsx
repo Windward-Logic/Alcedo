@@ -13,6 +13,7 @@ import { KeyboardTab, RESTORE_ROW_ATTRIBUTE, SHORTCUT_ROW_ATTRIBUTE } from './Ke
 import { GroupHelp, PreferencesGroups, PreferencesTabBar } from './PreferencesTabs';
 import { DialogToast, useInOrder } from './rows';
 import { SnippetEditor } from './SnippetEditor';
+import { SNIPPETS_GROUP_ATTRIBUTE } from './SnippetsGroup';
 
 /** The attribute of an account's row and of "Add Account", for a search
  * result to find. */
@@ -167,7 +168,8 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
             <KeyboardTab id={id} keyboard={preferences.keyboard} helpLabel={labels.help} send={send} />
           ) : (
             <PreferencesGroups key={tab} preferences={preferences} send={send}>
-              {tab === 'general' && <ExtensionGroups groups={preferences.extension_groups} />}
+              {/* Rust lists only the shown tab's groups, so no tab is named here. */}
+              <ExtensionGroups groups={preferences.extension_groups} />
             </PreferencesGroups>
           )}
         </div>
@@ -294,11 +296,11 @@ function revealRow(box: HTMLElement | null, preferences: PreferencesDto, reveal:
     case 'restore_shortcuts':
       row = box.querySelector(`[${RESTORE_ROW_ATTRIBUTE}]`);
       break;
-    // The Snippets group comes after the tab's other groups; "Add Snippet"
-    // ends its list.
+    // The Snippets group comes after the tab's other groups, and an
+    // extension's groups may follow it; "Add Snippet" ends its list.
     case 'snippet':
     case 'add_snippet': {
-      const list = box.querySelector('.prefs-page > .prefs-group:last-child .boxed-list');
+      const list = box.querySelector(`[${SNIPPETS_GROUP_ATTRIBUTE}] .boxed-list`);
       const at = target.kind === 'snippet' ? (preferences.snippets?.rows.findIndex((r) => r.snippet === target.snippet) ?? -1) : -1;
       row = target.kind === 'snippet' ? list?.children[at] : list?.lastElementChild;
       break;

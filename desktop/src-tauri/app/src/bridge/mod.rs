@@ -167,6 +167,9 @@ pub struct BridgeConfig {
     /// The extensions' host sides; an extension's request reaches only the
     /// one with its name.
     pub host_extensions: Vec<Arc<dyn HostExtension>>,
+    /// The guide the app serves, as text, for the host sides
+    /// (`HostContext::help_guide_text`).
+    pub guide_text: Arc<str>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -479,6 +482,7 @@ pub fn spawn<H: Host>(
         sign_in: config.sign_in,
         signing_in: HashMap::new(),
         host_extensions: config.host_extensions,
+        guide_text: config.guide_text,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -510,6 +514,7 @@ struct Bridge<H> {
     /// alone; dropping one stops its flow.
     signing_in: HashMap<SignInPlace, RunningSignIn>,
     host_extensions: Vec<Arc<dyn HostExtension>>,
+    guide_text: Arc<str>,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -731,7 +736,12 @@ impl<H: Host> Bridge<H> {
                 let _ = replies.send(Request::Extension { extension, reply });
             }
         });
-        let ctx = HostContext::new(extension.name(), self.engine_commands.clone(), sink);
+        let ctx = HostContext::new(
+            extension.name(),
+            self.engine_commands.clone(),
+            sink,
+            self.guide_text.clone(),
+        );
         extension.handle(payload, ctx);
     }
 
@@ -749,6 +759,10 @@ impl<H: Host> Bridge<H> {
             HostReply::OpenUrl(url) => {
                 tracing::info!(extension, scheme = url.scheme(), "extension opens a page");
                 self.host.open_external(url.as_str());
+            }
+            HostReply::ToRules(payload) => {
+                let outcome = self.state.extension_host_replied(extension, payload);
+                self.carry_out(outcome);
             }
         }
     }

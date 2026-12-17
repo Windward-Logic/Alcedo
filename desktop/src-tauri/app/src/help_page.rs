@@ -9,7 +9,9 @@
 //! no capability, and the origin guard refuses the mail origin.
 
 use alcedo_app::contract::ThemeName;
-use alcedo_app::help_sections::{HelpSectionSpec, merge_help_sections};
+use std::sync::Arc;
+
+use alcedo_app::help_sections::{HelpSectionSpec, help_guide_text, merge_help_sections};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tauri::http::{Response, header};
@@ -44,6 +46,8 @@ pub struct HelpPage {
     light: String,
     dark: String,
     csp: String,
+    /// The page's prose, for an extension that reads the guide.
+    guide_text: Arc<str>,
 }
 
 impl HelpPage {
@@ -79,9 +83,16 @@ impl HelpPage {
         let dark = light.replacen(LIGHT_ROOT, DARK_ROOT, 1);
         Some(Self {
             csp: help_csp(&script_hash(script)),
+            guide_text: help_guide_text(&light).into(),
             light,
             dark,
         })
+    }
+
+    /// The plain text of the page this app serves: the bundled guide and the
+    /// sections merged into it, the same text for every call.
+    pub fn guide_text(&self) -> Arc<str> {
+        self.guide_text.clone()
     }
 
     /// The answer for a request to `path` with `query`, when the path is
@@ -276,6 +287,27 @@ mod tests {
             assert!(served.contains("<a href=\"#added\">Added</a>"));
             assert_eq!(served.matches("<script").count(), 1);
         }
+    }
+
+    #[test]
+    fn the_guide_text_includes_extension_sections() {
+        let bundled = page().guide_text();
+        let merged =
+            HelpPage::with_sections(&[section("<h2>Added section</h2><p>Added prose.</p>")])
+                .unwrap()
+                .guide_text();
+
+        assert!(!bundled.contains("Added prose."));
+        assert!(merged.contains("Added prose."));
+        assert!(merged.contains("Added section"));
+        assert!(merged.len() > bundled.len());
+        assert!(
+            !merged.contains("<h2") && !merged.contains("function mark"),
+            "prose only: no markup, no script"
+        );
+        // A section the page cannot take falls back to the bundled guide.
+        let refused = HelpPage::with_sections(&[section("<script>x()</script>")]).unwrap();
+        assert_eq!(refused.guide_text(), bundled);
     }
 
     #[test]

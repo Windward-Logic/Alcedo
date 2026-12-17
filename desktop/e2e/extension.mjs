@@ -38,6 +38,11 @@
 //     again once it is in a window of its own: the echo panel opens there with the
 //     body's length, and its "Echo upper" puts back the body upper-cased with a
 //     script and an onclick handler, which reach the editor made safe.
+// 20. The Echo page's "Echo host" goes page -> rules -> host side -> rules, and the
+//     rules' toast "Echo host replied" shows (the host reply path).
+// 21. The Composing tab has the "Echo composing group", and General does not.
+// 22. The main menu has "Echo guide" right after "Help"; it runs through the rules to
+//     the host side, whose toast holds the length of the guide's text.
 import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -90,6 +95,12 @@ try {
     await app.click(await element('.echo-ping'));
     await waitUntil(`"Pong ${n}"`, async () => (await text('.echo-answer')) === `Pong ${n}`);
   }
+  // 20. The host side answers the rules, whose toast shows.
+  await app.run(`document.querySelector('.echo-host-ask').click(); return 1`);
+  await waitUntil('the host reply toast', () =>
+    value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo host replied')`),
+  );
+  console.log('extension: host reply, toast "Echo host replied"');
   const closePreferences = async () => {
     await app.click(await element('.prefs-dialog .round-close'));
     await waitUntil('Preferences to close', async () => !(await value(`Boolean(document.querySelector('.prefs-dialog'))`)));
@@ -101,7 +112,36 @@ try {
   // It may open on the Echo tab, shown last.
   await app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === 'General')?.click(); return 1`);
   await switchIs(true);
+  // 21. A group on the Composing tab, and not on General.
+  const showTab = (label) =>
+    app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === '${label}')?.click(); return 1`);
+  const composingGroup = () => text('.prefs-dialog .echo-composing-group .prefs-group-title');
+  if (await composingGroup()) throw new Error('the Composing group shows under General');
+  await showTab('Composing');
+  await waitUntil('the Composing group', async () => (await composingGroup()) === 'Echo composing group');
+  if (await value(`Boolean(document.querySelector('.prefs-dialog .echo-group'))`)) throw new Error('the General group shows under Composing');
+  console.log(`extension: Composing tab group ${JSON.stringify(await composingGroup())}, none under General`);
   await closePreferences();
+
+  // 22. The main menu's item after Help.
+  const menuLabels = () =>
+    value(`[...document.querySelectorAll('.menu button[role="menuitem"] .menu-label')].map((l) => l.textContent.trim())`);
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  const labels = await waitUntil('Echo guide in the main menu', async () => {
+    const found = await menuLabels();
+    return found.includes('Echo guide') ? found : null;
+  });
+  if (labels.indexOf('Echo guide') !== labels.indexOf('Help') + 1 || labels.indexOf('Help') < 0) {
+    throw new Error(`Echo guide does not follow Help: ${labels.join(' | ')}`);
+  }
+  // The offline toasts may lie over the menu's foot: press it from the page.
+  await app.run(`[...document.querySelectorAll('.menu button[role="menuitem"]')]
+    .find((b) => b.textContent.trim() === 'Echo guide')?.click(); return 1`);
+  const guide = await waitUntil('the guide length toast', async () =>
+    value(`[...document.querySelectorAll('.toast-text')].map((t) => t.textContent).find((t) => /^Echo guide: \\d+ characters$/.test(t)) ?? null`),
+  );
+  if (Number(guide.match(/\d+/)[0]) < 1000) throw new Error(`the guide text is too short: ${guide}`);
+  console.log(`extension: main menu, "Echo guide" after "Help": toast ${JSON.stringify(guide)}`);
 
   // 3. The Echo row: the Inbox's first three messages.
   await app.click(await byXpath('the Echo row', `//button[contains(@class,"extension-row")][.//span[.="Echo"]]`));

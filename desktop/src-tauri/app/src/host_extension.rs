@@ -33,6 +33,8 @@ pub(crate) enum HostReply {
     Toast(String),
     /// Open this `http`/`https` page in the system browser.
     OpenUrl(Url),
+    /// A payload for the extension's own rules (`ExtensionRules::host_replied`).
+    ToRules(Value),
 }
 
 /// Where a context's replies go: the bridge task, tagged with the extension
@@ -47,6 +49,8 @@ pub struct HostContext {
     extension: &'static str,
     engine: flume::Sender<UiCommand>,
     replies: ReplySink,
+    /// The guide this app serves, as text; made once at start-up.
+    guide_text: Arc<str>,
 }
 
 /// [`HostContext::open_url`] was given a link that is not a web page.
@@ -61,17 +65,33 @@ impl HostContext {
         extension: &'static str,
         engine: flume::Sender<UiCommand>,
         replies: ReplySink,
+        guide_text: Arc<str>,
     ) -> Self {
         Self {
             extension,
             engine,
             replies,
+            guide_text,
         }
     }
 
     /// Send `payload` to this extension's page.
     pub fn emit_to_web(&self, payload: Value) {
         (self.replies)(self.extension, HostReply::ToWeb(payload));
+    }
+
+    /// Tell this extension's rules `payload`, usually what a slow job found.
+    /// The rules keep the state and decide what the screen shows; they answer
+    /// in `ExtensionRules::host_replied`. Once the app is closing, it is
+    /// dropped.
+    pub fn tell_rules(&self, payload: Value) {
+        (self.replies)(self.extension, HostReply::ToRules(payload));
+    }
+
+    /// The plain text of the help guide this app serves: the bundled page
+    /// and every extension's sections. The same text for every call.
+    pub fn help_guide_text(&self) -> Arc<str> {
+        self.guide_text.clone()
     }
 
     /// Send `payload` to this extension's engine side.
@@ -131,7 +151,7 @@ mod tests {
             }
         });
         let (engine, _commands) = flume::unbounded();
-        let ctx = HostContext::new("a", engine, replies);
+        let ctx = HostContext::new("a", engine, replies, Arc::from(""));
 
         for link in [
             "file:///etc/passwd",

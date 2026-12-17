@@ -129,10 +129,12 @@ pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// The window, on `tab` (GNOME's composer opens Preferences on Composing).
-/// An account page that is open keeps the window as it is.
+/// An account page that is open keeps the window as it is. An extension's
+/// page shown earlier gives way to the tab.
 pub(super) fn open_on_tab(state: &mut AppState, tab: PreferencesTab, out: &mut Outcome) {
     open(state, out);
     state.preferences.tab = Some(tab);
+    state.preferences.extension_tab = None;
     refresh(state, out);
 }
 

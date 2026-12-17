@@ -31,6 +31,7 @@ mod delete;
 mod desktop;
 mod drafting;
 mod extension_hooks;
+mod extension_host;
 mod extension_send;
 mod extensions;
 mod folder_pane;

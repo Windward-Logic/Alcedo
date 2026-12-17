@@ -35,6 +35,9 @@ function EchoPage({ host }: ExtensionPageProps) {
     <section className="echo-page">
       <button type="button" className="echo-ping" onClick={ping}>
         Ping
+      </button>{' '}
+      <button type="button" className="echo-host-ask" onClick={() => host.send({ type: 'AskHost' })}>
+        Echo host
       </button>
       <p className="echo-answer" role="status">
         {answer}
@@ -157,6 +160,17 @@ function EchoGroup({ host }: ExtensionPageProps) {
   );
 }
 
+/** The group under Composing: only its words, to show that a tab other than General mounts groups. */
+function EchoComposingGroup() {
+  return (
+    <section className="prefs-group echo-composing-group">
+      <div className="prefs-group-header">
+        <h3 className="prefs-group-title">Echo composing group</h3>
+      </div>
+    </section>
+  );
+}
+
 /** What "Echo tool" sends: the body's length for one composer, never the body. */
 interface ToolState {
   type: 'Tool';
@@ -201,6 +215,6 @@ export const echo: WebExtension = {
   preferencesPages: { echo: EchoPage },
   overlays: EchoOverlay,
   readerBars: EchoBar,
-  preferencesGroups: { group: EchoGroup },
+  preferencesGroups: { group: EchoGroup, composing: EchoComposingGroup },
   composerTools: EchoComposerTool,
 };

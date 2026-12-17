@@ -351,7 +351,10 @@ impl AppState {
             )),
             OpenMenu::Folder(target) => folder_menus::dto(self, target),
             OpenMenu::Columns => Some(column_menu_dto(&action_context(self))),
-            OpenMenu::Main => Some(main_menu_dto(&action_context(self))),
+            OpenMenu::Main => Some(super::extensions::with_help_items(
+                self,
+                main_menu_dto(&action_context(self)),
+            )),
             OpenMenu::Reply => Some(reply_menu_dto(&action_context(self))),
             OpenMenu::Forward => Some(forward_menu_dto(&action_context(self))),
         }

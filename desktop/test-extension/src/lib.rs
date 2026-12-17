@@ -7,6 +7,8 @@
 //!   row action, the "Echo" Preferences page, the "Echo searches" section
 //!   with its row menu and save item, the reader bar over mail opened in the
 //!   "Echo" list and the "Echo group" switch under General;
+//! - [`EchoHost`] (app side): answers the rules' `Hello` with `Hi`, and a
+//!   toast of the help guide's length;
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
 //!   list from the stored Inbox;
 //! - the web module in `web/`, which draws the Preferences page and group,
@@ -15,6 +17,7 @@
 //! Test code, built only into `alcedo-desktop-test-ext`, which is never
 //! bundled or shipped.
 
+mod host;
 mod rules;
 mod sync;
 
@@ -22,6 +25,7 @@ use alcedo_core::ExtensionListId;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+pub use host::EchoHost;
 pub use rules::EchoRules;
 pub use sync::EchoSync;
 
@@ -47,6 +51,23 @@ pub const LIST_LENGTH: u32 = 3;
 pub enum Request {
     Ping { n: u32 },
     Fill { list: ExtensionListId },
+}
+
+/// What the rules ask of the host side (`Effect::Extension`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum HostRequest {
+    /// Answered to the rules with [`HostAnswer::Hi`].
+    Hello,
+    /// Answered with a toast that holds the length of the help guide's text.
+    GuideLength,
+}
+
+/// What the host side tells the rules (`HostContext::tell_rules`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum HostAnswer {
+    Hi,
 }
 
 /// What the engine side tells the rules.

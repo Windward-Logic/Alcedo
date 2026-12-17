@@ -261,6 +261,8 @@ fn start_with_sign_in(fixture: MockFixture, sign_in: SignInSetup) -> Running {
 struct TestExtensions {
     rules: Vec<Box<dyn crate::ExtensionRules + Send>>,
     host: Vec<Arc<dyn crate::HostExtension>>,
+    /// The guide text the host sides may read.
+    guide_text: Arc<str>,
 }
 
 fn start_full(
@@ -323,6 +325,7 @@ fn start_full(
             sign_in,
             opened_attachments: None,
             host_extensions: extensions.host,
+            guide_text: extensions.guide_text,
         },
     );
     Running {
