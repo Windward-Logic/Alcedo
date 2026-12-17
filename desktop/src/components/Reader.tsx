@@ -6,6 +6,7 @@ import type { ReaderDto } from '../bindings/ReaderDto';
 import type { SenderPopoverDto } from '../bindings/SenderPopoverDto';
 import { t } from '../i18n/t';
 import { readerDateLabel } from '../state/dates';
+import { MAIL_FRAME_SANDBOX } from './frameSandbox';
 import { InviteBanner } from './InviteBanner';
 import { OtpBanner } from './OtpBanner';
 import { PgpBanner } from './PgpBanner';
@@ -35,10 +36,7 @@ interface Props {
   send?(intent: Intent): void;
 }
 
-/** Exactly these sandbox flags: links may ask for a new window (which Rust
- * turns into "open in the browser"); no scripts, same-origin, forms or top
- * navigation. */
-export const MAIL_FRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
+export { MAIL_FRAME_SANDBOX };
 
 export function Reader({
   reader,

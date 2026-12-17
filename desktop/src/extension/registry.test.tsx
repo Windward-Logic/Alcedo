@@ -65,6 +65,17 @@ describe('web extensions', () => {
     ]);
   });
 
+  it('a_document_patch_tells_the_frames_of_that_extension_only', () => {
+    const { hosts } = install(['a', 'b']);
+    const result = applyPatch(screen, {
+      seq: screen.seq + 1,
+      kind: { type: 'ExtensionDocument', extension: 'a', id: 'notes', url: 'alcedo-mail://localhost/ext/a/notes?k=ab' },
+    });
+    expect(result.kind).toBe('applied');
+    expect(extensionRegistry.documentUrl(hosts.get('a')!, 'notes')).toBe('alcedo-mail://localhost/ext/a/notes?k=ab');
+    expect(extensionRegistry.documentUrl(hosts.get('b')!, 'notes')).toBeNull();
+  });
+
   it('keeps going when one listener throws', () => {
     const { hosts } = install(['a']);
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});

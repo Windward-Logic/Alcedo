@@ -7,6 +7,7 @@
 //! checked here by the `Origin` header of each IPC request.
 
 use alcedo_app::contract::{HelpTopic, ThemeName};
+use alcedo_app::extension_rules::DOCUMENT_PATH_PREFIX;
 use alcedo_app::mail_document::PREVIEW_PATH_PREFIX;
 use tauri::Url;
 
@@ -104,7 +105,8 @@ pub fn is_trusted_ipc_request(
 
 /// True when the webview (main frame or any frame) may load `url`: the app's
 /// own pages, a mail document, a message's source, the licence notice, a
-/// Markdown preview or a compose editor on the mail origin, and the empty page a frame starts with. Links never navigate:
+/// Markdown preview, an extension's document or a compose editor on the mail
+/// origin, and the empty page a frame starts with. Links never navigate:
 /// they ask for a new window, which the window's new-window handler turns
 /// into an `OpenLink` intent.
 pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
@@ -119,6 +121,7 @@ pub fn may_load(url: &Url, trusted: &TrustedOrigins) -> bool {
         && (url.path().starts_with(MESSAGE_PATH_PREFIX)
             || url.path().starts_with(RAW_SOURCE_PATH_PREFIX)
             || url.path().starts_with(PREVIEW_PATH_PREFIX)
+            || url.path().starts_with(DOCUMENT_PATH_PREFIX)
             || url.path() == THIRD_PARTY_LICENSES_PATH
             || is_editor_page_path(url.path()))
 }
@@ -335,6 +338,26 @@ mod tests {
             "https://example.com/compose/3".to_string(),
         ] {
             assert!(!may_load(&url(&refused), &trusted), "{refused}");
+        }
+    }
+
+    #[test]
+    fn extension_documents_may_load_in_a_frame_but_never_as_the_window() {
+        let trusted = built();
+        let document = url(&format!("{}/ext/echo/notes?k=ab", mail_origin()));
+        assert!(may_load(&document, &trusted));
+        assert!(!may_show_in_main_frame(&document, &trusted));
+        let other = if cfg!(windows) {
+            "alcedo-mail://localhost/ext/echo/notes?k=ab"
+        } else {
+            "http://alcedo-mail.localhost/ext/echo/notes?k=ab"
+        };
+        for refused in [
+            "alcedo-mail://evil/ext/echo/notes?k=ab",
+            "https://example.com/ext/echo/notes?k=ab",
+            other,
+        ] {
+            assert!(!may_load(&url(refused), &trusted), "{refused}");
         }
     }
 

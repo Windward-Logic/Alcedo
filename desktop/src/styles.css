@@ -861,7 +861,8 @@ button:disabled {
 }
 
 .mail-frame,
-.editor-frame {
+.editor-frame,
+.extension-frame {
   width: 100%;
   height: 100%;
   border: none;

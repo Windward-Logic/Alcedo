@@ -160,11 +160,14 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
 }
 
 /** `onExtension` receives the payload of an extension's patch; the page's
- * registry by default, which hands it to that extension only. */
+ * registry by default, which hands it to that extension only. `onDocument`
+ * receives where one of its documents is served now. */
 export function applyPatch(
   screen: Screen,
   patch: Patch,
   onExtension: (extension: string, payload: unknown) => void = (extension, payload) => extensionRegistry.dispatch(extension, payload),
+  onDocument: (extension: string, id: string, url: string) => void = (extension, id, url) =>
+    extensionRegistry.setDocument(extension, id, url),
 ): PatchResult {
   if (patch.seq <= screen.seq) return { kind: 'stale' };
   if (patch.seq !== screen.seq + 1) return { kind: 'gap' };
@@ -281,6 +284,10 @@ export function applyPatch(
     case 'Extension':
       // Nothing on the screen changes; the extension's own page reacts.
       onExtension(kind.extension, kind.payload);
+      break;
+    case 'ExtensionDocument':
+      // Likewise: only that extension's frames look at the address.
+      onDocument(kind.extension, kind.id, kind.url);
       break;
   }
   return { kind: 'applied', screen: next };

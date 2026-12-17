@@ -23,8 +23,8 @@ use super::composing;
 use super::desktop::{notifying, window_state};
 use super::reader::ReaderSlot;
 use super::{
-    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices,
-    preferences, sending, spaces,
+    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, extension_documents,
+    intents, notices, preferences, sending, spaces,
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
@@ -216,6 +216,7 @@ fn apply(
         set_composer_body,
         open_preferences,
         show_space,
+        documents,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -224,6 +225,8 @@ fn apply(
             payload,
         })
     }));
+    // Before the web payloads, which may name a document's address.
+    extension_documents::keep_all(state, name, documents, out);
     for payload in web {
         out.patch(PatchKind::Extension {
             extension: name.to_string(),

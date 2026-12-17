@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { ExtensionFrame } from '../../src/extension';
 import type { ComposerToolProps, ExtensionPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
 
 /** What the Rust side forwards to this page. */
@@ -242,6 +243,9 @@ function EchoSpace({ host }: ExtensionPageProps) {
       <button type="button" className="echo-space-toast" onClick={() => host.toast('Echo space shown')}>
         Echo toast
       </button>
+      <div className="echo-space-document" style={{ height: 260 }}>
+        <ExtensionFrame host={host} id="hostile" title="Echo document" />
+      </div>
     </section>
   );
 }

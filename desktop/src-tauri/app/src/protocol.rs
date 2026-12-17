@@ -18,6 +18,7 @@
 //! document was prepared with remote images allowed.
 
 use alcedo_app::avatar_key::AvatarKey;
+use alcedo_app::extension_rules::DOCUMENT_PATH_PREFIX;
 use alcedo_app::mail_document::{PREVIEW_PATH_PREFIX, PreparedDocument};
 use alcedo_core::{AccountId, MessageId};
 use tauri::http::{Response, StatusCode, header};
@@ -44,6 +45,9 @@ pub trait ResourceStore {
     /// The sources an open "Message Source" dialog of `message` shows, each
     /// with its key. None once the dialog closed.
     fn raw_sources(&self, message: MessageId) -> Vec<(&str, &[u8])>;
+    /// An extension's document: its key and its HTML. Both names are matched
+    /// exactly.
+    fn extension_document(&self, extension: &str, id: &str) -> Option<(&str, &str)>;
 }
 
 /// Answer one request for `path_and_query` (for example `/msg/12?k=…`).
@@ -71,7 +75,61 @@ pub fn build_response(
     if let Some(id) = path.strip_prefix("/raw/") {
         return raw_source_response(id, query, store, frame_ancestors);
     }
+    if let Some(rest) = path.strip_prefix(DOCUMENT_PATH_PREFIX) {
+        return extension_document_response(rest, query, store, frame_ancestors);
+    }
     not_found()
+}
+
+/// An extension's document, `<extension>/<id>` with the key of its address in
+/// `k=`. 404 when no such document is kept (names are matched exactly: a
+/// `%` or a further `/` finds nothing), 403 when the key is missing, wrong
+/// or of an earlier version of the document. The policy loads nothing and
+/// runs nothing, and the page frames it sandboxed.
+fn extension_document_response(
+    rest: &str,
+    query: &str,
+    store: &impl ResourceStore,
+    frame_ancestors: &str,
+) -> Response<Vec<u8>> {
+    let Some((extension, id)) = rest.split_once('/') else {
+        return not_found();
+    };
+    let Some((key, html)) = store.extension_document(extension, id) else {
+        return not_found();
+    };
+    let given = query_value(query, "k").unwrap_or_default();
+    if aws_lc_rs::constant_time::verify_slices_are_equal(given.as_bytes(), key.as_bytes()).is_err()
+    {
+        tracing::debug!("extension document asked for with a wrong key");
+        return forbidden();
+    }
+    with_common_headers(Response::builder())
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            extension_document_csp(frame_ancestors),
+        )
+        .body([DOCUMENT_PREAMBLE, html].concat().into_bytes())
+        .unwrap_or_else(|_| not_found())
+}
+
+/// Put before an extension's HTML so every link asks for a new window, which
+/// the app catches and puts through its link rules (as `BASE_TARGET` does
+/// for a mail). Without it a plain link would try to load in the frame, and
+/// the webview refuses that. It comes first, so the document's own `<base>`
+/// cannot take its place; the policy's `base-uri 'none'` stops one from
+/// moving the document's addresses.
+const DOCUMENT_PREAMBLE: &str = r#"<!DOCTYPE html><base target="_blank">"#;
+
+/// The help page's policy without its script: nothing loads (no picture, no
+/// font, no frame, no connection) and nothing runs, styles in the document
+/// apply, no form or `<base>` is taken, and only the app may frame it.
+pub fn extension_document_csp(frame_ancestors: &str) -> String {
+    format!(
+        "default-src 'none'; img-src 'none'; style-src 'unsafe-inline'; font-src 'none'; \
+         base-uri 'none'; form-action 'none'; frame-ancestors {frame_ancestors}"
+    )
 }
 
 /// A message's source as plain text, under the key of its open dialog. The
@@ -262,6 +320,12 @@ pub(crate) fn with_common_headers(
         .header(header::CACHE_CONTROL, "no-store")
 }
 
+fn forbidden() -> Response<Vec<u8>> {
+    let mut response = not_found();
+    *response.status_mut() = StatusCode::FORBIDDEN;
+    response
+}
+
 pub(crate) fn not_found() -> Response<Vec<u8>> {
     let mut response = Response::new(Vec::new());
     *response.status_mut() = StatusCode::NOT_FOUND;
@@ -307,6 +371,7 @@ mod tests {
         previews: HashMap<(u32, String), PreparedDocument>,
         avatars: HashMap<(AccountId, bool), Vec<u8>>,
         raw: HashMap<MessageId, Vec<(String, Vec<u8>)>>,
+        extension_documents: HashMap<(String, String), (String, String)>,
     }
 
     impl ResourceStore for Store {
@@ -332,6 +397,11 @@ mod tests {
                 .flatten()
                 .map(|(key, bytes)| (key.as_str(), bytes.as_slice()))
                 .collect()
+        }
+        fn extension_document(&self, extension: &str, id: &str) -> Option<(&str, &str)> {
+            self.extension_documents
+                .get(&(extension.to_string(), id.to_string()))
+                .map(|(key, html)| (key.as_str(), html.as_str()))
         }
     }
 
@@ -368,6 +438,110 @@ mod tests {
         assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
         assert_eq!(header_of(&response, header::REFERRER_POLICY), "no-referrer");
         assert_eq!(response.body(), source, "the bytes as they came");
+    }
+
+    /// The document `notes` of the extension `echo`, kept under [`KEY`].
+    fn store_with_extension_document(html: &str) -> Store {
+        let mut store = Store::default();
+        store.extension_documents.insert(
+            ("echo".to_string(), "notes".to_string()),
+            (KEY.to_string(), html.to_string()),
+        );
+        store
+    }
+
+    #[test]
+    fn extension_documents_carry_the_strict_policy() {
+        let html = "<p>hi</p><script>x()</script>";
+        let response = build_response(
+            &format!("/ext/echo/notes?k={KEY}"),
+            &store_with_extension_document(html),
+            ANCESTORS,
+        );
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            String::from_utf8(response.body().clone()).unwrap(),
+            format!("<!DOCTYPE html><base target=\"_blank\">{html}"),
+            "served as it came, after the base that sends links to new windows"
+        );
+        assert_eq!(
+            header_of(&response, header::CONTENT_TYPE),
+            "text/html; charset=utf-8"
+        );
+        // Every directive, in order: the help page's without its script.
+        assert_eq!(
+            header_of(&response, header::CONTENT_SECURITY_POLICY),
+            "default-src 'none'; img-src 'none'; style-src 'unsafe-inline'; font-src 'none'; \
+             base-uri 'none'; form-action 'none'; \
+             frame-ancestors tauri://localhost http://tauri.localhost"
+        );
+        // Nothing names a place to load from or lets script run.
+        let csp = header_of(&response, header::CONTENT_SECURITY_POLICY);
+        let loads = csp.split("frame-ancestors").next().unwrap();
+        for word in [
+            "script-src",
+            "connect-src",
+            "http",
+            "data:",
+            "blob:",
+            "'self'",
+            "*",
+        ] {
+            assert!(!loads.contains(word), "{word} in {loads}");
+        }
+        assert_eq!(header_of(&response, header::REFERRER_POLICY), "no-referrer");
+        assert_eq!(
+            header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+            "nosniff"
+        );
+        assert_eq!(header_of(&response, header::CACHE_CONTROL), "no-store");
+    }
+
+    #[test]
+    fn an_unknown_document_or_a_wrong_key_is_refused() {
+        let store = store_with_extension_document("<p>hi</p>");
+        // Not kept: 404, whatever the key.
+        for path in [
+            format!("/ext/echo/other?k={KEY}"),
+            format!("/ext/other/notes?k={KEY}"),
+            format!("/ext/echo/notes/?k={KEY}"),
+            format!("/ext/echo/notes/x?k={KEY}"),
+            format!("/ext/echo/not%65s?k={KEY}"),
+            format!("/ext/ECHO/notes?k={KEY}"),
+            format!("/ext/echo/../echo/notes?k={KEY}"),
+            format!("/ext/echo?k={KEY}"),
+            format!("/ext/?k={KEY}"),
+            format!("/ext//notes?k={KEY}"),
+        ] {
+            let response = build_response(&path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+            assert!(response.body().is_empty(), "{path}");
+        }
+        // Kept, but no right key: 403 and no document.
+        let upper = KEY.to_uppercase();
+        for path in [
+            "/ext/echo/notes".to_string(),
+            "/ext/echo/notes?k=".to_string(),
+            "/ext/echo/notes?k=wrong".to_string(),
+            "/ext/echo/notes?x=1".to_string(),
+            format!("/ext/echo/notes?k={upper}"),
+            format!("/ext/echo/notes?k={}", &KEY[..31]),
+            format!("/ext/echo/notes?k={KEY}0"),
+            format!("/ext/echo/notes?k={RUN_KEY}"),
+            // The first `k` is the one read.
+            format!("/ext/echo/notes?k=0&k={KEY}"),
+        ] {
+            let response = build_response(&path, &store, ANCESTORS);
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+            assert!(response.body().is_empty(), "{path}");
+            assert_eq!(
+                header_of(&response, header::X_CONTENT_TYPE_OPTIONS),
+                "nosniff"
+            );
+        }
+        // And a mail's address names no extension document.
+        let response = build_response(&format!("/msg/7?k={KEY}"), &store, ANCESTORS);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]

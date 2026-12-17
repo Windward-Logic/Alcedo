@@ -24,6 +24,57 @@ pub const EXTENSION_PAYLOAD_MAX: usize = 64 * 1024;
 /// The longest sidebar section title taken from the page, in characters.
 pub const SECTION_TITLE_MAX_CHARS: usize = 200;
 
+/// The most one [`ExtDocument`] may weigh, in bytes of HTML.
+pub const DOCUMENT_MAX_BYTES: usize = 256 * 1024;
+
+/// How many documents the app keeps for one extension; the oldest is dropped
+/// for a new one.
+pub const DOCUMENTS_PER_EXTENSION_MAX: usize = 16;
+
+/// Where a document is served on the mail origin: `/ext/<extension>/<id>?k=<key>`.
+pub const DOCUMENT_PATH_PREFIX: &str = "/ext/";
+
+/// The longest [`ExtDocument::id`], in bytes.
+pub const DOCUMENT_ID_MAX_LEN: usize = 64;
+
+/// Whether `id` may name a document: 1 to [`DOCUMENT_ID_MAX_LEN`] characters
+/// of `A-Z`, `a-z`, `0-9`, `_` and `-`. It becomes a path segment of the
+/// document's address, so nothing else is let through.
+pub fn is_document_id(id: &str) -> bool {
+    (1..=DOCUMENT_ID_MAX_LEN).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// An HTML document an extension wants shown in a frame of its page (the
+/// SDK's `ExtensionFrame`). The app serves it as it is, under a policy that
+/// runs no script and loads nothing, to a sandboxed frame: it does not
+/// sanitise the markup, so the extension must make untrusted text safe. The
+/// app puts `<base target="_blank">` first, so a click on a link asks for a
+/// new window, which the app's link rules (`Intent::OpenLink`) decide: only
+/// web and mail links leave. Those rules' check of a link's wording against
+/// its address covers the open mail's links only, not a document's.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ExtDocument {
+    /// Unique within the extension; see [`is_document_id`]. A new document
+    /// with the same id takes the old one's place.
+    pub id: String,
+    /// The whole page, at most [`DOCUMENT_MAX_BYTES`].
+    pub html: String,
+}
+
+impl std::fmt::Debug for ExtDocument {
+    /// The id and the size only: a document may hold private text, such as
+    /// the notes of an event.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExtDocument")
+            .field("id", &self.id)
+            .field("bytes", &self.html.len())
+            .finish()
+    }
+}
+
 /// Why the person left an extension's view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewLeave {
@@ -272,6 +323,11 @@ pub struct ExtOutcome {
     /// place of the mail. Let go when it comes from
     /// [`ExtensionRules::space_shown`] or [`ExtensionRules::space_left`].
     pub show_space: Option<String>,
+    /// Documents for its page's frames. Each is checked (id, size) and kept
+    /// (at most [`DOCUMENTS_PER_EXTENSION_MAX`]); the page is told the
+    /// address, in order, before any of `web`. One that fails the check is
+    /// dropped, with a log line that carries no text of it.
+    pub documents: Vec<ExtDocument>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed

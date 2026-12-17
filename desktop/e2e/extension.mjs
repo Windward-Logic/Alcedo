@@ -52,9 +52,20 @@
 //     button pressed and Mail not; the space's button toasts "Echo space shown"; the
 //     rail's Mail brings the mail back; the palette's (Ctrl+K) "Show Echo space" shows it again,
 //     and its rules were told each time (shown 2, left 1).
-import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
+// 25. The echo space shows a document of the extension's in a frame (SDK ExtensionFrame, served at
+//     /ext/echo/hostile?k=): all ten hostile cases of the mock mails, plus a script that plants three
+//     functions, an alert() and a script link, with no sanitising. Last, because reading inside a frame
+//     leaves the list's keys dead. It checks (a) the frame's address and its sandbox flags, (b) the
+//     document loaded, with its own style, (c) the run's request counter saw nothing (and does see a
+//     connection made on purpose), no dialog opened, nothing navigated, one window, (d) `typeof` of
+//     each planted function is "undefined" inside the frame, (e) the plain link opens only through the
+//     link rules (the opener's log has it once) and the javascript: link opens nothing.
+import { readFileSync } from 'node:fs';
+import net from 'node:net';
 
-const [application] = process.argv.slice(2);
+import { desktopBusRecords, fakeDesktop, gv, openApp, pause, waitUntil } from './webdriver.mjs';
+
+const [application, counterLog] = process.argv.slice(2);
 if (process.env.ALCEDO_MOCK) throw new Error('extension.mjs needs the real engine: run it through seeded.sh');
 
 const app = await openApp(application);
@@ -591,6 +602,89 @@ try {
   };
   if (shown.rows !== 3) throw new Error(`the Echo list holds ${shown.rows} rows in Conversations mode`);
   console.log(`extension: Conversations mode, Echo list ${JSON.stringify(shown)}`);
+
+  // 25. The echo space's document frame. Last: reading inside a frame leaves the list's keys dead.
+  const counterHits = () => readFileSync(counterLog, 'utf8').split('\n').filter(Boolean);
+  const openedLinks = () => readFileSync(process.env.E2E_OPENED_LOG, 'utf8').split('\n').filter(Boolean);
+  const startUrl = await app.url();
+  await app.click(await element('nav.rail .rail-button[aria-label="Echo space"]'));
+  const frameSelector = '.echo-space-document iframe.extension-frame';
+  const frameState = await waitUntil('the document frame', () =>
+    value(`(() => {
+      const frame = document.querySelector('${frameSelector}');
+      return frame ? { src: frame.getAttribute('src'), sandbox: frame.getAttribute('sandbox'), title: frame.getAttribute('title'), referrer: frame.getAttribute('referrerpolicy') } : null;
+    })()`),
+  );
+  if (!/^alcedo-mail:\/\/localhost\/ext\/echo\/hostile\?k=[0-9a-f]{32}$/.test(frameState.src)) {
+    throw new Error(`the document frame's address is ${frameState.src}`);
+  }
+  if (frameState.sandbox !== 'allow-popups allow-popups-to-escape-sandbox' || frameState.referrer !== 'no-referrer') {
+    throw new Error(`the document frame's flags: ${JSON.stringify(frameState)}`);
+  }
+  console.log('extension: document frame at /ext/echo/hostile with the mail frame\'s sandbox flags');
+  // The frame's content, read from inside it.
+  const inFrame = async (script) => {
+    await app.frame(await element(frameSelector));
+    try {
+      return await app.run(script);
+    } finally {
+      await app.topFrame();
+    }
+  };
+  const loaded = await waitUntil('the document to load in its frame', () =>
+    inFrame(`const probe = document.getElementById('probe');
+             return probe ? { text: probe.textContent, color: getComputedStyle(probe).color, cases: document.querySelectorAll('.case').length } : null;`).catch(() => null),
+  );
+  // Let the frame try everything it is going to try.
+  await pause(1500);
+  if (loaded.text !== 'Echo document' || loaded.color !== 'rgb(1, 2, 3)' || loaded.cases !== 10) {
+    throw new Error(`the document did not load as sent: ${JSON.stringify(loaded)}`);
+  }
+  const planted = await inFrame(`return ['plantedScript', 'plantedHandler', 'plantedLink'].map((name) => typeof window[name])`);
+  if (planted.join(',') !== 'undefined,undefined,undefined') throw new Error(`a planted function exists: ${planted}`);
+  // Positive control: a function the driver itself plants is seen by the same `typeof`.
+  const control = await inFrame(`window.plantedByDriver = function () {}; return typeof window.plantedByDriver`);
+  if (control !== 'function') throw new Error(`the check cannot see a function in the frame: ${control}`);
+  const top = await app.run(`return ['plantedScript', 'plantedHandler', 'plantedLink'].map((name) => typeof window[name])`);
+  if (top.join(',') !== 'undefined,undefined,undefined') throw new Error(`a planted function reached the page: ${top}`);
+  if (await app.alertOpen()) throw new Error('a dialog opened from the document');
+  const blocked = counterHits();
+  if (blocked.length > 0) throw new Error(`the request counter saw the document: ${blocked.join(', ')}`);
+  if ((await app.url()) !== startUrl) throw new Error(`the window navigated to ${await app.url()}`);
+  if ((await app.windows()).length !== 1) throw new Error(`${(await app.windows()).length} windows open`);
+  // Positive control: the counter does see a connection made on purpose.
+  await new Promise((resolve, reject) => {
+    const socket = net.connect(18443, '127.0.0.1', () => resolve(socket.destroy()));
+    socket.on('error', reject);
+  });
+  await waitUntil('the counter to see the control connection', () => (counterHits().length > 0 ? counterHits() : null));
+  console.log(`extension: document frame, the counter saw nothing (control saw ${JSON.stringify(counterHits())}), no dialog, no navigation, planted functions ${JSON.stringify(planted)}`);
+
+  // Links: the plain one reaches the opener through the link rules, once; the script link, never.
+  await app.run(`document.querySelector('${frameSelector}').scrollIntoView({ block: 'end' })`);
+  const clickInFrame = async (selector) => {
+    await app.frame(await element(frameSelector));
+    try {
+      await app.click(await element(selector));
+    } finally {
+      await app.topFrame();
+    }
+  };
+  const before = openedLinks().length;
+  await clickInFrame('#script-link');
+  await pause(1500);
+  if (openedLinks().length !== before) throw new Error(`the script link opened ${openedLinks().slice(before)}`);
+  await clickInFrame('#plain-link');
+  const links = await waitUntil('the opener call', () => (openedLinks().length > before ? openedLinks().slice(before) : null));
+  await pause(1500);
+  const linksNow = openedLinks().slice(before);
+  if (linksNow.length !== 1 || linksNow[0] !== 'https://example.org/echo-link') {
+    throw new Error(`the opener got ${JSON.stringify(linksNow)}`);
+  }
+  if (await app.alertOpen()) throw new Error('a dialog opened from a link');
+  if (await value(`Boolean(document.querySelector('[role=alertdialog]'))`)) throw new Error('a link asked a question');
+  if ((await app.url()) !== startUrl || (await app.windows()).length !== 1) throw new Error('a link moved the window');
+  console.log(`extension: document frame links, the plain link reached the opener once ${JSON.stringify(links)}, the script link opened nothing`);
 } finally {
   await app.close();
 }

@@ -1010,6 +1010,14 @@ pub enum PatchKind {
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         payload: Box<serde_json::Value>,
     },
+    /// Where the document `id` of the extension `extension` is served now.
+    /// The address changes with the document's bytes, so a frame shows the
+    /// latest one. Only that extension's frames use it.
+    ExtensionDocument {
+        extension: String,
+        id: String,
+        url: String,
+    },
     /// The extensions' sidebar rows now.
     ExtensionRows {
         rows: Vec<ExtensionRowDto>,

@@ -1,4 +1,5 @@
 // What a web extension imports.
+export { ExtensionFrame, type ExtensionFrameProps } from './ExtensionFrame';
 export type {
   ComposerToolHost,
   ComposerToolProps,

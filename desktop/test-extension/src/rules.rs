@@ -3,11 +3,12 @@
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
     ActionIcon, ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon,
-    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec,
+    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtDocument,
     ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal,
     ExtensionRules, SearchSaveContext, SelectedMessage, SentFacts, SpaceSpec, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
+use alcedo_app::mock_rich::HOSTILE_CASES;
 use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use serde::Deserialize;
@@ -41,6 +42,11 @@ const TOOL: &str = "tool";
 const TOOL_LETTER: char = 'e';
 /// The "Echo space" on the rail, and its web component.
 const SPACE: &str = "space";
+/// The id of the echo space's document, which holds the hostile cases.
+const DOCUMENT: &str = "hostile";
+/// The address every hostile case tries to reach, as the mock server's tracker
+/// is swapped for the end-to-end run's counter (raw TCP on this port).
+const COUNTED_TRACKER: &str = "https://127.0.0.1:18443";
 /// What "Echo upper" adds to an HTML body, which the app must take out.
 const HOSTILE_TAIL: &str = r#"<p onclick="echo()">echo</p><script>echo()</script>"#;
 
@@ -126,7 +132,12 @@ impl EchoRules {
             }
             PageRequest::Notify => return self.notice(),
             PageRequest::AskHost => return host_request(&HostRequest::Hello),
-            PageRequest::GetSpace => return self.space_state(),
+            PageRequest::GetSpace => {
+                return ExtOutcome {
+                    documents: vec![hostile_document()],
+                    ..self.space_state()
+                };
+            }
         };
         ExtOutcome {
             web,
@@ -192,6 +203,42 @@ fn echo_view(id: ExtensionListId) -> MailViewSpec {
         empty_description: None,
         header_toggle: None,
         handles_delete: true,
+    }
+}
+
+/// A page that tries everything the policy and the sandbox must stop: all ten
+/// hostile cases of the mock mails, pointed at the run's request counter,
+/// and three that plant a function, a dialog and a style a script would
+/// change. The extension does no sanitising, which is the point: the app's
+/// policy is the only wall. It ends with a plain link, which must reach the
+/// opener through the app's link rules and nothing else.
+fn hostile_document() -> ExtDocument {
+    let cases: String = HOSTILE_CASES
+        .iter()
+        .map(|case| {
+            format!(
+                "<div class=\"case\" data-case=\"{}\">{}</div>",
+                case.name, case.html
+            )
+        })
+        .collect();
+    let planted = format!(
+        "<script>window.plantedScript = function () {{}}; alert('echo'); \
+         new Image().src = '{COUNTED_TRACKER}/hit?planted-script'</script>\
+         <img src=\"x\" onerror=\"window.plantedHandler = function () {{}}\">\
+         <a id=\"script-link\" href=\"javascript:window.plantedLink = function () {{}}\">script link</a>"
+    );
+    let html = format!(
+        "<html><head><title>Echo document</title>\
+         <style>#probe {{ color: rgb(1, 2, 3); }}</style></head><body>\
+         <h1 id=\"probe\">Echo document</h1>{planted}{cases}\
+         <p><a id=\"plain-link\" href=\"https://example.org/echo-link\">plain link</a></p>\
+         </body></html>"
+    )
+    .replace("https://tracker.invalid", COUNTED_TRACKER);
+    ExtDocument {
+        id: DOCUMENT.into(),
+        html,
     }
 }
 
@@ -628,7 +675,27 @@ fn to_value(request: &Request) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use alcedo_app::extension_rules::{DOCUMENT_MAX_BYTES, is_document_id};
+
     use super::*;
+
+    #[test]
+    fn the_echo_document_holds_every_hostile_case_and_fits_the_app_limits() {
+        let document = hostile_document();
+        assert!(is_document_id(&document.id));
+        assert!(document.html.len() <= DOCUMENT_MAX_BYTES);
+        for case in HOSTILE_CASES {
+            let wanted = case
+                .html
+                .replace("https://tracker.invalid", COUNTED_TRACKER);
+            assert!(document.html.contains(&wanted), "{}", case.name);
+        }
+        assert!(
+            !document.html.contains("tracker.invalid"),
+            "every address is the counter's"
+        );
+        assert!(document.html.contains(r#"id="plain-link""#));
+    }
 
     #[test]
     fn echo_reorder_swaps_its_rows() {

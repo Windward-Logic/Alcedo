@@ -105,6 +105,10 @@ impl ResourceStore for Served<'_> {
     fn raw_sources(&self, message: MessageId) -> Vec<(&str, &[u8])> {
         self.state.raw_sources(message)
     }
+
+    fn extension_document(&self, extension: &str, id: &str) -> Option<(&str, &str)> {
+        self.state.extension_document(extension, id)
+    }
 }
 
 impl ResourceCache {

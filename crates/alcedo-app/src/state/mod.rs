@@ -32,6 +32,7 @@ mod deleting;
 pub mod desktop;
 mod drafting;
 mod events;
+mod extension_documents;
 mod extensions;
 mod folder_editing;
 mod folder_menus;
@@ -488,6 +489,8 @@ pub struct AppState {
     extras: reader_extras::ReaderExtras,
     /// The extensions' rules, and what of theirs the screen last showed.
     extensions: extensions::Extensions,
+    /// The documents the extensions show in frames, served by the desktop.
+    extension_documents: extension_documents::ExtensionDocuments,
     spaces: spaces::Spaces,
 }
 
@@ -559,6 +562,7 @@ impl AppState {
             invites: invites::Invites::default(),
             extras: reader_extras::ReaderExtras::default(),
             extensions: extensions::Extensions::default(),
+            extension_documents: extension_documents::ExtensionDocuments::default(),
             spaces: spaces::Spaces::default(),
         };
         // What the first snapshot holds is not news to send.
