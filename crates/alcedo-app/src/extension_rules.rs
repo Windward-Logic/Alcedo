@@ -79,6 +79,13 @@ pub struct SentFacts {
     pub account: AccountId,
     /// The Message-ID header as sent; empty when unknown.
     pub message_id_hdr: String,
+    /// The thread of the message this one replies to or forwards; `None`
+    /// for a new message, and for a reply opened again from a draft that was
+    /// saved without a thread. Answers to a reply are filed under that
+    /// thread, not under the new message's own Message-ID, so an extension
+    /// that needs the thread of a `None` falls back to looking it up by
+    /// `message_id_hdr`.
+    pub thread_id: Option<ThreadId>,
 }
 
 /// A desktop notification an extension asks for.
@@ -479,6 +486,15 @@ pub trait ExtensionRules {
     /// The message action `id`, on the selected messages.
     fn run_message_action(&mut self, _id: &str, _selection: &[MessageId]) -> ExtOutcome {
         ExtOutcome::default()
+    }
+
+    /// [`Self::run_message_action`] with what the rules were told of each
+    /// selected message (the same facts [`Self::message_action_enabled`]
+    /// saw), so an action need not remember the selection between the two
+    /// calls. The app calls this one; the default hands on the ids.
+    fn run_message_action_with(&mut self, id: &str, selection: &[SelectedMessage]) -> ExtOutcome {
+        let ids: Vec<MessageId> = selection.iter().map(|message| message.id).collect();
+        self.run_message_action(id, &ids)
     }
 
     fn address_actions(&self) -> Vec<ExtActionSpec> {

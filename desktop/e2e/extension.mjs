@@ -30,7 +30,8 @@
 // 14. The same with a typed date and time, after one the extension refuses.
 // 15. A double click on a row of the Echo list opens the extension's draft.
 // 16. Delete in the Echo list goes to the extension, not to Trash.
-// 17. Outside the Echo list the row menu shows "Echo" disabled.
+// 17. Outside the Echo list the row menu shows "Echo" disabled, and Delete
+//     Permanently enabled (inside the list, which handles Delete, it is disabled).
 // 18. The Send button's menu offers "Echo later…": after a preset, the composer
 //     closes and the message goes to the extension, which only toasts its subject;
 //     nothing is sent (an offline send here would fail at once).
@@ -43,6 +44,9 @@
 // 21. The Composing tab has the "Echo composing group", and General does not.
 // 22. The main menu has "Echo guide" right after "Help"; it runs through the rules to
 //     the host side, whose toast holds the length of the guide's text.
+// 23. "Echo later…" on a message with no subject: the question "Send Without a
+//     Subject?" is declined with Keep Editing, so the extension is told the send
+//     was cancelled and shows "Echo later cancelled"; the message stays open.
 import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -172,6 +176,10 @@ try {
   await waitUntil('the Echo toast', () =>
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith('Echo: '))`),
   );
+  // The rules were given the selected message's facts, one message.
+  const echoed = await value(`[...document.querySelectorAll('.toast-text')].map((t) => t.textContent).find((t) => t.startsWith('Echo: '))`);
+  if (echoed !== 'Echo: 1 message(s)') throw new Error(`the Echo toast: ${JSON.stringify(echoed)}`);
+  console.log(`extension: row menu "Echo", toast "${echoed}"`);
 
   const toastStarting = (what) =>
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent.startsWith(${JSON.stringify(what)}))`);
@@ -180,6 +188,10 @@ try {
     waitUntil(what, () => value(`(() => { const found = ${script}; found?.click(); return Boolean(found); })()`));
   const rowMenuItem = (label) =>
     `[...document.querySelectorAll('.menu button[role="menuitem"]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
+  const closeMenu = async () => {
+    await app.run(`document.querySelector('.menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1`);
+    await waitUntil('the menu to close', async () => !(await value(`Boolean(document.querySelector('.menu'))`)));
+  };
   const runFromRowMenu = async (label) => {
     await closeToasts();
     await openMenuOf('.message-list .row:not(.placeholder)');
@@ -283,6 +295,28 @@ try {
   }
   console.log('extension: send menu, "Echo later…" closed the composer, toast "Echo later: Echo later check", nothing sent');
 
+  // 23. "Echo later…" with no subject: the send is stopped at Send's own question.
+  await closeToasts();
+  await app.click(await element('.rail-button[aria-label="Compose"]'));
+  await app.type(await waitUntil('the composer', () => element('.composer input[aria-label="To"]').catch(() => null)), 'bob@example.com');
+  await app.type(await element('textarea[aria-label="Message body"]'), 'See you');
+  await app.click(await element('.composer-send-more'));
+  await press(
+    `[...document.querySelectorAll('.composer-send-choices button[role="menuitem"]')].find((b) => b.textContent === 'Echo later…')`,
+    'Echo later… in the Send menu',
+  );
+  await askedEcho();
+  await pressDialogButton('Echo Monday');
+  await waitUntil('the no-subject question', async () => (await text('.dialog h2')) === 'Send Without a Subject?');
+  await pressDialogButton('Keep Editing');
+  await toast('Echo later cancelled');
+  if (!(await value(`Boolean(document.querySelector('.composer'))`))) throw new Error('the composer closed although the send was cancelled');
+  await app.click(await element('.composer [aria-label="Discard Draft"]'));
+  await waitUntil('the discard question', async () => (await text('.dialog h2')) === 'Discard draft?');
+  await app.click(await element('.dialog-buttons .destructive'));
+  await waitUntil('the composer to close', async () => !(await value(`Boolean(document.querySelector('.composer'))`)));
+  console.log('extension: "Echo later…" with no subject, Keep Editing, toast "Echo later cancelled", the composer stays');
+
   // 19. The composer tool, in the main window and in a window of its own.
   await closeToasts();
   const mainWindow = await app.request('GET', '/window');
@@ -363,7 +397,12 @@ try {
   await waitUntil('its window to close', async () => !(await app.windows()).includes(ownWindow), 15_000);
   await app.request('POST', '/window', { handle: mainWindow });
 
-  // 16. Delete goes to the extension; nothing moves to Trash.
+  // 16. Delete goes to the extension; nothing moves to Trash. The list has no
+  // permanent delete.
+  await closeToasts();
+  await openMenuOf('.message-list .row:not(.placeholder)');
+  await waitUntil('Delete Permanently disabled in the Echo list', () => value(`${rowMenuItem('Delete Permanently…')}?.disabled === true`));
+  await closeMenu();
   await runFromRowMenu('Delete');
   await toast('Echo delete');
   await waitUntil('two rows in the Echo list', async () => (await rows()) === 2);
@@ -382,9 +421,9 @@ try {
   await closeToasts();
   await openMenuOf('.message-list .row:not(.placeholder)');
   await waitUntil('Echo disabled in the row menu', () => value(`${rowMenuItem('Echo')}?.disabled === true`));
-  console.log('extension: enabled, "Echo" is disabled outside the Echo list');
-  await app.run(`document.querySelector('.menu').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return 1`);
-  await waitUntil('the menu to close', async () => !(await value(`Boolean(document.querySelector('.menu'))`)));
+  await waitUntil('Delete Permanently enabled outside the Echo list', () => value(`${rowMenuItem('Delete Permanently…')}?.disabled === false`));
+  console.log('extension: enabled, "Echo" is disabled outside the Echo list; "Delete Permanently" is disabled only inside it');
+  await closeMenu();
 
   // 12, the click: from another message, back to the notified one.
   await app.run(`[...document.querySelectorAll('.message-list .row:not(.placeholder)')].at(-1).click(); return 1`);

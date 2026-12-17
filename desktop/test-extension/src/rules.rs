@@ -352,7 +352,7 @@ impl ExtensionRules for EchoRules {
         id != ECHO_ACTION || view == Some(LIST)
     }
 
-    fn run_message_action(&mut self, id: &str, selection: &[MessageId]) -> ExtOutcome {
+    fn run_message_action_with(&mut self, id: &str, selection: &[SelectedMessage]) -> ExtOutcome {
         match id {
             ECHO_ACTION => toast(format!("Echo: {} message(s)", selection.len())),
             WHEN_ACTION => when_question(None, None),
@@ -480,11 +480,16 @@ impl ExtensionRules for EchoRules {
         Some(action(SENT_ACTION, "Echo sent"))
     }
 
-    fn run_sent_toast_action(&mut self, id: &str, _sent: &SentFacts) -> ExtOutcome {
+    fn run_sent_toast_action(&mut self, id: &str, sent: &SentFacts) -> ExtOutcome {
         if id != SENT_ACTION {
             return ExtOutcome::default();
         }
-        toast("Echo sent ran")
+        let thread = if sent.thread_id.is_some() {
+            "thread"
+        } else {
+            "no thread"
+        };
+        toast(format!("Echo sent ran: {thread}"))
     }
 
     fn preferences_pages(&self) -> Vec<ExtensionPageSpec> {

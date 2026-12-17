@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use alcedo_core::{Envelope, MessageId, MessageListMode, SpecialUse, UiCommand, folder_is_mutable};
 use chrono::{DateTime, TimeZone};
 
-use super::{AppState, IntentError, Outcome, folder_menus};
+use super::{AppState, IntentError, Outcome, extensions, folder_menus};
 use crate::actions::{ActionContext, Overrides, ViewFolder};
 use crate::contract::{PatchKind, SelectMode, Target, ViewKey};
 use crate::message_list::conversations::{ThreadSummary, conversation_change_targets};
@@ -285,6 +285,7 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
             }),
             ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => None,
         },
+        view_handles_delete: extensions::handles_delete(state),
         show_preview: state.settings.show_message_preview,
         // The setting, which "Group by Conversation" shows and switches, even
         // over an extension's list kept in its own shape.

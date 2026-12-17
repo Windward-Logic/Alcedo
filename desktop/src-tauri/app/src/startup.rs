@@ -151,9 +151,9 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
         std::env::var("ALCEDO_MOCK").ok().as_deref(),
         std::env::var("ALCEDO_MOCK_TRACKER").ok().as_deref(),
     );
-    // Any set value, even one that is not UTF-8, is another database: it
-    // must never get the default run's instance name.
-    let database = std::env::var_os("ALCEDO_DB").map(|path| path.to_string_lossy().into_owned());
+    // Read as the store reads it (a value that is not UTF-8 counts as unset),
+    // so the two never disagree about which database is open.
+    let database = std::env::var("ALCEDO_DB").ok();
     let kind = choose::run_kind(choice.is_mock(), cfg!(debug_assertions), in_e2e_sandbox());
     let choices = choose::choose(kind, Os::current(), database.as_deref());
     let e2e = E2eSwitches::for_run(kind, |name| std::env::var_os(name));

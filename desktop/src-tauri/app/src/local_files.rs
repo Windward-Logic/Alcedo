@@ -102,7 +102,7 @@ pub fn opened_attachments_folder_now(mock: bool, config_dir: Option<&Path>) -> O
     let base = dirs
         .as_ref()
         .map(|dirs| dirs.runtime_dir().unwrap_or(dirs.cache_dir()));
-    let database = std::env::var_os("ALCEDO_DB").map(PathBuf::from);
+    let database = std::env::var("ALCEDO_DB").ok().map(PathBuf::from);
     opened_attachments_folder(mock, config_dir, base, database.as_deref())
 }
 
@@ -121,7 +121,7 @@ pub fn wipe_opened_attachments(folder: &Path) {
 pub fn draft_store(mock: bool, config_dir: Option<&Path>) -> Option<DraftStore> {
     let data_local_dir =
         directories::BaseDirs::new().map(|dirs| dirs.data_local_dir().to_path_buf());
-    let database = std::env::var_os("ALCEDO_DB").map(PathBuf::from);
+    let database = std::env::var("ALCEDO_DB").ok().map(PathBuf::from);
     drafts_folder(
         mock,
         config_dir,

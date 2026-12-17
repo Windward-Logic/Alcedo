@@ -42,7 +42,7 @@ use std::collections::HashMap;
 
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
 use alcedo_core::{
-    AccountId, ComposeDraft, MessageId, QueuedSend, QueuedSendId, SendState, UiCommand,
+    AccountId, ComposeDraft, MessageId, QueuedSend, QueuedSendId, SendState, ThreadId, UiCommand,
     resolve_compose_from_text,
 };
 use alcedo_i18n::{ntr, tr, trf, trs};
@@ -150,6 +150,14 @@ impl Held {
         match self {
             Held::Written { composer, .. } => composer.account,
             Held::Made { draft, .. } => draft.account_id,
+        }
+    }
+
+    /// The thread of the mail this one replies to or forwards.
+    fn thread(&self) -> Option<ThreadId> {
+        match self {
+            Held::Written { composer, .. } => composer.thread(),
+            Held::Made { draft, .. } => draft.thread_id,
         }
     }
 }
@@ -738,6 +746,7 @@ fn say_sent(
     let facts = SentFacts {
         account: held.account(),
         message_id_hdr,
+        thread_id: held.thread(),
     };
     let text = sent_toast_title(Some(email));
     match extensions::sent_toast_action(state, &facts) {

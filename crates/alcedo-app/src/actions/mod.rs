@@ -111,6 +111,9 @@ pub struct ActionContext {
     pub account: Option<AccountId>,
     /// The folder on screen, when the view is one folder.
     pub view_folder: Option<ViewFolder>,
+    /// The view on screen is an extension's, and its Delete is the
+    /// extension's own: there is no permanent delete (as in GNOME).
+    pub view_handles_delete: bool,
     pub show_preview: bool,
     /// The list groups replies into conversations.
     pub grouped: bool,

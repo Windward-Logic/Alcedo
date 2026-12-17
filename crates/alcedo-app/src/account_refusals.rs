@@ -15,7 +15,7 @@ const IDENTITY_EMAIL_TAKEN: &str = "store: identity email already exists";
 
 /// How the desktop app's own secret stores (macOS, Windows) begin the plain
 /// errors they send, which the keyring lines (1361-1397) pass on as they are:
-/// `desktop/src-tauri/src/secret_stores/unavailable.rs:26`,
+/// `desktop/src-tauri/app/src/secret_stores/unavailable.rs`,
 /// `secret_stores/keychain.rs` (`CALL_STOPPED`) and `secret_vault/mod.rs`
 /// (`VaultError`). The desktop's `every_secret_store_refusal_ends_a_save`
 /// proves each one is here.

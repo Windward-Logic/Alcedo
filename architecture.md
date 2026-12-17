@@ -165,7 +165,7 @@ reason to add a stable hook instead.
 |---|---|---|
 | Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
 | UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
-| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars` and `onPatch`) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
+| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools` and `onPatch`) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |
@@ -176,11 +176,37 @@ The per-table store functions are the most likely to break an extension, because
 an extension that calls them inside `extension_read` / `extension_write` must be rebuilt and retested against
 every new tag.
 
-The desktop hooks in `ExtensionRules` cover: views (opened, left, header toggle), sidebar sections and reordering, row
-and search-save menus, message and address actions, changed mail and contacts, the message in the main reader,
-approving a contact on reply, holding back a notification, and Preferences pages and groups. Two extensions may not
-share a name, and a name may not hold `:`; the desktop app stops at start-up otherwise. A list the extension sends
-keeps its shape (flat or grouped) in either list mode. `alcedo_sync::extension` lets an extension ask an account's
+The desktop hooks in `ExtensionRules` cover:
+
+- **Views and lists:** views (opened, left, header toggle), sidebar sections and reordering, row and search-save
+  menus, and in an extension's own view Delete (`delete_in_view`) and a double click (`activate_in_view`). A view with
+  `handles_delete` has no Delete Permanently.
+- **Messages:** message actions, with `message_action_enabled` and `run_message_action_with` (it gets the same
+  `SelectedMessage` facts as the enabled check; `run_message_action` is the older form, which gets ids only), address
+  actions, changed mail and contacts, the message in the main reader, approving a contact on reply, and holding back
+  a notification.
+- **Sending:** the sent toast's button (`sent_toast_action`, `run_sent_toast_action`; `SentFacts` has the account, the
+  Message-ID and the thread of the message a reply or forward answers, `None` for a new message), toasts with Undo
+  (`ExtOutcome.undo_toast`, `undo`), and date and time questions (`ExtOutcome.ask_date_time`, `answered`). The
+  composer's Send menu offers other ways to send (`send_menu`, `run_send_action`). A message is handed over with
+  `ExtOutcome.send_composer`: the app runs Send's checks and questions first, then calls `send_with_draft`, or
+  `send_cancelled` when a check or an answer stops it.
+- **Composer:** composer tools, which are buttons in every composer (`composer_tools`, `run_composer_tool`, which
+  gets `ComposerFacts` with the body as the app holds it). A tool changes the body only through
+  `ExtOutcome.set_composer_body`; an HTML body is made safe first, as one from the HTML source view is.
+- **Host side and help:** `HostContext::tell_rules` hands a payload from the host side to the same extension's
+  `ExtensionRules::host_replied`; `HostContext::help_guide_text` returns the plain text of the guide the app serves.
+  Main-menu items after "Help" come from `help_actions` and `run_help_action`.
+- **Preferences:** pages and groups. A group names the built-in tab it goes under (`ExtensionGroupSpec.tab`:
+  General or Composing). `ExtOutcome.open_preferences` opens Preferences on a built-in tab.
+- **Outcomes:** `ExtOutcome` also carries toasts, notifications (`notify`), a draft to open (`open_draft`), and
+  payloads to the extension's engine, web and host sides. The web slots are `preferencesPages`, `preferencesGroups`,
+  `overlays`, `readerBars`, `composerTools` (with `ComposerToolHost`, whose `runComposerTool` sends the composer's
+  body first) and `onPatch`.
+
+Two extensions may not share a name, and a name may not hold `:`; the desktop app stops at start-up otherwise. A list
+the extension sends keeps its shape (flat or grouped) in either list mode, and a notification's click that waits for
+such a list takes it as the list it waited for. `alcedo_sync::extension` lets an extension ask an account's
 server for a search (refused while the account is offline) and send a draft and await the result
 (`SyncContext::send_draft`, `SendOutcome`). The incidental UI items above are candidates for stable hooks: OAuth sign-in for non-mail
 accounts (`launch_auth_url`, `oauth_provider_config`) belongs in `alcedo-oauth`, and opening an attachment, the

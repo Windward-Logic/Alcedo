@@ -10,6 +10,23 @@ use super::list::list_kind_matches_view;
 use super::{AppState, IntentError, Outcome, deleting, extensions};
 use crate::contract::{PatchKind, ViewKey};
 
+/// Whether the view on screen takes a full list of `kind` that is grouped
+/// (`mode` is conversation) or not. The one rule for it: the list of the
+/// other mode is turned down, except an extension's list for its own view,
+/// which is shown in the shape the extension sent it.
+pub(super) fn accepts_list(
+    state: &AppState,
+    kind: EnvelopeListKind,
+    mode: MessageListMode,
+) -> bool {
+    let is_searching = state.search.is_some();
+    if !list_kind_matches_view(state.view, kind, is_searching) {
+        return false;
+    }
+    let is_extensions_own = matches!(kind, EnvelopeListKind::Extension(_)) && !is_searching;
+    is_extensions_own || state.list_mode() == mode
+}
+
 /// A full list from the engine, grouped (`mode` is conversation) or not. The
 /// list of the other mode only counts as news of what is still in the store,
 /// except an extension's list for its own view: as in GNOME, that one is
@@ -26,17 +43,15 @@ pub(super) fn list_replaced<Tz: TimeZone>(
     // delete is done.
     deleting::confirm_from_replacement(state, kind, &envelopes, out);
     state.removals.listed(&envelopes);
-    let is_searching = state.search.is_some();
-    if !list_kind_matches_view(state.view, kind, is_searching) {
+    if !accepts_list(state, kind, mode) {
         return;
     }
-    match kind {
-        // Before `list_order` below, which arranges the rows by this shape.
-        EnvelopeListKind::Extension(list) if !is_searching => {
-            state.extension_list_mode = Some((list, mode));
-        }
-        _ if state.list_mode() != mode => return,
-        _ => {}
+    let is_searching = state.search.is_some();
+    // Before `list_order` below, which arranges the rows by this shape.
+    if let EnvelopeListKind::Extension(list) = kind
+        && !is_searching
+    {
+        state.extension_list_mode = Some((list, mode));
     }
     // A folder's first answer can be empty while the engine fetches.
     if !envelopes.is_empty() || is_searching || state.view == ViewKey::Everything {

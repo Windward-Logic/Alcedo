@@ -107,6 +107,12 @@ fn has_selection(context: &ActionContext) -> bool {
     context.selected > 0
 }
 
+/// Permanent delete needs a selection, and a view that leaves Delete to the
+/// app.
+fn can_delete_permanently(context: &ActionContext) -> bool {
+    has_selection(context) && !context.view_handles_delete
+}
+
 /// Reply and Forward take exactly one message. Like every rule of a toolbar
 /// button it reads only the selection (see `MAIL_BUTTONS`).
 fn has_one_selected(context: &ActionContext) -> bool {
@@ -443,7 +449,7 @@ pub const ACTIONS: &[ActionSpec] = &[
             ActionIcon::Delete,
             &["permanent", "expunge"],
         ),
-        enabled_when: has_selection,
+        enabled_when: can_delete_permanently,
         intent: |_| Some(Intent::DeletePermanently),
         ..PLAIN
     },

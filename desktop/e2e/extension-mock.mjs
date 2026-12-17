@@ -5,7 +5,8 @@
 //     ALCEDO_MOCK=1 e2e/headless.sh e2e/run-e2e.sh extension-mock.mjs
 //
 // 1. Write a message and send it: "Message sent" offers "Echo sent".
-// 2. Pressing it shows the extension's toast.
+// 2. Pressing it shows the extension's toast, which says no thread came with a
+//    new message; the same on a reply says one did (the sent toast's thread).
 // 3. Ctrl+Shift+R does not reload the page (WebKitGTK), in a field of the main
 //    window and in the composer.
 // 4. The composer tool's keys (Ctrl+Shift+E) open the echo panel from the
@@ -38,8 +39,23 @@ try {
   await waitUntil('"Echo sent" on the sent toast', () => value(`Boolean(${button})`), 60_000);
   console.log(`extension-mock: the sent toast offers "Echo sent": ${JSON.stringify(await toasts())}`);
   await app.run(`${button}.click(); return 1`);
-  await waitUntil('the extension toast', async () => (await toasts()).includes('Echo sent ran'));
-  console.log('extension-mock: "Echo sent" ran the extension');
+  await waitUntil('the extension toast', async () => (await toasts()).includes('Echo sent ran: no thread'));
+  console.log('extension-mock: "Echo sent" ran the extension, toast "Echo sent ran: no thread"');
+
+  // A reply is filed under the thread of the mail it answers.
+  await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+  await waitUntil('the toasts to be closed', async () => (await toasts()).length === 0);
+  await app.click(await element('.message-list .row:not(.placeholder)'));
+  await app.click(await waitUntil('the Reply button', () => app.find('xpath', `//div[@role='toolbar']//button[normalize-space()='Reply']`).catch(() => null)));
+  await waitUntil('the reply composer', () => element('.composer .composer-send').catch(() => null));
+  await app.click(await element('.composer-send'));
+  await waitUntil('"Echo sent" on the reply\'s sent toast', () => value(`Boolean(${button})`), 60_000);
+  await app.run(`${button}.click(); return 1`);
+  await waitUntil('the extension toast for the reply', async () => (await toasts()).includes('Echo sent ran: thread'));
+  console.log('extension-mock: "Echo sent" on a reply ran the extension, toast "Echo sent ran: thread"');
+  // The toasts would cover the composer's buttons below.
+  await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+  await waitUntil('the toasts to be closed', async () => (await toasts()).length === 0);
 
   const chord = (keys) =>
     app.request('POST', '/actions', {

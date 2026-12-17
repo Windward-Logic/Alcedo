@@ -34,9 +34,10 @@ use crate::notifications::{
 };
 use crate::pending_delete::{DeleteSplit, delete_disposition};
 use crate::state::asking::{self, Ask};
-use crate::state::list::list_kind_matches_view;
 use crate::state::reader_extras::reactions::ReactionArrived;
-use crate::state::{AppState, Effect, Outcome, contacts, deleting, extensions, intents, notices};
+use crate::state::{
+    AppState, Effect, Outcome, contacts, conversations, deleting, extensions, intents, notices,
+};
 
 /// A notification's button, from the fixed set this app offers. The
 /// banner itself is `Default`.
@@ -922,24 +923,24 @@ fn withdraw_read(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// Note that the view's list was replaced or merged, as
-/// `conversations::list_replaced` and `folder_appended` take them; a
-/// conversation-mode append only asks for the list again, so it is not one.
+/// `conversations::list_replaced` (through `accepts_list`) and
+/// `folder_appended` take them; a conversation-mode append only asks for the
+/// list again, so it is not one.
 fn note_list_for_opening(state: &mut AppState, event: &SyncEvent) {
     if state.desktop.notifying.opening.is_none() {
         return;
     }
-    let mode = state.list_mode();
     let lists_the_view = match event {
         SyncEvent::EnvelopesReplaced { kind, .. } => {
-            mode == MessageListMode::Flat
-                && list_kind_matches_view(state.view, *kind, state.search.is_some())
+            conversations::accepts_list(state, *kind, MessageListMode::Flat)
         }
         SyncEvent::ConversationsReplaced { kind, .. } => {
-            mode == MessageListMode::Conversation
-                && list_kind_matches_view(state.view, *kind, state.search.is_some())
+            conversations::accepts_list(state, *kind, MessageListMode::Conversation)
         }
         SyncEvent::EnvelopesAppended { folder, .. } => {
-            mode == MessageListMode::Flat && state.search.is_none() && state.view_covers(*folder)
+            state.list_mode() == MessageListMode::Flat
+                && state.search.is_none()
+                && state.view_covers(*folder)
         }
         _ => false,
     };

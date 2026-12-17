@@ -287,6 +287,10 @@ fn preferences_list_extension_groups_and_none_by_default() {
 struct Asked {
     calls: Vec<String>,
     selections: Vec<(Option<ExtensionListId>, Vec<SelectedMessage>)>,
+    /// What each message action was run with.
+    ran_with: Vec<Vec<SelectedMessage>>,
+    /// What each sent toast button press was told.
+    sent: Vec<SentFacts>,
 }
 
 /// An extension with one view and one action, whose hooks record the call and
@@ -374,7 +378,8 @@ impl ExtensionRules for Hooked {
         self.asked.lock().unwrap().selections.push(asked);
         view == Some(list_id(1))
     }
-    fn run_message_action(&mut self, id: &str, _selection: &[MessageId]) -> ExtOutcome {
+    fn run_message_action_with(&mut self, id: &str, selection: &[SelectedMessage]) -> ExtOutcome {
+        self.asked.lock().unwrap().ran_with.push(selection.to_vec());
         self.note(format!("run {id}"))
     }
     fn delete_in_view(&mut self, _view: ExtensionListId, ids: &[MessageId]) -> Option<ExtOutcome> {
@@ -394,6 +399,7 @@ impl ExtensionRules for Hooked {
     }
     fn run_sent_toast_action(&mut self, action: &str, sent: &SentFacts) -> ExtOutcome {
         let is_known = !sent.message_id_hdr.is_empty();
+        self.asked.lock().unwrap().sent.push(sent.clone());
         self.note(format!("sent {action} {:?} {is_known}", sent.account))
     }
     fn answered(&mut self, token: serde_json::Value, answer: DateTimeAnswer) -> ExtOutcome {
@@ -477,6 +483,36 @@ fn message_actions_follow_the_extensions_enabled_rule() {
     assert_eq!(hooked.calls(), ["run act"]);
 }
 
+#[test]
+fn a_message_action_gets_the_selection_it_was_enabled_for() {
+    let hooked = Hooked::with_view(false);
+    let mut session = inbox_with(&hooked);
+    open_own_view(&mut session);
+    assert!(act_is_enabled(&mut session));
+    let row = session.state.list.get(0).expect("a row");
+    let thread = row.thread_id;
+    let id = row.id;
+
+    session.apply(Intent::RunAction {
+        id: "ext:hooked:act".into(),
+    });
+
+    assert_eq!(hooked.calls(), ["run act"]);
+    let asked = hooked.asked.lock().unwrap();
+    let ran = asked.ran_with.last().expect("the action ran");
+    assert_eq!(
+        asked.selections.last().map(|(_, selection)| selection),
+        Some(ran),
+        "the same facts the enabled check saw"
+    );
+    assert_eq!(
+        ran.iter()
+            .map(|message| (message.id, message.thread_id))
+            .collect::<Vec<_>>(),
+        [(id, thread)]
+    );
+}
+
 fn deletes(out: &Outcome) -> bool {
     out.commands
         .iter()
@@ -520,6 +556,43 @@ fn delete_in_an_extension_view_goes_to_its_owner_only_when_it_handles_delete() {
     let out = session.apply(Intent::DeletePermanently);
     assert!(out.commands.is_empty());
     assert_eq!(session.question(), None);
+}
+
+/// Whether the row menu offers Delete Permanently enabled.
+fn delete_permanently_is_enabled(session: &mut Session) -> bool {
+    let id = session.row(0);
+    session.apply(Intent::OpenRowMenu { id });
+    session
+        .state
+        .menu_dto()
+        .expect("a row menu")
+        .sections
+        .iter()
+        .flat_map(|section| &section.items)
+        .find(|item| item.action == "win.mail-delete-permanently")
+        .expect("the item")
+        .enabled
+}
+
+#[test]
+fn delete_permanently_is_off_in_a_view_that_handles_delete() {
+    // (in its view, handles_delete) -> enabled
+    for (in_view, handles, enabled) in [
+        (false, true, true),
+        (true, false, true),
+        (true, true, false),
+    ] {
+        let mut session = inbox_with(&Hooked::with_view(handles));
+        if in_view {
+            open_own_view(&mut session);
+        }
+        select_rows(&mut session, &[0]);
+        assert_eq!(
+            delete_permanently_is_enabled(&mut session),
+            enabled,
+            "in view {in_view}, handles {handles}"
+        );
+    }
 }
 
 #[test]
@@ -818,6 +891,71 @@ fn the_sent_toast_offers_an_extensions_action() {
             .into_iter()
             .collect();
         assert_eq!(hooked.calls(), wanted);
+    }
+}
+
+/// How a message sent in a test was started.
+#[derive(Clone, Copy, Debug)]
+enum Written {
+    New,
+    Reply,
+    Forward,
+}
+
+/// Write a message the way `how` says (an answer is to the first row) and send
+/// it without a delay.
+fn send_written(session: &mut Session, how: Written) {
+    let row = session.row(0);
+    match how {
+        Written::New => return send_one(session),
+        Written::Reply => session.apply(Intent::Reply {
+            id: row,
+            mode: ReplyMode::Sender,
+        }),
+        Written::Forward => session.apply(Intent::Forward { id: row }),
+    };
+    session.state.settings.send_delay_seconds = 0;
+    let id = composer(session).id;
+    session.apply(Intent::RecipientAdd {
+        id,
+        field: RecipientField::To,
+        text: "bob@example.com".into(),
+    });
+    session.apply(Intent::ComposerBody {
+        id,
+        body: "Thanks".into(),
+        format: BodyFormat::Plain,
+    });
+    session.apply(Intent::Send { id });
+    session.answer();
+}
+
+#[test]
+fn the_sent_toast_carries_the_thread_of_a_reply() {
+    let hooked = Hooked {
+        sent_button: true,
+        ..Hooked::default()
+    };
+    let mut session = inbox_with(&hooked);
+    let thread = session
+        .state
+        .list
+        .find(session.row(0))
+        .expect("a row")
+        .thread_id;
+    // (how it was written, the thread the toast is told)
+    for (how, wanted) in [
+        (Written::New, None),
+        (Written::Reply, Some(thread)),
+        (Written::Forward, Some(thread)),
+    ] {
+        send_written(&mut session, how);
+        let toast = toasts_saying(&session, "Message sent")
+            .pop()
+            .expect("a toast");
+        session.apply(Intent::ToastAction { id: toast.id });
+        let told = hooked.asked.lock().unwrap().sent.pop().expect("told");
+        assert_eq!(told.thread_id, wanted, "{how:?}");
     }
 }
 

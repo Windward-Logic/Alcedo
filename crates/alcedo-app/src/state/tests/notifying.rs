@@ -6,6 +6,7 @@
 use alcedo_core::{Address, Contact, ContactId, ContactStatus, Envelope};
 
 use super::extension_hooks::Probe;
+use super::extensions::{list_id, view};
 use super::session::special_folder;
 use super::*;
 use crate::contract::{ContactsAction, SettingChange};
@@ -1181,6 +1182,64 @@ fn conversation_mode_lists_notify_the_same() {
 
     let titles: Vec<_> = shown(&out).iter().map(|s| s.title.clone()).collect();
     assert_eq!(titles, ["Sam"]);
+}
+
+#[test]
+fn a_notification_opens_into_a_flat_extension_list_in_conversations_mode() {
+    let fixture = MockFixture::standard(base());
+    let inbox_id = inbox_of(&fixture, 0).id;
+    let settings = SettingsDto {
+        message_list_mode: crate::contract::MessageListMode::Conversation,
+        last_folder: Some(LastFolder::Folder { id: inbox_id }),
+        ..SettingsDto::default()
+    };
+    let state = state_from(&fixture, settings).with_extension_rules(vec![Box::new(Probe {
+        views: vec![view(1, "Own")],
+        ..Probe::default()
+    })]);
+    let mut inbox = Inbox::with(fixture, state, inbox_id);
+    let conversations = |listed: &[Envelope]| SyncEvent::ConversationsReplaced {
+        conversations: alcedo_core::group_envelopes(listed),
+        kind: EnvelopeListKind::Folder(inbox_id),
+    };
+    inbox
+        .state
+        .apply_event(conversations(&inbox.listed), &base());
+    let mail = inbox.mail("Sam", "sam@example.com", "Hello", "");
+    let listed = [inbox.listed.clone(), vec![mail.clone()]].concat();
+    let delivered = inbox.state.apply_event(conversations(&listed), &base());
+    let number = shown(&delivered)[0].notification;
+    let own_view = ViewKey::Extension { id: list_id(1) };
+    let select = |inbox: &mut Inbox| {
+        let intent = Intent::SelectView { view: own_view };
+        inbox.state.apply_intent(intent, &base()).unwrap();
+    };
+
+    // The click finds nothing in the view it is in, so it goes to Everything
+    // and waits for that list; meanwhile the person opens the extension's view.
+    select(&mut inbox);
+    inbox.press(number, NotificationAction::Default);
+    assert_eq!(inbox.state.view, ViewKey::Everything);
+    select(&mut inbox);
+    assert_eq!(inbox.state.open_id(), None);
+
+    // The extension lists the mail flat although the setting groups: that
+    // list is taken as it is, and it is the list the click was waiting for.
+    // A newer row comes first: it is the one a list opens when nothing asks
+    // for the mail.
+    let mut newer = mail.clone();
+    newer.id = MessageId(mail.id.0 + 1);
+    newer.date = mail.date + chrono::Duration::hours(1);
+    let flat = inbox.state.apply_event(
+        SyncEvent::EnvelopesReplaced {
+            envelopes: vec![mail.clone(), newer],
+            kind: EnvelopeListKind::Extension(list_id(1)),
+        },
+        &base(),
+    );
+
+    assert_eq!(inbox.state.open_id(), Some(mail.id));
+    assert_eq!(withdrawn(&flat), [number]);
 }
 
 #[test]

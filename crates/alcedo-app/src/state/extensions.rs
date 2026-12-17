@@ -807,7 +807,6 @@ pub(super) fn run_action(
         _ => None,
     };
     let selected = selected_messages(state);
-    let selection: Vec<_> = selected.iter().map(|message| message.id).collect();
     let view = shown_view(state);
     let account = open_message_account(state);
     let popover_email = contacts::popover_email(state).ok();
@@ -821,13 +820,13 @@ pub(super) fn run_action(
         tracing::info!(extension = name, action = id, "extension view action");
         rules.run_view_action(id, view)
     } else if let Some(spec) = offered(rules.message_actions()) {
-        if (spec.needs_one_message && selection.len() != 1)
+        if (spec.needs_one_message && selected.len() != 1)
             || !rules.message_action_enabled(id, view, &selected)
         {
             return Err(IntentError::UnknownAction);
         }
         tracing::info!(extension = name, action = id, "extension message action");
-        rules.run_message_action(id, &selection)
+        rules.run_message_action_with(id, &selected)
     } else if offered(rules.address_actions()).is_some() {
         let email = popover_email.ok_or(IntentError::NoSenderAddress)?;
         tracing::info!(extension = name, action = id, "extension address action");

@@ -1,7 +1,7 @@
 //! The "Message Source" dialog (task 7.4): the bytes come from the engine
 //! when asked, a viewer gets its own key, and closing it drops both. The
 //! desktop's `/raw/` route reads [`AppState::raw_sources`]; its own tests
-//! are in `desktop/src-tauri/src/protocol.rs`.
+//! are in `desktop/src-tauri/app/src/protocol.rs`.
 
 use super::session::Session;
 use super::*;

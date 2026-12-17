@@ -278,6 +278,12 @@ pub(super) struct Composer {
 }
 
 impl Composer {
+    /// The thread of the mail this one replies to or forwards; `None` for a
+    /// new message.
+    pub(super) fn thread(&self) -> Option<alcedo_core::ThreadId> {
+        self.threading.as_ref().and_then(|t| t.thread)
+    }
+
     pub(super) fn has_something_to_lose(&self) -> bool {
         let recipients = [&self.to, &self.cc, &self.bcc];
         // An HTML body the editor has touched keeps empty blocks with its own
