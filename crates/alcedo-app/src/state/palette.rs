@@ -5,8 +5,8 @@ use alcedo_core::Folder;
 use alcedo_i18n::tr;
 
 use super::selecting::action_context;
-use super::{AppState, IntentError, Outcome};
-use crate::actions::{COMMAND_PALETTE, PaletteSources, palette_rows};
+use super::{AppState, IntentError, Outcome, extensions, spaces};
+use crate::actions::{COMMAND_PALETTE, PaletteSources, SpaceCommand, palette_rows};
 use crate::contract::{PaletteDto, PatchKind};
 
 /// Longest query taken from the front end, in characters.
@@ -70,9 +70,18 @@ impl AppState {
             .into_iter()
             .map(|account| (account.email.as_str(), self.account_folders(account.id)))
             .collect();
+        let spaces: Vec<SpaceCommand> = extensions::space_specs(self)
+            .into_iter()
+            .map(|(extension, spec)| SpaceCommand {
+                action: spaces::action_of(extension, &spec.id),
+                label: spec.palette_label,
+                icon: spec.icon,
+            })
+            .collect();
         let sources = PaletteSources {
             accounts: &accounts,
             contacts: &self.contacts,
+            spaces: &spaces,
         };
         Some(PaletteDto {
             id: palette.id,

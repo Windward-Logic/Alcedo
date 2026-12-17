@@ -210,6 +210,42 @@ function EchoComposerTool({ host, composerId }: ComposerToolProps) {
   );
 }
 
+/** How often the rules were told the space was shown and left. */
+interface SpaceState {
+  type: 'Space';
+  shown: number;
+  left: number;
+}
+
+function isSpaceState(payload: unknown): payload is SpaceState {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Space';
+}
+
+/** The "Echo space": what its rules were told, and a button that toasts. */
+function EchoSpace({ host }: ExtensionPageProps) {
+  const [told, setTold] = useState<SpaceState | null>(null);
+
+  useEffect(() => {
+    const stop = host.subscribe((payload) => {
+      if (isSpaceState(payload)) setTold(payload);
+    });
+    host.send({ type: 'GetSpace' });
+    return stop;
+  }, [host]);
+
+  return (
+    <section className="echo-space">
+      <h2>Echo space</h2>
+      <p className="echo-space-told" role="status">
+        {told ? `Echo space told: shown ${told.shown}, left ${told.left}` : ''}
+      </p>
+      <button type="button" className="echo-space-toast" onClick={() => host.toast('Echo space shown')}>
+        Echo toast
+      </button>
+    </section>
+  );
+}
+
 export const echo: WebExtension = {
   name: 'echo',
   preferencesPages: { echo: EchoPage },
@@ -217,4 +253,5 @@ export const echo: WebExtension = {
   readerBars: EchoBar,
   preferencesGroups: { group: EchoGroup, composing: EchoComposingGroup },
   composerTools: EchoComposerTool,
+  spaces: { space: EchoSpace },
 };

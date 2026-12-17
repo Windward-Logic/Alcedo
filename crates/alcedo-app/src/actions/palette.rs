@@ -14,11 +14,23 @@ use crate::shortcuts::key_labels;
 /// Most rows listed, as in GNOME.
 const MAX_ROWS: usize = 50;
 
-/// What the rows beyond the commands are made from.
+/// What the rows beyond the table's commands are made from.
 pub struct PaletteSources<'a> {
     /// Each account's address and folders, in the order of the folder pane.
     pub accounts: &'a [(&'a str, &'a [Folder])],
     pub contacts: &'a [Contact],
+    /// The extensions' spaces, listed under "Go to" as commands.
+    pub spaces: &'a [SpaceCommand],
+}
+
+/// The palette's entry for an extension's space.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpaceCommand {
+    /// What choosing it runs: the action of the space's rail button.
+    pub action: String,
+    /// In the extension's own words ("Show …").
+    pub label: String,
+    pub icon: ActionIcon,
 }
 
 pub fn palette_rows(
@@ -27,7 +39,7 @@ pub fn palette_rows(
     sources: &PaletteSources<'_>,
 ) -> Vec<PaletteRowDto> {
     let needle = query.trim();
-    let mut rows = command_rows(needle, context);
+    let mut rows = command_rows(needle, context, sources.spaces);
     if !needle.is_empty() {
         let needle = needle.to_ascii_lowercase();
         rows.extend(folder_rows(&needle, sources.accounts));
@@ -55,7 +67,10 @@ fn haystack(label: &str, aliases: &[&str], id: &str) -> String {
     words.join(" ")
 }
 
-fn commands(context: &ActionContext) -> impl Iterator<Item = Command> {
+fn commands<'a>(
+    context: &'a ActionContext,
+    spaces: &'a [SpaceCommand],
+) -> impl Iterator<Item = Command> + 'a {
     let actions = ACTIONS.iter().filter_map(|action| {
         let entry = action.palette.as_ref()?;
         let label = (action.label)();
@@ -88,18 +103,34 @@ fn commands(context: &ActionContext) -> impl Iterator<Item = Command> {
             enabled: true,
         },
     });
-    actions.chain(operators)
+    let spaces = spaces.iter().map(|space| Command {
+        category: Category::GoTo,
+        haystack: haystack(&space.label, &[], &space.action),
+        row: PaletteRowDto {
+            action: space.action.clone(),
+            label: space.label.clone(),
+            subtitle: Category::GoTo.label().to_string(),
+            icon: space.icon,
+            keys: Vec::new(),
+            enabled: true,
+        },
+    });
+    actions.chain(operators).chain(spaces)
 }
 
 /// With no query every command, by heading and name; else the matches, best
 /// first.
-fn command_rows(needle: &str, context: &ActionContext) -> Vec<PaletteRowDto> {
+fn command_rows(
+    needle: &str,
+    context: &ActionContext,
+    spaces: &[SpaceCommand],
+) -> Vec<PaletteRowDto> {
     if needle.is_empty() {
-        let mut all: Vec<Command> = commands(context).collect();
+        let mut all: Vec<Command> = commands(context, spaces).collect();
         all.sort_by(|a, b| (a.category, &a.row.label).cmp(&(b.category, &b.row.label)));
         return all.into_iter().map(|command| command.row).collect();
     }
-    let mut matches: Vec<(u32, PaletteRowDto)> = commands(context)
+    let mut matches: Vec<(u32, PaletteRowDto)> = commands(context, spaces)
         .filter_map(|command| Some((fuzzy_score(&command.haystack, needle)?, command.row)))
         .collect();
     matches.sort_by(|(a_score, a), (b_score, b)| {

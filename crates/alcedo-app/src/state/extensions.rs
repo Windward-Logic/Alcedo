@@ -24,7 +24,7 @@ use super::desktop::{notifying, window_state};
 use super::reader::ReaderSlot;
 use super::{
     AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices,
-    preferences, sending,
+    preferences, sending, spaces,
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
@@ -34,7 +34,7 @@ use crate::contract::{
 };
 use crate::extension_rules::{
     ComposerFacts, DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome,
-    ExtensionRules, SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, ViewLeave,
+    ExtensionRules, SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, SpaceSpec, ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
@@ -152,6 +152,43 @@ pub(super) fn rows(state: &AppState) -> Vec<ExtensionRowDto> {
     state.extensions.rows()
 }
 
+/// Every extension's spaces, in rail order, each with its extension's name.
+/// A second space with the same id in one extension is left out, with a log
+/// line, so an action names one space only. O(spaces²), a handful.
+pub(super) fn space_specs(state: &AppState) -> Vec<(&'static str, SpaceSpec)> {
+    let mut specs: Vec<(&'static str, SpaceSpec)> = Vec::new();
+    for rules in &state.extensions.rules {
+        let name = rules.name();
+        for spec in rules.spaces() {
+            if specs
+                .iter()
+                .any(|(owner, seen)| *owner == name && seen.id == spec.id)
+            {
+                tracing::debug!(extension = name, "a second space with the same id left out");
+                continue;
+            }
+            specs.push((name, spec));
+        }
+    }
+    specs
+}
+
+/// Call a space hook of the extension `name` and carry out its answer in the
+/// main window. A space or a view it asks for is let go, so the hooks cannot
+/// call each other.
+pub(super) fn tell_space(
+    state: &mut AppState,
+    name: &str,
+    out: &mut Outcome,
+    hook: impl FnOnce(&mut Box<dyn ExtensionRules + Send>) -> ExtOutcome,
+) {
+    call_from(state, name, notices::Place::Main, out, |rules| ExtOutcome {
+        show_space: None,
+        show_view: None,
+        ..hook(rules)
+    });
+}
+
 /// What a hook asked for, carried out for the extension `name`; its toasts
 /// and questions show in the window `origin`, where the hook was called from.
 /// A view the hook names that the extension does not show is let go.
@@ -178,6 +215,7 @@ fn apply(
         send_composer,
         set_composer_body,
         open_preferences,
+        show_space,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -208,9 +246,13 @@ fn apply(
         match state.extensions.view(id) {
             Some((owner, _)) if owner == name => {
                 intents::switch_view(state, ViewKey::Extension { id }, out);
+                spaces::hide(state);
             }
             _ => tracing::warn!(extension = name, "extension asked to show a view it lacks"),
         }
+    }
+    if let Some(id) = show_space {
+        spaces::show_for_extension(state, name, &id, out);
     }
     if let Some(draft) = draft {
         open_draft(state, draft, out);
@@ -234,6 +276,9 @@ fn apply(
     if focus_search {
         out.patch(PatchKind::FocusSearch { select_all: false });
     }
+    // Not every caller redraws the screen after a hook (a host reply does
+    // not), and a hook may have shown or taken away a space.
+    spaces::settle(state, out);
 }
 
 /// `draft` in the main window's composer, as GNOME shows an extension's: what
@@ -267,7 +312,7 @@ fn open_draft(state: &mut AppState, mut draft: ComposeDraft, out: &mut Outcome) 
 
 /// The rows, the list's title and toggle, and the status bar, drawn again.
 /// The view on screen is left for "Everything" when no extension shows it
-/// any more.
+/// any more. The spaces on the rail follow when the outcome is settled.
 fn views_changed(state: &mut AppState, out: &mut Outcome) {
     let rows = state.extensions.rows();
     if rows != state.extensions.shown_rows {

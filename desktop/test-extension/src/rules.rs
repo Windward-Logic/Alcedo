@@ -2,10 +2,10 @@
 
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
-    ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon, ComposerToolSpec,
-    DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification, ExtOutcome,
-    ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules, SearchSaveContext,
-    SelectedMessage, SentFacts, UndoToast,
+    ActionIcon, ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon,
+    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec,
+    ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal,
+    ExtensionRules, SearchSaveContext, SelectedMessage, SentFacts, SpaceSpec, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
@@ -39,6 +39,8 @@ const GUIDE_ACTION: &str = "guide";
 /// The composer tool "Echo tool", and its letter for Ctrl+Shift.
 const TOOL: &str = "tool";
 const TOOL_LETTER: char = 'e';
+/// The "Echo space" on the rail, and its web component.
+const SPACE: &str = "space";
 /// What "Echo upper" adds to an HTML body, which the app must take out.
 const HOSTILE_TAIL: &str = r#"<p onclick="echo()">echo</p><script>echo()</script>"#;
 
@@ -63,6 +65,8 @@ enum PageRequest {
     Notify,
     /// The Echo page's "Echo host": the host side answers the rules.
     AskHost,
+    /// Asked by the echo space each time it is mounted.
+    GetSpace,
 }
 
 pub struct EchoRules {
@@ -74,6 +78,9 @@ pub struct EchoRules {
     /// The account of the message last read, which the echo draft is from.
     read_account: Option<AccountId>,
     is_switch_on: bool,
+    /// How often the space hooks were called, which the echo space shows.
+    space_shown: u32,
+    space_left: u32,
 }
 
 impl Default for EchoRules {
@@ -84,6 +91,8 @@ impl Default for EchoRules {
             bar_message: None,
             read_account: None,
             is_switch_on: false,
+            space_shown: 0,
+            space_left: 0,
         }
     }
 }
@@ -97,6 +106,17 @@ impl EchoRules {
         json!({ "type": "Switch", "on": self.is_switch_on })
     }
 
+    fn space_state(&self) -> ExtOutcome {
+        ExtOutcome {
+            web: vec![json!({
+                "type": "Space",
+                "shown": self.space_shown,
+                "left": self.space_left,
+            })],
+            ..ExtOutcome::default()
+        }
+    }
+
     fn answer(&mut self, request: PageRequest) -> ExtOutcome {
         let web = match request {
             PageRequest::GetState => vec![self.bar_state(), self.switch_state()],
@@ -106,6 +126,7 @@ impl EchoRules {
             }
             PageRequest::Notify => return self.notice(),
             PageRequest::AskHost => return host_request(&HostRequest::Hello),
+            PageRequest::GetSpace => return self.space_state(),
         };
         ExtOutcome {
             web,
@@ -498,6 +519,31 @@ impl ExtensionRules for EchoRules {
             title: "Echo".into(),
             icon: "mail".into(),
         }]
+    }
+
+    fn spaces(&self) -> Vec<SpaceSpec> {
+        vec![SpaceSpec {
+            id: SPACE.into(),
+            title: "Echo space".into(),
+            icon: ActionIcon::Calendar,
+            palette_label: "Show Echo space".into(),
+        }]
+    }
+
+    fn space_shown(&mut self, id: &str) -> ExtOutcome {
+        if id != SPACE {
+            return ExtOutcome::default();
+        }
+        self.space_shown += 1;
+        self.space_state()
+    }
+
+    fn space_left(&mut self, id: &str) -> ExtOutcome {
+        if id != SPACE {
+            return ExtOutcome::default();
+        }
+        self.space_left += 1;
+        self.space_state()
     }
 
     fn reader_message_changed(

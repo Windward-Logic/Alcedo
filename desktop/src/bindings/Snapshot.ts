@@ -27,6 +27,7 @@ import type { SettingsDto } from "./SettingsDto";
 import type { ShortcutsDialogDto } from "./ShortcutsDialogDto";
 import type { SignInDto } from "./SignInDto";
 import type { SourceViewerDto } from "./SourceViewerDto";
+import type { SpacesDto } from "./SpacesDto";
 import type { StatusDto } from "./StatusDto";
 import type { ToastDto } from "./ToastDto";
 import type { UiLanguage } from "./UiLanguage";
@@ -115,4 +116,9 @@ message_windows: Array<MessageWindowDto>,
 /**
  * The "Message Source" dialog over the main window, while it is open.
  */
-source_viewer: SourceViewerDto | null, };
+source_viewer: SourceViewerDto | null, 
+/**
+ * The extensions' spaces on the rail and the one on screen. Boxed, so
+ * the snapshot stays within its size guard.
+ */
+spaces: SpacesDto, };

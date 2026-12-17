@@ -3,4 +3,4 @@
 /**
  * The picture beside a command; the front end draws each.
  */
-export type ActionIcon = "about" | "account" | "archive" | "contacts" | "copy" | "delete" | "drafts" | "edit" | "folder" | "forward" | "help" | "history" | "inbox" | "keyboard" | "mail" | "mailRead" | "menu" | "newFolder" | "newMessage" | "notSpam" | "person" | "quit" | "rail" | "refresh" | "reply" | "replyAll" | "rules" | "search" | "selectAll" | "sent" | "settings" | "spam" | "star" | "trash" | "unstar" | "view";
+export type ActionIcon = "about" | "account" | "archive" | "calendar" | "contacts" | "copy" | "delete" | "drafts" | "edit" | "folder" | "forward" | "help" | "history" | "inbox" | "keyboard" | "mail" | "mailRead" | "menu" | "newFolder" | "newMessage" | "notSpam" | "person" | "quit" | "rail" | "refresh" | "reply" | "replyAll" | "rules" | "search" | "selectAll" | "sent" | "settings" | "spam" | "star" | "trash" | "unstar" | "view";

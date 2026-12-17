@@ -28,6 +28,7 @@ import { StatusBar } from './components/StatusBar';
 import { Toasts } from './components/Toasts';
 import { ExtensionOverlays } from './extension/ExtensionOverlays';
 import { ExtensionReaderBars } from './extension/ExtensionReaderBars';
+import { ExtensionSpaces } from './extension/ExtensionSpaces';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
 import { useRefuseStrayDrops } from './state/dragMessages';
@@ -79,11 +80,13 @@ type Covering = Pick<
   | 'rules'
   | 'shortcuts'
   | 'about'
+  | 'spaces'
 >;
 
 /** The keys in effect. A question or a dialog takes them all; behind a menu,
- * the palette or the Contacts pane only those that work anywhere stay, and
- * the ones that close the palette again. Each area says how much it takes. */
+ * the palette, the Contacts pane or an extension's space only those that work
+ * anywhere stay (Compose among them), and the ones that close the palette
+ * again. Each area says how much it takes. */
 function keysInEffect({
   actions,
   confirm,
@@ -98,9 +101,10 @@ function keysInEffect({
   rules,
   shortcuts,
   about,
+  spaces,
 }: Covering): ActionDto[] {
   if (confirm ?? picker ?? folderEditor ?? activity ?? addAccount ?? preferences ?? shortcuts ?? about) return NO_ACTIONS;
-  const areas = [contactsKeyScope(contacts), rulesKeyScope(rules)];
+  const areas = [contactsKeyScope(contacts), rulesKeyScope(rules), spaces.shown === null ? 'none' : 'app'];
   if (areas.includes('all')) return NO_ACTIONS;
   if (!menu && !palette && !areas.includes('app')) return actions;
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
@@ -121,7 +125,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   );
   const runAction = useCallback((id: string) => sendAfterBody({ type: 'RunAction', id }), [sendAfterBody]);
   const { actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette } = screen;
-  const { contacts, rules, shortcuts, about } = screen;
+  const { contacts, rules, shortcuts, about, spaces } = screen;
   const keys = useMemo(
     () =>
       keysInEffect({
@@ -138,20 +142,30 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         rules,
         shortcuts,
         about,
+        spaces,
       }),
-    [actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette, contacts, rules, shortcuts, about],
+    [actions, confirm, picker, folderEditor, activity, addAccount, preferences, menu, palette, contacts, rules, shortcuts, about, spaces],
   );
   useShortcuts(keys, runAction);
   useRefuseStrayDrops();
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
+  // Contacts or an extension's space takes the mail's place.
+  const mailCovered = contacts.pane !== null || spaces.shown !== null;
   return (
     <div className="window">
       <div className="window-body">
         {settings.rail_visible && (
-          <AppRail canCompose={composeButton?.enabled ?? false} composeTooltip={composeButton?.tooltip} contactsOpen={contacts.pane !== null} onRun={runAction} />
+          <AppRail
+            canCompose={composeButton?.enabled ?? false}
+            composeTooltip={composeButton?.tooltip}
+            contactsOpen={contacts.pane !== null}
+            spaces={spaces.spaces}
+            shownSpace={spaces.shown}
+            onRun={runAction}
+          />
         )}
-        {/* GNOME's Contacts pane covers the folders too. */}
-        <div style={contacts.pane ? HIDDEN : CONTENTS}>
+        {/* GNOME's Contacts pane, and a space, cover the folders too. */}
+        <div style={mailCovered ? HIDDEN : CONTENTS}>
           <FolderPane
             accounts={screen.accounts}
             needsSignIn={screen.authRequired.map((notice) => notice.account)}
@@ -178,10 +192,12 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             }}
           />
         </div>
-        {/* The Contacts pane takes the mail's place; the mail stays mounted
-            behind it, so a message being written keeps what was typed. */}
+        {/* The Contacts pane, or an extension's space, takes the mail's place;
+            the mail stays mounted behind it, so a message being written keeps
+            what was typed. */}
         <ContactsPane screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
-        <main className={'content reading-' + settings.reading_pane} style={contacts.pane ? HIDDEN : undefined}>
+        <ExtensionSpaces spaces={spaces} />
+        <main className={'content reading-' + settings.reading_pane} style={mailCovered ? HIDDEN : undefined}>
           {screen.authBanner && <AuthBanner banner={screen.authBanner} onPress={() => send({ type: 'ReconnectAccount' })} />}
           <SearchBar
             search={screen.list.search}

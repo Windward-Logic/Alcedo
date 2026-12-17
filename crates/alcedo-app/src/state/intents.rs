@@ -14,7 +14,7 @@ use super::{
     auth_banner, columns, composing, contacts, conversations, deleting, desktop, extensions,
     folder_editing, folder_menus, folder_pane, folding, help, identities, moving, notices,
     overlays, palette, preferences, removing_account, replying, rules, search, sending, settings,
-    sign_in, signature_dialog, signing,
+    sign_in, signature_dialog, signing, spaces,
 };
 use super::{message_actions, pgp_keys};
 use crate::actions::{self, GET_PRO_URL};
@@ -221,6 +221,12 @@ pub(super) fn apply<Tz: TimeZone>(
             if !(from_main_menu && extensions::run_help_action(state, &id, &mut out)) {
                 extensions::run_action(state, &id, row, &mut out)?;
             }
+        }
+        Intent::RunAction { id } if spaces::is_space_action(&id) => {
+            let space = spaces::named_by_action(state, &id)?;
+            overlays::close_menu(state, &mut out);
+            palette::close_any(state, &mut out);
+            spaces::show(state, space, &mut out);
         }
         Intent::RunAction { id } => {
             // Read before anything closes: the menu says which folder is

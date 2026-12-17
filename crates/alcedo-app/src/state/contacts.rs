@@ -40,7 +40,7 @@ use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone};
 
 use super::account_page::Leave;
-use super::{AppState, Effect, IntentError, Outcome, extensions, notices, preferences};
+use super::{AppState, Effect, IntentError, Outcome, extensions, notices, preferences, spaces};
 use crate::contact_rules::{
     ContactFilter, GroupNames, already_in_contacts, avatar_colour, avatar_initials,
     contact_subtitle, contact_title, contacts_deleted_toast, delete_contacts_heading,
@@ -238,9 +238,10 @@ pub(super) fn act<Tz: TimeZone>(
     Ok(())
 }
 
-/// Whether `intent` shows the mail, which the pane covers: GNOME switches
-/// panes for Compose, a folder or a reply. Read before the intent is
-/// carried out; [`mail_shown`] after it succeeded.
+/// Whether `intent` shows the mail, which the pane (or an extension's space)
+/// covers: GNOME switches panes for Compose, a folder or a reply, and Back
+/// (the rail's Mail) shows the mail. Read before the intent is carried out;
+/// [`mail_shown`] after it succeeded.
 pub(super) fn shows_mail(intent: &Intent) -> bool {
     matches!(
         intent,
@@ -249,16 +250,21 @@ pub(super) fn shows_mail(intent: &Intent) -> bool {
             | Intent::Forward { .. }
             | Intent::SelectView { .. }
             | Intent::FocusSearch { .. }
+            | Intent::Contacts {
+                action: ContactsAction::Close
+            }
     )
 }
 
-/// Something showed the mail: the pane goes.
+/// Something showed the mail: the pane goes, and so does a space.
 pub(super) fn mail_shown(state: &mut AppState) {
     close(state);
+    spaces::hide(state);
 }
 
-/// The pane, in place of the mail; an open one stays as it is.
+/// The pane, in place of the mail or a space; an open one stays as it is.
 fn open(state: &mut AppState, out: &mut Outcome) {
+    spaces::hide(state);
     if preferences::is_open(state) {
         // A changed account page asks first, as when the window is closed.
         preferences::leave(state, Leave::Close, out);

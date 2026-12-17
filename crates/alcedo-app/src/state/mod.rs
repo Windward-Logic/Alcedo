@@ -69,6 +69,7 @@ mod sign_in;
 mod signature_dialog;
 mod signing;
 mod snippets_prefs;
+mod spaces;
 mod view_model;
 
 #[cfg(test)]
@@ -386,6 +387,9 @@ pub enum IntentError {
     UnknownExtensionTab,
     #[error("the sidebar section title is too long")]
     SectionTitleTooLong,
+    /// Holds the action cut short, never more.
+    #[error("no space {id:?}")]
+    UnknownSpace { id: String },
 }
 
 pub struct AppState {
@@ -484,6 +488,7 @@ pub struct AppState {
     extras: reader_extras::ReaderExtras,
     /// The extensions' rules, and what of theirs the screen last showed.
     extensions: extensions::Extensions,
+    spaces: spaces::Spaces,
 }
 
 impl AppState {
@@ -554,6 +559,7 @@ impl AppState {
             invites: invites::Invites::default(),
             extras: reader_extras::ReaderExtras::default(),
             extensions: extensions::Extensions::default(),
+            spaces: spaces::Spaces::default(),
         };
         // What the first snapshot holds is not news to send.
         state.shown_picker.0 = state.account_picker_dto();
@@ -564,6 +570,7 @@ impl AppState {
     /// The state with the app's extension rules, before anything is shown.
     pub fn with_extension_rules(mut self, rules: Vec<Box<dyn ExtensionRules + Send>>) -> Self {
         self.extensions = extensions::Extensions::new(rules);
+        spaces::mark_sent(&mut self);
         self
     }
 
@@ -619,6 +626,7 @@ impl AppState {
             folder_pane: self.folder_pane_dto(),
             message_windows: self.message_window_dtos(now),
             source_viewer: raw_source::dto(self),
+            spaces: Box::new(self.spaces_dto()),
         }
     }
 
@@ -689,6 +697,7 @@ impl AppState {
         // First: what its hooks ask for is drawn by the refreshes below.
         sending::settle_handovers(self, out);
         extensions::reader_changed(self, out);
+        spaces::settle(self, out);
         auth_banner::refresh(self, out);
         preferences::refresh(self, out);
         pgp_keys::settle(self);

@@ -26,6 +26,7 @@ use super::preferences::{
 };
 use super::rules::{RulesAction, RulesDto};
 use super::settings::{SettingChange, SettingsDto, SortColumn};
+use super::spaces::SpacesDto;
 
 /// A user action from the web front end. Grows per phase.
 ///
@@ -850,6 +851,9 @@ pub struct Snapshot {
     pub message_windows: Vec<MessageWindowDto>,
     /// The "Message Source" dialog over the main window, while it is open.
     pub source_viewer: Option<Box<SourceViewerDto>>,
+    /// The extensions' spaces on the rail and the one on screen. Boxed, so
+    /// the snapshot stays within its size guard.
+    pub spaces: Box<SpacesDto>,
 }
 
 /// One change, numbered. `seq` grows by one per patch; a gap means the front
@@ -1009,6 +1013,10 @@ pub enum PatchKind {
     /// The extensions' sidebar rows now.
     ExtensionRows {
         rows: Vec<ExtensionRowDto>,
+    },
+    /// The extensions' spaces on the rail, and the one on screen, now.
+    Spaces {
+        spaces: Box<SpacesDto>,
     },
 }
 

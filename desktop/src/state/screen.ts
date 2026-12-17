@@ -29,6 +29,7 @@ import type { SettingsDto } from '../bindings/SettingsDto';
 import type { ShortcutsDialogDto } from '../bindings/ShortcutsDialogDto';
 import type { SignInDto } from '../bindings/SignInDto';
 import type { SourceViewerDto } from '../bindings/SourceViewerDto';
+import type { SpacesDto } from '../bindings/SpacesDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { StatusDto } from '../bindings/StatusDto';
 import type { ToastDto } from '../bindings/ToastDto';
@@ -95,6 +96,8 @@ export interface Screen {
   messageWindows: MessageWindowDto[];
   /** The "Message Source" dialog over the main window, while it is open. */
   sourceViewer: SourceViewerDto | null;
+  /** The extensions' spaces on the rail and the one on screen. */
+  spaces: SpacesDto;
   /** Grows each time Rust asks for the keyboard in the search field. */
   searchFocus: number;
   /** Whether the last such request selects what is in the field. */
@@ -107,6 +110,8 @@ export type PatchResult =
   | { kind: 'stale' }
   /** One or more patches went missing: fetch a new snapshot. */
   | { kind: 'gap' };
+
+const NO_SPACES: SpacesDto = { spaces: [], shown: null };
 
 export function fromSnapshot(snapshot: Snapshot): Screen {
   return {
@@ -147,6 +152,8 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
     // A recording from before the slots existed has neither.
     messageWindows: snapshot.message_windows ?? [],
     sourceViewer: snapshot.source_viewer ?? null,
+    // A recording from before spaces existed has none.
+    spaces: snapshot.spaces ?? NO_SPACES,
     searchFocus: 0,
     searchSelectAll: true,
   };
@@ -267,6 +274,9 @@ export function applyPatch(
       break;
     case 'ExtensionRows':
       next.extensionRows = kind.rows;
+      break;
+    case 'Spaces':
+      next.spaces = kind.spaces;
       break;
     case 'Extension':
       // Nothing on the screen changes; the extension's own page reacts.

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { App } from './App';
@@ -433,6 +434,59 @@ describe('the Phase 5 areas', () => {
 });
 
 describe('App extensions', () => {
+  it('a_space_mounts_only_while_shown', async () => {
+    let mounts = 0;
+    let unmounts = 0;
+    function Space() {
+      useEffect(() => {
+        mounts += 1;
+        return () => {
+          unmounts += 1;
+        };
+      }, []);
+      return <p>Inside the space</p>;
+    }
+    extensionRegistry.install([{ name: 'a', spaces: { s: Space } }], () => {});
+    try {
+      const { ipc, emit } = await renderApp();
+      const rail = within(screen.getByRole('navigation', { name: 'Sections' }));
+      const button = { action: 'space:a:s', extension: 'a', space: 's', title: 'Space A', icon: 'calendar' } as const;
+      emit({ type: 'Spaces', spaces: { spaces: [button], shown: null } });
+      // On the rail after Contacts, not pressed, and nothing mounted yet.
+      const names = rail.getAllByRole('button').map((element) => element.getAttribute('aria-label'));
+      expect(names).toEqual(['Compose', 'Mail', 'Contacts', 'Space A']);
+      expect(rail.getByRole('button', { name: 'Space A' })).not.toHaveAttribute('aria-current');
+      expect(mounts).toBe(0);
+      await userEvent.click(rail.getByRole('button', { name: 'Space A' }));
+      expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'space:a:s' }]]);
+      ipc.intent.mockClear();
+
+      emit({ type: 'Spaces', spaces: { spaces: [button], shown: 'space:a:s' } });
+      const area = screen.getByRole('main', { name: 'Space A' });
+      expect(within(area).getByText('Inside the space')).toBeInTheDocument();
+      expect(mounts).toBe(1);
+      expect(area).toContainElement(document.activeElement as HTMLElement);
+      expect(rail.getByRole('button', { name: 'Space A' })).toHaveAttribute('aria-current', 'page');
+      expect(rail.getByRole('button', { name: 'Mail' })).not.toHaveAttribute('aria-current');
+      // The mail stays mounted behind it, hidden, folders and all.
+      expect(screen.getByRole('grid', { hidden: true })).not.toBeVisible();
+      expect(screen.getByRole('complementary', { name: 'Folders', hidden: true })).not.toBeVisible();
+      // Keys that act on the list do nothing; Compose still works.
+      pressDelete();
+      expect(ipc.intent).not.toHaveBeenCalled();
+      fireEvent.keyDown(document.body, { key: 'n', ctrlKey: true });
+      expect(ipc.intent.mock.calls).toEqual([[{ type: 'RunAction', id: 'app.compose' }]]);
+
+      emit({ type: 'Spaces', spaces: { spaces: [button], shown: null } });
+      expect(screen.queryByText('Inside the space')).toBeNull();
+      expect(unmounts).toBe(1);
+      expect(screen.getByRole('grid')).toBeVisible();
+      expect(rail.getByRole('button', { name: 'Mail' })).toHaveAttribute('aria-current', 'page');
+    } finally {
+      extensionRegistry.install([], () => {});
+    }
+  });
+
   it('overlays_mount_once_per_extension_in_the_main_window', async () => {
     const overlay = (name: string) => () => <p data-testid="overlay">{name}</p>;
     extensionRegistry.install(

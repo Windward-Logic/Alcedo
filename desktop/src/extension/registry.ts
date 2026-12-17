@@ -65,6 +65,11 @@ export class ExtensionRegistry {
     return this.named(extension, 'preferencesGroups', group);
   }
 
+  /** The component an extension registered for its space `space`, with its host. */
+  spaceOf(extension: string, space: string): Registered | null {
+    return this.named(extension, 'spaces', space);
+  }
+
   /** Every extension's overlay component with its host, in install order. */
   overlays(): Mounted<ExtensionPageProps>[] {
     return [...this.entries.values()].flatMap(({ extension, host }) =>
@@ -95,7 +100,7 @@ export class ExtensionRegistry {
     };
   }
 
-  private named(extension: string, slot: 'preferencesPages' | 'preferencesGroups', key: string): Registered | null {
+  private named(extension: string, slot: 'preferencesPages' | 'preferencesGroups' | 'spaces', key: string): Registered | null {
     const entry = this.entries.get(extension);
     const components = entry?.extension[slot];
     if (!entry || !components || !Object.hasOwn(components, key)) return null;

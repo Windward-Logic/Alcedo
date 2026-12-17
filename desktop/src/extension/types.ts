@@ -56,7 +56,7 @@ export interface ComposerToolProps {
 }
 
 /** A front-end extension. Its slots: Preferences pages and groups, overlays,
- * reader bars, composer tools and patches. */
+ * reader bars, composer tools, spaces and patches. */
 export interface WebExtension {
   /** The name its Rust side registered under. */
   name: string;
@@ -78,6 +78,12 @@ export interface WebExtension {
    * on those that name its `composerId`. It is mounted afresh when a composer
    * moves to a window of its own, and patches are not replayed. */
   composerTools?: ComponentType<ComposerToolProps>;
+  /** Whole-window areas, by the space id Rust lists (`spaces()`). Rust puts a
+   * rail button and a palette entry for each; the component is mounted in
+   * place of the mail while its space is shown, and unmounted when it is left.
+   * Patches are not replayed, so it asks its Rust side for its state when it
+   * mounts. */
+  spaces?: Record<string, ComponentType<ExtensionPageProps>>;
   /** Called for every patch this extension's Rust side forwards. */
   onPatch?: (payload: unknown) => void;
 }

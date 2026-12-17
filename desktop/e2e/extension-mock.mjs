@@ -12,6 +12,9 @@
 // 4. The composer tool's keys (Ctrl+Shift+E) open the echo panel from the
 //    composer's Subject field and from inside the HTML editor frame; Escape in
 //    the panel's own field does not discard the message.
+// 5. With the echo space shown over that composer, Delete (the composer's
+//    Discard) does nothing, and Ctrl+N (Compose) still works: it leaves the
+//    space for the mail.
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -129,6 +132,23 @@ try {
   const framePanel = await waitUntil('the echo panel from the editor frame', async () => (await value(`document.querySelector('.echo-tool-length')?.textContent ?? ''`)) || null);
   console.log(`extension-mock: Ctrl+Shift+E in the HTML editor opened the echo panel: "${framePanel}"`);
   if ((await marker()) !== 'kept') throw new Error('the page reloaded');
+
+  // 5. Keys while the echo space is shown.
+  await app.click(await element('nav.rail .rail-button[aria-label="Echo space"]'));
+  await waitUntil('the echo space', () => value(`Boolean(document.querySelector('main.extension-space .echo-space'))`));
+  const DELETE = '\uE017';
+  await chord([DELETE]);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  if (await value(`Boolean(document.querySelector('.dialog'))`)) throw new Error('Delete in the echo space asked to discard the message');
+  if (!(await value(`Boolean(document.querySelector('.composer'))`))) throw new Error('Delete in the echo space discarded the message');
+  if (!(await value(`Boolean(document.querySelector('main.extension-space'))`))) throw new Error('Delete left the echo space');
+  console.log('extension-mock: Delete in the echo space did nothing');
+  await chord([CONTROL, 'n']);
+  await waitUntil('Ctrl+N to leave the echo space for the mail', async () =>
+    !(await value(`Boolean(document.querySelector('main.extension-space'))`)) &&
+    (await value(`document.querySelector('main.content:not(.extension-space):not(.contacts-pane)')?.offsetParent != null`)),
+  );
+  console.log('extension-mock: Ctrl+N in the echo space left it for the mail');
 } finally {
   await app.close();
 }

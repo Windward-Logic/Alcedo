@@ -1067,7 +1067,11 @@
       "max_width": 560
     },
     "message_windows": [],
-    "source_viewer": null
+    "source_viewer": null,
+    "spaces": {
+      "spaces": [],
+      "shown": null
+    }
   },
   "window": {
     "view": {
@@ -3117,7 +3121,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -5198,7 +5206,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -7343,7 +7355,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -9568,7 +9584,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -11715,7 +11735,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -13888,7 +13912,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -16049,7 +16077,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -18119,7 +18151,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -20226,7 +20262,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -21799,7 +21839,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -24321,7 +24365,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {
@@ -26442,7 +26490,11 @@
         "max_width": 560
       },
       "message_windows": [],
-      "source_viewer": null
+      "source_viewer": null,
+      "spaces": {
+        "spaces": [],
+        "shown": null
+      }
     },
     "window": {
       "view": {

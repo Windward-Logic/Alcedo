@@ -47,6 +47,11 @@
 // 23. "Echo later…" on a message with no subject: the question "Send Without a
 //     Subject?" is declined with Keep Editing, so the extension is told the send
 //     was cancelled and shows "Echo later cancelled"; the message stays open.
+// 24. The rail has an "Echo space" button after Contacts. It shows the echo space in
+//     place of the mail (folders and list hidden, the keyboard inside the space), the
+//     button pressed and Mail not; the space's button toasts "Echo space shown"; the
+//     rail's Mail brings the mail back; the palette's (Ctrl+K) "Show Echo space" shows it again,
+//     and its rules were told each time (shown 2, left 1).
 import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -146,6 +151,68 @@ try {
   );
   if (Number(guide.match(/\d+/)[0]) < 1000) throw new Error(`the guide text is too short: ${guide}`);
   console.log(`extension: main menu, "Echo guide" after "Help": toast ${JSON.stringify(guide)}`);
+
+  // 24. The echo space.
+  const railLabels = () => value(`[...document.querySelectorAll('nav.rail .rail-button')].map((b) => b.getAttribute('aria-label'))`);
+  const pressed = () => value(`[...document.querySelectorAll('nav.rail .rail-button[aria-current="page"]')].map((b) => b.getAttribute('aria-label'))`);
+  const mailVisible = () => value(`(() => {
+    const main = document.querySelector('main.content:not(.extension-space):not(.contacts-pane)');
+    const folders = document.querySelector('.folder-pane');
+    return Boolean(main && main.offsetParent !== null && folders && folders.offsetParent !== null);
+  })()`);
+  const spaceTold = () => text('.extension-space .echo-space-told');
+  const rail = await railLabels();
+  if (rail.join('|') !== 'Compose|Mail|Contacts|Echo space') throw new Error(`the rail is ${rail.join(' | ')}`);
+  if (!(await mailVisible())) throw new Error('the mail is not on screen before the space');
+  await app.click(await element('nav.rail .rail-button[aria-label="Echo space"]'));
+  await waitUntil('the echo space', () => value(`Boolean(document.querySelector('main.extension-space[aria-label="Echo space"] .echo-space'))`));
+  await waitUntil('the echo space to hear it was shown', async () => (await spaceTold()) === 'Echo space told: shown 1, left 0');
+  const shownState = {
+    pressed: await pressed(),
+    mailVisible: await mailVisible(),
+    keyboardInSpace: await value(`document.querySelector('main.extension-space').contains(document.activeElement)`),
+    told: await spaceTold(),
+  };
+  if (shownState.pressed.join('|') !== 'Echo space' || shownState.mailVisible || !shownState.keyboardInSpace) {
+    throw new Error(`the echo space is not shown alone: ${JSON.stringify(shownState)}`);
+  }
+  console.log(`extension: echo space shown from the rail: ${JSON.stringify(shownState)}`);
+  await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+  await app.click(await element('.extension-space .echo-space-toast'));
+  await waitUntil('the echo space toast', () =>
+    value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo space shown')`),
+  );
+  console.log('extension: echo space button, toast "Echo space shown"');
+  await app.click(await element('nav.rail .rail-button[aria-label="Mail"]'));
+  await waitUntil('the mail back', async () => (await mailVisible()) && !(await value(`Boolean(document.querySelector('.extension-space'))`)));
+  const backState = { pressed: await pressed(), mailVisible: await mailVisible(), rows: await rows() };
+  if (backState.pressed.join('|') !== 'Mail') throw new Error(`after Mail the rail presses ${backState.pressed.join(' | ')}`);
+  console.log(`extension: rail Mail returned to the mail: ${JSON.stringify(backState)}`);
+  // The palette's entry shows it again; the rules were told it left in between.
+  // Ctrl+K opens the palette.
+  await app.request('POST', '/actions', {
+    actions: [
+      {
+        type: 'key',
+        id: 'keyboard',
+        actions: [
+          { type: 'keyDown', value: '\uE009' },
+          { type: 'keyDown', value: 'k' },
+          { type: 'keyUp', value: 'k' },
+          { type: 'keyUp', value: '\uE009' },
+        ],
+      },
+    ],
+  });
+  await app.type(await waitUntil('the palette field', () => element('.palette-field input').catch(() => null)), 'echo space');
+  const spaceRow = `[...document.querySelectorAll('.palette-rows [role="option"]')]
+    .find((row) => row.querySelector('.palette-label')?.textContent === 'Show Echo space')`;
+  await waitUntil('"Show Echo space" in the palette', () => value(`Boolean(${spaceRow})`));
+  await app.run(`${spaceRow}.click(); return 1`);
+  await waitUntil('the echo space from the palette', async () => (await spaceTold()) === 'Echo space told: shown 2, left 1');
+  console.log(`extension: palette "Show Echo space" showed it again: ${JSON.stringify(await spaceTold())}, pressed ${JSON.stringify(await pressed())}`);
+  await app.click(await element('nav.rail .rail-button[aria-label="Mail"]'));
+  await waitUntil('the mail back after the palette', () => mailVisible());
 
   // 3. The Echo row: the Inbox's first three messages.
   await app.click(await byXpath('the Echo row', `//button[contains(@class,"extension-row")][.//span[.="Echo"]]`));

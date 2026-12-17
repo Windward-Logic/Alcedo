@@ -14,8 +14,8 @@ use alcedo_core::{
 };
 use chrono::{DateTime, NaiveDateTime, Utc};
 
-pub use crate::contract::ComposerToolIcon;
 use crate::contract::PreferencesTab;
+pub use crate::contract::{ActionIcon, ComposerToolIcon};
 use crate::extension_views::MailViewSpec;
 
 /// The most an extension request from the page may weigh, serialised.
@@ -206,6 +206,22 @@ pub struct ExtensionPageSpec {
     pub icon: String,
 }
 
+/// A whole-window area an extension adds beside Mail and Contacts: a rail
+/// button, an entry in the command palette, and its web component in place
+/// of the mail while it is shown. The area itself is the extension's web
+/// component registered under `id`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpaceSpec {
+    /// Unique within the extension.
+    pub id: String,
+    /// The rail button's tooltip and accessible name, and the area's label.
+    pub title: String,
+    /// The rail button's and the palette entry's picture.
+    pub icon: ActionIcon,
+    /// The palette entry, in the extension's words ("Show …").
+    pub palette_label: String,
+}
+
 /// A group an extension adds under the groups of a built-in Preferences tab.
 /// The group itself is the extension's web component registered under `id`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -252,6 +268,10 @@ pub struct ExtOutcome {
     /// Open Preferences, on this built-in tab, in the main window. The tab
     /// wins over an extension's own tab the window last showed.
     pub open_preferences: Option<PreferencesTab>,
+    /// Show this space of the extension's (the id of a [`SpaceSpec`]) in
+    /// place of the mail. Let go when it comes from
+    /// [`ExtensionRules::space_shown`] or [`ExtensionRules::space_left`].
+    pub show_space: Option<String>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -514,6 +534,26 @@ pub trait ExtensionRules {
 
     fn preferences_pages(&self) -> Vec<ExtensionPageSpec> {
         Vec::new()
+    }
+
+    /// Its spaces, in rail order. Asked each time the screen settles, so a
+    /// space may come and go; one that goes while shown gives way to the
+    /// mail. Ids must be unique within the extension.
+    fn spaces(&self) -> Vec<SpaceSpec> {
+        Vec::new()
+    }
+
+    /// Its space `id` is now on screen. A `show_space` or `show_view` in
+    /// the answer is let go.
+    fn space_shown(&mut self, _id: &str) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Its space `id` left the screen: the mail, Contacts or another space
+    /// took its place, or it is no longer offered. A `show_space` or
+    /// `show_view` in the answer is let go.
+    fn space_left(&mut self, _id: &str) -> ExtOutcome {
+        ExtOutcome::default()
     }
 
     /// An engine event for this extension (`SyncEvent::Extension` with its

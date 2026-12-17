@@ -1295,6 +1295,8 @@ pub enum ActionIcon {
     About,
     Account,
     Archive,
+    /// A space's glyph; no command of the app's own uses it.
+    Calendar,
     Contacts,
     Copy,
     Delete,

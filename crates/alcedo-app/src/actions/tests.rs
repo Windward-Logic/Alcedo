@@ -74,6 +74,7 @@ fn folder_rows_of(query: &str, sources: &PaletteSources<'_>) -> Vec<PaletteRowDt
 const NOTHING: PaletteSources<'static> = PaletteSources {
     accounts: &[],
     contacts: &[],
+    spaces: &[],
 };
 
 #[test]
@@ -260,6 +261,7 @@ fn folders_are_listed_only_once_something_is_typed() {
     let sources = PaletteSources {
         accounts: &accounts,
         contacts: &[],
+        spaces: &[],
     };
 
     assert!(folder_rows_of("", &sources).is_empty());
@@ -281,6 +283,7 @@ fn folders_name_their_account_when_there_are_several() {
         &PaletteSources {
             accounts: &accounts,
             contacts: &[],
+            spaces: &[],
         },
     );
 
@@ -298,6 +301,7 @@ fn only_approved_people_are_offered_and_not_before_writing_exists() {
         &PaletteSources {
             accounts: &[],
             contacts: &contacts,
+            spaces: &[],
         },
     );
     let people: Vec<(&str, bool)> = found

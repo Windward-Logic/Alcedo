@@ -20,6 +20,7 @@ mod pgp;
 mod preferences;
 mod rules;
 mod settings;
+mod spaces;
 
 pub use accounts::{
     AccountForm, AccountFormChange, AccountFormField, AddAccountDto, AddAccountLabels,
@@ -63,6 +64,7 @@ pub use message_extras::*;
 pub use pgp::*;
 pub use preferences::*;
 pub use rules::*;
+pub use spaces::*;
 
 #[cfg(all(test, feature = "ts"))]
 mod bindings;
