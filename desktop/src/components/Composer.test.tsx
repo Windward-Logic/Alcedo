@@ -146,6 +146,25 @@ describe('Composer', () => {
     ]);
   });
 
+  it('send_button_has_no_menu_without_items', async () => {
+    const { update, sent } = renderComposer();
+    expect(screen.queryByRole('button', { name: 'More send options' })).toBeNull();
+    const later = { action: 'ext:echo:later', label: 'Echo later…', enabled: true, checked: null, shortcut: null, submenu: null };
+    update({ ...draft, send_menu: [later] });
+    type(bodyField(), 'Hello');
+    fireEvent.click(screen.getByRole('button', { name: 'More send options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Echo later…' }));
+    await settle();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(sent).toEqual([
+      { type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' },
+      { type: 'RunSendAction', id: 1, action: 'ext:echo:later' },
+    ]);
+    update({ ...draft, send_menu: [] });
+    expect(screen.queryByRole('button', { name: 'More send options' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+  });
+
   it('shows the Sign and Encrypt switches only when Rust sent them, and sends a switch as a change of the message', async () => {
     const { update, sent } = renderComposer();
     expect(screen.queryByRole('button', { name: 'Sign this message' })).toBeNull();

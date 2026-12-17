@@ -878,6 +878,9 @@ pub struct ComposerDto {
     /// The Sign and Encrypt switches; `None` unless the From account has its
     /// own OpenPGP key.
     pub pgp: Option<Box<ComposerPgpDto>>,
+    /// Other ways to send, from extensions, for a menu beside Send; empty
+    /// leaves the button as it is. An item is chosen with `RunSendAction`.
+    pub send_menu: Vec<MenuItemDto>,
 }
 
 /// A snippet in the compose toolbar's menu.

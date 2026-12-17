@@ -6,6 +6,7 @@ import type { ComposerFocus } from "./ComposerFocus";
 import type { ComposerPgpDto } from "./ComposerPgpDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { InlineImageDto } from "./InlineImageDto";
+import type { MenuItemDto } from "./MenuItemDto";
 import type { RecipientFieldDto } from "./RecipientFieldDto";
 import type { SnippetDto } from "./SnippetDto";
 
@@ -122,4 +123,9 @@ confirm: ConfirmDto | null,
  * The Sign and Encrypt switches; `None` unless the From account has its
  * own OpenPGP key.
  */
-pgp: ComposerPgpDto | null, };
+pgp: ComposerPgpDto | null, 
+/**
+ * Other ways to send, from extensions, for a menu beside Send; empty
+ * leaves the button as it is. An item is chosen with `RunSendAction`.
+ */
+send_menu: Array<MenuItemDto>, };

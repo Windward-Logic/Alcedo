@@ -21,7 +21,9 @@ use alcedo_i18n::tr;
 use super::composing;
 use super::desktop::{notifying, window_state};
 use super::reader::ReaderSlot;
-use super::{AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices};
+use super::{
+    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices, sending,
+};
 use crate::contract::{
     ExtensionGroupDto, ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto,
     HeaderToggleDto, MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle,
@@ -161,6 +163,7 @@ fn apply(
         open_draft: draft,
         undo_toast,
         ask_date_time,
+        send_composer,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -200,6 +203,9 @@ fn apply(
     }
     if let Some(question) = ask_date_time {
         asking::ask_date_time(state, name, question, origin, out);
+    }
+    if let Some(send) = send_composer {
+        sending::send_for_extension(state, name, send, out);
     }
     // Last, so the field of the view just shown takes the keyboard.
     if focus_search {
@@ -872,6 +878,99 @@ fn call_from(
     let name = rules.name();
     let outcome = hook(rules);
     apply(state, name, outcome, origin, out);
+}
+
+/// The Send menu's items: every extension's, in order. Empty, and the Send
+/// button has no menu, while none offers one.
+pub(super) fn send_menu_items(state: &AppState) -> Vec<MenuItemDto> {
+    state
+        .extensions
+        .rules
+        .iter()
+        .flat_map(|rules| {
+            let name = rules.name();
+            rules
+                .send_menu()
+                .into_iter()
+                .map(move |spec| item(name, &spec, true))
+        })
+        .collect()
+}
+
+/// The window a hook about the composer `id` is called from: its own, while
+/// it has one, else the main window.
+pub(super) fn composer_origin(state: &AppState, id: u32) -> notices::Place {
+    if state.composing.is_window(id) {
+        notices::Place::Composer(id)
+    } else {
+        notices::Place::Main
+    }
+}
+
+/// The Send menu item `ext:<extension>:<action>` chosen in the composer `id`.
+/// One no extension offers now is `UnknownAction`.
+pub(super) fn run_send_action(
+    state: &mut AppState,
+    id: u32,
+    action: &str,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    composing::known(state, id)?;
+    let (extension, action) = action
+        .strip_prefix(ACTION_PREFIX)
+        .and_then(|rest| rest.split_once(':'))
+        .ok_or(IntentError::UnknownAction)?;
+    let origin = composer_origin(state, id);
+    let rules = state
+        .extensions
+        .named_mut(extension)
+        .filter(|rules| rules.send_menu().iter().any(|spec| spec.id == action))
+        .ok_or(IntentError::UnknownAction)?;
+    let name = rules.name();
+    tracing::info!(extension = name, action, "extension send menu action");
+    let outcome = rules.run_send_action(action, id);
+    apply(state, name, outcome, origin, out);
+    Ok(())
+}
+
+/// The message of `extension`'s [`ComposerSend`](crate::extension_rules::ComposerSend)
+/// is its own now. Its composer is closed, so what the rules ask shows in the
+/// main window.
+pub(super) fn send_with_draft(
+    state: &mut AppState,
+    extension: &'static str,
+    payload: serde_json::Value,
+    draft: ComposeDraft,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, notices::Place::Main, out, |rules| {
+        without_send(rules.send_with_draft(payload, draft))
+    });
+}
+
+/// The message of `extension`'s send will not be handed over; `origin` is the
+/// composer's window while it is open.
+pub(super) fn send_cancelled(
+    state: &mut AppState,
+    extension: &'static str,
+    payload: serde_json::Value,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, origin, out, |rules| {
+        without_send(rules.send_cancelled(payload))
+    });
+}
+
+/// `outcome` without a send of a composer, which the end of one cannot start.
+fn without_send(outcome: ExtOutcome) -> ExtOutcome {
+    if outcome.send_composer.is_some() {
+        tracing::warn!("an extension asked to send from the end of a send; let go");
+    }
+    ExtOutcome {
+        send_composer: None,
+        ..outcome
+    }
 }
 
 /// The account of the message open in the reader, when it is listed.

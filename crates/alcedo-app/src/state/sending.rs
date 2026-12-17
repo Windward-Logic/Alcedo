@@ -27,6 +27,18 @@
 //! `queue_outgoing_send`. It goes exactly as made (no tracking or read
 //! receipt added), and Undo or a refusal opens it in a composer, as GNOME's
 //! `restore_unsent_draft` does, after telling the area that made it.
+//!
+//! **An extension's Send menu** ([`send_for_extension`]): the message passes
+//! the same checks and questions, then leaves the screen as a queued one does,
+//! but goes to the extension whole ([`ExtensionRules::send_with_draft`]):
+//! no queued copy, no delay, no Undo and nothing sent here. A message that
+//! does not get that far is the extension's to forget
+//! ([`ExtensionRules::send_cancelled`]). With no extension none of this runs.
+//!
+//! [`ExtensionRules::send_with_draft`]: crate::extension_rules::ExtensionRules::send_with_draft
+//! [`ExtensionRules::send_cancelled`]: crate::extension_rules::ExtensionRules::send_cancelled
+
+use std::collections::HashMap;
 
 use alcedo_core::compose_status::{delayed_send_toast_title, undo_delayed_send_toast};
 use alcedo_core::{
@@ -46,7 +58,7 @@ use super::{AppState, Effect, IntentError, Outcome, extensions, invites, notices
 use crate::activity_log::{ActivityOutcome, KIND_MAIL, account_debug, format_send_detail};
 use crate::contract::ToastDto;
 use crate::draft_rules::RecoveryChoice;
-use crate::extension_rules::SentFacts;
+use crate::extension_rules::{ComposerSend, SentFacts};
 use crate::send_privacy::SendOptions;
 use crate::send_rules::{
     UnsentDraftRestore, new_queued_send_id, pre_send_question,
@@ -64,6 +76,17 @@ pub(super) struct Sending {
     /// Sends a crash left, until the person answers.
     recovered: Vec<QueuedSend>,
     is_asked: bool,
+    /// Messages, by composer, whose Send an extension took over, while a
+    /// question before the send is open. Always empty without extensions.
+    handovers: HashMap<u32, Handover>,
+}
+
+/// The extension a message goes to once the questions before its send are
+/// answered, and what it gave to be handed back.
+#[derive(Debug)]
+struct Handover {
+    extension: &'static str,
+    payload: serde_json::Value,
 }
 
 #[derive(Debug)]
@@ -166,18 +189,55 @@ pub(super) fn send(state: &mut AppState, id: u32, out: &mut Outcome) -> Result<(
     if composing::known(state, id)?.commit_typed_recipients() {
         composing::patch(state, id, out);
     }
+    // Send now takes the place of an extension's way still being asked about.
+    cancel_handover(state, id, out);
     go_on(state, id, Confirmed::Nothing, out);
     Ok(())
+}
+
+/// An extension asks for the message in `send.composer` to be sent its way:
+/// the checks and questions of Send, then [`hand_over`]. A composer that is
+/// gone is cancelled for the extension at once.
+pub(super) fn send_for_extension(
+    state: &mut AppState,
+    extension: &'static str,
+    send: ComposerSend,
+    out: &mut Outcome,
+) {
+    let ComposerSend {
+        composer: id,
+        payload,
+    } = send;
+    // A second choice for the same message replaces the first.
+    cancel_handover(state, id, out);
+    let Ok(composer) = composing::known(state, id) else {
+        tracing::info!(extension, "extension send for a composer that is gone");
+        let origin = extensions::composer_origin(state, id);
+        extensions::send_cancelled(state, extension, payload, origin, out);
+        return;
+    };
+    if composer.commit_typed_recipients() {
+        composing::patch(state, id, out);
+    }
+    state
+        .sending
+        .handovers
+        .insert(id, Handover { extension, payload });
+    go_on(state, id, Confirmed::Nothing, out);
 }
 
 /// The checks not yet passed, then the send. A message closed while a
 /// question was open is not sent.
 pub(super) fn go_on(state: &mut AppState, id: u32, confirmed: Confirmed, out: &mut Outcome) {
+    // Held only while a question is open; put back below when one is asked.
+    let handover = state.sending.handovers.remove(&id);
     let Some(composer) = state.composing.get(id) else {
+        cancel(state, id, handover, out);
         return;
     };
     if let Some(reason) = refusal(state, composer) {
         notices::say_about(state, id, reason, out);
+        cancel(state, id, handover, out);
         return;
     }
     let other_account = send_from_mismatches_selected_account(
@@ -191,11 +251,80 @@ pub(super) fn go_on(state: &mut AppState, id: u32, confirmed: Confirmed, out: &m
     )
     .is_some();
     if confirmed < Confirmed::OtherAccount && other_account {
+        keep_handover(state, id, handover);
         asking::ask(state, Ask::SendFromOtherAccount(id), out);
     } else if confirmed < Confirmed::Unfinished && unfinished {
+        keep_handover(state, id, handover);
         asking::ask(state, Ask::SendUnfinished(id), out);
+    } else if let Some(handover) = handover {
+        hand_over(state, id, handover, out);
     } else {
         queue(state, id, out);
+    }
+}
+
+fn keep_handover(state: &mut AppState, id: u32, handover: Option<Handover>) {
+    if let Some(handover) = handover {
+        state.sending.handovers.insert(id, handover);
+    }
+}
+
+/// The message leaves the screen as [`queue`] takes it, and goes whole to the
+/// extension that took its Send over. Nothing is queued, held or sent here,
+/// so nothing comes back if the extension's own send fails. Its file on this
+/// computer goes; its copy in the Drafts folder stays named in the message,
+/// for the extension to remove.
+fn hand_over(state: &mut AppState, id: u32, handover: Handover, out: &mut Outcome) {
+    // The message is built before its composer is taken, so a message that
+    // cannot be built stays on screen.
+    let Some(draft) = composing::draft_of(state, id, true) else {
+        return cancel(state, id, Some(handover), out);
+    };
+    let Some((mut composer, was)) = state.composing.take(id) else {
+        return cancel(state, id, Some(handover), out);
+    };
+    let Handover { extension, payload } = handover;
+    drafting::clear_local(&mut composer, out);
+    match was {
+        Was::Inline => composing::patch_inline(state, out),
+        Was::Window => composing::close_window(state, id, out),
+    }
+    tracing::info!(extension, "message handed to an extension to send");
+    extensions::send_with_draft(state, extension, payload, draft, out);
+}
+
+/// The extension of `handover`, if any, hears its message will not be handed
+/// over; it hears it in the composer's window while that is open.
+fn cancel(state: &mut AppState, id: u32, handover: Option<Handover>, out: &mut Outcome) {
+    let Some(Handover { extension, payload }) = handover else {
+        return;
+    };
+    tracing::info!(extension, "extension send cancelled");
+    let origin = extensions::composer_origin(state, id);
+    extensions::send_cancelled(state, extension, payload, origin, out);
+}
+
+fn cancel_handover(state: &mut AppState, id: u32, out: &mut Outcome) {
+    let handover = state.sending.handovers.remove(&id);
+    cancel(state, id, handover, out);
+}
+
+/// Extension sends whose question is no longer asked are cancelled: it was
+/// declined, replaced by another, or its composer closed. Run after every
+/// change, so no way of ending a question can leave one waiting.
+pub(super) fn settle_handovers(state: &mut AppState, out: &mut Outcome) {
+    if state.sending.handovers.is_empty() {
+        return;
+    }
+    let stale: Vec<u32> = state
+        .sending
+        .handovers
+        .keys()
+        .copied()
+        .filter(|id| !asking::asks_before_send(state, *id))
+        .collect();
+    for id in stale {
+        cancel_handover(state, id, out);
     }
 }
 

@@ -348,6 +348,10 @@ msgstr "Source HTML"
 msgid "Message body"
 msgstr "Corps du message"
 
+#: desktop/src/components/ComposerSendMenu.tsx:22
+msgid "More send options"
+msgstr "Plus d’options d’envoi"
+
 #: desktop/src/components/FolderDisclosure.tsx:22
 #: desktop/src/components/FolderPane.tsx:351
 msgid "Collapse {name}"

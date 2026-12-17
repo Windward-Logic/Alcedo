@@ -1,0 +1,22 @@
+/* The arrow beside Send, shown only while an extension offers other ways to
+   send (GNOME's split Send button). */
+.composer-send-menu {
+  position: relative;
+  display: flex;
+}
+
+.composer-send-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.composer-send-choices {
+  left: auto;
+  min-width: 200px;
+}

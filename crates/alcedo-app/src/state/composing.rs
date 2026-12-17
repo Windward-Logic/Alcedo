@@ -22,7 +22,7 @@ use super::composer_pgp::{self, PgpChoice};
 use super::drafting::{self, DraftCopy, Drafting};
 use super::replying::{Prepared, Threading};
 use super::signing::{self, Signing};
-use super::{AppState, Effect, IntentError, Outcome, notices, settings};
+use super::{AppState, Effect, IntentError, Outcome, extensions, notices, settings};
 use crate::compose_attachments::{
     format_part_size, referenced_inline_cids_in_text, remove_markdown_inline_tokens,
     strip_cid_images,
@@ -1761,6 +1761,7 @@ impl AppState {
             close_request: composer.close_request,
             confirm: self.window_confirm_dto(composer.id),
             pgp: composer_pgp::dto(self, composer),
+            send_menu: extensions::send_menu_items(self),
         })
     }
 }

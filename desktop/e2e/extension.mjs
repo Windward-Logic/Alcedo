@@ -31,6 +31,9 @@
 // 15. A double click on a row of the Echo list opens the extension's draft.
 // 16. Delete in the Echo list goes to the extension, not to Trash.
 // 17. Outside the Echo list the row menu shows "Echo" disabled.
+// 18. The Send button's menu offers "Echo later…": after a preset, the composer
+//     closes and the message goes to the extension, which only toasts its subject;
+//     nothing is sent (an offline send here would fail at once).
 import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -211,6 +214,30 @@ try {
   await waitUntil('the discard question', async () => (await text('.dialog h2')) === 'Discard draft?');
   await app.click(await element('.dialog-buttons .destructive'));
   await waitUntil('the composer to close', async () => !(await value(`Boolean(document.querySelector('.composer'))`)));
+
+  // 18. "Echo later…" from the Send menu.
+  await closeToasts();
+  await app.click(await element('.rail-button[aria-label="Compose"]'));
+  const to = await waitUntil('the composer', () => element('.composer input[aria-label="To"]').catch(() => null));
+  await app.type(to, 'bob@example.com');
+  await app.type(await app.find('xpath', `//section[contains(@class,'composer')]//label[span='Subject']/input`), 'Echo later check');
+  await app.type(await element('textarea[aria-label="Message body"]'), 'See you');
+  await app.click(await element('.composer-send-more'));
+  await press(
+    `[...document.querySelectorAll('.composer-send-choices button[role="menuitem"]')].find((b) => b.textContent === 'Echo later…')`,
+    'Echo later… in the Send menu',
+  );
+  await askedEcho();
+  await pressDialogButton('Echo Monday');
+  await answered();
+  await toast('Echo later: Echo later check');
+  await waitUntil('the composer to close after Echo later', async () => !(await value(`Boolean(document.querySelector('.composer'))`)));
+  // A send would have failed at once offline; give it a moment to show.
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  for (const sent of ['Sending', 'Send failed', 'Message sent']) {
+    if (await toastStarting(sent)) throw new Error(`the app sent the message: "${sent}" toast`);
+  }
+  console.log('extension: send menu, "Echo later…" closed the composer, toast "Echo later: Echo later check", nothing sent');
 
   // 16. Delete goes to the extension; nothing moves to Trash.
   await runFromRowMenu('Delete');

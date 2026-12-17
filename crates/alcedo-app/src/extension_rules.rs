@@ -129,6 +129,19 @@ pub struct DateTimeQuestion {
     pub token: serde_json::Value,
 }
 
+/// Send the message being written in the composer `composer` the
+/// extension's way: the app runs the checks and questions of a Send, then
+/// closes the composer and hands the finished message to
+/// [`ExtensionRules::send_with_draft`] with `payload`. A message that cannot go
+/// is handed back to [`ExtensionRules::send_cancelled`] instead.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ComposerSend {
+    pub composer: u32,
+    /// Handed back with the message, or with the cancel. It stays in Rust:
+    /// the page never sees it.
+    pub payload: serde_json::Value,
+}
+
 /// What was chosen for a [`DateTimeQuestion`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateTimeAnswer {
@@ -186,6 +199,10 @@ pub struct ExtOutcome {
     pub open_draft: Option<ComposeDraft>,
     pub undo_toast: Option<UndoToast>,
     pub ask_date_time: Option<DateTimeQuestion>,
+    /// Let go when it comes from [`ExtensionRules::send_with_draft`] or
+    /// [`ExtensionRules::send_cancelled`], so the two cannot call each other
+    /// without end.
+    pub send_composer: Option<ComposerSend>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -336,6 +353,35 @@ pub trait ExtensionRules {
 
     /// The sent toast's button `action` was pressed.
     fn run_sent_toast_action(&mut self, _action: &str, _sent: &SentFacts) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Other ways to send, in a menu beside the composer's Send button. The
+    /// button has no menu while no extension offers any.
+    fn send_menu(&self) -> Vec<ExtActionSpec> {
+        Vec::new()
+    }
+
+    /// The Send menu item `action` was chosen in the composer `composer`.
+    /// Nothing is checked or sent yet: the rules answer, usually with a
+    /// question naming the composer, and later with
+    /// [`ExtOutcome::send_composer`].
+    fn run_send_action(&mut self, _action: &str, _composer: u32) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The message of a [`ComposerSend`] passed the Send checks and its
+    /// composer closed: `draft` is now the extension's alone. The app keeps
+    /// no copy and sends nothing.
+    fn send_with_draft(&mut self, _payload: serde_json::Value, _draft: ComposeDraft) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The message of a [`ComposerSend`] will not be handed over: its
+    /// composer is gone, a check stopped it (the person was told why), a
+    /// question before it was declined, or the person chose another way to
+    /// send it. The composer, if open, keeps the message.
+    fn send_cancelled(&mut self, _payload: serde_json::Value) -> ExtOutcome {
         ExtOutcome::default()
     }
 

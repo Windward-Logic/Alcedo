@@ -177,6 +177,12 @@ pub enum Intent {
     Send {
         id: u32,
     },
+    /// An item of the Send button's menu, `ComposerDto::send_menu`, chosen
+    /// for the message `id`. What happens is the extension's to decide.
+    RunSendAction {
+        id: u32,
+        action: String,
+    },
     SelectView {
         view: ViewKey,
     },

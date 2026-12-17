@@ -38,4 +38,5 @@ export const draftComposer: ComposerDto = {
   close_request: 0,
   confirm: null,
   pgp: null,
+  send_menu: [],
 };

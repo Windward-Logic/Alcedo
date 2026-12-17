@@ -2,9 +2,9 @@
 
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
-    DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification, ExtOutcome,
-    ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules, SearchSaveContext,
-    SelectedMessage, SentFacts, UndoToast,
+    ComposerSend, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification,
+    ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules,
+    SearchSaveContext, SelectedMessage, SentFacts, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
@@ -20,6 +20,8 @@ const ECHO_ACTION: &str = "echo";
 const WHEN_ACTION: &str = "when";
 /// The action id of the sent toast's "Echo sent".
 const SENT_ACTION: &str = "sent";
+/// The action id of the Send menu's "Echo later…".
+const LATER_ACTION: &str = "later";
 /// The earliest year a typed date and time may have.
 const FIRST_YEAR: i32 = 2030;
 /// The action id of a saved search row's "Echo menu".
@@ -167,8 +169,16 @@ fn toast(text: impl Into<String>) -> ExtOutcome {
     }
 }
 
-/// The question "Echo when…" asks, with why the last answer would not do.
-fn when_question(message: Option<&str>) -> ExtOutcome {
+/// What a date and time question of "Echo later…" carries: the composer it is
+/// about, which a question asked again must name again.
+#[derive(serde::Serialize, Deserialize)]
+struct LaterToken {
+    later: u32,
+}
+
+/// The question "Echo when…" asks, or "Echo later…" for the message in
+/// `composer`, with why the last answer would not do.
+fn when_question(message: Option<&str>, composer: Option<u32>) -> ExtOutcome {
     let presets = DateTime::from_timestamp(1_893_974_400, 0)
         .map(|at| DateTimePreset {
             label: "Echo Monday".into(),
@@ -185,8 +195,10 @@ fn when_question(message: Option<&str>) -> ExtOutcome {
             default: NaiveDate::from_ymd_opt(FIRST_YEAR, 1, 2)
                 .and_then(|date| date.and_hms_opt(9, 0, 0))
                 .unwrap_or_default(),
-            composer: None,
-            token: Value::Null,
+            composer,
+            token: composer
+                .and_then(|later| serde_json::to_value(LaterToken { later }).ok())
+                .unwrap_or(Value::Null),
         }),
         ..ExtOutcome::default()
     }
@@ -315,20 +327,33 @@ impl ExtensionRules for EchoRules {
     fn run_message_action(&mut self, id: &str, selection: &[MessageId]) -> ExtOutcome {
         match id {
             ECHO_ACTION => toast(format!("Echo: {} message(s)", selection.len())),
-            WHEN_ACTION => when_question(None),
+            WHEN_ACTION => when_question(None, None),
             _ => ExtOutcome::default(),
         }
     }
 
-    fn answered(&mut self, _token: Value, answer: DateTimeAnswer) -> ExtOutcome {
+    fn answered(&mut self, token: Value, answer: DateTimeAnswer) -> ExtOutcome {
+        let composer = LaterToken::deserialize(&token)
+            .ok()
+            .map(|token| token.later);
         let when: NaiveDateTime = match answer {
             DateTimeAnswer::Preset(at) => DateTime::<Utc>::naive_utc(&at),
             DateTimeAnswer::Custom(typed) if typed.year() < FIRST_YEAR => {
-                return when_question(Some("Echo needs 2030 or later"));
+                return when_question(Some("Echo needs 2030 or later"), composer);
             }
             DateTimeAnswer::Custom(typed) => typed,
         };
         let when = when.format("%Y-%m-%d %H:%M").to_string();
+        if let Some(composer) = composer {
+            // Keeps nothing: the time goes with the message and back.
+            return ExtOutcome {
+                send_composer: Some(ComposerSend {
+                    composer,
+                    payload: Value::String(when),
+                }),
+                ..ExtOutcome::default()
+            };
+        }
         ExtOutcome {
             undo_toast: Some(UndoToast {
                 text: format!("Echo at {when}"),
@@ -336,6 +361,25 @@ impl ExtensionRules for EchoRules {
             }),
             ..ExtOutcome::default()
         }
+    }
+
+    fn send_menu(&self) -> Vec<ExtActionSpec> {
+        vec![action(LATER_ACTION, "Echo later…")]
+    }
+
+    fn run_send_action(&mut self, id: &str, composer: u32) -> ExtOutcome {
+        if id != LATER_ACTION {
+            return ExtOutcome::default();
+        }
+        when_question(None, Some(composer))
+    }
+
+    fn send_with_draft(&mut self, _payload: Value, draft: ComposeDraft) -> ExtOutcome {
+        toast(format!("Echo later: {}", draft.subject))
+    }
+
+    fn send_cancelled(&mut self, _payload: Value) -> ExtOutcome {
+        toast("Echo later cancelled")
     }
 
     fn undo(&mut self, payload: Value) -> ExtOutcome {

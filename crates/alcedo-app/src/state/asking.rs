@@ -226,6 +226,24 @@ pub(super) fn ask_date_time(
     );
 }
 
+/// Whether a question before sending `composer` is open or waiting, and the
+/// message is still being written.
+pub(super) fn asks_before_send(state: &AppState, composer: u32) -> bool {
+    let is_about = |question: &Question| {
+        matches!(
+            question.ask,
+            Ask::SendFromOtherAccount(id) | Ask::SendUnfinished(id) if id == composer
+        )
+    };
+    state.composing.get(composer).is_some()
+        && (state.overlays.questions.iter().any(is_about)
+            || state
+                .overlays
+                .window_questions
+                .get(&composer)
+                .is_some_and(is_about))
+}
+
 /// Whether a question is open over the main window, or waiting there.
 pub(super) fn is_asking(state: &AppState) -> bool {
     !state.overlays.questions.is_empty()

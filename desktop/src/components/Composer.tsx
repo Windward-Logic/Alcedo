@@ -20,6 +20,7 @@ import { t } from '../i18n/t';
 import { ComposeOptionsMenu } from './ComposeOptionsMenu';
 import { ComposerBody } from './ComposerBody';
 import { ComposerPgpRow } from './ComposerPgpRow';
+import { ComposerSendMenu } from './ComposerSendMenu';
 import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
@@ -199,6 +200,11 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
     flush();
     send({ type: 'Send', id });
   };
+  // The same for an extension's other way to send.
+  const sendAnotherWay = (action: string) => {
+    flush();
+    send({ type: 'RunSendAction', id, action });
+  };
   // The body as typed goes first here too: the window shows what Rust has.
   const popOut = () => {
     flush();
@@ -316,6 +322,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           <Icon name="send" />
           {!isCompact && t('Send')}
         </button>
+        {composer.send_menu.length > 0 && <ComposerSendMenu items={composer.send_menu} onChoose={sendAnotherWay} />}
       </header>
       {composer.disclosure && (
         <p className="composer-disclosure" role="status">

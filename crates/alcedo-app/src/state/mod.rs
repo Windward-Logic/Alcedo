@@ -687,6 +687,7 @@ impl AppState {
     /// Phase 5 areas), sending a patch only for what changed; then the log.
     fn refresh_areas(&mut self, out: &mut Outcome) {
         // First: what its hooks ask for is drawn by the refreshes below.
+        sending::settle_handovers(self, out);
         extensions::reader_changed(self, out);
         auth_banner::refresh(self, out);
         preferences::refresh(self, out);
