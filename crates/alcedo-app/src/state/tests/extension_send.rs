@@ -365,7 +365,11 @@ fn a_send_stopped_by_a_check_or_a_closed_composer_is_cancelled_for_the_extension
     session.apply(Intent::PopOut { id });
     choose_later(&mut session, &sender, id, send_composer(id));
     sender.calls();
-    assert!(crate::state::asking::asks_before_send(&session.state, id));
+    let asked = session
+        .window(id)
+        .confirm
+        .expect("the question in its window");
+    assert_eq!(asked.title, "Send Without a Subject?");
     session.apply(Intent::Discard { id });
     let discard = session.window(id).confirm.expect("Discard draft?").id;
     session.apply(Intent::AnswerConfirm {

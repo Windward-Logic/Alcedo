@@ -850,6 +850,59 @@ fn a_message_from_another_account_than_the_folder_on_screen_is_asked_about_then_
     assert_eq!(sends(&out).len(), 1);
 }
 
+/// Answer the question over the window of `id`.
+fn reply_in_window(session: &mut Session, id: u32, accept: bool) -> Outcome {
+    let asked = session.window(id).confirm.expect("a question").id;
+    session.apply(Intent::AnswerConfirm {
+        id: asked,
+        accept,
+        date: None,
+        other: false,
+    })
+}
+
+#[test]
+fn a_popped_out_message_is_asked_about_in_its_window_before_it_goes() {
+    let mut session = with_delay(0);
+    let id = write(&mut session, "pat@example.com", "", "Hello");
+    session.apply(Intent::ComposerEdit {
+        id,
+        change: ComposerChange::Account {
+            account: session.state.accounts[BEA].id,
+        },
+    });
+    session.apply(Intent::PopOut { id });
+
+    // Each question shows over its window, and nothing goes before the yes.
+    let out = press_send(&mut session, id);
+    assert!(sends(&out).is_empty() && persisted(&out).is_none());
+    assert!(session.question().is_none(), "not in the main window");
+    let asked = session
+        .window(id)
+        .confirm
+        .expect("a question in its window");
+    assert_eq!(asked.title, "Send from a different account?");
+    let bea = account_email(&session, BEA);
+    assert!(
+        asked
+            .body
+            .starts_with(&format!("This will send from {bea}."))
+    );
+    let out = reply_in_window(&mut session, id, true);
+    assert!(sends(&out).is_empty());
+    let asked = session.window(id).confirm.expect("the next question");
+    assert_eq!(asked.title, "Send Without a Subject?");
+
+    // No keeps it open; yes sends it.
+    reply_in_window(&mut session, id, false);
+    assert!(session.window(id).confirm.is_none());
+    press_send(&mut session, id);
+    reply_in_window(&mut session, id, true);
+    let out = reply_in_window(&mut session, id, true);
+    assert_eq!(sends(&out).len(), 1);
+    assert!(session.windows().is_empty());
+}
+
 #[test]
 fn a_message_discarded_while_asked_about_is_not_sent() {
     let mut session = with_delay(0);

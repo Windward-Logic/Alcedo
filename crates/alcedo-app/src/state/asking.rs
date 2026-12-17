@@ -728,7 +728,8 @@ impl AppState {
     /// GNOME's question before a send from an account other than the one on
     /// screen. `None` once the message is gone.
     fn other_account_question(&self, id: u32) -> Option<QuestionText> {
-        let composer = self.composing.composer.as_ref().filter(|c| c.id == id)?;
+        // Wherever it is written: in the main window or a window of its own.
+        let composer = self.composing.get(id)?;
         let viewing = composing::account_of(self, self.view)
             .and_then(|viewing| self.accounts.iter().find(|a| a.id == viewing))
             .map(|account| account.email.clone())
@@ -751,7 +752,8 @@ impl AppState {
     /// GNOME's question before a message with no subject or a missing
     /// attachment.
     fn unfinished_question(&self, id: u32) -> Option<QuestionText> {
-        let composer = self.composing.composer.as_ref().filter(|c| c.id == id)?;
+        // Wherever it is written: in the main window or a window of its own.
+        let composer = self.composing.get(id)?;
         let (title, body) = pre_send_question(
             composer.subject(),
             &composer.body,
