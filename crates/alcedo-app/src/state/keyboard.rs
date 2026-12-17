@@ -18,7 +18,7 @@
 use alcedo_i18n::{tr, trf};
 
 use super::preferences::{self, Question};
-use super::{AppState, IntentError, Outcome, settings};
+use super::{AppState, IntentError, Outcome, composing, extensions, settings};
 use crate::actions::{
     ACTIONS, Overrides, action_dtos, default_key, is_default_key, key_owner, remappable_label,
 };
@@ -177,6 +177,10 @@ fn write(
     out.patch(PatchKind::ListChanged {
         list: state.list_meta(),
     });
+    // A composer tool's keys give way to an app-wide shortcut the person set.
+    if extensions::offers_composer_tools(state) {
+        composing::patch_every(state, out);
+    }
 }
 
 impl AppState {

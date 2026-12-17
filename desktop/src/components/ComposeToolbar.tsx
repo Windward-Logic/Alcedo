@@ -6,6 +6,8 @@ import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef,
 
 import type { BodyFormat } from '../bindings/BodyFormat';
 import type { ComposeEdit } from '../bindings/ComposeEdit';
+import type { ComposerToolDto } from '../bindings/ComposerToolDto';
+import type { ComposerToolIcon } from '../bindings/ComposerToolIcon';
 import type { SnippetDto } from '../bindings/SnippetDto';
 import { t } from '../i18n/t';
 import { Icon } from './Icon';
@@ -44,9 +46,20 @@ interface Props {
   onSnippet(id: string): void;
   /** "Manage snippets…": Preferences on the Composing tab. */
   onManageSnippets?(): void;
+  /** Extensions' buttons, after "Attach files" as GNOME places them; none
+   * draws nothing. */
+  tools?: ComposerToolDto[];
+  /** An extension's button was pressed, by its `tool`. */
+  onTool?(tool: string): void;
   /** Shown at the end of the row, as GNOME shows the attached files. */
   children?: ReactNode;
 }
+
+/** The app's glyph for each icon an extension may ask for. */
+const TOOL_ICON_GLYPHS: Record<ComposerToolIcon, ToolGlyphName> = {
+  replace: 'replace',
+  preview: 'preview',
+};
 
 const FORMATS: { format: BodyFormat; label: () => string }[] = [
   { format: 'plain', label: () => t('Plain text') },
@@ -298,6 +311,8 @@ export function ComposeToolbar({
   onToggleSignature,
   onSnippet,
   onManageSnippets,
+  tools = [],
+  onTool,
   children,
 }: Props) {
   const isHtml = format === 'html';
@@ -324,6 +339,15 @@ export function ComposeToolbar({
         </>
       )}
       <Tool glyph="attach" label={t('Attach files')} onPress={act({ kind: 'attach' })} />
+      {tools.length > 0 && <Separator />}
+      {tools.map((tool) => (
+        <Tool
+          key={tool.tool}
+          glyph={TOOL_ICON_GLYPHS[tool.icon]}
+          label={tool.label}
+          onPress={onTool && (() => onTool(tool.tool))}
+        />
+      ))}
       <Separator />
       <Tool glyph="signature" label={t('Include signature')} disabled={isLocked} pressed={includeSignature} onPress={onToggleSignature} />
       <ToolMenu label={t('Insert snippet')} button={<ToolGlyph name="snippets" />} disabled={isLocked}>

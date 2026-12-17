@@ -114,6 +114,9 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::RunSendAction { id, action } => {
             extensions::run_send_action(state, id, &action, &mut out)?;
         }
+        Intent::RunComposerTool { id, tool, payload } => {
+            extensions::run_composer_tool(state, id, &tool, payload, &mut out)?;
+        }
         Intent::SelectView { view } => {
             known_view(state, view)?;
             let left = state.view;

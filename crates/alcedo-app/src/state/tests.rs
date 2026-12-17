@@ -23,6 +23,7 @@ mod attention;
 mod auth_banner;
 mod columns;
 mod compose;
+mod composer_tools;
 mod contact_groups;
 mod contacts;
 mod conversations;

@@ -2,7 +2,7 @@
 // for plain text and Markdown; GNOME's HTML source view and Markdown preview;
 // and the toolbar's actions. Rust converts between formats, makes the HTML
 // source safe and renders the preview; this screen holds what is typed.
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type KeyboardEvent, type MutableRefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { BodyFormat } from '../bindings/BodyFormat';
@@ -36,6 +36,13 @@ export interface BodyChannel {
   onEscape(): void;
   /** Ctrl+Enter pressed in the editor frame. */
   onSend(): void;
+  /** An extension's toolbar button (`ext:<extension>:<tool>`) was pressed. */
+  runTool?(tool: string): void;
+  /** Ctrl+Shift with a tool's letter, pressed in the editor frame. */
+  onToolKey?(letter: string): void;
+  /** Filled in with a way to leave the HTML source view, sending what it
+   * holds, before a tool reads the body. */
+  leaveSourceRef?: MutableRefObject<(() => void) | null>;
 }
 
 interface Props {
@@ -190,6 +197,19 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
     if (source !== null) send({ type: 'ComposerHtmlSource', id, html: source });
     setSource(null);
   };
+  // A tool reads what the source view holds, as a format switch does.
+  const { leaveSourceRef } = channel;
+  useEffect(() => {
+    if (!leaveSourceRef) return;
+    leaveSourceRef.current = () => {
+      if (source !== null) showSource(false);
+    };
+    return () => {
+      leaveSourceRef.current = null;
+    };
+  });
+  const toolLetters = composer.tools.flatMap((tool) => (tool.shortcut ? [tool.shortcut.key] : [])).join('');
+
   const togglePreview = () => {
     flush();
     send({ type: 'ComposerPreview', id, shown: !isPreview });
@@ -324,6 +344,8 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         onHtml={onEditorHtml}
         onKey={onEditorKey}
         onImage={(image) => void pasteImage(image)}
+        toolLetters={toolLetters}
+        onToolKey={channel.onToolKey}
       />
     );
   } else {
@@ -357,6 +379,8 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
         onToggleSignature={toggleSignature}
         onSnippet={(snippet) => send({ type: 'InsertSnippet', id, snippet })}
         onManageSnippets={manageSnippets}
+        tools={composer.tools}
+        onTool={channel.runTool}
       >
         <AttachmentChips
           attachments={composer.attachments}

@@ -2,9 +2,10 @@
 
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
-    ComposerSend, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification,
-    ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules,
-    SearchSaveContext, SelectedMessage, SentFacts, UndoToast,
+    ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon, ComposerToolSpec,
+    DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification, ExtOutcome,
+    ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal, ExtensionRules, SearchSaveContext,
+    SelectedMessage, SentFacts, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
@@ -32,6 +33,19 @@ const SAVE_ACTION: &str = "save";
 const SECTION: &str = "Echo searches";
 /// The web component of the group under General.
 const GROUP: &str = "group";
+/// The composer tool "Echo tool", and its letter for Ctrl+Shift.
+const TOOL: &str = "tool";
+const TOOL_LETTER: char = 'e';
+/// What "Echo upper" adds to an HTML body, which the app must take out.
+const HOSTILE_TAIL: &str = r#"<p onclick="echo()">echo</p><script>echo()</script>"#;
+
+/// What the composer panel asks of the tool after it opened.
+#[derive(Deserialize)]
+#[serde(tag = "type")]
+enum ToolRequest {
+    /// "Echo upper": the body upper-cased, with a script and a handler.
+    Upper,
+}
 
 /// What the page asks of the rules alone; the engine side never sees it.
 #[derive(Deserialize)]
@@ -372,6 +386,55 @@ impl ExtensionRules for EchoRules {
             return ExtOutcome::default();
         }
         when_question(None, Some(composer))
+    }
+
+    fn composer_tools(&self) -> Vec<ComposerToolSpec> {
+        vec![ComposerToolSpec {
+            id: TOOL.into(),
+            label: "Echo tool (Ctrl+Shift+E)".into(),
+            icon: ComposerToolIcon::Preview,
+            shortcut: Some(TOOL_LETTER),
+        }]
+    }
+
+    /// Pressed: the composer's panel shows the body's length (never the
+    /// body). "Echo upper": the body comes back upper-cased; in HTML with a
+    /// script and a handler the app must take out.
+    fn run_composer_tool(
+        &mut self,
+        tool: &str,
+        composer: &ComposerFacts,
+        payload: Option<Value>,
+    ) -> ExtOutcome {
+        if tool != TOOL {
+            return ExtOutcome::default();
+        }
+        let Some(payload) = payload else {
+            return ExtOutcome {
+                web: vec![json!({
+                    "type": "Tool",
+                    "composer": composer.composer,
+                    "length": composer.body.chars().count(),
+                })],
+                ..ExtOutcome::default()
+            };
+        };
+        match ToolRequest::deserialize(&payload) {
+            Ok(ToolRequest::Upper) => {
+                let mut body = composer.body.to_uppercase();
+                if composer.format == ComposeFormat::Html {
+                    body.push_str(HOSTILE_TAIL);
+                }
+                ExtOutcome {
+                    set_composer_body: Some(ComposerBodyChange {
+                        composer: composer.composer,
+                        body,
+                    }),
+                    ..ExtOutcome::default()
+                }
+            }
+            Err(_) => ExtOutcome::default(),
+        }
     }
 
     fn send_with_draft(&mut self, _payload: Value, draft: ComposeDraft) -> ExtOutcome {

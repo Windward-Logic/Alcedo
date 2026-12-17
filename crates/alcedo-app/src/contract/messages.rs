@@ -183,6 +183,18 @@ pub enum Intent {
         id: u32,
         action: String,
     },
+    /// A toolbar button of the message `id`, `ComposerDto::tools`, pressed
+    /// (or its keys), or a later step of that extension's own dialog.
+    /// `payload` is for that extension's rules alone; the page sent the body
+    /// just before. Refused when the composer is gone, the extension offers
+    /// no such tool now, or `payload` weighs more than
+    /// [`crate::extension_rules::EXTENSION_PAYLOAD_MAX`] serialised.
+    RunComposerTool {
+        id: u32,
+        tool: String,
+        #[cfg_attr(feature = "ts", ts(type = "unknown"))]
+        payload: Option<serde_json::Value>,
+    },
     SelectView {
         view: ViewKey,
     },

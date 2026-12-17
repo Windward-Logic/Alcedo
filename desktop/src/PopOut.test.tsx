@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { ComposerDto } from './bindings/ComposerDto';
 import type { PatchKind } from './bindings/PatchKind';
+import type { ComposerToolProps } from './extension';
+import { extensionRegistry } from './extension/registry';
 import { IpcContext } from './ipc/context';
 import { PopOutApp } from './PopOut';
 import { draftComposer } from './test/composerFixture';
@@ -44,6 +46,35 @@ async function renderPopOut() {
 }
 
 describe('a message in a window of its own', () => {
+  it('the_composer_tools_slot_mounts_in_a_popped_out_composer', async () => {
+    const mounted: number[] = [];
+    function Panel({ host, composerId }: ComposerToolProps) {
+      mounted.push(composerId);
+      return (
+        <button type="button" onClick={() => host.runComposerTool(composerId, 'tool', { step: 2 })}>
+          Panel step
+        </button>
+      );
+    }
+    extensionRegistry.install([{ name: 'echo', composerTools: Panel }], () => {
+      throw new Error('a composer tool goes through its composer, after the body');
+    });
+    try {
+      const { ipc } = await renderPopOut();
+      expect(mounted).toContain(mine.id);
+      expect(mounted).not.toContain(other.id);
+      await userEvent.type(screen.getByRole('textbox', { name: 'Message body' }), 'Hi');
+      await userEvent.click(screen.getByRole('button', { name: 'Panel step' }));
+      await act(async () => {});
+      expect(ipc.intent.mock.calls.slice(-2)).toEqual([
+        [{ type: 'ComposerBody', id: mine.id, body: 'Hi', format: 'plain' }],
+        [{ type: 'RunComposerTool', id: mine.id, tool: 'ext:echo:tool', payload: { step: 2 } }],
+      ]);
+    } finally {
+      extensionRegistry.install([], () => {});
+    }
+  });
+
   it('shows its own message and none of the main window', async () => {
     await renderPopOut();
     expect(screen.getByRole('textbox', { name: 'Subject' })).toHaveValue('Lunch');

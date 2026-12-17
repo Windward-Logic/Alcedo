@@ -9,11 +9,12 @@
 //! [`ExtOutcome::web`].
 
 use alcedo_core::{
-    AccountId, ComposeDraft, Contact, Envelope, ExtensionListId, ListUnsubscribe, MessageId,
-    SpecialUse, ThreadId, UiCommand,
+    AccountId, ComposeDraft, ComposeFormat, Contact, Envelope, ExtensionListId, ListUnsubscribe,
+    MessageId, SpecialUse, ThreadId, UiCommand,
 };
 use chrono::{DateTime, NaiveDateTime, Utc};
 
+pub use crate::contract::ComposerToolIcon;
 use crate::contract::PreferencesTab;
 use crate::extension_views::MailViewSpec;
 
@@ -142,6 +143,43 @@ pub struct ComposerSend {
     pub payload: serde_json::Value,
 }
 
+/// A button an extension adds to every composer's toolbar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComposerToolSpec {
+    /// Unique within the extension; the button runs `ext:<extension>:<id>`.
+    pub id: String,
+    /// The tooltip and accessible name, keys included if it has some.
+    pub label: String,
+    pub icon: ComposerToolIcon,
+    /// A letter for Ctrl+Shift+letter, which runs the tool while that
+    /// composer has the keyboard; there it comes before a window shortcut on
+    /// the same keys. Ignored (and logged) when it is not an ASCII letter, or
+    /// when an earlier tool, the composer itself or an app-wide shortcut has
+    /// those keys.
+    pub shortcut: Option<char>,
+}
+
+/// The message being written, as a composer tool is told of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComposerFacts {
+    pub composer: u32,
+    pub account: AccountId,
+    pub format: ComposeFormat,
+    /// The body as the app holds it now: HTML for an HTML message (pictures
+    /// named `cid:`), else text. The page sent it just before.
+    pub body: String,
+}
+
+/// Put `body` in place of the body of the composer `composer`, in the
+/// message's own format. An HTML body is made safe first, as a body from the
+/// HTML source view is; text is taken as it is. The composer's editor loads
+/// it. A composer that is gone lets it go.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ComposerBodyChange {
+    pub composer: u32,
+    pub body: String,
+}
+
 /// What was chosen for a [`DateTimeQuestion`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DateTimeAnswer {
@@ -203,6 +241,7 @@ pub struct ExtOutcome {
     /// [`ExtensionRules::send_cancelled`], so the two cannot call each other
     /// without end.
     pub send_composer: Option<ComposerSend>,
+    pub set_composer_body: Option<ComposerBodyChange>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -382,6 +421,24 @@ pub trait ExtensionRules {
     /// question before it was declined, or the person chose another way to
     /// send it. The composer, if open, keeps the message.
     fn send_cancelled(&mut self, _payload: serde_json::Value) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Buttons for every composer's toolbar, in order. Asked each time a
+    /// composer is drawn; a composer has none while no extension offers any.
+    fn composer_tools(&self) -> Vec<ComposerToolSpec> {
+        Vec::new()
+    }
+
+    /// Its composer tool `tool` was pressed in the composer `composer.composer`,
+    /// or its page asked for a later step with `payload`. It runs in that
+    /// composer's window, so a toast or a question shows there.
+    fn run_composer_tool(
+        &mut self,
+        _tool: &str,
+        _composer: &ComposerFacts,
+        _payload: Option<serde_json::Value>,
+    ) -> ExtOutcome {
         ExtOutcome::default()
     }
 

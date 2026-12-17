@@ -41,6 +41,10 @@ interface Props {
   onKey?(key: EditorKey): void;
   /** A picture was pasted into the frame. */
   onImage?(image: Blob): void;
+  /** The letters of the composer's tools: Ctrl+Shift with one of them, in
+   * the frame, goes to `onToolKey`. Empty (no tools) changes nothing. */
+  toolLetters?: string;
+  onToolKey?(letter: string): void;
 }
 
 /** A call whose answer nobody waits for; a closed editor just drops it. */
@@ -49,9 +53,28 @@ function fire(promise: Promise<unknown>): void {
 }
 
 /** The compose editor frame and the calls the page makes on it. */
-export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtml, onKey, onImage }: Props) {
+export function EditorHost({
+  src,
+  fontPx,
+  spellCheck = true,
+  ref,
+  onReady,
+  onHtml,
+  onKey,
+  onImage,
+  toolLetters = '',
+  onToolKey,
+}: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const channel = useRef<EditorChannel | null>(null);
+  /** The letters the frame has now; a frame that loads again has none. */
+  const givenLetters = useRef('');
+  const sendToolLetters = () => {
+    const current = channel.current;
+    if (!current || toolLetters === givenLetters.current) return;
+    givenLetters.current = toolLetters;
+    fire(current.call('setToolKeys', toolLetters));
+  };
   // The window's theme as Rust resolved it, not the system's.
   const dark = useTheme() === 'dark';
   /** The frame's policy blocks scripts from outside it, so its colours, text
@@ -67,11 +90,15 @@ export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtm
   const onEvent = useEffectEvent((event: EditorEvent) => {
     if (event.type === 'html') return onHtml?.(event.html);
     if (event.type === 'key') return onKey?.(event.key);
+    if (event.type === 'toolKey') return onToolKey?.(event.letter);
     if (event.type === 'image') return onImage?.(event.image);
     sendLook();
+    givenLetters.current = '';
+    sendToolLetters();
     onReady?.();
   });
   const onLookChange = useEffectEvent(sendLook);
+  const onToolLettersChange = useEffectEvent(sendToolLetters);
 
   useEffect(() => {
     const current = new EditorChannel(src, () => frame.current?.contentWindow ?? null, onEvent);
@@ -87,6 +114,7 @@ export function EditorHost({ src, fontPx, spellCheck = true, ref, onReady, onHtm
 
   // After the channel above; a call made before the page is ready waits.
   useEffect(() => onLookChange(), [dark, fontPx, spellCheck]);
+  useEffect(() => onToolLettersChange(), [toolLetters]);
 
   useImperativeHandle(ref, (): EditorHandle => {
     const call: EditorChannel['call'] = (name, ...args) =>

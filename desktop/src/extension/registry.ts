@@ -3,31 +3,38 @@ import type { ComponentType } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import { createHost } from './host';
-import type { ExtensionHost, ExtensionPageProps, ReaderBarProps, WebExtension } from './types';
+import type { ComposerToolHost, ComposerToolProps, ExtensionPageProps, ReaderBarProps, WebExtension } from './types';
 
 type Handler = (payload: unknown) => void;
 
+/** Runs a composer tool in one composer: its body first, then the tool. */
+export type ComposerToolRunner = (tool: string, payload: unknown) => void;
+
 interface Entry {
   extension: WebExtension;
-  host: ExtensionHost;
+  host: ComposerToolHost;
   subscribers: Set<Handler>;
 }
 
 interface Registered {
   Component: ComponentType<ExtensionPageProps>;
-  host: ExtensionHost;
+  host: ComposerToolHost;
 }
 
 /** A slot every extension that has it is mounted in. */
 interface Mounted<Props> {
   extension: string;
   Component: ComponentType<Props>;
-  host: ExtensionHost;
+  host: ComposerToolHost;
 }
 
 export class ExtensionRegistry {
   private entries = new Map<string, Entry>();
   private toastListeners = new Set<(text: string) => void>();
+  /** The composers mounted in this window, by id. Each sends its tool intents
+   * in its own order, after its body; the registry's `sendIntent` could
+   * overtake that body. */
+  private composers = new Map<number, ComposerToolRunner>();
 
   /** Replaces what was installed. `sendIntent` is the only way out to Rust. */
   install(extensions: WebExtension[], sendIntent: (intent: Intent) => void): void {
@@ -38,6 +45,11 @@ export class ExtensionRegistry {
         sendIntent,
         subscribe: (name, handler) => this.subscribe(name, handler),
         toast: (text) => this.toastListeners.forEach((listener) => listener(text)),
+        runComposerTool: (composerId, tool, payload) => {
+          const run = this.composers.get(composerId);
+          if (!run) return console.debug('no such composer in this window', composerId);
+          run(tool, payload);
+        },
       });
       this.entries.set(extension.name, { extension, host, subscribers: new Set() });
     }
@@ -65,6 +77,22 @@ export class ExtensionRegistry {
     return [...this.entries.values()].flatMap(({ extension, host }) =>
       extension.readerBars ? [{ extension: extension.name, Component: extension.readerBars, host }] : [],
     );
+  }
+
+  /** Every extension's composer tool component with its host, in install order. */
+  composerTools(): Mounted<ComposerToolProps>[] {
+    return [...this.entries.values()].flatMap(({ extension, host }) =>
+      extension.composerTools ? [{ extension: extension.name, Component: extension.composerTools, host }] : [],
+    );
+  }
+
+  /** The composer `id` runs tools through `run` until the returned function
+   * is called. */
+  registerComposer(id: number, run: ComposerToolRunner): () => void {
+    this.composers.set(id, run);
+    return () => {
+      if (this.composers.get(id) === run) this.composers.delete(id);
+    };
   }
 
   private named(extension: string, slot: 'preferencesPages' | 'preferencesGroups', key: string): Registered | null {

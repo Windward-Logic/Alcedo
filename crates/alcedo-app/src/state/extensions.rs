@@ -11,6 +11,7 @@
 //!   payloads.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use alcedo_core::{
     AccountId, ComposeDraft, Envelope, ExtensionListId, ExtensionMessage, ListUnsubscribe,
@@ -24,18 +25,20 @@ use super::reader::ReaderSlot;
 use super::{
     AppState, Effect, IntentError, Outcome, asking, contacts, drafting, intents, notices, sending,
 };
+use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
-    ExtensionGroupDto, ExtensionListDto, ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto,
-    HeaderToggleDto, MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle,
-    MenuTarget, PatchKind, PreferencesTab, ViewKey,
+    ActionScope, ComposerToolDto, ExtensionGroupDto, ExtensionListDto, ExtensionRowDto,
+    ExtensionSectionDto, ExtensionTabDto, HeaderToggleDto, KeyDto, MenuAnchor, MenuDto,
+    MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PatchKind, PreferencesTab, ViewKey,
 };
 use crate::extension_rules::{
-    DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules,
-    SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, ViewLeave,
+    ComposerFacts, DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome,
+    ExtensionRules, SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
 use crate::folder_menu::FOLDER_SYNC;
+use crate::shortcuts::same_key;
 
 /// Prefix of an extension's menu actions: `ext:<extension>:<action>`.
 const ACTION_PREFIX: &str = "ext:";
@@ -53,6 +56,10 @@ pub(super) struct Extensions {
     /// The extension view and main reader message of the last
     /// `reader_message_changed`.
     told_reader: (Option<ExtensionListId>, Option<MessageId>),
+    /// The composer tools whose keys were already logged as taken, so a
+    /// composer drawn again logs nothing more. Only for logging: what is
+    /// drawn never reads it.
+    taken_logged: Mutex<HashSet<(String, Taken)>>,
 }
 
 impl Extensions {
@@ -70,6 +77,7 @@ impl Extensions {
             rules,
             shown_rows: Vec::new(),
             told_reader: (None, None),
+            taken_logged: Mutex::default(),
         };
         // What the first snapshot holds is not news to send.
         extensions.shown_rows = extensions.rows();
@@ -164,6 +172,7 @@ fn apply(
         undo_toast,
         ask_date_time,
         send_composer,
+        set_composer_body,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -200,6 +209,10 @@ fn apply(
     }
     if let Some(draft) = draft {
         open_draft(state, draft, out);
+    }
+    // Before a send, so a message sent with it goes with the new body.
+    if let Some(change) = set_composer_body {
+        composing::set_body_from_extension(state, name, change, out);
     }
     if let Some(question) = ask_date_time {
         asking::ask_date_time(state, name, question, origin, out);
@@ -895,6 +908,164 @@ pub(super) fn send_menu_items(state: &AppState) -> Vec<MenuItemDto> {
                 .map(move |spec| item(name, &spec, true))
         })
         .collect()
+}
+
+/// Letters the composer itself runs with Ctrl+Shift, as GNOME's does: H (the
+/// HTML source), P (the preview), V (paste as plain text) and Z (redo).
+const COMPOSER_LETTERS: [char; 4] = ['h', 'p', 'v', 'z'];
+
+/// Why a tool's keys were not given to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Taken {
+    NotALetter,
+    ByAnEarlierTool,
+    ByTheComposer,
+    /// By a shortcut that works everywhere, even while typing: the person's
+    /// own, or the app's.
+    ByTheApp,
+}
+
+/// The toolbar buttons every composer shows: each extension's, in order, with
+/// the keys each may have. A Window or List shortcut on the same keys does not
+/// take them: in the composer the tool comes first, outside it the shortcut
+/// still runs. O(tools × app-wide shortcuts), both a handful.
+fn composer_tools(state: &AppState) -> Vec<(ComposerToolDto, Option<Taken>)> {
+    let app_wide: Vec<KeyDto> = action_dtos(&Overrides::saved(
+        &state.settings.keyboard_shortcut_overrides,
+    ))
+    .into_iter()
+    .filter(|action| action.scope == ActionScope::App)
+    .flat_map(|action| action.keys)
+    .collect();
+    let mut given: Vec<char> = Vec::new();
+    state
+        .extensions
+        .rules
+        .iter()
+        .flat_map(|rules| {
+            let name = rules.name();
+            rules
+                .composer_tools()
+                .into_iter()
+                .map(move |spec| (name, spec))
+        })
+        .map(|(name, spec)| {
+            let (shortcut, taken) = match spec.shortcut.map(|letter| letter.to_ascii_lowercase()) {
+                None => (None, None),
+                Some(letter) => match tool_keys(letter, &given, &app_wide) {
+                    Ok(keys) => {
+                        given.push(letter);
+                        (Some(keys), None)
+                    }
+                    Err(taken) => (None, Some(taken)),
+                },
+            };
+            let tool = ComposerToolDto {
+                tool: format!("{ACTION_PREFIX}{name}:{}", spec.id),
+                label: spec.label,
+                icon: spec.icon,
+                shortcut,
+            };
+            (tool, taken)
+        })
+        .collect()
+}
+
+/// Ctrl+Shift+`letter`, unless those keys are not free for a tool.
+fn tool_keys(letter: char, given: &[char], app_wide: &[KeyDto]) -> Result<KeyDto, Taken> {
+    if !letter.is_ascii_lowercase() {
+        return Err(Taken::NotALetter);
+    }
+    if given.contains(&letter) {
+        return Err(Taken::ByAnEarlierTool);
+    }
+    if COMPOSER_LETTERS.contains(&letter) {
+        return Err(Taken::ByTheComposer);
+    }
+    let keys = KeyDto {
+        key: letter.to_string(),
+        ctrl: true,
+        shift: true,
+        alt: false,
+    };
+    if app_wide.iter().any(|other| same_key(other, &keys)) {
+        return Err(Taken::ByTheApp);
+    }
+    Ok(keys)
+}
+
+/// The composer's toolbar buttons from extensions; empty while none offers
+/// any. Keys a tool could not have are logged once each, not on every draw.
+pub(super) fn composer_tool_dtos(state: &AppState) -> Vec<ComposerToolDto> {
+    composer_tools(state)
+        .into_iter()
+        .map(|(tool, taken)| {
+            if let Some(taken) = taken {
+                note_taken(state, &tool.tool, taken);
+            }
+            tool
+        })
+        .collect()
+}
+
+fn note_taken(state: &AppState, tool: &str, taken: Taken) {
+    let Ok(mut logged) = state.extensions.taken_logged.lock() else {
+        return;
+    };
+    if logged.insert((tool.to_string(), taken)) {
+        tracing::warn!(tool, ?taken, "a composer tool's shortcut is ignored");
+    }
+}
+
+/// Whether any extension adds a button to the composer.
+pub(super) fn offers_composer_tools(state: &AppState) -> bool {
+    state
+        .extensions
+        .rules
+        .iter()
+        .any(|rules| !rules.composer_tools().is_empty())
+}
+
+/// The composer tool `ext:<extension>:<tool>` of the message `id`, with the
+/// page's `payload`. Refused when the composer is gone, the payload is over
+/// the cap, or the extension does not offer that tool now.
+pub(super) fn run_composer_tool(
+    state: &mut AppState,
+    id: u32,
+    tool: &str,
+    payload: Option<serde_json::Value>,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let composer = composing::known(state, id)?;
+    let facts = ComposerFacts {
+        composer: id,
+        account: composer.account,
+        format: composer.format,
+        body: composer.body.clone(),
+    };
+    let (extension, tool) = tool
+        .strip_prefix(ACTION_PREFIX)
+        .and_then(|rest| rest.split_once(':'))
+        .ok_or(IntentError::UnknownAction)?;
+    let origin = composer_origin(state, id);
+    let rules = state
+        .extensions
+        .named_mut(extension)
+        .filter(|rules| rules.composer_tools().iter().any(|spec| spec.id == tool))
+        .ok_or(IntentError::UnknownAction)?;
+    let name = rules.name();
+    if payload.as_ref().is_some_and(|payload| !within_cap(payload)) {
+        tracing::warn!(
+            extension = name,
+            tool,
+            "composer tool payload over the size cap refused"
+        );
+        return Err(IntentError::ExtensionPayloadTooLarge);
+    }
+    tracing::info!(extension = name, tool, composer = id, "composer tool");
+    let outcome = rules.run_composer_tool(tool, &facts, payload);
+    apply(state, name, outcome, origin, out);
+    Ok(())
 }
 
 /// The window a hook about the composer `id` is called from: its own, while

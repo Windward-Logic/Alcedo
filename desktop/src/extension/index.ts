@@ -1,5 +1,7 @@
 // What a web extension imports.
 export type {
+  ComposerToolHost,
+  ComposerToolProps,
   ExtensionCatalogues,
   ExtensionHost,
   ExtensionPageProps,

@@ -873,14 +873,45 @@ pub struct ComposerDto {
     /// then does what its Discard button does.
     pub close_request: u32,
     /// The question over the composer's own window; the main window's
-    /// questions are in [`Snapshot::confirm`](super::Snapshot).
-    pub confirm: Option<ConfirmDto>,
+    /// questions are in [`Snapshot::confirm`](super::Snapshot). Boxed, so the
+    /// snapshot stays within its size guard.
+    pub confirm: Option<Box<ConfirmDto>>,
     /// The Sign and Encrypt switches; `None` unless the From account has its
     /// own OpenPGP key.
     pub pgp: Option<Box<ComposerPgpDto>>,
     /// Other ways to send, from extensions, for a menu beside Send; empty
     /// leaves the button as it is. An item is chosen with `RunSendAction`.
     pub send_menu: Vec<MenuItemDto>,
+    /// Buttons from extensions for the toolbar; empty adds none. A button is
+    /// pressed with `RunComposerTool`.
+    pub tools: Vec<ComposerToolDto>,
+}
+
+/// A button an extension adds to the composer's toolbar.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ComposerToolDto {
+    /// `ext:<extension>:<tool>`, as `RunComposerTool` names it.
+    pub tool: String,
+    /// The button's tooltip and accessible name.
+    pub label: String,
+    pub icon: ComposerToolIcon,
+    /// The keys that run it while this composer has the keyboard; there they
+    /// come before a window shortcut on the same keys. `None` when it has none,
+    /// or when its keys were taken (see `ExtensionRules::composer_tools`).
+    pub shortcut: Option<KeyDto>,
+}
+
+/// The glyphs an extension's composer button may show, from the app's own
+/// set.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum ComposerToolIcon {
+    /// A page with a pen: change the text.
+    Replace,
+    /// An eye: look at the text.
+    Preview,
 }
 
 /// A snippet in the compose toolbar's menu.

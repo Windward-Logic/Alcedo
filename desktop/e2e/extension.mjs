@@ -34,6 +34,10 @@
 // 18. The Send button's menu offers "Echo later…": after a preset, the composer
 //     closes and the message goes to the extension, which only toasts its subject;
 //     nothing is sent (an offline send here would fail at once).
+// 19. The composer's "Echo tool" button, in an HTML message in the main window and
+//     again once it is in a window of its own: the echo panel opens there with the
+//     body's length, and its "Echo upper" puts back the body upper-cased with a
+//     script and an onclick handler, which reach the editor made safe.
 import { desktopBusRecords, fakeDesktop, gv, openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -238,6 +242,86 @@ try {
     if (await toastStarting(sent)) throw new Error(`the app sent the message: "${sent}" toast`);
   }
   console.log('extension: send menu, "Echo later…" closed the composer, toast "Echo later: Echo later check", nothing sent');
+
+  // 19. The composer tool, in the main window and in a window of its own.
+  await closeToasts();
+  const mainWindow = await app.request('GET', '/window');
+  await app.click(await element('.rail-button[aria-label="Compose"]'));
+  await waitUntil('the composer for the tool', () => element('.composer input[aria-label="To"]').catch(() => null));
+  await app.type(await app.find('xpath', `//section[contains(@class,'composer')]//label[span='Subject']/input`), 'Echo tool check');
+  // HTML, so the body the extension gives back must be made safe.
+  await app.run(`const box = document.querySelector('.composer-format select');
+    box.value = 'html';
+    box.dispatchEvent(new Event('change', { bubbles: true })); return 1`);
+  const editorHtml = async () => {
+    await app.frame(await element('iframe.editor-frame'));
+    try {
+      return await value(`document.getElementById('editor')?.innerHTML ?? ''`);
+    } finally {
+      await app.topFrame();
+    }
+  };
+  const editorText = async () => {
+    await app.frame(await element('iframe.editor-frame'));
+    try {
+      return await value(`document.getElementById('editor')?.textContent ?? ''`);
+    } finally {
+      await app.topFrame();
+    }
+  };
+  await waitUntil('the body in the editor', async () => {
+    try {
+      return (await editorHtml()) !== '';
+    } catch {
+      return false;
+    }
+  }, 30_000);
+  await app.run(`document.querySelector('iframe.editor-frame').scrollIntoView({ block: 'center' }); return 1`);
+  await app.frame(await element('iframe.editor-frame'));
+  await app.run(`const box = document.getElementById('editor');
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box.firstElementChild ?? box);
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range); return 1`);
+  await app.request('POST', '/actions', {
+    actions: [{ type: 'key', id: 'keyboard', actions: [...'whisper'].flatMap((key) => [{ type: 'keyDown', value: key }, { type: 'keyUp', value: key }]) }],
+  });
+  await app.topFrame();
+  await waitUntil('the typed word in the editor', async () => (await editorText()).includes('whisper'));
+  const echoTool = async (where) => {
+    await app.click(await waitUntil('the Echo tool button', () => element('.composer-tools button[aria-label="Echo tool (Ctrl+Shift+E)"]').catch(() => null)));
+    const length = await waitUntil('the echo panel', async () => (await text('.echo-tool-length')) || null);
+    const before = await editorHtml();
+    await app.click(await element('.echo-upper'));
+    await waitUntil('the body upper-cased', async () => {
+      const after = await editorHtml();
+      return after !== before && (await editorText()).includes('WHISPER');
+    });
+    const html = await editorHtml();
+    if (/<script|onclick/i.test(html)) throw new Error(`the editor holds what the app must take out: ${html}`);
+    if (!(await editorText()).endsWith('echo')) throw new Error(`the echo tail is missing: ${html}`);
+    console.log(`extension: composer tool in ${where}: "${length}", the editor holds ${JSON.stringify(await editorText())}, no script or onclick`);
+  };
+  await echoTool('the main window');
+  await app.click(await element('.composer button[aria-label="Open in New Window"]'));
+  const ownWindow = await waitUntil('a window for the message', async () => (await app.windows()).find((handle) => handle !== mainWindow), 15_000);
+  await app.request('POST', '/window', { handle: ownWindow });
+  await waitUntil('the message in its window', () => value(`Boolean(document.querySelector('.composer iframe.editor-frame'))`), 15_000);
+  await waitUntil('the body in its window', async () => {
+    try {
+      return (await editorText()).includes('WHISPER');
+    } catch {
+      return false;
+    }
+  }, 15_000);
+  await echoTool('a window of its own');
+  await app.click(await element('.composer [aria-label="Discard Draft"]'));
+  await waitUntil('the discard question in its window', async () => (await text('.dialog h2')) === 'Discard draft?');
+  await app.click(await element('.dialog-buttons .destructive'));
+  await waitUntil('its window to close', async () => !(await app.windows()).includes(ownWindow), 15_000);
+  await app.request('POST', '/window', { handle: mainWindow });
 
   // 16. Delete goes to the extension; nothing moves to Trash.
   await runFromRowMenu('Delete');

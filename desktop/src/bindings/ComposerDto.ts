@@ -4,6 +4,7 @@ import type { BodyFormat } from "./BodyFormat";
 import type { ComposerAccountDto } from "./ComposerAccountDto";
 import type { ComposerFocus } from "./ComposerFocus";
 import type { ComposerPgpDto } from "./ComposerPgpDto";
+import type { ComposerToolDto } from "./ComposerToolDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { InlineImageDto } from "./InlineImageDto";
 import type { MenuItemDto } from "./MenuItemDto";
@@ -116,7 +117,8 @@ disclosure: string | null,
 close_request: number, 
 /**
  * The question over the composer's own window; the main window's
- * questions are in [`Snapshot::confirm`](super::Snapshot).
+ * questions are in [`Snapshot::confirm`](super::Snapshot). Boxed, so the
+ * snapshot stays within its size guard.
  */
 confirm: ConfirmDto | null, 
 /**
@@ -128,4 +130,9 @@ pgp: ComposerPgpDto | null,
  * Other ways to send, from extensions, for a menu beside Send; empty
  * leaves the button as it is. An item is chosen with `RunSendAction`.
  */
-send_menu: Array<MenuItemDto>, };
+send_menu: Array<MenuItemDto>, 
+/**
+ * Buttons from extensions for the toolbar; empty adds none. A button is
+ * pressed with `RunComposerTool`.
+ */
+tools: Array<ComposerToolDto>, };

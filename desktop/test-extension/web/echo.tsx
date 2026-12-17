@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { ExtensionPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
+import type { ComposerToolProps, ExtensionPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
 
 /** What the Rust side forwards to this page. */
 interface Pong {
@@ -157,10 +157,50 @@ function EchoGroup({ host }: ExtensionPageProps) {
   );
 }
 
+/** What "Echo tool" sends: the body's length for one composer, never the body. */
+interface ToolState {
+  type: 'Tool';
+  composer: number;
+  length: number;
+}
+
+function isToolState(payload: unknown): payload is ToolState {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Tool';
+}
+
+/** The panel in a composer: nothing until its own composer's tool ran, then
+ * the body's length and "Echo upper". Patches for other composers are left. */
+function EchoComposerTool({ host, composerId }: ComposerToolProps) {
+  const [length, setLength] = useState<number | null>(null);
+
+  useEffect(
+    () =>
+      host.subscribe((payload) => {
+        if (isToolState(payload) && payload.composer === composerId) setLength(payload.length);
+      }),
+    [host, composerId],
+  );
+
+  if (length === null) return null;
+  return (
+    <div className="echo-tool" role="region" aria-label="Echo tool">
+      <span className="echo-tool-length">Echo body length: {length}</span>{' '}
+      <input className="echo-tool-note" aria-label="Echo note" />{' '}
+      <button type="button" className="echo-upper" onClick={() => host.runComposerTool(composerId, 'tool', { type: 'Upper' })}>
+        Echo upper
+      </button>{' '}
+      <button type="button" className="echo-tool-close" onClick={() => setLength(null)}>
+        Close
+      </button>
+    </div>
+  );
+}
+
 export const echo: WebExtension = {
   name: 'echo',
   preferencesPages: { echo: EchoPage },
   overlays: EchoOverlay,
   readerBars: EchoBar,
   preferencesGroups: { group: EchoGroup },
+  composerTools: EchoComposerTool,
 };

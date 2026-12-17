@@ -678,7 +678,16 @@ function resetImgSize(img) {
 var MIN_FONT_PX = 10;
 var MAX_FONT_PX = 24;
 
+// The letters of the desktop page's composer tools, which it runs with
+// Ctrl+Shift+letter (`setToolKeys`). Empty unless an extension adds a tool.
+var toolLetters = "";
+
 window.alcedoCompose = {
+  // The page's composer tools take Ctrl+Shift with these letters ("" for
+  // none): a press is handed to the page instead of the editor.
+  setToolKeys: function (letters) {
+    toolLetters = typeof letters === "string" ? letters.toLowerCase() : "";
+  },
   setTheme: function (dark) {
     document.body.classList.toggle("dark", dark === true);
   },
@@ -1013,6 +1022,7 @@ var HOST_CALLS = {
   setTheme: 1,
   setFontSize: 1,
   setSpellCheck: 1,
+  setToolKeys: 1,
 };
 
 function isHostArgument(value) {
@@ -1042,7 +1052,8 @@ function runHostCall(data) {
 // Keys the desktop page acts on while the keyboard is in this frame, where
 // the page's own key handlers never see them: Escape (discard), Ctrl+Enter
 // (send), Ctrl+K (the link dialog) and Ctrl+Shift+H (the HTML source). Only
-// these names are ever sent. The GNOME app catches the same keys in GTK, so this is the desktop's
+// these names are ever sent, and "tool" with a letter the page gave
+// (`toolLetterFor`). The GNOME app catches the same keys in GTK, so this is the desktop's
 // alone.
 function hostKeyFor(event) {
   if (event.isComposing || event.altKey || event.metaKey) {
@@ -1087,10 +1098,25 @@ function formatCommandFor(event) {
   return style ? [style, null] : null;
 }
 
+// A composer tool's Ctrl+Shift+letter, when the page gave that letter.
+function toolLetterFor(event) {
+  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.isComposing) {
+    return null;
+  }
+  var key = historyLetter(event);
+  return key !== "" && toolLetters.indexOf(key) !== -1 ? key : null;
+}
+
 function onDesktopKey(event) {
   // Already handled in the capture phase above (Escape ending an image
   // resize, undo and redo).
   if (event.defaultPrevented) {
+    return;
+  }
+  var letter = toolLetterFor(event);
+  if (letter !== null) {
+    event.preventDefault();
+    sendToHost({ type: "key", key: "tool", letter: letter });
     return;
   }
   var command = formatCommandFor(event);

@@ -6,6 +6,11 @@
 //
 // 1. Write a message and send it: "Message sent" offers "Echo sent".
 // 2. Pressing it shows the extension's toast.
+// 3. Ctrl+Shift+R does not reload the page (WebKitGTK), in a field of the main
+//    window and in the composer.
+// 4. The composer tool's keys (Ctrl+Shift+E) open the echo panel from the
+//    composer's Subject field and from inside the HTML editor frame; Escape in
+//    the panel's own field does not discard the message.
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
@@ -35,6 +40,79 @@ try {
   await app.run(`${button}.click(); return 1`);
   await waitUntil('the extension toast', async () => (await toasts()).includes('Echo sent ran'));
   console.log('extension-mock: "Echo sent" ran the extension');
+
+  const chord = (keys) =>
+    app.request('POST', '/actions', {
+      actions: [
+        {
+          type: 'key',
+          id: 'keyboard',
+          actions: [...keys.map((key) => ({ type: 'keyDown', value: key })), ...keys.reverse().map((key) => ({ type: 'keyUp', value: key }))],
+        },
+      ],
+    });
+  const CONTROL = '\uE009';
+  const SHIFT = '\uE008';
+  const ESCAPE = '\uE00C';
+  // A page that reloads loses this.
+  await app.run(`window.__echoMarker = 'kept'; return 1`);
+  const marker = () => value(`window.__echoMarker ?? 'reloaded'`);
+
+  // 3. Ctrl+Shift+R in a field of the main window.
+  await app.click(await element('.search-field input'));
+  await chord([CONTROL, SHIFT, 'r']);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  if ((await marker()) !== 'kept') throw new Error('Ctrl+Shift+R reloaded the page');
+  // So the composer below is the one Compose opens.
+  if (await value(`Boolean(document.querySelector('.composer'))`)) throw new Error('Ctrl+Shift+R in the search field opened a composer');
+  console.log('extension-mock: Ctrl+Shift+R in the search field did not reload the page');
+
+  // 4. The tool's keys in the composer's Subject field.
+  await app.click(await element('.rail-button[aria-label="Compose"]'));
+  const subject = await waitUntil('a new composer', () =>
+    app.find('xpath', `//section[contains(@class,'composer')]//label[span='Subject']/input`).catch(() => null),
+  );
+  await app.click(subject);
+  await chord([CONTROL, SHIFT, 'r']);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  if ((await marker()) !== 'kept') throw new Error('Ctrl+Shift+R in the composer reloaded the page');
+  if (await value(`Boolean(document.querySelector('.echo-tool'))`)) throw new Error('Ctrl+Shift+R ran the echo tool');
+  console.log('extension-mock: Ctrl+Shift+R in the composer did not reload the page or run the tool');
+  await chord([CONTROL, SHIFT, 'e']);
+  const panel = await waitUntil('the echo panel from Subject', async () => (await value(`document.querySelector('.echo-tool-length')?.textContent ?? ''`)) || null);
+  console.log(`extension-mock: Ctrl+Shift+E in Subject opened the echo panel: "${panel}"`);
+
+  // Escape in the panel's own field leaves the message alone.
+  await app.click(await element('.echo-tool-note'));
+  await chord([ESCAPE]);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  if (await value(`Boolean(document.querySelector('.dialog'))`)) throw new Error('Escape in the echo panel asked to discard');
+  if (!(await value(`Boolean(document.querySelector('.composer'))`))) throw new Error('Escape in the echo panel closed the composer');
+  console.log('extension-mock: Escape in the echo panel did not discard the message');
+  await app.click(await element('.echo-tool-close'));
+
+  // The same keys inside the HTML editor frame.
+  await app.run(`const box = document.querySelector('.composer-format select');
+    box.value = 'html';
+    box.dispatchEvent(new Event('change', { bubbles: true })); return 1`);
+  const frame = await waitUntil('the editor frame', () => element('iframe.editor-frame').catch(() => null), 15_000);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  await app.run(`document.querySelector('iframe.editor-frame').scrollIntoView({ block: 'center' }); return 1`);
+  await app.frame(frame);
+  // The caret on the empty first line, as formats.mjs places it.
+  await app.run(`const box = document.getElementById('editor');
+    box.focus();
+    const range = document.createRange();
+    range.selectNodeContents(box.firstElementChild ?? box);
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range); return 1`);
+  await app.click(await element('#editor'));
+  await chord([CONTROL, SHIFT, 'e']);
+  await app.topFrame();
+  const framePanel = await waitUntil('the echo panel from the editor frame', async () => (await value(`document.querySelector('.echo-tool-length')?.textContent ?? ''`)) || null);
+  console.log(`extension-mock: Ctrl+Shift+E in the HTML editor opened the echo panel: "${framePanel}"`);
+  if ((await marker()) !== 'kept') throw new Error('the page reloaded');
 } finally {
   await app.close();
 }

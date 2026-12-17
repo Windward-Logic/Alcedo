@@ -1,12 +1,15 @@
 import type { Intent } from '../bindings/Intent';
 import { currentLanguage, fillValues } from '../i18n/t';
-import type { ExtensionCatalogues, ExtensionHost, Translate } from './types';
+import type { ComposerToolHost, ExtensionCatalogues, Translate } from './types';
 
 /** What the registry lends one extension's host: no more than this. */
 export interface HostPorts {
   sendIntent(intent: Intent): void;
   subscribe(extension: string, handler: (payload: unknown) => void): () => void;
   toast(text: string): void;
+  /** Runs `tool` (`ext:<extension>:<id>`) in the composer `composerId` of this
+   * window, after its body. */
+  runComposerTool(composerId: number, tool: string, payload: unknown): void;
 }
 
 function makeTranslate(catalogues: ExtensionCatalogues): Translate {
@@ -18,12 +21,15 @@ function makeTranslate(catalogues: ExtensionCatalogues): Translate {
   };
 }
 
-export function createHost(extension: string, ports: HostPorts): ExtensionHost {
+export function createHost(extension: string, ports: HostPorts): ComposerToolHost {
   return {
     send: (payload) => ports.sendIntent({ type: 'Extension', extension, payload }),
     subscribe: (handler) => ports.subscribe(extension, handler),
     t: makeTranslate,
     toast: (text) => ports.toast(text),
     openView: (id) => ports.sendIntent({ type: 'SelectView', view: { kind: 'extension', id } }),
+    // Its own tools only: the name is this extension's.
+    runComposerTool: (composerId, tool, payload = null) =>
+      ports.runComposerTool(composerId, `ext:${extension}:${tool}`, payload),
   };
 }

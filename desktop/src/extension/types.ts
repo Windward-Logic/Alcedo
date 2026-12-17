@@ -27,6 +27,17 @@ export interface ExtensionHost {
   openView(id: string): void;
 }
 
+/** The host a composer tool's component gets. Its own type, so a host made
+ * without it (a test's fake) is still a whole `ExtensionHost`. */
+export interface ComposerToolHost extends ExtensionHost {
+  /** Runs this extension's composer tool `tool` (its own id, as its Rust side
+   * named it) in the composer `composerId`, with `payload` for its rules
+   * (`Intent::RunComposerTool`). The composer sends its body first, so the
+   * rules read what is on screen. Nothing happens when that composer is not
+   * in this window. */
+  runComposerTool(composerId: number, tool: string, payload?: unknown): void;
+}
+
 export interface ExtensionPageProps {
   host: ExtensionHost;
 }
@@ -37,8 +48,15 @@ export interface ReaderBarProps extends ExtensionPageProps {
   messageId: number | null;
 }
 
+/** A composer tool's component learns which composer it is in and nothing
+ * else of it: never the body. */
+export interface ComposerToolProps {
+  host: ComposerToolHost;
+  composerId: number;
+}
+
 /** A front-end extension. Its slots: Preferences pages and groups, overlays,
- * reader bars and patches. */
+ * reader bars, composer tools and patches. */
 export interface WebExtension {
   /** The name its Rust side registered under. */
   name: string;
@@ -54,6 +72,12 @@ export interface WebExtension {
   /** Groups under a built-in tab's own (General only, for now), by the group
    * Rust lists. Mounted each time the tab is shown. */
   preferencesGroups?: Record<string, ComponentType<ExtensionPageProps>>;
+  /** Mounted in every composer, in the main window and in a composer's own
+   * window, so what it shows opens in that composer's window. It draws nothing
+   * until told. Patches reach every window and every composer: it acts only
+   * on those that name its `composerId`. It is mounted afresh when a composer
+   * moves to a window of its own, and patches are not replayed. */
+  composerTools?: ComponentType<ComposerToolProps>;
   /** Called for every patch this extension's Rust side forwards. */
   onPatch?: (payload: unknown) => void;
 }

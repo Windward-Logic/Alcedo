@@ -850,7 +850,7 @@ fn questions(session: &Session) -> [Option<ConfirmDto>; 3] {
         snapshot
             .windows
             .into_iter()
-            .find_map(|window| window.confirm),
+            .find_map(|window| window.confirm.map(|confirm| *confirm)),
         snapshot
             .message_windows
             .into_iter()

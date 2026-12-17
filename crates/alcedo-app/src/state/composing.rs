@@ -40,6 +40,7 @@ use crate::contract::{
     RecipientPickerItemDto, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     RecipientSuggestionKind, ViewKey,
 };
+use crate::extension_rules::ComposerBodyChange;
 use crate::mail_document::{PREVIEW_PATH_PREFIX, prepare_preview_document};
 use crate::mailto::MailtoPrefill;
 use crate::recipient_autocomplete::{RecipientSuggestion, recipient_suggestions};
@@ -1197,6 +1198,43 @@ pub(super) fn set_html_source(
     Ok(())
 }
 
+/// The extension `extension` puts a body of its making in place of the
+/// message's. The message keeps its format: an HTML
+/// body is made safe as the HTML source view's is, text is taken as it is.
+/// The editor loads it, as GNOME's `apply_body` does (leaving the preview), and
+/// the copy that outlives a crash follows. Pictures it no longer shows are kept
+/// for an undo, as when they are typed away. One for a composer that is gone
+/// is let go.
+pub(super) fn set_body_from_extension(
+    state: &mut AppState,
+    extension: &str,
+    change: ComposerBodyChange,
+    out: &mut Outcome,
+) {
+    let ComposerBodyChange { composer: id, body } = change;
+    let Ok(composer) = known(state, id) else {
+        tracing::warn!(
+            extension,
+            composer = id,
+            "a body for a composer that is gone let go"
+        );
+        return;
+    };
+    composer.body = if composer.format == ComposeFormat::Html {
+        sanitize_compose_html(&cid_imgs_for_send(&body))
+    } else {
+        body
+    };
+    let shown = referenced_inline_cids_in_text(composer.format, &composer.body);
+    composer.parts.park(&shown);
+    composer.preview_url = None;
+    composer.body_revision += 1;
+    composer.note_markdown_look();
+    tracing::info!(extension, composer = id, "an extension replaced the body");
+    patch(state, id, out);
+    changed(state, id, out);
+}
+
 /// Show the body rendered from Markdown, or go back to writing. The body to
 /// render arrived just before, as on every pause in typing.
 pub(super) fn show_preview(
@@ -1759,9 +1797,10 @@ impl AppState {
                 self.settings.insert_tracking_pixel,
             ),
             close_request: composer.close_request,
-            confirm: self.window_confirm_dto(composer.id),
+            confirm: self.window_confirm_dto(composer.id).map(Box::new),
             pgp: composer_pgp::dto(self, composer),
             send_menu: extensions::send_menu_items(self),
+            tools: extensions::composer_tool_dtos(self),
         })
     }
 }

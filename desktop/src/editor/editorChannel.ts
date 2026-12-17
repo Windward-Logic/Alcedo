@@ -18,6 +18,7 @@ export const EDITOR_CALLS = [
   'setTheme',
   'setFontSize',
   'setSpellCheck',
+  'setToolKeys',
 ] as const;
 
 export type EditorCall = (typeof EDITOR_CALLS)[number];
@@ -36,9 +37,13 @@ export type EditorEvent =
   | { type: 'ready' }
   | { type: 'html'; html: string }
   | { type: 'key'; key: EditorKey }
+  /** Ctrl+Shift with a letter the page gave `setToolKeys`. */
+  | { type: 'toolKey'; letter: string }
   | { type: 'image'; image: Blob };
 
 const isEditorKey = (value: unknown): value is EditorKey => EDITOR_KEYS.some((key) => key === value);
+
+const isLetter = (value: unknown): value is string => typeof value === 'string' && /^[a-z]$/.test(value);
 
 type FromEditor = EditorEvent | { type: 'result'; id: number; value: unknown };
 
@@ -70,6 +75,7 @@ function readMessage(data: unknown): FromEditor | null {
     case 'html':
       return typeof data.html === 'string' ? { type: 'html', html: data.html } : null;
     case 'key':
+      if (data.key === 'tool') return isLetter(data.letter) ? { type: 'toolKey', letter: data.letter } : null;
       return isEditorKey(data.key) ? { type: 'key', key: data.key } : null;
     case 'image':
       return data.image instanceof Blob ? { type: 'image', image: data.image } : null;

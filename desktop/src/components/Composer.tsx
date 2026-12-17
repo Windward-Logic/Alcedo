@@ -16,7 +16,10 @@ import type { ComposerChange } from '../bindings/ComposerChange';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { Intent } from '../bindings/Intent';
 import type { RecipientField as RecipientFieldName } from '../bindings/RecipientField';
+import { ExtensionComposerTools, isFromComposerTools } from '../extension/ExtensionComposerTools';
+import { extensionRegistry } from '../extension/registry';
 import { t } from '../i18n/t';
+import { matches } from '../state/shortcuts';
 import { ComposeOptionsMenu } from './ComposeOptionsMenu';
 import { ComposerBody } from './ComposerBody';
 import { ComposerPgpRow } from './ComposerPgpRow';
@@ -205,6 +208,24 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
     flush();
     send({ type: 'RunSendAction', id, action });
   };
+  // An extension's composer tool reads the body Rust holds, so the HTML
+  // source view is left first (as a format switch leaves it) and what is
+  // typed goes before it, in order.
+  const leaveSource = useRef<(() => void) | null>(null);
+  const runTool = useCallback(
+    (tool: string, payload: unknown = null) => {
+      leaveSource.current?.();
+      flush();
+      send({ type: 'RunComposerTool', id: composer.id, tool, payload });
+    },
+    [composer.id, flush, send],
+  );
+  // The extension's own dialog runs later steps through the same path.
+  useEffect(() => extensionRegistry.registerComposer(composer.id, runTool), [composer.id, runTool]);
+  const runToolWithLetter = (letter: string) => {
+    const tool = composer.tools.find((candidate) => candidate.shortcut?.key === letter);
+    if (tool) runTool(tool.tool);
+  };
   // The body as typed goes first here too: the window shows what Rust has.
   const popOut = () => {
     flush();
@@ -235,9 +256,17 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
   }, [isShown, flush]);
 
   // Escape discards while the keyboard is in the composer, and Ctrl+Enter
-  // sends (GNOME's keys); the From list and a dialog keep their own.
+  // sends (GNOME's keys); the From list and a dialog keep their own, and so
+  // do the extensions' tools. A tool's keys run it here, before a window
+  // shortcut on the same keys (which only sees what is left).
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.defaultPrevented) return;
+    if (event.nativeEvent.defaultPrevented || isFromComposerTools(event)) return;
+    const tool = composer.tools.find((candidate) => candidate.shortcut && matches(candidate.shortcut, event.nativeEvent));
+    if (tool) {
+      event.preventDefault();
+      runTool(tool.tool);
+      return;
+    }
     if (event.key === 'Enter' && event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
       event.preventDefault();
       sendMessage();
@@ -369,8 +398,12 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           manageSnippets: () => void send({ type: 'ManageSnippets' }),
           onEscape: discard,
           onSend: sendMessage,
+          runTool,
+          onToolKey: runToolWithLetter,
+          leaveSourceRef: leaveSource,
         }}
       />
+      <ExtensionComposerTools composerId={id} />
     </section>
   );
 }

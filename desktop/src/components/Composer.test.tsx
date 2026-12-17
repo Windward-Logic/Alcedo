@@ -9,6 +9,7 @@ import { IpcContext } from '../ipc/context';
 import { draftComposer } from '../test/composerFixture';
 import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { fakeIpc } from '../test/fakeIpc';
+import { useShortcuts } from '../state/shortcuts';
 import { BODY_PAUSE_MS, Composer } from './Composer';
 import { MAIL_FRAME_SANDBOX } from './Reader';
 
@@ -163,6 +164,62 @@ describe('Composer', () => {
     update({ ...draft, send_menu: [] });
     expect(screen.queryByRole('button', { name: 'More send options' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+  });
+
+  it('composer_has_no_tool_buttons_without_tools', async () => {
+    const { update, sent } = renderComposer();
+    const toolbar = () => screen.getByRole('toolbar', { name: 'Formatting toolbar' });
+    const without = within(toolbar()).getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+    const separators = () => toolbar().querySelectorAll('[role="separator"]').length;
+    const separatorsWithout = separators();
+    expect(without).not.toContain('Echo tool');
+    expect(document.querySelector('.composer-extension-tools')).toBeNull();
+
+    const tool = { tool: 'ext:echo:tool', label: 'Echo tool', icon: 'preview' as const, shortcut: null };
+    update({ ...draft, tools: [tool] });
+    type(bodyField(), 'Hello');
+    fireEvent.click(within(toolbar()).getByRole('button', { name: 'Echo tool' }));
+    await settle();
+    expect(sent).toEqual([
+      { type: 'ComposerBody', id: 1, body: 'Hello', format: 'plain' },
+      { type: 'RunComposerTool', id: 1, tool: 'ext:echo:tool', payload: null },
+    ]);
+    expect(separators()).toBe(separatorsWithout + 1);
+
+    update({ ...draft, tools: [] });
+    expect(within(toolbar()).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(without);
+    expect(separators()).toBe(separatorsWithout);
+  });
+
+  it('a_tool_shortcut_wins_only_inside_the_composer', async () => {
+    const ran: string[] = [];
+    function ReplyAllKeys() {
+      // The window's own keys, as the main window runs them from Rust's table.
+      useShortcuts([{ id: 'win.mail-reply-all', scope: 'window', keys: [{ key: 'r', ctrl: true, shift: true, alt: false }] }], (id) =>
+        ran.push(id),
+      );
+      return null;
+    }
+    render(<ReplyAllKeys />);
+    const shortcut = { key: 'r', ctrl: true, shift: true, alt: false };
+    const { sent } = renderComposer({ ...draft, tools: [{ tool: 'ext:x:shout', label: 'Shout', icon: 'replace', shortcut }] });
+    const press = (target: Element) => fireEvent.keyDown(target, { key: 'R', ctrlKey: true, shiftKey: true });
+
+    // In the composer's fields and body: the tool, not Reply All.
+    press(screen.getByRole('textbox', { name: 'Subject' }));
+    press(bodyField());
+    await settle();
+    expect(sent).toEqual([
+      { type: 'RunComposerTool', id: 1, tool: 'ext:x:shout', payload: null },
+      { type: 'RunComposerTool', id: 1, tool: 'ext:x:shout', payload: null },
+    ]);
+    expect(ran).toEqual([]);
+
+    // Outside the composer the window's shortcut runs, and the tool does not.
+    press(document.body);
+    await settle();
+    expect(ran).toEqual(['win.mail-reply-all']);
+    expect(sent).toHaveLength(2);
   });
 
   it('shows the Sign and Encrypt switches only when Rust sent them, and sends a switch as a change of the message', async () => {
