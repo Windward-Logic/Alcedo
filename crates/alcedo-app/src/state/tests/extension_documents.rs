@@ -7,8 +7,9 @@ use serde_json::json;
 
 use super::session::Session;
 use super::*;
+use crate::contract::ActionIcon;
 use crate::extension_rules::{
-    DOCUMENT_MAX_BYTES, ExtDocument, ExtOutcome, ExtensionRefusal, ExtensionRules,
+    DOCUMENT_MAX_BYTES, ExtDocument, ExtOutcome, ExtensionRefusal, ExtensionRules, SpaceSpec,
 };
 
 /// An extension that answers each page request with the documents the test
@@ -21,6 +22,15 @@ struct Documenter {
 impl ExtensionRules for Documenter {
     fn name(&self) -> &'static str {
         "docs"
+    }
+
+    fn spaces(&self) -> Vec<SpaceSpec> {
+        vec![SpaceSpec {
+            id: "s".into(),
+            title: "Docs".into(),
+            icon: ActionIcon::Calendar,
+            palette_label: "Show Docs".into(),
+        }]
     }
 
     fn on_web_intent(
@@ -146,4 +156,72 @@ fn new_bytes_make_a_new_address_and_the_old_one_is_gone() {
     let (kept, _) = session.state.extension_document("docs", "a").unwrap();
     assert_eq!(kept, key(&second));
     assert_ne!(kept, key(&first));
+}
+
+/// The address a mail link shows as another one: the same one a document
+/// might carry.
+const MISLEADING: &str = "https://evil.example/in";
+
+/// The demo inbox with its first mail open, holding a link whose text names
+/// another address than the one it opens.
+fn session_with_a_misleading_mail_link() -> Session {
+    let documenter = Documenter::default();
+    let mut session = session_with(&documenter);
+    let open = session.state.open_id().expect("a mail is open");
+    let html = format!(r#"<p><a href="{MISLEADING}">bank.example</a></p>"#);
+    session.state.apply_event(body_ready(open, &html), &base());
+    session
+}
+
+fn click(session: &mut Session, url: &str) -> Outcome {
+    session.apply(Intent::OpenLink { url: url.into() })
+}
+
+fn opened(out: &Outcome) -> Vec<String> {
+    out.effects
+        .iter()
+        .filter_map(|effect| match effect {
+            Effect::OpenExternal { url } => Some(url.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_document_link_never_reads_the_open_mails_link_table() {
+    // Control: with the mail on screen the misleading link asks first, so the
+    // table is read.
+    let mut mail = session_with_a_misleading_mail_link();
+    assert!(opened(&click(&mut mail, MISLEADING)).is_empty());
+    assert!(mail.question().is_some(), "the mail's link asks");
+
+    // With a space on screen the mail is hidden: a click is the space's
+    // document frame, and an address that is also the hidden mail's misleading
+    // link opens with no question, through the scheme rules alone.
+    let mut space = session_with_a_misleading_mail_link();
+    space.apply(Intent::RunAction {
+        id: "space:docs:s".into(),
+    });
+    let out = click(&mut space, MISLEADING);
+    assert!(
+        space.question().is_none(),
+        "no question borrowed from the mail"
+    );
+    assert_eq!(opened(&out), [MISLEADING]);
+
+    // The scheme rules still hold there: a script link opens nothing.
+    let script = space.state.apply_intent(
+        Intent::OpenLink {
+            url: "javascript:alert(1)".into(),
+        },
+        &base(),
+    );
+    assert!(script.is_err(), "javascript: is refused");
+
+    // Back to the mail, the question is asked again.
+    space.apply(Intent::RunAction {
+        id: "app.show-mail".into(),
+    });
+    let _ = click(&mut space, MISLEADING);
+    assert!(space.question().is_some(), "the mail's link asks again");
 }

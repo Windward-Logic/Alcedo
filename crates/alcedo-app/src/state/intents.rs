@@ -591,12 +591,21 @@ fn open_message_senders(state: &AppState) -> Vec<String> {
 
 /// A link clicked in the open mail. One whose text names another address is
 /// asked about first, with the real address shown.
+///
+/// The webview says only which address was clicked, not in which frame. While
+/// an extension's space is on screen the mail is hidden, so the click is in
+/// the space's document frame: its links are never looked up in the mail's
+/// table (a document link would borrow the question of a mail link with the
+/// same address), and only the scheme rules below apply. The extension that
+/// made the document must vet its links itself. Outside a space this is as it
+/// was.
 fn open_link(state: &mut AppState, url: &str, out: &mut Outcome) -> Result<(), IntentError> {
     let link = parse_link(url)?;
     let key = url::Url::parse(link.url()).map(|url| link_key(&url));
     let named = state
         .reader
         .as_ref()
+        .filter(|_| !spaces::is_shown(state))
         .zip(key.ok())
         .and_then(|(reader, key)| reader.named_by_link(&key))
         .map(str::to_string);

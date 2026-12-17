@@ -99,6 +99,11 @@ pub(super) fn show(state: &mut AppState, key: SpaceKey, out: &mut Outcome) {
     settle(state, out);
 }
 
+/// Whether an extension's space, not the mail, is on screen.
+pub(super) fn is_shown(state: &AppState) -> bool {
+    state.spaces.shown.is_some()
+}
+
 /// The mail or Contacts takes the space's place.
 pub(super) fn hide(state: &mut AppState) {
     if let Some(left) = state.spaces.shown.take() {

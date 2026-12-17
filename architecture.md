@@ -210,7 +210,10 @@ The desktop hooks in `ExtensionRules` cover:
   served from `/ext/<extension>/<id>?k=…` on the mail origin under a policy that loads nothing and runs nothing
   (`default-src 'none'`, no pictures or fonts). The address changes with the document's bytes. The app puts
   `<base target="_blank">` first, so a link asks for a new window and leaves only through the app's link rules (web
-  and mail links). The app does not sanitise the markup: an extension that shows untrusted text must do that itself.
+  and mail links). The app does not sanitise the markup, and it does not check what a link's text says against its
+  address: an extension that shows untrusted text must sanitise it and vet every link itself. The webview does not say
+  which frame a click came from, so while a space is on screen (the mail is hidden) a click is taken as a document
+  link: it skips the "link text names another address" question and never reads the open mail's links.
   An extension's name must follow the same pattern as an id for it to have documents.
 - **Outcomes:** `ExtOutcome` also carries toasts, notifications (`notify`), a draft to open (`open_draft`), and
   payloads to the extension's engine, web and host sides. The web slots are `preferencesPages`, `preferencesGroups`,
