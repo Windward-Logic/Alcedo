@@ -25,7 +25,7 @@ fn main() {
     compile_gresource(&icons_dir, &icons_xml, &icons_target);
     println!("cargo:rerun-if-changed={}", icons_xml.display());
     for rel in [
-        "hicolor/scalable/apps/dev.alcedo.Mail.svg",
+        "hicolor/scalable/apps/email.alcedo.Mail.svg",
         "hicolor/scalable/actions/alcedo-rail-symbolic.svg",
         "hicolor/scalable/actions/alcedo-rail-hide-symbolic.svg",
         "hicolor/scalable/actions/alcedo-folder-pane-symbolic.svg",
@@ -83,10 +83,10 @@ fn main() {
     // GTK tests construct widgets that read GSettings. Compile the schema into
     // OUT_DIR so those tests do not abort when it is not installed on the system
     // (the binary crate does the same for the running app).
-    let schema_src = manifest_dir.join("../../data/dev.alcedo.Mail.gschema.xml");
+    let schema_src = manifest_dir.join("../../data/email.alcedo.Mail.gschema.xml");
     let schema_dir = out_dir.join("schemas");
     std::fs::create_dir_all(&schema_dir).expect("create schema dir");
-    std::fs::copy(&schema_src, schema_dir.join("dev.alcedo.Mail.gschema.xml"))
+    std::fs::copy(&schema_src, schema_dir.join("email.alcedo.Mail.gschema.xml"))
         .expect("copy gschema");
     let status = Command::new("glib-compile-schemas")
         .arg(&schema_dir)

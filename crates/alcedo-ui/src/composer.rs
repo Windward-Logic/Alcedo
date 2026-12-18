@@ -676,7 +676,7 @@ pub fn open_composer_window(
     let window = adw::ApplicationWindow::builder()
         .application(&app)
         .title(title)
-        .icon_name("dev.alcedo.Mail")
+        .icon_name("email.alcedo.Mail")
         .default_width(720)
         .default_height(640)
         .build();

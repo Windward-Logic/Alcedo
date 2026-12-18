@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render data/dev.alcedo.Mail.metainfo.xml.in to OUTPUT, filling in values that
+# Render data/email.alcedo.Mail.metainfo.xml.in to OUTPUT, filling in values that
 # live in the workspace Cargo.toml so they are configured in one place:
 #   @REPOSITORY_URL@       <- [workspace.package] repository
 #   @SCREENSHOT_BASE_URL@  <- raw GitHub URL for data/screenshots/ on the
@@ -9,11 +9,11 @@
 # installed by scripts/install-ubuntu-26.sh or the Flatpak manifest.
 #
 # Usage: scripts/render-metainfo.sh OUTPUT
-# Used by scripts/install-ubuntu-26.sh and build-aux/dev.alcedo.Mail.Devel.json.
+# Used by scripts/install-ubuntu-26.sh and build-aux/email.alcedo.Mail.Devel.json.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TEMPLATE="$ROOT/data/dev.alcedo.Mail.metainfo.xml.in"
+TEMPLATE="$ROOT/data/email.alcedo.Mail.metainfo.xml.in"
 CARGO_TOML="$ROOT/Cargo.toml"
 # Flathub prefers a tag or commit. The default branch is main; releases pass
 # ALCEDO_SCREENSHOT_REF=v<version> to pin screenshots to the release tag.

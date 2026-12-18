@@ -1,5 +1,5 @@
 {
-  "app-id": "dev.alcedo.Mail",
+  "app-id": "email.alcedo.Mail",
   "runtime": "org.gnome.Platform",
   "runtime-version": "50",
   "sdk": "org.gnome.Sdk",
@@ -34,11 +34,11 @@
         "cargo build --release -p alcedo",
         "python3 -I scripts/i18n.py compile /app/share/locale",
         "install -Dm755 target/release/alcedo /app/bin/alcedo",
-        "install -Dm644 data/dev.alcedo.Mail.desktop /app/share/applications/dev.alcedo.Mail.desktop",
-        "bash scripts/render-metainfo.sh dev.alcedo.Mail.metainfo.xml",
-        "install -Dm644 dev.alcedo.Mail.metainfo.xml /app/share/metainfo/dev.alcedo.Mail.metainfo.xml",
-        "install -Dm644 data/dev.alcedo.Mail.gschema.xml /app/share/glib-2.0/schemas/dev.alcedo.Mail.gschema.xml",
-        "install -Dm644 data/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg /app/share/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg"
+        "install -Dm644 data/email.alcedo.Mail.desktop /app/share/applications/email.alcedo.Mail.desktop",
+        "bash scripts/render-metainfo.sh email.alcedo.Mail.metainfo.xml",
+        "install -Dm644 email.alcedo.Mail.metainfo.xml /app/share/metainfo/email.alcedo.Mail.metainfo.xml",
+        "install -Dm644 data/email.alcedo.Mail.gschema.xml /app/share/glib-2.0/schemas/email.alcedo.Mail.gschema.xml",
+        "install -Dm644 data/icons/hicolor/scalable/apps/email.alcedo.Mail.svg /app/share/icons/hicolor/scalable/apps/email.alcedo.Mail.svg"
       ],
       "sources": [
         {

@@ -29,7 +29,7 @@ struct HelpHost {
 }
 
 /// GResource path for the help document.
-pub const HELP_RESOURCE: &str = "/dev/alcedo/Mail/help/index.html";
+pub const HELP_RESOURCE: &str = "/email/alcedo/Mail/help/index.html";
 
 pub const TOPIC_OVERVIEW: &str = "overview";
 pub const TOPIC_LAYOUT: &str = "layout";

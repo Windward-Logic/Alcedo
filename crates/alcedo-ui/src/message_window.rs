@@ -62,7 +62,7 @@ pub fn open_message_window(
     let window = adw::ApplicationWindow::builder()
         .application(&app)
         .title(subject)
-        .icon_name("dev.alcedo.Mail")
+        .icon_name("email.alcedo.Mail")
         .default_width(900)
         .default_height(700)
         .build();

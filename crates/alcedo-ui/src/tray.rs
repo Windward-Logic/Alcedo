@@ -60,7 +60,7 @@ mod imp {
 
     impl Tray for AlcedoTray {
         fn id(&self) -> String {
-            "dev.alcedo.Mail".into()
+            "email.alcedo.Mail".into()
         }
 
         fn title(&self) -> String {
@@ -151,7 +151,7 @@ mod imp {
 
         let show = Arc::new(show_fn);
         let quit = Arc::new(quit_fn);
-        let icon_name = "dev.alcedo.Mail".to_string();
+        let icon_name = "email.alcedo.Mail".to_string();
         let tray = AlcedoTray::new(show, quit, icon_name);
 
         let disable_dbus_name = std::env::var("FLATPAK_ID").is_ok();

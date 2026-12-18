@@ -91,17 +91,17 @@ mkdir -p "$STAGE/DEBIAN"
 
 install -Dm755 "$CARGO_TARGET_DIR/release/alcedo" "$STAGE/usr/bin/alcedo"
 strip --strip-unneeded "$STAGE/usr/bin/alcedo"
-install -Dm644 "$ROOT/data/dev.alcedo.Mail.desktop" \
-  "$STAGE/usr/share/applications/dev.alcedo.Mail.desktop"
+install -Dm644 "$ROOT/data/email.alcedo.Mail.desktop" \
+  "$STAGE/usr/share/applications/email.alcedo.Mail.desktop"
 python3 -I "$ROOT/scripts/i18n.py" compile "$STAGE/usr/share/locale" >/dev/null
-install -Dm644 "$ROOT/data/dev.alcedo.Mail.gschema.xml" \
-  "$STAGE/usr/share/glib-2.0/schemas/dev.alcedo.Mail.gschema.xml"
-install -Dm644 "$ROOT/data/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg" \
-  "$STAGE/usr/share/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg"
+install -Dm644 "$ROOT/data/email.alcedo.Mail.gschema.xml" \
+  "$STAGE/usr/share/glib-2.0/schemas/email.alcedo.Mail.gschema.xml"
+install -Dm644 "$ROOT/data/icons/hicolor/scalable/apps/email.alcedo.Mail.svg" \
+  "$STAGE/usr/share/icons/hicolor/scalable/apps/email.alcedo.Mail.svg"
 
 metainfo="$(mktemp)"
 ALCEDO_SCREENSHOT_REF="v$VERSION" "$ROOT/scripts/render-metainfo.sh" "$metainfo"
-install -Dm644 "$metainfo" "$STAGE/usr/share/metainfo/dev.alcedo.Mail.metainfo.xml"
+install -Dm644 "$metainfo" "$STAGE/usr/share/metainfo/email.alcedo.Mail.metainfo.xml"
 rm -f "$metainfo"
 
 doc="$STAGE/usr/share/doc/alcedo"

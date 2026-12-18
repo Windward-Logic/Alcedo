@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/dev/alcedo/Mail">
+  <gresource prefix="/email/alcedo/Mail">
     <file>style.css</file>
     <file>compose/editor.html</file>
     <file>help/index.html</file>

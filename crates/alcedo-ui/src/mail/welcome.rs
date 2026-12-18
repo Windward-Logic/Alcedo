@@ -25,7 +25,7 @@ pub(super) fn build_welcome_page(on_add_account: impl Fn() + 'static) -> adw::To
     add_account.connect_clicked(move |_| on_add_account());
 
     let page = adw::StatusPage::builder()
-        .icon_name("dev.alcedo.Mail")
+        .icon_name("email.alcedo.Mail")
         .title(trm!(WELCOME_TITLE))
         .description(trm!(WELCOME_DESCRIPTION))
         .child(&add_account)

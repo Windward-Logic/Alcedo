@@ -471,7 +471,7 @@ fn build_compose_web_view(
     web_view.set_size_request(1, 1);
 
     match gio::resources_lookup_data(
-        "/dev/alcedo/Mail/compose/editor.html",
+        "/email/alcedo/Mail/compose/editor.html",
         gio::ResourceLookupFlags::NONE,
     ) {
         Ok(bytes) => {

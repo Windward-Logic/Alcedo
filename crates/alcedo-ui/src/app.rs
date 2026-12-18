@@ -148,7 +148,7 @@ impl Component for AppModel {
         #[root]
         window = adw::ApplicationWindow {
             set_title: Some("Alcedo"),
-            set_icon_name: Some("dev.alcedo.Mail"),
+            set_icon_name: Some("email.alcedo.Mail"),
             connect_map => |window| {
                 crate::theme::apply_toplevel_icon(window);
             },
@@ -929,7 +929,7 @@ fn apply_close_to_tray(
 fn show_about_dialog(window: &adw::ApplicationWindow) {
     let about = adw::AboutDialog::builder()
         .application_name("Alcedo")
-        .application_icon("dev.alcedo.Mail")
+        .application_icon("email.alcedo.Mail")
         .license_type(gtk::License::Gpl30)
         .license("GPL-3.0-or-later")
         .version(env!("CARGO_PKG_VERSION"))

@@ -20,11 +20,11 @@ use crate::settings::{
     on_editor_font_size_changed,
 };
 
-const APP_ID: &str = "dev.alcedo.Mail";
+const APP_ID: &str = "email.alcedo.Mail";
 const STYLE_CSS: &str = include_str!("../../../data/resources/style.css");
 const APP_ICON_SVG: &str =
-    include_str!("../../../data/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg");
-const APP_DESKTOP_TEMPLATE: &str = include_str!("../../../data/dev.alcedo.Mail.desktop");
+    include_str!("../../../data/icons/hicolor/scalable/apps/email.alcedo.Mail.svg");
+const APP_DESKTOP_TEMPLATE: &str = include_str!("../../../data/email.alcedo.Mail.desktop");
 const UNPACKAGED_MARKER: &str = "X-Alcedo-Unpackaged=true";
 const PNG_SIZES: [i32; 7] = [16, 22, 24, 32, 48, 64, 128];
 const TRAY_PIXMAP_SIZES: [i32; 3] = [22, 32, 48];
@@ -38,7 +38,7 @@ pub struct ArgbIcon {
 }
 
 /// Write the app icon and desktop file into the user data dir so the compositor
-/// can resolve `dev.alcedo.Mail` (GTK's icon theme is not visible to the shell).
+/// can resolve `email.alcedo.Mail` (GTK's icon theme is not visible to the shell).
 /// Call before GTK initialization.
 pub fn install_xdg_app_icon() {
     if std::env::var_os("FLATPAK_ID").is_some() {
@@ -209,7 +209,7 @@ pub fn apply_editor_font_size(px: i32) {
     });
 }
 
-/// Directory AppIndicator should search for `dev.alcedo.Mail.png`.
+/// Directory AppIndicator should search for `email.alcedo.Mail.png`.
 pub fn tray_icon_theme_path() -> String {
     xdg_data_home()
         .map(|home| home.join("alcedo/icons").display().to_string())
@@ -252,7 +252,7 @@ fn register_app_icon() {
     if let Some(display) = gdk::Display::default() {
         let theme = gtk::IconTheme::for_display(&display);
         // add_resource_path is the hicolor *root*: lookup is {path}/scalable/apps/{name}.svg
-        theme.add_resource_path("/dev/alcedo/Mail/icons/hicolor");
+        theme.add_resource_path("/email/alcedo/Mail/icons/hicolor");
         if let Some(icons) = xdg_data_home() {
             theme.add_search_path(icons.join("icons"));
         }

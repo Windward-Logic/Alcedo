@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist gettext-domain="alcedo">
-  <schema id="dev.alcedo.Mail" path="/dev/alcedo/Mail/">
+  <!-- The path keeps its pre-rename value so existing users keep their saved settings. -->
+  <schema id="email.alcedo.Mail" path="/dev/alcedo/Mail/">
     <key name="window-width" type="i">
       <default>1280</default>
       <summary>Main window width</summary>

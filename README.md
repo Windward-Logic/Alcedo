@@ -110,7 +110,7 @@ Release builds read the installed GSettings schema; install it with `./scripts/i
 Validate the desktop entry (optional):
 
 ```bash
-desktop-file-validate data/dev.alcedo.Mail.desktop
+desktop-file-validate data/email.alcedo.Mail.desktop
 ```
 
 ## Translations
@@ -253,7 +253,7 @@ address and subject prefilled.
 ## Flatpak (development)
 
 ```bash
-flatpak-builder --user --install flatpak_app build-aux/dev.alcedo.Mail.Devel.json
+flatpak-builder --user --install flatpak_app build-aux/email.alcedo.Mail.Devel.json
 ```
 
 ## License
