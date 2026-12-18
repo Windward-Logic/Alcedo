@@ -54,7 +54,9 @@ use tauri::http::Response;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::engine::EngineLink;
-use crate::host_extension::{HostContext, HostExtension, HostReply, ReplySink};
+use crate::host_extension::{
+    FilePick, HostContext, HostExtension, HostReply, PickAnswer, PickAnswerDone, ReplySink,
+};
 use crate::platform::{Platform, PlatformSink};
 use crate::protocol;
 use crate::sign_in::SignInSetup;
@@ -70,6 +72,12 @@ pub type SaveDone = Box<dyn FnOnce(SaveOutcome) + Send>;
 /// Told which files the person picked (none when the dialog was closed); may
 /// be called from any thread, once.
 pub type PickDone = Box<dyn FnOnce(Vec<PathBuf>) + Send>;
+
+/// The extension file dialog open now and who hears its answer.
+struct PendingPick {
+    extension: &'static str,
+    done: PickAnswerDone,
+}
 
 /// What the bridge needs from the app around it.
 pub trait Host: Send + 'static {
@@ -101,6 +109,11 @@ pub trait Host: Send + 'static {
     /// dialog over the main window, for one file, OpenPGP keys first
     /// (GNOME's filter). Returns at once.
     fn pick_key_file(&self, done: PickDone);
+    /// Ask for one file an extension wants: the system's file dialog over
+    /// the main window, titled and filtered as `pick` says (its types only).
+    /// `done` hears the file, or none when the dialog was closed. Returns at
+    /// once.
+    fn pick_extension_file(&self, pick: &FilePick, done: PickDone);
     /// Open the window of the message `composer`, named `title`, or bring it
     /// forward. Returns at once.
     fn show_composer_window(&self, composer: u32, title: &str);
@@ -223,6 +236,11 @@ enum Request {
     Extension {
         extension: &'static str,
         reply: HostReply,
+    },
+    /// The open dialog of an extension's file pick ended: the file chosen,
+    /// or none. Never logged.
+    ExtensionFilePicked {
+        paths: Vec<PathBuf>,
     },
     /// The person closed the window of the message `composer`.
     ComposerWindowClosing {
@@ -483,6 +501,7 @@ pub fn spawn<H: Host>(
         signing_in: HashMap::new(),
         host_extensions: config.host_extensions,
         guide_text: config.guide_text,
+        extension_pick: None,
         // Weak, so the task still ends when every handle is dropped.
         replies: requests_tx.downgrade(),
     };
@@ -515,6 +534,9 @@ struct Bridge<H> {
     signing_in: HashMap<SignInPlace, RunningSignIn>,
     host_extensions: Vec<Arc<dyn HostExtension>>,
     guide_text: Arc<str>,
+    /// The extension file dialog open now, if any: one at a time over the
+    /// main window. Owned by this task alone.
+    extension_pick: Option<PendingPick>,
     /// Where the host reports back to this task.
     replies: mpsc::WeakUnboundedSender<Request>,
 }
@@ -625,6 +647,7 @@ impl<H: Host> Bridge<H> {
             }
             Request::Platform(event) => platform::on_event(self, event, &now),
             Request::Extension { extension, reply } => self.on_host_reply(extension, reply),
+            Request::ExtensionFilePicked { paths } => self.extension_file_picked(paths),
             Request::ComposerWindowClosing { composer } => {
                 tracing::debug!(composer, "a composer window's close button");
                 let outcome = self.state.composer_window_closing(composer);
@@ -764,15 +787,76 @@ impl<H: Host> Bridge<H> {
                 let outcome = self.state.extension_host_replied(extension, payload);
                 self.carry_out(outcome);
             }
+            HostReply::PickFile { pick, done } => self.pick_extension_file(extension, &pick, done),
         }
     }
 
+    /// Show the open dialog `extension` asked for, unless one is open: that
+    /// one keeps the window, and this one is answered "busy".
+    fn pick_extension_file(
+        &mut self,
+        extension: &'static str,
+        pick: &FilePick,
+        done: PickAnswerDone,
+    ) {
+        if let Some(open) = &self.extension_pick {
+            tracing::info!(
+                extension,
+                open = open.extension,
+                "extension file pick refused: one is open"
+            );
+            done(PickAnswer::Busy);
+            return;
+        }
+        tracing::info!(extension, "extension file pick");
+        self.extension_pick = Some(PendingPick { extension, done });
+        let replies = self.replies.clone();
+        self.host.pick_extension_file(
+            pick,
+            Box::new(move |paths| {
+                if let Some(replies) = replies.upgrade() {
+                    let _ = replies.send(Request::ExtensionFilePicked { paths });
+                }
+            }),
+        );
+    }
+
+    /// The extension's dialog ended: its host side hears the file (or that
+    /// none was chosen), and another may open.
+    fn extension_file_picked(&mut self, paths: Vec<PathBuf>) {
+        let Some(PendingPick { extension, done }) = self.extension_pick.take() else {
+            tracing::debug!("a file pick ended with none open");
+            return;
+        };
+        let answer = paths
+            .into_iter()
+            .next()
+            .map_or(PickAnswer::Cancelled, PickAnswer::Chosen);
+        let chosen = matches!(answer, PickAnswer::Chosen(_));
+        tracing::info!(extension, chosen, "extension file pick ended");
+        done(answer);
+    }
+
+    /// A refused request from an extension's page is still refused, and its
+    /// page is told why (the refused intent's own outcome is dropped).
     fn apply_intent(&mut self, intent: Intent, now: &DateTime<Local>) -> Result<(), IntentError> {
+        let listener = alcedo_app::state::refusal_listener(&intent);
         let outcome = self.state.apply_intent(intent, now).inspect_err(|err| {
             tracing::debug!(%err, "intent refused");
-        })?;
-        self.carry_out(outcome);
-        Ok(())
+        });
+        match outcome {
+            Ok(outcome) => {
+                self.carry_out(outcome);
+                Ok(())
+            }
+            Err(err) => {
+                if let Some(extension) = listener {
+                    let reply = self.state.extension_request_refused(&extension, &err);
+                    self.carry_out(reply);
+                }
+                Err(err)
+            }
+        }
     }
 
     /// Effects first, so a document is stored before the patch that names its

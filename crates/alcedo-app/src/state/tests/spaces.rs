@@ -370,3 +370,94 @@ fn the_palette_lists_each_space() {
     assert_eq!(shown(&session).as_deref(), Some("space:second:two"));
     assert!(session.state.snapshot(0, &base()).palette.is_none());
 }
+
+/// A link clicked in a space's document frame (`link_clicked` names no frame,
+/// so it arrives as `OpenLink` while the space is on screen): a `mailto:`
+/// link starts a message to its address that is on screen, so the space
+/// gives way to the mail as it does for Compose; a web link is left to the
+/// host and the space stays; any other scheme is refused and nothing moves.
+#[test]
+fn a_link_from_a_space_follows_the_link_rule_and_a_mail_link_shows_its_message() {
+    let one = "space:spacer:one";
+    let composer_to = |session: &Session| -> Option<Vec<String>> {
+        let composer = session.state.snapshot(0, &base()).composer?;
+        Some(
+            composer
+                .to
+                .chips
+                .into_iter()
+                .map(|chip| chip.text)
+                .collect(),
+        )
+    };
+    struct Row {
+        link: &'static str,
+        to: Option<&'static [&'static str]>,
+        opened: Option<&'static str>,
+        space_stays: bool,
+        refused: bool,
+    }
+    let rows = [
+        Row {
+            link: "mailto:notes@example.com",
+            to: Some(&["notes@example.com"]),
+            opened: None,
+            space_stays: false,
+            refused: false,
+        },
+        Row {
+            link: "https://example.org/notes",
+            to: None,
+            opened: Some("https://example.org/notes"),
+            space_stays: true,
+            refused: false,
+        },
+        Row {
+            link: "javascript:alert(1)",
+            to: None,
+            opened: None,
+            space_stays: true,
+            refused: true,
+        },
+        Row {
+            link: "file:///etc/passwd",
+            to: None,
+            opened: None,
+            space_stays: true,
+            refused: true,
+        },
+    ];
+    for row in rows {
+        let spacer = Spacer::offering("spacer", &["one"]);
+        let mut session = session_with(&[&spacer]);
+        run_action(&mut session, one);
+        let result = session.state.apply_intent(
+            Intent::OpenLink {
+                url: row.link.into(),
+            },
+            &base(),
+        );
+        let link = row.link;
+        if row.refused {
+            assert!(
+                matches!(result, Err(IntentError::LinkSchemeRefused { .. })),
+                "{link}: {result:?}"
+            );
+        } else {
+            let out = result.unwrap_or_else(|err| panic!("{link}: {err}"));
+            let opened: Vec<&str> = out
+                .effects
+                .iter()
+                .filter_map(|effect| match effect {
+                    Effect::OpenExternal { url } => Some(url.as_str()),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(opened, row.opened.into_iter().collect::<Vec<_>>(), "{link}");
+        }
+        let to = row.to.map(|to| to.iter().map(|a| a.to_string()).collect());
+        assert_eq!(composer_to(&session), to, "{link}: the message on screen");
+        let stays = shown(&session).as_deref() == Some(one);
+        assert_eq!(stays, row.space_stays, "{link}: the space");
+    }
+}

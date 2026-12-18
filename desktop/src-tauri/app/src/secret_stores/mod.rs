@@ -137,6 +137,15 @@ impl SandboxEnv {
     }
 }
 
+/// Whether this run is an end-to-end run on a database inside its sandbox:
+/// a debug build, `ALCEDO_E2E_SANDBOX` an existing folder and `ALCEDO_DB` in
+/// it (the test that keeps secrets in memory). Test switches that are safe
+/// away from the person's own mail store read it.
+#[cfg(debug_assertions)]
+pub(crate) fn is_sandboxed_database_run() -> bool {
+    SandboxEnv::from_process().allows_memory()
+}
+
 /// Install the run's secret store. Call it before `engine::start`: the
 /// engine reads secrets as soon as it runs.
 ///

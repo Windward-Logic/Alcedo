@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::bridge::{Host, PATCH_EVENT, PickDone, SaveDone};
+use crate::host_extension::FilePick;
 use crate::settings_store;
 use crate::webview_policy::{TrustedOrigins, help_page_url};
 use crate::windows::{self, ComposerWindowLabels, MAIN_WINDOW, MessageWindowLabels};
@@ -178,6 +179,28 @@ impl Host for TauriHost {
                     .collect(),
             }),
             all_files: true,
+        };
+        pick_with_dialog(&self.app, request, done);
+    }
+
+    fn pick_extension_file(&self, pick: &FilePick, done: PickDone) {
+        // A test run answers for the dialog, which cannot be driven.
+        #[cfg(debug_assertions)]
+        if let Some(paths) = crate::e2e_files::offered_extension_file(pick) {
+            done(paths);
+            return;
+        }
+        // The extension's types only: what it asked for is all it can read.
+        let request = PickDialog {
+            parent: MAIN_WINDOW.to_owned(),
+            title: pick.title().to_owned(),
+            multiple: false,
+            filter: Some(PickFilter {
+                name: pick.filter_name().to_owned(),
+                mime_types: Vec::new(),
+                extensions: pick.extensions().to_vec(),
+            }),
+            all_files: false,
         };
         pick_with_dialog(&self.app, request, done);
     }

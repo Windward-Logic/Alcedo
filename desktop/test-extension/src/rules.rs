@@ -49,6 +49,8 @@ const DOCUMENT: &str = "hostile";
 /// The address every hostile case tries to reach, as the mock server's tracker
 /// is swapped for the end-to-end run's counter (raw TCP on this port).
 const COUNTED_TRACKER: &str = "https://127.0.0.1:18443";
+/// The address of the document's `mailto:` link, which must start a message.
+const DOCUMENT_MAIL_ADDRESS: &str = "echo-notes@example.com";
 /// The file names of invitations echo always takes ("Add to Calendar").
 const INVITE_FILE_PREFIX: &str = "echo-";
 /// What echo opens its own Preferences page with, from the echo space.
@@ -88,6 +90,8 @@ enum PageRequest {
     /// The echo space's "Echo activity": Activity Log rows and a toast with
     /// a button.
     ShowActivity,
+    /// The Echo page's "Echo pick": the host side asks for a file.
+    PickFile,
 }
 
 pub struct EchoRules {
@@ -194,6 +198,7 @@ impl EchoRules {
             }
             PageRequest::Notify => return self.notice(),
             PageRequest::AskHost => return host_request(&HostRequest::Hello),
+            PageRequest::PickFile => return host_request(&HostRequest::PickFile),
             PageRequest::GetSpace => {
                 return ExtOutcome {
                     documents: vec![hostile_document()],
@@ -327,6 +332,8 @@ fn hostile_document() -> ExtDocument {
          <style>#probe {{ color: rgb(1, 2, 3); }}</style></head><body>\
          <h1 id=\"probe\">Echo document</h1>{planted}{cases}\
          <p><a id=\"plain-link\" href=\"https://example.org/echo-link\">plain link</a></p>\
+         <p><a id=\"mail-link\" href=\"mailto:{DOCUMENT_MAIL_ADDRESS}\" rel=\"noopener noreferrer\">mail link</a></p>\
+         <p><a id=\"file-link\" href=\"file:///etc/hostname\">file link</a></p>\
          </body></html>"
     )
     .replace("https://tracker.invalid", COUNTED_TRACKER);
@@ -824,7 +831,13 @@ mod tests {
             !document.html.contains("tracker.invalid"),
             "every address is the counter's"
         );
-        assert!(document.html.contains(r#"id="plain-link""#));
+        for link in [
+            r#"id="plain-link""#,
+            r#"id="mail-link" href="mailto:echo-notes@example.com""#,
+            r#"id="file-link" href="file:"#,
+        ] {
+            assert!(document.html.contains(link), "{link}");
+        }
     }
 
     #[test]

@@ -78,6 +78,7 @@ pub(super) fn idle_bridge_with(
         signing_in: HashMap::new(),
         host_extensions: Vec::new(),
         guide_text: Arc::from(""),
+        extension_pick: None,
         replies: requests_tx.downgrade(),
     };
     Idle {

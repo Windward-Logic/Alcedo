@@ -64,6 +64,21 @@ pub struct ExtensionSectionDto {
     pub collapsed: bool,
 }
 
+/// Why the app refused a request from an extension's page, as that page is
+/// told ([`super::PatchKind::ExtensionRefused`]). A fixed set: the reply
+/// never quotes the request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionRefusalReason {
+    /// Larger than the app takes from a page
+    /// ([`crate::extension_rules::EXTENSION_PAYLOAD_MAX`]).
+    TooLarge,
+    /// The extension's own rules turned it down: they could not read it as a
+    /// request they take (`ExtensionRefusal`).
+    Unreadable,
+}
+
 /// What the list shows of the extension view on screen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]

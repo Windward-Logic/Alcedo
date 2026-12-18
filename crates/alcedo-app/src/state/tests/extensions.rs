@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::session::Session;
 use super::*;
-use crate::contract::{MenuTarget, SearchDto, SearchScope};
+use crate::contract::{ExtensionRefusalReason, MenuTarget, SearchDto, SearchScope};
 use crate::extension_rules::{
     EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome, ExtensionRules, SECTION_TITLE_MAX_CHARS,
     SearchSaveContext,
@@ -97,6 +97,11 @@ impl ExtensionRules for Fake {
         &mut self,
         payload: serde_json::Value,
     ) -> Result<ExtOutcome, crate::extension_rules::ExtensionRefusal> {
+        if payload.get("refuse").is_some() {
+            return Err(crate::extension_rules::ExtensionRefusal {
+                reason: "the fake does not take that",
+            });
+        }
         let size = serde_json::to_vec(&payload).unwrap().len();
         Ok(self.note(format!("intent of {size} bytes")))
     }
@@ -276,6 +281,74 @@ fn web_intent_over_the_size_cap_is_refused() {
         .apply_intent(web_intent("a", at_cap), &base())
         .expect("exactly at the cap is accepted");
     assert_eq!(fakes.log(), ["a: intent of 65536 bytes"]);
+}
+
+/// A page whose request the app refuses is told why, as one fixed reason,
+/// and only that page: the reply quotes nothing of the request. Any other
+/// refusal, and a name no extension has, tells no page anything.
+#[test]
+fn a_refused_page_request_is_answered_with_a_fixed_reason_and_nothing_of_it() {
+    const PLANTED: &str = "pw-PLANTED";
+    let (mut state, _fakes) = with_fakes(plain_state(), Vec::new());
+    let over_cap = json!({ "secret": PLANTED, "pad": "a".repeat(EXTENSION_PAYLOAD_MAX) });
+    let cases = [
+        (
+            web_intent("a", over_cap),
+            Some(ExtensionRefusalReason::TooLarge),
+        ),
+        (
+            web_intent("b", json!({ "refuse": PLANTED })),
+            Some(ExtensionRefusalReason::Unreadable),
+        ),
+        (web_intent("nobody", json!({ "x": PLANTED })), None),
+    ];
+    for (intent, reason) in cases {
+        let listener = refusal_listener(&intent).expect("a page request names its extension");
+        let err = state.apply_intent(intent, &base()).unwrap_err();
+        let out = state.extension_request_refused(&listener, &err);
+        let told: Vec<_> = out
+            .patches
+            .iter()
+            .filter_map(|patch| match patch {
+                PatchKind::ExtensionRefused { extension, reason } => {
+                    Some((extension.clone(), *reason))
+                }
+                _ => None,
+            })
+            .collect();
+        let wanted: Vec<_> = reason
+            .map(|reason| (listener.clone(), reason))
+            .into_iter()
+            .collect();
+        assert_eq!(told, wanted, "{listener}: {err}");
+        assert_eq!(out.patches.len(), told.len(), "{listener}: nothing else");
+        let sent = serde_json::to_string(&out.patches).unwrap();
+        assert!(
+            !sent.contains(PLANTED),
+            "{listener}: the reply quotes the request"
+        );
+    }
+    // Other refusals are the app's own business.
+    assert!(
+        state
+            .extension_request_refused("a", &IntentError::UnknownAction)
+            .patches
+            .is_empty()
+    );
+    // A composer tool's run names its extension too; other intents none.
+    let tool = Intent::RunComposerTool {
+        id: 1,
+        tool: "ext:a:upper".into(),
+        payload: None,
+    };
+    assert_eq!(refusal_listener(&tool).as_deref(), Some("a"));
+    assert_eq!(refusal_listener(&Intent::OpenPalette), None);
+    let long = web_intent(&"x".repeat(500), json!({}));
+    assert_eq!(
+        refusal_listener(&long),
+        None,
+        "no extension has such a name"
+    );
 }
 
 #[test]

@@ -23,6 +23,7 @@ use super::{
     AutosavePauses, BridgeConfig, BridgeError, BridgeHandle, Host, PickDone, SaveDone, spawn,
 };
 use crate::engine::EngineLink;
+use crate::host_extension::FilePick;
 use crate::platform::fakes::{Call, Recording};
 use crate::sign_in::SignInSetup;
 
@@ -74,6 +75,10 @@ struct Recorded {
     key_file_picks: u32,
     /// Help shown, and reloaded in a new theme, in order.
     help: Vec<(bool, HelpTopic, ThemeName)>,
+    /// Each extension file dialog shown, as asked for.
+    extension_picks: Vec<FilePick>,
+    /// The extension file dialog left open (the person has not answered).
+    open_extension_pick: Option<PickDone>,
 }
 
 struct FakeHost {
@@ -124,6 +129,12 @@ impl Host for FakeHost {
         recorded.photo_picks += 1;
         // The person picks at once.
         done(recorded.offered_files.clone());
+    }
+    fn pick_extension_file(&self, pick: &FilePick, done: PickDone) {
+        // The dialog stays open until the test answers for the person.
+        let mut recorded = self.recorded.lock().unwrap();
+        recorded.extension_picks.push(pick.clone());
+        recorded.open_extension_pick = Some(done);
     }
     fn show_composer_window(&self, composer: u32, title: &str) {
         self.recorded

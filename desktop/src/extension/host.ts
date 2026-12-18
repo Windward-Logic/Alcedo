@@ -1,3 +1,4 @@
+import type { ExtensionRefusalReason } from '../bindings/ExtensionRefusalReason';
 import type { Intent } from '../bindings/Intent';
 import { currentLanguage, fillValues } from '../i18n/t';
 import type { ComposerToolHost, ExtensionCatalogues, Translate } from './types';
@@ -6,6 +7,7 @@ import type { ComposerToolHost, ExtensionCatalogues, Translate } from './types';
 export interface HostPorts {
   sendIntent(intent: Intent): void;
   subscribe(extension: string, handler: (payload: unknown) => void): () => void;
+  onRefused(extension: string, handler: (reason: ExtensionRefusalReason) => void): () => void;
   toast(text: string): void;
   /** Runs `tool` (`ext:<extension>:<id>`) in the composer `composerId` of this
    * window, after its body. */
@@ -25,6 +27,7 @@ export function createHost(extension: string, ports: HostPorts): ComposerToolHos
   return {
     send: (payload) => ports.sendIntent({ type: 'Extension', extension, payload }),
     subscribe: (handler) => ports.subscribe(extension, handler),
+    onRefused: (handler) => ports.onRefused(extension, handler),
     t: makeTranslate,
     toast: (text) => ports.toast(text),
     openView: (id) => ports.sendIntent({ type: 'SelectView', view: { kind: 'extension', id } }),

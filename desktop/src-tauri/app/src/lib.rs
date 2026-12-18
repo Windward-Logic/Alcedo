@@ -57,7 +57,9 @@ use webview_policy::{TrustedOrigins, is_trusted_ipc_request};
 pub use alcedo_app::extension_rules::ExtensionRules;
 pub use alcedo_app::help_sections::HelpSectionSpec;
 pub use extensions::DesktopExtensions;
-pub use host_extension::{HostContext, HostExtension, NotAWebPage};
+pub use host_extension::{
+    BadFilePick, FilePick, HostContext, HostExtension, NotAWebPage, PickAnswer, PickAnswerDone,
+};
 pub use settings_store::config_dir;
 pub use startup::run_with;
 

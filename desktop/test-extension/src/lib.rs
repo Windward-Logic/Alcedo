@@ -10,8 +10,9 @@
 //!   addresses and the network state it is told, an invitation it takes
 //!   (named `echo-…`, or any while its page's switch is on), and its page
 //!   opened at a focus from the echo space;
-//! - [`EchoHost`] (app side): answers the rules' `Hello` with `Hi`, and a
-//!   toast of the help guide's length;
+//! - [`EchoHost`] (app side): answers the rules' `Hello` with `Hi`, a toast
+//!   of the help guide's length, and a toast of the size of a text file it
+//!   asks the person for (the app's file dialog);
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
 //!   list from the stored Inbox;
 //! - the web module in `web/`, which draws the Preferences page and group,
@@ -64,6 +65,9 @@ pub enum HostRequest {
     Hello,
     /// Answered with a toast that holds the length of the help guide's text.
     GuideLength,
+    /// Asks the person for a text file and toasts how many bytes it holds
+    /// (never its name or path).
+    PickFile,
 }
 
 /// What the host side tells the rules (`HostContext::tell_rules`).

@@ -70,7 +70,17 @@
 //     button, whose press gives the payload back to its rules ("Echo shown: 1"), and writes Activity Log
 //     rows: one with a repeat key (written once for two presses), one with an address that holds a password
 //     (shown without it).
-import { readFileSync } from 'node:fs';
+// 29. (After 20, B8.1.) The Echo page's "Echo pick": the host side asks for a text file with the app's
+//     file dialog (answered from ALCEDO_E2E_PICK_DIR on this seeded run: the first file its filter
+//     offers, so the .bin before it is skipped) and toasts its size; the file's name and folder reach no
+//     element of the page.
+// 30. (After 29, B8.1.) "Echo too large" (a request over the app's cap holding pw-PLANTED) and "Echo
+//     unreadable" (one its rules refuse) are refused, and the page is told why: "too_large", then
+//     "unreadable", and nothing of either request.
+// 31. (In 25, B8.1.) The document's file: link opens nothing, and its mailto: link (clicked last: it leaves
+//     the space) starts a message to its address that is on screen, the space gone, the opener untouched.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import net from 'node:net';
 
 import { desktopBusRecords, fakeDesktop, gv, openApp, pause, waitUntil } from './webdriver.mjs';
@@ -139,6 +149,35 @@ try {
     value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === 'Echo host replied')`),
   );
   console.log('extension: host reply, toast "Echo host replied"');
+  // 29. A file the host side asks for; the page never learns its name or folder.
+  const pickDir = process.env.ALCEDO_E2E_PICK_DIR;
+  if (!pickDir) throw new Error('run through run-e2e.sh: the pick folder is not set');
+  writeFileSync(join(pickDir, 'a-echo-first.bin'), 'not offered: the filter is text');
+  writeFileSync(join(pickDir, 'b-echo-pick.txt'), 'echo picked');
+  const pageHolds = (needle) =>
+    value(`(() => {
+      const needle = ${JSON.stringify(needle)};
+      const fields = [...document.querySelectorAll('input, textarea')].map((field) => field.value);
+      return document.documentElement.outerHTML.includes(needle) || fields.some((v) => v.includes(needle));
+    })()`);
+  await app.run(`document.querySelector('.echo-pick').click(); return 1`);
+  const picked = await waitUntil('the pick toast', () =>
+    value(`[...document.querySelectorAll('.toast-text')].map((t) => t.textContent).find((t) => t.startsWith('Echo pick')) ?? null`),
+  );
+  if (picked !== 'Echo picked 11 bytes') throw new Error(`the pick answered ${picked}`);
+  for (const needle of [pickDir, 'b-echo-pick', 'a-echo-first']) {
+    if (await pageHolds(needle)) throw new Error(`the page holds the picked file's ${needle === pickDir ? 'folder' : 'name'}`);
+  }
+  console.log(`extension: file pick, toast ${JSON.stringify(picked)} (the .txt, not the .bin before it); the page holds neither the file's name nor its folder`);
+  // 30. Refused requests: the page hears the reason, and nothing of the request.
+  await app.run(`document.querySelector('.echo-too-large').click(); return 1`);
+  await waitUntil('"too_large"', async () => (await text('.echo-refused')) === 'Echo refused: too_large');
+  await app.run(`document.querySelector('.echo-unreadable').click(); return 1`);
+  const refusedLine = await waitUntil('"unreadable"', async () =>
+    (await text('.echo-refused')) === 'Echo refused: too_large, unreadable' ? text('.echo-refused') : null,
+  );
+  if (await pageHolds('pw-PLANTED')) throw new Error('the page holds the refused requests\' text');
+  console.log(`extension: refused requests, the page shows ${JSON.stringify(refusedLine)} and no text of either`);
   const closePreferences = async () => {
     await app.click(await element('.prefs-dialog .round-close'));
     await waitUntil('Preferences to close', async () => !(await value(`Boolean(document.querySelector('.prefs-dialog'))`)));
@@ -742,6 +781,10 @@ try {
   await clickInFrame('#script-link');
   await pause(1500);
   if (openedLinks().length !== before) throw new Error(`the script link opened ${openedLinks().slice(before)}`);
+  await clickInFrame('#file-link');
+  await pause(1500);
+  if (openedLinks().length !== before) throw new Error(`the file link opened ${openedLinks().slice(before)}`);
+  if (await value(`Boolean(document.querySelector('.composer'))`)) throw new Error('the file link started a message');
   await clickInFrame('#plain-link');
   const links = await waitUntil('the opener call', () => (openedLinks().length > before ? openedLinks().slice(before) : null));
   await pause(1500);
@@ -752,7 +795,23 @@ try {
   if (await app.alertOpen()) throw new Error('a dialog opened from a link');
   if (await value(`Boolean(document.querySelector('[role=alertdialog]'))`)) throw new Error('a link asked a question');
   if ((await app.url()) !== startUrl || (await app.windows()).length !== 1) throw new Error('a link moved the window');
-  console.log(`extension: document frame links, the plain link reached the opener once ${JSON.stringify(links)}, the script link opened nothing`);
+  console.log(`extension: document frame links, the plain link reached the opener once ${JSON.stringify(links)}, the script link and the file link opened nothing`);
+  // 31. The mailto: link, last: it brings the mail forward with a message to its address.
+  if (!(await value(`Boolean(document.querySelector('main.extension-space'))`))) throw new Error('the space went before the mail link');
+  await clickInFrame('#mail-link');
+  const mailTo = await waitUntil('a message on screen', () =>
+    value(`(() => {
+      const composer = document.querySelector('.composer:not([hidden])');
+      if (!composer || composer.offsetParent === null) return null;
+      return [...composer.querySelectorAll('.recipient-field[data-field="to"] .recipient-chip-name')].map((chip) => chip.textContent);
+    })()`),
+  );
+  if (JSON.stringify(mailTo) !== JSON.stringify(['echo-notes@example.com'])) throw new Error(`the mail link wrote to ${JSON.stringify(mailTo)}`);
+  if (await value(`Boolean(document.querySelector('main.extension-space'))`)) throw new Error('the space stayed over the message');
+  if (openedLinks().length !== before + 1) throw new Error(`the mail link reached the opener: ${openedLinks().slice(before)}`);
+  if (await app.alertOpen()) throw new Error('a dialog opened from the mail link');
+  if ((await app.url()) !== startUrl || (await app.windows()).length !== 1) throw new Error('the mail link moved the window');
+  console.log(`extension: document frame mailto: link, a message to ${JSON.stringify(mailTo)} on screen, the space left, the opener untouched`);
 } finally {
   await app.close();
 }

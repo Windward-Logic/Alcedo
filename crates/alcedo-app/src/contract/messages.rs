@@ -11,10 +11,10 @@ use super::attachments::AttachmentAction;
 use super::contacts::{ContactsAction, ContactsDto};
 use super::dto::{
     AccountDto, ActionDto, ActivityDto, AuthBannerDto, AuthNoticeDto, BodyFormat, ComposerChange,
-    ComposerDto, ConfirmDto, DateTimeChoice, ExtensionRowDto, FilterChange, FolderEditorDto,
-    FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto, ReaderDto,
-    RecipientField, ReplyMode, SearchScope, SignInDto, SignInPlace, SignInProvider, StatusDto,
-    ToastDto, UnreadDto, ViewKey,
+    ComposerDto, ConfirmDto, DateTimeChoice, ExtensionRefusalReason, ExtensionRowDto, FilterChange,
+    FolderEditorDto, FolderPickerDto, FolderTreeDto, ListMeta, MenuDto, MenuTarget, PaletteDto,
+    ReaderDto, RecipientField, ReplyMode, SearchScope, SignInDto, SignInPlace, SignInProvider,
+    StatusDto, ToastDto, UnreadDto, ViewKey,
 };
 use super::folder_pane::{AccountPickerDto, FolderPaneDto};
 use super::help::{AboutDialogDto, HelpTopic, ShortcutsDialogDto};
@@ -1009,6 +1009,13 @@ pub enum PatchKind {
         extension: String,
         #[cfg_attr(feature = "ts", ts(type = "unknown"))]
         payload: Box<serde_json::Value>,
+    },
+    /// The app refused a request from the page of the extension `extension`
+    /// (over the size cap, or turned down by its rules). Only that
+    /// extension's page hears it, and it quotes nothing of the request.
+    ExtensionRefused {
+        extension: String,
+        reason: ExtensionRefusalReason,
     },
     /// Where the document `id` of the extension `extension` is served now.
     /// The address changes with the document's bytes, so a frame shows the

@@ -637,12 +637,16 @@ impl Link {
 }
 
 /// A link that may open now. A `mailto:` link starts a message to its
-/// address, as in GNOME (the address only: not its subject or body); a web
-/// link is left to the host.
+/// address, as in GNOME (the address only: not its subject or body), and
+/// brings the mail forward as Compose does, so the message is on screen even
+/// when the link was in a space's document; a web link is left to the host.
 pub(super) fn carry_out_link(state: &mut AppState, link: Link, out: &mut Outcome) {
     match link {
         Link::Web(url) => out.effects.push(Effect::OpenExternal { url }),
-        Link::Mail(url) => composing::compose(state, mailto_address(&url).as_deref(), out),
+        Link::Mail(url) => {
+            contacts::mail_shown(state);
+            composing::compose(state, mailto_address(&url).as_deref(), out);
+        }
     }
 }
 

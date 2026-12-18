@@ -1,11 +1,13 @@
 // The extensions this page was started with, and who listens to their patches.
 import type { ComponentType } from 'react';
 
+import type { ExtensionRefusalReason } from '../bindings/ExtensionRefusalReason';
 import type { Intent } from '../bindings/Intent';
 import { createHost } from './host';
 import type { ComposerToolHost, ComposerToolProps, ExtensionPageProps, ReaderBarProps, WebExtension } from './types';
 
 type Handler = (payload: unknown) => void;
+type RefusalHandler = (reason: ExtensionRefusalReason) => void;
 
 /** Runs a composer tool in one composer: its body first, then the tool. */
 export type ComposerToolRunner = (tool: string, payload: unknown) => void;
@@ -14,6 +16,8 @@ interface Entry {
   extension: WebExtension;
   host: ComposerToolHost;
   subscribers: Set<Handler>;
+  /** Who hears that the app refused one of its pages' requests. */
+  refusalListeners: Set<RefusalHandler>;
 }
 
 interface Registered {
@@ -56,6 +60,7 @@ export class ExtensionRegistry {
       const host = createHost(extension.name, {
         sendIntent,
         subscribe: (name, handler) => this.subscribe(name, handler),
+        onRefused: (name, handler) => this.listenForRefusals(name, handler),
         toast: (text) => this.toastListeners.forEach((listener) => listener(text)),
         runComposerTool: (composerId, tool, payload) => {
           const run = this.composers.get(composerId);
@@ -63,7 +68,7 @@ export class ExtensionRegistry {
           run(tool, payload);
         },
       });
-      this.entries.set(extension.name, { extension, host, subscribers: new Set() });
+      this.entries.set(extension.name, { extension, host, subscribers: new Set(), refusalListeners: new Set() });
       this.owners.set(host, extension.name);
     }
   }
@@ -159,9 +164,31 @@ export class ExtensionRegistry {
     }
   }
 
+  /** Tells the named extension's refusal listeners only that the app refused
+   * one of its pages' requests, and why. A name nobody registered is dropped;
+   * a listener that throws does not stop the others. */
+  refused(extension: string, reason: ExtensionRefusalReason): void {
+    const entry = this.entries.get(extension);
+    if (!entry) return;
+    for (const handler of entry.refusalListeners) {
+      try {
+        handler(reason);
+      } catch (error: unknown) {
+        console.error('web extension refusal handler failed', extension, error);
+      }
+    }
+  }
+
   onToast(listener: (text: string) => void): () => void {
     this.toastListeners.add(listener);
     return () => this.toastListeners.delete(listener);
+  }
+
+  private listenForRefusals(extension: string, handler: RefusalHandler): () => void {
+    const entry = this.entries.get(extension);
+    if (!entry) return () => {};
+    entry.refusalListeners.add(handler);
+    return () => entry.refusalListeners.delete(handler);
   }
 
   private subscribe(extension: string, handler: Handler): () => void {

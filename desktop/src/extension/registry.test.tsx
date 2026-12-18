@@ -76,6 +76,31 @@ describe('web extensions', () => {
     expect(extensionRegistry.documentUrl(hosts.get('b')!, 'notes')).toBeNull();
   });
 
+  it('a_refusal_reaches_only_that_extensions_refusal_listeners_and_not_its_patches', () => {
+    const { hosts, onPatch } = install(['a', 'b']);
+    const refusedA = vi.fn();
+    const refusedB = vi.fn();
+    const patchA = vi.fn();
+    const stop = hosts.get('a')!.onRefused!(refusedA);
+    hosts.get('b')!.onRefused!(refusedB);
+    hosts.get('a')!.subscribe(patchA);
+
+    const result = applyPatch(screen, {
+      seq: screen.seq + 1,
+      kind: { type: 'ExtensionRefused', extension: 'a', reason: 'too_large' },
+    });
+
+    expect(result.kind).toBe('applied');
+    expect(refusedA).toHaveBeenCalledExactlyOnceWith('too_large');
+    expect(refusedB).not.toHaveBeenCalled();
+    expect(patchA).not.toHaveBeenCalled();
+    expect(onPatch.get('a')).not.toHaveBeenCalled();
+    stop();
+    extensionRegistry.refused('a', 'unreadable');
+    expect(refusedA).toHaveBeenCalledTimes(1);
+    extensionRegistry.refused('ghost', 'unreadable');
+  });
+
   it('keeps going when one listener throws', () => {
     const { hosts } = install(['a']);
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});

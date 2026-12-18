@@ -80,6 +80,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 pub use activity::SaveOutcome;
+pub use extensions::refusal_listener;
 pub use raw_source::RawBytes;
 pub use sign_in::SignInFailure;
 

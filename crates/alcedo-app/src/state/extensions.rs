@@ -28,9 +28,10 @@ use super::{
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
-    ActionScope, ComposerToolDto, ExtensionGroupDto, ExtensionListDto, ExtensionRowDto,
-    ExtensionSectionDto, ExtensionTabDto, HeaderToggleDto, KeyDto, MenuAnchor, MenuDto,
-    MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PatchKind, PreferencesTab, ViewKey,
+    ActionScope, ComposerToolDto, ExtensionGroupDto, ExtensionListDto, ExtensionRefusalReason,
+    ExtensionRowDto, ExtensionSectionDto, ExtensionTabDto, HeaderToggleDto, Intent, KeyDto,
+    MenuAnchor, MenuDto, MenuItemDto, MenuSectionDto, MenuSectionStyle, MenuTarget, PatchKind,
+    PreferencesTab, ViewKey,
 };
 use crate::extension_rules::{
     ComposerFacts, DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome,
@@ -400,6 +401,30 @@ pub(super) fn web_intent(
     let outcome = rules.on_web_intent(payload)?;
     apply(state, name, outcome, notices::Place::Main, out);
     Ok(())
+}
+
+/// The extension whose page sent `intent`, which is told when the app
+/// refuses it ([`AppState::extension_request_refused`]): a page request, or a
+/// composer tool's run. A name longer than any extension's is not kept.
+pub fn refusal_listener(intent: &Intent) -> Option<String> {
+    let name = match intent {
+        Intent::Extension { extension, .. } => extension.as_str(),
+        Intent::RunComposerTool { tool, .. } => tool
+            .strip_prefix(ACTION_PREFIX)
+            .and_then(|rest| rest.split_once(':'))
+            .map(|(extension, _)| extension)?,
+        _ => return None,
+    };
+    (name.chars().count() <= NAME_SHOWN_CHARS).then(|| name.to_string())
+}
+
+/// What a page is told of the refusal `err`, if it is one a page can act on.
+fn refusal_reason(err: &IntentError) -> Option<ExtensionRefusalReason> {
+    match err {
+        IntentError::ExtensionPayloadTooLarge => Some(ExtensionRefusalReason::TooLarge),
+        IntentError::ExtensionRefused(_) => Some(ExtensionRefusalReason::Unreadable),
+        _ => None,
+    }
 }
 
 /// At most [`EXTENSION_PAYLOAD_MAX`] bytes, as JSON.
@@ -1475,6 +1500,30 @@ impl AppState {
         apply(self, name, outcome, notices::Place::Main, &mut out);
         // No settle follows a host reply: show a row it wrote in an open log.
         activity::flush(self, &mut out);
+        out
+    }
+
+    /// Tell the page of `extension` that the app refused its request with
+    /// `err`, as one fixed reason that quotes nothing of the request. Nothing
+    /// for any other error, or for a name no extension has. The bridge calls
+    /// it when `apply_intent` refused a request [`refusal_listener`] named,
+    /// since a refused intent's own outcome is dropped.
+    pub fn extension_request_refused(&self, extension: &str, err: &IntentError) -> Outcome {
+        let mut out = Outcome::default();
+        let (Some(reason), Some(rules)) = (refusal_reason(err), self.extensions.named(extension))
+        else {
+            return out;
+        };
+        let extension = rules.name();
+        tracing::info!(
+            extension,
+            ?reason,
+            "extension page told its request was refused"
+        );
+        out.patch(PatchKind::ExtensionRefused {
+            extension: extension.to_string(),
+            reason,
+        });
         out
     }
 

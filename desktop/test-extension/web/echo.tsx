@@ -26,21 +26,32 @@ function isFacts(payload: unknown): payload is Facts {
   return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Facts';
 }
 
+/** Over the app's cap on a page request (64 KiB), with a planted text the
+ * app's reply must never quote. */
+const OVER_CAP_PAD = 'a'.repeat(70 * 1024);
+
 /** The "Echo" Preferences page: a button that pings the Rust side and shows
  * what comes back; what the rules were told of the own addresses and the
- * network; the focus the rules opened it with; and "Echo takes invites". */
+ * network; the focus the rules opened it with; "Echo takes invites"; a file
+ * picked by the host side; and two requests the app refuses, with the
+ * reason it gives. */
 function EchoPage({ host, focus }: PreferencesPageProps) {
   const [sent, setSent] = useState(0);
   const [answer, setAnswer] = useState('');
   const [facts, setFacts] = useState<Facts | null>(null);
+  const [refused, setRefused] = useState<string[]>([]);
 
   useEffect(() => {
     const stop = host.subscribe((payload) => {
       if (isPong(payload)) setAnswer(`Pong ${payload.n}`);
       if (isFacts(payload)) setFacts(payload);
     });
+    const stopRefusals = host.onRefused?.((reason) => setRefused((shown) => [...shown, reason]));
     host.send({ type: 'GetState' });
-    return stop;
+    return () => {
+      stop();
+      stopRefusals?.();
+    };
   }, [host]);
 
   const ping = () => {
@@ -56,7 +67,21 @@ function EchoPage({ host, focus }: PreferencesPageProps) {
       </button>{' '}
       <button type="button" className="echo-host-ask" onClick={() => host.send({ type: 'AskHost' })}>
         Echo host
+      </button>{' '}
+      <button type="button" className="echo-pick" onClick={() => host.send({ type: 'PickFile' })}>
+        Echo pick
+      </button>{' '}
+      <button
+        type="button"
+        className="echo-too-large"
+        onClick={() => host.send({ type: 'Ping', n: 0, secret: 'pw-PLANTED', pad: OVER_CAP_PAD })}
+      >
+        Echo too large
+      </button>{' '}
+      <button type="button" className="echo-unreadable" onClick={() => host.send({ type: 'Nonsense', secret: 'pw-PLANTED' })}>
+        Echo unreadable
       </button>
+      <p className="echo-refused">{refused.length > 0 ? `Echo refused: ${refused.join(', ')}` : ''}</p>
       <p className="echo-answer" role="status">
         {answer}
       </p>

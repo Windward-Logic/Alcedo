@@ -3,6 +3,7 @@
 import type { ComponentType } from 'react';
 
 import type { ExtensionFocusDto } from '../bindings/ExtensionFocusDto';
+import type { ExtensionRefusalReason } from '../bindings/ExtensionRefusalReason';
 import type { UiLanguage } from '../bindings/UiLanguage';
 
 /** Text in the user's language; `{name}` placeholders are filled in. */
@@ -26,6 +27,12 @@ export interface ExtensionHost {
   toast(text: string): void;
   /** Shows the extension list `id` (the id its Rust side gave the view). */
   openView(id: string): void;
+  /** Calls `handler` each time the app refuses a request this extension's
+   * pages sent (`send`): `too_large` over the app's size cap, `unreadable`
+   * when its Rust rules turned it down. The reason is all it says: never
+   * which request. Returns the function that stops it. Optional, so a test's
+   * own host may leave it out; the app's host always has it. */
+  onRefused?(handler: (reason: ExtensionRefusalReason) => void): () => void;
 }
 
 /** The host a composer tool's component gets. Its own type, so a host made

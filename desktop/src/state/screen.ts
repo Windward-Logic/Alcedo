@@ -12,6 +12,7 @@ import type { AuthNoticeDto } from '../bindings/AuthNoticeDto';
 import type { ComposerDto } from '../bindings/ComposerDto';
 import type { ConfirmDto } from '../bindings/ConfirmDto';
 import type { ContactsDto } from '../bindings/ContactsDto';
+import type { ExtensionRefusalReason } from '../bindings/ExtensionRefusalReason';
 import type { ExtensionRowDto } from '../bindings/ExtensionRowDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
 import type { FolderPaneDto } from '../bindings/FolderPaneDto';
@@ -161,13 +162,16 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
 
 /** `onExtension` receives the payload of an extension's patch; the page's
  * registry by default, which hands it to that extension only. `onDocument`
- * receives where one of its documents is served now. */
+ * receives where one of its documents is served now, and `onRefused` why the
+ * app refused one of its page's requests. */
 export function applyPatch(
   screen: Screen,
   patch: Patch,
   onExtension: (extension: string, payload: unknown) => void = (extension, payload) => extensionRegistry.dispatch(extension, payload),
   onDocument: (extension: string, id: string, url: string) => void = (extension, id, url) =>
     extensionRegistry.setDocument(extension, id, url),
+  onRefused: (extension: string, reason: ExtensionRefusalReason) => void = (extension, reason) =>
+    extensionRegistry.refused(extension, reason),
 ): PatchResult {
   if (patch.seq <= screen.seq) return { kind: 'stale' };
   if (patch.seq !== screen.seq + 1) return { kind: 'gap' };
@@ -288,6 +292,10 @@ export function applyPatch(
     case 'ExtensionDocument':
       // Likewise: only that extension's frames look at the address.
       onDocument(kind.extension, kind.id, kind.url);
+      break;
+    case 'ExtensionRefused':
+      // Likewise: only that extension's pages hear it.
+      onRefused(kind.extension, kind.reason);
       break;
   }
   return { kind: 'applied', screen: next };
