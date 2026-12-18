@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use alcedo_pgp_api::wire::{
-    ABI_VERSION, AbiVersionFn, BuildIdFn, CallFn, FfiBuffer, FreeFn, INSTALLED_LIBRARY_FILE_NAME,
-    LIBRARY_FILE_NAME, LIBRARY_PATH_ENV, SYM_ABI_VERSION, SYM_BUILD_ID, SYM_CALL, SYM_FREE,
+    ABI_VERSION, AbiVersionFn, BuildIdFn, CallFn, FfiBuffer, FreeFn, LIBRARY_PATH_ENV, LibraryOs,
+    SYM_ABI_VERSION, SYM_BUILD_ID, SYM_CALL, SYM_FREE,
 };
 use libloading::Library;
 
@@ -131,7 +131,20 @@ fn load_and_log() -> Result<Loaded, String> {
 }
 
 fn load() -> Result<Loaded, String> {
-    load_from(find_library()?)
+    load_from(require_full_path(find_library()?)?)
+}
+
+/// A name without a folder would make the system search its own list of
+/// places (on Windows `PATH` and the working folder), so a planted file of
+/// that name could be loaded. Only a full path is ever loaded.
+fn require_full_path(path: PathBuf) -> Result<PathBuf, String> {
+    if path.is_absolute() {
+        return Ok(path);
+    }
+    Err(format!(
+        "refusing to load {}: not a full path",
+        path.display()
+    ))
 }
 
 fn load_from(path: PathBuf) -> Result<Loaded, String> {
@@ -200,11 +213,25 @@ fn find_library() -> Result<PathBuf, String> {
     }
     let exe = std::env::current_exe()
         .map_err(|err| format!("cannot locate the running executable: {err}"))?;
-    let exe_dir = exe
-        .parent()
-        .ok_or_else(|| format!("executable path {} has no parent", exe.display()))?;
-    let candidates = bundled_candidates(exe_dir);
-    if let Some(found) = candidates.iter().find(|path| path.is_file()) {
+    first_existing(&exe, LibraryOs::CURRENT, |path| path.is_file())
+}
+
+/// The first of [`library_candidates`] for `exe` on `os` that `exists`
+/// accepts, or an error naming every place searched. `exe` must be a full
+/// path, so every candidate is one too.
+fn first_existing(
+    exe: &Path,
+    os: LibraryOs,
+    exists: impl Fn(&Path) -> bool,
+) -> Result<PathBuf, String> {
+    if !exe.is_absolute() {
+        return Err(format!(
+            "executable path {} is not a full path",
+            exe.display()
+        ));
+    }
+    let candidates = library_candidates(exe, os);
+    if let Some(found) = candidates.iter().find(|path| exists(path)) {
         return Ok(found.clone());
     }
     let searched: Vec<String> = candidates
@@ -212,7 +239,8 @@ fn find_library() -> Result<PathBuf, String> {
         .map(|path| path.display().to_string())
         .collect();
     Err(format!(
-        "{LIBRARY_FILE_NAME} not found (searched {})",
+        "{} not found (searched {})",
+        os.library_file_name(),
         searched.join(", ")
     ))
 }
@@ -230,18 +258,35 @@ fn explicit_library(path: PathBuf) -> Result<PathBuf, String> {
     }
 }
 
-/// Search order after `ALCEDO_PGP_LIB`: the installed package layout, then
-/// next to the executable, then (only for cargo test binaries) one level up.
-fn bundled_candidates(exe_dir: &Path) -> Vec<PathBuf> {
-    let mut candidates = vec![
-        exe_dir
-            .join("../lib/alcedo")
-            .join(INSTALLED_LIBRARY_FILE_NAME),
-        exe_dir.join(LIBRARY_FILE_NAME),
-    ];
+/// Search order after `ALCEDO_PGP_LIB`, for the executable at `exe` on `os`.
+///
+/// On Linux, the package layouts first: `<exe dir>/../lib/alcedo/` (the GNOME
+/// app's `/usr/lib/alcedo/`), then `<exe dir>/../lib/<exe file stem>/` (an
+/// app's own folder, such as `/usr/lib/alcedo-desktop/`), each with the
+/// installed name; the second is left out when it is the first. Then, on every system, cargo's
+/// name next to the executable (the Windows install folder, a cargo target
+/// folder), and, only for cargo test binaries, one folder up. Windows and
+/// macOS have no `../lib` layout: it would point outside the install folder.
+fn library_candidates(exe: &Path, os: LibraryOs) -> Vec<PathBuf> {
+    let Some(exe_dir) = exe.parent() else {
+        return Vec::new();
+    };
+    let mut candidates = Vec::new();
+    if os == LibraryOs::Linux {
+        let installed = os.installed_library_file_name();
+        candidates.push(exe_dir.join("../lib/alcedo").join(installed));
+        if let Some(stem) = exe.file_stem().filter(|stem| !stem.is_empty()) {
+            let own = exe_dir.join("../lib").join(stem).join(installed);
+            if !candidates.contains(&own) {
+                candidates.push(own);
+            }
+        }
+    }
+    let built = os.library_file_name();
+    candidates.push(exe_dir.join(built));
     // cargo test binaries live in target/<profile>/deps/.
     if exe_dir.file_name() == Some(std::ffi::OsStr::new("deps")) {
-        candidates.push(exe_dir.join("..").join(LIBRARY_FILE_NAME));
+        candidates.push(exe_dir.join("..").join(built));
     }
     candidates
 }
@@ -250,30 +295,147 @@ fn bundled_candidates(exe_dir: &Path) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
+    /// The table of B8-3's order: (executable, system, places in order).
+    /// Paths are written with `/`: on Linux, `Path` reads `\` as part of a
+    /// name, so a Windows row uses a Windows-like folder with `/`.
     #[test]
     fn bundled_candidates_follow_the_documented_order() {
+        let table: [(&str, LibraryOs, &[&str]); 7] = [
+            // The GNOME app: /usr/bin/alcedo, its stem gives the same folder once.
+            (
+                "/usr/bin/alcedo",
+                LibraryOs::Linux,
+                &[
+                    "/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
+                    "/usr/bin/libalcedo_pgp_ffi.so",
+                ],
+            ),
+            // An app's own folder in its deb or rpm: /usr/lib/<its name>/.
+            (
+                "/usr/bin/alcedo-desktop",
+                LibraryOs::Linux,
+                &[
+                    "/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
+                    "/usr/bin/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/usr/bin/libalcedo_pgp_ffi.so",
+                ],
+            ),
+            // The same inside an AppImage's AppDir.
+            (
+                "/tmp/.mount_x/usr/bin/alcedo-desktop",
+                LibraryOs::Linux,
+                &[
+                    "/tmp/.mount_x/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
+                    "/tmp/.mount_x/usr/bin/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/tmp/.mount_x/usr/bin/libalcedo_pgp_ffi.so",
+                ],
+            ),
+            // A cargo target folder: next to the app.
+            (
+                "/x/target/debug/alcedo-desktop",
+                LibraryOs::Linux,
+                &[
+                    "/x/target/debug/../lib/alcedo/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/libalcedo_pgp_ffi.so",
+                ],
+            ),
+            // A cargo test binary: also one folder up.
+            (
+                "/x/target/debug/deps/alcedo_pgp_shared-0a1b",
+                LibraryOs::Linux,
+                &[
+                    "/x/target/debug/deps/../lib/alcedo/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/deps/../lib/alcedo_pgp_shared-0a1b/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/deps/libalcedo_pgp_ffi.so",
+                    "/x/target/debug/deps/../libalcedo_pgp_ffi.so",
+                ],
+            ),
+            // Windows: the install folder only (never ..\lib); the test case is below.
+            (
+                "/C/Users/pat/AppData/Local/Alcedo/alcedo-desktop.exe",
+                LibraryOs::Windows,
+                &["/C/Users/pat/AppData/Local/Alcedo/alcedo_pgp_ffi.dll"],
+            ),
+            // macOS: next to the executable inside the app bundle.
+            (
+                "/Applications/Alcedo.app/Contents/MacOS/alcedo-desktop",
+                LibraryOs::MacOs,
+                &["/Applications/Alcedo.app/Contents/MacOS/libalcedo_pgp_ffi.dylib"],
+            ),
+        ];
+        for (exe, os, expected) in table {
+            let expected: Vec<PathBuf> = expected.iter().map(PathBuf::from).collect();
+            assert_eq!(
+                library_candidates(Path::new(exe), os),
+                expected,
+                "{exe} on {os:?}"
+            );
+        }
         assert_eq!(
-            bundled_candidates(Path::new("/opt/alcedo/bin")),
+            library_candidates(
+                Path::new("/x/target/debug/deps/t-1.exe"),
+                LibraryOs::Windows
+            ),
             [
-                PathBuf::from("/opt/alcedo/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1"),
-                PathBuf::from("/opt/alcedo/bin/libalcedo_pgp_ffi.so"),
+                PathBuf::from("/x/target/debug/deps/alcedo_pgp_ffi.dll"),
+                PathBuf::from("/x/target/debug/deps/../alcedo_pgp_ffi.dll"),
             ]
         );
-        assert_eq!(
-            bundled_candidates(Path::new("/x/target/debug/deps")),
-            [
-                PathBuf::from("/x/target/debug/deps/../lib/alcedo/libalcedo_pgp_ffi.so.1"),
-                PathBuf::from("/x/target/debug/deps/libalcedo_pgp_ffi.so"),
-                PathBuf::from("/x/target/debug/deps/../libalcedo_pgp_ffi.so"),
-            ]
+    }
+
+    /// A folder made of plain names under the system's temporary folder, so
+    /// the path is a full one on every system.
+    fn full_path(parts: &[&str]) -> PathBuf {
+        parts
+            .iter()
+            .fold(std::env::temp_dir(), |path, part| path.join(part))
+    }
+
+    #[test]
+    fn the_first_place_that_has_the_file_wins() {
+        let exe = full_path(&["opt", "bin", "alcedo-desktop"]);
+        let places = library_candidates(&exe, LibraryOs::Linux);
+        for (index, place) in places.iter().enumerate() {
+            let has = |path: &Path| places[index..].iter().any(|later| later == path);
+            assert_eq!(
+                first_existing(&exe, LibraryOs::Linux, has).as_ref(),
+                Ok(place)
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_library_names_every_place_searched() {
+        let exe = full_path(&["opt", "bin", "alcedo-desktop"]);
+        let err = first_existing(&exe, LibraryOs::Linux, |_| false).expect_err("none exists");
+        assert!(
+            err.starts_with("libalcedo_pgp_ffi.so not found (searched "),
+            "{err}"
         );
+        for place in library_candidates(&exe, LibraryOs::Linux) {
+            assert!(err.contains(&place.display().to_string()), "{err}");
+        }
+    }
+
+    #[test]
+    fn only_full_paths_are_searched_or_loaded() {
+        let err = first_existing(Path::new("bin/alcedo"), LibraryOs::Linux, |_| true)
+            .expect_err("a relative executable path");
+        assert!(err.contains("not a full path"), "{err}");
+        for bare in ["libalcedo_pgp_ffi.so", "alcedo_pgp_ffi.dll", "lib/x.so"] {
+            let err = require_full_path(PathBuf::from(bare)).expect_err(bare);
+            assert_eq!(err, format!("refusing to load {bare}: not a full path"));
+        }
+        let full = full_path(&["x", "libalcedo_pgp_ffi.so"]);
+        assert_eq!(require_full_path(full.clone()), Ok(full));
     }
 
     #[test]
     fn installed_name_carries_the_abi_version() {
         assert_eq!(
-            INSTALLED_LIBRARY_FILE_NAME,
-            format!("{LIBRARY_FILE_NAME}.{ABI_VERSION}")
+            LibraryOs::Linux.installed_library_file_name(),
+            format!("{}.{ABI_VERSION}", LibraryOs::Linux.library_file_name())
         );
     }
 
@@ -304,9 +466,11 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn rejects_a_library_without_the_abi_symbol() {
         // Rust's std already loads libgcc_s; it exports no alcedo symbols.
+        // (`load_from` itself takes the name; `load` would refuse it.)
         let err = load_from(PathBuf::from("libgcc_s.so.1"))
             .err()
             .expect("rejected");

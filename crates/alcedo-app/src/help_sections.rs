@@ -7,6 +7,13 @@
 /// needs no dependency of its own for it.
 pub use alcedo_html::help_guide_text;
 
+use std::sync::Arc;
+
+use crate::contract::{HelpPlace, HelpTopic};
+
+/// The longest id of an added section that can be opened by name.
+const MAX_SECTION_ID_LEN: usize = 64;
+
 /// A section added to the help guide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelpSectionSpec {
@@ -17,6 +24,54 @@ pub struct HelpSectionSpec {
     pub html: String,
     /// The section is inserted after this existing section id.
     pub after: String,
+}
+
+/// The sections extensions added to the help page the app serves, by id.
+/// Help opens only at one of these or at a bundled [`HelpTopic`], never at
+/// other text. Made once at start-up, from the page actually served.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HelpPageSections {
+    added: Arc<[String]>,
+}
+
+impl HelpPageSections {
+    /// The ids of `sections` that can be named: 1 to 64 lower-case ASCII
+    /// letters, digits, `-` or `_` (so the id is the same in an address's
+    /// fragment), and not a bundled topic's (the topic is the one opened).
+    pub fn new(sections: &[HelpSectionSpec]) -> Self {
+        let mut added: Vec<String> = Vec::new();
+        for section in sections {
+            let id = section.id.as_str();
+            if is_nameable(id)
+                && HelpTopic::from_anchor(id).is_none()
+                && !added.iter().any(|known| known == id)
+            {
+                added.push(id.to_owned());
+            }
+        }
+        Self {
+            added: added.into(),
+        }
+    }
+
+    /// The place `anchor` names: a bundled topic first, then an added
+    /// section; `None` for any other text.
+    pub fn place(&self, anchor: &str) -> Option<HelpPlace> {
+        if let Some(topic) = HelpTopic::from_anchor(anchor) {
+            return Some(HelpPlace::Topic(topic));
+        }
+        self.added
+            .iter()
+            .any(|id| id == anchor)
+            .then(|| HelpPlace::Added(anchor.to_owned()))
+    }
+}
+
+fn is_nameable(id: &str) -> bool {
+    (1..=MAX_SECTION_ID_LEN).contains(&id.len())
+        && id.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+        })
 }
 
 /// Insert extension sections into the help HTML, after the sections they name.
@@ -99,5 +154,55 @@ mod tests {
     #[test]
     fn no_sections_leaves_html_unchanged() {
         assert_eq!(merge_help_sections(PAGE, &[]), PAGE);
+    }
+
+    #[test]
+    fn help_opens_only_at_a_topic_or_a_section_the_page_has() {
+        let sections = HelpPageSections::new(&[
+            section("echo-guide", "overview"),
+            section("own_part2", "rules"),
+            // A topic's id names the topic, not the added section.
+            section("rules", "overview"),
+            // Ids an address would change, or too long: never named.
+            section("Echo", "overview"),
+            section("a b", "overview"),
+            section("x#y", "overview"),
+            section(&"a".repeat(65), "overview"),
+            section("", "overview"),
+        ]);
+        let table: [(&str, Option<HelpPlace>); 12] = [
+            ("echo-guide", Some(HelpPlace::Added("echo-guide".into()))),
+            ("own_part2", Some(HelpPlace::Added("own_part2".into()))),
+            ("rules", Some(HelpPlace::Topic(HelpTopic::Rules))),
+            ("overview", Some(HelpPlace::Topic(HelpTopic::Overview))),
+            ("Echo", None),
+            ("a b", None),
+            ("x#y", None),
+            (&"a".repeat(65), None),
+            ("", None),
+            ("javascript:alert(1)", None),
+            ("echo-guide ", None),
+            ("elsewhere", None),
+        ];
+        for (anchor, expected) in table {
+            assert_eq!(sections.place(anchor), expected, "{anchor:?}");
+        }
+        let longest = "a".repeat(64);
+        assert_eq!(
+            HelpPageSections::new(&[section(&longest, "x")]).place(&longest),
+            Some(HelpPlace::Added(longest.clone()))
+        );
+        assert_eq!(HelpPageSections::default().place("echo-guide"), None);
+    }
+
+    #[test]
+    fn a_place_is_found_by_its_own_anchor() {
+        let sections = HelpPageSections::new(&[section("echo-guide", "overview")]);
+        for topic in HelpTopic::ALL {
+            let place = HelpPlace::Topic(topic);
+            assert_eq!(sections.place(place.anchor()), Some(place));
+        }
+        let added = HelpPlace::Added("echo-guide".into());
+        assert_eq!(sections.place(added.anchor()), Some(added));
     }
 }

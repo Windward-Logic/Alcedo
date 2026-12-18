@@ -18,10 +18,50 @@ use crate::types::{
 
 pub const ABI_VERSION: u32 = 1;
 
-/// File name cargo gives the cdylib.
-pub const LIBRARY_FILE_NAME: &str = "libalcedo_pgp_ffi.so";
-/// File name the packages install (SONAME carries the ABI version).
-pub const INSTALLED_LIBRARY_FILE_NAME: &str = "libalcedo_pgp_ffi.so.1";
+/// The systems the library is built for. Each names the file its own way, so
+/// the loader's search can be worked out (and tested) for any of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LibraryOs {
+    /// Linux and the other systems whose shared libraries are `.so` files.
+    Linux,
+    Windows,
+    MacOs,
+}
+
+impl LibraryOs {
+    /// The system this code was built for.
+    pub const CURRENT: Self = if cfg!(windows) {
+        Self::Windows
+    } else if cfg!(target_os = "macos") {
+        Self::MacOs
+    } else {
+        Self::Linux
+    };
+
+    /// File name cargo gives the cdylib on this system.
+    pub const fn library_file_name(self) -> &'static str {
+        match self {
+            Self::Linux => "libalcedo_pgp_ffi.so",
+            Self::Windows => "alcedo_pgp_ffi.dll",
+            Self::MacOs => "libalcedo_pgp_ffi.dylib",
+        }
+    }
+
+    /// File name a package installs on this system. On Linux the SONAME
+    /// carries the ABI version; Windows and macOS have no such name, so the
+    /// package ships cargo's.
+    pub const fn installed_library_file_name(self) -> &'static str {
+        match self {
+            Self::Linux => "libalcedo_pgp_ffi.so.1",
+            Self::Windows | Self::MacOs => self.library_file_name(),
+        }
+    }
+}
+
+/// File name cargo gives the cdylib on the system this was built for.
+pub const LIBRARY_FILE_NAME: &str = LibraryOs::CURRENT.library_file_name();
+/// File name the packages install on the system this was built for.
+pub const INSTALLED_LIBRARY_FILE_NAME: &str = LibraryOs::CURRENT.installed_library_file_name();
 /// Environment variable holding an explicit path to the library.
 pub const LIBRARY_PATH_ENV: &str = "ALCEDO_PGP_LIB";
 
@@ -386,5 +426,44 @@ mod tests {
             assert_eq!(sym.last(), Some(&0));
             assert_eq!(sym.iter().filter(|b| **b == 0).count(), 1);
         }
+    }
+
+    #[test]
+    fn each_system_names_the_library_its_own_way() {
+        let linux_installed = format!("libalcedo_pgp_ffi.so.{ABI_VERSION}");
+        let table = [
+            (
+                LibraryOs::Linux,
+                "libalcedo_pgp_ffi.so",
+                linux_installed.as_str(),
+            ),
+            (
+                LibraryOs::Windows,
+                "alcedo_pgp_ffi.dll",
+                "alcedo_pgp_ffi.dll",
+            ),
+            (
+                LibraryOs::MacOs,
+                "libalcedo_pgp_ffi.dylib",
+                "libalcedo_pgp_ffi.dylib",
+            ),
+        ];
+        for (os, built, installed) in table {
+            assert_eq!(os.library_file_name(), built, "{os:?}");
+            assert_eq!(os.installed_library_file_name(), installed, "{os:?}");
+        }
+        assert_eq!(LIBRARY_FILE_NAME, LibraryOs::CURRENT.library_file_name());
+        assert_eq!(
+            INSTALLED_LIBRARY_FILE_NAME,
+            LibraryOs::CURRENT.installed_library_file_name()
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_keeps_its_names() {
+        assert_eq!(LibraryOs::CURRENT, LibraryOs::Linux);
+        assert_eq!(LIBRARY_FILE_NAME, "libalcedo_pgp_ffi.so");
+        assert_eq!(INSTALLED_LIBRARY_FILE_NAME, "libalcedo_pgp_ffi.so.1");
     }
 }

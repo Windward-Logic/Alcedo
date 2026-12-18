@@ -163,12 +163,13 @@ The package and its `.sha256` file are written to `dist/`.
 
 By default Alcedo links its OpenPGP code (Sequoia with Nettle) into the binary.
 
-A build made with `cargo build -p alcedo --no-default-features --features pgp-shared` instead loads `libalcedo_pgp_ffi.so` at run time. The library is searched for in this order:
+A build made with `cargo build -p alcedo --no-default-features --features pgp-shared` instead loads `libalcedo_pgp_ffi.so` at run time. The desktop app's library (`alcedo-desktop-app`) has the same two features, `pgp-static` (its default) and `pgp-shared`. The library is searched for in this order, always by its full path, never by name alone:
 
 1. The file named by the `ALCEDO_PGP_LIB` environment variable. If it is set, nothing else is tried.
-2. `../lib/alcedo/libalcedo_pgp_ffi.so.1`, relative to the executable.
-3. `libalcedo_pgp_ffi.so` next to the executable.
-4. For `cargo test` binaries only, `libalcedo_pgp_ffi.so` one directory above the binary.
+2. On Linux, `../lib/alcedo/libalcedo_pgp_ffi.so.1`, relative to the executable.
+3. On Linux, `../lib/<executable name>/libalcedo_pgp_ffi.so.1`, relative to the executable (for example `/usr/lib/alcedo-desktop/` for `/usr/bin/alcedo-desktop`).
+4. Next to the executable: `libalcedo_pgp_ffi.so` on Linux, `alcedo_pgp_ffi.dll` on Windows, `libalcedo_pgp_ffi.dylib` on macOS.
+5. For `cargo test` binaries only, the same file one directory above the binary.
 
 To rebuild the library from this source:
 

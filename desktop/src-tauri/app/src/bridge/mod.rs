@@ -39,7 +39,7 @@ use alcedo_app::attachment_reader::{FileRead, read_files};
 use alcedo_app::avatar_rules::AvatarRefusal;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
-    HelpTopic, Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
+    HelpPlace, Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
     RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ThemeName,
     ViewKey,
 };
@@ -133,12 +133,12 @@ pub trait Host: Send + 'static {
     fn load_recovered_drafts(&self) -> Vec<RecoveredDraft>;
     /// Remove drafts of an earlier session.
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]);
-    /// Show the help window at `topic` in `theme`, or move the open one
+    /// Show the help window at `place` in `theme`, or move the open one
     /// there and bring it forward. Returns at once.
-    fn show_help(&self, topic: HelpTopic, theme: ThemeName);
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName);
     /// Load an open help window again in `theme`, at the section it shows
-    /// (`topic` when it shows none). Nothing when it was closed.
-    fn reload_help(&self, topic: HelpTopic, theme: ThemeName);
+    /// (`place` when it shows none). Nothing when it was closed.
+    fn reload_help(&self, place: &HelpPlace, theme: ThemeName);
 }
 
 /// The pause after the last change before a message is kept in a file on this
@@ -1055,13 +1055,13 @@ impl<H: Host> Bridge<H> {
                 tracing::info!("quit asked for");
                 self.host.quit();
             }
-            Effect::OpenHelp { topic, theme } => {
-                tracing::info!(topic = topic.anchor(), "opening help");
-                self.host.show_help(topic, theme);
+            Effect::OpenHelp { place, theme } => {
+                tracing::info!(section = place.anchor(), "opening help");
+                self.host.show_help(&place, theme);
             }
-            Effect::ReloadHelp { topic, theme } => {
+            Effect::ReloadHelp { place, theme } => {
                 tracing::debug!(?theme, "help follows the theme");
-                self.host.reload_help(topic, theme);
+                self.host.reload_help(&place, theme);
             }
             Effect::Platform(call) => platform::carry_out(self, call),
         }

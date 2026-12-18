@@ -33,8 +33,9 @@ const OVER_CAP_PAD = 'a'.repeat(70 * 1024);
 /** The "Echo" Preferences page: a button that pings the Rust side and shows
  * what comes back; what the rules were told of the own addresses and the
  * network; the focus the rules opened it with; "Echo takes invites"; a file
- * picked by the host side; and two requests the app refuses, with the
- * reason it gives. */
+ * picked by the host side; two requests the app refuses, with the
+ * reason it gives; and Help opened at its own guide section, at a bundled
+ * topic, and at text that is no section. */
 function EchoPage({ host, focus }: PreferencesPageProps) {
   const [sent, setSent] = useState(0);
   const [answer, setAnswer] = useState('');
@@ -80,6 +81,15 @@ function EchoPage({ host, focus }: PreferencesPageProps) {
       </button>{' '}
       <button type="button" className="echo-unreadable" onClick={() => host.send({ type: 'Nonsense', secret: 'pw-PLANTED' })}>
         Echo unreadable
+      </button>{' '}
+      <button type="button" className="echo-help" onClick={() => host.openHelp?.('echo-guide')}>
+        Echo help
+      </button>{' '}
+      <button type="button" className="echo-help-topic" onClick={() => host.openHelp?.('rules')}>
+        Echo help topic
+      </button>{' '}
+      <button type="button" className="echo-help-unknown" onClick={() => host.openHelp?.('javascript:alert(1)')}>
+        Echo help unknown
       </button>
       <p className="echo-refused">{refused.length > 0 ? `Echo refused: ${refused.join(', ')}` : ''}</p>
       <p className="echo-answer" role="status">

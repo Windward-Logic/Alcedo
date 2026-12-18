@@ -20,6 +20,7 @@ use tauri::{
 };
 
 use alcedo_app::contract::ThemeName;
+use alcedo_app::help_sections::HelpPageSections;
 use alcedo_app::window_state::{Place, RestorePlan};
 use alcedo_i18n::tr;
 use tauri::Url;
@@ -332,8 +333,13 @@ pub fn close_composer_window(app: &AppHandle, label: &str) -> tauri::Result<()> 
 /// Show the help window at `url` (from `webview_policy::help_page_url`):
 /// the open one is moved there and brought forward, as GNOME presents its
 /// one help window again; else it is built. It stands over the main window
-/// and goes with it.
-pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
+/// and goes with it. `sections` are the ones extensions added to the served
+/// page: the window may move to them as to a bundled topic.
+pub fn show_help_window(
+    app: &AppHandle,
+    url: Url,
+    sections: &HelpPageSections,
+) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(HELP_WINDOW) {
         window.navigate(url)?;
         window.unminimize()?;
@@ -343,12 +349,15 @@ pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::new(app, HELP_WINDOW, WebviewUrl::CustomProtocol(url))
         .title(tr!("Alcedo Help"))
         .inner_size(HELP_WINDOW_SIZE.0, HELP_WINDOW_SIZE.1)
-        .on_navigation(|url| {
-            let allowed = may_show_in_help_window(url);
-            if !allowed {
-                tracing::debug!(scheme = url.scheme(), "help window: load refused");
+        .on_navigation({
+            let sections = sections.clone();
+            move |url| {
+                let allowed = may_show_in_help_window(url, &sections);
+                if !allowed {
+                    tracing::debug!(scheme = url.scheme(), "help window: load refused");
+                }
+                allowed
             }
-            allowed
         })
         // The page has no link off it; a new window is never opened, and
         // no link from help reaches the browser.
@@ -366,7 +375,7 @@ pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
         crate::webkit_ipc::close_post_message_route(&window)?;
         crate::webkit_ipc::refuse_foreign_main_frame(
             &window,
-            crate::webkit_ipc::MainFrameRule::HelpPage,
+            crate::webkit_ipc::MainFrameRule::HelpPage(sections.clone()),
         )?;
     }
     #[cfg(not(target_os = "linux"))]
@@ -380,18 +389,18 @@ pub fn show_help_window(app: &AppHandle, url: Url) -> tauri::Result<()> {
 pub fn reload_help_window(
     app: &AppHandle,
     theme: alcedo_app::contract::ThemeName,
-    fallback: alcedo_app::contract::HelpTopic,
+    fallback: &alcedo_app::contract::HelpPlace,
+    sections: &HelpPageSections,
 ) -> tauri::Result<()> {
     let Some(window) = app.get_webview_window(HELP_WINDOW) else {
         return Ok(());
     };
-    let topic = window
+    let place = window
         .url()
         .ok()
-        .as_ref()
-        .and_then(crate::webview_policy::help_topic_shown)
-        .unwrap_or(fallback);
-    window.navigate(crate::webview_policy::help_page_url(topic, theme))
+        .and_then(|url| crate::webview_policy::help_place_shown(&url, sections))
+        .unwrap_or_else(|| fallback.clone());
+    window.navigate(crate::webview_policy::help_page_url(&place, theme))
 }
 
 /// The main window went: the help window goes too, so no hidden window
@@ -504,7 +513,7 @@ mod tests {
         use crate::webview_policy::{
             app_origin, help_page_url, is_trusted_ipc_request, mail_origin,
         };
-        use alcedo_app::contract::{HelpTopic, ThemeName};
+        use alcedo_app::contract::{HelpPlace, HelpTopic, ThemeName};
         let trusted = TrustedOrigins::new(app_origin(), None, false);
         let developing = TrustedOrigins::new(
             app_origin(),
@@ -512,7 +521,7 @@ mod tests {
             true,
         );
         for theme in [ThemeName::Light, ThemeName::Dark] {
-            let page = help_page_url(HelpTopic::Overview, theme);
+            let page = help_page_url(&HelpPlace::Topic(HelpTopic::Overview), theme);
             for origin in [
                 Some(mail_origin()),
                 Some(app_origin()),

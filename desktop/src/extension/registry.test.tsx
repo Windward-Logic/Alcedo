@@ -65,6 +65,19 @@ describe('web extensions', () => {
     ]);
   });
 
+  it('an_extension_page_opens_help_at_a_section_through_the_app', () => {
+    const { sent, hosts } = install(['a']);
+    hosts.get('a')!.openHelp!('echo-guide');
+    hosts.get('a')!.openHelp!('rules');
+    // The app decides whether the page has it; the host only passes it on.
+    hosts.get('a')!.openHelp!('javascript:alert(1)');
+    expect(sent).toEqual([
+      { type: 'OpenHelpSection', section: 'echo-guide' },
+      { type: 'OpenHelpSection', section: 'rules' },
+      { type: 'OpenHelpSection', section: 'javascript:alert(1)' },
+    ]);
+  });
+
   it('a_document_patch_tells_the_frames_of_that_extension_only', () => {
     const { hosts } = install(['a', 'b']);
     const result = applyPatch(screen, {

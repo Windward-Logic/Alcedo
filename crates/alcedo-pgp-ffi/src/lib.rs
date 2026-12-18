@@ -319,9 +319,10 @@ mod tests {
 
     #[test]
     fn build_script_soname_is_the_installed_file_name() {
+        // Only Linux-style systems get a SONAME (see build.rs).
         let expected = format!(
             "-soname,{}\"",
-            alcedo_pgp_api::wire::INSTALLED_LIBRARY_FILE_NAME
+            alcedo_pgp_api::wire::LibraryOs::Linux.installed_library_file_name()
         );
         assert!(
             include_str!("../build.rs").contains(&expected),

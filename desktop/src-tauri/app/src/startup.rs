@@ -24,6 +24,7 @@ use std::sync::Arc;
 use alcedo_app::avatar_key::{AVATAR_KEY_HEX_LEN, AvatarKey};
 use alcedo_app::contract::{SettingsDto, UiLanguage};
 use alcedo_app::extension_rules::ExtensionRules;
+use alcedo_app::help_sections::HelpPageSections;
 use alcedo_app::state::desktop::PlatformEvent;
 use alcedo_app::state::desktop::launch::LaunchEvent;
 use alcedo_app::state::desktop::window_state::MainWindowEvent;
@@ -172,6 +173,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
     // Once: the page the app serves and the text of the same page.
     let help = HelpPage::with_sections(&extensions.help_sections);
     let guide_text = help.as_ref().map(HelpPage::guide_text).unwrap_or_default();
+    let help_sections = help.as_ref().map(HelpPage::sections).unwrap_or_default();
 
     let start = PendingStart {
         screen: ScreenFacts {
@@ -191,6 +193,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
             rules: extensions.rules,
             host: extensions.host,
             guide_text,
+            help_sections,
         },
     };
     // Before the builder: a second start can hand over its launch from
@@ -334,6 +337,8 @@ struct ScreenExtensions {
     /// The guide as text, for the host sides ([`HostContext::help_guide_text`]
     /// (crate::HostContext::help_guide_text)); the page the app serves.
     guide_text: Arc<str>,
+    /// The sections extensions added to that page: Help may open at them.
+    help_sections: HelpPageSections,
 }
 
 /// What the app binary is, as the screen state is told it.
@@ -536,7 +541,8 @@ fn start_bridge_and_window(
             .app_config(engine.has_accounts, alcedo_core::system_zone_name()),
         settings,
     )
-    .with_extension_rules(extensions.rules);
+    .with_extension_rules(extensions.rules)
+    .with_help_sections(extensions.help_sections.clone());
     // Made here, in one place, so a mock run can only ever get a folder under
     // its config folder.
     let drafts = local_files::draft_store(mock, settings_store::config_dir().as_deref());
@@ -557,6 +563,7 @@ fn start_bridge_and_window(
             drafts,
             trusted.clone(),
             spell_language.clone(),
+            extensions.help_sections,
         ),
         move |events| real::build(&handle, &choices, &Recording::default(), &e2e, events),
         engine,

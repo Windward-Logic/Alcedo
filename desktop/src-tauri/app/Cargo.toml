@@ -23,7 +23,8 @@ alcedo-native-desktop = { path = "../native-desktop" }
 alcedo-tray-features = { path = "../tray-features" }
 alcedo-oauth = { path = "../../../crates/alcedo-oauth" }
 alcedo-store = { path = "../../../crates/alcedo-store" }
-alcedo-sync = { path = "../../../crates/alcedo-sync", default-features = false, features = ["pgp-static"] }
+# The OpenPGP back end is this library's feature (below), passed through.
+alcedo-sync = { path = "../../../crates/alcedo-sync", default-features = false }
 # AES-256-GCM for the secrets vault (secret_vault/): the crate rustls already
 # uses here, with the features rustls turns on, so the lock gains no name.
 aws-lc-rs = { version = "1.18", default-features = false, features = ["aws-lc-sys"] }
@@ -54,6 +55,17 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = "1"
 # Wipes the vault key and decrypted secrets from memory (already in the lock).
 zeroize = "1.9"
+
+[features]
+# The free app links OpenPGP (Sequoia) statically, as before.
+default = ["pgp-static"]
+pgp-static = ["alcedo-sync/pgp-static"]
+# An app that must not link the LGPL crypto stack turns default features off
+# and picks this: OpenPGP is then loaded at run time from the replaceable
+# libalcedo_pgp_ffi next to the app. If both end up on (Cargo merges the
+# features every dependent asks for), pgp-static wins in alcedo-sync, so such
+# an app checks its lock and `cargo tree` for Sequoia and Nettle.
+pgp-shared = ["alcedo-sync/pgp-shared"]
 
 # Rounded window corners (window_frame.rs): the same GTK 3 bindings Tauri uses.
 [target.'cfg(target_os = "linux")'.dependencies]

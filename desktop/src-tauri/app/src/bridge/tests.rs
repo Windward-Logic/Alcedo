@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    ColorScheme, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto, RowDto,
-    SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
+    ColorScheme, HelpPlace, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto,
+    RowDto, SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture, MockProbe};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
@@ -74,7 +74,7 @@ struct Recorded {
     /// OpenPGP key file dialogs shown.
     key_file_picks: u32,
     /// Help shown, and reloaded in a new theme, in order.
-    help: Vec<(bool, HelpTopic, ThemeName)>,
+    help: Vec<(bool, HelpPlace, ThemeName)>,
     /// Each extension file dialog shown, as asked for.
     extension_picks: Vec<FilePick>,
     /// The extension file dialog left open (the person has not answered).
@@ -176,19 +176,19 @@ impl Host for FakeHost {
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
         self.recorded.lock().unwrap().forgotten += drafts.len();
     }
-    fn show_help(&self, topic: HelpTopic, theme: ThemeName) {
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName) {
         self.recorded
             .lock()
             .unwrap()
             .help
-            .push((false, topic, theme));
+            .push((false, place.clone(), theme));
     }
-    fn reload_help(&self, topic: HelpTopic, theme: ThemeName) {
+    fn reload_help(&self, place: &HelpPlace, theme: ThemeName) {
         self.recorded
             .lock()
             .unwrap()
             .help
-            .push((true, topic, theme));
+            .push((true, place.clone(), theme));
     }
 }
 
@@ -1166,9 +1166,21 @@ async fn f1_shows_help_and_a_theme_change_reloads_it_in_the_new_theme() {
     assert_eq!(
         app.recorded.lock().unwrap().help,
         [
-            (false, HelpTopic::Overview, ThemeName::Light),
-            (false, HelpTopic::Identities, ThemeName::Light),
-            (true, HelpTopic::Identities, ThemeName::Dark),
+            (
+                false,
+                HelpPlace::Topic(HelpTopic::Overview),
+                ThemeName::Light
+            ),
+            (
+                false,
+                HelpPlace::Topic(HelpTopic::Identities),
+                ThemeName::Light
+            ),
+            (
+                true,
+                HelpPlace::Topic(HelpTopic::Identities),
+                ThemeName::Dark
+            ),
         ]
     );
 }

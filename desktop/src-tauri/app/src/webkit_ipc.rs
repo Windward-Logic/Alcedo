@@ -24,8 +24,9 @@ use crate::webview_policy::{TrustedOrigins, may_show_in_main_frame};
 pub enum MainFrameRule {
     /// A mail or composer window: the app's own pages.
     AppPages(TrustedOrigins),
-    /// The help window: its one page (`may_show_in_help_window`).
-    HelpPage,
+    /// The help window: its one page (`may_show_in_help_window`), at a
+    /// bundled topic or one of the sections extensions added to it.
+    HelpPage(alcedo_app::help_sections::HelpPageSections),
 }
 
 /// Close the postMessage IPC route of `window`; the `ipc:` route stays.
@@ -105,7 +106,9 @@ impl MainFrameRule {
     fn allows(&self, url: &Url) -> bool {
         match self {
             Self::AppPages(trusted) => may_show_app_page(url, trusted),
-            Self::HelpPage => crate::webview_policy::may_show_in_help_window(url),
+            Self::HelpPage(sections) => {
+                crate::webview_policy::may_show_in_help_window(url, sections)
+            }
         }
     }
 }

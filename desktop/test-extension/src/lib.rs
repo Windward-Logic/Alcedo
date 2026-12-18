@@ -16,7 +16,9 @@
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the
 //!   list from the stored Inbox;
 //! - the web module in `web/`, which draws the Preferences page and group,
-//!   the reader bar and the overlay the save item opens.
+//!   the reader bar and the overlay the save item opens;
+//! - [`help_sections`]: the "Echo guide" section of the help page, which its
+//!   Preferences page opens.
 //!
 //! Test code, built only into `alcedo-desktop-test-ext`, which is never
 //! bundled or shipped.
@@ -25,6 +27,7 @@ mod host;
 mod rules;
 mod sync;
 
+use alcedo_app::help_sections::HelpSectionSpec;
 use alcedo_core::ExtensionListId;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -35,6 +38,19 @@ pub use sync::EchoSync;
 
 /// The extension's name on every side.
 pub const NAME: &str = "echo";
+
+/// The id of the section this extension adds to the help guide.
+pub const HELP_SECTION: &str = "echo-guide";
+
+/// The help guide's "Echo guide" section, after the overview.
+pub fn help_sections() -> Vec<HelpSectionSpec> {
+    vec![HelpSectionSpec {
+        id: HELP_SECTION.into(),
+        nav_label: "Echo guide".into(),
+        html: "        <h2>Echo guide</h2>\n        <p>The echo extension's own section of the guide, for the end-to-end checks.</p>".into(),
+        after: "overview".into(),
+    }]
+}
 
 /// The one list this extension shows. Fixed, so the e2e run can name it.
 pub const LIST: ExtensionListId =
@@ -96,6 +112,15 @@ pub fn reply_to(request: &Request) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_echo_guide_section_can_be_opened_by_its_id() {
+        let sections = alcedo_app::help_sections::HelpPageSections::new(&help_sections());
+        assert_eq!(
+            sections.place(HELP_SECTION),
+            Some(alcedo_app::contract::HelpPlace::Added(HELP_SECTION.into()))
+        );
+    }
 
     #[test]
     fn ping_answers_pong() {

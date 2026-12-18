@@ -636,6 +636,12 @@ pub enum Intent {
     OpenHelp {
         topic: Option<HelpTopic>,
     },
+    /// An extension page's Help: the help window at `section`, the anchor
+    /// of a bundled topic or of a section an extension added to the page.
+    /// Any other text opens nothing.
+    OpenHelpSection {
+        section: String,
+    },
     /// "Keyboard Shortcuts" (Ctrl+?, main menu).
     OpenShortcuts,
     CloseShortcuts,

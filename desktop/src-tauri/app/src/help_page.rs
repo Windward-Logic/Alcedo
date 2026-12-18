@@ -11,7 +11,9 @@
 use alcedo_app::contract::ThemeName;
 use std::sync::Arc;
 
-use alcedo_app::help_sections::{HelpSectionSpec, help_guide_text, merge_help_sections};
+use alcedo_app::help_sections::{
+    HelpPageSections, HelpSectionSpec, help_guide_text, merge_help_sections,
+};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use tauri::http::{Response, header};
@@ -48,6 +50,9 @@ pub struct HelpPage {
     csp: String,
     /// The page's prose, for an extension that reads the guide.
     guide_text: Arc<str>,
+    /// The sections extensions added that this page has: none when it is
+    /// the bundled page alone.
+    sections: HelpPageSections,
 }
 
 impl HelpPage {
@@ -61,7 +66,11 @@ impl HelpPage {
     /// page that is not as this code expects is not served: the bundled page
     /// is, and the warning names the sections.
     pub fn with_sections(sections: &[HelpSectionSpec]) -> Option<Self> {
-        Self::from_html(&merge_help_sections(HELP_HTML, sections)).or_else(|| {
+        let merged = Self::from_html(&merge_help_sections(HELP_HTML, sections)).map(|page| Self {
+            sections: HelpPageSections::new(sections),
+            ..page
+        });
+        merged.or_else(|| {
             let ids: Vec<&str> = sections.iter().map(|section| section.id.as_str()).collect();
             tracing::warn!(
                 sections = ?ids,
@@ -84,9 +93,16 @@ impl HelpPage {
         Some(Self {
             csp: help_csp(&script_hash(script)),
             guide_text: help_guide_text(&light).into(),
+            sections: HelpPageSections::default(),
             light,
             dark,
         })
+    }
+
+    /// The sections extensions added that this page has, so Help may be
+    /// opened at them.
+    pub fn sections(&self) -> HelpPageSections {
+        self.sections.clone()
     }
 
     /// The plain text of the page this app serves: the bundled guide and the

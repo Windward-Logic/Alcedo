@@ -261,17 +261,17 @@ pub enum Effect {
     /// [`AppState::pgp_key_file_read`] with `page` and `pick`, never through
     /// an effect or the webview.
     PickKeyFile { page: u32, pick: u32 },
-    /// Show the help window at `topic` in `theme`, or move the open one
+    /// Show the help window at `place` in `theme`, or move the open one
     /// there and bring it forward.
     OpenHelp {
-        topic: crate::contract::HelpTopic,
+        place: crate::contract::HelpPlace,
         theme: crate::contract::ThemeName,
     },
     /// The theme changed while help was open: load it again in `theme`, at
-    /// the section it shows (`topic` when it shows none), without bringing
+    /// the section it shows (`place` when it shows none), without bringing
     /// it forward.
     ReloadHelp {
-        topic: crate::contract::HelpTopic,
+        place: crate::contract::HelpPlace,
         theme: crate::contract::ThemeName,
     },
     /// Ask the operating system for something (the tray, a notification,

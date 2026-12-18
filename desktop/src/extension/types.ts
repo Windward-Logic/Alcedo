@@ -33,6 +33,11 @@ export interface ExtensionHost {
    * which request. Returns the function that stops it. Optional, so a test's
    * own host may leave it out; the app's host always has it. */
   onRefused?(handler: (reason: ExtensionRefusalReason) => void): () => void;
+  /** Opens the app's Help at `section`: a bundled topic's id (`overview`,
+   * `rules`, … as `HelpTopic` names them) or the id of a section an
+   * extension added to the guide (its Rust side's help sections). Any other
+   * text opens nothing. Optional, as `onRefused`. */
+  openHelp?(section: string): void;
 }
 
 /** The host a composer tool's component gets. Its own type, so a host made

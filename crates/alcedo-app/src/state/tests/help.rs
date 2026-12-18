@@ -3,28 +3,33 @@
 //! open and close. 5.7, 5.8 and 5.11a grow this file.
 
 use super::*;
-use crate::contract::{ColorScheme, HelpTopic, SettingChange, ThemeName};
+use crate::contract::{ColorScheme, HelpPlace, HelpTopic, SettingChange, ThemeName};
+use crate::help_sections::{HelpPageSections, HelpSectionSpec};
 
-fn help_topics(out: &Outcome) -> Vec<HelpTopic> {
+fn help_topics(out: &Outcome) -> Vec<HelpPlace> {
     out.effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::OpenHelp { topic, .. } => Some(*topic),
+            Effect::OpenHelp { place, .. } => Some(place.clone()),
             _ => None,
         })
         .collect()
 }
 
-/// The help effects of `out`, as (reload?, topic, theme).
-fn help_effects(out: &Outcome) -> Vec<(bool, HelpTopic, ThemeName)> {
+/// The help effects of `out`, as (reload?, place, theme).
+fn help_effects(out: &Outcome) -> Vec<(bool, HelpPlace, ThemeName)> {
     out.effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::OpenHelp { topic, theme } => Some((false, *topic, *theme)),
-            Effect::ReloadHelp { topic, theme } => Some((true, *topic, *theme)),
+            Effect::OpenHelp { place, theme } => Some((false, place.clone(), *theme)),
+            Effect::ReloadHelp { place, theme } => Some((true, place.clone(), *theme)),
             _ => None,
         })
         .collect()
+}
+
+fn at(topic: HelpTopic) -> HelpPlace {
+    HelpPlace::Topic(topic)
 }
 
 fn set_scheme(state: &mut AppState, scheme: ColorScheme) -> Outcome {
@@ -51,7 +56,7 @@ fn help_opens_in_the_theme_in_effect() {
     let out = open_help_at(&mut state, HelpTopic::Privacy);
     assert_eq!(
         help_effects(&out),
-        [(false, HelpTopic::Privacy, ThemeName::Dark)]
+        [(false, at(HelpTopic::Privacy), ThemeName::Dark)]
     );
 }
 
@@ -63,14 +68,14 @@ fn a_theme_change_reloads_open_help_at_its_last_topic() {
     let dark = set_scheme(&mut state, ColorScheme::Dark);
     assert_eq!(
         help_effects(&dark),
-        [(true, HelpTopic::Rules, ThemeName::Dark)]
+        [(true, at(HelpTopic::Rules), ThemeName::Dark)]
     );
     // The same theme again, or a setting that leaves it: nothing.
     assert!(help_effects(&set_scheme(&mut state, ColorScheme::Dark)).is_empty());
     let light = set_scheme(&mut state, ColorScheme::Light);
     assert_eq!(
         help_effects(&light),
-        [(true, HelpTopic::Rules, ThemeName::Light)]
+        [(true, at(HelpTopic::Rules), ThemeName::Light)]
     );
 }
 
@@ -84,7 +89,7 @@ fn a_system_switch_reloads_help_only_while_the_theme_follows_the_system() {
         .unwrap();
     assert_eq!(
         help_effects(&switched),
-        [(true, HelpTopic::Search, ThemeName::Dark)]
+        [(true, at(HelpTopic::Search), ThemeName::Dark)]
     );
 
     set_scheme(&mut state, ColorScheme::Dark);
@@ -115,7 +120,7 @@ fn help_opens_at_the_topic_asked_for() {
             &base(),
         )
         .unwrap();
-    assert_eq!(help_topics(&out), [HelpTopic::Rules]);
+    assert_eq!(help_topics(&out), [at(HelpTopic::Rules)]);
     assert!(out.patches.is_empty(), "the help window is the host's");
 }
 
@@ -125,7 +130,63 @@ fn help_with_no_topic_opens_the_overview() {
     let out = state
         .apply_intent(Intent::OpenHelp { topic: None }, &base())
         .unwrap();
-    assert_eq!(help_topics(&out), [HelpTopic::Overview]);
+    assert_eq!(help_topics(&out), [at(HelpTopic::Overview)]);
+}
+
+fn with_echo_section(state: AppState) -> AppState {
+    state.with_help_sections(HelpPageSections::new(&[HelpSectionSpec {
+        id: "echo-guide".into(),
+        nav_label: "Echo guide".into(),
+        html: "<h2>Echo guide</h2>".into(),
+        after: "overview".into(),
+    }]))
+}
+
+fn open_section(state: &mut AppState, section: &str) -> Outcome {
+    state
+        .apply_intent(
+            Intent::OpenHelpSection {
+                section: section.into(),
+            },
+            &base(),
+        )
+        .unwrap()
+}
+
+#[test]
+fn an_extension_page_opens_help_only_at_a_section_the_page_has() {
+    let (_, state, _) = inbox_state();
+    let mut state = with_echo_section(state);
+    let table: [(&str, Option<HelpPlace>); 6] = [
+        ("echo-guide", Some(HelpPlace::Added("echo-guide".into()))),
+        ("rules", Some(at(HelpTopic::Rules))),
+        ("javascript:alert(1)", None),
+        ("elsewhere", None),
+        ("Echo-Guide", None),
+        ("", None),
+    ];
+    for (section, expected) in table {
+        let out = open_section(&mut state, section);
+        assert_eq!(help_topics(&out), Vec::from_iter(expected), "{section:?}");
+        assert!(out.patches.is_empty(), "{section:?}");
+    }
+    // Without the sections the host serves, only the bundled topics open.
+    let (_, mut bare, _) = inbox_state();
+    assert!(help_topics(&open_section(&mut bare, "echo-guide")).is_empty());
+}
+
+#[test]
+fn a_theme_change_reloads_help_at_the_added_section_it_shows() {
+    let (_, state, _) = inbox_state();
+    let mut state = with_echo_section(state);
+    open_section(&mut state, "echo-guide");
+    // Text that opens nothing leaves the window where it is.
+    open_section(&mut state, "nowhere");
+    let dark = set_scheme(&mut state, ColorScheme::Dark);
+    assert_eq!(
+        help_effects(&dark),
+        [(true, HelpPlace::Added("echo-guide".into()), ThemeName::Dark)]
+    );
 }
 
 #[test]

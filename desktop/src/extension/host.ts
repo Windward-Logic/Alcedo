@@ -31,6 +31,8 @@ export function createHost(extension: string, ports: HostPorts): ComposerToolHos
     t: makeTranslate,
     toast: (text) => ports.toast(text),
     openView: (id) => ports.sendIntent({ type: 'SelectView', view: { kind: 'extension', id } }),
+    // The app checks the id against the sections its help page has.
+    openHelp: (section) => ports.sendIntent({ type: 'OpenHelpSection', section }),
     // Its own tools only: the name is this extension's.
     runComposerTool: (composerId, tool, payload = null) =>
       ports.runComposerTool(composerId, `ext:${extension}:${tool}`, payload),

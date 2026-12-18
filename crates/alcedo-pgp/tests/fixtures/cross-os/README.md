@@ -34,6 +34,29 @@ This writes `windows-cng-signed-encrypted.eml` (or the macOS or Linux name) here
 2. Run `cargo test -p alcedo-pgp` on that OS, then commit the `.eml` and the `MADE_ON` change.
 3. Linux CI and the other OS now decrypt and verify it on their next run.
 
+## Read the fixtures through the shared library (Windows CNG, by hand)
+
+An app built with `pgp-shared` links no OpenPGP code: it loads `alcedo_pgp_ffi` at run time
+(on Windows `alcedo_pgp_ffi.dll`, built with CNG). `crates/alcedo-pgp-shared/tests/cross_os_shared.rs`
+decrypts and verifies every `*-signed-encrypted.eml` in this folder through that loaded library,
+not through the static code. It runs on Linux on every `cargo test`. On the Windows VM, from the
+repository root of a clean checkout, in PowerShell:
+
+    cargo build -p alcedo-pgp-ffi
+    cargo test -p alcedo-pgp-shared --test cross_os_shared -- --nocapture
+    cargo test -p alcedo-pgp-shared
+
+- The first command builds `target\debug\alcedo_pgp_ffi.dll`. The test binaries in
+  `target\debug\deps\` find it there (next to them, or one folder up); no environment
+  variable is needed. To try another build of the DLL, set `$env:ALCEDO_PGP_LIB` to its full
+  path.
+- `--nocapture` prints the DLL's path, then one line per message: `linux-nettle: decrypted and
+  verified` (and `windows-cng`, `macos-openssl` once those files are committed).
+- The last command also runs the parity tests (shared DLL against the static code, both on CNG)
+  and the loader's checks.
+- A missing or wrong DLL fails the first test with "OpenPGP library unavailable" and the places
+  searched.
+
 ## Make new keys (rarely needed)
 
 Use a scratch folder, not this one, then copy the four `.asc` files in:

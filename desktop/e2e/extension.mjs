@@ -79,6 +79,11 @@
 //     "unreadable", and nothing of either request.
 // 31. (In 25, B8.1.) The document's file: link opens nothing, and its mailto: link (clicked last: it leaves
 //     the space) starts a message to its address that is on screen, the space gone, the opener untouched.
+// 32. (After 31, B8.5; last, because the help window stays open and the checks before count one window.)
+//     The Echo page opens Help: "Echo help" at the extension's own guide section (#echo-guide, the
+//     section and its nav link there), "Echo help topic" at a bundled topic (#rules), "Echo help unknown"
+//     (javascript:alert(1)) opens nothing (help stays at #rules, still two windows), and the help
+//     page's own nav link to #echo-guide moves it there.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import net from 'node:net';
@@ -812,6 +817,59 @@ try {
   if (await app.alertOpen()) throw new Error('a dialog opened from the mail link');
   if ((await app.url()) !== startUrl || (await app.windows()).length !== 1) throw new Error('the mail link moved the window');
   console.log(`extension: document frame mailto: link, a message to ${JSON.stringify(mailTo)} on screen, the space left, the opener untouched`);
+  // 32. Help from the extension's page.
+  const main = await app.request('GET', '/window');
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  await app.click(await byXpath('Preferences in the main menu', menuItem('Preferences')));
+  await waitUntil('the Preferences window for help', () => value(`Boolean(document.querySelector('.prefs-dialog'))`));
+  await app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === 'Echo')?.click(); return 1`);
+  await waitUntil('the Echo page for help', () => value(`Boolean(document.querySelector('.extension-page[data-extension="echo"] .echo-help'))`));
+  let helpWindow = null;
+  /** The help window's address, the section marked in its nav and the heading of `section`, read from
+   * inside it; the main window is current again afterwards. */
+  const helpShows = async (section) => {
+    await app.request('POST', '/window', { handle: helpWindow });
+    try {
+      return {
+        url: await app.url(),
+        marked: await value(`[...document.querySelectorAll('nav a.active')].map((a) => a.getAttribute('href')).join(',')`),
+        heading: await value(`document.querySelector('section#${section} h2')?.textContent ?? null`),
+      };
+    } finally {
+      await app.request('POST', '/window', { handle: main });
+    }
+  };
+  const helpAt = (what, section, heading) =>
+    waitUntil(`help at #${section} (${what})`, async () => {
+      helpWindow ??= (await app.windows()).find((handle) => handle !== main) ?? null;
+      if (!helpWindow) return null;
+      const shown = await helpShows(section);
+      const page = /^alcedo-mail:\/\/localhost\/help\/\?theme=(light|dark)#/;
+      return page.test(shown.url) && shown.url.endsWith(`#${section}`) && shown.marked === `#${section}` && shown.heading === heading
+        ? shown
+        : null;
+    }, 15_000);
+  await app.run(`document.querySelector('.echo-help').click(); return 1`);
+  const ownSection = await helpAt('Echo help', 'echo-guide', 'Echo guide');
+  await app.run(`document.querySelector('.echo-help-topic').click(); return 1`);
+  const topic = await helpAt('Echo help topic', 'rules', 'Message rules');
+  await app.run(`document.querySelector('.echo-help-unknown').click(); return 1`);
+  await pause(1500);
+  const afterUnknown = await helpShows('rules');
+  if (!afterUnknown.url.endsWith('#rules') || afterUnknown.marked !== '#rules') throw new Error(`text that is no section moved help: ${JSON.stringify(afterUnknown)}`);
+  if ((await app.windows()).length !== 2) throw new Error(`${(await app.windows()).length} windows after help`);
+  if (await app.alertOpen()) throw new Error('a dialog opened from the help requests');
+  await app.request('POST', '/window', { handle: helpWindow });
+  try {
+    await app.click(await element('nav a[href="#echo-guide"]'));
+  } finally {
+    await app.request('POST', '/window', { handle: main });
+  }
+  const navLink = await helpAt('its nav link', 'echo-guide', 'Echo guide');
+  console.log(
+    `extension: help from the page, own section ${JSON.stringify(ownSection.url)}, topic ${JSON.stringify(topic.url)}, ` +
+      `"javascript:alert(1)" opened nothing (still ${JSON.stringify(afterUnknown.url)}, 2 windows), the page's nav link ${JSON.stringify(navLink.url)}`,
+  );
 } finally {
   await app.close();
 }

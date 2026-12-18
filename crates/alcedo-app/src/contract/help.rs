@@ -85,6 +85,26 @@ impl HelpTopic {
     }
 }
 
+/// Where the help window opens: a bundled topic, or a section an extension
+/// added to the page the app serves (its id, one of
+/// [`HelpPageSections`](crate::help_sections::HelpPageSections)). Not on the
+/// wire: a page names a section by its anchor, which the state checks.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum HelpPlace {
+    Topic(HelpTopic),
+    Added(String),
+}
+
+impl HelpPlace {
+    /// The section's id in the help page.
+    pub fn anchor(&self) -> &str {
+        match self {
+            Self::Topic(topic) => topic.anchor(),
+            Self::Added(id) => id,
+        }
+    }
+}
+
 /// The keyboard shortcuts dialog (GNOME's `adw::ShortcutsDialog`), while it
 /// is open: a section per category, each command with a key in effect.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

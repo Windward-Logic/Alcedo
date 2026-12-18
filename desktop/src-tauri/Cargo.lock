@@ -273,6 +273,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "alcedo-pgp-shared"
+version = "1.0.25"
+dependencies = [
+ "alcedo-core",
+ "alcedo-pgp-api",
+ "libloading 0.8.9",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
 name = "alcedo-smtp"
 version = "1.0.25"
 dependencies = [
@@ -315,6 +326,7 @@ dependencies = [
  "alcedo-oauth",
  "alcedo-pgp",
  "alcedo-pgp-api",
+ "alcedo-pgp-shared",
  "alcedo-smtp",
  "alcedo-store",
  "chrono",

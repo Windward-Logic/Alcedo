@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use alcedo_desktop_app::DesktopExtensions;
 use alcedo_sync::SyncExtensions;
-use alcedo_test_extension::{EchoHost, EchoRules, EchoSync};
+use alcedo_test_extension::{EchoHost, EchoRules, EchoSync, help_sections};
 
 fn main() {
     let extensions = DesktopExtensions {
@@ -17,6 +17,7 @@ fn main() {
         },
         host: vec![Arc::new(EchoHost)],
         rules: vec![Box::new(EchoRules::default())],
+        help_sections: help_sections(),
         ..DesktopExtensions::default()
     };
     alcedo_desktop_app::run_with(tauri::generate_context!(), extensions);

@@ -6,8 +6,9 @@
 //! frame served from the app's own `alcedo-mail` scheme, so commands are also
 //! checked here by the `Origin` header of each IPC request.
 
-use alcedo_app::contract::{HelpTopic, ThemeName};
+use alcedo_app::contract::{HelpPlace, ThemeName};
 use alcedo_app::extension_rules::DOCUMENT_PATH_PREFIX;
+use alcedo_app::help_sections::HelpPageSections;
 use alcedo_app::mail_document::PREVIEW_PATH_PREFIX;
 use tauri::Url;
 
@@ -135,24 +136,27 @@ pub fn may_show_in_main_frame(url: &Url, trusted: &TrustedOrigins) -> bool {
 }
 
 /// The address the help window is sent to: the help page on this
-/// platform's mail origin, in `theme`, at `topic`. Always with a section, so
-/// moving an open window to another one is a scroll, not a reload.
-pub fn help_page_url(topic: HelpTopic, theme: ThemeName) -> Url {
+/// platform's mail origin, in `theme`, at `place`. Always with a section, so
+/// moving an open window to another one is a scroll, not a reload. A place
+/// is a bundled topic or an added section whose id an address keeps as it
+/// is ([`HelpPageSections`]).
+pub fn help_page_url(place: &HelpPlace, theme: ThemeName) -> Url {
     let address = format!(
         "{}{HELP_PATH}?{}#{}",
         mail_origin(),
         theme_query(theme),
-        topic.anchor()
+        place.anchor()
     );
     Url::parse(&address).expect("the help page's address is a URL")
 }
 
 /// True when `url` may load in the help window, as its page or as a move
 /// inside it: exactly the help page on this platform's mail origin, in one
-/// of the two themes, with no section or a known one. Nothing else: not an
-/// app page, not a mail, not the other platform's mail origin. GNOME's help
-/// window likewise ignores every navigation but its own page.
-pub fn may_show_in_help_window(url: &Url) -> bool {
+/// of the two themes, with no section or one the served page has (a bundled
+/// topic or one of `sections`). Nothing else: not an app page, not a mail,
+/// not the other platform's mail origin. GNOME's help window likewise
+/// ignores every navigation but its own page.
+pub fn may_show_in_help_window(url: &Url, sections: &HelpPageSections) -> bool {
     is_mail_origin(&origin_of(url))
         && url.username().is_empty()
         && url.password().is_none()
@@ -162,13 +166,13 @@ pub fn may_show_in_help_window(url: &Url) -> bool {
         })
         && url
             .fragment()
-            .is_none_or(|anchor| HelpTopic::from_anchor(anchor).is_some())
+            .is_none_or(|anchor| sections.place(anchor).is_some())
 }
 
 /// The section an open help window shows, if its address names one.
-pub fn help_topic_shown(url: &Url) -> Option<HelpTopic> {
-    may_show_in_help_window(url)
-        .then(|| url.fragment().and_then(HelpTopic::from_anchor))
+pub fn help_place_shown(url: &Url, sections: &HelpPageSections) -> Option<HelpPlace> {
+    may_show_in_help_window(url, sections)
+        .then(|| url.fragment().and_then(|anchor| sections.place(anchor)))
         .flatten()
 }
 
@@ -191,6 +195,8 @@ fn origin_of(url: &Url) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alcedo_app::contract::HelpTopic;
+    use alcedo_app::help_sections::HelpSectionSpec;
 
     fn url(text: &str) -> Url {
         Url::parse(text).expect("test url")
@@ -450,21 +456,46 @@ mod tests {
         );
     }
 
+    /// The sections an extension added to the served page, for the tests.
+    fn added_sections() -> HelpPageSections {
+        HelpPageSections::new(&[HelpSectionSpec {
+            id: "echo-guide".into(),
+            nav_label: "Echo guide".into(),
+            html: "<h2>Echo guide</h2>".into(),
+            after: "overview".into(),
+        }])
+    }
+
     #[test]
     fn help_window_refuses_every_other_page() {
         let trusted = built();
+        let sections = added_sections();
         let help = |rest: &str| url(&format!("{}{rest}", mail_origin()));
+        let mut places: Vec<HelpPlace> = HelpTopic::ALL.into_iter().map(HelpPlace::Topic).collect();
+        places.push(HelpPlace::Added("echo-guide".into()));
         for theme in [ThemeName::Light, ThemeName::Dark] {
-            for topic in HelpTopic::ALL {
-                let page = help_page_url(topic, theme);
-                assert!(may_show_in_help_window(&page), "{page}");
-                assert_eq!(help_topic_shown(&page), Some(topic));
+            for place in &places {
+                let page = help_page_url(place, theme);
+                assert!(may_show_in_help_window(&page, &sections), "{page}");
+                assert_eq!(help_place_shown(&page, &sections).as_ref(), Some(place));
             }
         }
         // The page with no section (the document itself, as WebKit reports
         // the main frame's response).
-        assert!(may_show_in_help_window(&help("/help/?theme=dark")));
-        assert_eq!(help_topic_shown(&help("/help/?theme=dark")), None);
+        assert!(may_show_in_help_window(
+            &help("/help/?theme=dark"),
+            &sections
+        ));
+        assert_eq!(
+            help_place_shown(&help("/help/?theme=dark"), &sections),
+            None
+        );
+        // An added section only while the served page has it.
+        let added = help_page_url(&HelpPlace::Added("echo-guide".into()), ThemeName::Light);
+        assert!(!may_show_in_help_window(
+            &added,
+            &HelpPageSections::default()
+        ));
 
         let other_mail = if cfg!(windows) {
             "alcedo-mail://localhost/help/?theme=light#overview"
@@ -473,6 +504,9 @@ mod tests {
         };
         for refused in [
             help("/help/?theme=light#evil"),
+            help("/help/?theme=light#elsewhere"),
+            help("/help/?theme=light#Echo-guide"),
+            help("/help/?theme=light#echo-guide%20"),
             help("/help/?theme=light#"),
             help("/help/?theme=light#Overview"),
             help("/help/?theme=blue#overview"),
@@ -500,12 +534,12 @@ mod tests {
             url("file:///etc/passwd"),
             url("mailto:someone@example.com"),
         ] {
-            assert!(!may_show_in_help_window(&refused), "{refused}");
-            assert_eq!(help_topic_shown(&refused), None, "{refused}");
+            assert!(!may_show_in_help_window(&refused, &sections), "{refused}");
+            assert_eq!(help_place_shown(&refused, &sections), None, "{refused}");
         }
         // And the other way round: the help page is no frame's and no main
         // window's page.
-        let page = help_page_url(HelpTopic::Rules, ThemeName::Light);
+        let page = help_page_url(&HelpPlace::Topic(HelpTopic::Rules), ThemeName::Light);
         assert!(!may_load(&page, &trusted));
         assert!(!may_show_in_main_frame(&page, &trusted));
         assert!(!may_load(&page, &developing()));

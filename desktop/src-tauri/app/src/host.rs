@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
-use alcedo_app::contract::{HelpTopic, Patch, SettingsDto, ThemeName};
+use alcedo_app::contract::{HelpPlace, Patch, SettingsDto, ThemeName};
+use alcedo_app::help_sections::HelpPageSections;
 use alcedo_core::MessageId;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
@@ -36,6 +37,8 @@ pub struct TauriHost {
     trusted: TrustedOrigins,
     /// The spell checking language set when the app started.
     spell_language: String,
+    /// The sections extensions added to the help page the app serves.
+    help_sections: HelpPageSections,
     /// The label of each message's window. Only the bridge task calls the
     /// host, so the lock is never waited on; no window call is made under it.
     composer_windows: Mutex<ComposerWindowLabels>,
@@ -50,6 +53,7 @@ impl TauriHost {
         drafts: Option<DraftStore>,
         trusted: TrustedOrigins,
         spell_language: String,
+        help_sections: HelpPageSections,
     ) -> Self {
         Self {
             app,
@@ -57,6 +61,7 @@ impl TauriHost {
             drafts,
             trusted,
             spell_language,
+            help_sections,
             composer_windows: Mutex::default(),
             message_windows: Mutex::default(),
         }
@@ -319,12 +324,13 @@ impl Host for TauriHost {
         }
     }
 
-    fn show_help(&self, topic: HelpTopic, theme: ThemeName) {
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName) {
         let app = self.app.clone();
-        let url = help_page_url(topic, theme);
+        let url = help_page_url(place, theme);
+        let sections = self.help_sections.clone();
         // Built on the main thread, so the bridge does not wait for it.
         let queued = self.app.run_on_main_thread(move || {
-            if let Err(err) = windows::show_help_window(&app, url) {
+            if let Err(err) = windows::show_help_window(&app, url, &sections) {
                 tracing::warn!(%err, "the help window could not open");
             }
         });
@@ -333,10 +339,12 @@ impl Host for TauriHost {
         }
     }
 
-    fn reload_help(&self, topic: HelpTopic, theme: ThemeName) {
+    fn reload_help(&self, place: &HelpPlace, theme: ThemeName) {
         let app = self.app.clone();
+        let place = place.clone();
+        let sections = self.help_sections.clone();
         let queued = self.app.run_on_main_thread(move || {
-            if let Err(err) = windows::reload_help_window(&app, theme, topic) {
+            if let Err(err) = windows::reload_help_window(&app, theme, &place, &sections) {
                 tracing::warn!(%err, "the help window could not follow the theme");
             }
         });
