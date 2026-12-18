@@ -14,7 +14,10 @@ use alcedo_i18n::tr;
 use super::deleting::toasts_patch;
 use super::{AppState, Outcome, desktop, extensions};
 use crate::contract::{ToastDto, ViewKey};
-use crate::extension_rules::{SentFacts, UndoToast};
+use crate::extension_rules::{
+    ExtToastButton, SentFacts, TOAST_BUTTON_LABEL_MAX_BYTES, TOAST_BUTTON_TEXT_MAX_BYTES,
+    UndoToast, cut_to_bytes,
+};
 use crate::folder_bar::find_default_folder;
 
 /// How long a message stays, as for the other results.
@@ -40,6 +43,13 @@ pub(super) enum ToastAction {
         extension: &'static str,
         payload: serde_json::Value,
     },
+    /// The button of an extension's own words on its toast. The payload goes
+    /// back to that extension only.
+    ExtensionButton {
+        extension: &'static str,
+        label: String,
+        payload: serde_json::Value,
+    },
 }
 
 impl ToastAction {
@@ -47,7 +57,9 @@ impl ToastAction {
     fn label(&self) -> Option<String> {
         match self {
             Self::OpenInbox(_) => Some(tr!("Open inbox")),
-            Self::ExtensionSent { label, .. } => Some(label.clone()),
+            Self::ExtensionSent { label, .. } | Self::ExtensionButton { label, .. } => {
+                Some(label.clone())
+            }
             Self::ExtensionUndo { .. } => None,
         }
     }
@@ -195,13 +207,14 @@ fn say_at(
     out.patch(toasts_patch(state));
 }
 
-/// Show what an extension asked for in the window `place`: plain words, or
-/// with its Undo.
+/// Show what an extension asked for in the window `place`: plain words, with
+/// its Undo, or with a button of its own.
 pub(super) fn say_extension(
     state: &mut AppState,
     extension: &'static str,
     toast: Option<String>,
     undo: Option<UndoToast>,
+    button: Option<ExtToastButton>,
     place: Place,
     out: &mut Outcome,
 ) {
@@ -212,6 +225,41 @@ pub(super) fn say_extension(
         let action = ToastAction::ExtensionUndo { extension, payload };
         say_at(state, text, place, Some(action), out);
     }
+    if let Some(button) = button {
+        say_button(state, extension, button, place, out);
+    }
+}
+
+/// An extension's toast with its own button. Its words are the extension's:
+/// a user name in an address is taken out and both are cut, so a long label
+/// cannot crowd the toast. With no label left it is a plain toast.
+fn say_button(
+    state: &mut AppState,
+    extension: &'static str,
+    button: ExtToastButton,
+    place: Place,
+    out: &mut Outcome,
+) {
+    let ExtToastButton {
+        text,
+        label,
+        payload,
+    } = button;
+    let text = cut_to_bytes(
+        &alcedo_core::redact_url_userinfo(&text),
+        TOAST_BUTTON_TEXT_MAX_BYTES,
+    );
+    let label = cut_to_bytes(label.trim(), TOAST_BUTTON_LABEL_MAX_BYTES);
+    if label.is_empty() {
+        say_at(state, text, place, None, out);
+        return;
+    }
+    let action = ToastAction::ExtensionButton {
+        extension,
+        label,
+        payload,
+    };
+    say_at(state, text, place, Some(action), out);
 }
 
 /// Show `text`, which is about the mail `message`, in that mail's window
@@ -274,6 +322,12 @@ pub(super) fn press_action(state: &mut AppState, id: u32, out: &mut Outcome) -> 
             ..
         } => {
             extensions::run_sent_toast_action(state, extension, &action, &sent, place, out);
+            None
+        }
+        ToastAction::ExtensionButton {
+            extension, payload, ..
+        } => {
+            extensions::toast_button_pressed(state, extension, payload, place, out);
             None
         }
         // Undo has a button of its own: see [`press_undo`].

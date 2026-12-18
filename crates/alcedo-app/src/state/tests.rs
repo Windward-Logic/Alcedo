@@ -34,6 +34,7 @@ mod extension_documents;
 mod extension_facts;
 mod extension_hooks;
 mod extension_host;
+mod extension_outputs;
 mod extension_send;
 mod extensions;
 mod folder_pane;

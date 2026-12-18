@@ -37,6 +37,20 @@ describe('Toasts', () => {
     expect(onAction.mock.calls).toEqual([[11]]);
   });
 
+  it('the_toast_shows_the_extensions_button_label_as_text', () => {
+    const onAction = vi.fn();
+    const markup = '<img src=x onerror="window.pwned = 1"><b>Show</b>';
+    const added: ToastDto = { ...running, id: 12, text: 'Added to Work', action_label: markup, timeout_ms: 8000 };
+    const { container } = render(<Toasts toasts={[added]} onUndo={vi.fn()} onAction={onAction} onDismiss={vi.fn()} />);
+    // The label is the button's text, whatever it holds: nothing is parsed.
+    const button = screen.getByRole('button', { name: markup });
+    expect(button.textContent).toBe(markup);
+    expect(container.querySelector('img, b')).toBeNull();
+    expect((window as unknown as { pwned?: number }).pwned).toBeUndefined();
+    fireEvent.click(button);
+    expect(onAction.mock.calls).toEqual([[12]]);
+  });
+
   it('dismisses a timed toast after its time, even when redrawn meanwhile', () => {
     const onDismiss = vi.fn();
     const props = { onUndo: vi.fn(), onAction: vi.fn(), onDismiss };

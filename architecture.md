@@ -165,7 +165,7 @@ reason to add a stable hook instead.
 |---|---|---|
 | Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
 | UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
-| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`, `SpaceSpec`, `ExtDocument`, `InviteFacts`, `InviteFile`, `InviteFileRef`, `ExtensionPageTarget`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, `PreferencesPageProps`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools`, `spaces` and `onPatch`; the `ExtensionFrame` component) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
+| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`, `SpaceSpec`, `ExtDocument`, `InviteFacts`, `InviteFile`, `InviteFileRef`, `ExtensionPageTarget`, `ExtToastButton`, `ExtActivity`, `ExtActivityKind`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, `PreferencesPageProps`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools`, `spaces` and `onPatch`; the `ExtensionFrame` component) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |
@@ -187,7 +187,9 @@ The desktop hooks in `ExtensionRules` cover:
   a notification.
 - **Sending:** the sent toast's button (`sent_toast_action`, `run_sent_toast_action`; `SentFacts` has the account, the
   Message-ID and the thread of the message a reply or forward answers, `None` for a new message), toasts with Undo
-  (`ExtOutcome.undo_toast`, `undo`), and date and time questions (`ExtOutcome.ask_date_time`, `answered`). The
+  (`ExtOutcome.undo_toast`, `undo`), toasts with a button of the extension's own words (`ExtOutcome.toast_button`,
+  `toast_button_pressed`: the label is cut to 32 bytes, shown as text, and the payload goes back to the same
+  extension only), and date and time questions (`ExtOutcome.ask_date_time`, `answered`). The
   composer's Send menu offers other ways to send (`send_menu`, `run_send_action`). A message is handed over with
   `ExtOutcome.send_composer`: the app runs Send's checks and questions first, then calls `send_with_draft`, or
   `send_cancelled` when a check or an answer stops it.
@@ -226,8 +228,10 @@ The desktop hooks in `ExtensionRules` cover:
   which frame a click came from, so while a space is on screen (the mail is hidden) a click is taken as a document
   link: it skips the "link text names another address" question and never reads the open mail's links.
   An extension's name must follow the same pattern as an id for it to have documents.
-- **Outcomes:** `ExtOutcome` also carries toasts, notifications (`notify`), a draft to open (`open_draft`), and
-  payloads to the extension's engine, web and host sides. The web slots are `preferencesPages`, `preferencesGroups`,
+- **Outcomes:** `ExtOutcome` also carries toasts, notifications (`notify`), rows for the Activity Log
+  (`activity`: `ExtActivity` rows, each text redacted of address user names and then cut, at most 32 rows per
+  outcome; `repeat_key` keeps a repeat of the last row for the same account from being written again), a draft to
+  open (`open_draft`), and payloads to the extension's engine, web and host sides. The web slots are `preferencesPages`, `preferencesGroups`,
   `overlays`, `readerBars`, `composerTools` (with `ComposerToolHost`, whose `runComposerTool` sends the composer's
   body first) and `onPatch`.
 

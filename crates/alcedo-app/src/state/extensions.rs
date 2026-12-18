@@ -23,8 +23,8 @@ use super::composing;
 use super::desktop::{self, notifying, window_state};
 use super::reader::ReaderSlot;
 use super::{
-    AppState, Effect, IntentError, Outcome, asking, contacts, drafting, extension_documents,
-    intents, invites, notices, preferences, sending, spaces,
+    AppState, Effect, IntentError, Outcome, activity, asking, contacts, drafting,
+    extension_documents, intents, invites, notices, preferences, sending, spaces,
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
@@ -220,6 +220,8 @@ fn apply(
         notify,
         open_draft: draft,
         undo_toast,
+        toast_button,
+        activity,
         ask_date_time,
         send_composer,
         set_composer_body,
@@ -252,7 +254,8 @@ fn apply(
     if changed {
         views_changed(state, out);
     }
-    notices::say_extension(state, name, toast, undo_toast, origin, out);
+    notices::say_extension(state, name, toast, undo_toast, toast_button, origin, out);
+    activity::record_extension_rows(state, name, activity);
     if let Some(notification) = notify {
         notifying::extension_notice(state, name, notification, out);
     }
@@ -1099,6 +1102,20 @@ pub(super) fn undo(
     call_from(state, extension, origin, out, |rules| rules.undo(payload));
 }
 
+/// The button of an extension's own on its toast was pressed in the window
+/// `origin`: the payload goes back to that extension only.
+pub(super) fn toast_button_pressed(
+    state: &mut AppState,
+    extension: &'static str,
+    payload: serde_json::Value,
+    origin: notices::Place,
+    out: &mut Outcome,
+) {
+    call_from(state, extension, origin, out, |rules| {
+        rules.toast_button_pressed(payload)
+    });
+}
+
 /// The answer to the date and time question `extension` asked in `origin`.
 pub(super) fn answered(
     state: &mut AppState,
@@ -1456,6 +1473,8 @@ impl AppState {
         let name = rules.name();
         let outcome = rules.host_replied(payload);
         apply(self, name, outcome, notices::Place::Main, &mut out);
+        // No settle follows a host reply: show a row it wrote in an open log.
+        activity::flush(self, &mut out);
         out
     }
 

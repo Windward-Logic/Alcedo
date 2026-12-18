@@ -14,6 +14,7 @@ use alcedo_core::{
 };
 use chrono::{DateTime, NaiveDateTime, Utc};
 
+use crate::activity_log::ActivityOutcome;
 use crate::contract::PreferencesTab;
 pub use crate::contract::{ActionIcon, ComposerToolIcon};
 use crate::extension_views::MailViewSpec;
@@ -43,6 +44,39 @@ pub const INVITE_ICS_MAX_BYTES: usize = 1024 * 1024;
 
 /// The longest [`ExtensionPageTarget::focus`], in bytes.
 pub const PAGE_FOCUS_MAX_LEN: usize = 256;
+
+/// The longest [`ExtActivity::title`], [`ExtActivity::account`] and
+/// [`ExtActivity::repeat_key`], in bytes. A longer text is cut.
+pub const ACTIVITY_TITLE_MAX_BYTES: usize = 256;
+
+/// The longest [`ExtActivity::detail`] and [`ExtActivity::debug`], in bytes. A
+/// longer text is cut.
+pub const ACTIVITY_DETAIL_MAX_BYTES: usize = 2048;
+
+/// How many [`ExtActivity`] rows one [`ExtOutcome`] may write; the rest are
+/// dropped.
+pub const ACTIVITY_ROWS_PER_OUTCOME_MAX: usize = 32;
+
+/// The longest [`ExtToastButton::label`], in bytes. A longer one is cut.
+pub const TOAST_BUTTON_LABEL_MAX_BYTES: usize = 32;
+
+/// The longest [`ExtToastButton::text`], in bytes. A longer one is cut.
+pub const TOAST_BUTTON_TEXT_MAX_BYTES: usize = 256;
+
+/// `text` as it is when it fits in `max` bytes; else cut at a character
+/// boundary and ended with "…", so the whole stays within `max`.
+pub(crate) fn cut_to_bytes(text: &str, max: usize) -> String {
+    const ELLIPSIS: &str = "…";
+    if text.len() <= max {
+        return text.to_string();
+    }
+    let room = max.saturating_sub(ELLIPSIS.len());
+    let end = (0..=room)
+        .rev()
+        .find(|&at| text.is_char_boundary(at))
+        .unwrap_or(0);
+    format!("{}{ELLIPSIS}", &text[..end])
+}
 
 /// Whether `id` may name a document: 1 to [`DOCUMENT_ID_MAX_LEN`] characters
 /// of `A-Z`, `a-z`, `0-9`, `_` and `-`. It becomes a path segment of the
@@ -235,6 +269,52 @@ pub struct UndoToast {
     pub payload: serde_json::Value,
 }
 
+/// A toast with one button of the extension's own words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExtToastButton {
+    /// What the toast says, at most [`TOAST_BUTTON_TEXT_MAX_BYTES`].
+    pub text: String,
+    /// The words on the button, shown as plain text, at most
+    /// [`TOAST_BUTTON_LABEL_MAX_BYTES`]. With none, the toast has no button.
+    pub label: String,
+    /// Handed to [`ExtensionRules::toast_button_pressed`] of the extension
+    /// that showed the toast, and of no other, when the button is pressed. It
+    /// stays in Rust: the page never sees it.
+    pub payload: serde_json::Value,
+}
+
+/// Which filter of the Activity Log a row of an extension sits under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtActivityKind {
+    /// "Sync".
+    Sync,
+    /// "Accounts".
+    Account,
+}
+
+/// One row an extension writes to the Activity Log. The app cuts every text
+/// to its limit and removes the user name and password of any address in it
+/// before the row is written, so a row cannot leak what an address holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtActivity {
+    pub kind: ExtActivityKind,
+    pub outcome: ActivityOutcome,
+    /// The account's name, shown before the title; empty for none. At most
+    /// [`ACTIVITY_TITLE_MAX_BYTES`].
+    pub account: String,
+    /// At most [`ACTIVITY_TITLE_MAX_BYTES`].
+    pub title: String,
+    /// A line under the title, at most [`ACTIVITY_DETAIL_MAX_BYTES`].
+    pub detail: String,
+    /// Technical text a row opens to show; empty for none. At most
+    /// [`ACTIVITY_DETAIL_MAX_BYTES`].
+    pub debug: String,
+    /// The log's "Up to date" rule as data: a row whose key equals that of
+    /// the last row this extension wrote for the same account is not written
+    /// again. `None` always writes. At most [`ACTIVITY_TITLE_MAX_BYTES`].
+    pub repeat_key: Option<String>,
+}
+
 /// A time offered as one button.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DateTimePreset {
@@ -385,6 +465,12 @@ pub struct ExtOutcome {
     /// so the rules may give up theirs.
     pub open_draft: Option<ComposeDraft>,
     pub undo_toast: Option<UndoToast>,
+    /// A toast with a button of the extension's own; its press comes back
+    /// through [`ExtensionRules::toast_button_pressed`].
+    pub toast_button: Option<ExtToastButton>,
+    /// Rows for the Activity Log, as the app's own rows show. At most
+    /// [`ACTIVITY_ROWS_PER_OUTCOME_MAX`] are written.
+    pub activity: Vec<ExtActivity>,
     pub ask_date_time: Option<DateTimeQuestion>,
     /// Let go when it comes from [`ExtensionRules::send_with_draft`] or
     /// [`ExtensionRules::send_cancelled`], so the two cannot call each other
@@ -659,6 +745,12 @@ pub trait ExtensionRules {
 
     /// Undo was pressed on an [`UndoToast`] it showed.
     fn undo(&mut self, _payload: serde_json::Value) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// The button of an [`ExtToastButton`] it showed was pressed; `payload` is
+    /// the one it gave.
+    fn toast_button_pressed(&mut self, _payload: serde_json::Value) -> ExtOutcome {
         ExtOutcome::default()
     }
 

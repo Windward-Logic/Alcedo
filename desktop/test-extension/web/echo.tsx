@@ -272,6 +272,9 @@ function EchoSpace({ host }: ExtensionPageProps) {
       <button type="button" className="echo-space-toast" onClick={() => host.toast('Echo space shown')}>
         Echo toast
       </button>{' '}
+      <button type="button" className="echo-space-activity" onClick={() => host.send({ type: 'ShowActivity' })}>
+        Echo activity
+      </button>{' '}
       <button type="button" className="echo-open-page" onClick={() => host.send({ type: 'OpenPage' })}>
         Echo settings
       </button>

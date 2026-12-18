@@ -1,12 +1,13 @@
 //! The echo extension's screen rules: pure decisions, no I/O.
 
+use alcedo_app::activity_log::ActivityOutcome;
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
     ActionIcon, ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon,
-    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtDocument,
-    ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionPageTarget,
-    ExtensionRefusal, ExtensionRules, InviteFacts, SearchSaveContext, SelectedMessage, SentFacts,
-    SpaceSpec, UndoToast,
+    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtActivity,
+    ExtActivityKind, ExtDocument, ExtNotification, ExtOutcome, ExtToastButton, ExtensionGroupSpec,
+    ExtensionPageSpec, ExtensionPageTarget, ExtensionRefusal, ExtensionRules, InviteFacts,
+    SearchSaveContext, SelectedMessage, SentFacts, SpaceSpec, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_app::mock_rich::HOSTILE_CASES;
@@ -84,6 +85,9 @@ enum PageRequest {
     },
     /// The echo space's "Echo settings": its Preferences page, at a focus.
     OpenPage,
+    /// The echo space's "Echo activity": Activity Log rows and a toast with
+    /// a button.
+    ShowActivity,
 }
 
 pub struct EchoRules {
@@ -95,6 +99,8 @@ pub struct EchoRules {
     /// The account of the message last read, which the echo draft is from.
     read_account: Option<AccountId>,
     is_switch_on: bool,
+    /// How often "Echo activity" was pressed, which its toast button hands back.
+    activity_presses: u32,
     /// How often the space hooks were called, which the echo space shows.
     space_shown: u32,
     space_left: u32,
@@ -115,6 +121,7 @@ impl Default for EchoRules {
             bar_message: None,
             read_account: None,
             is_switch_on: false,
+            activity_presses: 0,
             space_shown: 0,
             space_left: 0,
             addresses: Vec::new(),
@@ -180,6 +187,7 @@ impl EchoRules {
                     ..ExtOutcome::default()
                 };
             }
+            PageRequest::ShowActivity => return self.activity(),
             PageRequest::SetSwitch { on } => {
                 self.is_switch_on = on;
                 vec![self.switch_state()]
@@ -207,6 +215,38 @@ impl EchoRules {
                 body: "From the echo bar".into(),
                 open_message: self.bar_message,
                 tag: NAME.into(),
+            }),
+            ..ExtOutcome::default()
+        }
+    }
+
+    /// "Echo activity": a row that repeats are not written for (its key is
+    /// the same each time), a row with an address that holds a made-up
+    /// password, which the app must take out, and a toast whose "Show"
+    /// button comes back to `toast_button_pressed` with the press's number.
+    fn activity(&mut self) -> ExtOutcome {
+        self.activity_presses += 1;
+        let row = |title: &str, key: Option<&str>| ExtActivity {
+            kind: ExtActivityKind::Sync,
+            outcome: ActivityOutcome::Success,
+            account: "Echo account".into(),
+            title: title.into(),
+            detail: String::new(),
+            debug: "kind: echo".into(),
+            repeat_key: key.map(str::to_string),
+        };
+        ExtOutcome {
+            activity: vec![
+                row("Echo up to date", Some("ok")),
+                row(
+                    "Echo reached https://echo-user:pw-PLANTED@echo.example/feed",
+                    None,
+                ),
+            ],
+            toast_button: Some(ExtToastButton {
+                text: "Echo toast with button".into(),
+                label: "Show".into(),
+                payload: json!(self.activity_presses),
             }),
             ..ExtOutcome::default()
         }
@@ -584,6 +624,10 @@ impl ExtensionRules for EchoRules {
     fn undo(&mut self, payload: Value) -> ExtOutcome {
         let when = payload.as_str().unwrap_or_default();
         toast(format!("Echo undone: {when}"))
+    }
+
+    fn toast_button_pressed(&mut self, payload: Value) -> ExtOutcome {
+        toast(format!("Echo shown: {payload}"))
     }
 
     fn delete_in_view(&mut self, view: ExtensionListId, _ids: &[MessageId]) -> Option<ExtOutcome> {

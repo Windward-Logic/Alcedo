@@ -66,6 +66,10 @@
 // 27. (After 24.) The echo space's "Echo settings" makes its rules open Preferences at
 //     the Echo page with the focus "echo-focus" (B7.1's `open_extension_page`), which
 //     the page's component is handed.
+// 28. (After 24.) The echo space's "Echo activity" (B7.2) shows a toast with the extension's own "Show"
+//     button, whose press gives the payload back to its rules ("Echo shown: 1"), and writes Activity Log
+//     rows: one with a repeat key (written once for two presses), one with an address that holds a password
+//     (shown without it).
 import { readFileSync } from 'node:fs';
 import net from 'node:net';
 
@@ -236,6 +240,31 @@ try {
   await app.run(`${spaceRow}.click(); return 1`);
   await waitUntil('the echo space from the palette', async () => (await spaceTold()) === 'Echo space told: shown 2, left 1');
   console.log(`extension: palette "Show Echo space" showed it again: ${JSON.stringify(await spaceTold())}, pressed ${JSON.stringify(await pressed())}`);
+  // 28. A toast with the extension's own button, and Activity Log rows (B7.2). "Show" is found by its
+  // text: Undo shares the button's class.
+  const toastIs = (what) =>
+    waitUntil(`the toast "${what}"`, () =>
+      value(`[...document.querySelectorAll('.toast-text')].some((t) => t.textContent === ${JSON.stringify(what)})`),
+    );
+  const buttonsOfToast = (what) =>
+    value(`(() => {
+      const toast = [...document.querySelectorAll('.toast')].find((t) => t.querySelector('.toast-text')?.textContent === ${JSON.stringify(what)});
+      return toast ? [...toast.querySelectorAll('.toast-button')].map((b) => b.textContent) : null;
+    })()`);
+  const pressShow = (what) =>
+    app.run(`const toast = [...document.querySelectorAll('.toast')].find((t) => t.querySelector('.toast-text')?.textContent === ${JSON.stringify(what)});
+      [...toast.querySelectorAll('.toast-button')].find((b) => b.textContent === 'Show').click(); return 1`);
+  const shownBy = [];
+  for (const n of [1, 2]) {
+    await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+    await app.click(await element('.extension-space .echo-space-activity'));
+    const labels = await waitUntil('the toast with a button', () => buttonsOfToast('Echo toast with button'));
+    if (labels.join('|') !== 'Show') throw new Error(`the extension's toast has the buttons ${labels.join(' | ')}`);
+    await pressShow('Echo toast with button');
+    await toastIs(`Echo shown: ${n}`);
+    shownBy.push(`Echo shown: ${n}`);
+  }
+  console.log(`extension: toast with the extension's own button "Show" gave its payload back, twice: ${JSON.stringify(shownBy)}`);
   // 27. The rules open their own Preferences page at a focus.
   await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
   await app.click(await element('.extension-space .echo-open-page'));
@@ -249,6 +278,20 @@ try {
   await closePreferences();
   await app.click(await element('nav.rail .rail-button[aria-label="Mail"]'));
   await waitUntil('the mail back after the palette', () => mailVisible());
+  // 28 (continued). The rows the two presses wrote: the one with a repeat key once, the other twice, and no
+  // password in any title.
+  await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+  await app.run(`document.querySelector('.status-activity').click(); return 1`);
+  await waitUntil('the activity dialog', () => value(`Boolean(document.querySelector('.activity'))`));
+  const activityTitles = await value(`[...document.querySelectorAll('.activity-row-title')].map((t) => t.textContent).filter((t) => t.startsWith('Echo account'))`);
+  const everyRow = await value(`document.querySelector('.activity').textContent`);
+  const upToDate = activityTitles.filter((t) => t === 'Echo account · Echo up to date').length;
+  const reached = activityTitles.filter((t) => t === 'Echo account · Echo reached https://echo.example/feed').length;
+  if (upToDate !== 1 || reached !== 2 || activityTitles.length !== 3) throw new Error(`the echo rows are ${JSON.stringify(activityTitles)}`);
+  if (everyRow.includes('pw-PLANTED') || everyRow.includes('echo-user')) throw new Error('an address kept its user name in the Activity Log');
+  console.log(`extension: Activity Log rows from the extension: ${JSON.stringify({ upToDate, reached, rows: activityTitles })}`);
+  await app.run(`document.querySelector('.activity-close').click(); return 1`);
+  await waitUntil('the activity dialog to close', async () => !(await value(`Boolean(document.querySelector('.activity'))`)));
 
   // 3. The Echo row: the Inbox's first three messages.
   await app.click(await byXpath('the Echo row', `//button[contains(@class,"extension-row")][.//span[.="Echo"]]`));

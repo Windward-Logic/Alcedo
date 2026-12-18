@@ -25,7 +25,15 @@ use crate::contract::{
     ActivityDto, ActivityFilterDto, ActivityPlaceholderDto, LogCategory, LogEntryDto, LogOutcome,
     PatchKind,
 };
+use crate::extension_rules::{
+    ACTIVITY_DETAIL_MAX_BYTES, ACTIVITY_ROWS_PER_OUTCOME_MAX, ACTIVITY_TITLE_MAX_BYTES,
+    ExtActivity, ExtActivityKind, cut_to_bytes,
+};
 use crate::status_text::format_sync_status;
+
+/// How many (extension, account) pairs the log remembers a repeat key for. At
+/// the limit the memory is emptied: the worst case is one row written twice.
+const REPEAT_KEYS_MAX: usize = 256;
 
 #[derive(Debug, Default)]
 pub(super) struct Activity {
@@ -38,6 +46,9 @@ pub(super) struct Activity {
     added: u32,
     /// The last status each account sent, so a repeat is not written again.
     last_status: HashMap<AccountId, String>,
+    /// The key of the last row each extension wrote for an account name, so a
+    /// repeat is not written again ([`ExtActivity::repeat_key`]).
+    extension_keys: HashMap<(&'static str, String), String>,
 }
 
 impl AppState {
@@ -120,6 +131,47 @@ impl AppState {
         self.record_activity(KIND_SYNC, ActivityOutcome::Failure, title, &email, debug);
     }
 
+    /// A row an extension wrote. Every text is redacted first and cut after:
+    /// cut first, a cut inside an address could leave a password with no `@`
+    /// after it for the redaction to find.
+    fn record_extension_row(&mut self, extension: &'static str, row: ExtActivity) {
+        let ExtActivity {
+            kind,
+            outcome,
+            account,
+            title,
+            detail,
+            debug,
+            repeat_key,
+        } = row;
+        let shown =
+            |text: &str, max: usize| cut_to_bytes(&alcedo_core::redact_url_userinfo(text), max);
+        let account = shown(&account, ACTIVITY_TITLE_MAX_BYTES);
+        if let Some(key) = repeat_key {
+            let key = cut_to_bytes(&key, ACTIVITY_TITLE_MAX_BYTES);
+            let keys = &mut self.activity.extension_keys;
+            if keys.len() >= REPEAT_KEYS_MAX && !keys.contains_key(&(extension, account.clone())) {
+                keys.clear();
+            }
+            let previous = keys.insert((extension, account.clone()), key.clone());
+            if previous.as_deref() == Some(key.as_str()) {
+                return;
+            }
+        }
+        let category = match kind {
+            ExtActivityKind::Sync => KIND_SYNC,
+            ExtActivityKind::Account => KIND_ACCOUNT,
+        };
+        self.record_activity_detail(
+            category,
+            outcome,
+            shown(&title, ACTIVITY_TITLE_MAX_BYTES),
+            shown(&detail, ACTIVITY_DETAIL_MAX_BYTES),
+            &account,
+            shown(&debug, ACTIVITY_DETAIL_MAX_BYTES),
+        );
+    }
+
     fn activity_filter(&self) -> u32 {
         clamp_filter(self.settings.activity_log_filter) as u32
     }
@@ -178,6 +230,26 @@ impl AppState {
 
     fn exported_at(&self) -> DateTime<FixedOffset> {
         self.zone.from_utc_datetime(&self.utc_now().naive_utc())
+    }
+}
+
+/// Write the rows an extension asked for, as the app's own rows are written.
+/// Rows past [`ACTIVITY_ROWS_PER_OUTCOME_MAX`] are dropped, with a log line
+/// that holds no text of theirs.
+pub(super) fn record_extension_rows(
+    state: &mut AppState,
+    extension: &'static str,
+    rows: Vec<ExtActivity>,
+) {
+    if rows.len() > ACTIVITY_ROWS_PER_OUTCOME_MAX {
+        tracing::warn!(
+            extension,
+            rows = rows.len(),
+            "extension activity rows dropped"
+        );
+    }
+    for row in rows.into_iter().take(ACTIVITY_ROWS_PER_OUTCOME_MAX) {
+        state.record_extension_row(extension, row);
     }
 }
 
@@ -299,6 +371,7 @@ pub(super) fn ask_to_clear(state: &mut AppState, out: &mut Outcome) {
 pub(super) fn clear(state: &mut AppState) {
     state.activity.log.clear();
     state.activity.last_status.clear();
+    state.activity.extension_keys.clear();
     state.activity.changed = true;
 }
 
