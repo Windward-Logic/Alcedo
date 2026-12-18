@@ -311,7 +311,9 @@ pub struct ExtActivity {
     pub debug: String,
     /// The log's "Up to date" rule as data: a row whose key equals that of
     /// the last row this extension wrote for the same account is not written
-    /// again. `None` always writes. At most [`ACTIVITY_TITLE_MAX_BYTES`].
+    /// again. "The same account" means the same `account` text, so two
+    /// accounts with one name share a key. `None` always writes. At most
+    /// [`ACTIVITY_TITLE_MAX_BYTES`].
     pub repeat_key: Option<String>,
 }
 
