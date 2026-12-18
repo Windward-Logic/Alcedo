@@ -21,10 +21,10 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
 1. In the repository settings add the variable `ALCEDO_MICROSOFT_CLIENT_ID` (Settings, Secrets and
    variables, Actions, Variables). It is the Entra app's client ID. Leave it unset to use the
    engine's built-in public ID. The ID is never written into a file in the repository.
-2. Set `bundle.publisher` in `desktop/src-tauri/tauri.windows.conf.json` **before the first public
-   Windows installer**. Today it is unset, so Windows shows "alcedo" (taken from the app
-   identifier). The name is also part of the registry key the installer uses to find an earlier
-   install. Changing it later makes updates miss that install and leaves the old key behind.
+2. `bundle.publisher` in `desktop/src-tauri/tauri.windows.conf.json` is set to "Windward Logic
+   LLC". Windows shows it as the publisher, and it is also part of the registry key the installer
+   uses to find an earlier install. **Do not change it after the first public Windows
+   installer**: a new name makes updates miss that install and leaves the old key behind.
 
 ## Make a release
 

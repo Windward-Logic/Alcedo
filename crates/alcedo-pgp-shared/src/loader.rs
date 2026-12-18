@@ -260,13 +260,16 @@ fn explicit_library(path: PathBuf) -> Result<PathBuf, String> {
 
 /// Search order after `ALCEDO_PGP_LIB`, for the executable at `exe` on `os`.
 ///
-/// On Linux, the package layouts first: `<exe dir>/../lib/alcedo/` (the GNOME
-/// app's `/usr/lib/alcedo/`), then `<exe dir>/../lib/<exe file stem>/` (an
-/// app's own folder, such as `/usr/lib/alcedo-desktop/`), each with the
-/// installed name; the second is left out when it is the first. Then, on every system, cargo's
-/// name next to the executable (the Windows install folder, a cargo target
-/// folder), and, only for cargo test binaries, one folder up. Windows and
-/// macOS have no `../lib` layout: it would point outside the install folder.
+/// On Linux, the package layouts first, each with the installed name:
+/// `<exe dir>/../lib/<exe file stem>/` (the app's own folder, such as
+/// `/usr/lib/alcedo-desktop/`), then `<exe dir>/../lib/alcedo/` (the GNOME
+/// app's `/usr/lib/alcedo/`), left out when it is the same folder. The own
+/// folder comes first so that an app installed beside the GNOME app loads its
+/// own copy, not one that changes with the other package. Then, on every
+/// system, cargo's name next to the executable (the Windows install folder, a
+/// cargo target folder), and, only for cargo test binaries, one folder up.
+/// Windows and macOS have no `../lib` layout: it would point outside the
+/// install folder.
 fn library_candidates(exe: &Path, os: LibraryOs) -> Vec<PathBuf> {
     let Some(exe_dir) = exe.parent() else {
         return Vec::new();
@@ -274,12 +277,12 @@ fn library_candidates(exe: &Path, os: LibraryOs) -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     if os == LibraryOs::Linux {
         let installed = os.installed_library_file_name();
-        candidates.push(exe_dir.join("../lib/alcedo").join(installed));
         if let Some(stem) = exe.file_stem().filter(|stem| !stem.is_empty()) {
-            let own = exe_dir.join("../lib").join(stem).join(installed);
-            if !candidates.contains(&own) {
-                candidates.push(own);
-            }
+            candidates.push(exe_dir.join("../lib").join(stem).join(installed));
+        }
+        let gnome = exe_dir.join("../lib/alcedo").join(installed);
+        if !candidates.contains(&gnome) {
+            candidates.push(gnome);
         }
     }
     let built = os.library_file_name();
@@ -295,7 +298,7 @@ fn library_candidates(exe: &Path, os: LibraryOs) -> Vec<PathBuf> {
 mod tests {
     use super::*;
 
-    /// The table of B8-3's order: (executable, system, places in order).
+    /// The table of the README's search order: (executable, system, places in order).
     /// Paths are written with `/`: on Linux, `Path` reads `\` as part of a
     /// name, so a Windows row uses a Windows-like folder with `/`.
     #[test]
@@ -310,13 +313,14 @@ mod tests {
                     "/usr/bin/libalcedo_pgp_ffi.so",
                 ],
             ),
-            // An app's own folder in its deb or rpm: /usr/lib/<its name>/.
+            // An app's own folder in its deb or rpm, /usr/lib/<its name>/, before the
+            // GNOME app's: with both installed, each loads its own library.
             (
                 "/usr/bin/alcedo-desktop",
                 LibraryOs::Linux,
                 &[
-                    "/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/usr/bin/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/usr/bin/libalcedo_pgp_ffi.so",
                 ],
             ),
@@ -325,8 +329,8 @@ mod tests {
                 "/tmp/.mount_x/usr/bin/alcedo-desktop",
                 LibraryOs::Linux,
                 &[
-                    "/tmp/.mount_x/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/tmp/.mount_x/usr/bin/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/tmp/.mount_x/usr/bin/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/tmp/.mount_x/usr/bin/libalcedo_pgp_ffi.so",
                 ],
             ),
@@ -335,8 +339,8 @@ mod tests {
                 "/x/target/debug/alcedo-desktop",
                 LibraryOs::Linux,
                 &[
-                    "/x/target/debug/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/x/target/debug/../lib/alcedo-desktop/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/x/target/debug/libalcedo_pgp_ffi.so",
                 ],
             ),
@@ -345,8 +349,8 @@ mod tests {
                 "/x/target/debug/deps/alcedo_pgp_shared-0a1b",
                 LibraryOs::Linux,
                 &[
-                    "/x/target/debug/deps/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/x/target/debug/deps/../lib/alcedo_pgp_shared-0a1b/libalcedo_pgp_ffi.so.1",
+                    "/x/target/debug/deps/../lib/alcedo/libalcedo_pgp_ffi.so.1",
                     "/x/target/debug/deps/libalcedo_pgp_ffi.so",
                     "/x/target/debug/deps/../libalcedo_pgp_ffi.so",
                 ],

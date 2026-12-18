@@ -166,8 +166,8 @@ By default Alcedo links its OpenPGP code (Sequoia with Nettle) into the binary.
 A build made with `cargo build -p alcedo --no-default-features --features pgp-shared` instead loads `libalcedo_pgp_ffi.so` at run time. The desktop app's library (`alcedo-desktop-app`) has the same two features, `pgp-static` (its default) and `pgp-shared`. The library is searched for in this order, always by its full path, never by name alone:
 
 1. The file named by the `ALCEDO_PGP_LIB` environment variable. If it is set, nothing else is tried.
-2. On Linux, `../lib/alcedo/libalcedo_pgp_ffi.so.1`, relative to the executable.
-3. On Linux, `../lib/<executable name>/libalcedo_pgp_ffi.so.1`, relative to the executable (for example `/usr/lib/alcedo-desktop/` for `/usr/bin/alcedo-desktop`).
+2. On Linux, `../lib/<executable name>/libalcedo_pgp_ffi.so.1`, relative to the executable (for example `/usr/lib/alcedo-desktop/` for `/usr/bin/alcedo-desktop`). An app's own folder comes first, so an app installed beside the GNOME app loads its own copy.
+3. On Linux, `../lib/alcedo/libalcedo_pgp_ffi.so.1`, relative to the executable (the GNOME app's folder, which is also its own).
 4. Next to the executable: `libalcedo_pgp_ffi.so` on Linux, `alcedo_pgp_ffi.dll` on Windows, `libalcedo_pgp_ffi.dylib` on macOS.
 5. For `cargo test` binaries only, the same file one directory above the binary.
 
