@@ -33,10 +33,12 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
    - `desktop/src-tauri/tauri.conf.json` (`version`);
    - `desktop/src-tauri/Cargo.toml` and its member crates `app`, `native-desktop`,
      `native-secrets`, `tray-features` (each `version`);
-   - `desktop/package.json` and `desktop/package-lock.json` (`version`).
+   - `desktop/package.json` and `desktop/package-lock.json` (`version`);
+   - `desktop/packaging/alcedo-desktop.profile.json` (`version`). This is the profile: the file
+     that says what the Linux packages must hold. `check_packages.py` fails if a package says
+     another version.
    Then run `cargo check` for the root and for `desktop/src-tauri` so both `Cargo.lock` files
-   follow. `desktop/scripts/check_packages.py` also holds the version (`VERSION`) and fails if a
-   package says something else, so update it too.
+   follow.
 2. **Changelog.** The desktop app has no changelog file yet. Write the release notes (what is new,
    what is fixed, known problems) for the GitHub release text.
 3. **Check locally** (Linux): `cd desktop && python3 -I -m unittest discover -s scripts -p 'test_*.py'`,
@@ -60,7 +62,9 @@ The Linux job builds the AppImage only on a clean GitHub runner. A local AppImag
 build computer's GLib schemas (for example another app's), so do not ship one built on your
 own machine. To build the three Linux packages locally anyway (for testing, never to ship the
 AppImage): `cd desktop && bash scripts/bundle-linux.sh`, then
-`python3 -I scripts/check_packages.py src-tauri/target/release/bundle`.
+`python3 -I scripts/check_packages.py --profile packaging/alcedo-desktop.profile.json src-tauri/target/release/bundle`.
+Without `--profile` the script uses that same public profile. Another product built from this code
+keeps its own profile file and passes it with `--profile`.
 
 `desktop/test-extension` (the `alcedo-desktop-test-ext` test binary and its `dist-test-ext` web build) is for end-to-end runs only: it is never a default workspace member, never bundled and never shipped. `e2e/check-release.sh` builds a release binary and fails if it holds a test-only switch or the test extension's names (`Alcedo Test Extension`, `alcedo_test_extension`, `dist-test-ext`); `check_packages.py` runs the same search on the binary inside each Linux package. Neither looks for the names in the packages' other files.
 

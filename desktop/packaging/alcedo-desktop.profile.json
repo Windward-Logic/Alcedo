@@ -1,0 +1,41 @@
+{
+  "name": "alcedo-desktop",
+  "version": "1.0.25",
+  "tauri_config": "../src-tauri/tauri.conf.json",
+  "binary": "/usr/bin/alcedo-desktop",
+  "deb_rpm_desktop_file": "/usr/share/applications/{app_id}.desktop",
+  "deb_rpm_hidden_desktop_file": "/usr/share/applications/alcedo-desktop.desktop",
+  "appimage_desktop_file": "/usr/share/applications/alcedo-desktop.desktop",
+  "deb_depends": ["libnettle8t64 | libnettle8", "libgmp10", "libdbus-1-3"],
+  "rpm_requires": ["libgmp"],
+  "catalogues": ["alcedo"],
+  "deb_rpm_paths": [
+    "/usr/bin/alcedo-desktop",
+    "/usr/share/applications/{app_id}.desktop",
+    "/usr/share/applications/alcedo-desktop.desktop",
+    "/usr/share/icons/hicolor/256x256/apps/{app_id}.png",
+    "/usr/share/icons/hicolor/256x256/apps/alcedo-desktop.png",
+    "/usr/share/icons/hicolor/scalable/apps/{app_id}.svg",
+    "/usr/lib/alcedo-desktop/locale/*/LC_MESSAGES/alcedo.mo",
+    "/usr/lib/alcedo-desktop/THIRD-PARTY-LICENSES.txt",
+    "/usr/lib/alcedo-desktop/gstreamer-1.0/libgsttauriasset.so"
+  ],
+  "deb_only_paths": ["/usr/share/doc/alcedo-desktop/copyright"],
+  "appimage_paths": [
+    "/AppRun",
+    "/AppRun.wrapped",
+    "/{app_id}.png",
+    "/.DirIcon",
+    "/alcedo-desktop.desktop",
+    "/alcedo-desktop.png",
+    "/usr/bin/alcedo-desktop",
+    "/usr/share/applications/alcedo-desktop.desktop",
+    "/usr/share/icons/hicolor/256x256/apps/{app_id}.png",
+    "/usr/share/icons/hicolor/256x256/apps/alcedo-desktop.png",
+    "/usr/lib/alcedo-desktop/locale/*/LC_MESSAGES/alcedo.mo",
+    "/usr/lib/alcedo-desktop/THIRD-PARTY-LICENSES.txt",
+    "/usr/share/icons/hicolor/*/apps",
+    "/usr/share/pixmaps"
+  ],
+  "no_shared_paths_with": "alcedo-pro"
+}
