@@ -55,6 +55,7 @@ describe('applyPatch', () => {
       extension_tabs: [],
       extension_groups: [],
       extension_tab: null,
+      extension_focus: null,
     };
     const opened = applyPatch(screen, { seq: screen.seq + 1, kind: { type: 'Preferences', preferences } });
     if (opened.kind !== 'applied') throw new Error(opened.kind);

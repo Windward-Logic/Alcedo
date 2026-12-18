@@ -161,7 +161,12 @@ export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, 
               helpLabel={labels.help}
             />
           ) : extensionTab ? (
-            <ExtensionPage key={extensionTab.id} extension={extensionTab.extension} page={extensionTab.page} />
+            <ExtensionPage
+              key={extensionTab.id}
+              extension={extensionTab.extension}
+              page={extensionTab.page}
+              focus={preferences.extension_focus}
+            />
           ) : tab === 'accounts' ? (
             <AccountsTab preferences={preferences} send={send} />
           ) : tab === 'keyboard' && preferences.keyboard ? (

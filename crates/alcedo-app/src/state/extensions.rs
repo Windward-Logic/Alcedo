@@ -20,11 +20,11 @@ use alcedo_core::{
 use alcedo_i18n::tr;
 
 use super::composing;
-use super::desktop::{notifying, window_state};
+use super::desktop::{self, notifying, window_state};
 use super::reader::ReaderSlot;
 use super::{
     AppState, Effect, IntentError, Outcome, asking, contacts, drafting, extension_documents,
-    intents, notices, preferences, sending, spaces,
+    intents, invites, notices, preferences, sending, spaces,
 };
 use crate::actions::{Overrides, action_dtos};
 use crate::contract::{
@@ -34,7 +34,8 @@ use crate::contract::{
 };
 use crate::extension_rules::{
     ComposerFacts, DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome,
-    ExtensionRules, SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, SpaceSpec, ViewLeave,
+    ExtensionPageTarget, ExtensionRules, InviteFacts, PAGE_FOCUS_MAX_LEN, SECTION_TITLE_MAX_CHARS,
+    SelectedMessage, SentFacts, SpaceSpec, ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
@@ -60,6 +61,12 @@ pub(super) struct Extensions {
     /// The extension view and main reader message of the last
     /// `reader_message_changed`.
     told_reader: (Option<ExtensionListId>, Option<MessageId>),
+    /// The own addresses of the last `own_addresses_changed`; `None` before
+    /// the first.
+    told_addresses: Option<Vec<String>>,
+    /// The network state of the last `network_changed`; `None` before the
+    /// first.
+    told_online: Option<bool>,
     /// The composer tools whose keys were already logged as taken, so a
     /// composer drawn again logs nothing more. Only for logging: what is
     /// drawn never reads it.
@@ -81,6 +88,8 @@ impl Extensions {
             rules,
             shown_rows: Vec::new(),
             told_reader: (None, None),
+            told_addresses: None,
+            told_online: None,
             taken_logged: Mutex::default(),
         };
         // What the first snapshot holds is not news to send.
@@ -217,6 +226,8 @@ fn apply(
         open_preferences,
         show_space,
         documents,
+        open_invite_file,
+        open_extension_page: extension_page,
     } = outcome;
     out.commands.extend(commands);
     out.commands.extend(engine.into_iter().map(|payload| {
@@ -268,6 +279,12 @@ fn apply(
         // As Manage Snippets does: the asking window may be a pop-out.
         preferences::open_on_tab(state, tab, out);
         window_state::present(state, out);
+    }
+    if let Some(target) = extension_page {
+        open_extension_page(state, name, target, out);
+    }
+    if let Some(file) = open_invite_file {
+        invites::open_for_extension(state, name, file, out);
     }
     if let Some(question) = ask_date_time {
         asking::ask_date_time(state, name, question, origin, out);
@@ -479,6 +496,106 @@ pub(super) fn reader_changed(state: &mut AppState, out: &mut Outcome) {
         show_view: None,
         ..rules.reader_message_changed(view, message.as_ref())
     });
+}
+
+/// Tell the rules what they were not told yet of the person's own addresses
+/// and of the network: once on the first settle after start-up, then only on
+/// a change. Called after every change to the screen, so no way an account,
+/// a From address or the network changes can miss it.
+pub(super) fn settle_facts(state: &mut AppState, out: &mut Outcome) {
+    if state.extensions.rules.is_empty() {
+        return;
+    }
+    let addresses = own_addresses(state);
+    if state.extensions.told_addresses.as_ref() != Some(&addresses) {
+        tracing::debug!(count = addresses.len(), "own addresses told to extensions");
+        state.extensions.told_addresses = Some(addresses.clone());
+        tell_all(state, out, |rules| rules.own_addresses_changed(&addresses));
+    }
+    let online = desktop::network_is_up(state);
+    if state.extensions.told_online != Some(online) {
+        tracing::debug!(online, "network state told to extensions");
+        state.extensions.told_online = Some(online);
+        tell_all(state, out, |rules| rules.network_changed(online));
+    }
+}
+
+/// Every account's address and every From address, trimmed, lower-cased,
+/// sorted and each once (GNOME's `collect_own_emails` keeps the case of the
+/// first; the rules compare without it).
+fn own_addresses(state: &AppState) -> Vec<String> {
+    let accounts = state.accounts.iter().map(|account| account.email.as_str());
+    let identities = state.accounts.iter().flat_map(|account| {
+        composing::own_addresses(state, account.id)
+            .0
+            .iter()
+            .map(|identity| identity.email.as_str())
+    });
+    let mut addresses: Vec<String> = accounts
+        .chain(identities)
+        .map(|email| email.trim().to_lowercase())
+        .filter(|email| !email.is_empty())
+        .collect();
+    addresses.sort_unstable();
+    addresses.dedup();
+    addresses
+}
+
+/// Offer `invite` to each extension in order; true when one took it, and
+/// its answer was carried out.
+pub(super) fn add_invite_to_calendar(
+    state: &mut AppState,
+    invite: &InviteFacts,
+    out: &mut Outcome,
+) -> bool {
+    for index in 0..state.extensions.rules.len() {
+        let rules = &mut state.extensions.rules[index];
+        let name = rules.name();
+        if let Some(outcome) = rules.add_invite_to_calendar(invite) {
+            tracing::info!(
+                extension = name,
+                message = invite.message.0,
+                "an extension took an invitation"
+            );
+            apply(state, name, outcome, notices::Place::Main, out);
+            return true;
+        }
+    }
+    false
+}
+
+/// Preferences at the page `target.page` of the extension `name`, with its
+/// focus. A page it does not list, or a focus over the cap, is let go with a
+/// log line that carries neither.
+fn open_extension_page(
+    state: &mut AppState,
+    name: &str,
+    target: ExtensionPageTarget,
+    out: &mut Outcome,
+) {
+    let ExtensionPageTarget { page, focus } = target;
+    let tab = format!("{name}:{page}");
+    if !state
+        .extension_tab_dtos()
+        .iter()
+        .any(|known| known.id == tab)
+    {
+        tracing::warn!(extension = name, "extension asked to open a page it lacks");
+        return;
+    }
+    let focus = focus.filter(|focus| {
+        let fits = focus.len() <= PAGE_FOCUS_MAX_LEN;
+        if !fits {
+            tracing::warn!(
+                extension = name,
+                "an extension page's focus over the cap let go"
+            );
+        }
+        fits
+    });
+    // As `open_preferences`: the asking window may be a pop-out.
+    preferences::open_on_extension_tab(state, tab, focus, out);
+    window_state::present(state, out);
 }
 
 /// Whether any extension wants the sender of a reply approved.

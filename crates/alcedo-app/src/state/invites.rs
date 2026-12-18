@@ -11,27 +11,30 @@
 //!
 //! **A reply** goes through the send path like any message
 //! ([`sending::queue_made`]: one at a time, the delay with Undo, the queued
-//! copy). Accept and Tentative also open the invitation file with the
-//! system's calendar app, as GNOME does when no calendar extension takes it;
-//! "Add to Calendar" does only that. Both go through the attachment Open
-//! path (its checks, a private copy, the opener seam).
+//! copy). Accept and Tentative also add the meeting to a calendar, as
+//! "Add to Calendar" does: each extension is offered it first
+//! (`ExtensionRules::add_invite_to_calendar`), and when none takes it the
+//! invitation file opens with the system's calendar app, as in GNOME. The
+//! file goes through the attachment Open path (its checks, a private copy,
+//! the opener seam).
 
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::{
     BodyAttachment, CidInline, MessageId, ParsedInvite, ParticipationStatus, ReplyPlanner,
-    SelfAddresses, SpecialUse, is_calendar_part, parse_ics_with_method, reply_in_reply_to,
-    reply_references,
+    SelfAddresses, SpecialUse, build_ics, is_calendar_part, parse_ics_with_method,
+    reply_in_reply_to, reply_references,
 };
 use alcedo_i18n::{tr, trf};
 
 use super::reader_extras::{envelope_of_message, readers_changed};
 use super::sending::{self, Made};
-use super::{AppState, IntentError, Outcome, composing, desktop, notices};
+use super::{AppState, IntentError, Outcome, composing, desktop, extensions, notices};
 use crate::contract::{
     AttachmentAction, InviteAddDto, InviteAnsweredDto, InviteBannerDto, InviteButtonDto,
     InviteStatus, MessageAction,
 };
+use crate::extension_rules::{INVITE_ICS_MAX_BYTES, InviteFacts, InviteFile, InviteFileRef};
 use crate::invite_banner::{
     ClockStyle, InviteText, WhenFormat, invitation_title, invite_text, loading_text,
     response_summary, rsvp_available, unreadable_text, write_date_plain,
@@ -59,6 +62,8 @@ pub(super) struct Invites {
 #[derive(Debug)]
 struct CalendarPart {
     sha256: String,
+    /// The file's name, as the message gives it.
+    filename: String,
     /// `None` while its bytes are not here.
     file: Option<CalendarFile>,
 }
@@ -118,6 +123,7 @@ pub(super) fn body_arrived(
         id,
         CalendarPart {
             sha256: part.sha256.clone(),
+            filename: part.filename.clone(),
             file,
         },
     );
@@ -274,10 +280,7 @@ pub(super) fn act(
     match action {
         MessageAction::InviteReply { status } => reply(state, id, status, out),
         MessageAction::ChangeInviteReply => change(state, id, out),
-        MessageAction::AddToCalendar => {
-            let sha256 = readable_part(state, id)?.0.to_string();
-            add_to_calendar(state, id, sha256, out)
-        }
+        MessageAction::AddToCalendar => add_from_banner(state, id, out),
         _ => Err(IntentError::UnknownAction),
     }
 }
@@ -327,7 +330,11 @@ fn reply(
         );
         return Ok(());
     }
-    let reply = match make_reply(state, id, status) {
+    let InviteReply {
+        draft,
+        organizer,
+        answered,
+    } = match make_reply(state, id, status) {
         Ok(reply) => reply,
         Err(reason) => {
             notices::say_for_message(state, id, reason, out);
@@ -336,18 +343,27 @@ fn reply(
     };
     tracing::info!(message = id.0, ?status, "sending a reply to an invitation");
     if matches!(status, InviteStatus::Accepted | InviteStatus::Tentative) {
-        // GNOME adds the meeting before the reply goes; a file that cannot
-        // be opened from here does not stop the reply.
-        if let Err(err) = add_to_calendar(state, id, sha256, out) {
+        // GNOME adds the meeting before the reply goes, with the answer in
+        // it and no file to open elsewhere; a file that cannot be opened from
+        // here does not stop the reply.
+        let invite = InviteFacts {
+            message: id,
+            ics: answered.iter().map(build_ics).collect(),
+            drafts: answered,
+            file: None,
+        };
+        if !offered(state, &invite, out)
+            && let Err(err) = open_file(state, id, sha256, out)
+        {
             tracing::debug!(%err, "the invitation file was not opened");
         }
     }
     state.invites.pending = Some(PendingReply {
         message: id,
         status,
-        organizer: reply.organizer,
+        organizer,
     });
-    if !sending::queue_made(state, reply.draft, Made::InviteReply { message: id }, out) {
+    if !sending::queue_made(state, draft, Made::InviteReply { message: id }, out) {
         state.invites.pending = None;
     }
     readers_changed(state, id, out);
@@ -404,9 +420,80 @@ fn change(state: &mut AppState, id: MessageId, out: &mut Outcome) -> Result<(), 
     Ok(())
 }
 
+/// The banner's "Add to Calendar": an extension's calendar when one takes
+/// the invite, else the file opens in the system's calendar app (GNOME's
+/// `offer_add_to_calendar`).
+fn add_from_banner(
+    state: &mut AppState,
+    id: MessageId,
+    out: &mut Outcome,
+) -> Result<(), IntentError> {
+    let part = state
+        .invites
+        .parts
+        .get(&id)
+        .ok_or(IntentError::UnknownAction)?;
+    let (_, ics, invite) = readable_part(state, id)?;
+    let sha256 = part.sha256.clone();
+    // Not copied when it is too large to offer.
+    let facts = (ics.len() <= INVITE_ICS_MAX_BYTES).then(|| InviteFacts {
+        message: id,
+        drafts: invite.drafts.clone(),
+        ics: String::from_utf8_lossy(ics).into_owned(),
+        file: Some(InviteFile {
+            name: part.filename.clone(),
+            sha256: sha256.clone(),
+        }),
+    });
+    if facts.is_some_and(|facts| offered(state, &facts, out)) {
+        return Ok(());
+    }
+    open_file(state, id, sha256, out)
+}
+
+/// Whether an extension took `invite`. One over the size cap is not offered.
+fn offered(state: &mut AppState, invite: &InviteFacts, out: &mut Outcome) -> bool {
+    if invite.ics.len() > INVITE_ICS_MAX_BYTES {
+        tracing::info!(
+            message = invite.message.0,
+            "an invitation over the size cap is not offered to extensions"
+        );
+        return false;
+    }
+    extensions::add_invite_to_calendar(state, invite, out)
+}
+
+/// An extension's [`InviteFileRef`]: the calendar file of a message a reader
+/// still shows opens as "Add to Calendar" opens it. Anything else is let go,
+/// with a log line that names no file.
+pub(super) fn open_for_extension(
+    state: &mut AppState,
+    extension: &str,
+    file: InviteFileRef,
+    out: &mut Outcome,
+) {
+    let InviteFileRef { message, sha256 } = file;
+    let is_shown_invite = state.reader_of(message).is_some()
+        && state
+            .invites
+            .parts
+            .get(&message)
+            .is_some_and(|part| part.sha256 == sha256);
+    if !is_shown_invite {
+        tracing::warn!(
+            extension,
+            "an extension asked to open a file that is no invitation on screen"
+        );
+        return;
+    }
+    if let Err(err) = open_file(state, message, sha256, out) {
+        tracing::warn!(extension, %err, "an invitation file an extension asked for was not opened");
+    }
+}
+
 /// Open the invitation file with the system's calendar app, through the
 /// attachment Open path (GNOME's `open_invitation_file`).
-fn add_to_calendar(
+fn open_file(
     state: &mut AppState,
     id: MessageId,
     sha256: String,

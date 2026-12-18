@@ -15,10 +15,22 @@
 // 5. With the echo space shown over that composer, Delete (the composer's
 //    Discard) does nothing, and Ctrl+N (Compose) still works: it leaves the
 //    space for the mail.
-import { openApp, waitUntil } from './webdriver.mjs';
+// 6. (Run first.) "Add to Calendar" offered to extensions (B7.1), on the mock's
+//    invite "Meeting moved to Thursday" (a request the account may answer, so
+//    Accept and Tentative add the meeting, as in GNOME). With echo not taking
+//    it, Accept opens the invitation file as before (the recording opener's log
+//    has it once). With "Echo takes invites" switched on in the Echo page,
+//    Tentative is taken by echo (its toast names the meeting, with no file, as
+//    GNOME offers none on a reply) and nothing more is opened.
+import { readFileSync } from 'node:fs';
+
+import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 if (process.env.ALCEDO_MOCK !== '1') throw new Error('extension-mock.mjs needs ALCEDO_MOCK=1: it sends a message');
+if (!process.env.E2E_OPENED_LOG) throw new Error('run through run-e2e.sh: the opener log is not set');
+const INVITE_SUBJECT = 'Meeting moved to Thursday';
+const opened = () => readFileSync(process.env.E2E_OPENED_LOG, 'utf8').split('\n').filter(Boolean);
 
 const app = await openApp(application);
 try {
@@ -27,6 +39,71 @@ try {
   const toasts = () => value(`[...document.querySelectorAll('.toast-text')].map((t) => t.textContent)`);
 
   await waitUntil('the folder pane', async () => (await value(`document.querySelectorAll('.folder-tree .folder-name').length`)) > 0, 30_000);
+
+  // 6. "Add to Calendar" through Accept and Tentative, first.
+  const text = (selector) => value(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? ''`);
+  const inviteButtons = () => value(`[...document.querySelectorAll('.invite-banner button')].map((b) => b.textContent.trim())`);
+  const clickInvite = async (label) =>
+    app.click(await app.find('xpath', `//*[contains(@class,'invite-banner')]//button[normalize-space()='${label}']`));
+  const closeToasts = async () => {
+    await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+    await waitUntil('the toasts to be closed', async () => (await toasts()).length === 0);
+  };
+  // The invite is on one of the same-named mails (as invites.mjs finds it): each try that
+  // finds none in view scrolls the list on.
+  const rowsOfInvite = `[...document.querySelectorAll('.row:not(.placeholder)')].filter((r) => r.querySelector('.subject-line')?.textContent.includes(${JSON.stringify(INVITE_SUBJECT)}))`;
+  const inviteCount = await waitUntil('rows of the invite mail', () =>
+    value(`(() => {
+      const found = ${rowsOfInvite}.length;
+      const list = document.querySelector('.list-scroll');
+      if (!found && list) {
+        const end = list.scrollHeight - list.clientHeight;
+        list.scrollTop = list.scrollTop >= end ? 0 : Math.min(end, list.scrollTop + list.clientHeight / 2);
+      }
+      return found;
+    })()`),
+  );
+  let hasBanner = false;
+  for (let nth = 0; nth < inviteCount && !hasBanner; nth += 1) {
+    const index = await value(`(() => { const row = ${rowsOfInvite}[${nth}]; row.scrollIntoView({ block: 'center' }); return row.getAttribute('aria-rowindex'); })()`);
+    await app.click(await element(`.row[aria-rowindex="${index}"]`));
+    await waitUntil('the invite mail', async () => (await text('.reader-subject')) === INVITE_SUBJECT);
+    hasBanner = await waitUntil('the banner', () => value(`Boolean(document.querySelector('.invite-banner .invite-title'))`), 4_000).catch(() => false);
+  }
+  if (!hasBanner) throw new Error('no invite mail has a banner');
+  await waitUntil('the invite to be read', async () => (await text('.invite-title')) === 'Team standup');
+  await clickInvite('Accept');
+  await waitUntil('the answered line', async () => (await text('.invite-answered')) === 'You accepted · reply sent', 60_000);
+  await pause(1500);
+  const afterAccept = { opened: opened(), toasts: await toasts() };
+  if (afterAccept.opened.length !== 1 || !afterAccept.opened[0].endsWith('.ics')) throw new Error(`Accept with echo not taking: ${JSON.stringify(afterAccept)}`);
+  if (afterAccept.toasts.some((line) => line.startsWith('Echo took invite'))) throw new Error(`echo took the invite with its switch off: ${JSON.stringify(afterAccept)}`);
+  console.log(`extension-mock: Accept with echo not taking the invite opened the file once ${JSON.stringify(afterAccept)}`);
+  await closeToasts();
+
+  // Echo's switch, on its Preferences page.
+  const menuItem = (label) => `//button[@role="menuitem"][.//*[contains(@class,"menu-label")][.="${label}"]]`;
+  await app.click(await element('button[aria-label="Main Menu"]'));
+  await app.click(await waitUntil('Preferences in the main menu', () => app.find('xpath', menuItem('Preferences')).catch(() => null)));
+  await waitUntil('the Preferences window', () => value(`Boolean(document.querySelector('.prefs-dialog'))`));
+  await app.run(`[...document.querySelectorAll('.prefs-tabs button')].find((b) => b.textContent === 'Echo')?.click(); return 1`);
+  await waitUntil('the Echo page', () => value(`Boolean(document.querySelector('.extension-page[data-extension="echo"] .echo-take-invites'))`));
+  await app.run(`document.querySelector('.echo-take-invites').click(); return 1`);
+  await waitUntil('"Echo takes invites" on', () => value(`document.querySelector('.echo-take-invites')?.checked === true`));
+  await app.click(await element('.prefs-dialog .round-close'));
+  await waitUntil('Preferences to close', async () => !(await value(`Boolean(document.querySelector('.prefs-dialog'))`)));
+
+  await clickInvite('Change');
+  await waitUntil('the replies back', async () => (await inviteButtons()).includes('Tentative'));
+  await clickInvite('Tentative');
+  const taken = await waitUntil('echo to take the invite', async () => (await toasts()).find((line) => line.startsWith('Echo took invite')) ?? null, 30_000);
+  if (taken !== 'Echo took invite: Team standup (no file)') throw new Error(`echo's toast: ${taken}`);
+  await waitUntil('the tentative line', async () => (await text('.invite-answered')) === 'You replied tentative · reply sent', 60_000);
+  await pause(1500);
+  if (opened().length !== 1) throw new Error(`a file opened though echo took the invite: ${JSON.stringify(opened())}`);
+  console.log(`extension-mock: Tentative with "Echo takes invites" on: toast ${JSON.stringify(taken)}, nothing more opened ${JSON.stringify(opened())}`);
+  await closeToasts();
+
   await app.click(await element('.rail-button[aria-label="Compose"]'));
   const to = await waitUntil('the composer', () => element('.composer input[aria-label="To"]').catch(() => null));
   await app.type(to, 'bob@example.com');

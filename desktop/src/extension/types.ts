@@ -2,6 +2,7 @@
 // an extension only ever sees the `host` below.
 import type { ComponentType } from 'react';
 
+import type { ExtensionFocusDto } from '../bindings/ExtensionFocusDto';
 import type { UiLanguage } from '../bindings/UiLanguage';
 
 /** Text in the user's language; `{name}` placeholders are filled in. */
@@ -42,6 +43,14 @@ export interface ExtensionPageProps {
   host: ExtensionHost;
 }
 
+/** A Preferences page also learns what its Rust side asked it to bring
+ * forward when the rules opened it (`open_extension_page`): an opaque string
+ * of its own, and a number that grows with each opening, so the same focus
+ * asked for twice is seen twice. `null` when the person opened the page. */
+export interface PreferencesPageProps extends ExtensionPageProps {
+  focus: ExtensionFocusDto | null;
+}
+
 /** A reader bar learns which message is open and nothing else of it. */
 export interface ReaderBarProps extends ExtensionPageProps {
   /** The message in the main window's reader, or `null` with none. */
@@ -60,8 +69,9 @@ export interface ComposerToolProps {
 export interface WebExtension {
   /** The name its Rust side registered under. */
   name: string;
-  /** Pages for the Preferences tabs Rust lists, by the tab's `page`. */
-  preferencesPages?: Record<string, ComponentType<ExtensionPageProps>>;
+  /** Pages for the Preferences tabs Rust lists, by the tab's `page`. A page
+   * that needs no focus may take `ExtensionPageProps` alone. */
+  preferencesPages?: Record<string, ComponentType<PreferencesPageProps>>;
   /** Mounted once in the main window, over it: dialogs and the like. It draws
    * nothing until a patch tells it to. */
   overlays?: ComponentType<ExtensionPageProps>;

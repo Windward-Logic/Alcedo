@@ -701,6 +701,7 @@ impl AppState {
         // First: what its hooks ask for is drawn by the refreshes below.
         sending::settle_handovers(self, out);
         extensions::reader_changed(self, out);
+        extensions::settle_facts(self, out);
         spaces::settle(self, out);
         auth_banner::refresh(self, out);
         preferences::refresh(self, out);

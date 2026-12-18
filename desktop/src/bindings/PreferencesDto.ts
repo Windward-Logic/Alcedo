@@ -3,6 +3,7 @@ import type { AccountRowDto } from "./AccountRowDto";
 import type { AccountSettingsDto } from "./AccountSettingsDto";
 import type { ConfirmDto } from "./ConfirmDto";
 import type { DialogToastDto } from "./DialogToastDto";
+import type { ExtensionFocusDto } from "./ExtensionFocusDto";
 import type { ExtensionGroupDto } from "./ExtensionGroupDto";
 import type { ExtensionTabDto } from "./ExtensionTabDto";
 import type { KeyboardTabDto } from "./KeyboardTabDto";
@@ -83,6 +84,11 @@ extension_tabs: Array<ExtensionTabDto>,
  * The extension page shown in place of `tab`, by its id.
  */
 extension_tab: string | null, 
+/**
+ * What the extension asked its page shown to bring forward, when it
+ * opened the page itself; handed to the page's component.
+ */
+extension_focus: ExtensionFocusDto | null, 
 /**
  * The extensions' groups on `tab`, after `groups`.
  */

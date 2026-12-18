@@ -38,9 +38,9 @@ use super::keyboard::{self, Capturing};
 use super::snippets_prefs::{self, SnippetDialog};
 use super::{AppState, IntentError, Outcome, settings};
 use crate::contract::{
-    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, PatchKind, PreferencesAction,
-    PreferencesDto, PreferencesLabels, PreferencesSearchDto, PreferencesTab, PreferencesTabDto,
-    PreferencesTarget, RevealDto, SettingChange,
+    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, ExtensionFocusDto, PatchKind,
+    PreferencesAction, PreferencesDto, PreferencesLabels, PreferencesSearchDto, PreferencesTab,
+    PreferencesTabDto, PreferencesTarget, RevealDto, SettingChange,
 };
 use crate::preferences_rows::{self, is_type_list, row_of, row_title};
 use crate::preferences_search::{self, SearchItem, bounded_query};
@@ -68,6 +68,8 @@ pub(super) struct Preferences {
     pub(super) last_snippet_dialog: u32,
     /// Number of the last search result opened.
     last_reveal: u32,
+    /// Number of the last extension page opened with a focus.
+    last_focus: u32,
     pub(super) window: Option<Window>,
     /// The tab shown, kept while the window is closed; none before the first
     /// opening (General).
@@ -93,6 +95,17 @@ pub(super) struct Window {
     search: String,
     /// The row the last search result opened.
     reveal: Option<RevealDto>,
+    /// The focus an extension opened its page with, for that page only.
+    extension_focus: Option<ExtensionFocus>,
+}
+
+/// What an extension asked its own page to bring forward.
+#[derive(Debug)]
+struct ExtensionFocus {
+    /// The page's tab id, `<extension>:<page>`.
+    tab: String,
+    number: u32,
+    focus: String,
 }
 
 /// A question over the account page.
@@ -123,6 +136,7 @@ pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
             capture: None,
             search: String::new(),
             reveal: None,
+            extension_focus: None,
         });
     }
     refresh(state, out);
@@ -134,8 +148,42 @@ pub(super) fn open(state: &mut AppState, out: &mut Outcome) {
 pub(super) fn open_on_tab(state: &mut AppState, tab: PreferencesTab, out: &mut Outcome) {
     open(state, out);
     state.preferences.tab = Some(tab);
-    state.preferences.extension_tab = None;
+    show_extension(state, None);
     refresh(state, out);
+}
+
+/// The window, on the extension page `tab` (`<extension>:<page>`, which the
+/// caller checked is listed), with `focus` for its component. An account page
+/// that is open keeps the window as it is, as for a built-in tab.
+pub(super) fn open_on_extension_tab(
+    state: &mut AppState,
+    tab: String,
+    focus: Option<String>,
+    out: &mut Outcome,
+) {
+    open(state, out);
+    tracing::debug!(tab = %tab, "preferences: opened at an extension page");
+    show_extension(state, Some(tab.clone()));
+    let prefs = &mut state.preferences;
+    if let (Some(window), Some(focus)) = (prefs.window.as_mut(), focus) {
+        prefs.last_focus = prefs.last_focus.wrapping_add(1);
+        window.extension_focus = Some(ExtensionFocus {
+            tab,
+            number: prefs.last_focus,
+            focus,
+        });
+    }
+    refresh(state, out);
+}
+
+/// Show the extension page `tab` in place of the built-in tab (`None`: the
+/// built-in tab). A focus the extension gave goes either way: the person
+/// chose the page now.
+fn show_extension(state: &mut AppState, tab: Option<String>) {
+    state.preferences.extension_tab = tab;
+    if let Some(window) = state.preferences.window.as_mut() {
+        window.extension_focus = None;
+    }
 }
 
 /// "Account Settings…" on an account: the window, with the account's page.
@@ -311,7 +359,7 @@ fn show_tab(
     }
     tracing::debug!(tab = ?tab, "preferences: tab shown");
     state.preferences.tab = Some(tab);
-    state.preferences.extension_tab = None;
+    show_extension(state, None);
     refresh(state, out);
     Ok(())
 }
@@ -329,7 +377,7 @@ fn show_extension_tab(
         return Ok(());
     }
     tracing::debug!(tab = %id, "preferences: extension tab shown");
-    state.preferences.extension_tab = Some(id);
+    show_extension(state, Some(id));
     refresh(state, out);
     Ok(())
 }
@@ -556,6 +604,10 @@ impl AppState {
             })
             .collect();
         let extension_tabs = self.extension_tab_dtos();
+        let extension_tab =
+            self.preferences.extension_tab.clone().filter(|id| {
+                window.page.is_none() && extension_tabs.iter().any(|tab| &tab.id == id)
+            });
         Some(PreferencesDto {
             id: window.id,
             labels: PreferencesLabels {
@@ -622,9 +674,15 @@ impl AppState {
                 }
             }),
             reveal: window.reveal.clone(),
-            extension_tab: self.preferences.extension_tab.clone().filter(|id| {
-                window.page.is_none() && extension_tabs.iter().any(|tab| &tab.id == id)
-            }),
+            extension_tab: extension_tab.clone(),
+            extension_focus: window
+                .extension_focus
+                .as_ref()
+                .filter(|focus| extension_tab.as_ref() == Some(&focus.tab))
+                .map(|focus| ExtensionFocusDto {
+                    number: focus.number,
+                    focus: focus.focus.clone(),
+                }),
             extension_tabs,
             extension_groups: self.extension_group_dtos(tab),
         })

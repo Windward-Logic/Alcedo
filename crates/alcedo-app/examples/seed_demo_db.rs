@@ -6,17 +6,33 @@
 //! Every account's servers are `127.0.0.1` port 9, so a connection fails at
 //! once and the app shows its offline banners. An existing file is refused:
 //! the seeder never writes into a database somebody already uses.
+//!
+//! `ALCEDO_SEED_INVITE=1` also puts the mock's meeting invite (`invite.ics`)
+//! on the first account's "Meeting moved to Thursday", as the mock engine
+//! does. Off by default, so every count the end-to-end checks read stays the
+//! same.
 
 use std::collections::HashMap;
 use std::path::Path;
 
 use alcedo_app::mock::MockData;
+use alcedo_app::mock_extras::meeting_invite_attachment;
 use alcedo_core::{AccountId, Envelope, Folder, FolderId, MessageId, ThreadId};
-use alcedo_store::StoreHandle;
+use alcedo_store::{AttachmentMeta, StoreHandle};
+use chrono::{DateTime, Utc};
 
 /// The refused-at-once address every seeded account points at.
 const CLOSED_HOST: &str = "127.0.0.1";
 const CLOSED_PORT: u16 = 9;
+
+/// The environment variable that asks for the invite, and the value that
+/// does.
+const INVITE_VAR: &str = "ALCEDO_SEED_INVITE";
+const INVITE_ON: &str = "1";
+
+/// The demo mail the invite goes on, in the first account (as the mock
+/// engine's `seed_invite`).
+const MEETING_SUBJECT: &str = "Meeting moved to Thursday";
 
 #[derive(Debug, PartialEq, Eq)]
 struct SeedCounts {
@@ -25,6 +41,13 @@ struct SeedCounts {
     messages: usize,
     /// Messages with a parent (`In-Reply-To`).
     replies: usize,
+    /// Invitation files written (0 or 1).
+    invites: usize,
+}
+
+/// Whether the seeder writes the invite, from [`INVITE_VAR`]'s value.
+fn invite_wanted(value: Option<&str>) -> bool {
+    value == Some(INVITE_ON)
 }
 
 #[derive(Debug)]
@@ -139,8 +162,57 @@ async fn seed_rich_bodies(
     Ok(())
 }
 
-/// Write `data` into a new database at `path`.
-async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
+/// The invite of the meeting `base` decides, as a file of the first account's
+/// meeting mail. Returns how many were written: 0 when the demo has no such
+/// mail.
+async fn seed_invite_file(
+    store: &StoreHandle,
+    data: &MockData,
+    folder_ids: &HashMap<FolderId, FolderId>,
+    base: DateTime<Utc>,
+) -> Result<usize, SeedError> {
+    let Some(first) = data.accounts.first() else {
+        return Ok(0);
+    };
+    let Some(meeting) = data
+        .envelopes
+        .iter()
+        .find(|envelope| envelope.account_id == first.id && envelope.subject == MEETING_SUBJECT)
+    else {
+        return Ok(0);
+    };
+    let folder = *folder_ids
+        .get(&meeting.folder_id)
+        .ok_or_else(|| store_err(format!("unknown folder {}", meeting.folder_id.0)))?;
+    let rows = store
+        .messages_by_uids(folder, &[meeting.uid])
+        .await
+        .map_err(store_err)?;
+    let (row_id, _, _) = rows
+        .first()
+        .ok_or_else(|| store_err("the meeting mail was not stored"))?;
+    let invite = meeting_invite_attachment(base);
+    store
+        .save_attachment(
+            AttachmentMeta {
+                message_id: *row_id,
+                filename: invite.meta.filename,
+                cid: None,
+            },
+            &invite.bytes,
+        )
+        .await
+        .map_err(store_err)?;
+    Ok(1)
+}
+
+/// Write `data` into a new database at `path`, with the meeting invite of
+/// `invite` (the time it counts from) when one is given.
+async fn seed(
+    path: &Path,
+    data: &MockData,
+    invite: Option<DateTime<Utc>>,
+) -> Result<SeedCounts, SeedError> {
     if path.exists() {
         return Err(SeedError::Exists(path.to_path_buf()));
     }
@@ -150,6 +222,7 @@ async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
         folders: 0,
         messages: 0,
         replies: 0,
+        invites: 0,
     };
     let mut folder_ids: HashMap<FolderId, FolderId> = HashMap::new();
     for account in &data.accounts {
@@ -199,6 +272,9 @@ async fn seed(path: &Path, data: &MockData) -> Result<SeedCounts, SeedError> {
     }
     seed_rich_bodies(&store, data, &folder_ids).await?;
     counts.replies = seed_threading_headers(&store, &data.envelopes, &folder_ids).await?;
+    if let Some(base) = invite {
+        counts.invites = seed_invite_file(&store, data, &folder_ids, base).await?;
+    }
     Ok(counts)
 }
 
@@ -216,10 +292,11 @@ async fn main() {
         eprintln!("usage: seed_demo_db PATH_TO_NEW_MAIL_DB");
         std::process::exit(2);
     };
-    match seed(Path::new(&path), &demo_data()).await {
+    let invite = invite_wanted(std::env::var(INVITE_VAR).ok().as_deref()).then(Utc::now);
+    match seed(Path::new(&path), &demo_data(), invite).await {
         Ok(c) => println!(
-            "seeded {} accounts, {} folders, {} messages, {} replies",
-            c.accounts, c.folders, c.messages, c.replies
+            "seeded {} accounts, {} folders, {} messages, {} replies, {} invites",
+            c.accounts, c.folders, c.messages, c.replies, c.invites
         ),
         Err(e) => {
             eprintln!("seed_demo_db: {e}");
@@ -239,7 +316,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         let data = demo_data();
-        let counts = seed(&path, &data).await.unwrap();
+        let counts = seed(&path, &data, None).await.unwrap();
         assert_eq!(counts.accounts, data.accounts.len());
         assert_eq!(counts.messages, MockData::new().envelopes.len() + 2);
         assert_eq!(counts.replies, 2);
@@ -255,7 +332,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         let data = MockData::new();
-        seed(&path, &data).await.unwrap();
+        seed(&path, &data, None).await.unwrap();
         let store = StoreHandle::try_open_path(&path).unwrap();
         let accounts = store.list_accounts().await.unwrap();
         assert_eq!(accounts.len(), data.accounts.len());
@@ -276,7 +353,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         let data = demo_data();
-        seed(&path, &data).await.unwrap();
+        seed(&path, &data, None).await.unwrap();
         let store = StoreHandle::try_open_path(&path).unwrap();
         let (envelope, rich) = data
             .envelopes
@@ -304,12 +381,89 @@ mod tests {
         assert_eq!(stored.body_html.as_deref(), Some(rich.html.as_str()));
     }
 
+    /// The files of the first account's meeting mail as stored: name, type
+    /// and bytes.
+    async fn meeting_files(store: &StoreHandle, data: &MockData) -> Vec<(String, String, Vec<u8>)> {
+        let meeting = data
+            .envelopes
+            .iter()
+            .find(|e| e.account_id == data.accounts[0].id && e.subject == MEETING_SUBJECT)
+            .unwrap();
+        let imap_name = &data.folders[&meeting.account_id]
+            .iter()
+            .find(|f| f.id == meeting.folder_id)
+            .unwrap()
+            .imap_name;
+        let folder = store
+            .list_folders(meeting.account_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|f| &f.imap_name == imap_name)
+            .unwrap();
+        let row = store
+            .messages_by_uids(folder.id, &[meeting.uid])
+            .await
+            .unwrap()[0]
+            .0;
+        let stored = store.get_message(row).await.unwrap().unwrap();
+        assert!(stored.body_text.is_some(), "the mail's text is stored");
+        let mut files = Vec::new();
+        for attachment in stored.attachments {
+            let bytes = store.attachment_bytes(&attachment.sha256).await.unwrap();
+            files.push((attachment.filename, attachment.mime, bytes));
+        }
+        files
+    }
+
+    #[tokio::test]
+    async fn the_invite_seed_is_off_by_default() {
+        assert!(!invite_wanted(None), "no variable, no invite");
+        assert!(!invite_wanted(Some("0")));
+        assert!(!invite_wanted(Some("")));
+        assert!(invite_wanted(Some(INVITE_ON)));
+
+        let dir = tempfile::tempdir().unwrap();
+        let data = demo_data();
+        let off = dir.path().join("off.db");
+        let counts = seed(&off, &data, None).await.unwrap();
+        assert_eq!(counts.invites, 0);
+        assert_eq!(counts.messages, MockData::new().envelopes.len() + 2);
+        let files = meeting_files(&StoreHandle::try_open_path(&off).unwrap(), &data).await;
+        assert!(files.is_empty(), "no file without the opt-in: {files:?}");
+
+        let base = DateTime::parse_from_rfc3339("2026-09-07T12:00:00Z")
+            .unwrap()
+            .to_utc();
+        let on = dir.path().join("on.db");
+        let with_invite = seed(&on, &data, Some(base)).await.unwrap();
+        assert_eq!(with_invite.invites, 1);
+        assert_eq!(
+            SeedCounts {
+                invites: 0,
+                ..with_invite
+            },
+            counts,
+            "the invite changes no other count"
+        );
+        let files = meeting_files(&StoreHandle::try_open_path(&on).unwrap(), &data).await;
+        let invite = meeting_invite_attachment(base);
+        assert_eq!(
+            files,
+            [(
+                "invite.ics".to_string(),
+                "text/calendar".to_string(),
+                invite.bytes
+            )]
+        );
+    }
+
     #[tokio::test]
     async fn seeder_refuses_an_existing_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         std::fs::write(&path, b"not yours").unwrap();
-        let err = seed(&path, &MockData::new()).await.unwrap_err();
+        let err = seed(&path, &MockData::new(), None).await.unwrap_err();
         assert!(matches!(err, SeedError::Exists(_)));
         assert_eq!(std::fs::read(&path).unwrap(), b"not yours");
     }
@@ -319,7 +473,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         let data = demo_data();
-        seed(&path, &data).await.unwrap();
+        seed(&path, &data, None).await.unwrap();
         let store = StoreHandle::try_open_path(&path).unwrap();
         // Rows and demo ids both run from 1 to the message count, so the demo
         // ids name every row once (though not the same message).
@@ -336,7 +490,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("mail.db");
         let data = demo_data();
-        seed(&path, &data).await.unwrap();
+        seed(&path, &data, None).await.unwrap();
         let store = StoreHandle::try_open_path(&path).unwrap();
         let reply = data
             .envelopes

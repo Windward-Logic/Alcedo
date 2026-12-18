@@ -165,7 +165,7 @@ reason to add a stable hook instead.
 |---|---|---|
 | Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
 | UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
-| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`, `SpaceSpec`, `ExtDocument`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools`, `spaces` and `onPatch`; the `ExtensionFrame` component) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
+| Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`, `SpaceSpec`, `ExtDocument`, `InviteFacts`, `InviteFile`, `InviteFileRef`, `ExtensionPageTarget`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, `PreferencesPageProps`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools`, `spaces` and `onPatch`; the `ExtensionFrame` component) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |
@@ -198,7 +198,18 @@ The desktop hooks in `ExtensionRules` cover:
   `ExtensionRules::host_replied`; `HostContext::help_guide_text` returns the plain text of the guide the app serves.
   Main-menu items after "Help" come from `help_actions` and `run_help_action`.
 - **Preferences:** pages and groups. A group names the built-in tab it goes under (`ExtensionGroupSpec.tab`:
-  General or Composing). `ExtOutcome.open_preferences` opens Preferences on a built-in tab.
+  General or Composing). `ExtOutcome.open_preferences` opens Preferences on a built-in tab, and
+  `ExtOutcome.open_extension_page` (`ExtensionPageTarget`) at one of the extension's own pages, with an opaque
+  `focus` (at most 256 bytes) that the page's component gets as `PreferencesPageProps.focus` with a number that grows
+  per opening; the focus goes when the person changes tab.
+- **The person and the system:** `own_addresses_changed` gets every account's address and every From address,
+  lower-cased, sorted, each once; `network_changed` gets whether the system has a network (the status bar's state; not
+  known yet counts as online). Each is told once after start-up and again only on a change.
+- **Invitations:** "Add to Calendar" on an invite banner, and Accept or Tentative (as GNOME), first offer the meeting
+  to each extension in order (`add_invite_to_calendar` with `InviteFacts`: the message, its events, their iCalendar
+  text up to 1 MiB, and the file, `None` on a reply). The first `Some` takes it; otherwise the file opens in the
+  system's calendar app as before, and a larger file is never offered. `ExtOutcome.open_invite_file`
+  (`InviteFileRef`) opens the invitation file of a message still in a reader later, through the same Open path.
 - **Spaces:** a space is a whole-window area beside Mail and Contacts (`ExtensionRules::spaces`, `SpaceSpec`). The
   app gives it a rail button after Contacts and an entry in the command palette, and mounts the web component
   registered under its id in `WebExtension.spaces` in place of the mail while it is shown. `space_shown` and

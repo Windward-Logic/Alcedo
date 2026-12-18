@@ -142,6 +142,9 @@ pub struct PreferencesDto {
     pub extension_tabs: Vec<ExtensionTabDto>,
     /// The extension page shown in place of `tab`, by its id.
     pub extension_tab: Option<String>,
+    /// What the extension asked its page shown to bring forward, when it
+    /// opened the page itself; handed to the page's component.
+    pub extension_focus: Option<ExtensionFocusDto>,
     /// The extensions' groups on `tab`, after `groups`.
     pub extension_groups: Vec<ExtensionGroupDto>,
 }
@@ -155,6 +158,16 @@ pub struct ExtensionGroupDto {
     pub id: String,
     pub extension: String,
     pub group: String,
+}
+
+/// The focus an extension opened its own page with. Opaque to the app: the
+/// extension's page reads it. `number` grows with each opening, so the same
+/// focus asked for twice is seen twice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ExtensionFocusDto {
+    pub number: u32,
+    pub focus: String,
 }
 
 /// A Preferences tab an extension adds. Its page is the web component the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { ExtensionFrame } from '../../src/extension';
-import type { ComposerToolProps, ExtensionPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
+import type { ComposerToolProps, ExtensionPageProps, PreferencesPageProps, ReaderBarProps, WebExtension } from '../../src/extension';
 
 /** What the Rust side forwards to this page. */
 interface Pong {
@@ -13,18 +13,35 @@ function isPong(payload: unknown): payload is Pong {
   return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Pong';
 }
 
-/** The "Echo" Preferences page: a button that pings the Rust side and shows what comes back. */
-function EchoPage({ host }: ExtensionPageProps) {
+/** What the rules were told of the own addresses and the network, and
+ * whether echo takes every invitation. */
+interface Facts {
+  type: 'Facts';
+  addresses: string[];
+  online: boolean | null;
+  takesInvites: boolean;
+}
+
+function isFacts(payload: unknown): payload is Facts {
+  return typeof payload === 'object' && payload !== null && (payload as { type?: unknown }).type === 'Facts';
+}
+
+/** The "Echo" Preferences page: a button that pings the Rust side and shows
+ * what comes back; what the rules were told of the own addresses and the
+ * network; the focus the rules opened it with; and "Echo takes invites". */
+function EchoPage({ host, focus }: PreferencesPageProps) {
   const [sent, setSent] = useState(0);
   const [answer, setAnswer] = useState('');
+  const [facts, setFacts] = useState<Facts | null>(null);
 
-  useEffect(
-    () =>
-      host.subscribe((payload) => {
-        if (isPong(payload)) setAnswer(`Pong ${payload.n}`);
-      }),
-    [host],
-  );
+  useEffect(() => {
+    const stop = host.subscribe((payload) => {
+      if (isPong(payload)) setAnswer(`Pong ${payload.n}`);
+      if (isFacts(payload)) setFacts(payload);
+    });
+    host.send({ type: 'GetState' });
+    return stop;
+  }, [host]);
 
   const ping = () => {
     const n = sent + 1;
@@ -43,6 +60,18 @@ function EchoPage({ host }: ExtensionPageProps) {
       <p className="echo-answer" role="status">
         {answer}
       </p>
+      <p className="echo-addresses">{facts ? `Echo addresses: ${facts.addresses.join(', ')}` : ''}</p>
+      <p className="echo-online">{facts && facts.online !== null ? `Echo online: ${facts.online ? 'yes' : 'no'}` : ''}</p>
+      <p className="echo-focus">{focus ? `Echo focus: ${focus.focus} (${focus.number})` : 'Echo focus: none'}</p>
+      <label>
+        <input
+          type="checkbox"
+          className="echo-take-invites"
+          checked={facts?.takesInvites ?? false}
+          onChange={(event) => host.send({ type: 'SetTakeInvites', on: event.target.checked })}
+        />{' '}
+        Echo takes invites
+      </label>
     </section>
   );
 }
@@ -242,6 +271,9 @@ function EchoSpace({ host }: ExtensionPageProps) {
       </p>
       <button type="button" className="echo-space-toast" onClick={() => host.toast('Echo space shown')}>
         Echo toast
+      </button>{' '}
+      <button type="button" className="echo-open-page" onClick={() => host.send({ type: 'OpenPage' })}>
+        Echo settings
       </button>
       <div className="echo-space-document" style={{ height: 260 }}>
         <ExtensionFrame host={host} id="hostile" title="Echo document" />

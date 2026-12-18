@@ -6,7 +6,10 @@
 //! - [`EchoRules`] (screen rules): the "Echo" list in the sidebar, the "Echo"
 //!   row action, the "Echo" Preferences page, the "Echo searches" section
 //!   with its row menu and save item, the reader bar over mail opened in the
-//!   "Echo" list and the "Echo group" switch under General;
+//!   "Echo" list and the "Echo group" switch under General; the own
+//!   addresses and the network state it is told, an invitation it takes
+//!   (named `echo-…`, or any while its page's switch is on), and its page
+//!   opened at a focus from the echo space;
 //! - [`EchoHost`] (app side): answers the rules' `Hello` with `Hi`, and a
 //!   toast of the help guide's length;
 //! - [`EchoSync`] (engine side): answers `Ping` with `Pong` and fills the

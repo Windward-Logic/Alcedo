@@ -9,8 +9,8 @@
 //! [`ExtOutcome::web`].
 
 use alcedo_core::{
-    AccountId, ComposeDraft, ComposeFormat, Contact, Envelope, ExtensionListId, ListUnsubscribe,
-    MessageId, SpecialUse, ThreadId, UiCommand,
+    AccountId, CalendarEventDraft, ComposeDraft, ComposeFormat, Contact, Envelope, ExtensionListId,
+    ListUnsubscribe, MessageId, SpecialUse, ThreadId, UiCommand,
 };
 use chrono::{DateTime, NaiveDateTime, Utc};
 
@@ -36,6 +36,13 @@ pub const DOCUMENT_PATH_PREFIX: &str = "/ext/";
 
 /// The longest [`ExtDocument::id`], in bytes.
 pub const DOCUMENT_ID_MAX_LEN: usize = 64;
+
+/// The largest invitation file an extension is offered, in bytes of
+/// iCalendar text. A larger one opens in the system's calendar app.
+pub const INVITE_ICS_MAX_BYTES: usize = 1024 * 1024;
+
+/// The longest [`ExtensionPageTarget::focus`], in bytes.
+pub const PAGE_FOCUS_MAX_LEN: usize = 256;
 
 /// Whether `id` may name a document: 1 to [`DOCUMENT_ID_MAX_LEN`] characters
 /// of `A-Z`, `a-z`, `0-9`, `_` and `-`. It becomes a path segment of the
@@ -74,6 +81,73 @@ impl std::fmt::Debug for ExtDocument {
             .field("bytes", &self.html.len())
             .finish()
     }
+}
+
+/// An invitation the person asked to add to a calendar: the banner's "Add
+/// to Calendar", or Accept or Tentative (as GNOME, which adds the meeting
+/// before the reply goes).
+#[derive(Clone, PartialEq)]
+pub struct InviteFacts {
+    /// The message that brought it.
+    pub message: MessageId,
+    /// Its events. For Accept and Tentative, with the person's answer in
+    /// them.
+    pub drafts: Vec<CalendarEventDraft>,
+    /// The iCalendar text of those events, at most [`INVITE_ICS_MAX_BYTES`].
+    pub ics: String,
+    /// The invitation file the message carries, which
+    /// [`ExtOutcome::open_invite_file`] may open later. `None` for Accept and
+    /// Tentative, as GNOME offers no file then.
+    pub file: Option<InviteFile>,
+}
+
+impl std::fmt::Debug for InviteFacts {
+    /// Sizes only: an invitation holds private text.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InviteFacts")
+            .field("message", &self.message)
+            .field("events", &self.drafts.len())
+            .field("ics_bytes", &self.ics.len())
+            .field("has_file", &self.file.is_some())
+            .finish()
+    }
+}
+
+/// An invitation file a message carries.
+#[derive(Clone, PartialEq, Eq)]
+pub struct InviteFile {
+    /// Its name, as the message gives it.
+    pub name: String,
+    /// The attachment's key.
+    pub sha256: String,
+}
+
+impl std::fmt::Debug for InviteFile {
+    /// The key only: a file name may say what the meeting is.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InviteFile")
+            .field("sha256", &self.sha256)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Open the invitation file `sha256` of `message` in the system's calendar
+/// app, through the attachment Open path (its checks, a private copy). Only
+/// the calendar file of a message a reader still shows opens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InviteFileRef {
+    pub message: MessageId,
+    pub sha256: String,
+}
+
+/// Open Preferences at the extension's own page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtensionPageTarget {
+    /// The id of one of its [`ExtensionPageSpec`]s.
+    pub page: String,
+    /// Handed to the page's component as it is (an account to show, say), at
+    /// most [`PAGE_FOCUS_MAX_LEN`] bytes; a longer one is dropped.
+    pub focus: Option<String>,
 }
 
 /// Why the person left an extension's view.
@@ -329,6 +403,12 @@ pub struct ExtOutcome {
     /// address, in order, before any of `web`. One that fails the check is
     /// dropped, with a log line that carries no text of it.
     pub documents: Vec<ExtDocument>,
+    /// Open an invitation file after all, as "Add to Calendar" does when no
+    /// extension takes it (a chooser's "Open in another app").
+    pub open_invite_file: Option<InviteFileRef>,
+    /// Open Preferences, at its own page, in the main window. A page it does
+    /// not list is let go.
+    pub open_extension_page: Option<ExtensionPageTarget>,
 }
 
 /// An extension turned down a request from its page. The reason is fixed
@@ -407,6 +487,28 @@ pub trait ExtensionRules {
     /// The address book, new or changed.
     fn contacts_changed(&mut self, _contacts: &[Contact]) -> ExtOutcome {
         ExtOutcome::default()
+    }
+
+    /// The person's own addresses: every account's and every From address,
+    /// lower-cased, sorted, each once. Told once after start-up (it may be
+    /// empty then, before the accounts arrive) and again only when the set
+    /// changes.
+    fn own_addresses_changed(&mut self, _addresses: &[String]) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Whether the system has a network, as the status bar shows it (a
+    /// state not known yet counts as online). Told once after start-up and
+    /// again on each change.
+    fn network_changed(&mut self, _online: bool) -> ExtOutcome {
+        ExtOutcome::default()
+    }
+
+    /// Add `invite` to a calendar of the extension's. Each extension is
+    /// asked in order and the first `Some` takes it; with none, the
+    /// invitation file opens in the system's calendar app.
+    fn add_invite_to_calendar(&mut self, _invite: &InviteFacts) -> Option<ExtOutcome> {
+        None
     }
 
     /// The main window's reader now shows `message` (`None`: none, or more

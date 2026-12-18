@@ -60,6 +60,12 @@
 //     connection made on purpose), no dialog opened, nothing navigated, one window, (d) `typeof` of
 //     each planted function is "undefined" inside the frame, (e) the plain link opens only through the
 //     link rules (the opener's log has it once) and the javascript: link opens nothing.
+// 26. (In 2.) The Echo page shows what its rules were told once after start-up
+//     (B7.1): the three seeded accounts' own addresses, lower-cased and sorted, and
+//     whether the network counts as up; opened by the person, it has no focus.
+// 27. (After 24.) The echo space's "Echo settings" makes its rules open Preferences at
+//     the Echo page with the focus "echo-focus" (B7.1's `open_extension_page`), which
+//     the page's component is handed.
 import { readFileSync } from 'node:fs';
 import net from 'node:net';
 
@@ -111,6 +117,14 @@ try {
   );
   await app.click(await byXpath('the Echo tab', tab));
   await waitUntil('the Echo page', () => value(`Boolean(document.querySelector('.extension-page[data-extension="echo"] .echo-ping'))`));
+  // 26. What the rules were told of the own addresses and the network.
+  const addresses = await waitUntil('the own addresses', async () => (await text('.echo-addresses')) || null);
+  if (addresses !== 'Echo addresses: alice@gmail.com, bob@outlook.com, carol@yahoo.com') throw new Error(`the echo page says ${addresses}`);
+  const online = await waitUntil('the network state', async () => (await text('.echo-online')) || null);
+  if (!/^Echo online: (yes|no)$/.test(online)) throw new Error(`the echo page says ${online}`);
+  const ownFocus = await text('.echo-focus');
+  if (ownFocus !== 'Echo focus: none') throw new Error(`the page opened by the person has a focus: ${ownFocus}`);
+  console.log(`extension: own addresses and network told to the rules: ${JSON.stringify({ addresses, online, focus: ownFocus })}`);
   for (const n of [1, 2]) {
     await app.click(await element('.echo-ping'));
     await waitUntil(`"Pong ${n}"`, async () => (await text('.echo-answer')) === `Pong ${n}`);
@@ -222,6 +236,17 @@ try {
   await app.run(`${spaceRow}.click(); return 1`);
   await waitUntil('the echo space from the palette', async () => (await spaceTold()) === 'Echo space told: shown 2, left 1');
   console.log(`extension: palette "Show Echo space" showed it again: ${JSON.stringify(await spaceTold())}, pressed ${JSON.stringify(await pressed())}`);
+  // 27. The rules open their own Preferences page at a focus.
+  await app.run(`document.querySelectorAll('.toast-close').forEach((button) => button.click()); return 1`);
+  await app.click(await element('.extension-space .echo-open-page'));
+  const pageFocus = await waitUntil('the Echo page at its focus', async () =>
+    (await value(`document.querySelector('.prefs-dialog .extension-page[data-extension="echo"] .echo-focus')?.textContent ?? ''`)) || null,
+  );
+  if (pageFocus !== 'Echo focus: echo-focus (1)') throw new Error(`the Echo page opened with ${pageFocus}`);
+  const selectedTab = await value(`[...document.querySelectorAll('.prefs-tabs [aria-selected="true"]')].map((b) => b.textContent)`);
+  if (selectedTab.join('|') !== 'Echo') throw new Error(`the selected tab is ${selectedTab.join(' | ')}`);
+  console.log(`extension: "Echo settings" opened Preferences at the Echo page: ${JSON.stringify({ pageFocus, selectedTab })}`);
+  await closePreferences();
   await app.click(await element('nav.rail .rail-button[aria-label="Mail"]'));
   await waitUntil('the mail back after the palette', () => mailVisible());
 

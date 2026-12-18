@@ -4,8 +4,9 @@ use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
     ActionIcon, ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon,
     ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtDocument,
-    ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionRefusal,
-    ExtensionRules, SearchSaveContext, SelectedMessage, SentFacts, SpaceSpec, UndoToast,
+    ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionPageSpec, ExtensionPageTarget,
+    ExtensionRefusal, ExtensionRules, InviteFacts, SearchSaveContext, SelectedMessage, SentFacts,
+    SpaceSpec, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_app::mock_rich::HOSTILE_CASES;
@@ -47,6 +48,10 @@ const DOCUMENT: &str = "hostile";
 /// The address every hostile case tries to reach, as the mock server's tracker
 /// is swapped for the end-to-end run's counter (raw TCP on this port).
 const COUNTED_TRACKER: &str = "https://127.0.0.1:18443";
+/// The file names of invitations echo always takes ("Add to Calendar").
+const INVITE_FILE_PREFIX: &str = "echo-";
+/// What echo opens its own Preferences page with, from the echo space.
+const PAGE_FOCUS: &str = "echo-focus";
 /// What "Echo upper" adds to an HTML body, which the app must take out.
 const HOSTILE_TAIL: &str = r#"<p onclick="echo()">echo</p><script>echo()</script>"#;
 
@@ -73,6 +78,12 @@ enum PageRequest {
     AskHost,
     /// Asked by the echo space each time it is mounted.
     GetSpace,
+    /// The Echo page's "Echo takes invites" switch.
+    SetTakeInvites {
+        on: bool,
+    },
+    /// The echo space's "Echo settings": its Preferences page, at a focus.
+    OpenPage,
 }
 
 pub struct EchoRules {
@@ -87,6 +98,13 @@ pub struct EchoRules {
     /// How often the space hooks were called, which the echo space shows.
     space_shown: u32,
     space_left: u32,
+    /// The person's own addresses and the network, as last told.
+    addresses: Vec<String>,
+    online: Option<bool>,
+    /// Whether it takes every invitation's "Add to Calendar", not only
+    /// files named `echo-…`. Set on its page: the end-to-end runs cannot
+    /// set the app's environment, and the free path stays tested with it off.
+    takes_invites: bool,
 }
 
 impl Default for EchoRules {
@@ -99,6 +117,9 @@ impl Default for EchoRules {
             is_switch_on: false,
             space_shown: 0,
             space_left: 0,
+            addresses: Vec::new(),
+            online: None,
+            takes_invites: false,
         }
     }
 }
@@ -110,6 +131,24 @@ impl EchoRules {
 
     fn switch_state(&self) -> Value {
         json!({ "type": "Switch", "on": self.is_switch_on })
+    }
+
+    /// What the Echo page shows of the own addresses, the network and its
+    /// invitation switch.
+    fn facts_state(&self) -> Value {
+        json!({
+            "type": "Facts",
+            "addresses": self.addresses,
+            "online": self.online,
+            "takesInvites": self.takes_invites,
+        })
+    }
+
+    fn facts(&self) -> ExtOutcome {
+        ExtOutcome {
+            web: vec![self.facts_state()],
+            ..ExtOutcome::default()
+        }
     }
 
     fn space_state(&self) -> ExtOutcome {
@@ -125,7 +164,22 @@ impl EchoRules {
 
     fn answer(&mut self, request: PageRequest) -> ExtOutcome {
         let web = match request {
-            PageRequest::GetState => vec![self.bar_state(), self.switch_state()],
+            PageRequest::GetState => {
+                vec![self.bar_state(), self.switch_state(), self.facts_state()]
+            }
+            PageRequest::SetTakeInvites { on } => {
+                self.takes_invites = on;
+                vec![self.facts_state()]
+            }
+            PageRequest::OpenPage => {
+                return ExtOutcome {
+                    open_extension_page: Some(ExtensionPageTarget {
+                        page: NAME.into(),
+                        focus: Some(PAGE_FOCUS.into()),
+                    }),
+                    ..ExtOutcome::default()
+                };
+            }
             PageRequest::SetSwitch { on } => {
                 self.is_switch_on = on;
                 vec![self.switch_state()]
@@ -591,6 +645,38 @@ impl ExtensionRules for EchoRules {
         }
         self.space_left += 1;
         self.space_state()
+    }
+
+    fn own_addresses_changed(&mut self, addresses: &[String]) -> ExtOutcome {
+        self.addresses = addresses.to_vec();
+        self.facts()
+    }
+
+    fn network_changed(&mut self, online: bool) -> ExtOutcome {
+        self.online = Some(online);
+        self.facts()
+    }
+
+    /// Takes an invitation named `echo-…`, or any while its switch is on, with
+    /// a toast naming its first event; otherwise the app opens the file.
+    fn add_invite_to_calendar(&mut self, invite: &InviteFacts) -> Option<ExtOutcome> {
+        let named_for_echo = invite
+            .file
+            .as_ref()
+            .is_some_and(|file| file.name.starts_with(INVITE_FILE_PREFIX));
+        if !named_for_echo && !self.takes_invites {
+            return None;
+        }
+        let summary = invite
+            .drafts
+            .first()
+            .map_or("no event", |draft| draft.summary.as_str());
+        let file = if invite.file.is_some() {
+            "file"
+        } else {
+            "no file"
+        };
+        Some(toast(format!("Echo took invite: {summary} ({file})")))
     }
 
     fn reader_message_changed(

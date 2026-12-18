@@ -6,6 +6,7 @@ export type {
   ExtensionCatalogues,
   ExtensionHost,
   ExtensionPageProps,
+  PreferencesPageProps,
   ReaderBarProps,
   Translate,
   WebExtension,

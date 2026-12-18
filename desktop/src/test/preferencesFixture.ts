@@ -125,6 +125,7 @@ export function preferences(overrides: Partial<PreferencesDto> = {}): Preference
     extension_tabs: [],
     extension_groups: [],
     extension_tab: null,
+    extension_focus: null,
     groups: [],
     snippets: null,
     snippet_dialog: null,

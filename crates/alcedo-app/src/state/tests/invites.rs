@@ -349,7 +349,7 @@ fn invite_actions_need_an_invite_on_screen() {
 
 /// The invite mail's body with its calendar part's bytes as given (`None`:
 /// still on its way).
-fn invite_body(session: &mut Session, id: MessageId, bytes: Option<&[u8]>) {
+pub(super) fn invite_body(session: &mut Session, id: MessageId, bytes: Option<&[u8]>) {
     let sha = "c".repeat(64);
     let mut event = body_ready(id, "<p>Join us</p>");
     if let SyncEvent::BodyReady {
