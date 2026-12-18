@@ -36,8 +36,12 @@ def rpm(main_entries):
     return b"\xed\xab\xee\xdb" + b"\0" * 92 + header({62: (4, [1])}, signature=True) + header(main_entries)
 
 
+# The released version, from the app's own config: a bump needs no edit here.
+TAURI_CONF = Path(__file__).resolve().parents[1] / "src-tauri" / "tauri.conf.json"
+VERSION = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["version"]
+
 GOOD = {
-    1000: (6, "alcedo-desktop"), 1001: (6, "1.0.25"), 1002: (6, "1"), 1022: (6, "x86_64"),
+    1000: (6, "alcedo-desktop"), 1001: (6, VERSION), 1002: (6, "1"), 1022: (6, "x86_64"),
     1049: (8, ["libgmp.so.10()(64bit)"]),
     1116: (4, [0, 1]), 1117: (8, ["alcedo-desktop", "alcedo.desktop"]),
     1118: (8, ["/usr/bin/", "/usr/share/applications/"]),
@@ -140,7 +144,7 @@ class DebReader(unittest.TestCase):
             tree = folder / "tree"
             (tree / "DEBIAN").mkdir(parents=True)
             (tree / "DEBIAN" / "control").write_text(
-                "Package: alcedo-desktop\nVersion: 1.0.25\nArchitecture: amd64\n"
+                f"Package: alcedo-desktop\nVersion: {VERSION}\nArchitecture: amd64\n"
                 "Maintainer: test\nDescription: test\n"
             )
             (tree / "DEBIAN" / "postinst").write_text("#!/bin/sh\n")
@@ -175,7 +179,7 @@ class DefaultProfile(unittest.TestCase):
         data = "/usr/lib/alcedo-desktop/"
         self.assertEqual(public(), cp.Profile(
             name="alcedo-desktop",
-            version="1.0.25",
+            version=VERSION,
             app_id="dev.alcedo.Desktop",
             binary="/usr/bin/alcedo-desktop",
             deb_rpm_desktop_file=app + "dev.alcedo.Desktop.desktop",

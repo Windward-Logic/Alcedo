@@ -26,7 +26,7 @@ LICENCE_PATTERNS = ("LICEN[CS]E*", "COPYING*", "NOTICE*")
 
 
 def host_triple():
-    out = subprocess.run(["rustc", "-vV"], check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(["rustc", "-vV"], check=True, capture_output=True, encoding="utf-8").stdout
     for line in out.splitlines():
         if line.startswith("host:"):
             return line.split(":", 1)[1].strip()
@@ -40,7 +40,8 @@ def cargo_metadata(manifest_path, targets, offline):
     for target in targets:
         cmd += ["--filter-platform", target]
     cmd += ["--manifest-path", manifest_path]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    # Not the system encoding: cargo writes UTF-8, Windows would read cp1252.
+    result = subprocess.run(cmd, capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         sys.stderr.write(result.stderr)
         sys.exit(f"third-party-licenses: cargo metadata failed ({result.returncode})")

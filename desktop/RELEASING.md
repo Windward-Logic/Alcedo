@@ -23,8 +23,9 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
    engine's built-in public ID. The ID is never written into a file in the repository.
 2. `bundle.publisher` in `desktop/src-tauri/tauri.windows.conf.json` is set to "Windward Logic
    LLC". Windows shows it as the publisher, and it is also part of the registry key the installer
-   uses to find an earlier install. **Do not change it after the first public Windows
-   installer**: a new name makes updates miss that install and leaves the old key behind.
+   uses to remember the install folder. **Do not change it after the first public Windows
+   installer**: with a new name an update loses the remembered install folder and installer
+   language, and leaves the old key behind. It still finds the earlier install by product name.
 
 ## Make a release
 
