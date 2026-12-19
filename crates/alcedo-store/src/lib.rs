@@ -631,6 +631,35 @@ mod tests {
         assert_eq!(hits[0].subject, "hello world");
     }
 
+    #[tokio::test]
+    async fn search_matches_the_beginning_of_a_word() {
+        let (store, _dir) = open_test_store().await;
+        let account = sample_account(Uuid::new_v4(), "search@example.com", "#3584e4");
+        store
+            .upsert_account(&account)
+            .await
+            .expect("upsert account");
+        let folders = store
+            .replace_folders(account.id, &[sample_folder(account.id, "INBOX")])
+            .await
+            .expect("folders");
+        let lunch = sample_envelope(&account, folders[0].id, 1, "Lunch with Jacob");
+        store
+            .upsert_envelopes(&[lunch], None)
+            .await
+            .expect("upsert envelopes");
+
+        for (query, expected) in [
+            ("Jac", 1),
+            ("subject:jac", 1),
+            ("\"with ja\"", 1),
+            ("acob", 0),
+        ] {
+            let hits = store.search(query, None, 10).await.expect("search");
+            assert_eq!(hits.len(), expected, "{query}");
+        }
+    }
+
     fn sample_folder_named(account_id: AccountId, name: &str, special: SpecialUse) -> Folder {
         Folder {
             id: FolderId(0),

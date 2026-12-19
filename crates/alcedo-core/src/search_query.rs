@@ -42,11 +42,12 @@ pub fn fts_match_clause(query: &SearchQuery) -> Option<String> {
         return None;
     }
     let mut parts = Vec::new();
+    // The `*` lets a term match the start of a word: "jac" finds "Jacob".
     for term in &query.subject {
-        parts.push(format!("subject:{}", quote_fts_term(term)));
+        parts.push(format!("subject:{}*", quote_fts_term(term)));
     }
     for term in &query.free {
-        parts.push(quote_fts_term(term));
+        parts.push(format!("{}*", quote_fts_term(term)));
     }
     for term in &query.exclude {
         // FTS5 unary NOT must be adjacent to the term (`-"promo"`, not `- "promo"`).
@@ -451,7 +452,7 @@ mod tests {
     #[test]
     fn fts_match_clause_quotes_punctuation() {
         let q = parse_search_query("hello:world");
-        assert_eq!(fts_match_clause(&q).as_deref(), Some("\"hello:world\""));
+        assert_eq!(fts_match_clause(&q).as_deref(), Some("\"hello:world\"*"));
     }
 
     #[test]
@@ -459,7 +460,7 @@ mod tests {
         let q = parse_search_query("-promo invoice");
         assert_eq!(
             fts_match_clause(&q).as_deref(),
-            Some("\"invoice\" -\"promo\"")
+            Some("\"invoice\"* -\"promo\"")
         );
     }
 
