@@ -35,13 +35,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use alcedo_app::accent_colors::accent_paint;
 use alcedo_app::attachment_reader::{FileRead, read_files};
 use alcedo_app::avatar_rules::AvatarRefusal;
 use alcedo_app::compose_draft_store::{LocalDraft, RecoveredDraft};
 use alcedo_app::contract::{
-    HelpPlace, Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto, RecipientPickerTab,
-    RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace, Snapshot, ThemeName,
-    ViewKey,
+    AccentPaintDto, HelpPlace, Intent, ListWindow, Patch, PatchKind, RecipientPickerPageDto,
+    RecipientPickerTab, RecipientSuggestionDto, SearchSuggestionDto, SettingsDto, SignInPlace,
+    Snapshot, ThemeName, ViewKey,
 };
 use alcedo_app::key_file::{KeyFileRefusal, read_key_file};
 use alcedo_app::state::SignInFailure;
@@ -133,9 +134,9 @@ pub trait Host: Send + 'static {
     fn load_recovered_drafts(&self) -> Vec<RecoveredDraft>;
     /// Remove drafts of an earlier session.
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]);
-    /// Show the help window at `place` in `theme`, or move the open one
-    /// there and bring it forward. Returns at once.
-    fn show_help(&self, place: &HelpPlace, theme: ThemeName);
+    /// Show the help window at `place` in `theme`, its title bar in `accent`,
+    /// or move the open one there and bring it forward. Returns at once.
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName, accent: AccentPaintDto);
     /// Load an open help window again in `theme`, at the section it shows
     /// (`place` when it shows none). Nothing when it was closed.
     fn reload_help(&self, place: &HelpPlace, theme: ThemeName);
@@ -1057,7 +1058,8 @@ impl<H: Host> Bridge<H> {
             }
             Effect::OpenHelp { place, theme } => {
                 tracing::info!(section = place.anchor(), "opening help");
-                self.host.show_help(&place, theme);
+                let accent = accent_paint(self.state.settings().accent_color, theme);
+                self.host.show_help(&place, theme, accent);
             }
             Effect::ReloadHelp { place, theme } => {
                 tracing::debug!(?theme, "help follows the theme");

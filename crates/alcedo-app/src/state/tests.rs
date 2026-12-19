@@ -1052,6 +1052,32 @@ fn account_chip_falls_back_to_initials_of_the_label() {
     assert_eq!(snapshot.accounts[1].avatar_text, "ZQ");
 }
 
+/// The first row of the first account's inbox, after `change` is announced for
+/// that account.
+fn first_row_after(change: impl FnOnce(&mut Account)) -> serde_json::Value {
+    let (fixture, mut state, inbox) = inbox_state();
+    let mut account = fixture.accounts[0].clone();
+    change(&mut account);
+    state.apply_event(SyncEvent::AccountUpdated(account), &base());
+    let window = state.list_window(ViewKey::Folder { id: inbox }, 0, 1, &base());
+    serde_json::to_value(&window.rows[0]).unwrap()
+}
+
+#[test]
+fn row_chip_shows_the_accounts_photo() {
+    let row = first_row_after(|account| account.avatar_image = vec![1, 2, 3]);
+    assert!(
+        row["account_chip"]["photo_url"].is_string(),
+        "no photo in {row}"
+    );
+}
+
+#[test]
+fn row_chip_follows_a_changed_account_colour() {
+    let row = first_row_after(|account| account.accent_color = "#c01c28".into());
+    assert_eq!(row["account_chip"]["accent"], "#c01c28", "in {row}");
+}
+
 /// A fresh state restoring `view` from settings, before any engine event.
 fn restoring(view: ViewKey) -> AppState {
     let settings = SettingsDto {

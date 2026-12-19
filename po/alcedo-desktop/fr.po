@@ -10,26 +10,26 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: desktop/src/App.tsx:46
-#: desktop/src/MessageWindowApp.tsx:29
-#: desktop/src/PopOut.tsx:38
-#: desktop/src/components/MessageList.tsx:234
-#: desktop/src/components/Reader.tsx:106
+#: desktop/src/App.tsx:52
+#: desktop/src/MessageWindowApp.tsx:35
+#: desktop/src/PopOut.tsx:43
+#: desktop/src/components/MessageList.tsx:246
+#: desktop/src/components/Reader.tsx:108
 msgid "Loading…"
 msgstr "Chargement…"
 
 #: desktop/src/components/AccountSwitcher.tsx:131
-#: desktop/src/components/FolderPane.tsx:202
+#: desktop/src/components/FolderPane.tsx:205
 msgid "Sign-in required"
 msgstr "Connexion requise"
 
 #: desktop/src/components/AccountSwitcher.tsx:156
-#: desktop/src/components/FolderPane.tsx:265
+#: desktop/src/components/FolderPane.tsx:268
 msgid "Add Account"
 msgstr "Ajouter un compte"
 
 #: desktop/src/components/AccountSwitcher.tsx:41
-#: desktop/src/components/FolderPane.tsx:36
+#: desktop/src/components/FolderPane.tsx:38
 msgid "{n} unread"
 msgstr "{n} non lus"
 
@@ -43,24 +43,24 @@ msgstr "Changer de compte"
 msgid "Select account"
 msgstr "Sélectionner un compte"
 
-#: desktop/src/components/AppRail.tsx:18
+#: desktop/src/components/AppRail.tsx:42
 msgid "Sections"
 msgstr "Sections"
 
-#: desktop/src/components/AppRail.tsx:23
-#: desktop/src/components/AppRail.tsx:24
-#: desktop/src/components/Composer.tsx:258
-#: desktop/src/components/Composer.tsx:273
+#: desktop/src/components/AppRail.tsx:47
+#: desktop/src/components/AppRail.tsx:48
+#: desktop/src/components/Composer.tsx:296
+#: desktop/src/components/Composer.tsx:311
 msgid "Compose"
 msgstr "Rédiger"
 
-#: desktop/src/components/AppRail.tsx:33
-#: desktop/src/components/AppRail.tsx:34
+#: desktop/src/components/AppRail.tsx:57
+#: desktop/src/components/AppRail.tsx:58
 msgid "Mail"
 msgstr "Courrier"
 
-#: desktop/src/components/AppRail.tsx:43
-#: desktop/src/components/AppRail.tsx:44
+#: desktop/src/components/AppRail.tsx:67
+#: desktop/src/components/AppRail.tsx:68
 #: desktop/src/components/RecipientPickerDialog.tsx:25
 msgid "Contacts"
 msgstr "Contacts"
@@ -88,263 +88,263 @@ msgid "Compose Options"
 msgstr "Options de rédaction"
 
 #: desktop/src/components/ComposeOptionsMenu.tsx:73
-#: desktop/src/components/Composer.tsx:294
-#: desktop/src/components/Composer.tsx:348
+#: desktop/src/components/Composer.tsx:332
+#: desktop/src/components/Composer.tsx:387
 msgid "Cc"
 msgstr "Cc"
 
 #: desktop/src/components/ComposeOptionsMenu.tsx:78
-#: desktop/src/components/Composer.tsx:295
-#: desktop/src/components/Composer.tsx:349
+#: desktop/src/components/Composer.tsx:333
+#: desktop/src/components/Composer.tsx:388
 msgid "Bcc"
 msgstr "Cci"
 
 #: desktop/src/components/ComposeOptionsMenu.tsx:84
-#: desktop/src/components/Composer.tsx:300
-#: desktop/src/components/Composer.tsx:301
+#: desktop/src/components/Composer.tsx:338
+#: desktop/src/components/Composer.tsx:339
 msgid "Open in New Window"
 msgstr "Ouvrir dans une nouvelle fenêtre"
 
 #: desktop/src/components/ComposeOptionsMenu.tsx:90
-#: desktop/src/components/Composer.tsx:293
-#: desktop/src/components/SearchBar.tsx:116
-#: desktop/src/components/SearchBar.tsx:179
+#: desktop/src/components/Composer.tsx:331
+#: desktop/src/components/SearchBar.tsx:85
+#: desktop/src/components/SearchBar.tsx:191
 msgid "Help"
 msgstr "Aide"
 
-#: desktop/src/components/ComposeToolbar.tsx:200
-#: desktop/src/components/ComposeToolbar.tsx:201
+#: desktop/src/components/ComposeToolbar.tsx:213
+#: desktop/src/components/ComposeToolbar.tsx:214
 msgid "Search snippets"
 msgstr "Rechercher des extraits"
 
-#: desktop/src/components/ComposeToolbar.tsx:209
+#: desktop/src/components/ComposeToolbar.tsx:222
 msgid "No snippets yet"
 msgstr "Aucun extrait pour l’instant"
 
-#: desktop/src/components/ComposeToolbar.tsx:215
+#: desktop/src/components/ComposeToolbar.tsx:228
 msgid "Manage snippets…"
 msgstr "Gérer les extraits…"
 
-#: desktop/src/components/ComposeToolbar.tsx:232
-#: desktop/src/components/ComposeToolbar.tsx:316
+#: desktop/src/components/ComposeToolbar.tsx:245
+#: desktop/src/components/ComposeToolbar.tsx:331
 msgid "Bold (Ctrl+B)"
 msgstr "Gras (Ctrl+B)"
 
-#: desktop/src/components/ComposeToolbar.tsx:233
-#: desktop/src/components/ComposeToolbar.tsx:317
+#: desktop/src/components/ComposeToolbar.tsx:246
+#: desktop/src/components/ComposeToolbar.tsx:332
 msgid "Italic (Ctrl+I)"
 msgstr "Italique (Ctrl+I)"
 
-#: desktop/src/components/ComposeToolbar.tsx:234
-#: desktop/src/components/ComposeToolbar.tsx:319
+#: desktop/src/components/ComposeToolbar.tsx:247
+#: desktop/src/components/ComposeToolbar.tsx:334
 msgid "Underline (Ctrl+U)"
 msgstr "Souligné (Ctrl+U)"
 
-#: desktop/src/components/ComposeToolbar.tsx:235
-#: desktop/src/components/ComposeToolbar.tsx:320
+#: desktop/src/components/ComposeToolbar.tsx:248
+#: desktop/src/components/ComposeToolbar.tsx:335
 msgid "Strikethrough"
 msgstr "Barré"
 
-#: desktop/src/components/ComposeToolbar.tsx:237
+#: desktop/src/components/ComposeToolbar.tsx:250
 msgid "Bulleted list (Ctrl+Shift+8)"
 msgstr "Liste à puces (Ctrl+Maj+8)"
 
-#: desktop/src/components/ComposeToolbar.tsx:238
+#: desktop/src/components/ComposeToolbar.tsx:251
 msgid "Numbered list (Ctrl+Shift+7)"
 msgstr "Liste numérotée (Ctrl+Maj+7)"
 
-#: desktop/src/components/ComposeToolbar.tsx:239
+#: desktop/src/components/ComposeToolbar.tsx:252
 msgid "Quote (Ctrl+Shift+9)"
 msgstr "Citation (Ctrl+Maj+9)"
 
-#: desktop/src/components/ComposeToolbar.tsx:240
+#: desktop/src/components/ComposeToolbar.tsx:253
 msgid "Heading"
 msgstr "Titre"
 
-#: desktop/src/components/ComposeToolbar.tsx:255
+#: desktop/src/components/ComposeToolbar.tsx:268
 msgid "Line spacing"
 msgstr "Interligne"
 
-#: desktop/src/components/ComposeToolbar.tsx:278
-#: desktop/src/components/ComposeToolbar.tsx:322
+#: desktop/src/components/ComposeToolbar.tsx:291
+#: desktop/src/components/ComposeToolbar.tsx:337
 msgid "Insert link (Ctrl+K)"
 msgstr "Insérer un lien (Ctrl+K)"
 
-#: desktop/src/components/ComposeToolbar.tsx:279
-#: desktop/src/components/ComposeToolbar.tsx:323
+#: desktop/src/components/ComposeToolbar.tsx:292
+#: desktop/src/components/ComposeToolbar.tsx:338
 msgid "Insert image"
 msgstr "Insérer une image"
 
-#: desktop/src/components/ComposeToolbar.tsx:280
+#: desktop/src/components/ComposeToolbar.tsx:293
 #: desktop/src/components/InsertDialogs.tsx:95
 msgid "Insert table"
 msgstr "Insérer un tableau"
 
-#: desktop/src/components/ComposeToolbar.tsx:281
+#: desktop/src/components/ComposeToolbar.tsx:294
 msgid "Horizontal rule"
 msgstr "Ligne horizontale"
 
-#: desktop/src/components/ComposeToolbar.tsx:282
-#: desktop/src/components/ComposeToolbar.tsx:353
+#: desktop/src/components/ComposeToolbar.tsx:295
+#: desktop/src/components/ComposeToolbar.tsx:377
 msgid "Inline code"
 msgstr "Code en ligne"
 
-#: desktop/src/components/ComposeToolbar.tsx:283
+#: desktop/src/components/ComposeToolbar.tsx:296
 msgid "Clear formatting"
 msgstr "Effacer la mise en forme"
 
-#: desktop/src/components/ComposeToolbar.tsx:312
+#: desktop/src/components/ComposeToolbar.tsx:327
 #: desktop/src/components/SignatureDialog.tsx:190
 msgid "Formatting toolbar"
 msgstr "Barre de mise en forme"
 
-#: desktop/src/components/ComposeToolbar.tsx:326
+#: desktop/src/components/ComposeToolbar.tsx:341
 msgid "Attach files"
 msgstr "Joindre des fichiers"
 
-#: desktop/src/components/ComposeToolbar.tsx:328
+#: desktop/src/components/ComposeToolbar.tsx:352
 msgid "Include signature"
 msgstr "Inclure la signature"
 
-#: desktop/src/components/ComposeToolbar.tsx:329
+#: desktop/src/components/ComposeToolbar.tsx:353
 msgid "Insert snippet"
 msgstr "Insérer un extrait"
 
-#: desktop/src/components/ComposeToolbar.tsx:350
+#: desktop/src/components/ComposeToolbar.tsx:374
 msgid "Quote"
 msgstr "Citation"
 
-#: desktop/src/components/ComposeToolbar.tsx:351
+#: desktop/src/components/ComposeToolbar.tsx:375
 msgid "Bulleted list"
 msgstr "Liste à puces"
 
-#: desktop/src/components/ComposeToolbar.tsx:352
+#: desktop/src/components/ComposeToolbar.tsx:376
 msgid "Numbered list"
 msgstr "Liste numérotée"
 
-#: desktop/src/components/ComposeToolbar.tsx:357
+#: desktop/src/components/ComposeToolbar.tsx:381
 #: desktop/src/components/SignatureDialog.tsx:192
 msgid "HTML source (Ctrl+Shift+H)"
 msgstr "Source HTML (Ctrl+Maj+H)"
 
-#: desktop/src/components/ComposeToolbar.tsx:362
-#: desktop/src/components/ComposeToolbar.tsx:365
+#: desktop/src/components/ComposeToolbar.tsx:386
+#: desktop/src/components/ComposeToolbar.tsx:389
 msgid "Preview (Ctrl+Shift+P)"
 msgstr "Aperçu (Ctrl+Maj+P)"
 
-#: desktop/src/components/ComposeToolbar.tsx:366
+#: desktop/src/components/ComposeToolbar.tsx:390
 msgid "Preview only. Switch the format dropdown to Markdown to send a formatted message."
 msgstr "Aperçu uniquement. Choisissez Markdown dans la liste des formats pour envoyer un message mis en forme."
 
-#: desktop/src/components/ComposeToolbar.tsx:373
-#: desktop/src/components/ComposeToolbar.tsx:373
+#: desktop/src/components/ComposeToolbar.tsx:397
+#: desktop/src/components/ComposeToolbar.tsx:397
 msgid "Message format"
 msgstr "Format du message"
 
-#: desktop/src/components/ComposeToolbar.tsx:52
+#: desktop/src/components/ComposeToolbar.tsx:65
 msgid "Plain text"
 msgstr "Texte brut"
 
-#: desktop/src/components/ComposeToolbar.tsx:54
+#: desktop/src/components/ComposeToolbar.tsx:67
 msgid "Markdown"
 msgstr "Markdown"
 
-#: desktop/src/components/ComposeToolbar.tsx:58
+#: desktop/src/components/ComposeToolbar.tsx:71
 msgid "Paragraph"
 msgstr "Paragraphe"
 
-#: desktop/src/components/ComposeToolbar.tsx:59
+#: desktop/src/components/ComposeToolbar.tsx:72
 msgid "Heading 1"
 msgstr "Titre 1"
 
-#: desktop/src/components/ComposeToolbar.tsx:60
+#: desktop/src/components/ComposeToolbar.tsx:73
 msgid "Heading 2"
 msgstr "Titre 2"
 
-#: desktop/src/components/ComposeToolbar.tsx:61
+#: desktop/src/components/ComposeToolbar.tsx:74
 msgid "Heading 3"
 msgstr "Titre 3"
 
-#: desktop/src/components/ComposeToolbar.tsx:65
+#: desktop/src/components/ComposeToolbar.tsx:78
 msgid "Single"
 msgstr "Simple"
 
-#: desktop/src/components/ComposeToolbar.tsx:68
+#: desktop/src/components/ComposeToolbar.tsx:81
 msgid "Double"
 msgstr "Double"
 
-#: desktop/src/components/Composer.tsx:247
+#: desktop/src/components/Composer.tsx:283
 msgid "Subject"
 msgstr "Objet"
 
-#: desktop/src/components/Composer.tsx:263
+#: desktop/src/components/Composer.tsx:301
 msgid "Discard Draft"
 msgstr "Abandonner le brouillon"
 
-#: desktop/src/components/Composer.tsx:264
+#: desktop/src/components/Composer.tsx:302
 msgid "Discard Draft (Esc)"
 msgstr "Abandonner le brouillon (Échap)"
 
-#: desktop/src/components/Composer.tsx:294
+#: desktop/src/components/Composer.tsx:332
 msgid "Show Cc"
 msgstr "Afficher Cc"
 
-#: desktop/src/components/Composer.tsx:294
+#: desktop/src/components/Composer.tsx:332
 msgid "Hide Cc"
 msgstr "Masquer Cc"
 
-#: desktop/src/components/Composer.tsx:295
+#: desktop/src/components/Composer.tsx:333
 msgid "Show Bcc"
 msgstr "Afficher Cci"
 
-#: desktop/src/components/Composer.tsx:295
+#: desktop/src/components/Composer.tsx:333
 msgid "Hide Bcc"
 msgstr "Masquer Cci"
 
-#: desktop/src/components/Composer.tsx:312
+#: desktop/src/components/Composer.tsx:350
 msgid "Send (Ctrl+Enter)"
 msgstr "Envoyer (Ctrl+Entrée)"
 
-#: desktop/src/components/Composer.tsx:313
-#: desktop/src/components/Composer.tsx:317
+#: desktop/src/components/Composer.tsx:351
+#: desktop/src/components/Composer.tsx:355
 #: desktop/src/components/ReactionStrip.tsx:165
 msgid "Send"
 msgstr "Envoyer"
 
-#: desktop/src/components/Composer.tsx:328
+#: desktop/src/components/Composer.tsx:367
 msgid "Account"
 msgstr "Compte"
 
-#: desktop/src/components/Composer.tsx:347
+#: desktop/src/components/Composer.tsx:386
 msgid "To"
 msgstr "À"
 
-#: desktop/src/components/Composer.tsx:412
-#: desktop/src/components/Composer.tsx:414
+#: desktop/src/components/Composer.tsx:455
+#: desktop/src/components/Composer.tsx:457
 msgid "From"
 msgstr "De"
 
-#: desktop/src/components/Composer.tsx:418
-#: desktop/src/components/Composer.tsx:419
+#: desktop/src/components/Composer.tsx:461
+#: desktop/src/components/Composer.tsx:462
 msgid "Choose a From address"
 msgstr "Choisissez une adresse d’expédition"
 
-#: desktop/src/components/Composer.tsx:426
+#: desktop/src/components/Composer.tsx:469
 msgid "From addresses"
 msgstr "Adresses d’expédition"
 
-#: desktop/src/components/ComposerBody.tsx:299
+#: desktop/src/components/ComposerBody.tsx:319
 msgid "Preview"
 msgstr "Aperçu"
 
-#: desktop/src/components/ComposerBody.tsx:309
+#: desktop/src/components/ComposerBody.tsx:329
 #: desktop/src/components/SignatureDialog.tsx:198
 msgid "HTML source"
 msgstr "Source HTML"
 
-#: desktop/src/components/ComposerBody.tsx:334
-#: desktop/src/components/EditorHost.tsx:115
-#: desktop/src/components/Reader.tsx:100
+#: desktop/src/components/ComposerBody.tsx:356
+#: desktop/src/components/EditorHost.tsx:143
+#: desktop/src/components/Reader.tsx:102
 msgid "Message body"
 msgstr "Corps du message"
 
@@ -353,26 +353,38 @@ msgid "More send options"
 msgstr "Plus d’options d’envoi"
 
 #: desktop/src/components/FolderDisclosure.tsx:22
-#: desktop/src/components/FolderPane.tsx:351
+#: desktop/src/components/FolderPane.tsx:354
 msgid "Collapse {name}"
 msgstr "Réduire {name}"
 
 #: desktop/src/components/FolderDisclosure.tsx:22
-#: desktop/src/components/FolderPane.tsx:351
+#: desktop/src/components/FolderPane.tsx:354
 msgid "Expand {name}"
 msgstr "Développer {name}"
 
-#: desktop/src/components/FolderPane.tsx:212
+#: desktop/src/components/FolderPane.tsx:215
 msgid "Folders"
 msgstr "Dossiers"
 
-#: desktop/src/components/FolderPane.tsx:215
+#: desktop/src/components/FolderPane.tsx:218
 msgid "Alcedo"
 msgstr "Alcedo"
 
-#: desktop/src/components/FolderPane.tsx:236
+#: desktop/src/components/FolderPane.tsx:239
 msgid "Everything"
 msgstr "Tout"
+
+#: desktop/src/components/HeaderButtons.tsx:50
+msgid "Hide Folders"
+msgstr "Masquer les dossiers"
+
+#: desktop/src/components/HeaderButtons.tsx:50
+msgid "Show Folders"
+msgstr "Afficher les dossiers"
+
+#: desktop/src/components/HeaderButtons.tsx:73
+msgid "View Options"
+msgstr "Options d’affichage"
 
 #: desktop/src/components/InsertDialogs.tsx:100
 msgid "Header row"
@@ -407,42 +419,47 @@ msgstr "Lignes"
 msgid "Columns"
 msgstr "Colonnes"
 
-#: desktop/src/components/ListCells.tsx:22
+#: desktop/src/components/ListCells.tsx:23
 msgid "Mark as Unread"
 msgstr "Marquer comme non lu"
 
-#: desktop/src/components/ListCells.tsx:22
+#: desktop/src/components/ListCells.tsx:23
 msgid "Mark as Read"
 msgstr "Marquer comme lu"
 
-#: desktop/src/components/ListCells.tsx:23
-#: desktop/src/components/SearchBar.tsx:127
+#: desktop/src/components/ListCells.tsx:24
+#: desktop/src/components/SearchBar.tsx:139
 msgid "Unread"
 msgstr "Non lu"
 
-#: desktop/src/components/ListCells.tsx:64
+#: desktop/src/components/ListCells.tsx:65
 msgid "Unstar"
 msgstr "Ne plus suivre"
 
-#: desktop/src/components/ListCells.tsx:64
+#: desktop/src/components/ListCells.tsx:65
 msgid "Star"
 msgstr "Suivre"
 
-#: desktop/src/components/ListCells.tsx:81
+#: desktop/src/components/ListCells.tsx:82
 msgid "Collapse thread"
 msgstr "Replier la conversation"
 
-#: desktop/src/components/ListCells.tsx:81
+#: desktop/src/components/ListCells.tsx:82
 msgid "Expand thread"
 msgstr "Déplier la conversation"
 
-#: desktop/src/components/MessageList.tsx:123
+#: desktop/src/components/MessageList.tsx:124
 msgid "Messages"
 msgstr "Messages"
 
+#: desktop/src/components/MessageList.tsx:229
+msgid "Drag to a folder"
+msgstr "Faites glisser vers un dossier"
+
 #: desktop/src/components/MessageToolbar.tsx:17
-#: desktop/src/components/Reader.tsx:52
-#: desktop/src/components/Reader.tsx:67
+#: desktop/src/components/Reader.tsx:53
+#: desktop/src/components/Reader.tsx:69
+#: desktop/src/components/ReaderActions.tsx:20
 msgid "Message"
 msgstr "Message"
 
@@ -463,55 +480,55 @@ msgstr "Copié"
 msgid "Folder pane width"
 msgstr "Largeur du volet des dossiers"
 
+#: desktop/src/components/ReactionStrip.tsx:11
+msgid "Thumbs up"
+msgstr "Pouce levé"
+
+#: desktop/src/components/ReactionStrip.tsx:12
+msgid "Heart"
+msgstr "Cœur"
+
+#: desktop/src/components/ReactionStrip.tsx:13
+msgid "Laugh"
+msgstr "Rire"
+
+#: desktop/src/components/ReactionStrip.tsx:14
+msgid "Celebrate"
+msgstr "Fête"
+
 #: desktop/src/components/ReactionStrip.tsx:146
 msgid "You already reacted with {emoji}"
 msgstr "Vous avez déjà réagi avec {emoji}"
 
-#: desktop/src/components/ReactionStrip.tsx:18
-msgid "Thumbs up"
-msgstr "Pouce levé"
-
-#: desktop/src/components/ReactionStrip.tsx:19
-msgid "Heart"
-msgstr "Cœur"
-
-#: desktop/src/components/ReactionStrip.tsx:20
-msgid "Laugh"
-msgstr "Rire"
-
-#: desktop/src/components/ReactionStrip.tsx:21
-msgid "Celebrate"
-msgstr "Fête"
-
-#: desktop/src/components/ReactionStrip.tsx:22
+#: desktop/src/components/ReactionStrip.tsx:15
 msgid "Surprised"
 msgstr "Surpris"
 
-#: desktop/src/components/ReactionStrip.tsx:23
+#: desktop/src/components/ReactionStrip.tsx:16
 msgid "Sad"
 msgstr "Triste"
 
-#: desktop/src/components/ReactionStrip.tsx:34
+#: desktop/src/components/ReactionStrip.tsx:23
 msgid "Reactions"
 msgstr "Réactions"
 
-#: desktop/src/components/Reader.tsx:55
+#: desktop/src/components/Reader.tsx:57
 msgid "No message selected"
 msgstr "Aucun message sélectionné"
 
-#: desktop/src/components/Reader.tsx:72
+#: desktop/src/components/Reader.tsx:75
 msgid "(no subject)"
 msgstr "(sans objet)"
 
-#: desktop/src/components/Reader.tsx:73
+#: desktop/src/components/Reader.tsx:76
 msgid "From:"
 msgstr "De :"
 
-#: desktop/src/components/Reader.tsx:74
+#: desktop/src/components/Reader.tsx:77
 msgid "To:"
 msgstr "À :"
 
-#: desktop/src/components/Reader.tsx:75
+#: desktop/src/components/Reader.tsx:78
 msgid "Cc:"
 msgstr "Cc :"
 
@@ -637,58 +654,74 @@ msgstr "Charger les images distantes"
 msgid "Always from this sender"
 msgstr "Toujours de cet expéditeur"
 
-#: desktop/src/components/SearchBar.tsx:106
+#: desktop/src/components/SearchBar.tsx:119
 msgid "Clear search"
 msgstr "Effacer la recherche"
 
-#: desktop/src/components/SearchBar.tsx:128
+#: desktop/src/components/SearchBar.tsx:140
 msgid "Starred"
 msgstr "Suivis"
 
-#: desktop/src/components/SearchBar.tsx:129
+#: desktop/src/components/SearchBar.tsx:141
 msgid "Has attachment"
 msgstr "Avec pièce jointe"
 
-#: desktop/src/components/SearchBar.tsx:144
+#: desktop/src/components/SearchBar.tsx:156
 msgid "Search this folder"
 msgstr "Rechercher dans ce dossier"
 
-#: desktop/src/components/SearchBar.tsx:145
+#: desktop/src/components/SearchBar.tsx:157
 msgid "All mail"
 msgstr "Tous les messages"
 
-#: desktop/src/components/SearchBar.tsx:145
+#: desktop/src/components/SearchBar.tsx:157
 msgid "Search all folders"
 msgstr "Rechercher dans tous les dossiers"
 
-#: desktop/src/components/SearchBar.tsx:148
+#: desktop/src/components/SearchBar.tsx:160
 msgid "Search filters"
 msgstr "Filtres de recherche"
 
-#: desktop/src/components/SearchBar.tsx:157
+#: desktop/src/components/SearchBar.tsx:169
 msgid "Folder is set in the search query"
 msgstr "Le dossier est défini dans la requête"
 
-#: desktop/src/components/SearchBar.tsx:195
+#: desktop/src/components/SearchBar.tsx:207
 msgid "Save search"
 msgstr "Enregistrer la recherche"
 
-#: desktop/src/components/SearchBar.tsx:203
+#: desktop/src/components/SearchBar.tsx:215
 msgid "Save"
 msgstr "Enregistrer"
 
-#: desktop/src/components/SearchBar.tsx:209
+#: desktop/src/components/SearchBar.tsx:221
 msgid "Back"
 msgstr "Retour"
 
-#: desktop/src/components/SearchBar.tsx:82
-#: desktop/src/components/SearchBar.tsx:83
+#: desktop/src/components/SearchBar.tsx:95
+#: desktop/src/components/SearchBar.tsx:96
 msgid "Search"
 msgstr "Rechercher"
 
 #: desktop/src/components/SearchSuggestions.tsx:19
 msgid "Search operator suggestions"
 msgstr "Suggestions d’opérateurs de recherche"
+
+#: desktop/src/components/TitleBar.tsx:118
+msgid "Minimize"
+msgstr "Réduire"
+
+#: desktop/src/components/TitleBar.tsx:120
+msgid "Restore"
+msgstr "Restaurer"
+
+#: desktop/src/components/TitleBar.tsx:121
+msgid "Maximize"
+msgstr "Agrandir"
+
+#: desktop/src/components/TitleBar.tsx:122
+msgid "Close window"
+msgstr "Fermer la fenêtre"
 
 #: desktop/src/components/Toasts.tsx:48
 msgid "Close"

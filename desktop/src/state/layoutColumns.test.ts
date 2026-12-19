@@ -3,19 +3,18 @@ import { describe, expect, it } from 'vitest';
 import type { ColumnDto } from '../bindings/ColumnDto';
 import { standardScreen } from '../test/screenFixture';
 import { dropPlace } from './dragColumns';
-import { BUTTON_SLOT, GUTTER, layoutColumns } from './layoutColumns';
+import { BUTTON_SLOT, GUTTER, INSET, layoutColumns } from './layoutColumns';
 
 const { columns } = standardScreen.snapshot.list;
 const ids = (shown: ColumnDto[]) => shown.map((column) => column.id);
 const ALL = ['unread', 'from', 'subject', 'attachments', 'star', 'size', 'date'];
-/** The selection bar, the button slot and every column at its set width, the
+/** The selection bar, the gutter, the button slot and every column at its set width, the
  * subject at its minimum. */
-const NEEDED = 3 + BUTTON_SLOT + 24 + 160 + 120 + 24 + 24 + 96 + 120;
+const NEEDED = 3 + GUTTER + BUTTON_SLOT + 24 + 160 + 120 + 24 + 24 + 96 + 120;
 
 describe('layoutColumns', () => {
   it('gives the subject the room left over and the others their set widths', () => {
     const layout = layoutColumns(columns, 1200);
-    expect(layout.hasGutter).toBe(true);
     expect(layout.template).toBe(`${GUTTER}px 24px 160px minmax(120px, 1fr) 24px 24px 96px 120px`);
   });
 
@@ -28,13 +27,16 @@ describe('layoutColumns', () => {
     expect(ids(layoutColumns(columns, available).columns)).toEqual(ALL);
   });
 
-  it('scrolls sideways once the set widths and the least subject do not fit', () => {
-    expect(layoutColumns(columns, 360)).toMatchObject({ minWidth: NEEDED, hasGutter: false });
+  it('keeps the drag handle and scrolls sideways once the set widths and the least subject do not fit', () => {
+    const layout = layoutColumns(columns, 360);
+    expect(layout.minWidth).toBe(NEEDED);
+    expect(layout.template).toMatch(new RegExp(`^${GUTTER}px `));
   });
 
-  it('gives up the empty gutter before it scrolls', () => {
-    expect(layoutColumns(columns, NEEDED + GUTTER)).toMatchObject({ hasGutter: true, minWidth: NEEDED + GUTTER });
-    expect(layoutColumns(columns, NEEDED + GUTTER - 1)).toMatchObject({ hasGutter: false, minWidth: NEEDED });
+  it('gives up the inset before it scrolls', () => {
+    const roomy = NEEDED + INSET;
+    expect(layoutColumns(columns, roomy)).toMatchObject({ inset: INSET, minWidth: roomy });
+    expect(layoutColumns(columns, roomy - 1)).toMatchObject({ inset: 0, minWidth: NEEDED });
   });
 });
 

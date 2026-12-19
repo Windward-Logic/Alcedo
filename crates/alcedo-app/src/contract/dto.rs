@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::attachments::{AttachmentDto, SaveAllDto};
 use super::message_extras::ReaderExtrasDto;
 use super::pgp::ComposerPgpDto;
+use super::preferences::AccountChipDto;
 use super::settings::SortColumn;
 use crate::date_label::DateLabelKind;
 
@@ -436,15 +437,14 @@ pub struct RowDto {
     pub seen: bool,
     pub flagged: bool,
     pub has_attachments: bool,
-    pub account_accent: String,
     pub selected: bool,
     /// For the Folder column.
     pub folder_label: String,
     pub folder_kind: FolderKind,
     /// For the Account column, and the chip's tooltip.
     pub account_label: String,
-    /// The account chip's letters.
-    pub account_chip: String,
+    /// For the Account chip column.
+    pub account_chip: AccountChipDto,
     /// When it went to Trash, where that is known.
     pub deleted: Option<DateDto>,
     /// Messages in the conversation this row stands for; 1 for a single
@@ -1357,6 +1357,20 @@ pub struct HeaderDto {
     pub mail: Vec<HeaderButtonDto>,
     /// The name of the bar those stand in.
     pub mail_label: String,
+    /// Sync Folder, beside the search field.
+    pub list: Vec<HeaderButtonDto>,
+    /// The icons at the end of the bar; none if their actions were gone.
+    /// Boxed, as the selection bar is.
+    pub message: Option<Box<MessageActionsDto>>,
+}
+
+/// What can be done to the message in the reader with one press.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct MessageActionsDto {
+    pub archive: HeaderButtonDto,
+    pub star: SelectionToggleDto,
+    pub delete: HeaderButtonDto,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

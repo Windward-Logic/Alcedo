@@ -18,6 +18,7 @@ use super::selecting::action_context;
 use super::{AppState, IntentError, Outcome, folder_menus, moving, rules};
 use crate::actions::{
     column_menu_dto, forward_menu_dto, main_menu_dto, reply_menu_dto, row_menu_dto,
+    view_options_menu_dto,
 };
 use crate::contract::{
     FolderKind, FolderPickerDto, MenuDto, MenuTarget, PatchKind, PickerMode, PickerRowDto,
@@ -45,6 +46,8 @@ enum OpenMenu {
     Folder(MenuTarget),
     /// Of the list's header.
     Columns,
+    /// Of the View Options button.
+    ViewOptions,
     Main,
     /// Of the Reply button.
     Reply,
@@ -83,6 +86,7 @@ impl Overlays {
             Some(
                 OpenMenu::Row
                 | OpenMenu::Columns
+                | OpenMenu::ViewOptions
                 | OpenMenu::Main
                 | OpenMenu::Reply
                 | OpenMenu::Forward,
@@ -252,6 +256,11 @@ pub(super) fn open_column_menu(state: &mut AppState, out: &mut Outcome) {
     out.patch(menu_patch(state));
 }
 
+pub(super) fn open_view_options(state: &mut AppState, out: &mut Outcome) {
+    state.overlays.menu = Some(OpenMenu::ViewOptions);
+    out.patch(menu_patch(state));
+}
+
 pub(super) fn open_folder_menu(state: &mut AppState, target: MenuTarget, out: &mut Outcome) {
     state.overlays.menu = Some(OpenMenu::Folder(target));
     out.patch(menu_patch(state));
@@ -351,6 +360,7 @@ impl AppState {
             )),
             OpenMenu::Folder(target) => folder_menus::dto(self, target),
             OpenMenu::Columns => Some(column_menu_dto(&action_context(self))),
+            OpenMenu::ViewOptions => Some(view_options_menu_dto(&action_context(self))),
             OpenMenu::Main => Some(super::extensions::with_help_items(
                 self,
                 main_menu_dto(&action_context(self)),

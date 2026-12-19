@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use alcedo_app::contract::{
-    ColorScheme, HelpPlace, HelpTopic, Intent, MenuTarget, Patch, PatchKind, PickerMode, ReaderDto,
-    RowDto, SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName, ViewKey,
+    AccentPaintDto, ColorScheme, HelpPlace, HelpTopic, Intent, MenuTarget, Patch, PatchKind,
+    PickerMode, ReaderDto, RowDto, SearchScope, SelectMode, SettingChange, SettingsDto, ThemeName,
+    ViewKey,
 };
 use alcedo_app::mock_engine::{MockEngine, MockFixture, MockProbe};
 use alcedo_app::mock_rich::NEWSLETTER_IMAGE_URL;
@@ -176,7 +177,7 @@ impl Host for FakeHost {
     fn forget_recovered_drafts(&self, drafts: &[RecoveredDraft]) {
         self.recorded.lock().unwrap().forgotten += drafts.len();
     }
-    fn show_help(&self, place: &HelpPlace, theme: ThemeName) {
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName, _accent: AccentPaintDto) {
         self.recorded
             .lock()
             .unwrap()

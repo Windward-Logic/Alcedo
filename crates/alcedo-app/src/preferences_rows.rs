@@ -190,7 +190,9 @@ pub fn row_of(change: &SettingChange) -> Option<Row> {
         Change::RiskyAttachmentExtensions(_) => Row::RiskyExtensions,
         Change::RiskyAttachmentMimeTypes(_) => Row::RiskyMimeTypes,
         Change::TypicalInlineImageExtensions(_) => Row::TypicalInlineImages,
-        Change::ReadingPane(_) | Change::RailVisible(_) => return None,
+        Change::ReadingPane(_) | Change::RailVisible(_) | Change::FoldersDocked(_) => {
+            return None;
+        }
     })
 }
 

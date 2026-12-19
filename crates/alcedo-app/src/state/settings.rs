@@ -145,6 +145,7 @@ fn write<Tz: TimeZone>(
         Change::TrackingPixelUrl(url) => settings.tracking_pixel_url = url,
         Change::FolderPaneAccounts(accounts) => settings.folder_pane_accounts = accounts,
         Change::RailVisible(on) => settings.rail_visible = on,
+        Change::FoldersDocked(on) => settings.folders_docked = on,
         Change::ActivityLogLimit(limit) => {
             settings.activity_log_limit = limit;
             activity::limit_changed(state);

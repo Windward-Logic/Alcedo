@@ -287,6 +287,15 @@ try {
   // The window closes; "Account Settings…" opens the page again.
   await app.click(await element(`${PREFS} .round-close`));
   await waitUntil('the window closed', async () => !(await value(`Boolean(document.querySelector('${PREFS}'))`)));
+  // The message list draws the photo too; a search shows the chip column.
+  await app.type(await element('.search-field input'), 'to:carol\uE007');
+  await waitUntil('the photo in the message list', () =>
+    value(`(() => {
+      const img = document.querySelector('.col-account-chip[aria-label="carol home"] img.avatar-photo');
+      return Boolean(img && img.complete && img.naturalWidth === 256);
+    })()`),
+  );
+
   const carolHeader = '.account[aria-label="carol home"] .account-header';
   await waitUntil("Carol's heading in view", async () => (await coveredBy(carolHeader)) === '');
   await app.rightClick(await element(carolHeader));

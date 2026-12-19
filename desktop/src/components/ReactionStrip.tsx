@@ -6,13 +6,6 @@ import { t, tm, translateMarked } from '../i18n/t';
 import { Icon } from './Icon';
 import './ReaderExtras.css';
 
-interface Props {
-  reactions: ReactionsDto;
-  /** The message these belong to, for the intents they send. */
-  message: number;
-  send(intent: Intent): void;
-}
-
 /** The spoken names of the six quick reactions (GNOME's tooltips). */
 const EMOJI_NAMES: Record<string, string> = {
   '👍': tm('Thumbs up'),
@@ -23,31 +16,38 @@ const EMOJI_NAMES: Record<string, string> = {
   '😢': tm('Sad'),
 };
 
-/** The reaction chips under the header, and the button that opens the picker.
- * Rust groups who reacted, decides whether this message can be reacted to (and
- * why not) and checks what is sent; this draws and sends the emoji chosen. */
-export function ReactionStrip({ reactions, message, send }: Props) {
-  const { chips, button } = reactions;
-  if (chips.length === 0 && !button) return null;
-  const mine = new Set(chips.filter((chip) => chip.is_mine).map((chip) => chip.emoji));
+/** The reaction chips under the header. Rust groups who reacted. */
+export function ReactionChips({ chips }: Pick<ReactionsDto, 'chips'>) {
+  if (chips.length === 0) return null;
   return (
-    <div className="reaction-row" aria-label={t('Reactions')} role="group">
-      <ul className="reaction-chips">
-        {chips.map((chip) => (
-          <li key={chip.emoji} className={`reaction-chip${chip.is_mine ? ' mine' : ''}`} title={chip.tooltip}>
-            {chip.count === 1 ? chip.emoji : `${chip.emoji} ${chip.count}`}
-          </li>
-        ))}
-      </ul>
-      {button && (
-        <ReactionPicker
-          key={message}
-          button={button}
-          mine={mine}
-          onPick={(emoji) => send({ type: 'Message', id: message, action: { kind: 'react', emoji } })}
-        />
-      )}
-    </div>
+    <ul className="reaction-chips" aria-label={t('Reactions')}>
+      {chips.map((chip) => (
+        <li key={chip.emoji} className={`reaction-chip${chip.is_mine ? ' mine' : ''}`} title={chip.tooltip}>
+          {chip.count === 1 ? chip.emoji : `${chip.emoji} ${chip.count}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface Props {
+  reactions: ReactionsDto;
+  /** The message these belong to, for the intents they send. */
+  message: number;
+  send(intent: Intent): void;
+}
+
+/** The button that opens the emoji picker. Rust decides whether this message
+ * can be reacted to (and why not) and checks what is sent. */
+export function ReactionButton({ reactions: { chips, button }, message, send }: Props) {
+  if (!button) return null;
+  return (
+    <ReactionPicker
+      key={message}
+      button={button}
+      mine={new Set(chips.filter((chip) => chip.is_mine).map((chip) => chip.emoji))}
+      onPick={(emoji) => send({ type: 'Message', id: message, action: { kind: 'react', emoji } })}
+    />
   );
 }
 
@@ -128,9 +128,10 @@ function ReactionPicker({
       )}
       {open && (
         <>
-          <div className="reaction-dismiss" onClick={close} />
+          <div className="reaction-dismiss" data-popup onClick={close} />
           <div
             className="reaction-picker"
+            data-popup
             role="group"
             aria-label={button.label}
           >

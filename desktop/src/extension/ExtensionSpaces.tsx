@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import type { SpaceDto } from '../bindings/SpaceDto';
 import type { SpacesDto } from '../bindings/SpacesDto';
+import { PlainTitleBar } from '../components/TitleBar';
 import { extensionRegistry } from './registry';
 
 /** The space on screen, in place of the mail: the component its extension
@@ -32,6 +33,7 @@ function ShownSpace({ space }: { space: SpaceDto }) {
       data-extension={space.extension}
       data-space={space.space}
     >
+      <PlainTitleBar title={space.title} />
       {found && <found.Component host={found.host} />}
     </main>
   );

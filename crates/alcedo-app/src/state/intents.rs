@@ -399,6 +399,7 @@ pub(super) fn apply<Tz: TimeZone>(
             message_actions::act(state, id, action, now, &mut out)?;
         }
         Intent::OpenColumnMenu => overlays::open_column_menu(state, &mut out),
+        Intent::OpenViewOptions => overlays::open_view_options(state, &mut out),
         Intent::ToggleThread { id } => {
             conversations::toggle_thread(state, id, now, &mut out)?;
         }

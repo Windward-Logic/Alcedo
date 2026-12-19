@@ -1,11 +1,13 @@
 import type { ColumnDto } from '../bindings/ColumnDto';
 
-/** The empty strip left of the columns, where GNOME has its drag handle; with
+/** The strip left of the columns that holds the drag handle; with
  * the selection bar's 3px it is GNOME's 48px. */
 export const GUTTER = 45;
 /** The empty end of every row, under the header's Columns button. */
 export const BUTTON_SLOT = 28;
 const SELECTION_BAR = 3;
+/** GNOME's room left of the rows, where their round corners show. */
+export const INSET = 8;
 
 export interface Layout {
   columns: ColumnDto[];
@@ -13,7 +15,8 @@ export interface Layout {
   template: string;
   /** In a list narrower than this the header and rows scroll sideways. */
   minWidth: number;
-  hasGutter: boolean;
+  /** The room left of the header and rows, in pixels. */
+  inset: number;
 }
 
 /** The least room a column takes: the expanding one its minimum, a resizable
@@ -29,11 +32,11 @@ function track(column: ColumnDto): string {
 }
 
 /** How the columns lie in a list `available` pixels wide. Every column is
- * always there; only the empty gutter gives way before the list scrolls. */
+ * always there, and so is the drag handle's gutter, as in GNOME; only the inset
+ * gives way before the list scrolls. */
 export function layoutColumns(columns: ColumnDto[], available: number): Layout {
-  const needed = SELECTION_BAR + BUTTON_SLOT + columns.reduce((sum, column) => sum + width(column), 0);
-  const hasGutter = needed + GUTTER <= available;
-  const tracks = columns.map(track);
-  if (hasGutter) tracks.unshift(`${GUTTER}px`);
-  return { columns, template: tracks.join(' '), minWidth: needed + (hasGutter ? GUTTER : 0), hasGutter };
+  const needed = SELECTION_BAR + GUTTER + BUTTON_SLOT + columns.reduce((sum, column) => sum + width(column), 0);
+  const inset = needed + INSET <= available ? INSET : 0;
+  const template = [`${GUTTER}px`, ...columns.map(track)].join(' ');
+  return { columns, template, minWidth: needed + inset, inset };
 }

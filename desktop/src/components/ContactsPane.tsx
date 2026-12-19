@@ -21,6 +21,7 @@ import { MainMenuButton } from './HeaderButtons';
 import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { ChoiceRow, useInOrder } from './rows';
+import { TitleBar } from './TitleBar';
 
 interface Props {
   screen: Screen;
@@ -69,7 +70,7 @@ export function ContactsPane({ screen, runAction }: Props) {
   };
   return (
     <main className="content contacts-pane" aria-labelledby="contacts-title" onKeyDown={onKeyDown}>
-      <header className="contacts-header">
+      <TitleBar className="contacts-header">
         <button type="button" className="flat-round" aria-label={pane.back} title={pane.back} onClick={back}>
           <Icon name="chevronLeft" />
         </button>
@@ -91,7 +92,7 @@ export function ContactsPane({ screen, runAction }: Props) {
             <MainMenuButton key={button.action} button={button} onRun={runAction} />
           ))}
         </span>
-      </header>
+      </TitleBar>
       {editor ? (
         <ContactEditor key={`${editor.id}-${editor.revision}`} editor={editor} send={send} />
       ) : groupEditor ? (

@@ -10,9 +10,8 @@ import { MAIL_FRAME_SANDBOX } from './frameSandbox';
 import { InviteBanner } from './InviteBanner';
 import { OtpBanner } from './OtpBanner';
 import { PgpBanner } from './PgpBanner';
-import { ReactionStrip } from './ReactionStrip';
+import { ReactionChips } from './ReactionStrip';
 import { ReaderAttachments } from './ReaderAttachments';
-import { ReaderOptionsMenu } from './ReaderOptionsMenu';
 import { RemoteImagesBanner } from './RemoteImagesBanner';
 import { type Anchor, SenderPopover } from './SenderPopover';
 import { UnsubscribeButton } from './UnsubscribeButton';
@@ -81,7 +80,6 @@ export function Reader({
         <div className="reader-meta">
           <time dateTime={new Date(reader.date.utc_ms).toISOString()}>{readerDateLabel(reader.date)}</time>
           <UnsubscribeButton unsubscribe={reader.extras.unsubscribe} message={reader.id} send={dispatch} />
-          <ReaderOptionsMenu options={reader.extras.options} message={reader.id} send={dispatch} />
         </div>
       </header>
       {/* Keyed by message: an open chip menu must not outlive its message. */}
@@ -89,7 +87,7 @@ export function Reader({
       {extras.pgp && <PgpBanner banner={extras.pgp} message={reader.id} send={dispatch} />}
       {extras.invite && <InviteBanner invite={extras.invite} message={reader.id} send={dispatch} />}
       {extras.code && <OtpBanner code={extras.code} message={reader.id} send={dispatch} />}
-      <ReactionStrip reactions={extras.reactions} message={reader.id} send={dispatch} />
+      <ReactionChips chips={extras.reactions.chips} />
       {reader.has_blocked_remote_images && (
         <RemoteImagesBanner
           onLoad={() => onLoadRemoteImages(reader.id)}

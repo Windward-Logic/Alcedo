@@ -216,6 +216,8 @@ try {
     const topics = await value(`[...document.querySelectorAll('${PREFS} button[data-help-topic]')].map((b) => b.dataset.helpTopic)`);
     for (const [index, topic] of topics.entries()) {
       await opensHelpAt(`${label} "?" ${index + 1}`, topic, async () => {
+        // The driver does not scroll to a button that lies just under the tab bar.
+        await app.run(`document.querySelectorAll('${PREFS} button[data-help-topic]')[${index}].scrollIntoView({ block: 'center' })`);
         const buttons = await app.request('POST', '/elements', { using: 'css selector', value: `${PREFS} button[data-help-topic]` });
         await app.click(Object.values(buttons[index])[0]);
       });

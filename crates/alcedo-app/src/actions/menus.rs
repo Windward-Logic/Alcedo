@@ -7,7 +7,8 @@ use alcedo_i18n::{tr, trs};
 use super::{ActionContext, ActionSpec, find};
 use crate::contract::{
     ActionIcon, ActionScope, HeaderButtonDto, HeaderDto, MenuAnchor, MenuDto, MenuItemDto,
-    MenuSectionDto, MenuSectionStyle, SelectionBarDto, SelectionToggleDto, ToggleState,
+    MenuSectionDto, MenuSectionStyle, MessageActionsDto, SelectionBarDto, SelectionToggleDto,
+    ToggleState,
 };
 use crate::folder_menu::{FolderMenuSpec, folder_menu_entries, without_mnemonic};
 use crate::message_list::columns::user_column_ids;
@@ -119,6 +120,19 @@ const VIEW_MENU: &[Section] = &[
     ]),
 ];
 
+/// The fixed part of the View Options menu; the columns follow it.
+const VIEW_OPTIONS: &[Section] = &[
+    Section {
+        title: Some(|| trs!("Reading Pane")),
+        style: MenuSectionStyle::List,
+        entries: &[
+            Action("app.reading-pane-right"),
+            Action("app.reading-pane-bottom"),
+        ],
+    },
+    section(&[Action("app.toggle-preview")]),
+];
+
 const MAIN_MENU: &[Section] = &[
     Section {
         title: None,
@@ -175,6 +189,11 @@ const MAIL_BUTTONS: &[(&str, ActionIcon)] = &[
     ("win.mail-reply", ActionIcon::Reply),
     ("win.mail-forward", ActionIcon::Forward),
 ];
+/// The button beside the search field; the rule of `MAIL_BUTTONS` holds for it
+/// and the two below.
+const SYNC_BUTTON: (&str, ActionIcon) = ("win.mail-sync-folder", ActionIcon::Refresh);
+const ARCHIVE_BUTTON: (&str, ActionIcon) = ("win.mail-archive", ActionIcon::Archive);
+const DELETE_BUTTON: (&str, ActionIcon) = ("win.mail-delete", ActionIcon::Trash);
 /// Text in the user's language, built when it is shown.
 type Label = fn() -> String;
 
@@ -318,15 +337,29 @@ pub fn folder_menu_dto(spec: &FolderMenuSpec, context: &ActionContext) -> MenuDt
     )
 }
 
-/// The list header's menu: every column, switched on or off.
+/// Every column, switched on or off.
+fn column_switches(context: &ActionContext) -> Vec<MenuItemDto> {
+    user_column_ids()
+        .filter_map(|id| {
+            let action = find(&format!("cols.{id}"))?;
+            Some(item(action, (action.enabled_when)(context), context))
+        })
+        .collect()
+}
+
+/// The list header's menu.
 pub fn column_menu_dto(context: &ActionContext) -> MenuDto {
-    let switch = |id: &str| {
-        let action = find(&format!("cols.{id}"))?;
-        Some(item(action, (action.enabled_when)(context), context))
-    };
-    at_pointer(vec![untitled(
-        user_column_ids().filter_map(switch).collect(),
-    )])
+    at_pointer(vec![untitled(column_switches(context))])
+}
+
+/// GNOME's View Options: where the reader sits, previews, and the columns.
+pub fn view_options_menu_dto(context: &ActionContext) -> MenuDto {
+    let mut sections = build(VIEW_OPTIONS, context);
+    sections.push(MenuSectionDto {
+        title: Some(tr!("Columns")),
+        ..untitled(column_switches(context))
+    });
+    at_pointer(sections)
 }
 
 fn header_button(
@@ -363,7 +396,27 @@ pub fn header_dto(context: &ActionContext) -> HeaderDto {
             .filter_map(|button| header_button(*button, context))
             .collect(),
         mail_label: tr!("Message actions"),
+        list: header_button(SYNC_BUTTON, context).into_iter().collect(),
+        message: message_actions_dto(context),
     }
+}
+
+/// Archive, Star and Delete for the message in the reader. Off unless exactly
+/// one is selected, as GNOME's are: several have the selection bar.
+fn message_actions_dto(context: &ActionContext) -> Option<Box<MessageActionsDto>> {
+    let for_one = |button: HeaderButtonDto| HeaderButtonDto {
+        enabled: button.enabled && context.selected == 1,
+        ..button
+    };
+    let star = STAR_TOGGLE.dto(context.any_starred, context.any_unstarred, context)?;
+    Some(Box::new(MessageActionsDto {
+        archive: for_one(header_button(ARCHIVE_BUTTON, context)?),
+        star: SelectionToggleDto {
+            button: for_one(star.button),
+            ..star
+        },
+        delete: for_one(header_button(DELETE_BUTTON, context)?),
+    }))
 }
 
 /// A button that sets one thing (read, starred) on every selected message. It
@@ -425,8 +478,8 @@ pub fn selection_bar_dto(context: &ActionContext) -> Option<SelectionBarDto> {
         label: selection_count_label(context.selected),
         read: READ_TOGGLE.dto(context.any_seen, context.any_unseen, context)?,
         star: STAR_TOGGLE.dto(context.any_starred, context.any_unstarred, context)?,
-        archive: header_button(("win.mail-archive", ActionIcon::Archive), context)?,
-        delete: header_button(("win.mail-delete", ActionIcon::Trash), context)?,
+        archive: header_button(ARCHIVE_BUTTON, context)?,
+        delete: header_button(DELETE_BUTTON, context)?,
         select_all: header_button(("win.mail-select-all", ActionIcon::SelectAll), context)?,
     })
 }
@@ -447,11 +500,13 @@ pub(super) fn laid_out_ids() -> Vec<&'static str> {
     ids(MAIN_MENU, &mut found);
     ids(REPLY_MENU, &mut found);
     ids(FORWARD_MENU, &mut found);
+    ids(VIEW_OPTIONS, &mut found);
     found.push(MAIN_MENU_BUTTON.0);
     found.extend(MAIL_BUTTONS.iter().map(|(id, _)| *id));
     for toggle in [&READ_TOGGLE, &STAR_TOGGLE] {
         found.extend([toggle.set.0, toggle.clear.0]);
     }
-    found.extend(["win.mail-archive", "win.mail-delete", "win.mail-select-all"]);
+    found.extend([SYNC_BUTTON.0, ARCHIVE_BUTTON.0, DELETE_BUTTON.0]);
+    found.push("win.mail-select-all");
     found
 }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { Intent } from '../bindings/Intent';
 import type { MenuItemDto } from '../bindings/MenuItemDto';
@@ -14,6 +14,7 @@ import { ContextMenu, type Point } from './ContextMenu';
 import { HelpButton } from './HelpButton';
 import { Icon, type IconName } from './Icon';
 import { SearchSuggestions, SUGGESTION_LIST_ID, suggestionId } from './SearchSuggestions';
+import { CenteredTitleBar } from './TitleBar';
 import './SearchBar.css';
 
 interface Props {
@@ -26,11 +27,14 @@ interface Props {
   send(intent: Intent): void;
   /** Runs an item of the save menu. */
   onRun(action: string): void;
+  /** The list's buttons left of the field, and right of it before the "?". */
+  start?: ReactNode;
+  end?: ReactNode;
 }
 
 /** The search field over the list and, while searching, its filters. Rust
  * reads the query; nothing here knows its operators. */
-export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onRun }: Props) {
+export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onRun, start, end }: Props) {
   const field = useSearchField(search, view, send);
   const input = useRef<HTMLInputElement>(null);
   const [cursor, setCursor] = useState(0);
@@ -72,7 +76,16 @@ export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onR
 
   return (
     <div className="search" role="search">
-      <div className="search-row">
+      <CenteredTitleBar
+        className="search-row"
+        start={start}
+        end={
+          <>
+            {end}
+            <HelpButton topic="search" label={t('Help')} className="search-help" send={send} />
+          </>
+        }
+      >
         <div className="search-field">
           <Icon name="search" />
           <input
@@ -112,12 +125,11 @@ export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onR
               <Icon name="close" />
             </button>
           )}
+          {isOpen && (
+            <SearchSuggestions items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />
+          )}
         </div>
-        <HelpButton topic="search" label={t('Help')} className="search-help" send={send} />
-      </div>
-      {isOpen && (
-        <SearchSuggestions items={suggestions.items} highlighted={suggestions.highlighted} onPick={suggestions.pick} />
-      )}
+      </CenteredTitleBar>
       {search && <Filters search={search} submit={field.submit} send={send} onRun={onRun} />}
     </div>
   );

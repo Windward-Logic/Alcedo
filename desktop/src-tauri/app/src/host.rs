@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use alcedo_app::compose_draft_store::{DraftSlot, DraftStore, LocalDraft, RecoveredDraft};
-use alcedo_app::contract::{HelpPlace, Patch, SettingsDto, ThemeName};
+use alcedo_app::contract::{AccentPaintDto, HelpPlace, Patch, SettingsDto, ThemeName};
 use alcedo_app::help_sections::HelpPageSections;
 use alcedo_core::MessageId;
 use tauri::{AppHandle, Emitter};
@@ -324,13 +324,13 @@ impl Host for TauriHost {
         }
     }
 
-    fn show_help(&self, place: &HelpPlace, theme: ThemeName) {
+    fn show_help(&self, place: &HelpPlace, theme: ThemeName, accent: AccentPaintDto) {
         let app = self.app.clone();
         let url = help_page_url(place, theme);
         let sections = self.help_sections.clone();
         // Built on the main thread, so the bridge does not wait for it.
         let queued = self.app.run_on_main_thread(move || {
-            if let Err(err) = windows::show_help_window(&app, url, &sections) {
+            if let Err(err) = windows::show_help_window(&app, url, &sections, &accent) {
                 tracing::warn!(%err, "the help window could not open");
             }
         });

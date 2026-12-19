@@ -90,6 +90,7 @@ pub(crate) fn origin_guarded_commands(
         commands::compose_edit,
         commands::attach_pasted,
         commands::window_frame,
+        commands::window_action,
     ];
     move |invoke| {
         let origin = invoke

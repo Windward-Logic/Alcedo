@@ -3,7 +3,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { EditorRowDto } from '../bindings/EditorRowDto';
 import type { FolderEditorDto } from '../bindings/FolderEditorDto';
 import { FolderDisclosure } from './FolderDisclosure';
-import { Icon } from './Icon';
+import { FolderIcon } from './FolderIcon';
 
 interface Props {
   editor: FolderEditorDto;
@@ -140,7 +140,7 @@ function LocationRow({
       onClick={onSelect}
     >
       {row.id !== null && <FolderDisclosure row={row} onToggle={onToggle} />}
-      {row.kind && <Icon name={row.kind} />}
+      {row.kind && <FolderIcon kind={row.kind} />}
       <span className="folder-name">{row.label}</span>
     </li>
   );

@@ -6,6 +6,7 @@ import { IpcContext } from './ipc/context';
 import { currentWindowLabel, tauriIpc } from './ipc/tauri';
 import { sendIntent } from './ipc/context';
 import type { Ipc } from './ipc/types';
+import { WindowFrameProvider } from './components/TitleBar';
 import { ExtensionToasts } from './extension/ExtensionToasts';
 import { extensionRegistry } from './extension/registry';
 import type { WebExtension } from './extension/types';
@@ -52,16 +53,18 @@ export function bootstrap(extensions: WebExtension[]): void {
     createRoot(root).render(
       <StrictMode>
         <IpcContext.Provider value={ipc}>
-          {page.kind === 'composer' ? (
-            <PopOutApp composer={page.message} />
-          ) : page.kind === 'message' ? (
-            <MessageWindowApp message={page.message} />
-          ) : (
-            <>
-              <App />
-              <ExtensionToasts />
-            </>
-          )}
+          <WindowFrameProvider>
+            {page.kind === 'composer' ? (
+              <PopOutApp composer={page.message} />
+            ) : page.kind === 'message' ? (
+              <MessageWindowApp message={page.message} />
+            ) : (
+              <>
+                <App />
+                <ExtensionToasts />
+              </>
+            )}
+          </WindowFrameProvider>
         </IpcContext.Provider>
       </StrictMode>,
     );

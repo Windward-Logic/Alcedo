@@ -131,6 +131,14 @@ fn the_view_menus_switches_send_setting_changes() {
 }
 
 #[test]
+fn hiding_the_folder_pane_is_saved_and_shown() {
+    let mut session = Session::inbox();
+    let out = set(&mut session, SettingChange::FoldersDocked(false)).unwrap();
+    assert!(!saved(&out).expect("saved").folders_docked);
+    assert!(!sent(&out).expect("sent").folders_docked);
+}
+
+#[test]
 fn a_typed_type_list_is_split_as_gnome_does() {
     let mut session = Session::inbox();
     let out = set(

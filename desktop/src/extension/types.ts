@@ -106,6 +106,10 @@ export interface WebExtension {
    * Patches are not replayed, so it asks its Rust side for its state when it
    * mounts. */
   spaces?: Record<string, ComponentType<ExtensionPageProps>>;
+  /** Colour pictures for the spaces' rail buttons, by the space id: the URL of
+   * an image bundled with the page, square and at least 48 px. A space without
+   * one gets the line icon Rust names. */
+  spaceArt?: Record<string, string>;
   /** Called for every patch this extension's Rust side forwards. */
   onPatch?: (payload: unknown) => void;
 }

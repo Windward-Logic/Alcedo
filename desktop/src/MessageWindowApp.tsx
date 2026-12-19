@@ -9,7 +9,9 @@ import type { MessageAction } from './bindings/MessageAction';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { MessageToolbar } from './components/MessageToolbar';
 import { Reader } from './components/Reader';
+import { ReaderActions } from './components/ReaderActions';
 import { SourceViewerDialog } from './components/SourceViewerDialog';
+import { PlainTitleBar, TitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
@@ -26,7 +28,14 @@ export function MessageWindowApp({ message }: { message: number }) {
   const dismiss = useCallback((toast: number) => send({ type: 'DismissToast', id: toast }), [send]);
   useRefuseStrayDrops();
   useAppearance(screen?.appearance);
-  if (!screen) return <div className="starting">{t('Loading…')}</div>;
+  if (!screen) {
+    return (
+      <div className="window">
+        <PlainTitleBar />
+        <div className="starting">{t('Loading…')}</div>
+      </div>
+    );
+  }
   // Gone once its message leaves; Rust closes the window then.
   const open = screen.messageWindows.find((window) => window.id === message);
   if (!open) return <div className="starting" />;
@@ -35,9 +44,12 @@ export function MessageWindowApp({ message }: { message: number }) {
   return (
     <ThemeContext.Provider value={screen.appearance.theme}>
       <div className="window message-window">
+        <TitleBar className="message-window-bar">
+          <MessageToolbar buttons={toolbar} onRun={run} />
+          <ReaderActions reader={open.reader} send={send} />
+        </TitleBar>
         <Reader
           reader={open.reader}
-          toolbar={<MessageToolbar buttons={toolbar} onRun={run} />}
           onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
           onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}
           send={send}

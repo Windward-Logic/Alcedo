@@ -9,31 +9,31 @@
 //            where <dir> is `python3 scripts/i18n.py compile <dir under target/>`.
 //            (This machine has no de_DE locale; en_US with LANGUAGE=de is German.)
 //   English: the same without LANG, LANGUAGE and ALCEDO_LOCALEDIR.
-// It checks the page's "Reactions" group label (page text), the Main Menu
+// It checks the "Message Options" button's label (page text), the Main Menu
 // button's label (engine text).
 import { openApp, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 const german = process.env.LANGUAGE === 'de' && Boolean(process.env.ALCEDO_LOCALEDIR);
 const expected = german
-  ? { reactions: 'Reaktionen', menu: 'Hauptmenü', language: 'de' }
-  : { reactions: 'Reactions', menu: 'Main Menu', language: 'en' };
+  ? { options: 'Nachrichtenoptionen', menu: 'Hauptmenü', language: 'de' }
+  : { options: 'Message Options', menu: 'Main Menu', language: 'en' };
 
 const app = await openApp(application);
 try {
   const value = (script) => app.run(`return ${script}`);
   await waitUntil('the first list', () => value(`Boolean(document.querySelector('.row:not(.placeholder)'))`), 30_000);
 
-  // Page text: the reaction strip of the message open at start.
-  const reactions = await waitUntil('the reaction strip', () => value(`document.querySelector('.reaction-row')?.getAttribute('aria-label') ?? null`), 30_000);
+  // Page text: the options button of the message open at start.
+  const options = await waitUntil('the options button', () => value(`document.querySelector('.reader-options-button')?.getAttribute('aria-label') ?? null`), 30_000);
   // Engine text: a label Rust sends.
   const menu = await value(`document.querySelector('button[aria-label="${expected.menu}"]')?.getAttribute('aria-label') ?? null`);
   const menuAny = menu ?? (await value(`[...document.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label')).join('|')`));
 
   const failures = [];
-  if (reactions !== expected.reactions) failures.push(`page text: "${reactions}", wanted "${expected.reactions}"`);
+  if (options !== expected.options) failures.push(`page text: "${options}", wanted "${expected.options}"`);
   if (menu !== expected.menu) failures.push(`engine text: no "${expected.menu}" button among: ${menuAny}`);
-  console.log(JSON.stringify({ mode: expected.language, reactions, menu }));
+  console.log(JSON.stringify({ mode: expected.language, options, menu }));
   if (failures.length) throw new Error(failures.join('; '));
 } finally {
   await app.close();

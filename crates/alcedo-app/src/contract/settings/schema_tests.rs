@@ -15,7 +15,7 @@ use crate::settings_file::ranged_fields;
 const SCHEMA: &str = include_str!("../../../../../data/email.alcedo.Mail.gschema.xml");
 
 /// Schema key → settings field.
-const MAPPED: [(&str, &str); 46] = [
+const MAPPED: [(&str, &str); 47] = [
     ("window-width", "window_width"),
     ("window-height", "window_height"),
     ("last-folder", "last_folder"),
@@ -53,6 +53,7 @@ const MAPPED: [(&str, &str); 46] = [
     ("message-list-column-widths", "column_widths"),
     ("folder-pane-width", "folder_pane_width"),
     ("rail-visible", "rail_visible"),
+    ("folders-docked", "folders_docked"),
     ("message-list-column-order", "column_order"),
     ("message-list-column-visible", "column_visible"),
     ("message-list-sort-column", "sort_column"),
@@ -68,14 +69,10 @@ const MAPPED: [(&str, &str); 46] = [
 ];
 
 /// Schema keys the desktop app does not keep, and why.
-const NOT_MAPPED: [(&str, &str); 6] = [
+const NOT_MAPPED: [(&str, &str); 5] = [
     ("spell-check-autocomplete", "no code in either app reads it"),
     ("spell-check-autocorrect", "no code in either app reads it"),
     ("spell-check-before-send", "no code in either app reads it"),
-    (
-        "folders-docked",
-        "the desktop has no folder slide-out (a layout feature not built)",
-    ),
     ("rail-expanded", "the desktop rail has no labels"),
     ("rail-width", "the desktop rail cannot be resized"),
 ];

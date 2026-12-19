@@ -80,6 +80,11 @@ keyboard_shortcut_overrides: Array<string>,
  */
 rail_visible: boolean, 
 /**
+ * GNOME's `folders-docked`: the folder pane stands beside the list.
+ * Off hides it (the desktop has no slide-out).
+ */
+folders_docked: boolean, 
+/**
  * GNOME's `activity-log-limit`: the most entries the log keeps (50 to 2000).
  */
 activity_log_limit: number, 

@@ -38,9 +38,9 @@ use super::keyboard::{self, Capturing};
 use super::snippets_prefs::{self, SnippetDialog};
 use super::{AppState, IntentError, Outcome, settings};
 use crate::contract::{
-    AccountChipDto, AccountRowDto, ConfirmDto, DialogToastDto, ExtensionFocusDto, PatchKind,
-    PreferencesAction, PreferencesDto, PreferencesLabels, PreferencesSearchDto, PreferencesTab,
-    PreferencesTabDto, PreferencesTarget, RevealDto, SettingChange,
+    AccountRowDto, ConfirmDto, DialogToastDto, ExtensionFocusDto, PatchKind, PreferencesAction,
+    PreferencesDto, PreferencesLabels, PreferencesSearchDto, PreferencesTab, PreferencesTabDto,
+    PreferencesTarget, RevealDto, SettingChange,
 };
 use crate::preferences_rows::{self, is_type_list, row_of, row_title};
 use crate::preferences_search::{self, SearchItem, bounded_query};
@@ -595,11 +595,7 @@ impl AppState {
                         account.email.clone()
                     },
                     needs_sign_in,
-                    chip: AccountChipDto {
-                        text: super::view_model::chip_text(account),
-                        accent: account.accent_color.clone(),
-                        photo_url: self.photo_url(account.id, &account.avatar_image, false),
-                    },
+                    chip: self.account_chip_dto(account),
                 }
             })
             .collect();

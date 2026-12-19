@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import type { RowDto } from '../bindings/RowDto';
 import { t } from '../i18n/t';
 import { rowDateLabel } from '../state/dates';
+import { AccountChip } from './AccountChip';
+import { FolderIcon } from './FolderIcon';
 import { Icon } from './Icon';
 
 export interface CellProps {
@@ -32,21 +34,14 @@ export const CELLS: Partial<Record<string, (props: CellProps) => ReactNode>> = {
   from: ({ row }) => <span className="cell col-from">{row.sender}</span>,
   folder: ({ row }) => (
     <span className="cell col-folder">
-      <Icon name={row.folder_kind} />
+      <FolderIcon kind={row.folder_kind} />
       <span>{row.folder_label}</span>
     </span>
   ),
   account: ({ row }) => <span className="cell col-account">{row.account_label}</span>,
   'account-chip': ({ row }) => (
-    <span className="cell col-account-chip">
-      <span
-        className="avatar"
-        style={{ background: row.account_accent || 'var(--accent)' }}
-        title={row.account_label}
-        aria-label={row.account_label}
-      >
-        {row.account_chip}
-      </span>
+    <span className="cell col-account-chip" title={row.account_label} aria-label={row.account_label}>
+      <AccountChip chip={row.account_chip} size={20} />
     </span>
   ),
   subject: ({ row, showPreview, onToggleThread }) => (

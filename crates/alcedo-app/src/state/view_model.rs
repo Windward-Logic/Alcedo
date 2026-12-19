@@ -4,7 +4,8 @@ use std::collections::HashMap;
 
 use alcedo_core::{
     Account, AccountId, Address, Envelope, Folder, FolderId, MessageId, MessageListMode,
-    SpecialUse, avatar_from_label, folder_display_name, participant_summary, sanitize_avatar_text,
+    SpecialUse, avatar_from_label, folder_display_name, participant_summary, sanitize_accent_color,
+    sanitize_avatar_text,
 };
 use alcedo_i18n::{ntr, tr};
 use chrono::{DateTime, TimeZone, Utc};
@@ -16,9 +17,9 @@ use super::selecting::action_context;
 use super::{AppState, Outcome};
 use crate::actions::{header_dto, selection_bar_dto};
 use crate::contract::{
-    AccountDto, AddressDto, AuthNoticeDto, DateDto, FocusDto, FolderKind, FolderNodeDto,
-    FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto, SelectionDto,
-    StatusDto, UnreadDto, ViewKey,
+    AccountChipDto, AccountDto, AddressDto, AuthNoticeDto, DateDto, FocusDto, FolderKind,
+    FolderNodeDto, FolderTreeDto, ListMeta, PatchKind, PersonalFoldersDto, ReaderDto, RowDto,
+    SelectionDto, StatusDto, UnreadDto, ViewKey,
 };
 use crate::date_label::label_kind;
 use crate::folder_bar::{FolderTreeEntry, build_grouped_folder_tree, order_accounts};
@@ -32,7 +33,13 @@ use crate::status_text::{
 /// See [`AppState::row_names`].
 pub(super) struct RowNames<'a> {
     folders: HashMap<FolderId, &'a Folder>,
-    accounts: HashMap<AccountId, &'a Account>,
+    accounts: HashMap<AccountId, RowAccount<'a>>,
+}
+
+/// The chip is built once per account: naming its photo hashes the whole image.
+struct RowAccount<'a> {
+    account: &'a Account,
+    chip: AccountChipDto,
 }
 
 pub(super) fn date_dto<Tz: TimeZone>(date: DateTime<Utc>, now: &DateTime<Tz>) -> DateDto {
@@ -82,15 +89,28 @@ impl AppState {
     pub(super) fn account_dtos(&self) -> Vec<AccountDto> {
         self.ordered_accounts()
             .into_iter()
-            .map(|account| AccountDto {
-                id: account.id,
-                label: account.label().to_string(),
-                email: account.email.clone(),
-                accent: account.accent_color.clone(),
-                avatar_text: chip_text(account),
-                photo_url: self.photo_url(account.id, &account.avatar_image, false),
+            .map(|account| {
+                let chip = self.account_chip_dto(account);
+                AccountDto {
+                    id: account.id,
+                    label: account.label().to_string(),
+                    email: account.email.clone(),
+                    accent: chip.accent,
+                    avatar_text: chip.text,
+                    photo_url: chip.photo_url,
+                }
             })
             .collect()
+    }
+
+    /// An account's chip as it is saved: its photo, else its letters on its
+    /// colour.
+    pub(super) fn account_chip_dto(&self, account: &Account) -> AccountChipDto {
+        AccountChipDto {
+            text: chip_text(account),
+            accent: account.accent_color.clone(),
+            photo_url: self.photo_url(account.id, &account.avatar_image, false),
+        }
     }
 
     pub(super) fn folder_tree_dto(&self, account: alcedo_core::AccountId) -> FolderTreeDto {
@@ -323,7 +343,10 @@ impl AppState {
             accounts: self
                 .accounts
                 .iter()
-                .map(|account| (account.id, account))
+                .map(|account| {
+                    let chip = self.account_chip_dto(account);
+                    (account.id, RowAccount { account, chip })
+                })
                 .collect(),
         }
     }
@@ -339,8 +362,16 @@ impl AppState {
         let mut row = RowDto {
             folder_label: folder.map_or_else(|| tr!("Unknown"), |f| folder_display_name(f)),
             folder_kind: FolderKind::from(folder.map_or(&SpecialUse::Other, |f| &f.special)),
-            account_label: account.map_or_else(|| tr!("Unknown"), |a| a.label().to_string()),
-            account_chip: account.map_or_else(|| "?".to_string(), |a| chip_text(a)),
+            account_label: account
+                .map_or_else(|| tr!("Unknown"), |a| a.account.label().to_string()),
+            account_chip: account.map_or_else(
+                || AccountChipDto {
+                    text: "?".to_string(),
+                    accent: sanitize_accent_color(&envelope.account_accent),
+                    photo_url: None,
+                },
+                |a| a.chip.clone(),
+            ),
             deleted: envelope.deleted_at.map(|at| date_dto(at, now)),
             id: envelope.id,
             sender: envelope
@@ -359,7 +390,6 @@ impl AppState {
             seen: envelope.seen,
             flagged: envelope.flagged,
             has_attachments: envelope.has_attachments,
-            account_accent: envelope.account_accent.clone(),
             selected: self.selection.contains(envelope.id),
             thread_count: 1,
             indent: 0,

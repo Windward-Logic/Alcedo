@@ -287,6 +287,8 @@ pub enum Intent {
     },
     /// A right-click on the list's header.
     OpenColumnMenu,
+    /// GNOME's View Options button, beside the search field.
+    OpenViewOptions,
     /// The expander on a conversation's first row.
     ToggleThread {
         #[cfg_attr(feature = "ts", ts(type = "number"))]

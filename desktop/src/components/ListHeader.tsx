@@ -40,7 +40,6 @@ export interface HeaderToggleProps {
 interface Props extends HeaderActions, HeaderToggleProps {
   columns: ColumnDto[];
   sort: SortDto;
-  hasGutter: boolean;
   /** The width of the rows below, which a scroll bar makes narrower. */
   width: number | undefined;
   /** A width being dragged, before it is saved. */
@@ -50,7 +49,7 @@ interface Props extends HeaderActions, HeaderToggleProps {
   onScrollSideways(left: number): void;
 }
 
-export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, cellsRef, onScrollSideways, toggle, onToggle, ...actions }: Props) {
+export function ListHeader({ columns, sort, width, onPreviewWidth, cellsRef, onScrollSideways, toggle, onToggle, ...actions }: Props) {
   // A resize ends in a click that must not sort, and must not start a drag.
   const resized = useRef(false);
   const movable = columns.map((column) => column.id).filter((id) => id !== FIXED_COLUMN);
@@ -108,7 +107,7 @@ export function ListHeader({ columns, sort, hasGutter, width, onPreviewWidth, ce
         // Tabbing to a header off to the side scrolls this part first.
         onScroll={(event) => onScrollSideways(event.currentTarget.scrollLeft)}
       >
-        {hasGutter && <span className="cell gutter" />}
+        <span className="cell gutter" />
         {columns.map((column, index) => {
           const icon = HEADER_ICONS[column.id];
           const isSorted = sort.column === column.id;

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactionsDto } from '../bindings/ReactionsDto';
 import type { UnsubscribeDto } from '../bindings/UnsubscribeDto';
 import { COPIED_MS, OtpBanner } from './OtpBanner';
-import { ReactionStrip } from './ReactionStrip';
+import { ReactionButton, ReactionChips } from './ReactionStrip';
 import { UnsubscribeButton } from './UnsubscribeButton';
 
 const MESSAGE = 7;
@@ -51,7 +51,7 @@ describe('OtpBanner', () => {
   });
 });
 
-describe('ReactionStrip', () => {
+describe('reactions', () => {
   const quick = ['👍', '❤️', '😂', '🎉', '😮', '😢'];
   const reactions = (overrides: Partial<ReactionsDto> = {}): ReactionsDto => ({
     chips: [
@@ -65,14 +65,14 @@ describe('ReactionStrip', () => {
   });
 
   it('draws a chip per emoji with its count and who reacted', () => {
-    render(<ReactionStrip reactions={reactions()} message={MESSAGE} send={vi.fn()} />);
+    render(<ReactionChips chips={reactions().chips} />);
     expect(screen.getByText('👍 2')).toHaveAttribute('title', 'Priya\nSam');
     expect(screen.getByText('🎉')).toBeInTheDocument();
   });
 
   it('sends the emoji picked and closes the picker', async () => {
     const send = vi.fn();
-    render(<ReactionStrip reactions={reactions()} message={MESSAGE} send={send} />);
+    render(<ReactionButton reactions={reactions()} message={MESSAGE} send={send} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add reaction' }));
     await userEvent.click(screen.getByRole('button', { name: 'Heart' }));
     expect(send).toHaveBeenCalledWith({ type: 'Message', id: MESSAGE, action: { kind: 'react', emoji: '❤️' } });
@@ -80,7 +80,7 @@ describe('ReactionStrip', () => {
   });
 
   it('turns off an emoji the person already sent, and Escape closes the picker', async () => {
-    render(<ReactionStrip reactions={reactions()} message={MESSAGE} send={vi.fn()} />);
+    render(<ReactionButton reactions={reactions()} message={MESSAGE} send={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add reaction' }));
     expect(screen.getByRole('button', { name: 'Celebrate' })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
@@ -89,7 +89,7 @@ describe('ReactionStrip', () => {
 
   it('"More reactions…" sends what was typed, and nothing blank', async () => {
     const send = vi.fn();
-    render(<ReactionStrip reactions={reactions()} message={MESSAGE} send={send} />);
+    render(<ReactionButton reactions={reactions()} message={MESSAGE} send={send} />);
     await userEvent.click(screen.getByRole('button', { name: 'Add reaction' }));
     await userEvent.click(screen.getByRole('button', { name: 'More reactions…' }));
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
@@ -102,7 +102,7 @@ describe('ReactionStrip', () => {
     const off = reactions({
       button: { label: 'Add reaction', is_enabled: false, tooltip: "You can't react to a reaction", emoji: quick, more_label: 'More reactions…' },
     });
-    render(<ReactionStrip reactions={off} message={MESSAGE} send={vi.fn()} />);
+    render(<ReactionButton reactions={off} message={MESSAGE} send={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Add reaction' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     expect(button).toHaveAttribute('title', "You can't react to a reaction");
@@ -114,17 +114,10 @@ describe('ReactionStrip', () => {
     const off = reactions({
       button: { label: 'Add reaction', is_enabled: false, tooltip: "You can't react to a reaction", emoji: quick, more_label: 'More reactions…' },
     });
-    render(<ReactionStrip reactions={off} message={MESSAGE} send={vi.fn()} />);
+    render(<ReactionButton reactions={off} message={MESSAGE} send={vi.fn()} />);
     await userEvent.tab();
     const button = screen.getByRole('button', { name: 'Add reaction' });
     expect(button).toHaveFocus();
     expect(button).toHaveAccessibleDescription("You can't react to a reaction");
-  });
-
-  it('shows nothing for a message with no chips and no button', () => {
-    const { container } = render(
-      <ReactionStrip reactions={reactions({ chips: [], button: null })} message={MESSAGE} send={vi.fn()} />,
-    );
-    expect(container).toBeEmptyDOMElement();
   });
 });

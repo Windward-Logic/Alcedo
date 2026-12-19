@@ -4,8 +4,8 @@ import type { WindowFrame } from './ipc/types';
 import { fakeIpc } from './test/fakeIpc';
 import { applyWindowFrame, watchWindowFrame } from './windowFrame';
 
-const rounded: WindowFrame = { rounded: true, radius_px: 15 };
-const square: WindowFrame = { rounded: false, radius_px: 15 };
+const rounded: WindowFrame = { rounded: true, radius_px: 15, maximized: false, buttons: null };
+const square: WindowFrame = { ...rounded, rounded: false };
 
 describe('window corners', () => {
   it('marks the page rounded with the frame radius', () => {
@@ -16,7 +16,6 @@ describe('window corners', () => {
   });
 
   it('follows the window from its first state through later changes', async () => {
-    const root = document.createElement('div');
     const { ipc } = fakeIpc();
     let tell: (frame: WindowFrame) => void = () => {};
     ipc.windowFrame.mockResolvedValue(rounded);
@@ -24,14 +23,14 @@ describe('window corners', () => {
       tell = onFrame;
       return () => {};
     });
-    watchWindowFrame(ipc, root);
-    await vi.waitFor(() => expect(root.dataset.frame).toBe('rounded'));
+    const onFrame = vi.fn();
+    watchWindowFrame(ipc, onFrame);
+    await vi.waitFor(() => expect(onFrame).toHaveBeenLastCalledWith(rounded));
     tell(square);
-    expect(root.dataset.frame).toBe('square');
+    expect(onFrame).toHaveBeenLastCalledWith(square);
   });
 
   it('stops listening when stopped', async () => {
-    const root = document.createElement('div');
     const { ipc } = fakeIpc();
     const unlisten = vi.fn();
     let tell: (frame: WindowFrame) => void = () => {};
@@ -39,11 +38,12 @@ describe('window corners', () => {
       tell = onFrame;
       return unlisten;
     });
-    const stop = watchWindowFrame(ipc, root);
-    await vi.waitFor(() => expect(root.dataset.frame).toBe('square'));
+    const onFrame = vi.fn();
+    const stop = watchWindowFrame(ipc, onFrame);
+    await vi.waitFor(() => expect(onFrame).toHaveBeenCalledTimes(1));
     stop();
     tell(rounded);
     expect(unlisten).toHaveBeenCalled();
-    expect(root.dataset.frame).toBe('square');
+    expect(onFrame).toHaveBeenCalledTimes(1);
   });
 });

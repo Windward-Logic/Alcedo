@@ -30,6 +30,12 @@
   pointer-events: none;
 }
 
+/* Room for the window's own buttons at either end, the title still centred. */
+.contacts-header:has(.window-buttons) h2 {
+  left: 232px;
+  right: 232px;
+}
+
 .contacts-header-end {
   display: flex;
   align-items: center;

@@ -280,6 +280,15 @@ describe('MessageList', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
 
+  it('draws the account photo in the chip column', async () => {
+    const { list } = standardScreen.snapshot;
+    const row = standardScreen.window.rows[0]!;
+    const withPhoto = { ...row, account_chip: { ...row.account_chip, photo_url: 'alcedo-mail://avatar/1' } };
+    renderList({ ...list, columns: [{ ...list.columns[1]!, id: 'account-chip', label: 'Account chip' }], total: 1 }, [withPhoto]);
+    const chip = await screen.findByLabelText(row.account_label);
+    expect(chip.querySelector('img')).toHaveAttribute('src', 'alcedo-mail://avatar/1');
+  });
+
   it('opens a conversation from its expander without selecting the row', async () => {
     const { snapshot, window } = standardScreen.conversations;
     const first = { ...window.rows.find((row) => row.expanded !== null)!, expanded: false };

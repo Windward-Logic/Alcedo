@@ -16,7 +16,13 @@ interface Props {
 /** The list under the search field. The field keeps the keyboard. */
 export function SearchSuggestions({ items, highlighted, onPick }: Props) {
   return (
-    <ul id={SUGGESTION_LIST_ID} className="search-suggestions" role="listbox" aria-label={t('Search operator suggestions')}>
+    <ul
+      id={SUGGESTION_LIST_ID}
+      className="search-suggestions"
+      data-popup
+      role="listbox"
+      aria-label={t('Search operator suggestions')}
+    >
       {items.map((item, index) => (
         <li
           key={index}

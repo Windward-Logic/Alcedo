@@ -27,6 +27,7 @@ import { ComposerSendMenu } from './ComposerSendMenu';
 import { HelpButton } from './HelpButton';
 import { Icon } from './Icon';
 import { RecipientField, type RecipientActions } from './RecipientField';
+import { TitleBar } from './TitleBar';
 import { useFileDrop } from '../state/useFileDrop';
 import './Composer.css';
 
@@ -284,6 +285,8 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
     </label>
   );
 
+  // In a window of its own the composer's top row is the window's title bar.
+  const Header = place === 'window' ? TitleBar : 'header';
   // Focusable, so a click between the fields keeps Escape working.
   return (
     <section
@@ -291,7 +294,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
       tabIndex={-1}
       className={isDropping ? 'composer is-dropping' : 'composer'}
       aria-label={t('Compose')} hidden={!isShown} onKeyDown={onKeyDown}>
-      <header className="composer-header">
+      <Header className="composer-header">
         <button
           type="button"
           className="composer-button"
@@ -352,7 +355,7 @@ export function Composer({ composer, place, fontPx, spellCheck = true, submit, s
           {!isCompact && t('Send')}
         </button>
         {composer.send_menu.length > 0 && <ComposerSendMenu items={composer.send_menu} onChoose={sendAnotherWay} />}
-      </header>
+      </Header>
       {composer.disclosure && (
         <p className="composer-disclosure" role="status">
           {composer.disclosure}

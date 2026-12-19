@@ -34,5 +34,6 @@ export const tauriIpc: Ipc = {
     }),
   onPatch: (onPatch) => listen<Patch>(PATCH_EVENT, (event) => onPatch(event.payload)),
   windowFrame: () => invoke('window_frame'),
+  windowAction: (action) => invoke('window_action', { action }),
   onWindowFrame: (onFrame) => listen<WindowFrame>(FRAME_EVENT, (event) => onFrame(event.payload)),
 };

@@ -3,7 +3,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import type { FolderPickerDto } from '../bindings/FolderPickerDto';
 import type { PickerRowDto } from '../bindings/PickerRowDto';
 import { FolderDisclosure } from './FolderDisclosure';
-import { Icon } from './Icon';
+import { FolderIcon } from './FolderIcon';
 
 interface Props {
   picker: FolderPickerDto;
@@ -138,7 +138,7 @@ export function FolderPickerDialog({ picker, onFilter, onToggle, onAnswer }: Pro
                   onDoubleClick={() => isUsable(row) && onAnswer(row.id)}
                 >
                   <FolderDisclosure row={row} onToggle={onToggle} />
-                  {row.kind && <Icon name={row.kind} />}
+                  {row.kind && <FolderIcon kind={row.kind} />}
                   <span className="folder-name">{row.label}</span>
                 </li>
               ),

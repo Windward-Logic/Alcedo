@@ -46,7 +46,7 @@ async function rowMenuShown(page) {
 /** Right-clicks the first account's inbox, as GNOME's capture does. */
 async function folderMenuShown(page) {
   await openMailShown(page);
-  await page.mouse.click(89, 150, { button: 'right' });
+  await page.mouse.click(89, 118, { button: 'right' });
   await page.waitForSelector('.menu');
 }
 

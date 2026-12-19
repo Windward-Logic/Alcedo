@@ -19,7 +19,7 @@ use tauri::{
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 
-use alcedo_app::contract::ThemeName;
+use alcedo_app::contract::{AccentPaintDto, ThemeName};
 use alcedo_app::help_sections::HelpPageSections;
 use alcedo_app::window_state::{Place, RestorePlan};
 use alcedo_i18n::tr;
@@ -27,6 +27,7 @@ use tauri::Url;
 
 use crate::bridge::BridgeHandle;
 use crate::webview_policy::{TrustedOrigins, may_load, may_show_in_help_window};
+use crate::window_frame;
 
 /// Label of the main window.
 pub const MAIN_WINDOW: &str = "main";
@@ -174,6 +175,10 @@ pub fn set_frame_theme(app: &AppHandle, theme: Option<ThemeName>) -> tauri::Resu
     Ok(())
 }
 
+/// On Linux a window is built hidden, and [`window_frame`] shows it once its
+/// title bar is settled: GTK cannot change the bar of a window already shown.
+const SHOWN_BY_FRAME: bool = cfg!(target_os = "linux");
+
 /// A window on the app's own page, with the rules every window of the app
 /// keeps: only the app's pages and the mail origin's documents load, and a
 /// link that asks for a new window becomes `OpenLink`.
@@ -195,7 +200,8 @@ fn mail_window<'a, M: Manager<Wry>>(
             bridge.link_clicked(url.to_string());
             NewWindowResponse::Deny
         })
-        .theme(frame_theme_now(manager));
+        .theme(frame_theme_now(manager))
+        .visible(!SHOWN_BY_FRAME);
     // Rows are dragged onto folders with the page's own drag and drop, which
     // Windows only delivers with Tauri's file-drop handler off, so there the
     // handler stays off and a file dropped on the window is refused by the page
@@ -279,7 +285,7 @@ pub fn show_composer_window(
             bridge.composer_window_closing(composer);
         }
     });
-    Ok(())
+    window_frame::install_and_show(&window)
 }
 
 /// The window `label` of the mail `message`, named `title`; one already open
@@ -309,7 +315,7 @@ pub fn show_message_window(
             bridge.message_window_closing(message);
         }
     });
-    Ok(())
+    window_frame::install_and_show(&window)
 }
 
 /// The mail left its window `label` (deleted, moved, or the window was
@@ -333,12 +339,14 @@ pub fn close_composer_window(app: &AppHandle, label: &str) -> tauri::Result<()> 
 /// Show the help window at `url` (from `webview_policy::help_page_url`):
 /// the open one is moved there and brought forward, as GNOME presents its
 /// one help window again; else it is built. It stands over the main window
-/// and goes with it. `sections` are the ones extensions added to the served
+/// and goes with it. Its title bar is in the `accent` it opens with, the one
+/// system bar left on Linux. `sections` are the ones extensions added to the served
 /// page: the window may move to them as to a bundled topic.
 pub fn show_help_window(
     app: &AppHandle,
     url: Url,
     sections: &HelpPageSections,
+    accent: &AccentPaintDto,
 ) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(HELP_WINDOW) {
         window.navigate(url)?;
@@ -364,7 +372,8 @@ pub fn show_help_window(
         .on_new_window(|_, _| NewWindowResponse::Deny)
         // A dropped file would ask to load it; nothing here takes one.
         .disable_drag_drop_handler()
-        .theme(frame_theme_now(app));
+        .theme(frame_theme_now(app))
+        .visible(!SHOWN_BY_FRAME);
     let builder = match app.get_webview_window(MAIN_WINDOW) {
         Some(main) => builder.parent(&main)?,
         None => builder,
@@ -377,9 +386,10 @@ pub fn show_help_window(
             &window,
             crate::webkit_ipc::MainFrameRule::HelpPage(sections.clone()),
         )?;
+        window_frame::install_accent_bar_and_show(&window, accent)?;
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = &window;
+    let _ = (&window, accent);
     Ok(())
 }
 

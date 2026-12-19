@@ -14,6 +14,7 @@ import { BUTTON_SLOT, layoutColumns, type Layout } from '../state/layoutColumns'
 import { LIST_SCOPE_ATTRIBUTE } from '../state/shortcuts';
 import { useListRows } from '../state/useListRows';
 import type { Point } from './ContextMenu';
+import { Icon } from './Icon';
 import { CELLS, type CellProps } from './ListCells';
 import { ListHeader, type HeaderActions, type HeaderToggleProps } from './ListHeader';
 import { SelectionBar } from './SelectionBar';
@@ -124,13 +125,18 @@ export function MessageList({
       aria-rowcount={list.total}
       aria-multiselectable
       {...{ [LIST_SCOPE_ATTRIBUTE]: true }}
-      style={{ '--list-columns': layout.template, '--button-slot': `${BUTTON_SLOT}px` } as CSSProperties}
+      style={
+        {
+          '--list-columns': layout.template,
+          '--button-slot': `${BUTTON_SLOT}px`,
+          '--list-inset': `${layout.inset}px`,
+        } as CSSProperties
+      }
     >
       {list.selection.bar && <SelectionBar bar={list.selection.bar} onRun={onRunAction} />}
       <ListHeader
         columns={layout.columns}
         sort={list.sort}
-        hasGutter={layout.hasGutter}
         width={Number.isFinite(width) ? width : undefined}
         cellsRef={headerRef}
         onScrollSideways={(left) => scrollSideways(scrollRef.current, left)}
@@ -201,6 +207,7 @@ function Row({
     row.seen ? 'seen' : 'unread',
     row.selected ? 'selected' : '',
     row.indent > 0 ? 'thread-child' : '',
+    row.expanded ? 'thread-parent' : '',
   ].join(' ');
   return (
     <div
@@ -217,7 +224,9 @@ function Row({
         onOpenMenu(row.id, { x: event.clientX, y: event.clientY });
       }}
     >
-      {layout.hasGutter && <span className="cell gutter" />}
+      <span className="cell gutter" title={t('Drag to a folder')}>
+        <Icon name="dragHandle" />
+      </span>
       {layout.columns.map((column) => {
         const Cell = CELLS[column.id];
         return Cell && <Cell key={column.id} {...{ row, showPreview, onSetSeen, onSetFlagged, onToggleThread }} />;

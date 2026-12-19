@@ -4,11 +4,17 @@
 .search-row {
   display: flex;
   align-items: center;
-  padding-right: 0.4rem;
+  gap: 8px;
+  padding: 0 0.4rem;
 }
 
+/* No wider than it needs, so the bar keeps room to grab the window by. Gives
+   way first in a narrow window, so the window's buttons stay in it. */
 .search-row .search-field {
-  flex: 1;
+  position: relative;
+  flex: 0 1 440px;
+  min-width: 0;
+  margin: 5px 0;
 }
 
 .search-help {

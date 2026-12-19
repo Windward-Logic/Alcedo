@@ -87,6 +87,9 @@ pub struct SettingsDto {
     pub keyboard_shortcut_overrides: Vec<String>,
     /// Whether the app rail beside the folder pane shows.
     pub rail_visible: bool,
+    /// GNOME's `folders-docked`: the folder pane stands beside the list.
+    /// Off hides it (the desktop has no slide-out).
+    pub folders_docked: bool,
     /// GNOME's `activity-log-limit`: the most entries the log keeps (50 to 2000).
     pub activity_log_limit: u16,
     /// GNOME's `activity-log-filter`: the kinds shown, one bit each.
@@ -171,6 +174,7 @@ impl Default for SettingsDto {
             message_list_mode: MessageListMode::Conversation,
             keyboard_shortcut_overrides: Vec::new(),
             rail_visible: true,
+            folders_docked: true,
             activity_log_limit: LIMIT_DEFAULT as u16,
             activity_log_filter: FILTER_MASK_ALL,
             compose_format: BodyFormat::Plain,
@@ -315,6 +319,7 @@ pub enum SettingChange {
     TrackingPixelUrl(String),
     FolderPaneAccounts(FolderPaneAccounts),
     RailVisible(bool),
+    FoldersDocked(bool),
     /// Entries, 50 to 2000; a lower limit drops the oldest at once.
     ActivityLogLimit(u16),
     /// The text as typed ("exe, .bat cmd"); Rust splits it as GNOME does.

@@ -7,6 +7,7 @@ import { useCallback, useRef } from 'react';
 import type { Intent } from './bindings/Intent';
 import { Composer } from './components/Composer';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { PlainTitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { t } from './i18n/t';
 import { sendIntent, useIpc } from './ipc/context';
@@ -35,7 +36,14 @@ export function PopOutApp({ composer: id }: { composer: number }) {
   // The main window tells Rust the system's theme; every window applies
   // what Rust answers.
   useAppearance(screen?.appearance);
-  if (!screen) return <div className="starting">{t('Loading…')}</div>;
+  if (!screen) {
+    return (
+      <div className="window">
+        <PlainTitleBar />
+        <div className="starting">{t('Loading…')}</div>
+      </div>
+    );
+  }
   // Gone once it is sent or discarded; Rust closes the window then.
   const composer = screen.windows.find((open) => open.id === id);
   if (!composer) return <div className="starting" />;

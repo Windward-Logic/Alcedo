@@ -1,6 +1,21 @@
+import composeArt from '../assets/rail/alcedo-compose.png';
+import contactsArt from '../assets/rail/alcedo-contacts.png';
+import mailArt from '../assets/rail/alcedo-mail.png';
 import type { SpaceDto } from '../bindings/SpaceDto';
+import { extensionRegistry } from '../extension/registry';
 import { t } from '../i18n/t';
 import { Icon } from './Icon';
+
+/** A rail button's colour picture. The button carries the name. */
+function RailArt({ src }: { src: string }) {
+  return <img className="rail-art" src={src} alt="" draggable={false} />;
+}
+
+/** The picture its extension gives the space, or else the line icon Rust names. */
+function SpaceIcon({ space }: { space: SpaceDto }) {
+  const art = extensionRegistry.spaceArtOf(space.extension, space.space);
+  return art === null ? <Icon name={space.icon} /> : <RailArt src={art} />;
+}
 
 /** Far-left strip: Compose, then the spaces: Mail, Contacts and the
  * extensions' own (none without an extension). */
@@ -33,7 +48,7 @@ export function AppRail({
         aria-label={t('Compose')}
         onClick={() => onRun('app.compose')}
       >
-        <Icon name="compose" />
+        <RailArt src={composeArt} />
       </button>
       <button
         type="button"
@@ -43,7 +58,7 @@ export function AppRail({
         title={t('Mail')}
         onClick={() => onRun('app.show-mail')}
       >
-        <Icon name="mail" />
+        <RailArt src={mailArt} />
       </button>
       <button
         type="button"
@@ -53,7 +68,7 @@ export function AppRail({
         title={t('Contacts')}
         onClick={() => onRun('app.contacts')}
       >
-        <Icon name="contacts" />
+        <RailArt src={contactsArt} />
       </button>
       {spaces.map((space) => {
         const shown = space.action === shownSpace;
@@ -67,7 +82,7 @@ export function AppRail({
             title={space.title}
             onClick={() => onRun(space.action)}
           >
-            <Icon name={space.icon} />
+            <SpaceIcon space={space} />
           </button>
         );
       })}

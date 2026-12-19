@@ -8,11 +8,11 @@ use alcedo_app::contract::{
     Intent, ListWindow, RecipientPickerPageDto, RecipientPickerTab, RecipientSuggestionDto,
     SearchSuggestionDto, Snapshot, ViewKey,
 };
-use tauri::State;
 use tauri::ipc::InvokeBody;
+use tauri::{State, WebviewWindow};
 
 use crate::bridge::BridgeHandle;
-use crate::window_frame::{FrameState, WindowFrame};
+use crate::window_frame::{self, WindowAction, WindowFrame};
 
 /// The whole screen. Called at start, after a page reload and whenever the
 /// webview sees a gap in the patch numbers.
@@ -122,9 +122,17 @@ pub async fn attach_pasted(
         .map_err(|err| err.to_string())
 }
 
-/// Whether the page rounds its bottom corners now; later changes arrive as
-/// `alcedo://window-frame` events.
+/// The corners and window buttons the calling window's page draws now; later
+/// changes arrive as `alcedo://window-frame` events. Not `async`: Tauri runs it
+/// on the main thread, where GTK must be asked.
 #[tauri::command]
-pub fn window_frame(frame: State<'_, FrameState>) -> WindowFrame {
-    frame.current()
+pub fn window_frame(window: WebviewWindow) -> Result<WindowFrame, String> {
+    window_frame::current(&window).map_err(|err| err.to_string())
+}
+
+/// The page's own title bar was used: move, minimise, maximise or close the
+/// calling window, never another.
+#[tauri::command]
+pub fn window_action(window: WebviewWindow, action: WindowAction) -> Result<(), String> {
+    window_frame::carry_out(&window, action).map_err(|err| err.to_string())
 }

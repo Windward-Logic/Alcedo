@@ -48,7 +48,7 @@ use crate::platform::fakes::Recording;
 use crate::platform::real;
 use crate::sign_in::{self, SignInSetup};
 use crate::webview_policy::{MAIL_SCHEME, TrustedOrigins, app_origin, mail_origin};
-use crate::window_frame::{self, FrameState};
+use crate::window_frame;
 use crate::{
     HelpPage, local_files, mail_resource_handler, main_window_events, origin_guarded_commands,
     secret_stores, settings_store, windows,
@@ -592,8 +592,8 @@ fn start_bridge_and_window(
 }
 
 /// The main window ([`windows::open_main_window`]), with what only it has:
-/// its size, place and maximised state from the last run, rounded corners,
-/// and its events told to the bridge.
+/// its size, place and maximised state from the last run, and its events told
+/// to the bridge.
 fn open_main_window(
     app: &AppHandle,
     bridge: BridgeHandle,
@@ -622,17 +622,7 @@ fn open_main_window(
         placing,
         window_is_dark,
     }));
-    // The same frame state on a rebuilt window: the page reads it by command.
-    let frame = match app.try_state::<FrameState>() {
-        Some(frame) => frame.inner().clone(),
-        None => {
-            let frame = FrameState::default();
-            app.manage(frame.clone());
-            frame
-        }
-    };
-    #[cfg(target_os = "linux")]
-    window_frame::install(&window, frame)?;
+    window_frame::install_and_show(&window)?;
     main_window_events::forward(&window, bridge);
     Ok(())
 }

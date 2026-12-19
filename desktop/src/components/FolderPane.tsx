@@ -17,8 +17,10 @@ import { sameView } from '../state/screen';
 import { AccountChip } from './AccountChip';
 import { AccountSwitcher } from './AccountSwitcher';
 import type { Point } from './ContextMenu';
+import { FolderIcon } from './FolderIcon';
 import { hasIcon, Icon } from './Icon';
 import { PaneDivider } from './PaneDivider';
+import { useWindowHandle } from './TitleBar';
 import './FolderPane.css';
 
 /** What an account heading carries while it is dragged onto another. */
@@ -101,6 +103,7 @@ export function FolderPane({
   const [dragged, setDragged] = useState<{ from: number; width: number } | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
   const shownWidth = dragged && dragged.from === width ? dragged.width : width;
+  const windowHandle = useWindowHandle();
   const treeOf = new Map(trees.map((tree) => [tree.account, tree]));
   const accountOf = new Map(accounts.map((account) => [account.id, account]));
   const everything: ViewKey = { kind: 'everything' };
@@ -146,7 +149,7 @@ export function FolderPane({
               aria-expanded={group.expanded}
               onClick={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
             >
-              <Icon name="folder" />
+              <FolderIcon kind="other" />
               <span className="folder-name">{group.label}</span>
               {!group.expanded && <Badge count={group.unread} />}
             </button>
@@ -210,7 +213,7 @@ export function FolderPane({
   };
   return (
     <aside className="folder-pane" style={{ width: shownWidth }} aria-label={t('Folders')}>
-      <header className="pane-title">
+      <header className="pane-title" {...windowHandle}>
         {menuButton}
         <span>{t('Alcedo')}</span>
       </header>
@@ -364,7 +367,7 @@ function FolderRow({
         aria-current={selected ? 'true' : undefined}
         onClick={onSelect}
       >
-        <Icon name={node.kind} />
+        <FolderIcon kind={node.kind} />
         <span className="folder-name">{node.name}</span>
         <Badge count={unread} />
       </button>

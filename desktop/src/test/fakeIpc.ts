@@ -7,7 +7,7 @@ import type { RecipientPickerTab } from '../bindings/RecipientPickerTab';
 import type { RecipientSuggestionDto } from '../bindings/RecipientSuggestionDto';
 import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
-import type { FileDragEvent, Ipc, WindowFrame } from '../ipc/types';
+import type { FileDragEvent, Ipc, WindowAction, WindowFrame } from '../ipc/types';
 import { standardScreen } from './screenFixture';
 
 /** An Ipc whose answers come from the recorded screen; `emit` plays a patch. */
@@ -53,7 +53,8 @@ export function fakeIpc(snapshot: Snapshot = standardScreen.snapshot, rows = sta
         listener = null;
       };
     }),
-    windowFrame: vi.fn(async (): Promise<WindowFrame> => ({ rounded: false, radius_px: 15 })),
+    windowFrame: vi.fn(async (): Promise<WindowFrame> => ({ rounded: false, radius_px: 15, maximized: false, buttons: null })),
+    windowAction: vi.fn(async (action: WindowAction) => void action),
     onWindowFrame: vi.fn(async (onFrame: (frame: WindowFrame) => void) => {
       void onFrame;
       return () => {};

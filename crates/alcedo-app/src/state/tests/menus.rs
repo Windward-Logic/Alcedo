@@ -265,7 +265,12 @@ fn assert_toolbar_agrees_with_menus(state: &AppState, when: &str) {
         anchor: MenuAnchor::MainButton,
         ..main_menu_dto(&context)
     };
-    let buttons: Vec<_> = header.main_menu.iter().chain(&header.mail).collect();
+    let buttons: Vec<_> = header
+        .main_menu
+        .iter()
+        .chain(&header.mail)
+        .chain(&header.list)
+        .collect();
     assert!(buttons.len() >= 3, "the toolbar has its buttons: {when}");
     for button in buttons {
         let rule = find(&button.action).expect("a button of the table");
@@ -321,6 +326,57 @@ fn the_toolbar_and_the_menus_agree_for_every_action_in_every_state() {
     });
     session.answer();
     assert_toolbar_agrees_with_menus(&session.state, "a search on screen");
+}
+
+#[test]
+fn the_message_icons_act_on_exactly_one_message_and_the_star_shows_its_state() {
+    let mut session = Session::inbox();
+    let icons = |session: &Session| *session.state.list_meta().header.message.expect("the icons");
+    let enabled = |session: &Session| {
+        let icons = icons(session);
+        [icons.archive, icons.star.button, icons.delete].map(|button| button.enabled)
+    };
+
+    select_rows(&mut session, &[0, 2]);
+    assert_eq!(enabled(&session), [false; 3], "several have their own bar");
+    select_rows(&mut session, &[0]);
+    assert_eq!(enabled(&session), [true; 3]);
+
+    let before = icons(&session).star;
+    let out = run_action(&mut session, &before.button.action);
+    let after = icons(&session).star;
+    assert_ne!(after.state, before.state);
+    assert_ne!(
+        after.button.action, before.button.action,
+        "a press undoes it"
+    );
+    assert!(
+        out.patches.iter().any(|patch| matches!(
+            patch,
+            PatchKind::ListChanged { list } if list.header.message.as_ref().is_some_and(|m| m.star == after)
+        )),
+        "the new state reaches the screen"
+    );
+}
+
+#[test]
+fn view_options_has_the_reading_pane_the_previews_and_the_columns() {
+    let mut session = Session::inbox();
+    session.apply(Intent::OpenViewOptions);
+
+    let menu = snapshot_menu(&session).expect("the menu");
+    let titles: Vec<_> = menu.sections.iter().map(|s| s.title.as_deref()).collect();
+    assert_eq!(titles, [Some("Reading Pane"), None, Some("Columns")]);
+    let actions: Vec<_> = menu.items().map(|item| item.action.as_str()).collect();
+    assert!(actions.starts_with(&[
+        "app.reading-pane-right",
+        "app.reading-pane-bottom",
+        "app.toggle-preview",
+    ]));
+    assert!(actions.contains(&"cols.subject"));
+
+    run_action(&mut session, "app.reading-pane-right");
+    assert_eq!(snapshot_menu(&session), None, "a choice closes it");
 }
 
 #[test]

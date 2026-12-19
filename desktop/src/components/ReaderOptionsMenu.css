@@ -5,7 +5,10 @@
 }
 
 .reader-options-button {
-  padding: 4px 8px;
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 30px;
   border-radius: 8px;
   color: var(--window-fg);
 }

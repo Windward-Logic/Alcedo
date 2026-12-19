@@ -9,11 +9,21 @@ import type { SearchSuggestionDto } from '../bindings/SearchSuggestionDto';
 import type { Snapshot } from '../bindings/Snapshot';
 import type { ViewKey } from '../bindings/ViewKey';
 
-/** Whether the window's bottom corners are rounded (Linux, floating window). */
+export type WindowButton = 'minimize' | 'maximize' | 'close';
+
+/** How the window is framed now (Rust's `window_frame.rs`). */
 export interface WindowFrame {
+  /** Rounded corners: a window floating freely, on Linux. */
   rounded: boolean;
   radius_px: number;
+  maximized: boolean;
+  /** The window buttons the page draws at each end of its title bar; null
+   * where the system draws a title bar of its own. */
+  buttons: { start: WindowButton[]; end: WindowButton[] } | null;
 }
+
+/** What the page's title bar asks of its own window. */
+export type WindowAction = 'drag' | 'minimize' | 'toggle_maximize' | 'close';
 
 /** A file drag over the window, from the system. Positions are in the
  * window's pixels as Tauri reports them. */
@@ -46,6 +56,8 @@ export interface Ipc {
   /** Calls `onPatch` for every patch; resolves to a function that stops it. */
   onPatch(onPatch: (patch: Patch) => void): Promise<() => void>;
   windowFrame(): Promise<WindowFrame>;
-  /** Calls `onFrame` whenever the corners change; resolves to a function that stops it. */
+  /** Moves, minimizes, maximizes or closes this window. */
+  windowAction(action: WindowAction): Promise<void>;
+  /** Calls `onFrame` whenever the frame changes; resolves to a function that stops it. */
   onWindowFrame(onFrame: (frame: WindowFrame) => void): Promise<() => void>;
 }

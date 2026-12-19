@@ -16,15 +16,17 @@ import { ContextMenu, type Point } from './components/ContextMenu';
 import { FolderEditorDialog } from './components/FolderEditorDialog';
 import { FolderPane } from './components/FolderPane';
 import { FolderPickerDialog } from './components/FolderPickerDialog';
-import { MailToolbar, MainMenuButton } from './components/HeaderButtons';
+import { ListHeaderStart, MailToolbar, MainMenuButton, ViewOptionsButton } from './components/HeaderButtons';
 import { MessageList } from './components/MessageList';
 import { PreferencesDialog } from './components/PreferencesDialog';
 import { Reader } from './components/Reader';
+import { ReaderActions } from './components/ReaderActions';
 import { RulesDialog, rulesKeyScope } from './components/RulesDialog';
 import { SearchBar } from './components/SearchBar';
 import { ShortcutsDialog } from './components/ShortcutsDialog';
 import { SourceViewerDialog } from './components/SourceViewerDialog';
 import { StatusBar } from './components/StatusBar';
+import { PlainTitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { ExtensionOverlays } from './extension/ExtensionOverlays';
 import { ExtensionReaderBars } from './extension/ExtensionReaderBars';
@@ -36,16 +38,21 @@ import type { Screen } from './state/screen';
 import { useShortcuts } from './state/shortcuts';
 import { useScreen } from './state/useScreen';
 import { ThemeContext, useAppearance, watchSystemTheme } from './theme';
-import { watchWindowFrame } from './windowFrame';
 
 export function App() {
   const ipc = useIpc();
   const screen = useScreen(ipc);
   useEffect(() => watchSystemTheme((dark) => sendIntent(ipc, { type: 'SetTheme', system_dark: dark })), [ipc]);
-  useEffect(() => watchWindowFrame(ipc), [ipc]);
   useAppearance(screen?.appearance);
   const send = useCallback((intent: Intent) => sendIntent(ipc, intent), [ipc]);
-  if (!screen) return <div className="starting">{t('Loading…')}</div>;
+  if (!screen) {
+    return (
+      <div className="window">
+        <PlainTitleBar />
+        <div className="starting">{t('Loading…')}</div>
+      </div>
+    );
+  }
   return (
     <ThemeContext.Provider value={screen.appearance.theme}>
       <MainWindow screen={screen} send={send} />
@@ -151,6 +158,16 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
   const [menuAt, setMenuAt] = useState<Point>({ x: 0, y: 0 });
   // Contacts or an extension's space takes the mail's place.
   const mailCovered = contacts.pane !== null || spaces.shown !== null;
+  const { header } = screen.list;
+  // At the head of the folder pane, or of the list while that is hidden: it
+  // must stay in reach, and the menu opens under the one there is.
+  const menuButton = header.main_menu.map((button) => (
+    <MainMenuButton key={button.action} button={button} onRun={runAction} />
+  ));
+  const openMenuAt = (at: Point, opens: Intent) => {
+    setMenuAt(at);
+    send(opens);
+  };
   return (
     <div className="window">
       <div className="window-body">
@@ -166,31 +183,31 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         )}
         {/* GNOME's Contacts pane, and a space, cover the folders too. */}
         <div style={mailCovered ? HIDDEN : CONTENTS}>
-          <FolderPane
-            accounts={screen.accounts}
-            needsSignIn={screen.authRequired.map((notice) => notice.account)}
-            trees={screen.folderTrees}
-            picker={screen.accountPicker}
-            unread={screen.unread}
-            pane={screen.folderPane}
-            extensionRows={screen.extensionRows}
-            view={screen.view}
-            width={settings.folder_pane_width}
-            menuButton={screen.list.header.main_menu.map((button) => (
-              <MainMenuButton key={button.action} button={button} onRun={runAction} />
-            ))}
-            send={send}
-            onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
-            onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
-            onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
-            onChooseAccount={(account) => sendAfterBody({ type: 'ChooseAccount', account })}
-            onAddAccount={() => runAction('app.add-account')}
-            onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
-            onOpenMenu={(target, at) => {
-              setMenuAt(at);
-              send({ type: 'OpenFolderMenu', target });
-            }}
-          />
+          {settings.folders_docked && (
+            <FolderPane
+              accounts={screen.accounts}
+              needsSignIn={screen.authRequired.map((notice) => notice.account)}
+              trees={screen.folderTrees}
+              picker={screen.accountPicker}
+              unread={screen.unread}
+              pane={screen.folderPane}
+              extensionRows={screen.extensionRows}
+              view={screen.view}
+              width={settings.folder_pane_width}
+              menuButton={menuButton}
+              send={send}
+              onSelect={(view) => sendAfterBody({ type: 'SelectView', view })}
+              onToggleFolder={(account, path) => send({ type: 'ToggleFolder', account, path })}
+              onToggleAccount={(account) => send({ type: 'ToggleAccount', account })}
+              onChooseAccount={(account) => sendAfterBody({ type: 'ChooseAccount', account })}
+              onAddAccount={() => runAction('app.add-account')}
+              onDropMessage={(folder, id, copy) => send({ type: 'DropOnFolder', folder, id, copy })}
+              onOpenMenu={(target, at) => {
+                setMenuAt(at);
+                send({ type: 'OpenFolderMenu', target });
+              }}
+            />
+          )}
         </div>
         {/* The Contacts pane, or an extension's space, takes the mail's place;
             the mail stays mounted behind it, so a message being written keeps
@@ -198,7 +215,6 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
         <ContactsPane screen={screen} send={send} sendAfterBody={sendAfterBody} runAction={runAction} />
         <ExtensionSpaces spaces={spaces} />
         <main className={'content reading-' + settings.reading_pane} style={mailCovered ? HIDDEN : undefined}>
-          {screen.authBanner && <AuthBanner banner={screen.authBanner} onPress={() => send({ type: 'ReconnectAccount' })} />}
           <SearchBar
             search={screen.list.search}
             view={screen.view}
@@ -206,7 +222,20 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
             selectOnFocus={screen.searchSelectAll}
             send={send}
             onRun={runAction}
+            start={
+              <ListHeaderStart
+                menuButton={menuButton}
+                foldersShown={settings.folders_docked}
+                onShowFolders={(value) => send({ type: 'SetSetting', change: { key: 'folders_docked', value } })}
+                buttons={header.list}
+                syncing={screen.status.sync_busy && screen.view.kind !== 'extension'}
+                onRun={runAction}
+              />
+            }
+            end={<ViewOptionsButton onOpen={(at) => openMenuAt(at, { type: 'OpenViewOptions' })} />}
           />
+          {/* Under the search row, which is the window's title bar. */}
+          {screen.authBanner && <AuthBanner banner={screen.authBanner} onPress={() => send({ type: 'ReconnectAccount' })} />}
           <div className="panes">
             <MessageList
               list={screen.list}
@@ -238,17 +267,24 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
               <Reader
                 reader={screen.reader}
                 placeholder={screen.list.selection.placeholder}
-                toolbar={<MailToolbar
-                    label={screen.list.header.mail_label}
-                    buttons={screen.list.header.mail}
-                    onRun={runAction}
-                    onOpenMenu={(action, at) => {
-                      const opens = BUTTON_MENUS[action];
-                      if (!opens) return;
-                      setMenuAt(at);
-                      send(opens);
-                    }}
-                  />}
+                toolbar={
+                  <div className="reader-bar">
+                    <MailToolbar
+                      label={header.mail_label}
+                      buttons={header.mail}
+                      onRun={runAction}
+                      onOpenMenu={(action, at) => {
+                        const opens = BUTTON_MENUS[action];
+                        if (opens) openMenuAt(at, opens);
+                      }}
+                    />
+                    <ReaderActions
+                      reader={screen.reader}
+                      actions={header.message && { icons: header.message, onRun: runAction }}
+                      send={send}
+                    />
+                  </div>
+                }
                 bars={<ExtensionReaderBars messageId={screen.reader?.id ?? null} />}
                 onLoadRemoteImages={(id) => send({ type: 'LoadRemoteImages', id })}
                 onAlwaysLoadFrom={(emails) => send({ type: 'AlwaysLoadFrom', emails })}

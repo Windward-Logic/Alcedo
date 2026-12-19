@@ -35,13 +35,22 @@
   /* Measured from GNOME's warning mark (`50-auth-banner`). */
   --warning-fg: #9f4700;
   --star: #1e1e1e;
+  /* The folder glyphs' colours, the same in both themes as in GNOME: the text
+     colour mixed into them (.folder-icon) is what suits them to each. */
+  --folder-blue: #3584e4;
+  --folder-teal: #2190a4;
+  --folder-green: #3a944a;
+  --folder-orange: #ed5b00;
+  --folder-red: #e01b24;
+  --folder-purple: #9141ac;
+  --folder-slate: #6f8396;
   font-family: 'Cantarell', 'Inter', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   /* A fourteenth of the root's text size, worked out where it is used. */
   --text-px: calc(1rem / 14);
   color: var(--window-fg);
-  /* See-through: on Linux the window's bottom corners show the desktop when
-     #root is rounded (see windowFrame.ts). */
+  /* See-through: on Linux the window's corners show the desktop when #root is
+     rounded (see windowFrame.ts). */
   background: transparent;
 }
 
@@ -89,7 +98,7 @@ body,
 }
 
 :root[data-frame='rounded'] #root {
-  border-radius: 0 0 var(--window-radius) var(--window-radius);
+  border-radius: var(--window-radius);
 }
 
 button {
@@ -150,13 +159,21 @@ button:disabled {
   border-radius: 8px;
 }
 
-.rail-button .icon {
-  width: 20px;
-  height: 20px;
+.rail-button:enabled:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-.rail-button.active {
+.rail-art,
+.rail-button .icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* GNOME's mark of the space on screen: tinted, with a bar on the left edge. */
+.rail-button.active,
+.rail-button.active:enabled:hover {
   background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
   color: var(--accent);
 }
 
@@ -206,6 +223,11 @@ button:disabled {
   width: 34px;
   padding: 4px;
   background: none;
+}
+
+/* The folder pane is open: GNOME's pressed toggle. */
+.bar-button.icon-only[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .bar-button:enabled:hover {
@@ -258,6 +280,35 @@ button:disabled {
   margin-bottom: 10px;
 }
 
+/* The buttons for writing mail, then the open message's icons at the end; on a
+   row of their own when the pane is narrow. */
+.reader-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.reader-bar .mail-toolbar {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+.reader-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 4px;
+  margin-left: auto;
+}
+
 /* Beside a wide list the pane can be narrower than one button. */
 .mail-toolbar .bar-button {
   max-width: 100%;
@@ -275,8 +326,8 @@ button:disabled {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 6px 10px;
-  margin-bottom: 8px;
+  padding: 3px 10px;
+  margin-bottom: 1px;
   border-radius: 6px;
   border: 1px solid transparent;
 }
@@ -287,7 +338,8 @@ button:disabled {
 }
 
 .account {
-  padding-top: 10px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--border);
 }
 
@@ -296,7 +348,7 @@ button:disabled {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 4px 10px;
+  padding: 3px 10px;
   font-weight: 700;
 }
 
@@ -313,7 +365,7 @@ button:disabled {
 
 .folder-tree {
   list-style: none;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
 }
 
@@ -336,28 +388,45 @@ button:disabled {
   flex: none;
 }
 
+/* The folder pane's rows are tighter than the dialogs' folder lists. */
+.folder-pane .disclosure,
+.folder-pane .disclosure-space {
+  height: 26px;
+}
+
 .folder-button {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: 1;
   min-width: 0;
-  height: 30px;
+  height: 26px;
   padding: 0 8px 0 4px;
   text-align: left;
 }
 
-.folder-button.kind-inbox .icon {
-  color: var(--accent);
+/* A folder's glyph, tinted by kind as in GNOME's sidebar. */
+.folder-icon {
+  display: grid;
+  flex: none;
+  color: color-mix(in srgb, currentColor 65%, transparent);
 }
 
-.folder-button.kind-trash .icon,
-.folder-button.kind-junk .icon {
-  color: #e01b24;
-}
+.folder-icon.tint-inbox,
+.everything > .icon { color: color-mix(in srgb, var(--folder-blue) 85%, currentColor); }
+.folder-icon.tint-drafts { color: color-mix(in srgb, var(--folder-slate) 85%, currentColor); }
+.folder-icon.tint-sent { color: color-mix(in srgb, var(--folder-green) 85%, currentColor); }
+.folder-icon.tint-archive { color: color-mix(in srgb, var(--folder-teal) 85%, currentColor); }
+.folder-icon.tint-junk { color: color-mix(in srgb, var(--folder-orange) 85%, currentColor); }
+.folder-icon.tint-trash { color: color-mix(in srgb, var(--folder-red) 85%, currentColor); }
+.everything.extension-row > .icon { color: color-mix(in srgb, var(--folder-purple) 85%, currentColor); }
 
-.folder-button.kind-sent .icon {
-  color: #26a269;
+/* The pane's glyphs are GNOME's 18 px; its arrows stay small. */
+.folder-pane .folder-icon .icon,
+.everything > .icon,
+.add-account > .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .folder-button:disabled {
@@ -383,7 +452,7 @@ button:disabled {
 }
 
 .pane-footer {
-  padding: 8px 12px;
+  padding: 4px 12px;
 }
 
 .add-account {
@@ -479,7 +548,8 @@ button:disabled {
   overflow: hidden;
   grid-template-columns: var(--list-columns);
   height: 100%;
-  border-left: 3px solid transparent;
+  /* The rows' inset and accent bar, so the columns line up. */
+  padding-left: calc(var(--list-inset) + 3px);
 }
 
 .row {
@@ -490,8 +560,6 @@ button:disabled {
   display: flex;
   height: 30px;
   flex: none;
-  background: var(--header-bg);
-  border-bottom: 1px solid var(--border);
   color: var(--dim-fg);
   font-size: calc(12 * var(--text-px));
   font-weight: 700;
@@ -607,15 +675,26 @@ button:disabled {
 
 .row {
   height: 100%;
+  margin-left: var(--list-inset);
+  padding-left: 3px;
   border-bottom: 1px solid var(--border);
-  border-left: 3px solid transparent;
+  /* GNOME's row: its rule and its accent bar curl at the round corners. */
+  border-radius: 8px;
   cursor: default;
+}
+
+/* An open conversation and its replies read as one block. */
+.row.thread-parent {
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* A reply under its conversation's first row, indented as in GNOME. */
 .row.thread-child {
+  border-radius: 0;
   background: var(--header-bg);
-  border-left-color: var(--border);
+  box-shadow: inset 3px 0 0 var(--border);
 }
 
 .row.thread-child .cell.col-from,
@@ -624,8 +703,9 @@ button:disabled {
 }
 
 .row.selected {
+  border-bottom-color: transparent;
   background: var(--selected-row);
-  border-left-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .row.unread {
@@ -654,14 +734,33 @@ button:disabled {
   padding: 0;
 }
 
+/* GNOME's drag handle: at the gutter's end, drawn for the row under the pointer
+   and the selected ones. The whole row can be dragged. */
+.row .cell.gutter {
+  align-self: stretch;
+  justify-items: end;
+  padding-right: 4px;
+  cursor: grab;
+}
+
+.row .cell.gutter .icon {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.row:hover .cell.gutter .icon,
+.row.selected .cell.gutter .icon {
+  opacity: 0.55;
+}
+
+.row .cell.gutter:hover .icon {
+  opacity: 0.9;
+}
+
 .cell.col-folder {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.cell.col-folder .icon {
-  flex: none;
 }
 
 .cell.col-folder span {
@@ -1446,7 +1545,6 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 878px;
   height: 34px;
   margin: 5px auto;
   padding: 0 10px;
@@ -1510,11 +1608,12 @@ button:disabled {
 
 .search-suggestions {
   position: absolute;
-  top: 42px;
+  top: calc(100% + 3px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
-  width: min(878px, calc(100% - 16px));
+  /* As wide as the field, but still readable under a squeezed one. */
+  width: max(100%, 220px);
   max-height: 340px;
   margin: 0;
   overflow-y: auto;
@@ -1596,6 +1695,10 @@ button:disabled {
   animation: status-spin 1s linear infinite;
 }
 
+.syncing .icon {
+  animation: status-spin 1s linear infinite;
+}
+
 @keyframes status-spin {
   to {
     transform: rotate(360deg);
@@ -1603,7 +1706,8 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-spinner {
+  .status-spinner,
+  .syncing .icon {
     animation-duration: 4s;
   }
 }

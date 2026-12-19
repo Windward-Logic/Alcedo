@@ -340,6 +340,33 @@ describe('the header, the main menu and the palette', () => {
     emit({ type: 'Settings', settings: { ...fixtureSettings, rail_visible: false } });
     expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
   });
+
+  it('hides the folder pane and keeps the main menu in reach', async () => {
+    const { ipc, emit } = await renderApp();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Folders' }));
+    expect(ipc.intent.mock.calls).toEqual([[{ type: 'SetSetting', change: { key: 'folders_docked', value: false } }]]);
+    emit({ type: 'Settings', settings: { ...fixtureSettings, folders_docked: false } });
+    expect(screen.queryByRole('complementary', { name: 'Folders' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Main Menu' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Show Folders' })).toBeInTheDocument();
+  });
+
+  it('runs each button around the search field and over the message', async () => {
+    const { ipc } = await renderApp();
+    const bar = within(screen.getByRole('region', { name: 'Message' })).getByRole('group', { name: 'Message' });
+    const press = (button: HTMLElement) => userEvent.click(button);
+    await press(screen.getByRole('button', { name: 'Sync Folder' }));
+    await press(screen.getByRole('button', { name: 'View Options' }));
+    for (const name of ['Archive', 'Star', 'Delete']) await press(within(bar).getByRole('button', { name }));
+    const runs = (id: string) => [{ type: 'RunAction', id }];
+    expect(ipc.intent.mock.calls).toEqual([
+      runs('win.mail-sync-folder'),
+      [{ type: 'OpenViewOptions' }],
+      runs('win.mail-archive'),
+      runs('win.mail-star'),
+      runs('win.mail-delete'),
+    ]);
+  });
 });
 
 describe('the sign-in banner', () => {
@@ -482,6 +509,24 @@ describe('App extensions', () => {
       expect(unmounts).toBe(1);
       expect(screen.getByRole('grid')).toBeVisible();
       expect(rail.getByRole('button', { name: 'Mail' })).toHaveAttribute('aria-current', 'page');
+    } finally {
+      extensionRegistry.install([], () => {});
+    }
+  });
+
+  it('a_space_has_its_extensions_picture_on_the_rail_or_else_the_line_icon', async () => {
+    extensionRegistry.install([{ name: 'a', spaceArt: { drawn: '/drawn.png' } }], () => {});
+    try {
+      const { emit } = await renderApp();
+      const space = (id: string) =>
+        ({ action: `space:a:${id}`, extension: 'a', space: id, title: id, icon: 'calendar' }) as const;
+      emit({ type: 'Spaces', spaces: { spaces: [space('drawn'), space('plain')], shown: null } });
+      const drawn = screen.getByRole('button', { name: 'drawn' });
+      expect(drawn.querySelector('img')).toHaveAttribute('src', '/drawn.png');
+      expect(drawn.querySelector('svg')).toBeNull();
+      const plain = screen.getByRole('button', { name: 'plain' });
+      expect(plain.querySelector('svg')).not.toBeNull();
+      expect(plain.querySelector('img')).toBeNull();
     } finally {
       extensionRegistry.install([], () => {});
     }

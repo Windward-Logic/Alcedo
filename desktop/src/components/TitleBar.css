@@ -1,0 +1,79 @@
+/* The window's own title bar (Linux): GNOME's round window buttons at the end
+   of a page's top row, which is also the window's handle. */
+
+.title-bar {
+  user-select: none;
+}
+
+.title-bar input {
+  user-select: text;
+}
+
+/* Never narrower than its buttons; the middle gives way first. */
+.title-bar-side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: max-content;
+}
+
+.title-bar-side.end {
+  justify-content: flex-end;
+}
+
+.window-buttons {
+  display: flex;
+  flex: none;
+}
+
+.window-buttons button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.window-buttons svg {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.window-buttons button:hover svg {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.window-buttons button:active svg {
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.plain-title-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 46px;
+  padding: 6px;
+}
+
+.plain-title {
+  flex: 1;
+  font-weight: 700;
+  text-align: center;
+}
+
+.message-window-bar {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 6px 0 10px;
+}
+
+.message-window-bar .mail-toolbar {
+  flex: 1;
+  margin: 2px 0 0;
+}

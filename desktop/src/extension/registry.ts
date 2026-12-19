@@ -113,6 +113,12 @@ export class ExtensionRegistry {
     return this.named(extension, 'spaces', space);
   }
 
+  /** The rail picture an extension registered for its space `space`. */
+  spaceArtOf(extension: string, space: string): string | null {
+    const art = this.entries.get(extension)?.extension.spaceArt;
+    return art && Object.hasOwn(art, space) ? (art[space] ?? null) : null;
+  }
+
   /** Every extension's overlay component with its host, in install order. */
   overlays(): Mounted<ExtensionPageProps>[] {
     return [...this.entries.values()].flatMap(({ extension, host }) =>
