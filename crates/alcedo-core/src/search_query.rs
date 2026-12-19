@@ -37,23 +37,47 @@ pub fn parse_search_query(raw: &str) -> SearchQuery {
     query
 }
 
-pub fn fts_match_clause(query: &SearchQuery) -> Option<String> {
-    if query.free.is_empty() && query.exclude.is_empty() && query.subject.is_empty() {
-        return None;
-    }
-    let mut parts = Vec::new();
+/// What to ask the full-text index for. FTS5's `NOT` needs something on its
+/// left, so a query of only excluded words is asked for what to leave out.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FtsFilter {
+    /// Keep the messages this expression matches.
+    Matching(String),
+    /// Leave out the messages this expression matches.
+    Excluding(String),
+}
+
+pub fn fts_filter(query: &SearchQuery) -> Option<FtsFilter> {
     // The `*` lets a term match the start of a word: "jac" finds "Jacob".
-    for term in &query.subject {
-        parts.push(format!("subject:{}*", quote_fts_term(term)));
+    let wanted: Vec<String> = query
+        .subject
+        .iter()
+        .map(|term| format!("subject:{}*", quote_fts_term(term)))
+        .chain(
+            query
+                .free
+                .iter()
+                .map(|term| format!("{}*", quote_fts_term(term))),
+        )
+        .collect();
+    // No `*` here: excluding "pro" must not also hide "project".
+    let unwanted: Vec<String> = query
+        .exclude
+        .iter()
+        .map(|term| quote_fts_term(term))
+        .collect();
+    match (wanted.is_empty(), unwanted.is_empty()) {
+        (true, true) => None,
+        (true, false) => Some(FtsFilter::Excluding(unwanted.join(" OR "))),
+        (false, _) => {
+            let mut expression = wanted.join(" ");
+            for term in unwanted {
+                expression.push_str(" NOT ");
+                expression.push_str(&term);
+            }
+            Some(FtsFilter::Matching(expression))
+        }
     }
-    for term in &query.free {
-        parts.push(format!("{}*", quote_fts_term(term)));
-    }
-    for term in &query.exclude {
-        // FTS5 unary NOT must be adjacent to the term (`-"promo"`, not `- "promo"`).
-        parts.push(format!("-{}", quote_fts_term(term)));
-    }
-    Some(parts.join(" "))
 }
 
 pub fn apply_is_token(raw: &str, token: &str, enabled: bool) -> String {
@@ -450,18 +474,23 @@ mod tests {
     }
 
     #[test]
-    fn fts_match_clause_quotes_punctuation() {
-        let q = parse_search_query("hello:world");
-        assert_eq!(fts_match_clause(&q).as_deref(), Some("\"hello:world\"*"));
-    }
-
-    #[test]
-    fn fts_match_clause_exclude_is_adjacent_not() {
-        let q = parse_search_query("-promo invoice");
-        assert_eq!(
-            fts_match_clause(&q).as_deref(),
-            Some("\"invoice\"* -\"promo\"")
-        );
+    fn fts_filter_expressions() {
+        use FtsFilter::{Excluding, Matching};
+        let cases = [
+            ("hello:world", Some(Matching(r#""hello:world"*"#.into()))),
+            (
+                "-promo invoice -spam",
+                Some(Matching(r#""invoice"* NOT "promo" NOT "spam""#.into())),
+            ),
+            (
+                "-promo -spam",
+                Some(Excluding(r#""promo" OR "spam""#.into())),
+            ),
+            ("is:unread", None),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(fts_filter(&parse_search_query(raw)), expected, "{raw}");
+        }
     }
 
     #[test]

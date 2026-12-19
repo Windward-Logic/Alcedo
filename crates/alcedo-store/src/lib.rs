@@ -654,6 +654,14 @@ mod tests {
             ("subject:jac", 1),
             ("\"with ja\"", 1),
             ("acob", 0),
+            ("jac -dinner", 1),
+            ("jac -lunch", 0),
+            ("-dinner", 1),
+            ("-lunch", 0),
+            ("-dinner -lunch", 0),
+            ("jac -dinner -\"!!!\"", 1),
+            // An excluded word is a whole word, unlike a searched one.
+            ("-lun", 1),
         ] {
             let hits = store.search(query, None, 10).await.expect("search");
             assert_eq!(hits.len(), expected, "{query}");

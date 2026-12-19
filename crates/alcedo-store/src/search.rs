@@ -3,7 +3,7 @@
 use rusqlite::{Connection, types::Value};
 
 use alcedo_core::{
-    Conversation, Envelope, FolderId, FolderToken, fts_match_clause, parse_search_query,
+    Conversation, Envelope, FolderId, FolderToken, FtsFilter, fts_filter, parse_search_query,
 };
 
 use crate::StoreResult;
@@ -21,10 +21,21 @@ fn build_search_where(
     let mut where_parts = vec!["m.deleted = 0".to_string()];
     let mut values: Vec<Value> = Vec::new();
 
-    let fts_clause = fts_match_clause(&parsed);
-    if let Some(fts) = fts_clause.as_ref() {
-        where_parts.push("messages_fts MATCH ?".to_string());
-        values.push(Value::from(fts.clone()));
+    let fts = fts_filter(&parsed);
+    let joins_fts = matches!(fts, Some(FtsFilter::Matching(_)));
+    match fts {
+        Some(FtsFilter::Matching(expression)) => {
+            where_parts.push("messages_fts MATCH ?".to_string());
+            values.push(Value::from(expression));
+        }
+        Some(FtsFilter::Excluding(expression)) => {
+            where_parts.push(
+                "m.id NOT IN (SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?)"
+                    .to_string(),
+            );
+            values.push(Value::from(expression));
+        }
+        None => {}
     }
 
     for term in &parsed.from {
@@ -99,7 +110,7 @@ fn build_search_where(
         }
     }
 
-    let from_clause = if fts_clause.is_some() {
+    let from_clause = if joins_fts {
         "FROM messages_fts
          JOIN messages m ON m.id = messages_fts.rowid
          JOIN accounts a ON a.id = m.account_id
