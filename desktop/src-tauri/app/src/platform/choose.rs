@@ -7,7 +7,7 @@
 //! | tray, notifier, badge | real (talks to the sandbox's fake bus) | real | real |
 //! | file opener, save dialog, clipboard | recording fake | real | real |
 //! | network | real, or fixed by `ALCEDO_E2E_NETWORK` | real | real |
-//! | single instance | `….Demo` | `….Demo` | `dev.alcedo.Desktop`, or `….Db<hash>` on another database |
+//! | single instance | `….Demo` | `….Demo` | `email.alcedo.Desktop`, or `….Db<hash>` on another database |
 //!
 //! `cargo test` builds no back end at all (`guard_tests.rs`). On Windows and
 //! macOS the instance name cannot be scoped, so a demo or another-database run
@@ -18,7 +18,7 @@ use aws_lc_rs::digest;
 
 /// The desktop app's identifier (`tauri.conf.json`); never GNOME's
 /// `email.alcedo.Mail`, nor `dev.alcedo.Mail`, its ID before the rename.
-pub const APP_ID: &str = "dev.alcedo.Desktop";
+pub const APP_ID: &str = "email.alcedo.Desktop";
 
 /// What kind of run this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -170,13 +170,13 @@ mod tests {
     #[test]
     fn a_demo_never_shares_its_instance_name_with_a_real_run() {
         let real = choose(RunKind::Real, Os::Linux, None).instance;
-        assert_eq!(real.as_deref(), Some("dev.alcedo.Desktop"));
+        assert_eq!(real.as_deref(), Some("email.alcedo.Desktop"));
         for kind in [RunKind::Demo, RunKind::E2e] {
             let demo = choose(kind, Os::Linux, None).instance;
-            assert_eq!(demo.as_deref(), Some("dev.alcedo.Desktop.Demo"));
+            assert_eq!(demo.as_deref(), Some("email.alcedo.Desktop.Demo"));
         }
         let demo_on_a_db = choose(RunKind::Demo, Os::Linux, Some("/tmp/a.db")).instance;
-        assert_eq!(demo_on_a_db.as_deref(), Some("dev.alcedo.Desktop.Demo"));
+        assert_eq!(demo_on_a_db.as_deref(), Some("email.alcedo.Desktop.Demo"));
     }
 
     #[test]
@@ -187,8 +187,8 @@ mod tests {
                 .unwrap()
         };
         let first = name("/home/a/alcedo.db");
-        assert!(first.starts_with("dev.alcedo.Desktop.Db"), "{first}");
-        let hash = first.trim_start_matches("dev.alcedo.Desktop.Db");
+        assert!(first.starts_with("email.alcedo.Desktop.Db"), "{first}");
+        let hash = first.trim_start_matches("email.alcedo.Desktop.Db");
         assert_eq!(hash.len(), 8);
         assert!(hash.bytes().all(|byte| byte.is_ascii_hexdigit()));
         assert_eq!(name("/home/a/alcedo.db"), first, "stable");
@@ -201,7 +201,7 @@ mod tests {
         for os in [Os::Windows, Os::Mac] {
             assert_eq!(
                 choose(RunKind::Real, os, None).instance.as_deref(),
-                Some("dev.alcedo.Desktop")
+                Some("email.alcedo.Desktop")
             );
             assert_eq!(choose(RunKind::Real, os, Some("/tmp/a.db")).instance, None);
             assert_eq!(choose(RunKind::Demo, os, None).instance, None);

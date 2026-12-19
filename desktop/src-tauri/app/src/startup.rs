@@ -225,7 +225,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
 }
 
 /// Sets the Wayland app id and X11 class, so docks match the
-/// `dev.alcedo.Desktop.desktop` file; unlike Tauri's `enable_gtk_app_id` it
+/// `email.alcedo.Desktop.desktop` file; unlike Tauri's `enable_gtk_app_id` it
 /// takes no name on the session bus (spike S2).
 #[cfg(target_os = "linux")]
 fn set_program_name() {

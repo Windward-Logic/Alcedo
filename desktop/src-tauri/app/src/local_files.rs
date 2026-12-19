@@ -21,7 +21,7 @@ const OAUTH_CONFIG_FILE: &str = "oauth.toml";
 
 /// The desktop app's own folder under the system's runtime or cache folder:
 /// never GNOME's `alcedo`, whose running app's files it must not wipe.
-const DESKTOP_FOLDER: &str = "dev.alcedo.Desktop";
+const DESKTOP_FOLDER: &str = "email.alcedo.Desktop";
 
 /// The folder local drafts go to. A mock run uses a folder under `config_dir`
 /// and, with no config folder, none at all: it never falls back to the user's
@@ -73,7 +73,7 @@ pub fn oauth_config_file(
 /// A mock run uses a folder under `config_dir` and, with none, no folder at
 /// all; a real run on a database named by `ALCEDO_DB` uses one beside it (as
 /// its drafts), so its wipe never reaches the default run's files. Any other
-/// real run uses `dev.alcedo.Desktop/opened-attachments` under the system's
+/// real run uses `email.alcedo.Desktop/opened-attachments` under the system's
 /// runtime folder (Linux) or else its cache folder (`%LOCALAPPDATA%`,
 /// `~/Library/Caches`).
 pub fn opened_attachments_folder(
@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(
             folder,
             Some(PathBuf::from(
-                "/run/user/1000/dev.alcedo.Desktop/opened-attachments"
+                "/run/user/1000/email.alcedo.Desktop/opened-attachments"
             ))
         );
         assert_ne!(
@@ -296,8 +296,12 @@ mod tests {
     fn wipe_touches_only_the_desktop_folder() {
         let runtime = tempfile::tempdir().unwrap();
         let gnomes = a_file_in(&runtime.path().join("alcedo/opened-attachments"));
-        let beside = a_file_in(&runtime.path().join("dev.alcedo.Desktop/other"));
-        let ours = a_file_in(&runtime.path().join("dev.alcedo.Desktop/opened-attachments"));
+        let beside = a_file_in(&runtime.path().join("email.alcedo.Desktop/other"));
+        let ours = a_file_in(
+            &runtime
+                .path()
+                .join("email.alcedo.Desktop/opened-attachments"),
+        );
         let folder = opened_attachments_folder(false, None, Some(runtime.path()), None).unwrap();
         wipe_opened_attachments(&folder);
         assert!(!ours.exists() && !folder.exists(), "this app's copies go");
@@ -310,7 +314,11 @@ mod tests {
         let config = tempfile::tempdir().unwrap();
         let runtime = tempfile::tempdir().unwrap();
         let database = runtime.path().join("profile/alcedo.db");
-        let real = a_file_in(&runtime.path().join("dev.alcedo.Desktop/opened-attachments"));
+        let real = a_file_in(
+            &runtime
+                .path()
+                .join("email.alcedo.Desktop/opened-attachments"),
+        );
         let by_database = a_file_in(&runtime.path().join("profile/opened-attachments"));
         let demos = a_file_in(&config.path().join("opened-attachments"));
         let folder = opened_attachments_folder(

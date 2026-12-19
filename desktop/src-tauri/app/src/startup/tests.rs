@@ -95,13 +95,16 @@ fn every_run_checks_its_own_instance_name() {
     };
     assert_eq!(
         name(choose::RunKind::Real, None).as_deref(),
-        Some("dev.alcedo.Desktop")
+        Some("email.alcedo.Desktop")
     );
     for kind in [choose::RunKind::Demo, choose::RunKind::E2e] {
-        assert_eq!(name(kind, None).as_deref(), Some("dev.alcedo.Desktop.Demo"));
+        assert_eq!(
+            name(kind, None).as_deref(),
+            Some("email.alcedo.Desktop.Demo")
+        );
     }
     let other = name(choose::RunKind::Real, Some("/tmp/other.db")).unwrap();
-    assert!(other.starts_with("dev.alcedo.Desktop.Db"), "{other}");
+    assert!(other.starts_with("email.alcedo.Desktop.Db"), "{other}");
     let off_linux = choose::choose(choose::RunKind::Demo, Os::Mac, None);
     assert_eq!(instance_check(&off_linux), None);
 }

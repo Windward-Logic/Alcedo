@@ -10,7 +10,7 @@
 //! On Linux with no runtime directory the cache folder (`~/.cache`) stands in,
 //! exactly as GLib's `user_runtime_dir` does for the GNOME app.
 //!
-//! The desktop app keeps its own folder (`dev.alcedo.Desktop/opened-attachments`
+//! The desktop app keeps its own folder (`email.alcedo.Desktop/opened-attachments`
 //! under the same bases, or under its config folder in a demo; chosen by the
 //! desktop crate) and wipes it with [`wipe_opened_attachments_in`], so it never
 //! deletes a running GNOME app's copies. Both name and write copies the same

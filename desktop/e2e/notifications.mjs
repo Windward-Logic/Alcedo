@@ -82,7 +82,7 @@ try {
   expect('body', contact.body, LUNCH);
   expect('buttons', contact.actions, ['default', '', 'mark-read', 'Mark as read', 'delete', 'Delete']);
   expect('urgency', contact.urgency, 1);
-  expect('desktop entry', contact.desktop_entry, 'dev.alcedo.Desktop');
+  expect('desktop entry', contact.desktop_entry, 'email.alcedo.Desktop');
   expect('app', contact.app, 'Alcedo');
 
   // A code mail: the code, and Copy.

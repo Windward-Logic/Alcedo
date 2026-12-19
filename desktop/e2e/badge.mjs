@@ -4,7 +4,7 @@
 // `LauncherEntry` `Update`; nothing signs in and nothing is sent.
 //
 // The app sends the same count under two launcher names (GNOME does too), so
-// only the `application://dev.alcedo.Desktop.desktop` records are read, and
+// only the `application://email.alcedo.Desktop.desktop` records are read, and
 // the bare name is checked to agree.
 //
 // 1. At start the count is the Inbox unread of every account, shown and not
@@ -34,7 +34,7 @@ const expect = (what, got, wanted) => {
   if (JSON.stringify(got) !== JSON.stringify(wanted)) failures.push(`${what}: ${JSON.stringify(got)}, wanted ${JSON.stringify(wanted)}`);
 };
 
-const NAMES = ['application://dev.alcedo.Desktop.desktop', 'application://dev.alcedo.Desktop'];
+const NAMES = ['application://email.alcedo.Desktop.desktop', 'application://email.alcedo.Desktop'];
 /** What the badge was told, in order: [count, visible, urgent] under `uri`. */
 const told = (uri = NAMES[0]) =>
   desktopBusRecords('launcher')

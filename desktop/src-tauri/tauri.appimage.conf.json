@@ -2,11 +2,11 @@
   "bundle": {
     "linux": {
       "deb": {
-        "desktopTemplate": "linux/dev.alcedo.Desktop.desktop"
+        "desktopTemplate": "linux/email.alcedo.Desktop.desktop"
       },
       "appimage": {
         "files": {
-          "/usr/share/icons/hicolor/256x256/apps/dev.alcedo.Desktop.png": "icons/icon.png"
+          "/usr/share/icons/hicolor/256x256/apps/email.alcedo.Desktop.png": "icons/icon.png"
         }
       }
     }

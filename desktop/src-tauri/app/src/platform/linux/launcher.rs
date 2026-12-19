@@ -4,7 +4,7 @@
 //! and others read it; a shell that does not simply ignores it.
 //!
 //! The dock ties the signal to a launcher by its `.desktop` file name, so
-//! the count shows only once a `dev.alcedo.Desktop.desktop` file is installed
+//! the count shows only once a `email.alcedo.Desktop.desktop` file is installed
 //! (Phase 8, or one made by hand) and the window carries the app id
 //! (`set_prgname`, 6.2a).
 //!
@@ -146,14 +146,14 @@ mod tests {
         assert_eq!(
             uris,
             [
-                "application://dev.alcedo.Desktop.desktop",
-                "application://dev.alcedo.Desktop"
+                "application://email.alcedo.Desktop.desktop",
+                "application://email.alcedo.Desktop"
             ]
         );
         for (path, _) in &heard {
             assert_eq!(
                 path,
-                "/com/canonical/unity/launcherentry/dev_alcedo_Desktop"
+                "/com/canonical/unity/launcherentry/email_alcedo_Desktop"
             );
         }
     }

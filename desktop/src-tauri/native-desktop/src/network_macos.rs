@@ -29,7 +29,7 @@ unsafe extern "C" {
 /// Start watching; `changed` gets the state at start and after each change,
 /// on the monitor's own queue.
 pub fn watch(changed: impl Fn(Option<Reach>) + 'static) {
-    let queue = DispatchQueue::new("dev.alcedo.Desktop.network", None);
+    let queue = DispatchQueue::new("email.alcedo.Desktop.network", None);
     let handler = RcBlock::new(move |path: *mut c_void| {
         // SAFETY: the monitor hands its handler a valid `nw_path_t` for the
         // length of the call.

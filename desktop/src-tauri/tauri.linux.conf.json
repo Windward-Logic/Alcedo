@@ -11,9 +11,9 @@
         ],
         "desktopTemplate": "linux/hidden.desktop",
         "files": {
-          "/usr/share/applications/dev.alcedo.Desktop.desktop": "linux/dev.alcedo.Desktop.desktop",
-          "/usr/share/icons/hicolor/256x256/apps/dev.alcedo.Desktop.png": "icons/icon.png",
-          "/usr/share/icons/hicolor/scalable/apps/dev.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
+          "/usr/share/applications/email.alcedo.Desktop.desktop": "linux/email.alcedo.Desktop.desktop",
+          "/usr/share/icons/hicolor/256x256/apps/email.alcedo.Desktop.png": "icons/icon.png",
+          "/usr/share/icons/hicolor/scalable/apps/email.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
         }
       },
       "rpm": {
@@ -25,9 +25,9 @@
         ],
         "desktopTemplate": "linux/hidden.desktop",
         "files": {
-          "/usr/share/applications/dev.alcedo.Desktop.desktop": "linux/dev.alcedo.Desktop.desktop",
-          "/usr/share/icons/hicolor/256x256/apps/dev.alcedo.Desktop.png": "icons/icon.png",
-          "/usr/share/icons/hicolor/scalable/apps/dev.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
+          "/usr/share/applications/email.alcedo.Desktop.desktop": "linux/email.alcedo.Desktop.desktop",
+          "/usr/share/icons/hicolor/256x256/apps/email.alcedo.Desktop.png": "icons/icon.png",
+          "/usr/share/icons/hicolor/scalable/apps/email.alcedo.Desktop.svg": "../src/assets/alcedo.svg"
         }
       }
     }

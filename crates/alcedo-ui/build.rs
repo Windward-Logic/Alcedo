@@ -90,8 +90,11 @@ fn main() {
     let schema_src = manifest_dir.join("../../data/email.alcedo.Mail.gschema.xml");
     let schema_dir = out_dir.join("schemas");
     std::fs::create_dir_all(&schema_dir).expect("create schema dir");
-    std::fs::copy(&schema_src, schema_dir.join("email.alcedo.Mail.gschema.xml"))
-        .expect("copy gschema");
+    std::fs::copy(
+        &schema_src,
+        schema_dir.join("email.alcedo.Mail.gschema.xml"),
+    )
+    .expect("copy gschema");
     let status = Command::new("glib-compile-schemas")
         .arg(&schema_dir)
         .status()

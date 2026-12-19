@@ -110,7 +110,7 @@ try {
   const [item] = await items();
   expect('registrations', registrations(), 1);
   expect('the menu', await fakeDesktop('MenuLabels', gv.s(item.split(' ')[0]), gv.s('/MenuBar')), "(['1:Show Alcedo', '2:Quit'],)");
-  expect('the item id', await property(item, 'Id'), "(<'dev.alcedo.Desktop'>,)");
+  expect('the item id', await property(item, 'Id'), "(<'email.alcedo.Desktop'>,)");
   const title = await waitUntil('the unread count in the title', async () => {
     const text = await property(item, 'Title');
     return /^\(<'Alcedo \(\d+ unread\)'>,\)$/.test(text) && text;

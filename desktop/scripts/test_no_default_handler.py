@@ -86,8 +86,8 @@ class NoDefaultHandler(unittest.TestCase):
             r'WriteRegStr HKCU "Software\Microsoft\Windows\Shell\Associations\UrlAssociations\mailto\UserChoice" "ProgId" "x"',
             r'WriteRegStr HKCU "Software\Classes\mailto\shell\open\command" "" "x"',
             r'DeleteRegKey SHCTX "Software\Classes\\mailto"',
-            "Exec 'xdg-mime default dev.alcedo.Desktop.desktop x-scheme-handler/mailto'",
-            "xdg-settings set default-url-scheme-handler mailto dev.alcedo.Desktop.desktop",
+            "Exec 'xdg-mime default email.alcedo.Desktop.desktop x-scheme-handler/mailto'",
+            "xdg-settings set default-url-scheme-handler mailto email.alcedo.Desktop.desktop",
         ]
         for line in caught:
             with self.subTest(line=line):
@@ -123,7 +123,7 @@ class WindowsInstaller(unittest.TestCase):
         # and Windows ignores case: "alcedo" is the mail store, and the
         # identifier names a folder Tauri's "Delete app data" removes.
         name = windows_product_name().casefold()
-        self.assertNotIn(name, {"alcedo", "dev.alcedo.desktop"})
+        self.assertNotIn(name, {"alcedo", "email.alcedo.desktop"})
 
     def test_hooks_use_only_tauris_macro_names(self):
         defined = set(MACRO_DEFINITION.findall(HOOKS.read_text(encoding="utf-8")))

@@ -3,7 +3,7 @@
   "productName": "Alcedo Desktop",
   "mainBinaryName": "alcedo-desktop",
   "version": "1.0.25",
-  "identifier": "dev.alcedo.Desktop",
+  "identifier": "email.alcedo.Desktop",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
