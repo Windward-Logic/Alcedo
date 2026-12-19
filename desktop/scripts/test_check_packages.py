@@ -118,9 +118,9 @@ class PathRules(unittest.TestCase):
         self.assertEqual(problems, ["/usr/share/locale/de/LC_MESSAGES/alcedo.mo: not on the allow-list"])
 
     def test_a_file_alcedo_pro_owns_is_reported(self):
-        pro = {"/usr/share/applications/dev.alcedo.Mail.desktop"}
-        problems = cp.check_paths([("/usr/share/applications/dev.alcedo.Mail.desktop", False)], self.allowed, pro, self.owner)
-        self.assertEqual(problems, ["/usr/share/applications/dev.alcedo.Mail.desktop: owned by alcedo-pro"])
+        pro = {"/usr/share/applications/email.alcedo.Mail.desktop"}
+        problems = cp.check_paths([("/usr/share/applications/email.alcedo.Mail.desktop", False)], self.allowed, pro, self.owner)
+        self.assertEqual(problems, ["/usr/share/applications/email.alcedo.Mail.desktop: owned by alcedo-pro"])
 
     def test_listed_files_and_the_folders_leading_to_them_pass(self):
         entries = [

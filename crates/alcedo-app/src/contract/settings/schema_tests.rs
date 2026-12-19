@@ -12,7 +12,7 @@ use serde_json::Value;
 use super::*;
 use crate::settings_file::ranged_fields;
 
-const SCHEMA: &str = include_str!("../../../../../data/dev.alcedo.Mail.gschema.xml");
+const SCHEMA: &str = include_str!("../../../../../data/email.alcedo.Mail.gschema.xml");
 
 /// Schema key → settings field.
 const MAPPED: [(&str, &str); 46] = [

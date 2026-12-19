@@ -11,7 +11,7 @@ mod imp {
     use crate::settings;
 
     /// GNOME's id and icon name.
-    const APP_ID: &str = "dev.alcedo.Mail";
+    const APP_ID: &str = "email.alcedo.Mail";
 
     fn tray_look() -> TrayLook {
         TrayLook {

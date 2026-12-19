@@ -196,21 +196,21 @@ install_alcedo() {
 
   echo "Installing to $PREFIX…"
   install_file 755 "$bin" "$PREFIX/bin/alcedo"
-  install_file 644 "$ROOT/data/dev.alcedo.Mail.desktop" \
-    "$PREFIX/share/applications/dev.alcedo.Mail.desktop"
+  install_file 644 "$ROOT/data/email.alcedo.Mail.desktop" \
+    "$PREFIX/share/applications/email.alcedo.Mail.desktop"
   local metainfo
   metainfo="$(mktemp)"
   "$ROOT/scripts/render-metainfo.sh" "$metainfo"
-  install_file 644 "$metainfo" "$PREFIX/share/metainfo/dev.alcedo.Mail.metainfo.xml"
+  install_file 644 "$metainfo" "$PREFIX/share/metainfo/email.alcedo.Mail.metainfo.xml"
   rm -f "$metainfo"
-  install_file 644 "$ROOT/data/dev.alcedo.Mail.gschema.xml" \
-    "$PREFIX/share/glib-2.0/schemas/dev.alcedo.Mail.gschema.xml"
-  install_file 644 "$ROOT/data/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg" \
-    "$PREFIX/share/icons/hicolor/scalable/apps/dev.alcedo.Mail.svg"
+  install_file 644 "$ROOT/data/email.alcedo.Mail.gschema.xml" \
+    "$PREFIX/share/glib-2.0/schemas/email.alcedo.Mail.gschema.xml"
+  install_file 644 "$ROOT/data/icons/hicolor/scalable/apps/email.alcedo.Mail.svg" \
+    "$PREFIX/share/icons/hicolor/scalable/apps/email.alcedo.Mail.svg"
 
   compile_installed_schemas "$PREFIX/share/glib-2.0/schemas"
   if command -v desktop-file-validate >/dev/null 2>&1; then
-    desktop-file-validate "$PREFIX/share/applications/dev.alcedo.Mail.desktop" || true
+    desktop-file-validate "$PREFIX/share/applications/email.alcedo.Mail.desktop" || true
   fi
   refresh_desktop
 }

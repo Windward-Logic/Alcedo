@@ -1,5 +1,5 @@
 //! Preferences the desktop app keeps in its JSON settings file: one field per
-//! key of the GNOME app's GSettings schema (`data/dev.alcedo.Mail.gschema.xml`)
+//! key of the GNOME app's GSettings schema (`data/email.alcedo.Mail.gschema.xml`)
 //! that either app uses, with the schema's defaults (the schema test in
 //! `settings/schema_tests.rs` holds them to it). How a file is read, key by
 //! key, is [`crate::settings_file`]; what a control may change is

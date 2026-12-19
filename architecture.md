@@ -2,7 +2,7 @@
 
 ## Product
 
-- **App ID:** `dev.alcedo.Mail`
+- **App ID:** `email.alcedo.Mail`
 - **Binary:** `alcedo`
 - **Target:** Ubuntu 26.04 LTS, GNOME 50, Wayland
 - **Edition / MSRV:** Rust 2024, rustc 1.93

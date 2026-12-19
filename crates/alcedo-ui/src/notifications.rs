@@ -98,8 +98,8 @@ mod imp {
 
     const NOTIFICATION_ID: &str = "new-mail";
     const DESKTOP_URIS: &[&str] = &[
-        "application://dev.alcedo.Mail.desktop",
-        "application://dev.alcedo.Mail",
+        "application://email.alcedo.Mail.desktop",
+        "application://email.alcedo.Mail",
     ];
     const LAUNCHER_PATH: &str = "/com/canonical/unity/launcherentry/dev_alcedo_Mail";
     const LAUNCHER_INTERFACE: &str = "com.canonical.Unity.LauncherEntry";
@@ -489,7 +489,7 @@ mod imp {
         let notification = gio::Notification::new(&notification_title(envelope));
         let body = notification_body(envelope, otp);
         notification.set_body(Some(&body));
-        notification.set_icon(&gio::ThemedIcon::new("dev.alcedo.Mail"));
+        notification.set_icon(&gio::ThemedIcon::new("email.alcedo.Mail"));
         notification.set_priority(if prominent {
             gio::NotificationPriority::Normal
         } else {
@@ -541,7 +541,7 @@ mod imp {
     ) {
         let notification = gio::Notification::new(title);
         notification.set_body(Some(body));
-        notification.set_icon(&gio::ThemedIcon::new("dev.alcedo.Mail"));
+        notification.set_icon(&gio::ThemedIcon::new("email.alcedo.Mail"));
         notification.set_priority(gio::NotificationPriority::Normal);
         if let Some(message_id) = open_message {
             notification.set_default_action_and_target_value(

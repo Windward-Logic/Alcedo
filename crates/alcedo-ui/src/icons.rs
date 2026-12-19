@@ -10,7 +10,7 @@ use relm4::gtk;
 use relm4::gtk::gio;
 use relm4::gtk::prelude::*;
 
-const RESOURCE_ROOT: &str = "/dev/alcedo/Mail/icons/hicolor/";
+const RESOURCE_ROOT: &str = "/email/alcedo/Mail/icons/hicolor/";
 
 pub const COMPOSE: &str = "alcedo-compose";
 pub const MAIL: &str = "alcedo-mail";

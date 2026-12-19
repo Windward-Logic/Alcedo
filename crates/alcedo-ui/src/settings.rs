@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 pub(crate) const COLLAPSED_SEP: char = '\u{1f}';
 
-const SCHEMA_ID: &str = "dev.alcedo.Mail";
+const SCHEMA_ID: &str = "email.alcedo.Mail";
 
 thread_local! {
     static SETTINGS: gio::Settings = load_settings();
@@ -1937,7 +1937,7 @@ mod tests {
     /// until the user turns them on.
     #[test]
     fn schema_keeps_outbound_tracking_off_by_default() {
-        let schema = include_str!("../../../data/dev.alcedo.Mail.gschema.xml");
+        let schema = include_str!("../../../data/email.alcedo.Mail.gschema.xml");
         for key in ["insert-tracking-pixel", "request-mdn"] {
             let start = schema
                 .find(&format!("<key name=\"{key}\""))
@@ -1952,7 +1952,7 @@ mod tests {
 
     #[test]
     fn schema_send_delay_defaults_off() {
-        let schema = include_str!("../../../data/dev.alcedo.Mail.gschema.xml");
+        let schema = include_str!("../../../data/email.alcedo.Mail.gschema.xml");
         let start = schema
             .find("<key name=\"send-delay-seconds\"")
             .expect("send-delay-seconds missing from schema");

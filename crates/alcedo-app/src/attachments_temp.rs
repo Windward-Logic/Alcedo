@@ -5,7 +5,7 @@
 //! |---------|-----------------------------------------------------|
 //! | Linux   | `$XDG_RUNTIME_DIR/alcedo/opened-attachments`        |
 //! | Windows | `%LOCALAPPDATA%\alcedo\opened-attachments`          |
-//! | macOS   | `~/Library/Caches/dev.alcedo.Mail/opened-attachments` |
+//! | macOS   | `~/Library/Caches/email.alcedo.Mail/opened-attachments` |
 //!
 //! On Linux with no runtime directory the cache folder (`~/.cache`) stands in,
 //! exactly as GLib's `user_runtime_dir` does for the GNOME app.
@@ -94,7 +94,7 @@ pub fn opened_attachments_dir_for(platform: Platform, base: &BaseFolders) -> Pat
         Platform::Windows => base.local_data.join("alcedo").join("opened-attachments"),
         Platform::MacOs => base
             .cache
-            .join("dev.alcedo.Mail")
+            .join("email.alcedo.Mail")
             .join("opened-attachments"),
     }
 }
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(
             opened_attachments_dir_for(Platform::MacOs, &base(None)),
             PathBuf::from("/home/ana/.cache")
-                .join("dev.alcedo.Mail")
+                .join("email.alcedo.Mail")
                 .join("opened-attachments")
         );
     }

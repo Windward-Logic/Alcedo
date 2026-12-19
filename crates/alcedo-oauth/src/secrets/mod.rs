@@ -25,6 +25,7 @@ mod session;
 pub use session::MemoryStore;
 
 /// Secret Service / portal application identifier.
+/// Kept at the pre-rename ID on purpose: it keys stored passwords, so changing it would make every user sign in again.
 pub const APPLICATION: &str = "dev.alcedo.Mail";
 
 /// Kind of credential stored in the keyring.

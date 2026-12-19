@@ -511,7 +511,7 @@ fn build_compose_web_view(
 fn compose_editor_page() -> Option<String> {
     let read = |name: &str| {
         gio::resources_lookup_data(
-            &format!("/dev/alcedo/Mail/compose/{name}"),
+            &format!("/email/alcedo/Mail/compose/{name}"),
             gio::ResourceLookupFlags::NONE,
         )
         .map(|bytes| String::from_utf8_lossy(bytes.as_ref()).into_owned())

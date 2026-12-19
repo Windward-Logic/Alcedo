@@ -17,7 +17,7 @@
 use aws_lc_rs::digest;
 
 /// The desktop app's identifier (`tauri.conf.json`); never GNOME's
-/// `dev.alcedo.Mail`.
+/// `email.alcedo.Mail`, nor `dev.alcedo.Mail`, its ID before the rename.
 pub const APP_ID: &str = "dev.alcedo.Desktop";
 
 /// What kind of run this is.
@@ -214,7 +214,9 @@ mod tests {
         for kind in [RunKind::Real, RunKind::Demo, RunKind::E2e] {
             for db in [None, Some("/tmp/a.db")] {
                 let instance = choose(kind, Os::Linux, db).instance.unwrap();
-                assert!(!instance.starts_with("dev.alcedo.Mail"), "{instance}");
+                for gnome in ["email.alcedo.Mail", "dev.alcedo.Mail"] {
+                    assert!(!instance.starts_with(gnome), "{instance}");
+                }
             }
         }
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>dev.alcedo.Mail</id>
+  <id>email.alcedo.Mail</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Alcedo</name>
@@ -17,9 +17,9 @@
       TLS, and optional Google and Microsoft OAuth.
     </p>
   </description>
-  <launchable type="desktop-id">dev.alcedo.Mail.desktop</launchable>
+  <launchable type="desktop-id">email.alcedo.Mail.desktop</launchable>
   <url type="homepage">@REPOSITORY_URL@</url>
-  <developer id="dev.alcedo">
+  <developer id="email.alcedo">
     <name>Alcedo Contributors</name>
   </developer>
   <screenshots>

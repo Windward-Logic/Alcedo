@@ -6,8 +6,8 @@ fn main() {
     std::fs::create_dir_all(&schema_dir).expect("create schema dir");
 
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../data/dev.alcedo.Mail.gschema.xml");
-    std::fs::copy(&src, schema_dir.join("dev.alcedo.Mail.gschema.xml")).expect("copy gschema");
+        .join("../../data/email.alcedo.Mail.gschema.xml");
+    std::fs::copy(&src, schema_dir.join("email.alcedo.Mail.gschema.xml")).expect("copy gschema");
 
     let status = Command::new("glib-compile-schemas")
         .arg(&schema_dir)

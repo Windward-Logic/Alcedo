@@ -77,7 +77,7 @@ pub fn run(extensions: Extensions) {
     }
 
     alcedo_ui::theme::install_xdg_app_icon();
-    let app = relm4::RelmApp::new("dev.alcedo.Mail");
+    let app = relm4::RelmApp::new("email.alcedo.Mail");
     alcedo_ui::theme::init();
 
     // Mock mode runs on fixture data only: never open (or migrate) the real
