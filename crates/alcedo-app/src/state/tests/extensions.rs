@@ -766,6 +766,19 @@ fn an_inbox_like_view_searches_the_inboxes_and_syncs_every_account() {
 }
 
 #[test]
+fn sync_folder_is_off_in_a_view_with_no_folder_and_in_its_searches() {
+    let enabled = |session: &Session| session.state.list_meta().header.list[0].enabled;
+    for (spec, expected) in [(view(1, "Related"), false), (inbox_like(1), true)] {
+        let (mut session, _fakes) = session_with(ViewKey::Everything, vec![spec]);
+
+        open_view(&mut session, 1);
+        assert_eq!(enabled(&session), expected, "in the view");
+        type_search(&mut session, "sam", SearchScope::Current);
+        assert_eq!(enabled(&session), expected, "searching from it");
+    }
+}
+
+#[test]
 fn section_toggle_reaches_the_extensions() {
     let (mut state, fakes) = with_fakes(plain_state(), Vec::new());
     let toggle = |title: String| Intent::ExtensionSectionToggled { title };

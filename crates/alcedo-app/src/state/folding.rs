@@ -276,13 +276,24 @@ pub(super) fn mark_read<Tz: TimeZone>(
         .extend(ids.into_iter().map(UiCommand::MarkFolderRead));
 }
 
+/// Whether Sync Folder has anything to ask the server about in `view`. A view
+/// like Related has no folder, so its button is off, as in GNOME.
+pub(super) fn can_sync(state: &AppState, view: ViewKey) -> bool {
+    match view {
+        ViewKey::Folder { .. } | ViewKey::Everything => true,
+        ViewKey::Extension { id } => super::extensions::is_inbox_like(state, id),
+        ViewKey::Search => false,
+    }
+}
+
 /// Ask the server for new mail: the folder, or every account.
 pub(super) fn sync_view(state: &AppState, view: ViewKey, out: &mut Outcome) {
+    if !can_sync(state, view) {
+        return;
+    }
     match view {
         ViewKey::Folder { id } => out.commands.push(UiCommand::SyncFolder(id)),
-        ViewKey::Extension { id } if !super::extensions::is_inbox_like(state, id) => {}
-        ViewKey::Search => {}
-        ViewKey::Everything | ViewKey::Extension { .. } => out.commands.extend(
+        ViewKey::Everything | ViewKey::Search | ViewKey::Extension { .. } => out.commands.extend(
             state
                 .accounts
                 .iter()

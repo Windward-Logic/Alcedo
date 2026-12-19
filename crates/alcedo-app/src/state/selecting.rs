@@ -301,10 +301,12 @@ pub(super) fn action_context(state: &AppState) -> ActionContext {
 }
 
 /// The view Sync Folder asks the server about: the one on screen, or the one
-/// a search was started from. None before there is an account to ask.
+/// a search was started from. None before there is an account to ask, and in
+/// a view with nothing to ask about.
 fn sync_view_of(state: &AppState) -> Option<ViewKey> {
     if state.accounts.is_empty() {
         return None;
     }
-    Some(state.search_origin().unwrap_or(state.view))
+    let view = state.search_origin().unwrap_or(state.view);
+    super::folding::can_sync(state, view).then_some(view)
 }
