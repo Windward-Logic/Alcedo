@@ -668,6 +668,60 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn search_by_sender_recipient_and_subject_can_be_negated() {
+        let (store, _dir) = open_test_store().await;
+        let account = sample_account(Uuid::new_v4(), "search@example.com", "#3584e4");
+        store
+            .upsert_account(&account)
+            .await
+            .expect("upsert account");
+        let folders = store
+            .replace_folders(account.id, &[sample_folder(account.id, "INBOX")])
+            .await
+            .expect("folders");
+        let mut lunch = sample_envelope(&account, folders[0].id, 1, "Lunch plans");
+        lunch.from = vec![Address {
+            name: Some("Ann Lee".to_string()),
+            email: "ann@example.com".to_string(),
+        }];
+        let mut invoice = sample_envelope(&account, folders[0].id, 2, "Invoice");
+        invoice.to = vec![Address {
+            name: None,
+            email: "bo@work.test".to_string(),
+        }];
+        store
+            .upsert_envelopes(&[lunch, invoice], None)
+            .await
+            .expect("upsert envelopes");
+
+        let both: &[&str] = &["Invoice", "Lunch plans"];
+        for (query, expected) in [
+            ("-from:ann", &["Invoice"][..]),
+            ("-from:\"Ann Lee\"", &["Invoice"]),
+            ("from:example -from:ann@", &["Invoice"]),
+            ("-to:work.test", &["Lunch plans"]),
+            ("-subject:invoice", &["Lunch plans"]),
+            ("-lunch -subject:invoice", &[]),
+            ("plans -subject:invoice", &["Lunch plans"]),
+            // Excluded subject words are whole words, as other excluded words.
+            ("-subject:inv", both),
+            // Only names and addresses count, not how they are stored.
+            ("from:mai", &[]),
+            ("-from:mai", both),
+        ] {
+            let mut subjects: Vec<String> = store
+                .search(query, None, 10)
+                .await
+                .expect("search")
+                .into_iter()
+                .map(|hit| hit.subject)
+                .collect();
+            subjects.sort();
+            assert_eq!(subjects, expected, "{query}");
+        }
+    }
+
     fn sample_folder_named(account_id: AccountId, name: &str, special: SpecialUse) -> Folder {
         Folder {
             id: FolderId(0),

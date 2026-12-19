@@ -3,7 +3,8 @@
 use rusqlite::{Connection, types::Value};
 
 use alcedo_core::{
-    Conversation, Envelope, FolderId, FolderToken, FtsFilter, fts_filter, parse_search_query,
+    Conversation, Envelope, Exclusion, FolderId, FolderToken, FtsFilter, fts_filter,
+    parse_search_query,
 };
 
 use crate::StoreResult;
@@ -38,13 +39,24 @@ fn build_search_where(
         None => {}
     }
 
-    for term in &parsed.from {
-        where_parts.push("lower(m.from_json) LIKE '%' || lower(?) || '%' ESCAPE '\\'".to_string());
-        values.push(Value::from(escape_like(term)));
-    }
-    for term in &parsed.to {
-        where_parts.push("lower(m.to_json) LIKE '%' || lower(?) || '%' ESCAPE '\\'".to_string());
-        values.push(Value::from(escape_like(term)));
+    let wanted = parsed
+        .from
+        .iter()
+        .map(|term| ("", "from_json", term))
+        .chain(parsed.to.iter().map(|term| ("", "to_json", term)));
+    let unwanted = parsed
+        .exclude
+        .iter()
+        .filter_map(|exclusion| match exclusion {
+            Exclusion::From(term) => Some(("NOT ", "from_json", term)),
+            Exclusion::To(term) => Some(("NOT ", "to_json", term)),
+            Exclusion::Word(_) | Exclusion::Subject(_) => None,
+        });
+    for (negation, column, term) in wanted.chain(unwanted) {
+        where_parts.push(format!("{negation}{}", address_predicate(column)));
+        let pattern = escape_like(term);
+        values.push(Value::from(pattern.clone()));
+        values.push(Value::from(pattern));
     }
     if parsed.has_attachment {
         where_parts.push("m.list_has_attachments = 1".to_string());
@@ -202,6 +214,18 @@ fn folder_sql_predicate() -> String {
         )
     )"
     .to_string()
+}
+
+/// Whether a name or address in `column` holds the term, bound twice. It looks
+/// at the values only: the stored JSON's own keys hold "name" and "email".
+fn address_predicate(column: &'static str) -> String {
+    format!(
+        "EXISTS (
+            SELECT 1 FROM json_each(m.{column}) AS person
+            WHERE lower(json_extract(person.value, '$.name')) LIKE '%' || lower(?) || '%' ESCAPE '\\'
+               OR lower(json_extract(person.value, '$.email')) LIKE '%' || lower(?) || '%' ESCAPE '\\'
+        )"
+    )
 }
 
 fn normalize_folder_name(name: &str) -> String {

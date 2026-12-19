@@ -162,8 +162,9 @@ pub use rules::{
     validate_rule,
 };
 pub use search_query::{
-    FolderToken, FtsFilter, ScopeBake, SearchQuery, apply_is_token, ensure_scope_in_query,
-    fts_filter, hide_special_in_unscoped_search, parse_search_query, query_has_folder_operator,
+    Exclusion, FolderToken, FtsFilter, ScopeBake, SearchQuery, apply_is_token,
+    ensure_scope_in_query, fts_filter, hide_special_in_unscoped_search, parse_search_query,
+    query_has_folder_operator,
 };
 pub use secret_text::SecretText;
 pub use sender::{canonical_email, is_noreply_address, sender_is_blocked};

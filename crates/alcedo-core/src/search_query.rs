@@ -7,7 +7,7 @@ use crate::account::SpecialUse;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchQuery {
     pub free: Vec<String>,
-    pub exclude: Vec<String>,
+    pub exclude: Vec<Exclusion>,
     pub from: Vec<String>,
     pub to: Vec<String>,
     pub subject: Vec<String>,
@@ -21,6 +21,15 @@ pub struct SearchQuery {
     pub larger_than: Option<u64>,
     /// Whole-message size in bytes, strictly less than this (`smaller:1M`).
     pub smaller_than: Option<u64>,
+}
+
+/// Something a search leaves out: `-word`, `-from:`, `-to:` or `-subject:`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Exclusion {
+    Word(String),
+    From(String),
+    To(String),
+    Subject(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,10 +70,15 @@ pub fn fts_filter(query: &SearchQuery) -> Option<FtsFilter> {
         )
         .collect();
     // No `*` here: excluding "pro" must not also hide "project".
+    // Senders and recipients are matched outside the index, by the store.
     let unwanted: Vec<String> = query
         .exclude
         .iter()
-        .map(|term| quote_fts_term(term))
+        .filter_map(|exclusion| match exclusion {
+            Exclusion::Word(term) => Some(quote_fts_term(term)),
+            Exclusion::Subject(term) => Some(format!("subject:{}", quote_fts_term(term))),
+            Exclusion::From(_) | Exclusion::To(_) => None,
+        })
         .collect();
     match (wanted.is_empty(), unwanted.is_empty()) {
         (true, true) => None,
@@ -207,27 +221,34 @@ fn tokenize(raw: &str) -> Vec<String> {
     tokens
 }
 
-fn apply_token(query: &mut SearchQuery, token: &str) {
-    let (exclude, body) = if let Some(rest) = token.strip_prefix('-') {
-        if rest.contains(':') && operator_key(rest).is_some() {
-            (false, token)
-        } else {
-            (true, rest)
-        }
-    } else {
-        (false, token)
+/// Takes `-rest` as something to leave out. False for the operators that
+/// cannot be negated, such as `-is:unread`.
+fn apply_exclusion(query: &mut SearchQuery, rest: &str) -> bool {
+    let exclusion = match split_operator(rest) {
+        None if !rest.is_empty() => Exclusion::Word(rest.to_string()),
+        None => return true,
+        Some((key, value)) if !value.is_empty() => match key.as_str() {
+            "from" => Exclusion::From(strip_quotes(value)),
+            "to" => Exclusion::To(strip_quotes(value)),
+            "subject" => Exclusion::Subject(strip_quotes(value)),
+            _ => return false,
+        },
+        Some(_) => return false,
     };
+    query.exclude.push(exclusion);
+    true
+}
 
-    if exclude {
-        if !body.is_empty() {
-            query.exclude.push(body.to_string());
-        }
+fn apply_token(query: &mut SearchQuery, token: &str) {
+    if let Some(rest) = token.strip_prefix('-')
+        && apply_exclusion(query, rest)
+    {
         return;
     }
 
-    let Some((key, value)) = split_operator(body) else {
-        if !body.is_empty() {
-            query.free.push(body.to_string());
+    let Some((key, value)) = split_operator(token) else {
+        if !token.is_empty() {
+            query.free.push(token.to_string());
         }
         return;
     };
@@ -266,7 +287,7 @@ fn apply_token(query: &mut SearchQuery, token: &str) {
                 query.smaller_than = Some(bytes);
             }
         }
-        _ => query.free.push(body.to_string()),
+        _ => query.free.push(token.to_string()),
     }
 }
 
@@ -307,11 +328,6 @@ fn split_operator(token: &str) -> Option<(String, &str)> {
         return None;
     }
     Some((key.to_ascii_lowercase(), value))
-}
-
-fn operator_key(token: &str) -> Option<&str> {
-    let (key, _) = token.split_once(':')?;
-    if key.is_empty() { None } else { Some(key) }
 }
 
 /// `10`, `10B`, `500K`, `1.5M`, `2GB`. K/M/G are 1024-based.
@@ -439,7 +455,7 @@ mod tests {
     #[test]
     fn exclude_promo_invoice() {
         let q = parse_search_query("-promo invoice");
-        assert_eq!(q.exclude, vec!["promo".to_string()]);
+        assert_eq!(q.exclude, [Exclusion::Word("promo".into())]);
         assert_eq!(q.free, vec!["invoice".to_string()]);
     }
 
@@ -474,6 +490,22 @@ mod tests {
     }
 
     #[test]
+    fn only_sender_recipient_and_subject_operators_can_be_negated() {
+        let query = parse_search_query(r#"-from:"Ann Lee" -to:bo -subject:x -y -is:unread"#);
+        assert_eq!(
+            query.exclude,
+            [
+                Exclusion::From("Ann Lee".into()),
+                Exclusion::To("bo".into()),
+                Exclusion::Subject("x".into()),
+                Exclusion::Word("y".into()),
+            ]
+        );
+        assert_eq!(query.free, ["-is:unread"]);
+        assert_eq!(query.unread, None);
+    }
+
+    #[test]
     fn fts_filter_expressions() {
         use FtsFilter::{Excluding, Matching};
         let cases = [
@@ -486,6 +518,11 @@ mod tests {
                 "-promo -spam",
                 Some(Excluding(r#""promo" OR "spam""#.into())),
             ),
+            (
+                "-subject:promo invoice",
+                Some(Matching(r#""invoice"* NOT subject:"promo""#.into())),
+            ),
+            ("-from:ann -to:bo", None),
             ("is:unread", None),
         ];
         for (raw, expected) in cases {

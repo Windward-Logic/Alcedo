@@ -9,7 +9,7 @@
 //! addresses and body.
 
 use alcedo_core::{
-    Envelope, Folder, FolderId, FolderToken, SearchQuery, SpecialUse,
+    Envelope, Exclusion, Folder, FolderId, FolderToken, SearchQuery, SpecialUse,
     hide_special_in_unscoped_search,
 };
 use chrono::{DateTime, NaiveDate, Utc};
@@ -125,10 +125,12 @@ fn has_words(envelope: &Envelope, query: &SearchQuery) -> bool {
             .iter()
             .all(|term| subject.contains(&term.to_ascii_lowercase()))
         && query.free.iter().all(|term| text_contains(envelope, term))
-        && !query
-            .exclude
-            .iter()
-            .any(|term| text_contains(envelope, term))
+        && !query.exclude.iter().any(|exclusion| match exclusion {
+            Exclusion::Word(term) => text_contains(envelope, term),
+            Exclusion::From(term) => address_contains(envelope, term, true),
+            Exclusion::To(term) => address_contains(envelope, term, false),
+            Exclusion::Subject(term) => subject.contains(&term.to_ascii_lowercase()),
+        })
 }
 
 fn text_contains(envelope: &Envelope, term: &str) -> bool {
@@ -216,6 +218,7 @@ mod tests {
         assert_eq!(invoices.len(), 3);
         assert!(invoices.iter().all(|(s, _)| s.contains("Invoice")));
         assert!(found("invoice -sam", None).is_empty());
+        assert!(found("invoice -from:sam", None).is_empty());
         assert!(found("from:sam subject:kickoff", None).is_empty());
     }
 
