@@ -210,10 +210,14 @@ fn bytes_of_folder(dir: &Path) -> Vec<u8> {
     let mut all = Vec::new();
     for entry in std::fs::read_dir(dir).expect("temp folder") {
         let path = entry.expect("entry").path();
-        // Windows refuses to read SQLite's `-shm` file while the store is
-        // open. It only indexes the journal's pages and holds no content.
-        let is_locked_index = cfg!(windows) && path.to_string_lossy().ends_with("-shm");
-        if path.is_file() && !is_locked_index {
+        // The store's lock file is empty, and Windows refuses to read it
+        // while it is locked.
+        if path.extension().is_some_and(|ext| ext == "lock") {
+            let size = std::fs::metadata(&path).expect("lock file").len();
+            assert_eq!(size, 0, "the lock file holds nothing");
+            continue;
+        }
+        if path.is_file() {
             all.extend(std::fs::read(&path).expect("readable file"));
         }
     }

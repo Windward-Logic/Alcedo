@@ -40,6 +40,9 @@ jobs:
           - os: ubuntu-latest
             python: python3
     runs-on: ${{ matrix.os }}
+    env:
+      # Windows' Python would otherwise read text files as cp1252.
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       # Its own Python: the runners' system Python may refuse `pip install`
@@ -76,16 +79,21 @@ jobs:
         run: |
           cargo test -p alcedo-app --features tray
           cargo clippy -p alcedo-app --features tray --all-targets -- -D warnings
+      # These run even after a failure above, so one run shows every failure.
       - name: Desktop crates test
+        if: ${{ !cancelled() }}
         run: cargo test --no-fail-fast --manifest-path desktop/src-tauri/Cargo.toml
       - name: Desktop crates clippy
+        if: ${{ !cancelled() }}
         run: cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Web front end
+        if: ${{ !cancelled() }}
         working-directory: desktop
         run: |
           npm ci
           npm run check
       - name: Translation checks
+        if: ${{ !cancelled() }}
         run: |
           ${{ matrix.python }} scripts/i18n.py check
           ${{ matrix.python }} scripts/i18n.py --domain alcedo-desktop check
@@ -93,6 +101,7 @@ jobs:
         if: runner.os == 'Linux'
         run: ${{ matrix.python }} -I -m unittest discover -s scripts/tests -p "test_*.py"
       - name: Desktop script tests
+        if: ${{ !cancelled() }}
         working-directory: desktop
         run: |
           ${{ matrix.python }} -m pip install PyYAML==6.0.3
