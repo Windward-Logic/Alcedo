@@ -1,5 +1,5 @@
 //! Folder-tree and sidebar rules: which rows to show, in which order, and how a
-//! saved last folder is matched. The widgets that draw them stay in `alcedo-ui`.
+//! saved last folder is matched. The web page draws them.
 
 use std::collections::{HashMap, HashSet};
 

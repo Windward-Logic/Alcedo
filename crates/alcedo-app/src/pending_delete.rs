@@ -2,9 +2,7 @@
 //! keep hidden, when a list from the engine proves a message is gone, and
 //! which row to move to.
 //!
-//! Ported from the GNOME window (`alcedo-ui/src/mail/delete.rs` and
-//! `list_actions.rs`), tests included. GNOME still holds its own copy, so a
-//! change here belongs there too. Its conversation-row rule
+//! Ported from the former GNOME window, tests included. Its conversation-row rule
 //! (`strip_pending_conversations`) needs no copy here: the held rows are
 //! stripped from a grouped list's messages before they are grouped.
 

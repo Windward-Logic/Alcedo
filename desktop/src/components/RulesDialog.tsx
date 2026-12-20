@@ -1,4 +1,4 @@
-// GNOME's Rules dialog (`alcedo-ui` `rules.rs`, 640×620): the account
+// GNOME's Rules dialog (640×620): the account
 // picker, where the rules run, the rules with an on/off switch, and the
 // toolbar (Add, Edit, Delete, Move Up/Down, Run). Rust gives every word, says
 // what is enabled, and keeps the rules and their order; the page holds only

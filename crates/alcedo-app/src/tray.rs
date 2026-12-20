@@ -1,5 +1,5 @@
-//! The tray icon shared by the GNOME and desktop apps (moved from GNOME's
-//! `alcedo-ui/src/tray.rs`): what it says (the title with the unread count,
+//! The tray icon (first written for the
+//! former GNOME app): what it says (the title with the unread count,
 //! the overlay icon, the menu's words) and, on Linux with the `tray` feature,
 //! GNOME's StatusNotifierItem (ksni) behind it.
 //!

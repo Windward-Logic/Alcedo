@@ -1,6 +1,6 @@
 //! The messages of the view on screen, in its sort order, and the rules for how
-//! engine list events change them. Ported from the GNOME window
-//! (`alcedo-ui/src/mail/list.rs` and `sync_events/list.rs`).
+//! engine list events change them. Ported from the former GNOME
+//! window.
 //!
 //! In conversation mode the rows are each conversation's first message and,
 //! when it is expanded, its replies. The replies of a collapsed conversation

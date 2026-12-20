@@ -1,6 +1,5 @@
 //! The unread badge on the app's icon and the request for attention (task
-//! 6.4), by GNOME's rule (`alcedo-ui/src/notifications.rs` `apply_unread`,
-//! `clear_attention`, `update_launcher`):
+//! 6.4), by GNOME's rule:
 //!
 //! - the count is the Inbox unread of every account, the tray's number
 //!   (`tray::unified_unread`), never a second sum;

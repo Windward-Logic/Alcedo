@@ -1,5 +1,5 @@
-//! The rule editor's own rules, shared with GNOME's editor (`alcedo-ui`
-//! `rule_editor.rs` and `mail/rules.rs` call these): the order and words of
+//! The rule editor's own rules, as the
+//! former GNOME app's editor had them: the order and words of
 //! its drop-downs, the index helpers GNOME's drop-downs use, a blank rule for
 //! an account and the rule "Create Rule…" builds from a message. Pure: the id
 //! and the time are given, and checking a rule is `alcedo_core::validate_rule`.

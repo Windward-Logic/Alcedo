@@ -1,4 +1,4 @@
-// GNOME's rule editor (`alcedo-ui` `rule_editor.rs`, 720×640): Cancel, the
+// GNOME's rule editor (720×640): Cancel, the
 // title and Save; the account, the rule's name, Match; the conditions
 // (field, operator, value) and the actions (type, and a folder for Move and
 // Copy), each with + and −; "Stop after this rule" and, for a rule made from

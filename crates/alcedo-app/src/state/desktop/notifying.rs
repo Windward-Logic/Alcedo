@@ -1,5 +1,5 @@
 //! New-mail notifications and their buttons (tasks 6.5a and 6.5b), and the
-//! ones extensions ask for, by GNOME's rules (`alcedo-ui/src/mail/notify.rs`): one per new unseen Inbox
+//! ones extensions ask for, by GNOME's rules: one per new unseen Inbox
 //! message, none while the main window is attended, never more than the
 //! sender's name and the subject (or the code). Each button goes through the
 //! app's own paths: open as a click on the row, Mark as read, Delete with its

@@ -1,5 +1,5 @@
 //! Rules for new-mail notifications: when to demand attention, which messages
-//! are new, and the text a notification shows. Showing them stays in `alcedo-ui`.
+//! are new, and the text a notification shows. Showing them is the app's job.
 
 use std::collections::HashSet;
 

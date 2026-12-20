@@ -1,6 +1,6 @@
 //! The rows of the Preferences tabs other than Accounts (and Keyboard,
-//! task 5.7): GNOME's groups and rows (`alcedo-ui/src/preferences.rs`,
-//! `appearance.rs`, `contacts.rs:425-464`) with the values the settings hold
+//! task 5.7): the former GNOME app's groups
+//! and rows, with the values the settings hold
 //! now. Pure: the words, which row is enabled, the Undo send choice shown for
 //! a value the row does not offer, the stored lists as one line of text.
 //!

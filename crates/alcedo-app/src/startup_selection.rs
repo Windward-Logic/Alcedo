@@ -1,7 +1,7 @@
 //! Which view to open at start from the saved folder, which account is the
 //! chosen one, and whether to wait for the folder lists first. Ported from
-//! the GNOME app (`alcedo-ui/src/folder_bar.rs`), which calls
-//! [`startup_account`] for its account switcher.
+//! the former GNOME app. [`startup_account`] also serves
+//! the account switcher.
 
 use std::collections::HashMap;
 

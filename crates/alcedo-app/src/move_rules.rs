@@ -1,10 +1,7 @@
 //! The pure rules of moving and copying mail: which messages move and where
 //! to, which accounts a selection spans, and what a drag onto a folder does.
 //!
-//! Ported from the GNOME window (`alcedo-ui/src/mail/list_actions.rs`,
-//! `undo_move.rs`, `window_actions.rs` and `message_list/drag.rs`), tests
-//! included. GNOME still holds its own copy, so a change here belongs there
-//! too.
+//! Ported from the former GNOME window, tests included.
 
 use alcedo_core::{AccountId, Envelope, Folder, FolderId, MessageId, SpecialUse};
 

@@ -1,5 +1,5 @@
 //! Reply, Reply All, Reply to List and Forward. The recipient cases are
-//! GNOME's own reply tests (`alcedo-ui/src/mail/reply.rs`) run through the
+//! the former GNOME app's reply tests, run through the
 //! state on the demo data: the account's address there is `alice@gmail.com`
 //! where GNOME's tests say `me@example.com`, and the answers are the same.
 

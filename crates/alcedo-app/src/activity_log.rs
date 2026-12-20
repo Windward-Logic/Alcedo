@@ -3,8 +3,8 @@
 //! text of a row, an export and its file name.
 //!
 //! Pure: no clock and no settings. Callers pass the time, the limit and the
-//! filter. Moved from the GNOME window (`alcedo-ui/src/activity_log.rs`), which
-//! keeps its dialog and its public names.
+//! filter. First written for the former
+//! GNOME window.
 
 use std::collections::VecDeque;
 

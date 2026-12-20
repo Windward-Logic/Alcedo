@@ -1,7 +1,7 @@
-//! The rules for sending an emoji reaction, shared by the GNOME app and the
-//! desktop app: why a message cannot be reacted to, who the reaction goes
-//! to, and the message itself. Moved from `alcedo-ui/src/mail/reactions.rs`
-//! (its text is unchanged); the screens gather the facts and call these.
+//! The rules for sending an emoji reaction, of the
+//! app: why a message cannot be reacted to, who the reaction goes
+//! to, and the message itself. The words are the former GNOME app's;
+//! the screens gather the facts and call these.
 //!
 //! No I/O and no screen types: facts in, an answer out.
 

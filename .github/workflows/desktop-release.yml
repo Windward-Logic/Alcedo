@@ -1,7 +1,7 @@
 # Tests and bundles the Tauri desktop app (Alcedo Desktop).
 # Written against the Tauri docs and the scripts in desktop/scripts; read from
 # docs, not run: it has never run on GitHub. Triggers: by hand, and tags named
-# desktop-vX.Y.Z (GNOME's v* tags do not match). It publishes nothing; it only
+# desktop-vX.Y.Z (other v* tags do not match). It publishes nothing; it only
 # uploads artifacts and a SHA256SUMS file. See desktop/RELEASING.md.
 name: desktop-release
 
@@ -69,6 +69,13 @@ jobs:
             desktop-file-utils squashfs-tools
       - name: Engine tests
         run: cargo test ${{ env.ENGINE_PACKAGES }}
+      # The tray code is behind a feature that only the desktop app turns on,
+      # so the engine tests above skip it. The tray library is Linux-only.
+      - name: Tray tests and clippy
+        if: runner.os == 'Linux'
+        run: |
+          cargo test -p alcedo-app --features tray
+          cargo clippy -p alcedo-app --features tray --all-targets -- -D warnings
       - name: Desktop crates test
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
       - name: Desktop crates clippy
@@ -82,6 +89,9 @@ jobs:
         run: |
           ${{ matrix.python }} scripts/i18n.py check
           ${{ matrix.python }} scripts/i18n.py --domain alcedo-desktop check
+      - name: Translation tool tests
+        if: runner.os == 'Linux'
+        run: ${{ matrix.python }} -I -m unittest discover -s scripts/tests -p "test_*.py"
       - name: Desktop script tests
         working-directory: desktop
         run: |

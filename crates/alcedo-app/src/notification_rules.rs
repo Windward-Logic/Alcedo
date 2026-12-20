@@ -2,7 +2,7 @@
 //! desktop apps: whether a message notifies at all, what the banner and its
 //! buttons do, how a click finds the message, and what follows a copied
 //! verification code. Pure: the apps bring the facts and carry out the answer.
-//! Moved from `alcedo-ui/src/notifications.rs` and `mail/notify.rs`.
+//! First written for the former GNOME app.
 
 use alcedo_core::{Contact, Envelope, sender_is_blocked};
 

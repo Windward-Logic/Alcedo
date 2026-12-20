@@ -9,12 +9,12 @@ What the workflow does:
 
 | Job | Runs on | What |
 | --- | --- | --- |
-| `test` | Windows, macOS, Ubuntu | engine tests, desktop tests and clippy, `npm run check`, both translation checks, the `desktop/scripts` Python tests |
+| `test` | Windows, macOS, Ubuntu | engine tests, desktop tests and clippy, `npm run check`, both translation checks, the `desktop/scripts` Python tests; on Ubuntu also the tray tests and clippy and the `scripts/tests` Python tests |
 | `bundle` | Ubuntu 22.04, Windows, macOS | Linux `.deb`, `.rpm`, AppImage; Windows NSIS installer; macOS universal `.dmg` |
 | `checksums` | Ubuntu | one `SHA256SUMS` file for every installer |
 
 It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when a tag named
-`desktop-v*` is pushed. GNOME's `v*` tags do not start it. `check_workflow.py` guards these rules.
+`desktop-v*` is pushed. Other `v*` tags do not start it. `check_workflow.py` guards these rules.
 
 ## One-time setup
 

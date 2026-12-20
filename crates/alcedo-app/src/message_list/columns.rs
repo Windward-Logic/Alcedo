@@ -2,8 +2,7 @@
 //! and in which order, and how a layout is saved. A new column is a new entry
 //! in [`COLUMNS`].
 //!
-//! Ported from the GNOME app (`alcedo-ui/src/settings.rs` and
-//! `message_list/{mod,columns,column_picker}.rs`). Saved rows are exactly what
+//! Ported from the former GNOME app. Saved rows are exactly what
 //! GNOME's `message-list-column-*` settings keys hold: shared rows, plus one
 //! row per view as `<view>\u{1f}<payload>`. A view with no row of its own uses
 //! the shared ones.

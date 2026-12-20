@@ -2,16 +2,17 @@
 
 ## Product
 
-- **App ID:** `email.alcedo.Mail`
-- **Binary:** `alcedo`
-- **Target:** Ubuntu 26.04 LTS, GNOME 50, Wayland
+- **App ID:** `email.alcedo.Desktop`
+- **Binary:** `alcedo-desktop`
+- **Target:** Linux, as `.deb`, `.rpm` and AppImage. The code also builds for Windows and macOS, which are not released.
 - **Edition / MSRV:** Rust 2024, rustc 1.93
 
 ## Stack
 
-- **UI:** Relm4 0.11 (`libadwaita`, `gnome_50`), GTK4, libadwaita
-- **Mail HTML:** WebKitGTK 6 (widgets + sandboxed mail view in P8)
-- **Async:** Tokio multi-thread runtime in the binary; Relm4 on GLib main loop
+- **App:** Tauri 2 (Rust host, system web view: WebKitGTK 4.1 on Linux)
+- **UI:** React and TypeScript, built with Vite (`desktop/src`)
+- **Mail HTML:** sanitized, then shown in a sandboxed frame with no script, served from the app's own `alcedo-mail` scheme
+- **Async:** Tokio multi-thread runtime
 - **TLS:** rustls 0.23 only — no OpenSSL / native-tls. IMAP (and any extension that needs TLS) shares one `ClientConfig` from `alcedo-tls` (system trust store via rustls-native-certs, plus webpki-roots as a fallback), built once. reqwest (OAuth) uses `rustls-tls-native-roots`; lettre (SMTP) trusts webpki-roots plus the OS root store (`alcedo_tls::native_root_certs_der`), so it accepts the same self-managed CAs as IMAP.
 - **Network timeouts:** every HTTP client sets connect (15 s) and request (60 s) timeouts; IMAP TLS handshakes time out after 20 s; the OAuth loopback drops stalled or oversized requests.
 - **Transport security:** credentials and tokens are never sent in cleartext. IMAP is implicit TLS only; SMTP is implicit TLS or mandatory STARTTLS.
@@ -25,53 +26,48 @@
 ## Crate graph
 
 ```
-alcedo-core   → (serde, uuid, chrono, thiserror)     # domain types, MailProvider profiles, reply planning, routing, private_fs, byte_lru
+alcedo-core   → i18n                       # domain types, MailProvider profiles, reply planning, routing, private_fs, byte_lru
+alcedo-i18n   → (none)                     # translated text through gettext
 alcedo-tls    → rustls + rustls-native-certs + webpki-roots
 alcedo-store  → core (rusqlite, bundled SQLite)
 alcedo-html   → core (ammonia sanitizer, tracker detection)
-alcedo-oauth  → core + oo7 (Linux only) + oauth2 + reqwest
-alcedo-imap   → core + html + tls
-alcedo-smtp   → core (lettre)
-alcedo-pgp    → core + sequoia-openpgp + sequoia-autocrypt (Nettle on Linux, CNG on Windows, vendored OpenSSL on macOS only)
+alcedo-oauth  → core, i18n + oo7 (Linux only) + oauth2 + reqwest
+alcedo-imap   → core, html, tls
+alcedo-smtp   → core, tls (lettre)
+alcedo-pgp    → core, pgp-api + sequoia-openpgp + sequoia-autocrypt (Nettle on Linux, CNG on Windows, vendored OpenSSL on macOS only)
+alcedo-pgp-api / -pgp-ffi / -pgp-shared    # the PGP contract, the replaceable shared library and its loader
 alcedo-sync   → core, store, imap, smtp, oauth, html, pgp
-alcedo-widgets → core + gtk/webkit
-alcedo-ui     → core, html, oauth, widgets + relm4 (no Sequoia; PGP via UiCommand/SyncEvent only)
-alcedo (bin)  → core, store, imap, smtp, oauth, sync, html, widgets, ui
+alcedo-app    → core, html, i18n, store    # screen rules and mock engine; no toolkit, no Tauri
+
+desktop/src-tauri (its own workspace)
+alcedo-desktop-app → app, sync and the crates above + native-desktop, native-secrets, tray-features
+alcedo-desktop     → alcedo-desktop-app (the thin binary)
+desktop/src        → the web front end; talks to Rust only through `desktop/src/ipc`
 ```
 
-OpenPGP: private keys and passphrases in **oo7** only; public keys and `pgp_sign_outgoing` in SQLite (`pgp_keys`, migration 015). Crypto runs on Tokio `spawn_blocking` in `alcedo-sync`, never on the GTK thread.
+OpenPGP: private keys and passphrases in **oo7** only; public keys and `pgp_sign_outgoing` in SQLite (`pgp_keys`, migration 015). Crypto runs on Tokio `spawn_blocking` in `alcedo-sync`, never on the app's main thread.
 
 ## Threading
 
-- GTK thread: Relm4 UI, `UiCommand` out, `SyncEvent` in
+- Main thread: Tauri and the web view (the GTK main loop on Linux). Nothing blocks it.
+- Bridge: one Tokio task owns the screen state (`AppState` in `alcedo-app`). Commands from the web page, engine events and system events reach it on channels, one at a time, so it needs no lock.
 - Tokio: per-account command IMAP worker, optional Inbox IDLE session, serial SMTP task
 - Store: writer std::thread (migrations, writes) and one reader std::thread (autocommit reads, query_only).
 
 ## Local data and privacy
 
 - Data dirs are created `0700`; the database (and its WAL/SHM), stored attachments and compose autosaves are `0600` (`alcedo_core::private_fs`). Older stores are tightened on open.
-- Compose autosave: one JSON file per open composer under `<data>/alcedo/compose-drafts/`, written off the GTK thread. Attachment bytes are not autosaved (only their names, so the user can re-attach after a crash). All drafts from a previous session are offered back on start.
-- "Open attachment" copies go to `$XDG_RUNTIME_DIR/alcedo/opened-attachments` (tmpfs) and are wiped at startup by the primary instance, along with the legacy `~/.cache/alcedo/attachments`.
+- Compose autosave: one JSON file per open composer under `<data>/alcedo/compose-drafts/`, written by a writer thread of its own. Attachment bytes are not autosaved (only their names, so the user can re-attach after a crash). All drafts from a previous session are offered back on start.
+- "Open attachment" copies go to `$XDG_RUNTIME_DIR/email.alcedo.Desktop/opened-attachments` (tmpfs) and are wiped at startup by the primary instance.
 - In-memory reader caches (text bodies, HTML bodies, attachment/inline bytes) are size-bounded LRUs; an evicted body is reloaded from the store when the message is opened.
 - Outbound tracking pixels and read-receipt requests are off by default and disclosed in the composer when on.
 - `ALCEDO_MOCK=1` runs on fixture data and never opens the real store.
 
 ## Code layout and known debt
 
-The workspace is split by layer. New logic should land in small, testable modules (for example `alcedo-core::reply_planner`, `routing`, `subject`, `message_id`) and be called from the UI and sync layers rather than added to them.
+The workspace is split by layer. New logic should land in small, testable modules (for example `alcedo-core::reply_planner`, `routing`, `subject`, `message_id`) and be called from the screen rules and sync layers rather than added to them.
 
-### `alcedo-ui::mail` (mail window component)
-
-`mail/mod.rs` holds `MailModel`, `MailMsg`, `MailInit`/`MailOutput`, the model's state types and the Relm4 `Component` impl (`view`, `init`, and an `update` that only routes each message group to a submodule). Each feature module adds its own `impl MailModel` block with an `update_<feature>` handler:
-
-- `accounts` – add/edit/remove accounts, re-auth, PGP, identities, signatures, snippets
-- `compose`, `drafts`, `send`, `reply` – composer lifecycle, local autosave and IMAP Drafts sync, the send pipeline, reply/forward drafting
-- `reader`, `reactions` – reader pane and windows, bodies, images, unsubscribe, raw source; reaction chips and sending (`ReactionMsg`)
-- `list`, `list_actions`, `delete` – list population and selection; move/copy/archive/spam/flags; delete, expunge and undo toasts
-- `search`, `views`, `extension_views` – search, virtual views, and the list views an extension registers
-- `folders`, `folder_ops`, `rules` – folder pane and tree; folder create/rename/delete/empty; rules dialog
-- `status`, `chrome`, `window_actions`, `notify`, `calendar` – status bar and activity log; preferences/theme/palette/layout; gio actions and drag-and-drop; notification follow-ups; meeting-invite mock
-- `sync_events/` – `handle_sync_event`, split into `list`, `reader`, `accounts` and `send` event groups
+Screen rules live in `alcedo-app`: `state/` holds what is on screen and what each action does to it, `contract/` the data that crosses to the web page. The web page (`desktop/src/components`) only draws that data and sends intents back.
 
 ### `alcedo-sync::worker` (per-account IMAP worker)
 
@@ -94,22 +90,9 @@ The workspace is split by layer. New logic should land in small, testable module
 
 Adding a request means adding a variant, a `kind()` arm, a dispatch arm and a method, each under that table's section or file.
 
-### `alcedo-ui::message_list` (message list view)
-
-`message_list/mod.rs` holds `MessageRow`, `MessageListView`, list construction (`new_list_view`), selection and refresh bookkeeping, and population. Children (each `use super::*;`, with their items `pub(super)`):
-
-- `columns` – column order, visibility, widths, expand column, saved sort and header chrome. The persistence wiring is `#[cfg(not(test))]` because the test build skips list setup
-- `column_picker` – the show/hide and reorder popover
-- `sort` – row comparators and sort-key change detection
-- `cells` – the `RelmColumn` cell factories and per-row visuals
-- `drag` – drag payloads and the handle-cell drag source
-- `pane` – selection bar, new-mail chip, empty state, view options and `build_messages_pane`
-
 Remaining debt:
 
-1. `mail/mod.rs` still carries the ~700-line `init` (it must stay inside the `#[relm4::component]` impl); child components would shrink it further.
-2. `handle/requests.rs` and `handle/dispatch.rs` (≈1k lines each) are still one flat enum and one match per lane. Nesting a per-table enum (`WriteRequest::Messages(MessagesWrite)`) would let each table own its variants and dispatch, but it changes every call site, so only do it if the flat layout becomes a problem.
-3. `message_list/mod.rs` (≈2.5k lines, about 1.1k of which are tests) and `message_list/cells.rs` (≈1.4k lines) are the largest UI files left.
+1. `handle/requests.rs` and `handle/dispatch.rs` (≈1k lines each) are still one flat enum and one match per lane. Nesting a per-table enum (`WriteRequest::Messages(MessagesWrite)`) would let each table own its variants and dispatch, but it changes every call site, so only do it if the flat layout becomes a problem.
 
 ## Mail providers
 
@@ -117,14 +100,9 @@ Provider differences live behind two interfaces. `alcedo_core::MailProvider` (`m
 
 ## Extension points
 
-The `alcedo` crate is also a library: `alcedo::run(Extensions)` starts the app, and the `alcedo` binary calls it
-with `Extensions::default()`. Another binary can depend on the public crates and register extensions. Every hook
-has a do-nothing default, so the app runs unchanged with none.
+Another binary can depend on the public crates and register extensions. Every hook has a do-nothing default, so the
+app runs unchanged with none.
 
-- **UI** (`alcedo-ui::extension::UiExtension`, registered on the GTK thread): composer toolbar tools, Composing
-  groups and whole preference pages, help sections and help-window header widgets, mail-window views
-  (`MailView::Extension`, filled by `EnvelopeListKind::Extension` lists), message and address actions, and
-  extension events. `MailContext` lets hooks send commands, open their views and show toasts.
 - **Desktop** (Tauri app, `desktop/src-tauri/app`): `alcedo_desktop_app::run_with(context, DesktopExtensions)` starts
   the app from a thin binary that owns its conf, capabilities and web build. `DesktopExtensions` carries an
   extension's three Rust sides: `ExtensionRules` (`alcedo_app::extension_rules`, pure screen decisions: sidebar
@@ -154,13 +132,9 @@ has a do-nothing default, so the app runs unchanged with none.
   `schema::apply_extension_migrations`, and reads or writes them on the store's threads with
   `StoreHandle::extension_read` / `extension_write`.
 - **Text** (`alcedo-i18n`): an extension names its own gettext domain in a crate-root `I18N_DOMAIN`, calls
-  `alcedo_i18n::init(domain)` before `alcedo::run`, and runs `scripts/i18n.py` with its own `Project`.
-- **Shared helpers:** extensions reuse `alcedo_core::redact_url_userinfo`, `alcedo_widgets::css_color`,
-  `alcedo_widgets::unparent_popover_on_destroy`, `alcedo_imap::{connect_tcp, upgrade_to_tls}`,
-  `alcedo_oauth::http_client`, `alcedo_ui::{toast, local_time, calendar_clock, calendar_day_select}`,
-  `alcedo_ui::help::{help_button, attach_group_help, guide_text}`, `alcedo_ui::test_support` (behind the
-  `test-support` feature), `scripts/lib/deb-common.sh`, `scripts/i18n.py` and `scripts/flatpak-cargo-sources.py`
-  instead of keeping their own copies.
+  `alcedo_i18n::init(domain)` before `alcedo_desktop_app::run_with`, and runs `scripts/i18n.py` with its own `Project`.
+- **Shared helpers:** extensions reuse `alcedo_core::redact_url_userinfo`, `alcedo_imap::{connect_tcp,
+  upgrade_to_tls}`, `alcedo_oauth::http_client` and `scripts/i18n.py` instead of keeping their own copies.
 
 ### Supported extension surface
 
@@ -172,14 +146,12 @@ reason to add a stable hook instead.
 
 | Area | Stable | Incidental |
 |---|---|---|
-| Start-up | `alcedo::{run, Extensions}` | everything else in `alcedo` |
-| UI | `alcedo_ui::extension` (`UiExtension`, `MailContext`, `AppContext`, help and view types); the shared helpers above | `add_account::{launch_auth_url, oauth_provider_config}`, `reader::open_attachment_file`, `composer::{build_composer_page, ComposerHooks, ComposerWidgets}`, `compose_html`, `menu` (`build_primary_menu_button`, action names), `settings` (`wire_paned_persist`, `reader_font_size`), `activity_log`, `notifications`, `recipient_row`, and every other module |
 | Desktop | `alcedo_desktop_app::{run_with, DesktopExtensions, HostExtension, HostContext, FilePick, BadFilePick, PickAnswer, PickAnswerDone}`, `alcedo_app::extension_rules::ExtensionRules` (with `ExtOutcome`, `ExtActionSpec`, `ExtensionPageSpec`, `ExtensionGroupSpec`, `ViewLeave`, `SearchSaveContext`, `SelectedMessage`, `SentFacts`, `UndoToast`, `DateTimeQuestion`, `DateTimePreset`, `DateTimeChip`, `DateTimeSummary`, `DateTimeAnswer`, `ComposerSend`, `ComposerToolSpec`, `ComposerFacts`, `ComposerBodyChange`, `SpaceSpec`, `ExtDocument`, `InviteFacts`, `InviteFile`, `InviteFileRef`, `ExtensionPageTarget`, `ExtToastButton`, `ExtActivity`, `ExtActivityKind`), `alcedo_app::extension_views::MailViewSpec`, `alcedo_app::help_sections::HelpSectionSpec`, the three contract variants (`Intent::Extension`, `PatchKind::Extension`, `Effect::Extension`), the web `bootstrap` and the SDK in `desktop/src/extension` (`ExtensionHost`, `ExtensionRefusalReason`, `PreferencesPageProps`, and `WebExtension` with its slots `preferencesPages`, `preferencesGroups`, `overlays`, `readerBars`, `composerTools`, `spaces`, `spaceArt` and `onPatch`; the `ExtensionFrame` component) | the rest of `alcedo_desktop_app`, and every other file in `desktop/src` |
 | Messages | `alcedo_core::ExtensionMessage`, `UiCommand::Extension`, `SyncEvent::Extension`, and the domain types they carry | |
 | Sync | `alcedo_sync::extension`, `alcedo_sync::server_rules`, `alcedo_sync::oauth_token_cache` | `alcedo_sync::pgp` and the worker |
 | Store | `StoreHandle` and its typed methods, `extension_read` / `extension_write`, `schema::apply_extension_migrations`; `schema::{open_connection, migrate}` for tests that need the app's schema | the per-table functions on a `Connection` (`messages`, `search`, `accounts`, `folders`, ...), `schema::{apply_pragmas, migrate_to_version}`, and table layouts |
 | Protocols | `alcedo_imap::{connect_tcp, upgrade_to_tls}`, `alcedo_oauth::http_client` | other `alcedo_imap` and `alcedo_oauth` items (for example `imap_quoted_astring`) |
-| Text | `alcedo_i18n`, `alcedo_ui::local_time`, `scripts/i18n.py` (`Project`, `main`) | |
+| Text | `alcedo_i18n`, `scripts/i18n.py` (`Project`, `main`) | |
 
 The per-table store functions are the most likely to break an extension, because they follow the app's schema:
 an extension that calls them inside `extension_read` / `extension_write` must be rebuilt and retested against
@@ -216,7 +188,7 @@ The desktop hooks in `ExtensionRules` cover:
 - **The person and the system:** `own_addresses_changed` gets every account's address and every From address,
   lower-cased, sorted, each once; `network_changed` gets whether the system has a network (the status bar's state; not
   known yet counts as online). Each is told once after start-up and again only on a change.
-- **Invitations:** "Add to Calendar" on an invite banner, and Accept or Tentative (as GNOME), first offer the meeting
+- **Invitations:** "Add to Calendar" on an invite banner, and Accept or Tentative, first offer the meeting
   to each extension in order (`add_invite_to_calendar` with `InviteFacts`: the message, its events, their iCalendar
   text up to 1 MiB, and the file, `None` on a reply). The first `Some` takes it; otherwise the file opens in the
   system's calendar app as before, and a larger file is never offered. `ExtOutcome.open_invite_file`
@@ -249,10 +221,8 @@ Two extensions may not share a name, and a name may not hold `:`; the desktop ap
 the extension sends keeps its shape (flat or grouped) in either list mode, and a notification's click that waits for
 such a list takes it as the list it waited for. `alcedo_sync::extension` lets an extension ask an account's
 server for a search (refused while the account is offline) and send a draft and await the result
-(`SyncContext::send_draft`, `SendOutcome`). The incidental UI items above are candidates for stable hooks: OAuth sign-in for non-mail
-accounts (`launch_auth_url`, `oauth_provider_config`) belongs in `alcedo-oauth`, and opening an attachment, the
-activity log and desktop notifications fit on `AppContext` / `MailContext`.
+(`SyncContext::send_draft`, `SendOutcome`).
 
 ## v1 non-goals
 
-Yahoo OAuth, SQLCipher, connection pools, embedded OAuth WebView, Windows/macOS, vendor telemetry.
+Yahoo OAuth, SQLCipher, connection pools, embedded OAuth WebView, Windows/macOS releases, vendor telemetry.

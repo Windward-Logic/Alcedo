@@ -1,7 +1,6 @@
-//! Settings rules shared by both apps: the ranges a value may take and how
-//! GNOME reads a stored value. Pure: no settings store, no clock. The GNOME
-//! app (`alcedo-ui/src/settings.rs`, `preferences.rs`) calls these for its
-//! GSettings keys; the desktop app for its JSON file and its Preferences.
+//! Settings rules: the ranges a value may take and how
+//! GNOME read a stored value. Pure: no settings store, no clock. The app
+//! calls these for its JSON settings file and its Preferences.
 
 use std::collections::HashSet;
 use std::ops::RangeInclusive;

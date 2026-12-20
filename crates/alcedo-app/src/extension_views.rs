@@ -1,5 +1,5 @@
 //! Plain data an extension hands the sidebar: which extra mail lists to show.
-//! The GTK hooks that fill and react to them stay in `alcedo-ui`.
+//! The extension's rules fill and react to them.
 
 use alcedo_core::ExtensionListId;
 

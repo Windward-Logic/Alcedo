@@ -1,9 +1,8 @@
 //! The rows of the "Move to Folder" and "Copy to Folder" picker, and the
 //! recently used folders it lists first.
 //!
-//! Ported from the GNOME dialog (`alcedo-ui/src/folder_picker.rs` and
-//! `settings.rs`), tests included. GNOME still holds its own copy, so a change
-//! here belongs there too. GNOME's rows name an icon; these carry the folder's
+//! Ported from the former GNOME dialog, tests included.
+//! GNOME's rows named an icon; these carry the folder's
 //! role.
 
 use std::collections::{HashMap, HashSet};

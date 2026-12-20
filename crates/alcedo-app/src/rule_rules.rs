@@ -1,5 +1,5 @@
-//! The Rules dialog's own rules, shared with GNOME's dialog (`alcedo-ui`
-//! `rules.rs` and `mail/rules.rs` call these): the order after a drag or a
+//! The Rules dialog's own rules, as the
+//! former GNOME app's dialog had them: the order after a drag or a
 //! Move Up/Down, the order shown before the engine answers, a row's summary,
 //! the line above the list, the rules a Run sends, and what the dialog shows
 //! of the server's own filters. Pure: rule matching itself stays in

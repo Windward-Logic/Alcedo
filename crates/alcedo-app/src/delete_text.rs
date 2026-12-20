@@ -1,7 +1,6 @@
 //! What a delete says: the permanent-delete question and the toasts for a
 //! delete that is running, done or failed. Ported with their tests from the
-//! GNOME window (`alcedo-ui/src/mail/delete.rs`), so both apps use the same
-//! words and translations; a change here belongs there too.
+//! former GNOME window, with its words and translations.
 
 use alcedo_core::looks_like_network_failure;
 use alcedo_i18n::{ntr, tr};

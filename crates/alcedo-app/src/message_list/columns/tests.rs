@@ -1,5 +1,4 @@
-//! The GNOME app's column tests (`alcedo-ui/src/settings.rs` and
-//! `message_list/mod.rs`), with the types adapted.
+//! The former GNOME app's column tests, with the types adapted.
 
 use uuid::Uuid;
 

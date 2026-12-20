@@ -1,4 +1,4 @@
-//! GNOME's thread tests (`alcedo-ui/src/message_list`), then tests of the
+//! GNOME's thread tests, then tests of the
 //! grouped rows.
 
 use std::cmp::Ordering;

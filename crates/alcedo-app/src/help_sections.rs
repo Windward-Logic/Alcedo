@@ -1,6 +1,6 @@
 //! Sections an extension adds to the in-app help guide, merged into the
-//! bundled HTML. Shared by the GNOME help window and the desktop's help page.
-//! Pure. Moved from `alcedo-ui/src/extension.rs`.
+//! bundled HTML of the desktop's help page.
+//! Pure.
 
 /// The plain text of a guide page, as the model in an extension's help
 /// reads it. Lives in `alcedo-html` (GTK-free); re-exported so an app crate

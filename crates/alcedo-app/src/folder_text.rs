@@ -1,7 +1,6 @@
 //! What the folder actions say: the three destructive questions and the toasts
-//! of "Delete All From Date…". Ported from the GNOME window
-//! (`alcedo-ui/src/mail/folder_ops.rs`), so both apps use the same words and
-//! translations; a change here belongs there too.
+//! of "Delete All From Date…". Ported from the former GNOME
+//! window, with its words and translations.
 
 use std::fmt::Write as _;
 

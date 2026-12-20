@@ -1,6 +1,5 @@
 //! The unread count on the dock's icon on Linux: GNOME's Unity
-//! `LauncherEntry` `Update` signal (`alcedo-ui/src/notifications.rs`,
-//! `update_launcher`), with the desktop's own names (spike S7). Ubuntu's dock
+//! `LauncherEntry` `Update` signal, with the desktop's own names (spike S7). Ubuntu's dock
 //! and others read it; a shell that does not simply ignores it.
 //!
 //! The dock ties the signal to a launcher by its `.desktop` file name, so

@@ -4,8 +4,8 @@
 //!
 //! A new action is a new entry in [`table::ACTIONS`], not a new branch; the
 //! layouts in `menus` say where it shows. Ids, labels, keys and scopes are
-//! those of the GNOME command catalog (`alcedo-ui/src/commands.rs`), so the
-//! `keyboard-shortcut-overrides` setting applies to both apps. Keys are
+//! those of the former GNOME command catalog, so a saved
+//! `keyboard-shortcut-overrides` setting still applies. Keys are
 //! written as GNOME accelerators (`<Primary>a`) and reach the front end
 //! already parsed.
 

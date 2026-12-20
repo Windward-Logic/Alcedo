@@ -146,8 +146,8 @@ export function Icon({ name, filled = false }: { name: IconName; filled?: boolea
   );
 }
 
-/** GNOME's file-type glyphs for the reader's attachment tiles
- * (`data/icons/.../alcedo-file-*-symbolic.svg`), filled with the text colour. */
+/** The former GNOME app's file-type glyphs for the reader's attachment tiles,
+ * filled with the text colour. */
 const ATTACHMENT_GLYPHS: Record<AttachmentKindDto, ReactNode> = {
   pdf: (
     <>

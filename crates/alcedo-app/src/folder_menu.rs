@@ -1,5 +1,5 @@
 //! Which items a folder's right-click menu holds, by the kind of row. Ported
-//! from the GNOME app (`alcedo-ui/src/menu.rs`). Each item names an entry of
+//! from the former GNOME app. Each item names an entry of
 //! the action table ([`crate::actions`]), which says when it can be chosen.
 
 use alcedo_core::SpecialUse;

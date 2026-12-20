@@ -1,6 +1,5 @@
-// GNOME's sidebar glyphs (data/icons/hicolor/scalable/actions/
-// alcedo-sidebar-*-symbolic.svg), copied as path data so the desktop's folders
-// look like GNOME's. Filled shapes on an 18-unit grid, drawn with the even-odd
+// The former GNOME app's sidebar glyphs, kept as path data so the folders look
+// as they did there. Filled shapes on an 18-unit grid, drawn with the even-odd
 // rule. Regenerate by hand if those files change.
 
 const FOLDER =

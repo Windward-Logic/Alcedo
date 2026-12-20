@@ -1,6 +1,6 @@
 //! Rules of the New Folder / Edit Folder dialog: which places a folder can go,
 //! which one is picked first, and whether a name can be used. Ported from the
-//! GNOME app (`alcedo-ui/src/folder_editor.rs`); the dialog is drawn elsewhere.
+//! former GNOME app; the dialog is drawn elsewhere.
 
 use std::collections::HashSet;
 

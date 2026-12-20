@@ -1,5 +1,5 @@
 //! A notification click's activation token, and GNOME's two 1×1 windows
-//! that use it (ported from `alcedo-ui/src/notifications.rs` to GTK 3).
+//! that use it (ported from the former GNOME app to GTK 3).
 //!
 //! On Wayland a program that does not have the keyboard cannot set the
 //! clipboard, and cannot bring its window forward on its own (spike S5).

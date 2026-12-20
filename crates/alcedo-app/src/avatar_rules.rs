@@ -1,4 +1,4 @@
-//! An account chip's photo, as GNOME makes it (`alcedo-ui` `crop_avatar_image`):
+//! An account chip's photo, as GNOME made it:
 //! a picture file of at most 10 MB, cut to the square in its middle, scaled
 //! to 256 × 256 and cropped to a circle (the corners become transparent),
 //! kept as PNG. This module holds the rule; decoding and encoding are the

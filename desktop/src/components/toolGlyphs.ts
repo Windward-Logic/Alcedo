@@ -1,6 +1,5 @@
-// GNOME's compose toolbar glyphs (data/icons/hicolor/scalable/actions/
-// alcedo-tool-*-symbolic.svg), copied as path data so the desktop's toolbar
-// looks like GNOME's, with GNOME's tint for each (icons.rs TOOLBAR_ICONS).
+// The former GNOME app's compose toolbar glyphs, kept as path data so the
+// toolbar looks as it did there, with its tint for each.
 // Regenerate by hand if those files change.
 
 export interface ToolGlyphPart {

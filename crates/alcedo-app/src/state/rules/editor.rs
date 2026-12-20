@@ -1,4 +1,4 @@
-//! GNOME's rule editor (`alcedo-ui` `rule_editor.rs`), opened by "Add Rule"
+//! GNOME's rule editor, opened by "Add Rule"
 //! and "Edit" over the Rules dialog, or on its own by "Create Rule…" on the
 //! one selected message.
 //!
