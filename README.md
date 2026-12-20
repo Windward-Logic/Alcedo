@@ -229,5 +229,5 @@ The full license text is in [LICENSE](LICENSE).
 Additional permission under GNU GPL version 3 section 7:
 
 If you modify this Program, or any covered work, by linking or combining it
-with GTK, libadwaita, WebKitGTK, or other libraries licensed under LGPL, you
-may convey the resulting combination under the terms of GPL-3.0-or-later.
+with GTK, WebKitGTK, or other libraries licensed under LGPL, you may convey
+the resulting combination under the terms of GPL-3.0-or-later.
