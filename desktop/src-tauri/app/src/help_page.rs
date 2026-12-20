@@ -1,4 +1,4 @@
-//! The help window's page: GNOME's bundled `index.html`, served on the mail
+//! The help window's page: the bundled `index.html`, served on the mail
 //! origin at `/help/?theme=light` or `/help/?theme=dark` (decision 12).
 //!
 //! Pure, like [`crate::protocol`]: every header is unit-tested. The page is
@@ -23,7 +23,7 @@ use crate::protocol::{not_found, with_common_headers};
 /// The path of the help page on the mail origin.
 pub const HELP_PATH: &str = "/help/";
 
-/// The page GNOME's help window shows (`crates/alcedo-ui/src/help.rs`).
+/// The bundled guide.
 const HELP_HTML: &str = include_str!("../../../../data/resources/help/index.html");
 
 /// The page's root element, and the same in the dark theme (GNOME adds the
@@ -173,6 +173,7 @@ fn script_hash(script: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use alcedo_app::contract::{HelpPlace, HelpTopic};
     use tauri::http::StatusCode;
 
     use super::*;
@@ -270,6 +271,18 @@ mod tests {
         // Every link is to a section of the page itself.
         for href in lower.split("href=\"").skip(1) {
             assert!(href.starts_with('#'), "a link off the page: {href:.40}");
+        }
+    }
+
+    #[test]
+    fn every_topic_has_its_section_and_contents_link() {
+        for topic in HelpTopic::ALL {
+            let anchor = HelpPlace::Topic(topic).anchor().to_string();
+            assert!(HELP_HTML.contains(&format!("id=\"{anchor}\"")), "{anchor}");
+            assert!(
+                HELP_HTML.contains(&format!("href=\"#{anchor}\"")),
+                "{anchor}"
+            );
         }
     }
 

@@ -1,8 +1,5 @@
-//! Preferences the desktop app keeps in its JSON settings file: one field per
-//! key of the GNOME app's GSettings schema (`data/email.alcedo.Mail.gschema.xml`)
-//! that either app uses, with the schema's defaults (the schema test in
-//! `settings/schema_tests.rs` holds them to it). How a file is read, key by
-//! key, is [`crate::settings_file`]; what a control may change is
+//! Preferences the desktop app keeps in its JSON settings file. How a file is
+//! read, key by key, is [`crate::settings_file`]; what a control may change is
 //! [`SettingChange`].
 
 use alcedo_core::{
@@ -494,12 +491,18 @@ pub struct FolderPath {
 }
 
 #[cfg(test)]
-mod schema_tests;
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use uuid::Uuid;
+
+    #[test]
+    fn a_new_install_sends_and_loads_nothing_unasked() {
+        let settings = SettingsDto::default();
+        assert!(!settings.load_remote_images);
+        assert!(!settings.insert_tracking_pixel);
+        assert!(!settings.request_mdn);
+        assert_eq!(settings.send_delay_seconds, 0);
+    }
 
     #[test]
     fn first_run_with_accounts_lists_flat_and_without_groups() {

@@ -27,7 +27,6 @@ mod extension;
 mod folder_ops;
 mod identity;
 mod ids;
-pub mod layout_policy;
 mod line_endings;
 mod list_unsubscribe;
 pub mod mail_feedback;
@@ -53,7 +52,6 @@ mod sender;
 mod snippet;
 mod subject;
 mod url_redaction;
-pub mod welcome;
 
 pub use account::{
     Account, AuthMethod, DEFAULT_ACCENT_COLOR, Folder, OAuthProvider, OAuthTokens, SpecialUse,

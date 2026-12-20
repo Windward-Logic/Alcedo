@@ -151,13 +151,13 @@
     <main>
       <section id="overview">
         <h2>Overview</h2>
-        <p class="lead">Alcedo is a native GNOME mail client with a unified inbox and contacts. Open this guide anytime from <strong>Help → Contents</strong> or <kbd>F1</kbd>. Question-mark buttons jump to the matching section.</p>
-        <p>Mail and Contacts are separate spaces. Preferences, accounts, and keyboard shortcuts live under <strong>Edit → Preferences</strong> (<kbd>Ctrl</kbd>+<kbd>,</kbd>).</p>
+        <p class="lead">Alcedo is a mail client with a unified inbox and contacts. Open this guide anytime from <strong>Main menu → Help</strong> or <kbd>F1</kbd>. Question-mark buttons jump to the matching section.</p>
+        <p>Mail and Contacts are separate spaces. Preferences, accounts, and keyboard shortcuts live under <strong>Main menu → Preferences</strong> (<kbd>Ctrl</kbd>+<kbd>,</kbd>).</p>
       </section>
 
       <section id="layout">
         <h2>Layout</h2>
-        <p>The far-left <strong>app rail</strong> switches spaces: Compose, Mail, and Contacts. Hide it with <kbd>F9</kbd> or <strong>View → Show app rail</strong>.</p>
+        <p>The far-left <strong>app rail</strong> switches spaces: Compose, Mail, and Contacts. Hide it with <kbd>F9</kbd> or <strong>Main menu → View → Show app rail</strong>.</p>
         <p>While Mail is active, the <strong>folder pane</strong> lists Everything (unified inbox) and any extra views, then this account’s IMAP folders. Mail scope lives here, not on the rail.</p>
         <ul>
           <li>The message list sits in the middle. Toggle folder visibility from the list header. The <strong>Size</strong> column is the whole message, including attachments; an em dash means the size is not known until the mailbox sync records it.</li>
@@ -168,7 +168,7 @@
 
       <section id="accounts">
         <h2>Accounts</h2>
-        <p>Add accounts from <strong>File → Add Account</strong> or Preferences → Accounts.</p>
+        <p>Add accounts from <strong>Main menu → Add Account</strong> or Preferences → Accounts.</p>
         <ul>
           <li><strong>Gmail</strong>: create an app password in your Google account (2-Step Verification must be on), then add the account with <strong>Provider</strong> set to <strong>Other email</strong>. Alcedo fills in the Gmail server settings. Google Workspace admins can turn app passwords off.</li>
           <li><strong>Yahoo</strong> and generic IMAP use an app password stored in the system keyring, not in Alcedo’s database.</li>
@@ -183,7 +183,7 @@
         <h2>Folders</h2>
         <p>Right-click a folder to sync, mark all read, search, create a subfolder, empty it, or delete messages on or before a date. Inbox, Sent, Drafts, Junk, and Trash cannot be renamed or deleted.</p>
         <ul>
-          <li><strong>File → New Folder</strong> creates a mailbox on the current account.</li>
+          <li><strong>Main menu → New Folder</strong> creates a mailbox on the current account.</li>
           <li>Drag a message onto a folder to <strong>move</strong> it. Hold <kbd>Ctrl</kbd> or right-click-drag to <strong>copy</strong>.</li>
           <li>Some servers treat COPY as a move. Gmail copies as expected.</li>
           <li><kbd>F5</kbd> syncs the current folder.</li>
@@ -223,18 +223,18 @@
           <li>Calendar invitations show Accept, Tentative, and Decline when someone invited you. Your reply is emailed to the organizer. Other invitations show Add to Calendar, which opens them in your calendar app.</li>
           <li>Click an attachment to open it. Right-click for <strong>Save to File…</strong>. Types that can run code (configured in Preferences → Privacy) stay stored, but you must confirm before Alcedo enables them.</li>
           <li>Archive, star, and delete for the open message sit next to Reply on the reader. Selecting several messages shows a toolbar above the list instead.</li>
-          <li>View → Show message previews toggles list snippets. List density (compact / comfortable / relaxed) is in Preferences → General.</li>
+          <li>Main menu → View → Show message previews toggles list snippets. List density (compact / comfortable / relaxed) is in Preferences → General.</li>
         </ul>
       </section>
 
       <section id="conversations">
         <h2>Conversations</h2>
-        <p><strong>View → Group by conversation</strong> folds replies into threads. Expand a thread in the list to see each message. Turn it off to show one row per message.</p>
+        <p><strong>Main menu → View → Group by conversation</strong> folds replies into threads. Expand a thread in the list to see each message. Turn it off to show one row per message.</p>
       </section>
 
       <section id="compose">
         <h2>Compose</h2>
-        <p><kbd>Ctrl</kbd>+<kbd>N</kbd> or Compose on the app rail opens a draft. Reply, Reply All, and Forward are on the Message menu and the reader. Pop the composer into its own window with the window button.</p>
+        <p><kbd>Ctrl</kbd>+<kbd>N</kbd> or Compose on the app rail opens a draft. Reply, Reply All, and Forward are on the main menu’s Message submenu and the reader. Pop the composer into its own window with the window button.</p>
         <ul>
           <li>Formats: <strong>plain text</strong>, <strong>HTML</strong>, and <strong>Markdown</strong>. Default format is in Preferences → Composing.</li>
           <li>Account chooses the mailbox that sends. From is the address recipients see. It lists that account’s address and any extra addresses saved on the account.</li>
@@ -279,7 +279,7 @@
 
       <section id="rules">
         <h2>Message rules</h2>
-        <p>Open <strong>Edit → Message Rules</strong> or create a rule from a message. Conditions match From, To, Cc, recipient, subject, or attachments. Actions can file, copy, star, mark read/unread, or delete.</p>
+        <p>Open <strong>Main menu → Rules</strong> or create a rule from a message. Conditions match From, To, Cc, recipient, subject, or attachments. Actions can file, copy, star, mark read/unread, or delete.</p>
         <ul>
           <li>Rules run on this computer as mail is stored in the Inbox.</li>
           <li>Rule order matters. Stop processing prevents later rules from running.</li>
@@ -311,7 +311,7 @@
 
       <section id="appearance">
         <h2>Appearance</h2>
-        <p>Preferences → Appearance sets light, dark, or system color scheme, plus accent color. List density and conversation grouping are under General (Message list) and the View menu.</p>
+        <p>Preferences → Appearance sets light, dark, or system color scheme, plus accent color. List density and conversation grouping are under General (Message list) and the main menu’s View submenu.</p>
       </section>
 
       <section id="keyboard">

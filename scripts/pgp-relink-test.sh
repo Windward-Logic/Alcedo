@@ -37,7 +37,7 @@ case "${1:-}" in
   *) usage >&2; die "unknown argument: $1" ;;
 esac
 
-# nettle-sys bindgen needs the compiler's own headers (same as scripts/run.sh).
+# nettle-sys bindgen needs the compiler's own headers for stddef.h and friends.
 if [[ -z "${C_INCLUDE_PATH:-}" ]] && command -v gcc >/dev/null 2>&1; then
   gcc_include="$(gcc -print-file-name=include)"
   if [[ -d "$gcc_include" ]]; then
@@ -68,12 +68,14 @@ else
 fi
 
 echo "==> 1/6 check the pgp-shared app build links no Sequoia or Nettle"
-cargo check -p alcedo --no-default-features --features pgp-shared
-shared_deps="$(cargo tree -p alcedo --no-default-features --features pgp-shared -e normal --prefix none --format '{p}' | awk '{print $1}')"
+# The desktop app is its own workspace.
+shared_app=(--manifest-path desktop/src-tauri/Cargo.toml -p alcedo-desktop-app --no-default-features --features pgp-shared)
+cargo check "${shared_app[@]}"
+shared_deps="$(cargo tree "${shared_app[@]}" -e normal --prefix none --format '{p}' | awk '{print $1}')"
 if grep -qxE 'sequoia-openpgp|sequoia-autocrypt|buffered-reader|nettle|nettle-sys' <<<"$shared_deps"; then
-  die "the pgp-shared build of alcedo still depends on Sequoia or Nettle"
+  die "the pgp-shared build of the desktop app still depends on Sequoia or Nettle"
 fi
-grep -qx 'alcedo-pgp-shared' <<<"$shared_deps" || die "the pgp-shared build of alcedo does not depend on alcedo-pgp-shared"
+grep -qx 'alcedo-pgp-shared' <<<"$shared_deps" || die "the pgp-shared build of the desktop app does not depend on alcedo-pgp-shared"
 
 echo "==> 2/6 build the client test binary"
 cargo test -p alcedo-pgp-shared --no-run 2>&1 | tee "$build_log"

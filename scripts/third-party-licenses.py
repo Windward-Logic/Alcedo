@@ -2,10 +2,10 @@
 """Write the licence texts of the normal (non-dev, non-build) third-party
 dependencies of a workspace package, for shipping in a binary package.
 
-Usage: python3 -I scripts/third-party-licenses.py --manifest-path Cargo.toml \
-           --package alcedo --output THIRD-PARTY-LICENSES
+Usage: python3 -I scripts/third-party-licenses.py --manifest-path desktop/src-tauri/Cargo.toml \
+           --package alcedo-desktop --output THIRD-PARTY-LICENSES
 
-Options for the desktop app's notice (the GNOME packages use none of them):
+Options:
   --target TRIPLE   only the crates built for this target (repeatable; default:
                     this machine's)
   --offline         cargo metadata without the network

@@ -51,7 +51,7 @@ interface Props {
   sendAfterBodyRef?: MutableRefObject<((intent: Intent) => void) | null>;
 }
 
-/** GNOME's compact breakpoint (`layout_policy::COMPACT_MAX_WIDTH_SP`): below
+/** The compact breakpoint: below
  * it the inline composer's header folds its extras into "Compose Options". */
 const COMPACT_QUERY = '(max-width: 1040px)';
 

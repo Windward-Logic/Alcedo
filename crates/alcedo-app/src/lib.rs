@@ -1,7 +1,6 @@
-//! Pure screen rules shared by every Alcedo front end (GNOME, desktop).
+//! Pure screen rules behind the Alcedo front ends.
 //!
-//! No GTK, no Tauri. Modules here were moved out of `alcedo-ui` as they were;
-//! `alcedo-ui` re-exports them at their old paths. Rules take time and ids as
+//! No toolkit, no Tauri. Rules take time and ids as
 //! parameters, with these exceptions: `mock_engine` runs a loop;
 //! `compose_draft_store` runs a writer thread, writes files and reads the clock
 //! once to name the session; `attachments_temp::wipe_opened_attachments` deletes

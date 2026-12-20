@@ -2,9 +2,6 @@
 oauth.toml
 client_secret*.json
 *.db
-.flatpak-builder
-flatpak_app
-flatpak_repo
 .cursor/*
 !.cursor/rules/
 !.cursor/rules/**
@@ -12,9 +9,4 @@ flatpak_repo
 
 # Personal editor plan link (points into a home directory)
 /plans
-# Compiled GSettings schema (built by crates/alcedo/build.rs and at install)
-data/gschemas.compiled
-
-# Debian package output (scripts/build-deb.sh)
-/dist
 __pycache__/

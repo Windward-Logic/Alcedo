@@ -489,6 +489,15 @@ mod tests {
     }
 
     #[test]
+    fn a_markdown_body_mentions_the_images_it_holds() {
+        let text = "a ![x](cid:one@alcedo.mail) b ![y](cid:two@x \"title\") ![z](https://x/a.png)";
+        assert_eq!(
+            referenced_inline_cids_markdown(text),
+            set_of(&["one@alcedo.mail", "two@x"])
+        );
+    }
+
+    #[test]
     fn stripping_cid_images_keeps_ordinary_images() {
         let html = r#"<img src="https://x/a.png"><img src="alcedo-cid://a" data-cid="g">"#;
         assert_eq!(strip_cid_images(html), r#"<img src="https://x/a.png">"#);
