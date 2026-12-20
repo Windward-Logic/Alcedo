@@ -273,6 +273,18 @@ mod tests {
     }
 
     #[test]
+    fn a_quoted_link_loses_the_title_its_sender_wrote() {
+        for mail in [
+            r#"<p><a href="https://evil.example/" title="https://bank.example/">Pay</a></p>"#,
+            r#"<p><a href="https://evil.example/"><b title="https://bank.example/">Pay</b></a></p>"#,
+        ] {
+            let (_, quoted) = quote_source(Some(mail), "");
+            assert!(quoted.contains("https://evil.example/"), "{quoted}");
+            assert!(!quoted.contains("bank.example"), "{quoted}");
+        }
+    }
+
+    #[test]
     fn forward_subject_prefixes_when_missing() {
         assert_eq!(forward_subject("Hello"), "Fwd: Hello");
     }

@@ -136,7 +136,7 @@ pub fn sanitize_compose_html(input: &str) -> String {
     .into_iter()
     .collect();
     let mut tag_attributes = std::collections::HashMap::new();
-    tag_attributes.insert("a", ["href", "title"].into_iter().collect());
+    tag_attributes.insert("a", ["href"].into_iter().collect());
     tag_attributes.insert(
         "img",
         ["src", "alt", "width", "height"].into_iter().collect(),
@@ -163,7 +163,9 @@ pub fn sanitize_compose_html(input: &str) -> String {
     let mut builder = ammonia::Builder::default();
     builder.tags(allowed);
     builder.tag_attributes(tag_attributes);
-    builder.add_generic_attributes(&["style"]);
+    // In place of the library's own list, which has `title`: in a quoted mail
+    // its sender wrote it, and over a link it could name another address.
+    builder.generic_attributes(["lang", "style"].into_iter().collect());
     builder.filter_style_properties(crate::sanitize::visual_style_properties());
     builder.url_schemes(["http", "https", "mailto", "cid"].into_iter().collect());
     builder.link_rel(Some("noopener noreferrer"));
