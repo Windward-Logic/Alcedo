@@ -11,6 +11,7 @@ mod bridge;
 #[cfg(test)]
 mod command_guard_tests;
 mod commands;
+mod drag_log;
 #[cfg(debug_assertions)]
 mod e2e_close_main;
 #[cfg(debug_assertions)]

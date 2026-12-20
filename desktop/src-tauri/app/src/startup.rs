@@ -209,6 +209,7 @@ pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
             mail_resource_handler(trusted.clone(), notice, help),
         )
         .invoke_handler(origin_guarded_commands(trusted))
+        .on_window_event(crate::drag_log::record)
         .setup(move |app| {
             start.run(app);
             Ok(())

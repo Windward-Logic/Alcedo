@@ -24,6 +24,37 @@ export function pagePoint(x: number, y: number, devicePixelRatio: number, isLinu
   return [x / scale, y / scale];
 }
 
+function carriesFiles(data: DataTransfer | null): data is DataTransfer {
+  return data !== null && (data.types.includes('Files') || data.types.includes('text/uri-list'));
+}
+
+/** A dragged link reaches Tauri as a "path" too: its address. */
+function isAddress(path: string): boolean {
+  return /^[a-z][a-z0-9+.-]+:/i.test(path);
+}
+
+/** Tells the system that `area` takes a file dragged over it. The page refuses
+ * every drag nobody takes (`useRefuseStrayDrops`), and on Linux a refused drag
+ * may be cancelled on release, so Tauri never hears of the drop. Not on Windows,
+ * where Tauri takes no drops and saying yes would promise what cannot happen. */
+function useAcceptFileDrag(area: RefObject<HTMLElement | null>, isActive: boolean): void {
+  useEffect(() => {
+    const element = area.current;
+    if (!element || !isActive || navigator.userAgent.includes('Windows')) return;
+    const accept = (event: DragEvent) => {
+      if (!carriesFiles(event.dataTransfer)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    };
+    element.addEventListener('dragenter', accept);
+    element.addEventListener('dragover', accept);
+    return () => {
+      element.removeEventListener('dragenter', accept);
+      element.removeEventListener('dragover', accept);
+    };
+  }, [area, isActive]);
+}
+
 /** Calls `onDrop` for files dropped on `area` (and says whether one is being
  * dragged over it). `overBody` is true when the drop landed on its
  * `.composer-body-area`. Listens only while `isActive`. */
@@ -35,6 +66,7 @@ export function useFileDrop(
   const ipc = useIpc();
   const [isOver, setOver] = useState(false);
   const dropped = useEffectEvent(onDrop);
+  useAcceptFileDrag(area, isActive);
   useEffect(() => {
     if (!isActive) return;
     let stop: (() => void) | undefined;
@@ -53,7 +85,8 @@ export function useFileDrop(
         const spot = where(event.x, event.y);
         if (event.type === 'over') return setOver(spot !== null);
         setOver(false);
-        if (spot !== null && event.paths.length > 0) dropped(event.paths, spot.overBody);
+        const files = event.paths.filter((path) => !isAddress(path));
+        if (spot !== null && files.length > 0) dropped(files, spot.overBody);
       })
       .then((unlisten) => {
         if (isStopped) unlisten();

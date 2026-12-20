@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ComposerDto } from '../bindings/ComposerDto';
@@ -9,6 +9,7 @@ import { IpcContext } from '../ipc/context';
 import { draftComposer } from '../test/composerFixture';
 import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { fakeIpc } from '../test/fakeIpc';
+import { useRefuseStrayDrops } from '../state/dragMessages';
 import { useShortcuts } from '../state/shortcuts';
 import { BODY_PAUSE_MS, Composer } from './Composer';
 import { MAIL_FRAME_SANDBOX } from './Reader';
@@ -633,9 +634,28 @@ describe('Composer', () => {
       expect(document.querySelector('section.composer')).toHaveClass('is-dropping');
       act(() => fake.drag({ type: 'drop', x: 10, y: 300, paths: ['/home/a/p.png'] }));
       act(() => fake.drag({ type: 'drop', x: 900, y: 300, paths: ['/home/a/q.png'] }));
+      // A link dragged from a browser is not a file.
+      act(() => fake.drag({ type: 'drop', x: 10, y: 300, paths: ['https://example.com/r.png'] }));
       await settle();
       expect(document.querySelector('section.composer')).not.toHaveClass('is-dropping');
       expect(sent).toEqual([{ type: 'AttachPaths', id: 1, paths: ['/home/a/p.png'], over_body: true }]);
+    });
+
+    // On Linux a drag the page refuses is cancelled on release, so Tauri never
+    // reports the drop.
+    it('accepts a file dragged over any part of it, though the page refuses stray drops', () => {
+      renderHook(() => useRefuseStrayDrops());
+      renderComposer();
+      const over = (target: Element, types: Record<string, string>) => {
+        const dataTransfer = fakeDataTransfer(types);
+        fireEvent.dragOver(target, { dataTransfer });
+        return dataTransfer.dropEffect;
+      };
+      const files = { 'text/uri-list': 'file:///home/a/p.jpg' };
+      for (const target of [bodyField(), toBox(), screen.getByRole('button', { name: 'Attach files' })]) {
+        expect(over(target, files)).toBe('copy');
+      }
+      expect(over(document.body, files)).toBe('none');
     });
   });
 
