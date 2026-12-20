@@ -660,6 +660,7 @@ fn notify_about(open_message: Option<MessageId>) -> ExtOutcome {
             body: "About this".into(),
             open_message,
             tag: "wake".into(),
+            shown_while_attended: false,
         }),
         ..ExtOutcome::default()
     }
@@ -728,6 +729,23 @@ fn an_extension_notification_opens_its_message() {
     );
     let out = hooked.ask_from_page(&mut session, notify_about(None));
     assert!(notify_calls(&out).is_empty());
+}
+
+#[test]
+fn a_notice_that_asks_for_it_shows_while_the_window_is_in_front() {
+    let hooked = Hooked::with_view(false);
+    let mut session = inbox_with(&hooked);
+    session.state.platform_event(
+        PlatformEvent::Window(MainWindowEvent::Focused { focused: true }),
+        &base(),
+    );
+
+    let mut asked = notify_about(None);
+    let notice = asked.notify.as_mut().expect("a notice");
+    notice.shown_while_attended = true;
+    let out = hooked.ask_from_page(&mut session, asked);
+
+    assert_eq!(shown_notification(&out).title, "Woken");
 }
 
 fn draft_for(account: AccountId) -> ComposeDraft {

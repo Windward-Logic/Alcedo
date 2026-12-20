@@ -258,6 +258,9 @@ pub struct ExtNotification {
     /// A newer notification of the same extension with the same tag takes
     /// this one's place.
     pub tag: String,
+    /// Show it even while the person is at the main window: for news from
+    /// outside the mail list, such as a meeting about to start.
+    pub shown_while_attended: bool,
 }
 
 /// A toast with an Undo button.

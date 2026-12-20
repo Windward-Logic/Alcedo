@@ -220,6 +220,7 @@ impl EchoRules {
                 body: "From the echo bar".into(),
                 open_message: self.bar_message,
                 tag: NAME.into(),
+                shown_while_attended: false,
             }),
             ..ExtOutcome::default()
         }

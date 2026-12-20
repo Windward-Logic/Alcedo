@@ -304,9 +304,10 @@ fn withdraw_new_mail(state: &mut AppState, out: &mut Outcome) {
 }
 
 /// A notification the extension `extension` asked for: written to the
-/// activity log, and shown unless the person is at the main window, as GNOME
-/// does. What holds back new mail does not apply to it. It takes the place
-/// of the one on show with the same tag.
+/// activity log, and shown unless the person is at the main window and the
+/// notification does not ask to be shown there too. What holds back new mail
+/// does not apply to it. It takes the place of the one on show with the same
+/// tag.
 pub(in crate::state) fn extension_notice(
     state: &mut AppState,
     extension: &'static str,
@@ -318,6 +319,7 @@ pub(in crate::state) fn extension_notice(
         body,
         open_message,
         tag,
+        shown_while_attended,
     } = notification;
     state.record_activity_detail(
         KIND_MAIL,
@@ -327,7 +329,7 @@ pub(in crate::state) fn extension_notice(
         "",
         String::new(),
     );
-    if is_attended(state) {
+    if is_attended(state) && !shown_while_attended {
         return;
     }
     let replaced = state
