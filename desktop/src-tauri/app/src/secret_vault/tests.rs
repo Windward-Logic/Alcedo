@@ -2,7 +2,9 @@
 //! `$TMPDIR`), deleted when the test ends; none touches the app's real data
 //! folder or any system keyring.
 
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use alcedo_core::Error;

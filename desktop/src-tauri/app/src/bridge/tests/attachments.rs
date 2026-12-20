@@ -3,7 +3,9 @@
 //! run's folder and opens that, Save All never writes over a file. The
 //! opener is the recording fake, and dialogs answer a temporary folder.
 
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

@@ -790,6 +790,10 @@ fn export_screen_fixture_when_asked() {
 /// The committed fixture is what the demo makes (Phase 5 open item 10), so
 /// the screen tests never draw a state the app no longer reaches.
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "date labels follow the local zone, which Windows does not take from TZ"
+)]
 fn committed_screen_fixture_is_what_the_demo_makes() {
     let dir = tempfile::tempdir().unwrap();
     let made_path = dir.path().join("standard.json");
