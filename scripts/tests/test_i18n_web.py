@@ -80,14 +80,11 @@ class WebProject(unittest.TestCase):
         (self.root / "po").mkdir()
         (self.root / "crates" / "app" / "src").mkdir(parents=True)
         (self.root / "desktop" / "src").mkdir(parents=True)
-        (self.root / "desktop" / "src-tauri" / "app" / "src").mkdir(parents=True)
         self.gnome = i18n.Project.for_repository(self.root, "alcedo", [self.root / "crates" / "app" / "src"], "Alcedo", "GPL")
-        self.shared = i18n.Project.for_repository(
-            self.root, "alcedo", [self.root / "desktop" / "src-tauri" / "app" / "src"], "Alcedo", "GPL")
         self.web = i18n.Project(
             self.root, "alcedo-desktop", (self.root / "desktop" / "src",), self.root / "po" / "alcedo-desktop",
             self.root / "target" / "locale", "Alcedo Desktop", "GPL", extractor="ts",
-            json_dir=self.root / "desktop" / "src" / "i18n" / "catalogues", seed=self.gnome, shared_text=self.shared)
+            json_dir=self.root / "desktop" / "src" / "i18n" / "catalogues", seed=self.gnome)
         self.web.po_dir.mkdir()
         for lang in ("de", "fr"):
             (self.web.po_dir / f"{lang}.po").write_text(PO_HEADER)
@@ -148,17 +145,6 @@ class WebProject(unittest.TestCase):
         self.run_command("update")
         self.run_command("compile-json")
         self.assertEqual(self.check_fails(), 1)
-
-    def test_check_fails_when_gnomes_catalogue_lacks_a_desktop_rust_message(self):
-        self.write_source("t('Send');")
-        (self.root / "desktop" / "src-tauri" / "app" / "src" / "lib.rs").write_text('fn f() { tr!("Missing in GNOME"); }')
-        self.run_command("update")
-        self.run_command("compile-json")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
-            i18n.main(["i18n.py", "check"], self.web)
-        self.assertIn("Missing in GNOME", out.getvalue())
-
 
 class ChooseDomain(unittest.TestCase):
     def test_no_flag_means_the_gnome_project_and_leaves_argv_alone(self):

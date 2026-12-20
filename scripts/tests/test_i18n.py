@@ -146,9 +146,13 @@ class OtherRepository(unittest.TestCase):
 class AlcedoProject(unittest.TestCase):
     def test_reads_every_crate_except_the_macros_own(self):
         crates = {src.parent.name for src in i18n.ALCEDO.sources}
-        self.assertIn("alcedo-ui", crates)
+        self.assertIn("alcedo-app", crates)
         self.assertNotIn("alcedo-i18n", crates)
         self.assertEqual(i18n.ALCEDO.pot.name, "alcedo.pot")
+
+    def test_the_desktop_apps_rust_text_is_in_the_shared_list(self):
+        app = i18n.ALCEDO.root / "desktop" / "src-tauri" / "app" / "src"
+        self.assertIn(app, i18n.ALCEDO.sources)
 
 
 class StrftimeCheck(unittest.TestCase):

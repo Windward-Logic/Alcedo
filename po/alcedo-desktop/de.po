@@ -13,7 +13,7 @@ msgstr ""
 #: desktop/src/App.tsx:52
 #: desktop/src/MessageWindowApp.tsx:35
 #: desktop/src/PopOut.tsx:43
-#: desktop/src/components/MessageList.tsx:246
+#: desktop/src/components/MessageList.tsx:243
 #: desktop/src/components/Reader.tsx:108
 msgid "Loading…"
 msgstr "Wird geladen …"
@@ -307,7 +307,7 @@ msgstr "Senden (Strg+Eingabe)"
 
 #: desktop/src/components/Composer.tsx:351
 #: desktop/src/components/Composer.tsx:355
-#: desktop/src/components/ReactionStrip.tsx:165
+#: desktop/src/components/ReactionStrip.tsx:166
 msgid "Send"
 msgstr "Senden"
 
@@ -413,38 +413,38 @@ msgid "Rows"
 msgstr "Zeilen"
 
 #: desktop/src/components/InsertDialogs.tsx:97
-#: desktop/src/components/ListHeader.tsx:183
-#: desktop/src/components/ListHeader.tsx:187
-#: desktop/src/components/ListHeader.tsx:189
+#: desktop/src/components/ListHeader.tsx:182
+#: desktop/src/components/ListHeader.tsx:186
+#: desktop/src/components/ListHeader.tsx:188
 msgid "Columns"
 msgstr "Spalten"
 
-#: desktop/src/components/ListCells.tsx:23
+#: desktop/src/components/ListCells.tsx:24
 msgid "Mark as Unread"
 msgstr "Als ungelesen markieren"
 
-#: desktop/src/components/ListCells.tsx:23
+#: desktop/src/components/ListCells.tsx:24
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
-#: desktop/src/components/ListCells.tsx:24
+#: desktop/src/components/ListCells.tsx:25
 #: desktop/src/components/SearchBar.tsx:139
 msgid "Unread"
 msgstr "Ungelesen"
 
-#: desktop/src/components/ListCells.tsx:65
+#: desktop/src/components/ListCells.tsx:59
 msgid "Unstar"
 msgstr "Markierung entfernen"
 
-#: desktop/src/components/ListCells.tsx:65
+#: desktop/src/components/ListCells.tsx:59
 msgid "Star"
 msgstr "Markieren"
 
-#: desktop/src/components/ListCells.tsx:82
+#: desktop/src/components/ListCells.tsx:76
 msgid "Collapse thread"
 msgstr "Unterhaltung einklappen"
 
-#: desktop/src/components/ListCells.tsx:82
+#: desktop/src/components/ListCells.tsx:76
 msgid "Expand thread"
 msgstr "Unterhaltung ausklappen"
 
@@ -452,7 +452,7 @@ msgstr "Unterhaltung ausklappen"
 msgid "Messages"
 msgstr "Nachrichten"
 
-#: desktop/src/components/MessageList.tsx:229
+#: desktop/src/components/MessageList.tsx:227
 msgid "Drag to a folder"
 msgstr "In einen Ordner ziehen"
 
@@ -496,7 +496,7 @@ msgstr "Lachen"
 msgid "Celebrate"
 msgstr "Feiern"
 
-#: desktop/src/components/ReactionStrip.tsx:146
+#: desktop/src/components/ReactionStrip.tsx:147
 msgid "You already reacted with {emoji}"
 msgstr "Sie haben bereits mit {emoji} reagiert"
 
@@ -703,23 +703,23 @@ msgstr "Zurück"
 msgid "Search"
 msgstr "Suchen"
 
-#: desktop/src/components/SearchSuggestions.tsx:19
+#: desktop/src/components/SearchSuggestions.tsx:24
 msgid "Search operator suggestions"
 msgstr "Vorschläge für Suchoperatoren"
 
-#: desktop/src/components/TitleBar.tsx:118
+#: desktop/src/components/TitleBar.tsx:119
 msgid "Minimize"
 msgstr "Minimieren"
 
-#: desktop/src/components/TitleBar.tsx:120
+#: desktop/src/components/TitleBar.tsx:121
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: desktop/src/components/TitleBar.tsx:121
+#: desktop/src/components/TitleBar.tsx:122
 msgid "Maximize"
 msgstr "Maximieren"
 
-#: desktop/src/components/TitleBar.tsx:122
+#: desktop/src/components/TitleBar.tsx:123
 msgid "Close window"
 msgstr "Fenster schließen"
 

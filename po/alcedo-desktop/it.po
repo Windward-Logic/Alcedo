@@ -13,7 +13,7 @@ msgstr ""
 #: desktop/src/App.tsx:52
 #: desktop/src/MessageWindowApp.tsx:35
 #: desktop/src/PopOut.tsx:43
-#: desktop/src/components/MessageList.tsx:246
+#: desktop/src/components/MessageList.tsx:243
 #: desktop/src/components/Reader.tsx:108
 msgid "Loading…"
 msgstr "Caricamento…"
@@ -307,7 +307,7 @@ msgstr "Invia (Ctrl+Invio)"
 
 #: desktop/src/components/Composer.tsx:351
 #: desktop/src/components/Composer.tsx:355
-#: desktop/src/components/ReactionStrip.tsx:165
+#: desktop/src/components/ReactionStrip.tsx:166
 msgid "Send"
 msgstr "Invia"
 
@@ -413,38 +413,38 @@ msgid "Rows"
 msgstr "Righe"
 
 #: desktop/src/components/InsertDialogs.tsx:97
-#: desktop/src/components/ListHeader.tsx:183
-#: desktop/src/components/ListHeader.tsx:187
-#: desktop/src/components/ListHeader.tsx:189
+#: desktop/src/components/ListHeader.tsx:182
+#: desktop/src/components/ListHeader.tsx:186
+#: desktop/src/components/ListHeader.tsx:188
 msgid "Columns"
 msgstr "Colonne"
 
-#: desktop/src/components/ListCells.tsx:23
+#: desktop/src/components/ListCells.tsx:24
 msgid "Mark as Unread"
 msgstr "Segna come non letto"
 
-#: desktop/src/components/ListCells.tsx:23
+#: desktop/src/components/ListCells.tsx:24
 msgid "Mark as Read"
 msgstr "Segna come letto"
 
-#: desktop/src/components/ListCells.tsx:24
+#: desktop/src/components/ListCells.tsx:25
 #: desktop/src/components/SearchBar.tsx:139
 msgid "Unread"
 msgstr "Non letto"
 
-#: desktop/src/components/ListCells.tsx:65
+#: desktop/src/components/ListCells.tsx:59
 msgid "Unstar"
 msgstr "Rimuovi da speciali"
 
-#: desktop/src/components/ListCells.tsx:65
+#: desktop/src/components/ListCells.tsx:59
 msgid "Star"
 msgstr "Aggiungi a speciali"
 
-#: desktop/src/components/ListCells.tsx:82
+#: desktop/src/components/ListCells.tsx:76
 msgid "Collapse thread"
 msgstr "Comprimi conversazione"
 
-#: desktop/src/components/ListCells.tsx:82
+#: desktop/src/components/ListCells.tsx:76
 msgid "Expand thread"
 msgstr "Espandi conversazione"
 
@@ -452,7 +452,7 @@ msgstr "Espandi conversazione"
 msgid "Messages"
 msgstr "Messaggi"
 
-#: desktop/src/components/MessageList.tsx:229
+#: desktop/src/components/MessageList.tsx:227
 msgid "Drag to a folder"
 msgstr "Trascini in una cartella"
 
@@ -496,7 +496,7 @@ msgstr "Risata"
 msgid "Celebrate"
 msgstr "Festeggiamento"
 
-#: desktop/src/components/ReactionStrip.tsx:146
+#: desktop/src/components/ReactionStrip.tsx:147
 msgid "You already reacted with {emoji}"
 msgstr "Ha già reagito con {emoji}"
 
@@ -703,23 +703,23 @@ msgstr "Indietro"
 msgid "Search"
 msgstr "Cerca"
 
-#: desktop/src/components/SearchSuggestions.tsx:19
+#: desktop/src/components/SearchSuggestions.tsx:24
 msgid "Search operator suggestions"
 msgstr "Suggerimenti per gli operatori di ricerca"
 
-#: desktop/src/components/TitleBar.tsx:118
+#: desktop/src/components/TitleBar.tsx:119
 msgid "Minimize"
 msgstr "Minimizza"
 
-#: desktop/src/components/TitleBar.tsx:120
+#: desktop/src/components/TitleBar.tsx:121
 msgid "Restore"
 msgstr "Ripristina"
 
-#: desktop/src/components/TitleBar.tsx:121
+#: desktop/src/components/TitleBar.tsx:122
 msgid "Maximize"
 msgstr "Massimizza"
 
-#: desktop/src/components/TitleBar.tsx:122
+#: desktop/src/components/TitleBar.tsx:123
 msgid "Close window"
 msgstr "Chiudi finestra"
 

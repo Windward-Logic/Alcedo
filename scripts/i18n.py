@@ -11,10 +11,10 @@
 
 `--domain alcedo-desktop` (before the command) works on the desktop app's web text
 instead: t('...') and tm('...') in desktop/src, catalogues in po/alcedo-desktop/, compiled
-into desktop/src/i18n/catalogues/. Its `check` also fails when a tr! message of the
-desktop crate is missing from GNOME's catalogue, which the desktop app shares.
+into desktop/src/i18n/catalogues/. The desktop app's Rust text is in domain `alcedo`.
 
-Run directly, it works on this repository (domain `alcedo`, every crate's src/).
+Run directly, it works on this repository (domain `alcedo`: every crate's src/ and
+desktop/src-tauri/app/src).
 Another repository that uses the alcedo-i18n crate can run the same rules on its
 own text without a copy of this file: load it with importlib and call
 `main(sys.argv, Project.for_repository(...))` with its own root, domain and sources.
@@ -53,9 +53,6 @@ class Project:
     json_dir: Path = None
     # Web text only: a project whose identical msgids seed new translations.
     seed: object = None
-    # Web text only: Rust text this app shares with `seed`'s catalogue; check
-    # fails when that catalogue lacks one of its messages.
-    shared_text: object = None
 
     @classmethod
     def for_repository(cls, root, domain, sources, name, licence):
@@ -76,6 +73,7 @@ def _alcedo_project():
     root = Path(__file__).resolve().parent.parent
     # Every crate's sources except the macros' own crate (its docs and tests).
     sources = [src for src in sorted((root / "crates").glob("*/src")) if src.parent.name != "alcedo-i18n"]
+    sources.append(root / "desktop" / "src-tauri" / "app" / "src")
     return Project.for_repository(root, "alcedo", sources, "Alcedo", "GPL-3.0-or-later")
 
 
@@ -83,14 +81,13 @@ ALCEDO = _alcedo_project()
 
 
 def _desktop_project():
-    """The desktop app's web text. Its Rust text stays in GNOME's domain."""
+    """The desktop app's web text. Its Rust text is in ALCEDO's domain."""
     root = ALCEDO.root
-    rust = Project.for_repository(root, "alcedo", [root / "desktop" / "src-tauri" / "app" / "src"], "Alcedo", "GPL-3.0-or-later")
     return Project(
         root, "alcedo-desktop", (root / "desktop" / "src",), root / "po" / "alcedo-desktop",
         root / "target" / "locale", "Alcedo Desktop", "GPL-3.0-or-later",
         extractor="ts", json_dir=root / "desktop" / "src" / "i18n" / "catalogues",
-        seed=ALCEDO, shared_text=rust)
+        seed=ALCEDO)
 
 
 ALCEDO_DESKTOP = _desktop_project()
@@ -486,27 +483,6 @@ def strftime_problems(pattern):
     return found
 
 
-def shared_text_problems(project):
-    """Messages of `project.shared_text` (the desktop crate's tr!) that GNOME's
-    catalogue lacks or has untranslated: the desktop app loads that catalogue."""
-    shared = project.shared_text
-    wanted = {e.key: e for e in extract(shared.sources, shared.root)}
-    found = []
-    pot = {e.key for e in parse_po(shared.pot)} if shared.pot.exists() else set()
-    for key in sorted(set(wanted) - pot, key=str):
-        found.append(f"{shared.shown(shared.pot)} lacks {key[1]!r} (used at {wanted[key].refs[0]})")
-    for po in sorted(shared.po_dir.glob("*.po")):
-        done = {e.key for e in parse_po(po) if not problems_missing(e)}
-        for key in sorted(set(wanted) - done, key=str):
-            found.append(f"{po.name} has no translation of {key[1]!r} (used at {wanted[key].refs[0]})")
-    return found
-
-
-def problems_missing(entry):
-    forms = entry.msgstr_plural if entry.plural is not None else [entry.msgstr]
-    return entry.fuzzy or not all(forms)
-
-
 def web_catalogues(project):
     """lang -> the JSON text the page loads: msgid -> translation, complete entries only."""
     result = {}
@@ -527,10 +503,6 @@ def cmd_check(project):
     template = extract(project.sources, project.root, project.extractor)
     keys = {e.key for e in template}
     failed = False
-    if project.shared_text is not None:
-        for message in shared_text_problems(project):
-            print(message)
-            failed = True
     if project.json_dir is not None:
         for name in stale_json(project):
             print(f"{project.shown(project.json_dir / name)} is out of date: run scripts/i18n.py --domain {project.domain} compile-json")
@@ -632,7 +604,7 @@ def main(argv, project=ALCEDO):
 
 
 def choose_project(argv):
-    """`argv` without `--domain NAME`, and the project NAME selects (GNOME's by default)."""
+    """`argv` without `--domain NAME`, and the project NAME selects (ALCEDO by default)."""
     if "--domain" not in argv:
         return argv, ALCEDO
     at = argv.index("--domain")

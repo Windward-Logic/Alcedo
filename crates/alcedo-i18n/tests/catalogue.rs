@@ -77,7 +77,7 @@ fn shipped_catalogues_translate_through_system_gettext() {
         "2 messages archivés"
     );
     assert_eq!(
-        alcedo_i18n::trc!("strftime pattern: short month, day", "%b %-d"),
+        alcedo_i18n::trc!("strftime pattern: short month, day", "%b %d"),
         "%-d %b"
     );
 }
