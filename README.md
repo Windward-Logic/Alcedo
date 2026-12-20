@@ -42,8 +42,8 @@ API key are part of [Alcedo Pro](https://alcedo.email), whose source is not in t
 Download one file from the [releases page](https://github.com/Windward-Logic/Alcedo/releases):
 
 ```bash
-sudo apt install ./<file>.deb     # Debian, Ubuntu
-sudo dnf install ./<file>.rpm     # Fedora and other RPM systems
+sudo apt install ./<file>.deb     # systems that use .deb packages
+sudo dnf install ./<file>.rpm     # systems that use .rpm packages
 chmod +x <file>.AppImage && ./<file>.AppImage
 ```
 
@@ -137,7 +137,7 @@ To rebuild the library from this source:
 cargo build -p alcedo-pgp-ffi --release
 ```
 
-To use the rebuilt library with an installed copy of Alcedo, set `ALCEDO_PGP_LIB=/path/to/target/release/libalcedo_pgp_ffi.so`, or replace the installed `libalcedo_pgp_ffi.so.1` with it.
+The free app has OpenPGP built in, so this applies to a `pgp-shared` build and to products that ship the library, such as Alcedo Pro. To use the rebuilt library with one, set `ALCEDO_PGP_LIB=/path/to/target/release/libalcedo_pgp_ffi.so`, or replace the installed `libalcedo_pgp_ffi.so.1` with it.
 
 To compile a modified Sequoia into it, add `--config 'patch.crates-io.sequoia-openpgp.path="/path/to/sequoia-openpgp"'`. Set `ALCEDO_PGP_BUILD_ID` while building to bake in an identifier that the client can report.
 
@@ -178,7 +178,7 @@ Alcedo includes its own Microsoft public client, so personal Outlook.com account
 If you distribute a fork, please register your own client and build with it:
 
 ```bash
-ALCEDO_MICROSOFT_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" scripts/run-desktop.sh
+cd desktop && npm ci && ALCEDO_MICROSOFT_CLIENT_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" bash scripts/bundle-linux.sh
 ```
 
 Register the client for personal and organizational accounts, as a public client with the redirect URI `http://127.0.0.1/`. Add that URI in the app manifest, because the Azure portal's redirect form rejects `http` loopback addresses.

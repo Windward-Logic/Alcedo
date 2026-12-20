@@ -8,6 +8,15 @@ name: desktop-portability
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# bash everywhere: on Windows the default, pwsh, fails a step only when its
+# last command fails.
+defaults:
+  run:
+    shell: bash
+
 env:
   CARGO_TERM_COLOR: always
   ENGINE_PACKAGES: >-
