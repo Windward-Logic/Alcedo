@@ -1,0 +1,5 @@
+# The build embeds text files (SQL migrations, mock mail) byte for byte, and the store
+# matches text in them, so a Windows checkout must keep Unix line endings.
+* text=auto eol=lf
+# Mail fixtures hold CRLF on purpose.
+*.eml -text

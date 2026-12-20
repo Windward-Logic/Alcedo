@@ -68,7 +68,7 @@ jobs:
             libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev librsvg2-dev libssl-dev libxdo-dev \
             desktop-file-utils squashfs-tools
       - name: Engine tests
-        run: cargo test ${{ env.ENGINE_PACKAGES }}
+        run: cargo test --no-fail-fast ${{ env.ENGINE_PACKAGES }}
       # The tray code is behind a feature that only the desktop app turns on,
       # so the engine tests above skip it. The tray library is Linux-only.
       - name: Tray tests and clippy
@@ -77,7 +77,7 @@ jobs:
           cargo test -p alcedo-app --features tray
           cargo clippy -p alcedo-app --features tray --all-targets -- -D warnings
       - name: Desktop crates test
-        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
+        run: cargo test --no-fail-fast --manifest-path desktop/src-tauri/Cargo.toml
       - name: Desktop crates clippy
         run: cargo clippy --manifest-path desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
       - name: Web front end
