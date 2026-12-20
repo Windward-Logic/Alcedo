@@ -4,6 +4,8 @@
 //! it), where attribute values are quoted, comments and scripts are gone and a
 //! `<` in text is written `&lt;`.
 
+use url::Url;
+
 use crate::trackers::{find_tag_end, parse_tag_attributes};
 
 /// One `<a href>`.
@@ -76,6 +78,90 @@ pub fn document_links(html: &str) -> Vec<DocumentLink> {
     append(&mut open, rest);
     links.extend(open);
     links
+}
+
+/// `html` with the address of every link as its `title`, which a web view shows
+/// as the tooltip. A `title` the sender wrote is dropped, as it could name
+/// another address. All but the `<a>` tags is copied as it is.
+pub fn title_links_with_address(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(start) = rest.find('<') {
+        let Some(length) = find_tag_end(&rest[start..]) else {
+            break;
+        };
+        out.push_str(&rest[..start]);
+        let tag = &rest[start..start + length];
+        rest = &rest[start + length..];
+        if tag_name(tag) == ("a".to_string(), false) {
+            push_titled_anchor(&mut out, tag);
+        } else {
+            out.push_str(tag);
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn push_titled_anchor(out: &mut String, tag: &str) {
+    out.push_str("<a");
+    for (name, source) in attribute_sources(tag) {
+        if !name.eq_ignore_ascii_case("title") {
+            out.push(' ');
+            out.push_str(source);
+        }
+    }
+    if let Some(href) = parse_tag_attributes(tag).get("href") {
+        out.push_str(" title=\"");
+        out.push_str(&escape_attribute(&opened_address(&decode_entities(href))));
+        out.push('"');
+    }
+    out.push('>');
+}
+
+/// The address `href` opens, as a browser writes it: a host with letters that
+/// only look like another's shows as `xn--…`, and characters that would turn
+/// the text around are escaped.
+fn opened_address(href: &str) -> String {
+    Url::parse(href).map_or_else(|_| href.to_string(), String::from)
+}
+
+/// The attributes of a whole opening tag, in order: each one's name, and all of
+/// it as written.
+fn attribute_sources(tag: &str) -> Vec<(&str, &str)> {
+    let is_gap = |ch: char| ch.is_ascii_whitespace() || ch == '/';
+    let inner = tag.trim_start_matches('<').trim_end_matches('>');
+    let mut rest = inner.trim_start_matches(|ch| !is_gap(ch));
+    let mut sources = Vec::new();
+    loop {
+        rest = rest.trim_start_matches(is_gap);
+        if rest.is_empty() {
+            return sources;
+        }
+        let mut quote = None;
+        let end = rest
+            .find(|ch: char| {
+                match quote {
+                    Some(open) if ch == open => quote = None,
+                    None if ch == '"' || ch == '\'' => quote = Some(ch),
+                    _ => {}
+                }
+                quote.is_none() && ch.is_ascii_whitespace()
+            })
+            .unwrap_or(rest.len());
+        let source = &rest[..end];
+        rest = &rest[end..];
+        let name = source.split('=').next().unwrap_or_default();
+        sources.push((name, source));
+    }
+}
+
+fn escape_attribute(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn append(open: &mut Option<DocumentLink>, text: &str) {
@@ -201,5 +287,84 @@ mod tests {
     #[test]
     fn anchors_without_an_address_are_not_links() {
         assert_eq!(links(r#"<a name="top">top</a> text"#), Vec::new());
+    }
+
+    fn titled(html: &str) -> String {
+        title_links_with_address(&sanitize_html(html, SanitizeOptions::default()))
+    }
+
+    /// The `title` and the `href` of the first link, read as a browser would.
+    fn title_and_href(html: &str) -> (Option<String>, Option<String>) {
+        let start = html.find("<a").expect("a link");
+        let tag = &html[start..start + find_tag_end(&html[start..]).expect("a whole tag")];
+        let attributes = parse_tag_attributes(tag);
+        let read = |name: &str| attributes.get(name).map(|value| decode_entities(value));
+        (read("title"), read("href"))
+    }
+
+    #[test]
+    fn replaces_the_senders_title_with_the_address() {
+        let address = "https://evil.example/?title=1";
+        for anchor in [
+            r#"<a title="https://bank.example" href="https://evil.example/?title=1">x</a>"#,
+            r#"<a href="https://evil.example/?title=1" TITLE='https://bank.example'>x</a>"#,
+            r#"<a class="a title=&quot;https://kept.example&quot;" title="https://bank.example" href="https://evil.example/?title=1">x</a>"#,
+            r#"<a title="a > b https://bank.example" href="https://evil.example/?title=1">x</a>"#,
+        ] {
+            let html = titled(anchor);
+            let expected = Some(address.to_string());
+            assert_eq!(
+                title_and_href(&html),
+                (expected.clone(), expected),
+                "{html}"
+            );
+            assert!(!html.contains("bank.example"), "{html}");
+        }
+        assert!(!titled(r#"<a title="https://bank.example">x</a>"#).contains("title"));
+    }
+
+    #[test]
+    fn gives_a_link_without_a_title_its_address() {
+        for address in ["https://a.example/b", "mailto:jo@a.example"] {
+            let html = titled(&format!(r#"<p><a href="{address}">x</a></p>"#));
+            assert_eq!(title_and_href(&html).0.as_deref(), Some(address), "{html}");
+        }
+    }
+
+    #[test]
+    fn an_address_that_only_looks_like_another_shows_as_what_it_opens() {
+        for (href, shown) in [
+            // The first "а" is Cyrillic.
+            ("https://pаypal.example/", "https://xn--pypal-4ve.example/"),
+            (
+                "https://a.example/\u{202e}moc.knab",
+                "https://a.example/%E2%80%AEmoc.knab",
+            ),
+        ] {
+            let html = titled(&format!(r#"<a href="{href}">x</a>"#));
+            assert_eq!(title_and_href(&html).0.as_deref(), Some(shown), "{html}");
+        }
+    }
+
+    #[test]
+    fn escapes_the_address() {
+        // No whole address, so it is shown as written: the escaping is all ours.
+        let html = title_links_with_address(
+            r#"<a href="x?b=1&amp;c=&quot; y=&quot;&lt;i&gt;&amp;lt;">x</a>"#,
+        );
+        let address = Some(r#"x?b=1&c=" y="<i>&lt;"#.to_string());
+        assert_eq!(title_and_href(&html), (address.clone(), address), "{html}");
+    }
+
+    #[test]
+    fn leaves_everything_else_alone() {
+        for html in [
+            r#"a &lt;b&gt; title="x" é"#,
+            r#"<abbr title="HyperText">HTML</abbr><img alt="a > b" src="cid:x">"#,
+            r#"<style>a { color: red }</style><area title="x"></a>"#,
+            r#"<p>cut <a title="x" href="https://a.example/"#,
+        ] {
+            assert_eq!(title_links_with_address(html), html);
+        }
     }
 }

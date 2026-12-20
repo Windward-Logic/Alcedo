@@ -21,7 +21,7 @@ pub use compose::{
 };
 pub use dark_mode::adapt_html_for_dark_mode;
 pub use help_text::help_guide_text;
-pub use links::{DocumentLink, document_links};
+pub use links::{DocumentLink, document_links, title_links_with_address};
 pub use otp::{
     MailText, VerificationCode, VerificationCodeDetector, VerificationCodeDetectors,
     default_detectors, extract_verification_code, format_code_display,

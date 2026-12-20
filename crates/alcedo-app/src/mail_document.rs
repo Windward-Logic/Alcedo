@@ -1,10 +1,13 @@
 //! The mail document a web front end shows in its sandboxed frame: the body
 //! chosen, inline images pointed at `/cid/<sha256>` on the mail origin,
-//! sanitised, themed, and every link asking for a new window.
+//! sanitised, themed, and every link showing its address and asking for a new
+//! window.
 
 use std::collections::HashMap;
 
-use alcedo_html::{cid_map_key, html_has_remote_images, rewrite_cid_urls_with_prefix};
+use alcedo_html::{
+    cid_map_key, html_has_remote_images, rewrite_cid_urls_with_prefix, title_links_with_address,
+};
 
 use crate::list_density::ListDensity;
 use crate::reader_body::{CanvasPaint, build_reader_wrapped_document, prepare_body};
@@ -79,13 +82,13 @@ pub fn prepare_mail_document(
     } else {
         prepared.source
     };
-    let wrapped = build_reader_wrapped_document(
+    let wrapped = title_links_with_address(&build_reader_wrapped_document(
         &source,
         allow_remote,
         &look.paint,
         look.density,
         look.font_px,
-    );
+    ));
     PreparedDocument {
         html: wrapped.replacen("<head>", &format!("<head>\n{BASE_TARGET}"), 1),
         allows_remote_images: allow_remote,
@@ -138,6 +141,22 @@ mod tests {
         );
         assert!(doc.html.contains(BASE_TARGET));
         assert!(!doc.html.contains("_self"), "link targets are dropped");
+    }
+
+    #[test]
+    fn a_plain_text_link_shows_its_address() {
+        let body = MailBody::new(
+            String::new(),
+            "see https://example.com/a?b=1&c=2".into(),
+            &[],
+        );
+        let doc = prepare_mail_document(&body, false, &look());
+        assert!(
+            doc.html
+                .contains(r#"title="https://example.com/a?b=1&amp;c=2""#),
+            "{}",
+            doc.html
+        );
     }
 
     #[test]

@@ -30,6 +30,10 @@ try {
     const frame = await app.find('css selector', 'iframe.mail-frame');
     await app.request('POST', '/frame', { id: { 'element-6066-11e4-a52e-4f735466cecf': frame } });
     const link = await app.find('xpath', `//a[normalize-space()='${text}']`);
+    // Read through the driver: the frame itself runs no script.
+    const attribute = (name) => app.request('GET', `/element/${link}/attribute/${name}`);
+    const [title, href] = [await attribute('title'), await attribute('href')];
+    if (!title || title !== href) failures.push(`"${text}" shows ${JSON.stringify(title)}, but goes to ${JSON.stringify(href)}`);
     await app.click(link);
     await app.request('POST', '/frame', { id: null });
   };
