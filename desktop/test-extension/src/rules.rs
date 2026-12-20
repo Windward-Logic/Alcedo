@@ -4,15 +4,16 @@ use alcedo_app::activity_log::ActivityOutcome;
 use alcedo_app::contract::PreferencesTab;
 use alcedo_app::extension_rules::{
     ActionIcon, ComposerBodyChange, ComposerFacts, ComposerSend, ComposerToolIcon,
-    ComposerToolSpec, DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtActivity,
-    ExtActivityKind, ExtDocument, ExtNotification, ExtOutcome, ExtToastButton, ExtensionGroupSpec,
-    ExtensionPageSpec, ExtensionPageTarget, ExtensionRefusal, ExtensionRules, InviteFacts,
-    SearchSaveContext, SelectedMessage, SentFacts, SpaceSpec, UndoToast,
+    ComposerToolSpec, DateTimeAnswer, DateTimeChip, DateTimePreset, DateTimeQuestion,
+    DateTimeSummary, ExtActionSpec, ExtActivity, ExtActivityKind, ExtDocument, ExtNotification,
+    ExtOutcome, ExtToastButton, ExtensionGroupSpec, ExtensionPageSpec, ExtensionPageTarget,
+    ExtensionRefusal, ExtensionRules, InviteFacts, SearchSaveContext, SelectedMessage, SentFacts,
+    SpaceSpec, UndoToast,
 };
 use alcedo_app::extension_views::{MailViewSpec, ViewSection};
 use alcedo_app::mock_rich::HOSTILE_CASES;
 use alcedo_core::{AccountId, ComposeDraft, ComposeFormat, Envelope, ExtensionListId, MessageId};
-use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -393,6 +394,14 @@ fn when_question(message: Option<&str>, composer: Option<u32>) -> ExtOutcome {
             default: NaiveDate::from_ymd_opt(FIRST_YEAR, 1, 2)
                 .and_then(|date| date.and_hms_opt(9, 0, 0))
                 .unwrap_or_default(),
+            time_chips: NaiveTime::from_hms_opt(18, 0, 0)
+                .map(|time| DateTimeChip {
+                    label: "Echo 18:00".into(),
+                    time,
+                })
+                .into_iter()
+                .collect(),
+            summary: None,
             composer,
             token: composer
                 .and_then(|later| serde_json::to_value(LaterToken { later }).ok())
@@ -528,6 +537,14 @@ impl ExtensionRules for EchoRules {
             WHEN_ACTION => when_question(None, None),
             _ => ExtOutcome::default(),
         }
+    }
+
+    fn describe_date_time(&self, _token: &Value, chosen: NaiveDateTime) -> Option<DateTimeSummary> {
+        // Never refused: the end-to-end run has a refusal of its own, on answering.
+        Some(DateTimeSummary {
+            text: format!("Echo would be at {}", chosen.format("%Y-%m-%d %H:%M")),
+            is_refused: false,
+        })
     }
 
     fn answered(&mut self, token: Value, answer: DateTimeAnswer) -> ExtOutcome {

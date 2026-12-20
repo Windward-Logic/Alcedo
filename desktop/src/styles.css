@@ -1459,6 +1459,24 @@ button:disabled {
   font: inherit;
 }
 
+/* Times of day under a question's time field; they only fill it in. */
+.dialog-chips {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: -12px 0 20px;
+}
+
+.dialog-chips button {
+  padding: 4px 12px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.dialog .dialog-summary:empty {
+  margin: 0;
+}
+
 .dialog-buttons button:disabled {
   opacity: 0.5;
 }

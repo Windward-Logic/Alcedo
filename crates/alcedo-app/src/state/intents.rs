@@ -193,6 +193,9 @@ pub(super) fn apply<Tz: TimeZone>(
         Intent::AnswerDateTime { id, choice } => {
             asking::answer_date_time(state, id, &choice, &mut out)?;
         }
+        Intent::DescribeDateTime { id, date, time } => {
+            asking::describe_date_time(state, id, &date, &time, &mut out);
+        }
         Intent::AnswerConfirm {
             id,
             accept,

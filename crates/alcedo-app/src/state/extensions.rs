@@ -34,14 +34,15 @@ use crate::contract::{
     PreferencesTab, ViewKey,
 };
 use crate::extension_rules::{
-    ComposerFacts, DateTimeAnswer, EXTENSION_PAYLOAD_MAX, ExtActionSpec, ExtOutcome,
-    ExtensionPageTarget, ExtensionRules, InviteFacts, PAGE_FOCUS_MAX_LEN, SECTION_TITLE_MAX_CHARS,
-    SelectedMessage, SentFacts, SpaceSpec, ViewLeave,
+    ComposerFacts, DateTimeAnswer, DateTimeSummary, EXTENSION_PAYLOAD_MAX, ExtActionSpec,
+    ExtOutcome, ExtensionPageTarget, ExtensionRules, InviteFacts, PAGE_FOCUS_MAX_LEN,
+    SECTION_TITLE_MAX_CHARS, SelectedMessage, SentFacts, SpaceSpec, ViewLeave,
 };
 use crate::extension_views::MailViewSpec;
 use crate::folder_bar::extension_sections;
 use crate::folder_menu::FOLDER_SYNC;
 use crate::shortcuts::same_key;
+use chrono::NaiveDateTime;
 
 /// Prefix of an extension's menu actions: `ext:<extension>:<action>`.
 const ACTION_PREFIX: &str = "ext:";
@@ -1153,6 +1154,19 @@ pub(super) fn answered(
     call_from(state, extension, origin, out, |rules| {
         rules.answered(token, answer)
     });
+}
+
+/// What `extension` says about the time `chosen` in its question.
+pub(super) fn describe_date_time(
+    state: &mut AppState,
+    extension: &str,
+    token: &serde_json::Value,
+    chosen: NaiveDateTime,
+) -> Option<DateTimeSummary> {
+    state
+        .extensions
+        .named_mut(extension)?
+        .describe_date_time(token, chosen)
 }
 
 /// Call a hook of the extension `name` for something done in `origin`.

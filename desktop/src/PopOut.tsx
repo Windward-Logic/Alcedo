@@ -67,6 +67,7 @@ export function PopOutApp({ composer: id }: { composer: number }) {
             confirm={confirm}
             onAnswer={(accept, date, other = false) => sendAfterBody({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
             onPickTime={(choice) => sendAfterBody({ type: 'AnswerDateTime', id: confirm.id, choice })}
+            onDescribeTime={(date, time) => sendAfterBody({ type: 'DescribeDateTime', id: confirm.id, date, time })}
           />
         )}
       </div>

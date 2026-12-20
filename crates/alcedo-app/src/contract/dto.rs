@@ -1023,6 +1023,32 @@ pub struct TimeFieldDto {
     pub value: String,
     /// The buttons' words; a press sends the button's place in this list.
     pub presets: Vec<String>,
+    /// Buttons that only fill the time field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<TimeChipDto>>"))]
+    pub chips: Vec<TimeChipDto>,
+    /// The line about what the two fields hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub summary: Option<DateTimeSummaryDto>,
+}
+
+/// A time of day as one button.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct TimeChipDto {
+    pub label: String,
+    /// `HH:MM`, as a time input holds it.
+    pub value: String,
+}
+
+/// The line under a question's date and time fields.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct DateTimeSummaryDto {
+    pub text: String,
+    /// The confirm button is disabled.
+    pub is_refused: bool,
 }
 
 /// What answers a question for a date and time.

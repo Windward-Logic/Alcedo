@@ -12,7 +12,7 @@ use alcedo_core::{
     AccountId, CalendarEventDraft, ComposeDraft, ComposeFormat, Contact, Envelope, ExtensionListId,
     ListUnsubscribe, MessageId, SpecialUse, ThreadId, UiCommand,
 };
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, NaiveTime, Utc};
 
 use crate::activity_log::ActivityOutcome;
 use crate::contract::PreferencesTab;
@@ -328,6 +328,23 @@ pub struct DateTimePreset {
     pub at: DateTime<Utc>,
 }
 
+/// A time of day offered under the question's time field: a press fills the
+/// field and answers nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateTimeChip {
+    pub label: String,
+    pub time: NaiveTime,
+}
+
+/// What the rules say about the date and time in the question's fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DateTimeSummary {
+    /// The time in words, or why it will not do.
+    pub text: String,
+    /// The confirm button is disabled while the fields hold this time.
+    pub is_refused: bool,
+}
+
 /// A question for a date and time: the presets, or a date and time of the
 /// person's own. It is shown in the window the hook was called from. The
 /// rules decide whether an answer will do; to refuse one, they ask the same
@@ -342,6 +359,11 @@ pub struct DateTimeQuestion {
     pub presets: Vec<DateTimePreset>,
     /// What the date and time fields start with, on the person's own clock.
     pub default: NaiveDateTime,
+    /// Common times of day, offered as buttons under the time field.
+    pub time_chips: Vec<DateTimeChip>,
+    /// The summary of `default`; [`ExtensionRules::describe_date_time`] gives
+    /// the ones for what the person changes it to.
+    pub summary: Option<DateTimeSummary>,
     /// The composer the question is about: it is asked in that composer's
     /// window, when it has one, and dropped when the composer closes.
     pub composer: Option<u32>,
@@ -747,6 +769,16 @@ pub trait ExtensionRules {
     /// The answer to a [`DateTimeQuestion`] it asked, with its `token`.
     fn answered(&mut self, _token: serde_json::Value, _answer: DateTimeAnswer) -> ExtOutcome {
         ExtOutcome::default()
+    }
+
+    /// The fields of a [`DateTimeQuestion`] it asked, with its `token`, now
+    /// hold `chosen`. `None` shows no line under them.
+    fn describe_date_time(
+        &self,
+        _token: &serde_json::Value,
+        _chosen: NaiveDateTime,
+    ) -> Option<DateTimeSummary> {
+        None
     }
 
     /// Undo was pressed on an [`UndoToast`] it showed.

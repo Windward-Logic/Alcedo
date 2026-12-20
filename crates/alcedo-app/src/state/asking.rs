@@ -20,7 +20,10 @@ use super::{
     AppState, IntentError, Outcome, activity, composing, deleting, drafting, extensions, folding,
     intents, message_windows, notices,
 };
-use crate::contract::{ConfirmDto, DateFieldDto, DateTimeChoice, PatchKind, TimeFieldDto};
+use crate::contract::{
+    ConfirmDto, DateFieldDto, DateTimeChoice, DateTimeSummaryDto, PatchKind, TimeChipDto,
+    TimeFieldDto,
+};
 use crate::delete_text::{mixed_delete_dialog_copy, permanent_delete_dialog_copy};
 use crate::draft_rules::RecoveryChoice;
 use crate::extension_rules::{DateTimeAnswer, DateTimeQuestion};
@@ -414,10 +417,59 @@ fn date_time_answer(
             Some(DateTimeAnswer::Preset(preset.at))
         }
         DateTimeChoice::Custom { date, time } => {
-            let date = NaiveDate::parse_from_str(date, DATE_FIELD).ok()?;
-            let time = NaiveTime::parse_from_str(time, TIME_FIELD).ok()?;
-            Some(DateTimeAnswer::Custom(NaiveDateTime::new(date, time)))
+            parse_fields(date, time).map(DateTimeAnswer::Custom)
         }
+    }
+}
+
+fn parse_fields(date: &str, time: &str) -> Option<NaiveDateTime> {
+    let date = NaiveDate::parse_from_str(date, DATE_FIELD).ok()?;
+    let time = NaiveTime::parse_from_str(time, TIME_FIELD).ok()?;
+    Some(NaiveDateTime::new(date, time))
+}
+
+/// The line under the fields of the question `id`, asked of its extension,
+/// and the question shown again with it.
+pub(super) fn describe_date_time(
+    state: &mut AppState,
+    id: u32,
+    date: &str,
+    time: &str,
+    out: &mut Outcome,
+) {
+    let Some((asked, question)) = find_question(state, id) else {
+        return;
+    };
+    let Ask::ExtensionDateTime {
+        extension,
+        question,
+        ..
+    } = &question.ask
+    else {
+        return;
+    };
+    let (extension, token) = (*extension, question.token.clone());
+    let summary = parse_fields(date, time)
+        .and_then(|chosen| extensions::describe_date_time(state, extension, &token, chosen));
+    let Some(Ask::ExtensionDateTime { question, .. }) =
+        find_question_mut(state, id, asked).map(|question| &mut question.ask)
+    else {
+        return;
+    };
+    question.summary = summary;
+    match asked {
+        Asked::Main => out.patch(confirm_patch(state)),
+        Asked::Window(window) => composing::patch(state, window, out),
+        Asked::MessageWindow(message) => message_windows::changed(state, message, out),
+    }
+}
+
+fn find_question_mut(state: &mut AppState, id: u32, asked: Asked) -> Option<&mut Question> {
+    let overlays = &mut state.overlays;
+    match asked {
+        Asked::Main => overlays.questions.iter_mut().find(|q| q.id == id),
+        Asked::Window(window) => overlays.window_questions.get_mut(&window),
+        Asked::MessageWindow(message) => overlays.message_questions.get_mut(&message),
     }
 }
 
@@ -508,6 +560,18 @@ fn date_time_fields(question: &DateTimeQuestion) -> DateFieldDto {
                 .iter()
                 .map(|preset| preset.label.clone())
                 .collect(),
+            chips: question
+                .time_chips
+                .iter()
+                .map(|chip| TimeChipDto {
+                    label: chip.label.clone(),
+                    value: chip.time.format(TIME_FIELD).to_string(),
+                })
+                .collect(),
+            summary: question.summary.as_ref().map(|summary| DateTimeSummaryDto {
+                text: summary.text.clone(),
+                is_refused: summary.is_refused,
+            }),
         })),
     }
 }

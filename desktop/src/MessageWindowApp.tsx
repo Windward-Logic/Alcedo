@@ -61,6 +61,7 @@ export function MessageWindowApp({ message }: { message: number }) {
             confirm={confirm}
             onAnswer={(accept, date, other = false) => send({ type: 'AnswerConfirm', id: confirm.id, accept, date, other })}
             onPickTime={(choice) => send({ type: 'AnswerDateTime', id: confirm.id, choice })}
+            onDescribeTime={(date, time) => send({ type: 'DescribeDateTime', id: confirm.id, date, time })}
           />
         )}
         {sourceViewer && <SourceViewerDialog viewer={sourceViewer} />}

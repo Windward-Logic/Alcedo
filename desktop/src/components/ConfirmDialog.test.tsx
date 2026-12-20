@@ -77,6 +77,71 @@ describe('ConfirmDialog for a date and time', () => {
   });
 });
 
+const picking = {
+  ...dated,
+  title: 'When?',
+  body: '',
+  accept_label: 'Set',
+  is_destructive: false,
+  date: {
+    label: 'Date',
+    value: '2030-01-02',
+    time: {
+      label: 'Time',
+      value: '08:00',
+      presets: [],
+      chips: [{ label: '18:00', value: '18:00' }],
+      summary: { text: 'Tomorrow at 08:00', is_refused: false },
+    },
+  },
+};
+
+const summarised = (text: string, is_refused: boolean) => ({
+  ...picking,
+  date: { ...picking.date, time: { ...picking.date.time, summary: { text, is_refused } } },
+});
+
+describe('ConfirmDialog with time buttons and a summary', () => {
+  it('a_time_chip_fills_the_time_and_asks_for_a_summary', async () => {
+    const onDescribeTime = vi.fn();
+    const onPickTime = vi.fn();
+    render(<ConfirmDialog confirm={picking} onAnswer={vi.fn()} onPickTime={onPickTime} onDescribeTime={onDescribeTime} />);
+    expect(screen.getByText('Tomorrow at 08:00')).toBeVisible();
+    expect(onDescribeTime).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: '18:00' }));
+
+    expect(screen.getByLabelText('Time')).toHaveValue('18:00');
+    expect(onDescribeTime.mock.calls).toEqual([['2030-01-02', '18:00']]);
+    expect(onPickTime).not.toHaveBeenCalled();
+    // A cleared field has no line and asks for none.
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: '' } });
+    expect(screen.queryByText('Tomorrow at 08:00')).toBeNull();
+    expect(onDescribeTime).toHaveBeenCalledTimes(1);
+  });
+
+  it('a_refused_time_cannot_be_confirmed', () => {
+    render(<ConfirmDialog confirm={summarised('Choose a later time', true)} onAnswer={vi.fn()} />);
+    expect(screen.getByText('Choose a later time')).toHaveClass('dialog-error');
+    expect(screen.getByRole('button', { name: 'Set' })).toBeDisabled();
+  });
+
+  it('typing_survives_a_new_summary', () => {
+    const { rerender } = render(<ConfirmDialog key={picking.id} confirm={picking} onAnswer={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '17:30' } });
+    rerender(<ConfirmDialog key={picking.id} confirm={summarised('Tomorrow at 17:30', false)} onAnswer={vi.fn()} />);
+    expect(screen.getByLabelText('Time')).toHaveValue('17:30');
+    expect(screen.getByText('Tomorrow at 17:30')).toBeVisible();
+  });
+
+  it('a_plain_question_shows_neither', () => {
+    const plain = { ...picking, date: { ...picking.date, time: { label: 'Time', value: '08:00', presets: [] } } };
+    const { container } = render(<ConfirmDialog confirm={plain} onAnswer={vi.fn()} />);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Set']);
+    expect(container.querySelector('.dialog-summary')).toBeEmptyDOMElement();
+  });
+});
+
 describe('ConfirmDialog with a third answer', () => {
   const restore = { ...dated, date: null, cancel_label: '', other_label: 'Discard', accept_label: 'Restore', is_destructive: false };
 

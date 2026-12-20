@@ -412,6 +412,13 @@ pub enum Intent {
         id: u32,
         choice: DateTimeChoice,
     },
+    /// The values of the two fields of the question `id`, for the line under
+    /// them. Ones that cannot be read take the line away.
+    DescribeDateTime {
+        id: u32,
+        date: String,
+        time: String,
+    },
     /// A toast timed out or was closed.
     DismissToast {
         id: u32,

@@ -11,18 +11,28 @@ interface Props {
   /** The answer to a question for a date and time (its date field has a time).
    * Only the windows that can be asked one pass it. */
   onPickTime?(choice: DateTimeChoice): void;
+  /** Both fields of such a question hold a value that changed: ask for the line
+   * about it, which comes back in `confirm`. */
+  onDescribeTime?(date: string, time: string): void;
 }
 
 /** A question before something that cannot be undone, or before a link that
  * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. A question with no Cancel button (the saved drafts) puts the focus on
  * its suggested answer, and Escape still answers no. Give it the question's id as
  * `key`: the chosen date is held here. */
-export function ConfirmDialog({ confirm, onAnswer, onPickTime }: Props) {
+export function ConfirmDialog({ confirm, onAnswer, onPickTime, onDescribeTime }: Props) {
   const [date, setDate] = useState(confirm.date?.value ?? null);
   const when = confirm.date?.time;
   const [time, setTime] = useState(when?.value ?? '');
   // Such a question's body is only the reason the last answer was refused.
   const hasBody = !when || confirm.body !== '';
+  // The line belongs to filled fields; a cleared one asks for no new line.
+  const summary = date && time ? when?.summary : undefined;
+  const change = (day: string, at: string) => {
+    setDate(day);
+    setTime(at);
+    if (when && day && at) onDescribeTime?.(day, at);
+  };
   const accept = () => {
     if (when) onPickTime?.({ kind: 'custom', date: date ?? '', time });
     else onAnswer(true, date);
@@ -83,7 +93,7 @@ export function ConfirmDialog({ confirm, onAnswer, onPickTime }: Props) {
             className="date-field"
             aria-label={confirm.date.label}
             value={date ?? ''}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => change(event.target.value, time)}
           />
         )}
         {when && (
@@ -92,8 +102,23 @@ export function ConfirmDialog({ confirm, onAnswer, onPickTime }: Props) {
             className="date-field"
             aria-label={when.label}
             value={time}
-            onChange={(event) => setTime(event.target.value)}
+            onChange={(event) => change(date ?? '', event.target.value)}
           />
+        )}
+        {when?.chips && (
+          <div className="dialog-chips">
+            {when.chips.map((chip) => (
+              <button type="button" key={chip.value} onClick={() => change(date ?? '', chip.value)}>
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {when && (
+          // Always there, so a screen reader hears what appears in it.
+          <p className={`dialog-summary${summary?.is_refused ? ' dialog-error' : ''}`} aria-live="polite">
+            {summary?.text}
+          </p>
         )}
         <div className="dialog-buttons">
           {hasCancel && (
@@ -111,7 +136,7 @@ export function ConfirmDialog({ confirm, onAnswer, onPickTime }: Props) {
             ref={hasCancel ? undefined : first}
             className={confirm.is_destructive ? 'destructive' : 'suggested'}
             // A cleared date field has nothing to delete up to.
-            disabled={confirm.date !== null && (!date || (when !== undefined && !time))}
+            disabled={confirm.date !== null && (!date || (when !== undefined && (!time || summary?.is_refused === true)))}
             onClick={accept}
           >
             {confirm.accept_label}

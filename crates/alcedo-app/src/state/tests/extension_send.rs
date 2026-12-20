@@ -234,6 +234,8 @@ fn later_question(composer: u32) -> ExtOutcome {
             default: chrono::NaiveDate::from_ymd_opt(2030, 1, 2)
                 .and_then(|date| date.and_hms_opt(8, 0, 0))
                 .unwrap(),
+            time_chips: Vec::new(),
+            summary: None,
             composer: Some(composer),
             token: json!(composer),
         }),

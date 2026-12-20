@@ -9,7 +9,7 @@ use alcedo_core::{
     AccountId, ComposeDraft, ComposeFormat, Contact, ContactId, Envelope, EnvelopeListKind,
     ExtensionListId, ListUnsubscribe, SpecialUse, UiCommand,
 };
-use chrono::{NaiveDate, TimeZone, Utc};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use serde_json::json;
 
 use super::extensions::{list_id, saved_search, view};
@@ -17,13 +17,14 @@ use super::invites::meeting_open;
 use super::session::{Session, select_rows};
 use super::*;
 use crate::contract::{
-    BodyFormat, ComposerChange, ComposerDto, ConfirmDto, DateTimeChoice, ExtensionGroupDto,
-    InviteStatus, MessageAction, PreferencesAction, PreferencesTab, RecipientField, ReplyMode,
-    ToastDto,
+    BodyFormat, ComposerChange, ComposerDto, ConfirmDto, DateTimeChoice, DateTimeSummaryDto,
+    ExtensionGroupDto, InviteStatus, MessageAction, PreferencesAction, PreferencesTab,
+    RecipientField, ReplyMode, TimeChipDto, ToastDto,
 };
 use crate::extension_rules::{
-    DateTimeAnswer, DateTimePreset, DateTimeQuestion, ExtActionSpec, ExtNotification, ExtOutcome,
-    ExtensionGroupSpec, ExtensionRefusal, ExtensionRules, SelectedMessage, SentFacts, UndoToast,
+    DateTimeAnswer, DateTimeChip, DateTimePreset, DateTimeQuestion, DateTimeSummary, ExtActionSpec,
+    ExtNotification, ExtOutcome, ExtensionGroupSpec, ExtensionRefusal, ExtensionRules,
+    SelectedMessage, SentFacts, UndoToast,
 };
 use crate::extension_views::MailViewSpec;
 use crate::mock::mock_contacts;
@@ -401,6 +402,16 @@ impl ExtensionRules for Hooked {
         let is_known = !sent.message_id_hdr.is_empty();
         self.asked.lock().unwrap().sent.push(sent.clone());
         self.note(format!("sent {action} {:?} {is_known}", sent.account))
+    }
+    fn describe_date_time(
+        &self,
+        token: &serde_json::Value,
+        chosen: NaiveDateTime,
+    ) -> Option<DateTimeSummary> {
+        Some(DateTimeSummary {
+            text: format!("{token} {chosen}"),
+            is_refused: chosen.year() < 2030,
+        })
     }
     fn answered(&mut self, token: serde_json::Value, answer: DateTimeAnswer) -> ExtOutcome {
         self.note(format!("answered {token} {answer:?}"))
@@ -990,6 +1001,8 @@ fn date_time_question(composer: Option<u32>, message: Option<&str>) -> ExtOutcom
             default: NaiveDate::from_ymd_opt(2030, 1, 2)
                 .and_then(|date| date.and_hms_opt(8, 0, 0))
                 .unwrap(),
+            time_chips: Vec::new(),
+            summary: None,
             composer,
             token: json!("token"),
         }),
@@ -1131,4 +1144,114 @@ fn a_date_time_question_lands_in_the_window_that_asked() {
     assert_eq!(place, MESSAGE);
     pick(&mut session, asked.id, DateTimeChoice::Preset { index: 0 }).unwrap();
     assert_eq!(questions(&session), [None, None, None]);
+}
+
+fn describe(session: &mut Session, id: u32, date: &str, time: &str) -> Outcome {
+    session.apply(Intent::DescribeDateTime {
+        id,
+        date: date.into(),
+        time: time.into(),
+    })
+}
+
+/// The line under the fields of the one open question.
+fn summary(session: &Session) -> Option<DateTimeSummaryDto> {
+    let (_, question) = only_question(session);
+    question.date?.time?.summary
+}
+
+/// A question in the main window.
+fn asked_in_main() -> (Hooked, Session, u32) {
+    let hooked = Hooked::default();
+    let mut session = inbox_with(&hooked);
+    hooked.ask_from_page(&mut session, date_time_question(None, None));
+    let id = only_question(&session).1.id;
+    (hooked, session, id)
+}
+
+#[test]
+fn describing_a_time_updates_the_open_question() {
+    let hooked = Hooked::default();
+    let mut session = inbox_with(&hooked);
+    let mut outcome = date_time_question(None, None);
+    let question = outcome.ask_date_time.as_mut().expect("a question");
+    question.time_chips = vec![DateTimeChip {
+        label: "Evening".into(),
+        time: chrono::NaiveTime::from_hms_opt(18, 0, 0).unwrap(),
+    }];
+    question.summary = Some(DateTimeSummary {
+        text: "The default".into(),
+        is_refused: false,
+    });
+    hooked.ask_from_page(&mut session, outcome);
+    let asked = only_question(&session).1;
+    let time = asked.date.and_then(|date| date.time).expect("a time field");
+    assert_eq!(
+        time.chips,
+        [TimeChipDto {
+            label: "Evening".into(),
+            value: "18:00".into()
+        }]
+    );
+    assert_eq!(time.summary.expect("a summary").text, "The default");
+
+    let out = describe(&mut session, asked.id, "2031-03-04", "18:00");
+    assert_eq!(
+        summary(&session),
+        Some(DateTimeSummaryDto {
+            text: r#""token" 2031-03-04 18:00:00"#.into(),
+            is_refused: false,
+        })
+    );
+    assert!(matches!(
+        out.patches.as_slice(),
+        [PatchKind::Confirm { confirm: Some(shown) }] if shown.id == asked.id
+    ));
+}
+
+#[test]
+fn a_time_the_rules_refuse_is_marked() {
+    let (_hooked, mut session, id) = asked_in_main();
+    describe(&mut session, id, "2029-03-04", "18:00");
+    assert!(summary(&session).expect("a summary").is_refused);
+}
+
+#[test]
+fn an_answered_question_is_not_described() {
+    let (_hooked, mut session, id) = asked_in_main();
+    pick(&mut session, id, DateTimeChoice::Preset { index: 0 }).unwrap();
+    let out = describe(&mut session, id, "2031-03-04", "18:00");
+    assert!(out.patches.is_empty());
+    assert_eq!(questions(&session), [None, None, None]);
+}
+
+#[test]
+fn a_half_typed_date_clears_the_summary() {
+    let (_hooked, mut session, id) = asked_in_main();
+    describe(&mut session, id, "2031-03-04", "18:00");
+    assert!(summary(&session).is_some());
+    let out = describe(&mut session, id, "2031-03-", "18:00");
+    assert_eq!(summary(&session), None);
+    assert_eq!(out.patches.len(), 1);
+}
+
+#[test]
+fn a_question_in_a_composer_window_is_updated_there() {
+    const COMPOSER: usize = 1;
+    let hooked = Hooked::default();
+    let mut session = inbox_with(&hooked);
+    session.apply(Intent::ComposeNew { to: None });
+    let written = composer(&session).id;
+    session.apply(Intent::PopOut { id: written });
+    hooked.ask_from_page(&mut session, date_time_question(Some(written), None));
+    let (place, asked) = only_question(&session);
+    assert_eq!(place, COMPOSER);
+
+    let out = describe(&mut session, asked.id, "2031-03-04", "18:00");
+
+    assert!(summary(&session).is_some());
+    assert!(matches!(
+        out.patches.as_slice(),
+        [PatchKind::ComposerWindow { id, .. }] if *id == written
+    ));
 }
