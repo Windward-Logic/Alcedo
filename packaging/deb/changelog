@@ -1,3 +1,87 @@
+alcedo (1.0.30-1) resolute; urgency=medium
+
+  * Alcedo no longer deletes your folders from this computer when the mail
+    server refuses or cuts off the folder list.
+  * When the server refuses a search, a read of a message, a flag change or
+    a delete, Alcedo now shows an error instead of acting as if it worked.
+    Mail no longer vanishes from a folder, and a delete or move no longer
+    shows as done when it was not.
+  * On some mail servers, a refused flag change can no longer lead Alcedo's
+    delete to erase mail that another app had marked for deletion.
+  * A message moved or deleted by a rule now leaves the list at once, and
+    the next message opens, as after Delete.
+  * The app's log and error messages no longer show your email address or
+    server names, and far fewer show folder or attachment file names. Saving
+    an attachment no longer writes file or folder names to the log.
+  * A server that closes the connection without warning counts as a network
+    drop, not an error.
+  * The help window now runs only its own script. Inline code in the editor
+    keeps the selected text as text, so quoted markup cannot run. A
+    snippet's recipient name can no longer bring a script into the HTML
+    editor.
+  * A tracking pixel address that holds a user name or password, or is
+    malformed, is ignored. It is never put in your mail and no longer blocks
+    sending.
+  * An attachment can no longer hide a risky file type behind an invisible
+    character.
+  * If a key is missing, Alcedo refuses to send instead of quietly sending
+    your message unencrypted.
+  * Writing to someone from a contact or a link while you have a message
+    open no longer wipes it. The address is added to the message instead.
+    Opening a mail link from another app while you are writing asks whether
+    to discard your draft.
+  * New Message now shows the Sign and Encrypt buttons, adds your signature
+    and uses the account's format. New Message, Reply, Forward and mail
+    links keep "Sign by default" on. A composer in its own window shows the
+    Sign and Encrypt buttons straight away, and a draft popped out into its
+    own window keeps Sign on.
+  * Mail links in messages now read %40 and ?to= correctly, and a link with
+    several addresses gives one recipient each. A link with a huge address
+    list no longer freezes the app.
+  * Importing an OpenPGP key with a wrong or missing passphrase now says so
+    in your language.
+  * After you undo a reply to a meeting invitation, the invitation's buttons
+    work again.
+  * Meeting invitations show their text correctly in German, Spanish, French
+    and Italian. The reply, Change and calendar texts showed a list of all
+    four languages.
+  * A search no longer marks the first result as read just by showing it,
+    and clearing a search no longer marks the first message as read.
+  * Clicking the star on a conversation's first message clears every star in
+    the conversation, and the starred count updates at once.
+  * A conversation keeps its first message on top in every sort order.
+  * A list sorted by folder or account keeps that sort after a restart.
+  * Renaming the open folder no longer makes the next start open Everything.
+  * Undo after deleting mail in more than one account brings back all of it.
+    Cancelling the folder picker when moving or copying mail from several
+    accounts no longer affects the next move.
+  * Deleting contacts in select mode deletes only the contacts you can see.
+  * Changing a rule and then flipping its switch quickly no longer undoes
+    your change. Saving a rule or folder change during a short network drop
+    now tells you when it fails.
+  * A new keyboard shortcut, or one reset with Backspace, can no longer take
+    a key another command already uses. Shift+Delete, Shift+Tab and
+    Shift+Return are no longer mistaken for the plain key.
+  * A message window closes when you remove its account. "Use key" for one
+    account no longer affects another account's offer.
+  * "N accounts need sign-in" and several menu items are now translated.
+  * Inserting a Markdown table makes a real table. Address suggestions list
+    names starting with what you typed first. The command palette ranks
+    close matches higher. The account page shows your signature straight
+    away.
+  * The app ID is now email.alcedo.Mail. Mail, settings and passwords stay;
+    the dock pin, default mail app and notification settings may need to be
+    set again.
+  * Search matches the start of a word. Leave a word out with a minus sign,
+    and exclude a sender, recipient or subject with -from:, -to: or -subject:.
+  * The desktop app has a redrawn title bar and icons, and account photos
+    in message rows.
+  * Sync Folder is off in a view that has no folder.
+  * A file dragged over the message composer is accepted anywhere on it.
+    A dragged link is not treated as a file.
+
+ -- Windward Logic LLC <alcedo@windwardlogic.com>  Sat, 19 Dec 2026 12:00:00 +0000
+
 alcedo (1.0.25-1) resolute; urgency=medium
 
   * Undo and redo work properly in the rich text and Markdown editors,
