@@ -82,6 +82,24 @@ fn told(out: &Outcome) -> Vec<(String, String, String)> {
 }
 
 #[test]
+fn links_in_a_document_show_the_address_they_open() {
+    let documenter = Documenter::default();
+    let mut session = session_with(&documenter);
+    documenter.queued.lock().unwrap().push(document(
+        "notes",
+        r#"<a href="https://evil.example/" title="https://bank.example/">Join</a>"#,
+    ));
+
+    ask(&mut session);
+
+    let (_, html) = session.state.extension_document("docs", "notes").unwrap();
+    assert_eq!(
+        html,
+        r#"<a href="https://evil.example/" title="https://evil.example/">Join</a>"#
+    );
+}
+
+#[test]
 fn a_document_from_the_rules_is_kept_and_its_address_reaches_the_page_first() {
     let documenter = Documenter::default();
     let mut session = session_with(&documenter);

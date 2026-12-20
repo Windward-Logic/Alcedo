@@ -16,6 +16,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use alcedo_html::title_links_with_address;
 use sha2::{Digest, Sha256};
 
 use super::{AppState, Outcome};
@@ -55,11 +56,13 @@ pub(super) struct ExtensionDocuments {
 impl ExtensionDocuments {
     /// Keep `document` of `extension`, in place of one with the same id, and
     /// return the key its address carries. The same id does not count twice.
+    /// Its links get the address they open as their title, as a mail's do; the
+    /// size is checked before that.
     pub(super) fn keep(
         &mut self,
         run_key: &str,
         extension: &str,
-        document: ExtDocument,
+        mut document: ExtDocument,
     ) -> Result<String, Refused> {
         if !is_document_id(extension) || !is_document_id(&document.id) {
             return Err(Refused::BadName);
@@ -67,6 +70,7 @@ impl ExtensionDocuments {
         if document.html.len() > DOCUMENT_MAX_BYTES {
             return Err(Refused::TooLarge);
         }
+        document.html = title_links_with_address(&document.html);
         let key = document_key(run_key, extension, &document);
         let kept = self.by_extension.entry(extension.to_string()).or_default();
         kept.retain(|stored| stored.id != document.id);

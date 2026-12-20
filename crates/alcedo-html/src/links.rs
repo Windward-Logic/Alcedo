@@ -82,7 +82,8 @@ pub fn document_links(html: &str) -> Vec<DocumentLink> {
 
 /// `html` with the address of every link as its `title`, which a web view shows
 /// as the tooltip. A `title` the sender wrote is dropped, as it could name
-/// another address. All but the `<a>` tags is copied as it is.
+/// another address. All but the `<a>` tags is copied as it is. The result may
+/// be longer than `html`, by a few times its addresses at most.
 pub fn title_links_with_address(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut rest = html;

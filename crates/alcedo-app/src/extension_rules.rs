@@ -94,7 +94,8 @@ pub fn is_document_id(id: &str) -> bool {
 /// sanitise the markup, so the extension must make untrusted text safe. The
 /// app puts `<base target="_blank">` first, so a click on a link asks for a
 /// new window, which the app's link rules (`Intent::OpenLink`) decide: only
-/// web and mail links leave. The app does not check a link's wording against
+/// web and mail links leave. It also puts each link's address in its `title`,
+/// in place of any title there. The app does not check a link's wording against
 /// its address for a document (that check reads the open mail's links, which a
 /// document must never borrow): the extension must vet its links itself.
 #[derive(Clone, Default, PartialEq, Eq)]
