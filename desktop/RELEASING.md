@@ -1,9 +1,9 @@
 # Releasing Alcedo Desktop
 
 This is for the owner. The release workflow is `.github/workflows/desktop-release.yml`.
-It was written from the docs and **has not run yet** (read from docs, not run). The first run
-is also its test. It publishes nothing: it only builds files and uploads them as workflow
-artifacts. You publish by hand.
+It publishes nothing: it only builds files and uploads them as workflow artifacts. You publish
+by hand. Releases are **Linux only** for now: the Windows and macOS files are built, but do not
+publish them, as neither has been tried on a clean machine.
 
 What the workflow does:
 
@@ -14,7 +14,9 @@ What the workflow does:
 | `checksums` | Ubuntu | one `SHA256SUMS` file for every installer |
 
 It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when a tag named
-`desktop-v*` is pushed. Other `v*` tags do not start it. `check_workflow.py` guards these rules.
+`desktop-v*` is pushed. Other `v*` tags do not start it, so a release tagged `vX.Y.Z` is started
+by hand on that tag. `check_workflow.py` guards these rules. The `bundle` job waits for every
+`test` job, so one failing system stops all the files.
 
 ## One-time setup
 
@@ -40,24 +42,28 @@ It starts only by hand (Actions tab, "desktop-release", "Run workflow") or when 
      another version.
    Then run `cargo check` for the root and for `desktop/src-tauri` so both `Cargo.lock` files
    follow.
-2. **Changelog.** The desktop app has no changelog file yet. Write the release notes (what is new,
-   what is fixed, known problems) for the GitHub release text.
-3. **Check locally** (Linux): `cd desktop && python3 -I -m unittest discover -s scripts -p 'test_*.py'`,
+2. **Release notes.** The desktop app has no changelog file yet. Write what is new, what is
+   fixed, what is gone and the known problems, for the GitHub release text.
+3. **Check locally** (Linux): the engine and desktop tests and clippy, `npm run check` in
+   `desktop/`, `cd desktop && python3 -I -m unittest discover -s scripts -p 'test_*.py'`,
    `python3 -I scripts/check_workflow.py ../.github/workflows/desktop-release.yml`,
    `python3 ../scripts/i18n.py check`, `python3 ../scripts/i18n.py --domain alcedo-desktop check`.
-4. **Tag.** Commit, then `git tag desktop-vX.Y.Z`. You push the tag yourself
-   (`git push origin desktop-vX.Y.Z`); nothing here pushes. The tag starts the workflow. You can
-   also start it by hand from the Actions tab on any branch, but GitHub shows the "Run workflow"
-   button only once the workflow file is on the default branch.
-5. **Get the files.** When the run is green, download the artifacts:
-   `alcedo-desktop-linux`, `alcedo-desktop-windows`, `alcedo-desktop-macos` and
-   `alcedo-desktop-SHA256SUMS`. Put all files in one folder and run `sha256sum -c SHA256SUMS`
-   (macOS: `shasum -a 256 -c SHA256SUMS`; Windows PowerShell: `Get-FileHash <file>` and compare).
-   Artifact zips drop the executable bit: `chmod +x` the AppImage before a smoke test.
-6. **Publish** the files and `SHA256SUMS` in a GitHub release by hand. GitHub turns spaces in an
-   asset name into dots, so the Windows installer (`Alcedo Desktop_X.Y.Z_x64-setup.exe`) would no
-   longer match its `SHA256SUMS` line: upload it under the same name with the space replaced by a
-   dot, and change that line to match.
+4. **Try the workflow before tagging.** Commit, push the branch (you do this; nothing here
+   pushes), then `gh workflow run desktop-release.yml --ref <branch>`. A fault found now costs a
+   commit; one found after the tag costs a new version.
+5. **Tag.** `git tag -a vX.Y.Z -m "Alcedo X.Y.Z"`, push `main` and the tag, then
+   `gh workflow run desktop-release.yml --ref vX.Y.Z`. Use a `v` tag, not a `desktop-v` one: Pro
+   pins `v` tags. Never move a pushed tag. GitHub shows the "Run workflow" button only for a
+   workflow that is on the default branch.
+6. **Get the files.** When the run is green, download `alcedo-desktop-linux` and
+   `alcedo-desktop-SHA256SUMS` into one folder and run `sha256sum -c --ignore-missing SHA256SUMS`
+   (the list also names the Windows and macOS files). Artifact zips drop the executable bit:
+   `chmod +x` the AppImage before a test. Check the packages with
+   `python3 -I scripts/check_packages.py <folder with deb/, rpm/ and appimage/>`.
+7. **Publish** by hand, after the smoke tests below and Pro's `desktop/RELEASING.md`: one GitHub
+   release `vX.Y.Z` with both apps' Linux files and one `SHA256SUMS`
+   (`sha256sum alcedo-* > SHA256SUMS` in the folder that holds them). Do not publish a file you
+   did not try.
 
 The Linux job builds the AppImage only on a clean GitHub runner. A local AppImage carries the
 build computer's GLib schemas (for example another app's), so do not ship one built on your
