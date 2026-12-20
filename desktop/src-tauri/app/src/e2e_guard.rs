@@ -60,6 +60,7 @@ pub fn probe_page(path: &str) -> Option<Response<Vec<u8>>> {
 /// True for the probe page's address when this run is the guard check: the
 /// window then lets it load as its main document (`webkit_ipc.rs`), so the
 /// check can show the origin guard refusing it.
+#[cfg(target_os = "linux")]
 pub fn is_probe_page(url: &tauri::Url) -> bool {
     let is_set = |name| std::env::var_os(name).is_some();
     url.as_str() == format!("{}{PROBE_PATH}", crate::webview_policy::mail_origin())

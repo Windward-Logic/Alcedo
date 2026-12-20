@@ -416,18 +416,21 @@ fn save_with_dialog(_app: &AppHandle, _file_name: String, _text: String, done: S
 /// several.
 struct PickDialog {
     /// The window it stands over (the main window when that one is gone).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     parent: String,
     title: String,
     multiple: bool,
     /// The files offered first.
     filter: Option<PickFilter>,
     /// "All files" as another choice.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     all_files: bool,
 }
 
 /// A named choice of file types in the dialog.
 struct PickFilter {
     name: String,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     mime_types: Vec<String>,
     /// Extensions without the dot.
     extensions: Vec<String>,

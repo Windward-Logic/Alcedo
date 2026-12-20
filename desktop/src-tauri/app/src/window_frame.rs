@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::WebviewWindow;
 
 /// Event the page listens to; it carries a [`WindowFrame`].
+#[cfg(target_os = "linux")]
 pub const FRAME_EVENT: &str = "alcedo://window-frame";
 
 /// libadwaita's window radius, which Yaru's GTK 3 frame also uses on top.
