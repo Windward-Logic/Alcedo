@@ -394,6 +394,12 @@ button:disabled {
   height: 26px;
 }
 
+/* Under an account heading, folders start to the right of the account's icon.
+   The row's content moves, not the row, so the selection stays full width. */
+.account > .folder-tree .folder > :first-child {
+  margin-left: 20px;
+}
+
 .folder-button {
   display: flex;
   align-items: center;

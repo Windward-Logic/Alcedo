@@ -56,6 +56,11 @@ body.pane-resizing iframe {
   flex: none;
 }
 
+/* A button centres its text; the label starts beside its icons instead. */
+.hidden-accounts .folder-name {
+  text-align: left;
+}
+
 /* At the default 240 px width the badge would cut "Hidden Accounts (1)" by a
    few pixels; the pill's own padding keeps the two apart. */
 .hidden-accounts .folder-name + .badge {
