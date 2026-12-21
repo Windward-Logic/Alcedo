@@ -8,6 +8,10 @@ impl MailProvider for GoogleMail {
         "imap.gmail.com"
     }
 
+    fn account_photo(&self) -> &'static [u8] {
+        include_bytes!("../../../../data/resources/avatars/gmail.png")
+    }
+
     fn smtp_host(&self) -> &'static str {
         "smtp.gmail.com"
     }

@@ -56,7 +56,8 @@ mod url_redaction;
 pub use account::{
     Account, AuthMethod, DEFAULT_ACCENT_COLOR, Folder, OAuthProvider, OAuthTokens, SpecialUse,
     avatar_chip_words, avatar_from_label, display_name_from_email, login_name_from,
-    oauth_smtp_login, sanitize_accent_color, sanitize_avatar_text, username_for_email_change,
+    new_account_photo, oauth_smtp_login, sanitize_accent_color, sanitize_avatar_text,
+    username_for_email_change,
 };
 pub use attachment::{
     AttachmentLists, DEFAULT_COMPOSE_SIZE_LIMIT, DEFAULT_RISKY_ATTACHMENT_EXTENSIONS,
@@ -175,6 +176,28 @@ mod tests {
     use super::*;
 
     use uuid::Uuid;
+
+    #[test]
+    fn new_accounts_start_with_their_providers_logo() {
+        let oauth = |provider| AuthMethod::OAuth2 { provider };
+        let google = OAuthProvider::Google.profile().account_photo();
+        let microsoft = OAuthProvider::Microsoft.profile().account_photo();
+        assert_ne!(google, microsoft);
+        let cases: [(AuthMethod, &str, &[u8]); 5] = [
+            (oauth(OAuthProvider::Google), "imap.gmail.com", google),
+            (
+                oauth(OAuthProvider::Microsoft),
+                "outlook.office365.com",
+                microsoft,
+            ),
+            (AuthMethod::Password, "IMAP.Gmail.com ", google),
+            (AuthMethod::Password, "imap.mail.yahoo.com", &[]),
+            (AuthMethod::Password, "imap.example.org", &[]),
+        ];
+        for (auth, host, photo) in cases {
+            assert_eq!(new_account_photo(&auth, host), photo, "{auth:?} {host}");
+        }
+    }
 
     #[test]
     fn account_id_uuid_serde_roundtrip() {

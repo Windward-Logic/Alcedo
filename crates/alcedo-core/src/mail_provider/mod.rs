@@ -10,6 +10,9 @@ pub(crate) use microsoft::MicrosoftMail;
 pub trait MailProvider: Send + Sync {
     fn imap_host(&self) -> &'static str;
 
+    /// PNG a new account shows as its photo until the user picks another.
+    fn account_photo(&self) -> &'static [u8];
+
     /// Default SMTP host for addresses the provider hosts.
     fn smtp_host(&self) -> &'static str;
 

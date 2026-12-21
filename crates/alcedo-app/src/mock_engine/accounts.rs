@@ -130,6 +130,7 @@ impl EngineState {
         } else {
             String::new()
         };
+        let avatar_image = alcedo_core::new_account_photo(&draft.auth, &draft.imap_host);
         Account {
             id,
             email: draft.email,
@@ -146,7 +147,7 @@ impl EngineState {
             auth: draft.auth,
             accent_color: accent_for(id.0),
             avatar_text: String::new(),
-            avatar_image: Vec::new(),
+            avatar_image,
         }
     }
 

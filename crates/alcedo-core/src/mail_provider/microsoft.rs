@@ -14,6 +14,10 @@ impl MailProvider for MicrosoftMail {
         "outlook.office365.com"
     }
 
+    fn account_photo(&self) -> &'static [u8] {
+        include_bytes!("../../../../data/resources/avatars/outlook.png")
+    }
+
     fn smtp_host(&self) -> &'static str {
         "smtp.office365.com"
     }

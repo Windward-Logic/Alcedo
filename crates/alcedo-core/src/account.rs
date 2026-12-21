@@ -292,6 +292,24 @@ pub fn display_name_from_email(email: &str) -> String {
     capitalize_local_part(local)
 }
 
+/// The photo a new account starts with: Google's or Microsoft's logo, empty
+/// for other providers. The IMAP host also tells a password account apart
+/// (Gmail with an app password).
+pub fn new_account_photo(auth: &AuthMethod, imap_host: &str) -> Vec<u8> {
+    let provider = match auth {
+        AuthMethod::OAuth2 { provider } => Some(*provider),
+        AuthMethod::Password => [OAuthProvider::Google, OAuthProvider::Microsoft]
+            .into_iter()
+            .find(|known| {
+                known
+                    .profile()
+                    .imap_host()
+                    .eq_ignore_ascii_case(imap_host.trim())
+            }),
+    };
+    provider.map_or_else(Vec::new, |known| known.profile().account_photo().to_vec())
+}
+
 /// Initials for an account chip from the visible label (display name, else email).
 ///
 /// - Two or more words: first letter of the first two (`Code Infusion` → `CI`)

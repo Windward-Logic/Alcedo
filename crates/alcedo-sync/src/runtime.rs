@@ -1459,6 +1459,7 @@ async fn update_account(
 
 fn account_from_draft(draft: AccountDraft, id: AccountId) -> Account {
     let accent_color = accent_for_id(id);
+    let avatar_image = alcedo_core::new_account_photo(&draft.auth, &draft.imap_host);
     let username = alcedo_core::login_name_from(&draft.username, &draft.email);
 
     let split_credentials = matches!(draft.auth, AuthMethod::Password) && draft.split_credentials;
@@ -1486,7 +1487,7 @@ fn account_from_draft(draft: AccountDraft, id: AccountId) -> Account {
         auth: draft.auth,
         accent_color,
         avatar_text: String::new(),
-        avatar_image: Vec::new(),
+        avatar_image,
     }
 }
 
