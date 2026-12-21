@@ -88,6 +88,9 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   const isHtml = format === 'html';
   const isSource = isHtml && source !== null;
   const isPreview = composer.preview_url !== null;
+  /** The HTML source and the preview have no caret to put a picture at, so a
+   * picture dropped there is attached. */
+  const takesPictures = !isSource && !isPreview;
   /** The editor frame may show pictures from this origin only. */
   const mailOrigin = frameOrigin(composer.editor_url);
 
@@ -387,7 +390,7 @@ export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
           onRemove={(attachment) => send({ type: 'RemoveAttachment', id, attachment })}
         />
       </ComposeToolbar>
-      <div className="composer-body-area" onKeyDown={onKeyDown}>
+      <div className="composer-body-area" data-takes-pictures={takesPictures || undefined} onKeyDown={onKeyDown}>
         {area}
       </div>
       {dialog?.kind === 'link' && createPortal(<LinkDialog onAnswer={answerLink} />, document.body)}

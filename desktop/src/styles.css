@@ -2409,6 +2409,12 @@ button.activity-row-head:hover {
   outline-offset: -4px;
 }
 
+/* The preview runs no script, so it cannot say yes to the files itself: the
+   message around it does. */
+.composer.is-dropping .composer-preview {
+  pointer-events: none;
+}
+
 .composer-body-area {
   display: flex;
   flex: 1;

@@ -710,6 +710,13 @@ window.alcedoCompose = {
     });
   },
   insertHTML: function (html) {
+    // Without a caret the command does nothing: a picture dropped on a body
+    // nobody has clicked in yet would be lost.
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !inEditor(sel.anchorNode)) {
+      editor.focus({ preventScroll: true });
+      placeCaretAtStart();
+    }
     runAsCommand(function () {
       document.execCommand("insertHTML", false, html);
       editor.focus();
@@ -960,14 +967,21 @@ editor.addEventListener("dblclick", function (event) {
 
 // Files dropped from the desktop are handled by the app, which shows
 // images inline; WebKit's default would insert the file path as text.
+// WebKitGTK names a dragged file only by its address ("text/uri-list"), and
+// there the app takes every drop of one. Elsewhere that type alone is a link,
+// which the editor itself takes.
+var IS_LINUX = navigator.userAgent.indexOf("Linux") >= 0;
 function dragHasFiles(event) {
-  var types = event.dataTransfer ? event.dataTransfer.types : null;
-  return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
+  var types = event.dataTransfer ? Array.prototype.slice.call(event.dataTransfer.types) : [];
+  return types.indexOf("Files") >= 0 || (IS_LINUX && types.indexOf("text/uri-list") >= 0);
 }
-["dragover", "drop"].forEach(function (name) {
+// "dragenter" too: it is the only event for the first movement over each
+// element, and a drag let go while the last answer was no is cancelled.
+["dragenter", "dragover", "drop"].forEach(function (name) {
   document.addEventListener(name, function (event) {
     if (dragHasFiles(event)) {
       event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
     }
   });
 });

@@ -36,7 +36,7 @@ function renderComposer(composer: ComposerDto = draft, fake = fakeIpc(), place: 
   );
   const view = render(show(composer));
   const update = (next: ComposerDto) => view.rerender(show(next));
-  return { sent, update, fake };
+  return { sent, update, fake, unmount: view.unmount };
 }
 
 /** Let the pause end and the queued intents go out. */
@@ -641,20 +641,34 @@ describe('Composer', () => {
       expect(sent).toEqual([{ type: 'AttachPaths', id: 1, paths: ['/home/a/p.png'], over_body: true }]);
     });
 
-    // On Linux a drag the page refuses is cancelled on release, so Tauri never
-    // reports the drop.
-    it('accepts a file dragged over any part of it, though the page refuses stray drops', () => {
+    // The preview and the HTML source have no caret to put a picture at.
+    it('attaches a picture dropped on the preview instead of losing it', async () => {
+      const { sent, fake } = renderComposer({ ...draft, format: 'markdown', can_preview: true, preview_url: 'alcedo-mail://localhost/preview/1?k=ab' });
+      for (const area of document.querySelectorAll('section.composer, .composer-body-area')) {
+        vi.spyOn(area, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 500, 500));
+      }
+      await settle();
+      act(() => fake.drag({ type: 'drop', x: 10, y: 300, paths: ['/home/a/p.png'] }));
+      await settle();
+      expect(sent).toEqual([{ type: 'AttachPaths', id: 1, paths: ['/home/a/p.png'], over_body: false }]);
+    });
+
+    // On Linux a drag the page refuses is cancelled on release, and the answer
+    // that counts can be the one given just before the composer was reached.
+    it('accepts a file dragged anywhere in the window while a message is open, though the page refuses stray drops', () => {
       renderHook(() => useRefuseStrayDrops());
-      renderComposer();
+      const { unmount } = renderComposer();
       const over = (target: Element, types: Record<string, string>) => {
         const dataTransfer = fakeDataTransfer(types);
         fireEvent.dragOver(target, { dataTransfer });
         return dataTransfer.dropEffect;
       };
       const files = { 'text/uri-list': 'file:///home/a/p.jpg' };
-      for (const target of [bodyField(), toBox(), screen.getByRole('button', { name: 'Attach files' })]) {
+      for (const target of [bodyField(), toBox(), document.body]) {
         expect(over(target, files)).toBe('copy');
       }
+      expect(over(document.body, { 'text/plain': 'words' })).toBe('none');
+      unmount();
       expect(over(document.body, files)).toBe('none');
     });
   });

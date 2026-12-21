@@ -33,31 +33,38 @@ function isAddress(path: string): boolean {
   return /^[a-z][a-z0-9+.-]+:/i.test(path);
 }
 
-/** Tells the system that `area` takes a file dragged over it. The page refuses
- * every drag nobody takes (`useRefuseStrayDrops`), and on Linux a refused drag
- * may be cancelled on release, so Tauri never hears of the drop. Not on Windows,
- * where Tauri takes no drops and saying yes would promise what cannot happen. */
-function useAcceptFileDrag(area: RefObject<HTMLElement | null>, isActive: boolean): void {
+/** Tells the system that the window takes a file dragged over it. The page
+ * refuses every drag nobody takes (`useRefuseStrayDrops`), and on Linux a
+ * refused drag is cancelled on release, so Tauri never hears of the drop.
+ *
+ * The whole window, not only the composer: on Wayland GTK passes on the page's
+ * answer to a movement with the next movement, so a drag that came from a part
+ * that refuses and stopped on the composer would still count as refused.
+ * `useFileDrop` ignores a drop beside the composer.
+ *
+ * Not on Windows, where Tauri takes no drops and saying yes would promise what
+ * cannot happen. */
+function useAcceptFileDrag(isActive: boolean): void {
   useEffect(() => {
-    const element = area.current;
-    if (!element || !isActive || navigator.userAgent.includes('Windows')) return;
+    if (!isActive || navigator.userAgent.includes('Windows')) return;
     const accept = (event: DragEvent) => {
       if (!carriesFiles(event.dataTransfer)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
     };
-    element.addEventListener('dragenter', accept);
-    element.addEventListener('dragover', accept);
+    // Captured, so it comes before the refusal, which skips a drag taken.
+    window.addEventListener('dragenter', accept, true);
+    window.addEventListener('dragover', accept, true);
     return () => {
-      element.removeEventListener('dragenter', accept);
-      element.removeEventListener('dragover', accept);
+      window.removeEventListener('dragenter', accept, true);
+      window.removeEventListener('dragover', accept, true);
     };
-  }, [area, isActive]);
+  }, [isActive]);
 }
 
 /** Calls `onDrop` for files dropped on `area` (and says whether one is being
- * dragged over it). `overBody` is true when the drop landed on its
- * `.composer-body-area`. Listens only while `isActive`. */
+ * dragged over it). `overBody` is true when the drop landed on a body that
+ * takes pictures (`data-takes-pictures`). Listens only while `isActive`. */
 export function useFileDrop(
   area: RefObject<HTMLElement | null>,
   isActive: boolean,
@@ -66,7 +73,7 @@ export function useFileDrop(
   const ipc = useIpc();
   const [isOver, setOver] = useState(false);
   const dropped = useEffectEvent(onDrop);
-  useAcceptFileDrag(area, isActive);
+  useAcceptFileDrag(isActive);
   useEffect(() => {
     if (!isActive) return;
     let stop: (() => void) | undefined;
@@ -76,7 +83,7 @@ export function useFileDrop(
       if (!element) return null;
       const [px, py] = pagePoint(x, y, window.devicePixelRatio, navigator.userAgent.includes('Linux'));
       if (!isInside(element.getBoundingClientRect(), px, py)) return null;
-      const body = element.querySelector('.composer-body-area');
+      const body = element.querySelector('[data-takes-pictures]');
       return { overBody: body !== null && isInside(body.getBoundingClientRect(), px, py) };
     };
     ipc
