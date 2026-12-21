@@ -1222,3 +1222,18 @@ fn always_load_from_accepts_only_the_open_message_sender() {
         IntentError::NoSenderAddress
     );
 }
+
+#[test]
+fn only_web_links_are_offered_as_websites() {
+    for (url, is_website) in [
+        ("https://example.com/a?b=1", true),
+        ("HTTP://example.com", true),
+        ("mailto:help@example.com", false),
+        ("javascript:alert(1)", false),
+        ("file:///etc/passwd", false),
+        ("about:blank#section", false),
+        ("not a link", false),
+    ] {
+        assert_eq!(super::is_website_link(url), is_website, "{url}");
+    }
+}

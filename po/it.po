@@ -60,20 +60,20 @@ msgstr "Cartella non trovata"
 
 #: crates/alcedo-app/src/account_refusals.rs:49
 #: crates/alcedo-app/src/account_refusals.rs:150
-#: crates/alcedo-app/src/mock_engine/accounts.rs:255
+#: crates/alcedo-app/src/mock_engine/accounts.rs:256
 #: crates/alcedo-sync/src/runtime.rs:1325
 msgid "Another account already uses this email"
 msgstr "Un altro account usa già questa email"
 
 #: crates/alcedo-app/src/account_refusals.rs:50
 #: crates/alcedo-app/src/account_refusals.rs:151
-#: crates/alcedo-app/src/mock_engine/accounts.rs:270
+#: crates/alcedo-app/src/mock_engine/accounts.rs:271
 #: crates/alcedo-sync/src/runtime.rs:1340
 msgid "This address is already a From address on this account"
 msgstr "Questo indirizzo è già un indirizzo mittente di questo account"
 
 #: crates/alcedo-app/src/account_settings_form.rs:248
-#: crates/alcedo-app/src/message_list/columns.rs:79
+#: crates/alcedo-app/src/message_list/columns.rs:78
 #: crates/alcedo-app/src/state/activity.rs:105
 #: crates/alcedo-app/src/state/events.rs:508
 #: crates/alcedo-app/src/state/rules/editor.rs:451
@@ -354,9 +354,9 @@ msgid "Archive"
 msgstr "Archivio"
 
 #: crates/alcedo-app/src/actions/table.rs:429
-#: crates/alcedo-app/src/delete_text.rs:48
-#: crates/alcedo-app/src/folder_text.rs:73
-#: crates/alcedo-app/src/folder_text.rs:90
+#: crates/alcedo-app/src/delete_text.rs:47
+#: crates/alcedo-app/src/folder_text.rs:72
+#: crates/alcedo-app/src/folder_text.rs:89
 #: crates/alcedo-app/src/notifications.rs:118
 #: crates/alcedo-app/src/state/account_page.rs:686
 #: crates/alcedo-app/src/state/contacts.rs:995
@@ -827,128 +827,128 @@ msgstr "Non approvati"
 msgid "Blocked"
 msgstr "Bloccati"
 
-#: crates/alcedo-app/src/delete_text.rs:101
+#: crates/alcedo-app/src/delete_text.rs:100
 msgid "Moved to Trash."
 msgstr "Spostato nel cestino."
 
-#: crates/alcedo-app/src/delete_text.rs:103
-#: crates/alcedo-app/src/folder_text.rs:131
+#: crates/alcedo-app/src/delete_text.rs:102
+#: crates/alcedo-app/src/folder_text.rs:130
 msgid "Moved {n} message to Trash."
 msgid_plural "Moved {n} messages to Trash."
 msgstr[0] "{n} messaggio spostato nel cestino."
 msgstr[1] "{n} messaggi spostati nel cestino."
 
-#: crates/alcedo-app/src/delete_text.rs:111
+#: crates/alcedo-app/src/delete_text.rs:110
 msgid "Permanently deleted."
 msgstr "Eliminato definitivamente."
 
-#: crates/alcedo-app/src/delete_text.rs:113
-#: crates/alcedo-app/src/folder_text.rs:137
+#: crates/alcedo-app/src/delete_text.rs:112
+#: crates/alcedo-app/src/folder_text.rs:136
 msgid "Permanently deleted {n} message."
 msgid_plural "Permanently deleted {n} messages."
 msgstr[0] "{n} messaggio eliminato definitivamente."
 msgstr[1] "{n} messaggi eliminati definitivamente."
 
-#: crates/alcedo-app/src/delete_text.rs:120
+#: crates/alcedo-app/src/delete_text.rs:119
 msgid "Deleted {n} message."
 msgid_plural "Deleted {n} messages."
 msgstr[0] "{n} messaggio eliminato."
 msgstr[1] "{n} messaggi eliminati."
 
-#: crates/alcedo-app/src/delete_text.rs:133
+#: crates/alcedo-app/src/delete_text.rs:132
 msgid "Couldn't permanently delete — connection lost"
 msgstr "Impossibile eliminare definitivamente — connessione persa"
 
-#: crates/alcedo-app/src/delete_text.rs:135
+#: crates/alcedo-app/src/delete_text.rs:134
 msgid "Couldn't permanently delete."
 msgstr "Impossibile eliminare definitivamente."
 
-#: crates/alcedo-app/src/delete_text.rs:140
+#: crates/alcedo-app/src/delete_text.rs:139
 msgid "Code copied. Couldn't move to Trash — connection lost"
 msgstr "Codice copiato. Impossibile spostare nel cestino — connessione persa"
 
-#: crates/alcedo-app/src/delete_text.rs:142
+#: crates/alcedo-app/src/delete_text.rs:141
 msgid "Code copied. Couldn't move to Trash."
 msgstr "Codice copiato. Impossibile spostare nel cestino."
 
-#: crates/alcedo-app/src/delete_text.rs:147
+#: crates/alcedo-app/src/delete_text.rs:146
 msgid "Couldn't move to Trash — connection lost"
 msgstr "Impossibile spostare nel cestino — connessione persa"
 
-#: crates/alcedo-app/src/delete_text.rs:149
+#: crates/alcedo-app/src/delete_text.rs:148
 msgid "Couldn't move to Trash."
 msgstr "Impossibile spostare nel cestino."
 
-#: crates/alcedo-app/src/delete_text.rs:153
+#: crates/alcedo-app/src/delete_text.rs:152
 msgid "Couldn't delete message — connection lost"
 msgstr "Impossibile eliminare il messaggio — connessione persa"
 
-#: crates/alcedo-app/src/delete_text.rs:155
+#: crates/alcedo-app/src/delete_text.rs:154
 msgid "Couldn't delete message."
 msgstr "Impossibile eliminare il messaggio."
 
-#: crates/alcedo-app/src/delete_text.rs:23
+#: crates/alcedo-app/src/delete_text.rs:22
 msgid "Delete this message permanently?"
 msgstr "Eliminare definitivamente questo messaggio?"
 
-#: crates/alcedo-app/src/delete_text.rs:24
+#: crates/alcedo-app/src/delete_text.rs:23
 msgid "This cannot be undone. The message is erased from the mail server."
 msgstr "L’operazione non può essere annullata. Il messaggio viene cancellato dal server di posta."
 
-#: crates/alcedo-app/src/delete_text.rs:28
+#: crates/alcedo-app/src/delete_text.rs:27
 msgid "Delete {n} message permanently?"
 msgid_plural "Delete {n} messages permanently?"
 msgstr[0] "Eliminare definitivamente {n} messaggio?"
 msgstr[1] "Eliminare definitivamente {n} messaggi?"
 
-#: crates/alcedo-app/src/delete_text.rs:33
+#: crates/alcedo-app/src/delete_text.rs:32
 msgid "This cannot be undone. These messages are erased from the mail server."
 msgstr "L’operazione non può essere annullata. Questi messaggi vengono cancellati dal server di posta."
 
-#: crates/alcedo-app/src/delete_text.rs:36
+#: crates/alcedo-app/src/delete_text.rs:35
 msgid "Delete Permanently"
 msgstr "Elimina definitivamente"
 
-#: crates/alcedo-app/src/delete_text.rs:44
+#: crates/alcedo-app/src/delete_text.rs:43
 msgid "Delete {n} message?"
 msgid_plural "Delete {n} messages?"
 msgstr[0] "Eliminare {n} messaggio?"
 msgstr[1] "Eliminare {n} messaggi?"
 
-#: crates/alcedo-app/src/delete_text.rs:45
+#: crates/alcedo-app/src/delete_text.rs:44
 msgid "Some of these messages are already in Trash, or their account has no Trash folder. Those are erased from the mail server, and this cannot be undone. The others move to Trash."
 msgstr "Alcuni di questi messaggi sono già nel cestino, oppure il loro account non ha un cestino. Questi vengono cancellati dal server di posta e l’operazione non può essere annullata. Gli altri vengono spostati nel cestino."
 
-#: crates/alcedo-app/src/delete_text.rs:55
-#: crates/alcedo-app/src/delete_text.rs:80
+#: crates/alcedo-app/src/delete_text.rs:54
+#: crates/alcedo-app/src/delete_text.rs:79
 msgid "Deleting permanently…"
 msgstr "Eliminazione definitiva…"
 
-#: crates/alcedo-app/src/delete_text.rs:57
-#: crates/alcedo-app/src/delete_text.rs:82
+#: crates/alcedo-app/src/delete_text.rs:56
+#: crates/alcedo-app/src/delete_text.rs:81
 msgid "Deleting {n} message permanently…"
 msgid_plural "Deleting {n} messages permanently…"
 msgstr[0] "Eliminazione definitiva di {n} messaggio…"
 msgstr[1] "Eliminazione definitiva di {n} messaggi…"
 
-#: crates/alcedo-app/src/delete_text.rs:65
-#: crates/alcedo-app/src/delete_text.rs:69
+#: crates/alcedo-app/src/delete_text.rs:64
+#: crates/alcedo-app/src/delete_text.rs:68
 msgid "Moving to Trash…"
 msgstr "Spostamento nel cestino…"
 
-#: crates/alcedo-app/src/delete_text.rs:71
+#: crates/alcedo-app/src/delete_text.rs:70
 msgid "Moving {n} message to Trash…"
 msgid_plural "Moving {n} messages to Trash…"
 msgstr[0] "Spostamento di {n} messaggio nel cestino…"
 msgstr[1] "Spostamento di {n} messaggi nel cestino…"
 
-#: crates/alcedo-app/src/delete_text.rs:89
+#: crates/alcedo-app/src/delete_text.rs:88
 msgid "Deleting {n} message…"
 msgid_plural "Deleting {n} messages…"
 msgstr[0] "Eliminazione di {n} messaggio…"
 msgstr[1] "Eliminazione di {n} messaggi…"
 
-#: crates/alcedo-app/src/delete_text.rs:98
+#: crates/alcedo-app/src/delete_text.rs:97
 msgid "Code copied. Moved to Trash."
 msgstr "Codice copiato. Spostato nel cestino."
 
@@ -1035,71 +1035,71 @@ msgstr "_Mostra account"
 msgid "_Collapse"
 msgstr "_Comprimi"
 
-#: crates/alcedo-app/src/folder_picker.rs:144
+#: crates/alcedo-app/src/folder_picker.rs:143
 msgid "Recent"
 msgstr "Recenti"
 
 #. TRANSLATORS: strftime pattern for a date like "Monday 7 September 2026".
-#: crates/alcedo-app/src/folder_text.rs:103
+#: crates/alcedo-app/src/folder_text.rs:102
 msgctxt "strftime pattern: weekday, day, month, year"
 msgid "%A %-d %B %Y"
 msgstr "%A %-d %B %Y"
 
-#: crates/alcedo-app/src/folder_text.rs:117
+#: crates/alcedo-app/src/folder_text.rs:116
 msgid "Deleting messages on or before {date}…"
 msgstr "Eliminazione dei messaggi fino al {date} compreso…"
 
-#: crates/alcedo-app/src/folder_text.rs:126
+#: crates/alcedo-app/src/folder_text.rs:125
 #: crates/alcedo-sync/src/worker/folders.rs:556
 msgid "No messages on or before {date}."
 msgstr "Nessun messaggio fino al {date} compreso."
 
-#: crates/alcedo-app/src/folder_text.rs:32
+#: crates/alcedo-app/src/folder_text.rs:31
 msgid "All messages and folders in {folder} will be permanently deleted."
 msgstr "Tutti i messaggi e le cartelle in {folder} verranno eliminati definitivamente."
 
-#: crates/alcedo-app/src/folder_text.rs:37
+#: crates/alcedo-app/src/folder_text.rs:36
 msgid "All messages in {folder} will be moved to {trash}, the same as deleting them in the list."
 msgstr "Tutti i messaggi in {folder} verranno spostati in {trash}, come quando li si elimina nell’elenco."
 
-#: crates/alcedo-app/src/folder_text.rs:43
+#: crates/alcedo-app/src/folder_text.rs:42
 msgid "All messages in {folder} will be permanently deleted."
 msgstr "Tutti i messaggi in {folder} verranno eliminati definitivamente."
 
-#: crates/alcedo-app/src/folder_text.rs:49
+#: crates/alcedo-app/src/folder_text.rs:48
 msgid "Empty {folder}?"
 msgstr "Svuotare {folder}?"
 
 #. TRANSLATORS: button; {folder} is a folder name such as "Trash".
-#: crates/alcedo-app/src/folder_text.rs:52
+#: crates/alcedo-app/src/folder_text.rs:51
 msgid "Empty {folder}"
 msgstr "Svuota {folder}"
 
-#: crates/alcedo-app/src/folder_text.rs:64
+#: crates/alcedo-app/src/folder_text.rs:63
 msgid "This folder and its subfolders, including all messages, will be permanently deleted from the server."
 msgstr "Questa cartella e le sue sottocartelle, con tutti i messaggi, verranno eliminate definitivamente dal server."
 
-#: crates/alcedo-app/src/folder_text.rs:68
+#: crates/alcedo-app/src/folder_text.rs:67
 msgid "All messages in this folder will be permanently deleted from the server."
 msgstr "Tutti i messaggi in questa cartella verranno eliminati definitivamente dal server."
 
-#: crates/alcedo-app/src/folder_text.rs:71
+#: crates/alcedo-app/src/folder_text.rs:70
 msgid "Delete “{folder}”?"
 msgstr "Eliminare «{folder}»?"
 
-#: crates/alcedo-app/src/folder_text.rs:81
+#: crates/alcedo-app/src/folder_text.rs:80
 msgid "Messages on or before the selected date will be moved to {trash}, the same as deleting them in the list."
 msgstr "I messaggi fino alla data selezionata compresa verranno spostati in {trash}, come quando li si elimina nell’elenco."
 
-#: crates/alcedo-app/src/folder_text.rs:85
+#: crates/alcedo-app/src/folder_text.rs:84
 msgid "Messages on or before the selected date will be permanently deleted."
 msgstr "I messaggi fino alla data selezionata compresa verranno eliminati definitivamente."
 
-#: crates/alcedo-app/src/folder_text.rs:88
+#: crates/alcedo-app/src/folder_text.rs:87
 msgid "Delete messages through this date?"
 msgstr "Eliminare i messaggi fino a questa data?"
 
-#: crates/alcedo-app/src/folder_text.rs:96
+#: crates/alcedo-app/src/folder_text.rs:95
 msgid "Delete through date"
 msgstr "Elimina fino a una data"
 
@@ -1200,73 +1200,73 @@ msgstr "Questo file è troppo grande per essere una chiave OpenPGP."
 msgid "Could not read file"
 msgstr "Impossibile leggere il file"
 
-#: crates/alcedo-app/src/message_list/columns.rs:103
+#: crates/alcedo-app/src/message_list/columns.rs:102
 #: crates/alcedo-app/src/rule_editor_rules.rs:66
 #: crates/alcedo-core/src/rules.rs:339
 msgid "Subject"
 msgstr "Oggetto"
 
-#: crates/alcedo-app/src/message_list/columns.rs:115
+#: crates/alcedo-app/src/message_list/columns.rs:114
 #: crates/alcedo-app/src/preferences_rows.rs:116
 msgid "Attachments"
 msgstr "Allegati"
 
-#: crates/alcedo-app/src/message_list/columns.rs:127
+#: crates/alcedo-app/src/message_list/columns.rs:126
 #: crates/alcedo-app/src/search_suggestions.rs:334
 #: crates/alcedo-app/src/search_suggestions.rs:431
 msgid "Starred"
 msgstr "Speciali"
 
-#: crates/alcedo-app/src/message_list/columns.rs:139
+#: crates/alcedo-app/src/message_list/columns.rs:138
 msgid "Size"
 msgstr "Dimensione"
 
-#: crates/alcedo-app/src/message_list/columns.rs:151
+#: crates/alcedo-app/src/message_list/columns.rs:150
 #: crates/alcedo-app/src/state/asking.rs:553
 msgid "Date"
 msgstr "Data"
 
-#: crates/alcedo-app/src/message_list/columns.rs:163
+#: crates/alcedo-app/src/message_list/columns.rs:162
 msgid "Deleted"
 msgstr "Eliminato"
 
-#: crates/alcedo-app/src/message_list/columns.rs:43
+#: crates/alcedo-app/src/message_list/columns.rs:42
 #: crates/alcedo-app/src/search_suggestions.rs:332
 #: crates/alcedo-app/src/search_suggestions.rs:429
 #: crates/alcedo-core/src/row_summary.rs:23
 msgid "Unread"
 msgstr "Non letto"
 
-#: crates/alcedo-app/src/message_list/columns.rs:55
+#: crates/alcedo-app/src/message_list/columns.rs:54
 #: crates/alcedo-app/src/rule_editor_rules.rs:62
 #: crates/alcedo-core/src/rules.rs:335
 msgid "From"
 msgstr "Da"
 
-#: crates/alcedo-app/src/message_list/columns.rs:67
+#: crates/alcedo-app/src/message_list/columns.rs:66
 #: crates/alcedo-app/src/search_suggestions.rs:423
 #: crates/alcedo-app/src/state/rules/editor.rs:564
 #: crates/alcedo-app/src/state/search.rs:133
 msgid "Folder"
 msgstr "Cartella"
 
-#: crates/alcedo-app/src/message_list/columns.rs:91
+#: crates/alcedo-app/src/message_list/columns.rs:90
 msgid "Account chip"
 msgstr "Sigla dell’account"
 
-#: crates/alcedo-app/src/mock_engine/accounts.rs:158
-#: crates/alcedo-app/src/mock_engine/accounts.rs:571
+#: crates/alcedo-app/src/mock_engine/accounts.rs:159
+#: crates/alcedo-app/src/mock_engine/accounts.rs:572
 #: crates/alcedo-sync/src/worker/session.rs:213
 msgid "Syncing…"
 msgstr "Sincronizzazione…"
 
-#: crates/alcedo-app/src/mock_engine/accounts.rs:159
-#: crates/alcedo-app/src/mock_engine/accounts.rs:572
+#: crates/alcedo-app/src/mock_engine/accounts.rs:160
+#: crates/alcedo-app/src/mock_engine/accounts.rs:573
 #: crates/alcedo-sync/src/worker/session.rs:761
 msgid "Connecting…"
 msgstr "Connessione…"
 
-#: crates/alcedo-app/src/mock_engine/accounts.rs:165
+#: crates/alcedo-app/src/mock_engine/accounts.rs:166
 #: crates/alcedo-sync/src/worker/session.rs:763
 msgid "Listing folders…"
 msgstr "Elenco delle cartelle…"
@@ -1928,11 +1928,11 @@ msgstr "Messaggio inviato da {email}"
 msgid "Message sent"
 msgstr "Messaggio inviato"
 
-#: crates/alcedo-app/src/settings_rules.rs:95
+#: crates/alcedo-app/src/settings_rules.rs:94
 msgid "Off"
 msgstr "Disattivato"
 
-#: crates/alcedo-app/src/settings_rules.rs:97
+#: crates/alcedo-app/src/settings_rules.rs:96
 msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] "{n} secondo"
@@ -2280,7 +2280,7 @@ msgstr "{email} aggiunto"
 #: crates/alcedo-app/src/state/signature_dialog.rs:303
 #: crates/alcedo-app/src/state/snippets_prefs.rs:279
 #: desktop/src-tauri/app/src/host.rs:375
-#: desktop/src-tauri/app/src/host.rs:465
+#: desktop/src-tauri/app/src/host.rs:468
 #: desktop/src-tauri/app/src/platform/save_dialog.rs:87
 msgid "Cancel"
 msgstr "Annulla"
@@ -3842,11 +3842,11 @@ msgstr "Questa chiave è protetta. Inserisca la sua passphrase per importarla."
 #: crates/alcedo-sync/src/runtime.rs:1031
 #: crates/alcedo-sync/src/runtime.rs:1084
 #: crates/alcedo-sync/src/runtime.rs:1181
-#: crates/alcedo-sync/src/runtime.rs:1555
-#: crates/alcedo-sync/src/runtime.rs:1589
-#: crates/alcedo-sync/src/runtime.rs:1616
-#: crates/alcedo-sync/src/runtime.rs:1640
-#: crates/alcedo-sync/src/runtime.rs:1664
+#: crates/alcedo-sync/src/runtime.rs:1556
+#: crates/alcedo-sync/src/runtime.rs:1590
+#: crates/alcedo-sync/src/runtime.rs:1617
+#: crates/alcedo-sync/src/runtime.rs:1641
+#: crates/alcedo-sync/src/runtime.rs:1665
 msgid "Account is not connected"
 msgstr "L’account non è connesso"
 
@@ -3854,8 +3854,8 @@ msgstr "L’account non è connesso"
 msgid "Message not found"
 msgstr "Messaggio non trovato"
 
-#: crates/alcedo-sync/src/runtime.rs:1538
-#: crates/alcedo-sync/src/runtime.rs:1572
+#: crates/alcedo-sync/src/runtime.rs:1539
+#: crates/alcedo-sync/src/runtime.rs:1573
 msgid "Couldn't find messages to delete"
 msgstr "Impossibile trovare i messaggi da eliminare"
 
@@ -3968,17 +3968,21 @@ msgstr "Chiavi OpenPGP"
 msgid "Save activity log"
 msgstr "Salva il registro attività"
 
-#: desktop/src-tauri/app/src/host.rs:440
+#: desktop/src-tauri/app/src/host.rs:443
 msgid "Images"
 msgstr "Immagini"
 
-#: desktop/src-tauri/app/src/host.rs:464
+#: desktop/src-tauri/app/src/host.rs:467
 msgid "Open"
 msgstr "Apri"
 
-#: desktop/src-tauri/app/src/host.rs:482
+#: desktop/src-tauri/app/src/host.rs:485
 msgid "All files"
 msgstr "Tutti i file"
+
+#: desktop/src-tauri/app/src/link_menu.rs:49
+msgid "Open Website"
+msgstr "Apri sito web"
 
 #: desktop/src-tauri/app/src/platform/save_dialog.rs:66
 msgid "Save attachment"
@@ -4014,6 +4018,6 @@ msgstr "Impossibile aprire il database di posta"
 msgid "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance."
 msgstr "Alcedo non è riuscito ad aprire il proprio database di posta, quindi non può avviarsi.\n\n{details}\n\nVerifichi che la cartella dei dati (~/.local/share/alcedo, o $ALCEDO_DB) sia scrivibile e non sia usata da un’altra istanza di Alcedo."
 
-#: desktop/src-tauri/app/src/windows.rs:358
+#: desktop/src-tauri/app/src/windows.rs:360
 msgid "Alcedo Help"
 msgstr "Guida di Alcedo"

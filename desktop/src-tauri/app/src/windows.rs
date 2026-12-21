@@ -218,6 +218,7 @@ fn mail_window<'a, M: Manager<Wry>>(
 /// app's pages as the window's own document.
 fn finish(
     window: &WebviewWindow,
+    bridge: BridgeHandle,
     spell_language: &str,
     trusted: TrustedOrigins,
 ) -> tauri::Result<()> {
@@ -229,9 +230,10 @@ fn finish(
             crate::webkit_ipc::MainFrameRule::AppPages(trusted),
         )?;
         crate::spell_check::enable(window, spell_language)?;
+        crate::link_menu::install(window, bridge)?;
     }
     #[cfg(not(target_os = "linux"))]
-    let _ = (window, spell_language, trusted);
+    let _ = (window, bridge, spell_language, trusted);
     Ok(())
 }
 
@@ -245,7 +247,7 @@ pub fn open_main_window<M: Manager<Wry>>(
     restore: &RestorePlan,
     spell_language: &str,
 ) -> tauri::Result<WebviewWindow> {
-    let mut builder = mail_window(manager, MAIN_WINDOW, trusted.clone(), bridge)
+    let mut builder = mail_window(manager, MAIN_WINDOW, trusted.clone(), bridge.clone())
         .title("Alcedo")
         .inner_size(f64::from(restore.width), f64::from(restore.height))
         .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
@@ -254,7 +256,7 @@ pub fn open_main_window<M: Manager<Wry>>(
         builder = builder.position(f64::from(x), f64::from(y));
     }
     let window = builder.build()?;
-    finish(&window, spell_language, trusted)?;
+    finish(&window, bridge, spell_language, trusted)?;
     Ok(window)
 }
 
@@ -278,7 +280,7 @@ pub fn show_composer_window(
         .inner_size(COMPOSER_WINDOW_SIZE.0, COMPOSER_WINDOW_SIZE.1)
         .min_inner_size(MIN_COMPOSER_WINDOW_SIZE.0, MIN_COMPOSER_WINDOW_SIZE.1)
         .build()?;
-    finish(&window, spell_language, trusted)?;
+    finish(&window, bridge.clone(), spell_language, trusted)?;
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
@@ -308,7 +310,7 @@ pub fn show_message_window(
         .inner_size(MESSAGE_WINDOW_SIZE.0, MESSAGE_WINDOW_SIZE.1)
         .min_inner_size(MIN_MESSAGE_WINDOW_SIZE.0, MIN_MESSAGE_WINDOW_SIZE.1)
         .build()?;
-    finish(&window, spell_language, trusted)?;
+    finish(&window, bridge.clone(), spell_language, trusted)?;
     window.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();

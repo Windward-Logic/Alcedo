@@ -38,6 +38,9 @@ The tests call the control interface on /dev/alcedo/E2E
   Items() -> as                        registered items, "service path"
   SetColorScheme(u scheme)             the fake desktop's color-scheme (1 dark,
                                        2 light) and its SettingChanged signal
+  MovePointer(i dx, i dy)              moves the pointer by that much, through the
+                                       headless shell's RemoteDesktop
+  Click(i button)                      clicks where the pointer is (evdev codes)
   CloseFocusedWindow()                 presses Alt+F4 through the headless shell's
                                        org.gnome.Mutter.RemoteDesktop: a real close
                                        request to the window with the keyboard
@@ -157,6 +160,7 @@ class Reply:
 
 class Fake:
     def __init__(self, bus, record_path):
+        self.input_session = None
         self.bus = bus
         self.record_file = open(record_path, "a", buffering=1)
         self.next_id = 1
@@ -339,25 +343,51 @@ def Items(fake, reply):
     reply(list(fake.items))
 
 
-@control([], [])
-def CloseFocusedWindow(fake, reply):
-    # WebDriver cannot ask the window manager to close a window (its close
-    # only ends the webview), so press Alt+F4 as a person would. Mutter's
-    # session belongs to the connection that made it: this one, for the
-    # whole call. Mutter never calls back here, so waiting is safe.
+def send_input(fake, events):
+    # (notification, arguments) pairs, sent through the headless shell to
+    # whatever has the keyboard or the pointer, a native menu too. Mutter's
+    # session belongs to the connection that made it: this one. It is kept for
+    # the whole run: the shell has no pointer until a session makes one, and
+    # takes it away again on Stop, before a window has heard of it. Mutter
+    # never calls back here, so waiting is safe.
     name, root = "org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop"
 
     def call(path, iface, method, args=None, out=None):
         return fake.bus.call_sync(name, path, iface, method, args, out,
                                   Gio.DBusCallFlags.NONE, CALL_TIMEOUT_MS, None)
 
-    (session,) = call(root, name, "CreateSession", None, GLib.VariantType("(o)")).unpack()
     keys = name + ".Session"
-    call(session, keys, "Start")
+    if fake.input_session is None:
+        (session,) = call(root, name, "CreateSession", None, GLib.VariantType("(o)")).unpack()
+        call(session, keys, "Start")
+        fake.input_session = session
+    for notification, arguments in events:
+        call(fake.input_session, keys, notification, arguments)
+
+
+def key(keysym, pressed):
+    return "NotifyKeyboardKeysym", GLib.Variant("(ub)", (keysym, pressed))
+
+
+@control(["i", "i"], [])
+def MovePointer(fake, reply, dx, dy):
+    send_input(fake, (("NotifyPointerMotionRelative", GLib.Variant("(dd)", (dx, dy))),))
+    reply()
+
+
+@control(["i"], [])
+def Click(fake, reply, button):
+    send_input(fake, tuple(("NotifyPointerButton", GLib.Variant("(ib)", (button, pressed)))
+                           for pressed in (True, False)))
+    reply()
+
+
+@control([], [])
+def CloseFocusedWindow(fake, reply):
+    # WebDriver cannot ask the window manager to close a window (its close
+    # only ends the webview), so press Alt+F4 as a person would.
     alt_l, f4 = 0xFFE9, 0xFFC1
-    for keysym, pressed in ((alt_l, True), (f4, True), (f4, False), (alt_l, False)):
-        call(session, keys, "NotifyKeyboardKeysym", GLib.Variant("(ub)", (keysym, pressed)))
-    call(session, keys, "Stop")
+    send_input(fake, (key(alt_l, True), key(f4, True), key(f4, False), key(alt_l, False)))
     fake.record("close-keys")
     reply()
 

@@ -655,6 +655,12 @@ pub(super) fn carry_out_link(state: &mut AppState, link: Link, out: &mut Outcome
     }
 }
 
+/// Whether a link opens in the system's browser: what a link's menu offers
+/// to open as a website.
+pub fn is_website_link(url: &str) -> bool {
+    matches!(parse_link(url), Ok(Link::Web(_)))
+}
+
 /// Only web and mail links leave the app; everything else is refused.
 pub(super) fn parse_link(url: &str) -> Result<Link, IntentError> {
     let parsed = url::Url::parse(url).map_err(|_| IntentError::InvalidLink)?;

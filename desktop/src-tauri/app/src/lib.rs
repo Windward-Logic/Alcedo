@@ -29,6 +29,8 @@ mod help_page;
 mod host;
 mod host_extension;
 mod legal_page;
+#[cfg(target_os = "linux")]
+mod link_menu;
 mod local_files;
 mod main_window_events;
 mod main_window_rebuild;
