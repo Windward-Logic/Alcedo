@@ -2,6 +2,7 @@
 
 use alcedo_i18n::tr;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use alcedo_core::{
@@ -41,6 +42,9 @@ impl SyncRuntime {
     ///
     /// `events` receives outbound [`SyncEvent`]s (typically bridged to Relm4 in the binary).
     /// `commands` receives inbound [`UiCommand`]s from the UI (typically bridged from Relm4).
+    /// `mark_trash_read` is the user's setting as the app starts. It is not a
+    /// first command because a worker may run rules before commands are taken;
+    /// [`UiCommand::SetMarkTrashRead`] changes it later.
     pub fn start(
         handle: Handle,
         store: StoreHandle,
@@ -48,9 +52,10 @@ impl SyncRuntime {
         commands: flume::Receiver<UiCommand>,
         command_tx: flume::Sender<UiCommand>,
         extensions: SyncExtensions,
+        mark_trash_read: bool,
     ) -> Self {
         handle.clone().spawn(async move {
-            let workers = Arc::new(WorkerRegistry::new(extensions, command_tx));
+            let workers = Arc::new(WorkerRegistry::new(extensions, command_tx, mark_trash_read));
 
             match store.list_accounts().await {
                 Ok(accounts) => {
@@ -107,16 +112,23 @@ pub(crate) struct WorkerRegistry {
     extensions: SyncExtensions,
     /// Sender into this runtime's own command queue, for extensions.
     pub(crate) command_tx: flume::Sender<UiCommand>,
+    /// Whether mail that goes to Trash is marked read; every worker reads it.
+    mark_trash_read: Arc<AtomicBool>,
 }
 
 pub(crate) type SharedWorkers = Arc<WorkerRegistry>;
 
 impl WorkerRegistry {
-    fn new(extensions: SyncExtensions, command_tx: flume::Sender<UiCommand>) -> Self {
+    fn new(
+        extensions: SyncExtensions,
+        command_tx: flume::Sender<UiCommand>,
+        mark_trash_read: bool,
+    ) -> Self {
         Self {
             workers: RwLock::new(HashMap::new()),
             extensions,
             command_tx,
+            mark_trash_read: Arc::new(AtomicBool::new(mark_trash_read)),
         }
     }
 
@@ -134,6 +146,7 @@ impl WorkerRegistry {
             events,
             handle,
             self.extensions.server_rules.clone(),
+            self.mark_trash_read.clone(),
         );
         if let Ok(mut guard) = self.workers.write() {
             guard.insert(account_id, worker);
@@ -199,7 +212,7 @@ impl WorkerRegistry {
     #[cfg(test)]
     pub(crate) fn with_worker(account_id: AccountId, worker: WorkerHandle) -> Self {
         let (command_tx, _) = flume::unbounded();
-        let registry = Self::new(SyncExtensions::default(), command_tx);
+        let registry = Self::new(SyncExtensions::default(), command_tx, true);
         if let Ok(mut guard) = registry.workers.write() {
             guard.insert(account_id, worker);
         }
@@ -560,6 +573,9 @@ async fn dispatch_command(
             {
                 emit_error(events, Some(account), err.to_string());
             }
+        }
+        UiCommand::SetMarkTrashRead(on) => {
+            workers.mark_trash_read.store(on, Ordering::Relaxed);
         }
         UiCommand::SetSmtpEnvelopePolicy {
             account,
@@ -1698,6 +1714,25 @@ mod tests {
             split_credentials: false,
             smtp_username: String::new(),
             smtp_password: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_trash_setting_starts_as_given_and_follows_its_command() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let store = StoreHandle::open_path(&dir.path().join("mail.db")).expect("store");
+        let (events, _received) = flume::unbounded();
+        let (command_tx, _commands) = flume::unbounded();
+        let registry = WorkerRegistry::new(SyncExtensions::default(), command_tx, false);
+        let workers = Arc::new(registry);
+        // What a worker spawned at start holds.
+        let held = workers.mark_trash_read.clone();
+        assert!(!held.load(Ordering::Relaxed));
+
+        for on in [true, false] {
+            let command = UiCommand::SetMarkTrashRead(on);
+            dispatch_command(command, &store, &events, &workers, &Handle::current()).await;
+            assert_eq!(held.load(Ordering::Relaxed), on);
         }
     }
 

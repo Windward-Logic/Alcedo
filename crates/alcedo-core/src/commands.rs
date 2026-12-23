@@ -212,6 +212,9 @@ pub enum UiCommand {
         uid: u32,
         message_id: String,
     },
+    /// Whether mail that goes to Trash is marked read, from now on and for
+    /// every account.
+    SetMarkTrashRead(bool),
     /// A command for the extension named in the message.
     Extension(ExtensionMessage),
 }

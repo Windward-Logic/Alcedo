@@ -7,7 +7,7 @@
 //! Extension point: a task that gives a setting an effect adds it to its arm
 //! in [`write`].
 
-use alcedo_core::{ComposeFormat, parse_type_list};
+use alcedo_core::{ComposeFormat, UiCommand, parse_type_list};
 use chrono::{DateTime, TimeZone};
 
 use super::{
@@ -113,6 +113,11 @@ fn write<Tz: TimeZone>(
         Change::ShowVerificationCodes(on) => settings.show_verification_codes = on,
         Change::CleanupVerificationCodes(on) => settings.cleanup_verification_codes = on,
         Change::ShowMessagePreview(on) => settings.show_message_preview = on,
+        Change::MarkTrashRead(on) => {
+            settings.mark_trash_read = on;
+            // The engine marks the mail, also for rules that run unasked.
+            out.commands.push(UiCommand::SetMarkTrashRead(on));
+        }
         Change::ListDensity(density) => settings.list_density = density,
         Change::MessageListMode(mode) => conversations::set_mode(state, mode.into(), now, out),
         Change::ColorScheme(scheme) => settings.color_scheme = scheme,

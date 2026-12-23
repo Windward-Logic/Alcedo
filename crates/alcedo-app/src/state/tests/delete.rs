@@ -131,6 +131,44 @@ fn undo_brings_the_message_back_selected_and_open() {
     assert!(session.toasts().is_empty());
 }
 
+/// Whether each message of the list is read.
+fn read_states(session: &Session) -> Vec<(MessageId, bool)> {
+    let rows = session.state.list.window(0, session.state.list.len());
+    rows.iter().map(|e| (e.id, e.seen)).collect()
+}
+
+#[test]
+fn undo_makes_mail_unread_again_that_the_move_to_trash_marked_read() {
+    for engine_answers_first in [true, false] {
+        let mut session = Session::inbox();
+        session.apply(Intent::SelectAll);
+        let before = read_states(&session);
+        let unread: Vec<MessageId> = before
+            .iter()
+            .filter_map(|(id, seen)| (!seen).then_some(*id))
+            .collect();
+        assert!(unread.len() > 1, "unread demo mail");
+        session.apply(Intent::Delete);
+        if engine_answers_first {
+            session.answer();
+        }
+
+        let out = session.apply(Intent::Undo);
+        session.answer();
+
+        let last_move = out
+            .commands
+            .iter()
+            .rposition(|c| matches!(c, UiCommand::UndeleteMessage { .. }));
+        let marked = out.commands.iter().position(|c| {
+            matches!(c, UiCommand::SetFlags { ids, seen: Some(false), .. }
+                if ids.iter().collect::<HashSet<_>>() == unread.iter().collect())
+        });
+        assert!(last_move < marked, "{:?}", out.commands);
+        assert_eq!(read_states(&session), before);
+    }
+}
+
 #[test]
 fn undo_before_the_engine_answered_never_loses_the_restored_row() {
     let mut session = Session::inbox();

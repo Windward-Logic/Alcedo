@@ -12,7 +12,7 @@ use alcedo_imap::scripted_server::{CommandLog, Reply, scripted_client_with};
 /// Outlook answers every command this way while its back end is down.
 const OUTLOOK_DOWN: &str = "BAD User is authenticated but not connected.";
 
-async fn state_with(
+pub(super) async fn state_with(
     capabilities: ImapServerCaps,
     script: Vec<(&'static str, Reply)>,
 ) -> (WorkerImapState, CommandLog) {
@@ -26,12 +26,13 @@ async fn state_with(
         pending_sent: Vec::new(),
         watched: WatchedFolders::default(),
         search_import_generation: Arc::new(AtomicU64::new(0)),
+        mark_trash_read: Arc::new(AtomicBool::new(true)),
         last_io: SystemTime::now(),
     };
     (state, log)
 }
 
-async fn folder(fixture: &CopyFixture, id: FolderId) -> Folder {
+pub(super) async fn folder(fixture: &CopyFixture, id: FolderId) -> Folder {
     fixture
         .store
         .get_folder(id)

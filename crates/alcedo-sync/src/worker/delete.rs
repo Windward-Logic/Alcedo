@@ -1,7 +1,7 @@
 //! Delete, permanent delete, expunge, reconcile and undelete.
 #![allow(clippy::too_many_arguments)]
 
-use super::flags::locators_by_folder;
+use super::flags::{locators_by_folder, mark_read_for_trash};
 use super::folders::{imap_error_text, replace_folder_envelopes_after_delete};
 use super::mailbox_sync::{emit_folder_envelopes, ensure_selected, persist_folder_unread};
 use super::moves::{
@@ -287,22 +287,14 @@ pub(super) async fn delete_message(
             dest_imap_name,
             trash_id,
         } => {
-            let trash_uidnext = snapshot_mailbox_uidnext(
-                state,
-                &dest_imap_name,
-                folders
-                    .iter()
-                    .find(|f| f.id == trash_id)
-                    .and_then(|f| f.uidnext),
-            )
-            .await?;
+            let trash = folders
+                .iter()
+                .find(|f| f.id == trash_id)
+                .ok_or_else(|| Error::Store("destination folder not found".to_string()))?;
+            let trash_uidnext =
+                snapshot_mailbox_uidnext(state, &dest_imap_name, trash.uidnext).await?;
             if let Err(err) = uid_move_from_selected(
-                state,
-                &source_name,
-                stored.uid,
-                &dest_imap_name,
-                account,
-                None,
+                state, folder, stored.uid, trash, account, None, store, events,
             )
             .await
             {
@@ -1201,13 +1193,21 @@ pub(super) async fn undelete_message(
         .find(|f| f.id == dest)
         .ok_or_else(|| Error::Store("destination folder not found".to_string()))?;
 
-    let source_name = source_folder.imap_name.clone();
     let dest_name = dest_folder.imap_name.clone();
     let dest_uidnext = snapshot_mailbox_uidnext(state, &dest_name, dest_folder.uidnext).await?;
     let source_folder_id = source_folder.id;
 
-    if let Err(err) =
-        uid_move_from_selected(state, &source_name, stored.uid, &dest_name, account, None).await
+    if let Err(err) = uid_move_from_selected(
+        state,
+        source_folder,
+        stored.uid,
+        dest_folder,
+        account,
+        None,
+        store,
+        events,
+    )
+    .await
     {
         if let Err(emit_err) = emit_folder_envelopes(store, source_folder_id, events).await {
             warn!(error = %emit_err, "failed to restore folder list after undelete");
@@ -1331,6 +1331,7 @@ pub(super) async fn apply_folder_uid_deletes_with_plan(
         ensure_selected(state, &folder.imap_name).await?;
         let delete_result = match &delete_plan {
             DeletePlan::MoveToTrash { dest_imap_name, .. } => {
+                mark_read_for_trash(state, account, folder, chunk_uids, store, events).await;
                 state
                     .client_mut()
                     .uid_move_or_copy_delete_set(chunk_set, dest_imap_name)

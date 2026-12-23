@@ -264,6 +264,10 @@ impl EngineState {
             UiCommand::AddAccount(draft) => self.add_account(draft),
             UiCommand::UpdateAccount { id, update } => self.update_account(id, update),
             UiCommand::RemoveAccount(id) => self.remove_account(id),
+            UiCommand::SetMarkTrashRead(on) => {
+                self.fixture.mark_trash_read = on;
+                Vec::new()
+            }
             UiCommand::SetSmtpEnvelopePolicy {
                 account,
                 same_domain_identity,

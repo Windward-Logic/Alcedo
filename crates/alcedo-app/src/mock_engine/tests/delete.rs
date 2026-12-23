@@ -103,6 +103,20 @@ fn delete_moves_to_trash_and_sends_new_lists_and_no_removal() {
     assert_eq!(listed(&events, EnvelopeListKind::Folder(trash))[0], mail.id);
     let moved = in_folder(&state, trash).remove(0);
     assert_eq!(moved.deleted_at, Some(base()));
+    assert!(moved.seen, "mail in Trash is read");
+}
+
+#[test]
+fn mail_sent_to_trash_stays_unread_while_the_setting_is_off() {
+    let mut state = engine_at_base();
+    let mail = unread_inbox_mail(&state);
+    let trash = folder_of_first_account(&state, SpecialUse::Trash);
+
+    assert!(state.handle(UiCommand::SetMarkTrashRead(false)).is_empty());
+    state.handle(UiCommand::DeleteMessages { ids: vec![mail.id] });
+
+    let moved = in_folder(&state, trash).remove(0);
+    assert_eq!((moved.id, moved.seen), (mail.id, false));
 }
 
 #[test]

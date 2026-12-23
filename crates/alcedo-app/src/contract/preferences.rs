@@ -355,6 +355,7 @@ pub enum PreferencesRowId {
     MessageListMode,
     ShowMessagePreview,
     ListDensity,
+    MarkTrashRead,
     FolderPaneAccounts,
     ShowVerificationCodes,
     CleanupVerificationCodes,

@@ -79,6 +79,7 @@ async fn removing_an_account_deletes_every_secret_it_had_and_no_other() {
         commands,
         commands_tx.clone(),
         SyncExtensions::default(),
+        true,
     );
     // Commands are taken only after start-up, which spawns a worker for every
     // stored account. Once this answer is back, an account stored now gets

@@ -14,7 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use alcedo_core::{AccountId, Envelope, FolderId, MessageId};
+use alcedo_core::{AccountId, Envelope, FolderId, MessageId, UiCommand};
 use alcedo_i18n::tr;
 
 use crate::contract::ToastDto;
@@ -56,6 +56,22 @@ pub(super) struct Undoable {
     pub items: Vec<(MessageId, FolderId)>,
     /// Their rows, to show at once.
     pub envelopes: Vec<Envelope>,
+    /// The engine marks them read: they went to Trash with the setting on.
+    pub marked_read: bool,
+}
+
+impl Undoable {
+    /// What makes the mail that was unread before it went to Trash unread
+    /// again. It must follow the commands that move the mail back.
+    pub fn unread_again(&self) -> Option<UiCommand> {
+        let unread = self.envelopes.iter().filter(|envelope| !envelope.seen);
+        let ids: Vec<MessageId> = unread.map(|envelope| envelope.id).collect();
+        (self.marked_read && !ids.is_empty()).then_some(UiCommand::SetFlags {
+            ids,
+            seen: Some(false),
+            flagged: None,
+        })
+    }
 }
 
 #[derive(Debug, Default)]

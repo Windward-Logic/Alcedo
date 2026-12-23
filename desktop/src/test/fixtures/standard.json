@@ -628,6 +628,7 @@
       "close_to_tray": false,
       "show_verification_codes": true,
       "cleanup_verification_codes": false,
+      "mark_trash_read": true,
       "spell_check_inline": true,
       "spell_check_language": "",
       "risky_attachment_extensions": [
@@ -2836,6 +2837,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -5064,6 +5066,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -7274,6 +7277,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -9603,6 +9607,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -11986,6 +11991,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -14291,6 +14297,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -16622,6 +16629,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -18941,6 +18949,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -21206,6 +21215,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -22419,6 +22429,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -25060,6 +25071,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [
@@ -27740,6 +27752,7 @@
         "close_to_tray": false,
         "show_verification_codes": true,
         "cleanup_verification_codes": false,
+        "mark_trash_read": true,
         "spell_check_inline": true,
         "spell_check_language": "",
         "risky_attachment_extensions": [

@@ -194,6 +194,7 @@ pub(super) async fn account_worker_loop(
     command_tx: mpsc::WeakSender<WorkerMsg>,
     search_import_generation: Arc<AtomicU64>,
     is_connected: Arc<AtomicBool>,
+    mark_trash_read: Arc<AtomicBool>,
 ) {
     // `is_connected` is written only here: set once the session is up, cleared
     // before every wait for a reconnect or a sign-in. The handle reads it to
@@ -220,6 +221,7 @@ pub(super) async fn account_worker_loop(
             &events,
             &mut token_guard,
             &mut rules_guard,
+            &mark_trash_read,
         );
         let connected = if keyring_quiet {
             with_quiet_keyring(connect).await
@@ -344,6 +346,7 @@ pub(super) async fn account_worker_loop(
                         pending_sent: Vec::new(),
                         watched: WatchedFolders::default(),
                         search_import_generation: search_import_generation.clone(),
+                        mark_trash_read: mark_trash_read.clone(),
                         last_io: SystemTime::now(),
                     };
                     let rx = if let Some(rx) = idle_ctrl_rx.take() {
@@ -757,6 +760,7 @@ pub(super) async fn connect_and_initial_sync(
     events: &flume::Sender<SyncEvent>,
     token_cache: &mut Option<String>,
     server_rules: &mut ServerRulesSession,
+    mark_trash_read: &Arc<AtomicBool>,
 ) -> Result<WorkerImapState> {
     emit_status(events, account, tr!("Connecting…"));
     let mut client = connect_imap(account, token_cache).await?;
@@ -771,6 +775,7 @@ pub(super) async fn connect_and_initial_sync(
         pending_sent: Vec::new(),
         watched: WatchedFolders::default(),
         search_import_generation: Arc::new(AtomicU64::new(0)),
+        mark_trash_read: mark_trash_read.clone(),
         last_io: SystemTime::now(),
     };
 

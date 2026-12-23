@@ -5,7 +5,7 @@ use alcedo_core::Envelope;
 
 use super::session::{Session, select_rows, special_folder};
 use super::*;
-use crate::contract::{FolderPickerDto, MenuDto, PickerMode, ToastDto};
+use crate::contract::{FolderPickerDto, MenuDto, PickerMode, SettingChange, ToastDto};
 
 /// The demo account with an Archive folder.
 const CAROL: usize = 2;
@@ -112,6 +112,38 @@ fn undoing_an_archive_moves_the_message_back_and_selects_it() {
     session.answer();
     view(&mut session, inbox);
     assert!(session.ids().contains(&first));
+}
+
+/// Whether undoing `intent` on a whole inbox with unread mail asks the engine
+/// to make mail unread.
+fn undo_marks_unread(mark_trash_read: bool, intent: Intent) -> bool {
+    let mut session = carols_inbox();
+    session.apply(Intent::SetSetting {
+        change: SettingChange::MarkTrashRead(mark_trash_read),
+    });
+    session.apply(Intent::SelectAll);
+    session.apply(intent);
+    session.answer();
+    let out = session.apply(Intent::Undo);
+    let marks = |c: &UiCommand| {
+        matches!(
+            c,
+            UiCommand::SetFlags {
+                seen: Some(false),
+                ..
+            }
+        )
+    };
+    out.commands.iter().any(marks)
+}
+
+#[test]
+fn undo_makes_mail_unread_again_only_after_a_move_to_trash_marked_it_read() {
+    let trash = folder_of(CAROL, SpecialUse::Trash);
+    assert!(undo_marks_unread(true, Intent::MoveTo { folder: trash }));
+    assert!(!undo_marks_unread(true, Intent::Archive));
+    assert!(!undo_marks_unread(false, Intent::MoveTo { folder: trash }));
+    assert!(!undo_marks_unread(false, Intent::Delete));
 }
 
 #[test]

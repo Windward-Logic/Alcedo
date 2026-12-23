@@ -110,16 +110,17 @@ pub enum StartError {
 
 /// Start the chosen engine on `runtime`. The real engine opens the mail store
 /// first and runs the app's `extensions`; mock engines never touch the store
-/// and run no extension.
+/// and run no extension. `mark_trash_read` is the user's setting.
 pub fn start(
     choice: &EngineChoice,
     runtime: &Handle,
     extensions: SyncExtensions,
+    mark_trash_read: bool,
 ) -> Result<EngineLink, StartError> {
     match choice {
         EngineChoice::Real => {
             let store = StoreHandle::try_open_xdg().map_err(classify_store_error)?;
-            Ok(start_real(store, runtime, extensions))
+            Ok(start_real(store, runtime, extensions, mark_trash_read))
         }
         EngineChoice::Mock(kind) => {
             if !extensions.commands.is_empty() || extensions.server_rules.is_some() {
@@ -128,13 +129,18 @@ pub fn start(
                     "the demo engine runs no sync extension"
                 );
             }
-            Ok(start_mock(kind, runtime))
+            Ok(start_mock(kind, runtime, mark_trash_read))
         }
     }
 }
 
 /// The real engine on an open `store`.
-fn start_real(store: StoreHandle, runtime: &Handle, extensions: SyncExtensions) -> EngineLink {
+fn start_real(
+    store: StoreHandle,
+    runtime: &Handle,
+    extensions: SyncExtensions,
+    mark_trash_read: bool,
+) -> EngineLink {
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
     let has_accounts = store_has_accounts(&store, runtime);
@@ -150,6 +156,7 @@ fn start_real(store: StoreHandle, runtime: &Handle, extensions: SyncExtensions) 
         cmd_rx,
         cmd_tx.clone(),
         extensions,
+        mark_trash_read,
     );
     EngineLink {
         events: event_rx,
@@ -158,10 +165,11 @@ fn start_real(store: StoreHandle, runtime: &Handle, extensions: SyncExtensions) 
     }
 }
 
-fn start_mock(kind: &MockKind, runtime: &Handle) -> EngineLink {
+fn start_mock(kind: &MockKind, runtime: &Handle, mark_trash_read: bool) -> EngineLink {
     let (event_tx, event_rx) = flume::unbounded::<SyncEvent>();
     let (cmd_tx, cmd_rx) = flume::unbounded::<UiCommand>();
     let mut fixture = fixture(kind);
+    fixture.mark_trash_read = mark_trash_read;
     // Queued sends live in the throwaway config folder, so one queued
     // before a kill is still there at the next start.
     fixture.compose.queued_sends_file =
@@ -304,7 +312,7 @@ mod tests {
             ..SyncExtensions::default()
         };
 
-        let _link = start_real(store, runtime.handle(), extensions);
+        let _link = start_real(store, runtime.handle(), extensions, true);
 
         started_rx
             .recv_timeout(std::time::Duration::from_secs(10))

@@ -2,7 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 
 use super::delete::resolve_dest_uids_for_trash_chunk;
-use super::flags::locators_by_folder;
+use super::flags::{locators_by_folder, mark_read_for_trash};
 use super::mailbox_sync::{
     UnchangedEmit, emit_folder_envelopes, ensure_selected, persist_folder_unread,
     persist_folder_unread_and_total, select_fresh, sync_mailbox,
@@ -125,15 +125,19 @@ pub(super) fn plan_message_copy_to_folder(
 /// Always SELECT the source rather than trusting the current selection: the
 /// same UID number in Trash is a different message, so a MOVE against the
 /// wrong mailbox no-ops and Inbox keeps the row.
+///
+/// Mail on its way to Trash is marked read first, unless the setting is off.
 pub(super) async fn uid_move_from_selected(
     state: &mut WorkerImapState,
-    source_imap_name: &str,
+    source: &Folder,
     uid: u32,
-    dest_imap_name: &str,
+    dest: &Folder,
     account: &Account,
     keywords: Option<JunkKeyword>,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
 ) -> Result<()> {
-    select_fresh(state, source_imap_name).await?;
+    select_fresh(state, &source.imap_name).await?;
     if let Some(keyword) = keywords
         && account_learns_junk_keywords(account)
     {
@@ -144,12 +148,15 @@ pub(super) async fn uid_move_from_selected(
             .await
         {
             warn!(error = %err, uid, "failed to store junk keywords before move");
-            debug!(folder = %source_imap_name, uid, "junk keywords not stored");
+            debug!(folder = %source.imap_name, uid, "junk keywords not stored");
         }
+    }
+    if dest.special == SpecialUse::Trash {
+        mark_read_for_trash(state, account, source, &[uid], store, events).await;
     }
     state
         .client_mut()
-        .uid_move_or_copy_delete_verified(uid, dest_imap_name)
+        .uid_move_or_copy_delete_verified(uid, &dest.imap_name)
         .await
 }
 
@@ -226,22 +233,23 @@ pub(super) async fn apply_planned_move(
     state: &mut WorkerImapState,
     account: &Account,
     stored: &alcedo_store::StoredMessage,
-    source_name: &str,
+    source: &Folder,
     dest_folder: &Folder,
-    dest_imap_name: &str,
     keywords: Option<JunkKeyword>,
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) -> Result<bool> {
     let dest_uidnext_before =
-        snapshot_mailbox_uidnext(state, dest_imap_name, dest_folder.uidnext).await?;
+        snapshot_mailbox_uidnext(state, &dest_folder.imap_name, dest_folder.uidnext).await?;
     if let Err(err) = uid_move_from_selected(
         state,
-        source_name,
+        source,
         stored.uid,
-        dest_imap_name,
+        dest_folder,
         account,
         keywords,
+        store,
+        events,
     )
     .await
     {
@@ -284,11 +292,10 @@ pub(super) async fn move_message(
     let folders = store.list_folders(account.id).await?;
     let folder = folder_of(&folders, &stored)?;
 
-    let source_name = folder.imap_name.clone();
     let keywords = junk_keyword_for_special_move(&folder.special, &dest);
     match plan_message_move(&folders, folder, dest.clone())? {
         MovePlan::AlreadyInDest => Ok(()),
-        MovePlan::Move { dest_imap_name } => {
+        MovePlan::Move { .. } => {
             let dest_folder = folders
                 .iter()
                 .find(|f| f.selectable && f.special == dest)
@@ -297,9 +304,8 @@ pub(super) async fn move_message(
                 state,
                 account,
                 &stored,
-                &source_name,
+                folder,
                 dest_folder,
-                &dest_imap_name,
                 keywords,
                 store,
                 events,
@@ -323,7 +329,6 @@ pub(super) async fn move_message_to_folder(
     let folders = store.list_folders(account.id).await?;
     let folder = folder_of(&folders, &stored)?;
 
-    let source_name = folder.imap_name.clone();
     let keywords = folders
         .iter()
         .find(|f| f.id == dest)
@@ -334,14 +339,13 @@ pub(super) async fn move_message_to_folder(
         .ok_or_else(|| Error::Store("destination folder not found".to_string()))?;
     match plan_message_move_to_folder(&folders, folder, dest)? {
         MovePlan::AlreadyInDest => Ok(()),
-        MovePlan::Move { dest_imap_name } => {
+        MovePlan::Move { .. } => {
             let rehomed = apply_planned_move(
                 state,
                 account,
                 &stored,
-                &source_name,
+                folder,
                 dest_folder,
-                &dest_imap_name,
                 keywords,
                 store,
                 events,
@@ -479,6 +483,9 @@ pub(super) async fn apply_folder_uid_moves(
                     "failed to store junk keywords before move"
                 );
             }
+        }
+        if dest_folder.special == SpecialUse::Trash {
+            mark_read_for_trash(state, account, folder, chunk_uids, store, events).await;
         }
         let move_err = state
             .client_mut()

@@ -83,6 +83,8 @@ mod sent_copy;
 mod session;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod trash_read_tests;
 mod watched;
 
 pub use self::bodies::KnownDisplayPlan;
@@ -451,6 +453,9 @@ struct WorkerImapState {
     pending_sent: Vec<PendingSentAttachments>,
     watched: WatchedFolders,
     search_import_generation: Arc<AtomicU64>,
+    /// The user's setting, shared by every account: mail that goes to Trash is
+    /// marked read.
+    mark_trash_read: Arc<AtomicBool>,
     /// Wall-clock time of the last server reply on this session. Wall clock on
     /// purpose: tokio's `Instant` stops during suspend, so it cannot see a sleep.
     last_io: SystemTime,
@@ -669,6 +674,7 @@ pub fn spawn_account_worker(
     events: flume::Sender<SyncEvent>,
     handle: Handle,
     server_rules_backend: Option<Arc<dyn ServerRulesBackend>>,
+    mark_trash_read: Arc<AtomicBool>,
 ) -> WorkerHandle {
     let (imap_tx, imap_rx) = mpsc::channel(64);
     let (smtp_tx, smtp_rx) = mpsc::channel(8);
@@ -712,6 +718,7 @@ pub fn spawn_account_worker(
         imap_tx.downgrade(),
         search_import_generation,
         is_connected,
+        mark_trash_read,
     ));
 
     worker_handle
@@ -1031,6 +1038,7 @@ mod tests {
             pending_sent: Vec::new(),
             watched: WatchedFolders::default(),
             search_import_generation: Arc::new(AtomicU64::new(0)),
+            mark_trash_read: Arc::new(AtomicBool::new(true)),
             last_io: SystemTime::now(),
         }
     }
