@@ -1,6 +1,6 @@
 {
   "name": "alcedo-desktop",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "tauri_config": "../src-tauri/tauri.conf.json",
   "binary": "/usr/bin/alcedo-desktop",
   "deb_rpm_desktop_file": "/usr/share/applications/{app_id}.desktop",
