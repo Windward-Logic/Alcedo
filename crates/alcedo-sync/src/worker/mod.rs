@@ -83,6 +83,8 @@ mod sent_copy;
 mod session;
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod trash_read_tests;
 mod watched;
 
 pub use self::bodies::KnownDisplayPlan;

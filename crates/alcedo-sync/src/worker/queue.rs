@@ -11,6 +11,9 @@ pub(super) fn command_batch_reselects_inbox(idle_split: bool) -> bool {
     !idle_split
 }
 
+/// The rank of moves and deletes, and of every command without its own.
+const MOVE_RANK: u8 = 2;
+
 pub(super) fn worker_command_rank(cmd: &WorkerCommand) -> u8 {
     match cmd {
         WorkerCommand::OpenMessage(_) | WorkerCommand::FetchRawMessage(_) => 0,
@@ -22,8 +25,49 @@ pub(super) fn worker_command_rank(cmd: &WorkerCommand) -> u8 {
         WorkerCommand::FetchMessageRemainder { .. } => 2,
         WorkerCommand::BackfillFolder { .. } => 3,
         WorkerCommand::PrefetchBodies { .. } => 4,
-        _ => 2,
+        _ => MOVE_RANK,
     }
+}
+
+/// The messages a command takes to another folder.
+fn moved_ids(cmd: &WorkerCommand) -> &[MessageId] {
+    match cmd {
+        WorkerCommand::DeleteMessage(id)
+        | WorkerCommand::UndeleteMessage { id, .. }
+        | WorkerCommand::MoveMessage { id, .. }
+        | WorkerCommand::MoveMessageToFolder { id, .. } => std::slice::from_ref(id),
+        WorkerCommand::DeleteMessages { ids }
+        | WorkerCommand::ReconcileDeleteMessages { ids }
+        | WorkerCommand::MoveMessages { ids, .. }
+        | WorkerCommand::MoveMessagesToFolder { ids, .. } => ids,
+        _ => &[],
+    }
+}
+
+fn flagged_ids(cmd: &WorkerCommand) -> &[MessageId] {
+    match cmd {
+        WorkerCommand::SetFlag { id, .. } => std::slice::from_ref(id),
+        WorkerCommand::SetFlags { ids, .. } => ids,
+        _ => &[],
+    }
+}
+
+/// Sort by [`worker_command_rank`], but keep a flag change behind an earlier
+/// move of the same message. A move to Trash marks mail read, so the "unread
+/// again" of an Undo would be lost if it ran before a delete still waiting.
+fn sort_by_rank(cmds: &mut Vec<WorkerCommand>) {
+    let mut moved: HashSet<MessageId> = HashSet::new();
+    let mut ranked: Vec<(u8, WorkerCommand)> = Vec::with_capacity(cmds.len());
+    for cmd in cmds.drain(..) {
+        let mut rank = worker_command_rank(&cmd);
+        if flagged_ids(&cmd).iter().any(|id| moved.contains(id)) {
+            rank = rank.max(MOVE_RANK);
+        }
+        moved.extend(moved_ids(&cmd));
+        ranked.push((rank, cmd));
+    }
+    ranked.sort_by_key(|(rank, _)| *rank);
+    cmds.extend(ranked.into_iter().map(|(_, cmd)| cmd));
 }
 
 pub(super) fn coalesce_open_messages(cmds: &mut Vec<WorkerCommand>) {
@@ -72,7 +116,7 @@ pub(super) fn order_pending_worker_commands(cmds: &mut Vec<WorkerCommand>) {
     // Latest body wins. A second autosave often arrives while the first APPEND
     // is still in this batch, still carrying the UID the first save is about to delete.
     coalesce_imap_draft_saves(cmds);
-    cmds.sort_by_key(worker_command_rank);
+    sort_by_rank(cmds);
     coalesce_open_messages(cmds);
     coalesce_backfill_folders(cmds);
     coalesce_prefetch_bodies(cmds);
@@ -543,6 +587,41 @@ mod tests {
                 placeholder: None,
             })
             .is_some()
+        );
+    }
+
+    #[test]
+    fn a_flag_change_waits_for_an_earlier_move_of_the_same_message() {
+        let unread = |id| WorkerCommand::SetFlags {
+            ids: vec![MessageId(id)],
+            seen: Some(false),
+            flagged: None,
+        };
+        let mut cmds = vec![
+            WorkerCommand::DeleteMessages {
+                ids: vec![MessageId(1), MessageId(2)],
+            },
+            WorkerCommand::UndeleteMessage {
+                id: MessageId(1),
+                dest: FolderId(1),
+            },
+            unread(1),
+            unread(3),
+        ];
+
+        order_pending_worker_commands(&mut cmds);
+
+        assert!(
+            matches!(
+                &cmds[..],
+                [
+                    WorkerCommand::SetFlags { ids: other, .. },
+                    WorkerCommand::DeleteMessages { .. },
+                    WorkerCommand::UndeleteMessage { .. },
+                    WorkerCommand::SetFlags { ids: undone, .. },
+                ] if other[..] == [MessageId(3)] && undone[..] == [MessageId(1)]
+            ),
+            "{cmds:?}"
         );
     }
 

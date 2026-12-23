@@ -152,6 +152,67 @@ async fn settle_rejected_flag_change(
     Ok(())
 }
 
+/// Mark `uids` of `source`, the selected mailbox, read just before they move to
+/// Trash, so deleted mail never counts as unread.
+///
+/// RFC 3501 COPY and RFC 6851 MOVE keep flags, so a `\Seen` stored on the source
+/// arrives in Trash with the message, whether or not its new UID can be found.
+///
+/// Best effort: a server that refuses the flag must not stop the delete, and a
+/// lost connection fails the move that follows, which reports it.
+pub(super) async fn mark_read_for_trash(
+    state: &mut WorkerImapState,
+    account: &Account,
+    source: &Folder,
+    uids: &[u32],
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) {
+    for uid_set in format_uid_set_chunks(uids, 250) {
+        if let Err(err) = state
+            .client_mut()
+            .uid_store_flags_set(&uid_set, Some(true), None)
+            .await
+        {
+            warn!(error = %err, folder = source.id.0, "could not mark mail read before Trash");
+            return;
+        }
+    }
+    let scope = FlagScope::of(state.client_mut().capabilities());
+    if let Err(err) = record_uids_read(scope, account, source.id, uids, store, events).await {
+        warn!(error = %err, folder = source.id.0, "could not record mail read before Trash");
+    }
+}
+
+/// Record these messages as read, here and on their copies elsewhere. The counts
+/// go out now: a move that then fails leaves the mail in its folder, read.
+async fn record_uids_read(
+    scope: FlagScope,
+    account: &Account,
+    folder_id: FolderId,
+    uids: &[u32],
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Result<()> {
+    let rows = store.messages_by_uids(folder_id, uids).await?;
+    let ids: Vec<MessageId> = rows.into_iter().map(|(id, _, _)| id).collect();
+    if ids.is_empty() {
+        return Ok(());
+    }
+    store.set_flags_many(&ids, Some(true), None).await?;
+    persist_folder_unread(account, folder_id, store, events).await?;
+    mirror_flags(
+        scope,
+        account,
+        FlagMirrorSource::Messages(ids),
+        MirroredFlags::SEEN,
+        store,
+        events,
+    )
+    .await;
+    emit_unread_counts(store, events).await
+}
+
 pub(super) async fn locators_by_folder(
     store: &StoreHandle,
     ids: &[MessageId],

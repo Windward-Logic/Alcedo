@@ -124,6 +124,7 @@ pub(super) fn remove_known<Tz: TimeZone>(
         kind: UndoKind::Delete,
         items: undo_items,
         envelopes: undo_envelopes,
+        to_trash: true,
     };
     let kind = if split.to_trash.is_empty() {
         DeleteToast::Permanent
@@ -159,6 +160,7 @@ pub(super) fn undo<Tz: TimeZone>(state: &mut AppState, now: &DateTime<Tz>, out: 
             .iter()
             .map(|&(id, dest)| UiCommand::UndeleteMessage { id, dest }),
     );
+    out.commands.extend(undo.unread_again());
     out.patch(toasts_patch(state));
     let ids = restore_rows(state, undo.envelopes, now, out);
     state.restoring.hold(ids);

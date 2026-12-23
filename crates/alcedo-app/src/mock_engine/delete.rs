@@ -160,6 +160,7 @@ impl EngineState {
         events
     }
 
+    /// Mail that lands in Trash is read, as in the real engine.
     pub(super) fn move_to(
         &mut self,
         ids: &[MessageId],
@@ -167,10 +168,12 @@ impl EngineState {
         deleted_at: Option<chrono::DateTime<chrono::Utc>>,
     ) {
         let ids: HashSet<MessageId> = ids.iter().copied().collect();
+        let to_trash = self.folder_special(dest) == Some(SpecialUse::Trash);
         for envelope in &mut self.fixture.envelopes {
             if ids.contains(&envelope.id) {
                 envelope.folder_id = dest;
                 envelope.deleted_at = deleted_at;
+                envelope.seen |= to_trash;
             }
         }
         self.fixture.recount_folders();

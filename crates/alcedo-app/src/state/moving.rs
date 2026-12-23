@@ -5,7 +5,9 @@
 use std::collections::{HashMap, HashSet};
 
 use alcedo_core::mail_feedback::{MoveFeedback, move_toast_title, undo_move_toast_title};
-use alcedo_core::{Envelope, Folder, FolderId, MessageId, UiCommand, folder_display_name};
+use alcedo_core::{
+    Envelope, Folder, FolderId, MessageId, SpecialUse, UiCommand, folder_display_name,
+};
 use alcedo_i18n::{tr, trf, trs};
 use chrono::{DateTime, TimeZone};
 
@@ -54,7 +56,7 @@ pub(super) fn special_move<Tz: TimeZone>(
         SpecialMove::NotJunk => MoveFeedback::NotSpam,
     };
     let title = move_toast_title(feedback, plan.moves.len());
-    take_out(state, plan.moves, title, now, out);
+    take_out(state, plan.moves, title, false, now, out);
 }
 
 /// Move `ids` into a folder of their account.
@@ -81,7 +83,8 @@ pub(super) fn move_to_folder<Tz: TimeZone>(
     });
     let name = folder_display_name(&dest);
     let title = move_toast_title(MoveFeedback::MovedTo(&name), plan.moves.len());
-    take_out(state, plan.moves, title, now, out);
+    let to_trash = dest.special == SpecialUse::Trash;
+    take_out(state, plan.moves, title, to_trash, now, out);
     remember_folder(state, dest.id, out);
     Ok(())
 }
@@ -151,6 +154,7 @@ pub(super) fn undo_move<Tz: TimeZone>(
             .into_iter()
             .map(|(dest, ids)| UiCommand::MoveMessagesToFolder { ids, dest }),
     );
+    out.commands.extend(undo.unread_again());
     // When the destination is on screen the messages leave it now: the engine
     // sends no list for a move that works.
     let old: HashMap<MessageId, FolderId> = undo.items.iter().copied().collect();
@@ -192,6 +196,7 @@ fn take_out<Tz: TimeZone>(
     state: &mut AppState,
     moves: Vec<(MessageId, FolderId)>,
     title: String,
+    to_trash: bool,
     now: &DateTime<Tz>,
     out: &mut Outcome,
 ) {
@@ -205,6 +210,7 @@ fn take_out<Tz: TimeZone>(
             kind: UndoKind::Move,
             items: moves,
             envelopes,
+            to_trash,
         },
     );
     state.drop_rows(&ids.into_iter().collect(), now, out);

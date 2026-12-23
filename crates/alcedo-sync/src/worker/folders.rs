@@ -459,15 +459,6 @@ pub(super) async fn empty_folder(
     let folders = store.list_folders(account.id).await?;
     let delete_plan = plan_message_delete(&folders, &folder, false);
     let uids = state.client_mut().uid_search_all().await?;
-    // RFC 3501 COPY and RFC 6851 MOVE keep flags and internal date. One
-    // `UID STORE 1:* +FLAGS.SILENT (\Seen)` on the source (already selected)
-    // marks every trash copy read. `.SILENT` skips a FETCH per message, and
-    // `+FLAGS` leaves `\Flagged` and keywords alone. A later STORE on Trash
-    // would need another SELECT plus the destination UIDs.
-    if !uids.is_empty() && matches!(&delete_plan, DeletePlan::MoveToTrash { .. }) {
-        state.client_mut().uid_store_seen_all().await?;
-        store.mark_folder_seen(folder_id).await?;
-    }
     apply_folder_uid_deletes_with_plan(
         state,
         account,

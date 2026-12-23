@@ -103,6 +103,7 @@ fn delete_moves_to_trash_and_sends_new_lists_and_no_removal() {
     assert_eq!(listed(&events, EnvelopeListKind::Folder(trash))[0], mail.id);
     let moved = in_folder(&state, trash).remove(0);
     assert_eq!(moved.deleted_at, Some(base()));
+    assert!(moved.seen, "mail in Trash is read");
 }
 
 #[test]
