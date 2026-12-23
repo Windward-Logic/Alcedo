@@ -1,26 +1,32 @@
-//! "Search the web": the address that looks up text picked in a mail.
+//! "Search the web": what is looked up for text picked in a mail, and the
+//! address that looks it up when the browser cannot be asked to.
 
 use url::Url;
 
-/// The search page. No system says which search engine the default browser
-/// uses, so the app names one.
+/// The search page for a browser that cannot be told to use its own engine.
 const SEARCH_PAGE: &str = "https://duckduckgo.com/";
 
 /// More than anyone searches for, and an address every browser takes even
 /// when each character is escaped.
 const MAX_CHARS: usize = 500;
 
-/// The address of a web search for `text`, or `None` when there is nothing
-/// to look up. Line breaks and runs of spaces become one space, and a long
-/// text is cut.
-pub fn web_search_url(text: &str) -> Option<String> {
-    let words: Vec<&str> = text.split_whitespace().collect();
+/// What to search for, or `None` when `text` has nothing to look up. Line
+/// breaks and runs of spaces become one space, control characters go, and a
+/// long text is cut.
+pub fn search_query(text: &str) -> Option<String> {
+    let words: Vec<&str> = text
+        .split(|ch: char| ch.is_whitespace() || ch.is_control())
+        .filter(|word| !word.is_empty())
+        .collect();
     let query: String = words.join(" ").chars().take(MAX_CHARS).collect();
-    if query.is_empty() {
-        return None;
-    }
-    let url = Url::parse_with_params(SEARCH_PAGE, [("q", query)]).ok()?;
-    Some(url.into())
+    (!query.is_empty()).then_some(query)
+}
+
+/// The address of a web search for `query`.
+pub fn web_search_url(query: &str) -> String {
+    let mut url = Url::parse(SEARCH_PAGE).expect("a fixed address");
+    url.query_pairs_mut().append_pair("q", query);
+    url.into()
 }
 
 #[cfg(test)]
@@ -28,7 +34,7 @@ mod tests {
     use super::*;
 
     fn searched(text: &str) -> Option<String> {
-        let url = Url::parse(&web_search_url(text)?).unwrap();
+        let url = Url::parse(&web_search_url(&search_query(text)?)).unwrap();
         assert_eq!(url.host_str(), Some("duckduckgo.com"));
         let pairs: Vec<_> = url.query_pairs().into_owned().collect();
         assert_eq!(pairs.len(), 1, "only the query: {url}");
@@ -59,8 +65,8 @@ mod tests {
 
     #[test]
     fn blank_text_is_no_search() {
-        assert_eq!(web_search_url(""), None);
-        assert_eq!(web_search_url(" \n\t\u{a0}"), None);
+        assert_eq!(search_query(""), None);
+        assert_eq!(search_query(" \n\t\u{a0}\0"), None);
     }
 
     #[test]

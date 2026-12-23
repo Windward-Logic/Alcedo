@@ -132,6 +132,14 @@ mkdir -p "$XDG_DATA_HOME"
 # config a run reads are never the owner's own.
 export XDG_CONFIG_HOME="$WORK/xdg-config"
 mkdir -p "$XDG_CONFIG_HOME"
+# "Search the web" starts the default browser itself, so that is a stub too,
+# never the computer's own: it writes "firefox" and its arguments to opened.log.
+printf '#!/bin/sh\necho "firefox $*" >> "%s/opened.log"\n' "$WORK" >"$WORK/bin/firefox"
+chmod +x "$WORK/bin/firefox"
+mkdir -p "$XDG_DATA_HOME/applications"
+printf '[Desktop Entry]\nType=Application\nName=Stub\nExec=%s %%u\nMimeType=x-scheme-handler/https;\n' \
+  "$WORK/bin/firefox" >"$XDG_DATA_HOME/applications/firefox.desktop"
+printf '[Default Applications]\nx-scheme-handler/https=firefox.desktop\n' >"$XDG_CONFIG_HOME/mimeapps.list"
 # attachments.mjs and account-settings.mjs: the folder a debug build's file
 # dialogs answer from (they cannot be driven). Read only by debug builds on mock data.
 export ALCEDO_E2E_PICK_DIR="$WORK/pick"

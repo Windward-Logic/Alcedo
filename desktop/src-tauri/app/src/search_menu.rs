@@ -5,11 +5,11 @@
 //! WebKitGTK says that the pointer is on selected text, not what the text is;
 //! that is read from the primary selection (`platform/linux/`).
 
-use alcedo_app::web_search::web_search_url;
+use alcedo_app::web_search::{search_query, web_search_url};
 use alcedo_i18n::tr;
 
 use crate::bridge::BridgeHandle;
-use crate::platform::primary_selection;
+use crate::platform::{browser_search, primary_selection};
 
 /// Put "Search the web" on the menu of selected text in `window`.
 pub fn install(window: &tauri::WebviewWindow, bridge: BridgeHandle) -> tauri::Result<()> {
@@ -47,12 +47,17 @@ pub fn install(window: &tauri::WebviewWindow, bridge: BridgeHandle) -> tauri::Re
     })
 }
 
-/// Open a web search for the selected text, the same way out as a link's.
+/// Search for the selected text with the default browser's own search engine,
+/// or, for a browser that cannot be asked, on a search page that opens the
+/// same way as a link.
 fn search_for_selection(bridge: BridgeHandle) {
     // The text is the mail's: never logged.
     primary_selection::with_text(move |text| {
-        if let Some(url) = web_search_url(text) {
-            bridge.link_clicked(url);
+        let Some(query) = search_query(text) else {
+            return;
+        };
+        if !browser_search::open(&query) {
+            bridge.link_clicked(web_search_url(&query));
         }
     });
 }
