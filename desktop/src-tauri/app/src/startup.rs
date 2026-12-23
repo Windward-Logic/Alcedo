@@ -422,7 +422,8 @@ struct RealSteps<'a> {
     app: &'a mut App,
     pending: PendingStart,
     sign_in: Option<SignInSetup>,
-    engine: Option<EngineLink>,
+    /// The running engine and the settings it was started with.
+    engine: Option<(EngineLink, SettingsDto)>,
     /// This run's folder for opened attachments, once wiped.
     opened_attachments: Option<PathBuf>,
 }
@@ -455,11 +456,14 @@ impl StartSteps for RealSteps<'_> {
 
     fn start_engine(&mut self) -> Result<(), StartError> {
         let extensions = std::mem::take(&mut self.pending.sync);
-        self.engine = Some(engine::start(
+        let settings = saved_settings(self.pending.choice.is_mock());
+        let engine = engine::start(
             &self.pending.choice,
             &self.pending.runtime,
             extensions,
-        )?);
+            settings.mark_trash_read,
+        )?;
+        self.engine = Some((engine, settings));
         Ok(())
     }
 
@@ -477,7 +481,8 @@ impl StartSteps for RealSteps<'_> {
     }
 
     fn open_main_window(&mut self) -> tauri::Result<()> {
-        let (Some(engine), Some(sign_in)) = (self.engine.take(), self.sign_in.take()) else {
+        let (Some((engine, settings)), Some(sign_in)) = (self.engine.take(), self.sign_in.take())
+        else {
             unreachable!("run_steps starts the engine and sign-in first");
         };
         let opened_attachments = self.opened_attachments.take();
@@ -487,6 +492,7 @@ impl StartSteps for RealSteps<'_> {
             &self.pending,
             BridgeParts {
                 engine,
+                settings,
                 sign_in,
                 opened_attachments,
                 extensions,
@@ -495,9 +501,20 @@ impl StartSteps for RealSteps<'_> {
     }
 }
 
+/// The settings of the last run.
+fn saved_settings(mock: bool) -> SettingsDto {
+    let defaults = if mock {
+        settings_store::mock_defaults()
+    } else {
+        SettingsDto::default()
+    };
+    settings_store::load(settings_store::settings_path(mock).as_deref(), defaults)
+}
+
 /// What the earlier start-up steps made for the bridge.
 struct BridgeParts {
     engine: EngineLink,
+    settings: SettingsDto,
     sign_in: SignInSetup,
     opened_attachments: Option<PathBuf>,
     extensions: ScreenExtensions,
@@ -511,18 +528,13 @@ fn start_bridge_and_window(
 ) -> tauri::Result<()> {
     let BridgeParts {
         engine,
+        mut settings,
         sign_in,
         opened_attachments,
         extensions,
     } = parts;
     let mock = pending.choice.is_mock();
     let settings_path = settings_store::settings_path(mock);
-    let defaults = if mock {
-        settings_store::mock_defaults()
-    } else {
-        SettingsDto::default()
-    };
-    let mut settings = settings_store::load(settings_path.as_deref(), defaults);
     if settings_store::settle_list_mode(
         settings_path.as_deref(),
         &mut settings,

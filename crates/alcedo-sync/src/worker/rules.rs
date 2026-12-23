@@ -779,6 +779,7 @@ mod tests {
                 pending_sent: Vec::new(),
                 watched: WatchedFolders::default(),
                 search_import_generation: Arc::new(AtomicU64::new(0)),
+                mark_trash_read: Arc::new(AtomicBool::new(true)),
                 last_io: SystemTime::now(),
             }
         }

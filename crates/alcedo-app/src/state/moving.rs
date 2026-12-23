@@ -210,7 +210,7 @@ fn take_out<Tz: TimeZone>(
             kind: UndoKind::Move,
             items: moves,
             envelopes,
-            to_trash,
+            marked_read: to_trash && state.settings.mark_trash_read,
         },
     );
     state.drop_rows(&ids.into_iter().collect(), now, out);

@@ -128,6 +128,10 @@ show_verification_codes: boolean,
  */
 cleanup_verification_codes: boolean, 
 /**
+ * Mail that goes to Trash is marked read, so it never counts as unread.
+ */
+mark_trash_read: boolean, 
+/**
  * GNOME's `spell-check-inline`: underline misspelled words in the body.
  */
 spell_check_inline: boolean, 

@@ -62,6 +62,9 @@ pub struct MockFixture {
     pub failing_moves: HashSet<MessageId>,
     /// Folders the server refuses to delete.
     pub failing_folder_deletes: HashSet<FolderId>,
+    /// The user's setting as the app starts: mail that goes to Trash is
+    /// marked read.
+    pub mark_trash_read: bool,
     /// The server refuses every sync, so the error toast, the activity log
     /// and (with [`SyncRefusal::Network`]) the network rule can be tried end
     /// to end.
@@ -127,6 +130,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            mark_trash_read: true,
             refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),
@@ -278,6 +282,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            mark_trash_read: true,
             refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),
@@ -319,6 +324,7 @@ impl MockFixture {
             failing_deletes: HashSet::new(),
             failing_moves: HashSet::new(),
             failing_folder_deletes: HashSet::new(),
+            mark_trash_read: true,
             refuse_sync: None,
             compose,
             account_state: MockAccountState::default(),

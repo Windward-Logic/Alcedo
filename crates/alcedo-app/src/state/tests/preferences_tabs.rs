@@ -160,6 +160,7 @@ fn change_for(row: &PreferencesRowDto) -> Option<(SettingChange, RowControlDto)>
             let change = match row.id {
                 Row::CloseToTray => Change::CloseToTray(on),
                 Row::ShowMessagePreview => Change::ShowMessagePreview(on),
+                Row::MarkTrashRead => Change::MarkTrashRead(on),
                 Row::ShowVerificationCodes => Change::ShowVerificationCodes(on),
                 Row::CleanupVerificationCodes => Change::CleanupVerificationCodes(on),
                 Row::LoadRemoteImages => Change::LoadRemoteImages(on),
@@ -294,7 +295,7 @@ fn each_rows_change_reaches_the_settings_file_and_comes_back_after_a_restart() {
             changed += 1;
         }
     }
-    assert_eq!(changed, 23, "every row but the two links and the expander");
+    assert_eq!(changed, 24, "every row but the two links and the expander");
 }
 
 #[test]
@@ -398,6 +399,21 @@ fn rows_follow_a_change_made_elsewhere() {
         row(&mut session, Row::ShowMessagePreview).control,
         RowControlDto::Switch { on: !on }
     );
+}
+
+#[test]
+fn the_engine_hears_when_deleted_mail_is_no_longer_to_be_marked_read() {
+    let mut session = Session::inbox();
+    for on in [false, true] {
+        let out = session.apply(Intent::SetSetting {
+            change: SettingChange::MarkTrashRead(on),
+        });
+        assert_eq!(out.commands, [UiCommand::SetMarkTrashRead(on)]);
+        assert_eq!(
+            saved(&out).map(|settings| settings.mark_trash_read),
+            Some(on)
+        );
+    }
 }
 
 #[test]

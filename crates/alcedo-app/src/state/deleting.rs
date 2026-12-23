@@ -124,7 +124,7 @@ pub(super) fn remove_known<Tz: TimeZone>(
         kind: UndoKind::Delete,
         items: undo_items,
         envelopes: undo_envelopes,
-        to_trash: true,
+        marked_read: state.settings.mark_trash_read,
     };
     let kind = if split.to_trash.is_empty() {
         DeleteToast::Permanent

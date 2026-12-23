@@ -112,6 +112,8 @@ pub struct SettingsDto {
     /// GNOME's `cleanup-verification-codes`: after the code is copied, the
     /// message goes to Trash. Only while codes are shown.
     pub cleanup_verification_codes: bool,
+    /// Mail that goes to Trash is marked read, so it never counts as unread.
+    pub mark_trash_read: bool,
     /// GNOME's `spell-check-inline`: underline misspelled words in the body.
     pub spell_check_inline: bool,
     /// GNOME's `spell-check-language`: a dictionary name such as `en_US`;
@@ -184,6 +186,7 @@ impl Default for SettingsDto {
             close_to_tray: false,
             show_verification_codes: true,
             cleanup_verification_codes: false,
+            mark_trash_read: true,
             spell_check_inline: true,
             spell_check_language: String::new(),
             risky_attachment_extensions: owned(DEFAULT_RISKY_ATTACHMENT_EXTENSIONS),
@@ -293,6 +296,7 @@ pub enum SettingChange {
     ShowVerificationCodes(bool),
     CleanupVerificationCodes(bool),
     ShowMessagePreview(bool),
+    MarkTrashRead(bool),
     ListDensity(ListDensity),
     /// Regroups the list, as the View menu's "Group by Conversation" does.
     MessageListMode(MessageListMode),
@@ -573,6 +577,7 @@ mod tests {
         assert!(settings.compose_format_by_account.is_empty());
         assert_eq!(settings.editor_font_size, 14);
         assert!(settings.spell_check_inline);
+        assert!(settings.mark_trash_read);
         assert!(settings.spell_check_language.is_empty());
         assert_eq!(settings.version, SETTINGS_VERSION);
     }

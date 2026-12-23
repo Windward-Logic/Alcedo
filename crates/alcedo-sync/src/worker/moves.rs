@@ -126,7 +126,7 @@ pub(super) fn plan_message_copy_to_folder(
 /// same UID number in Trash is a different message, so a MOVE against the
 /// wrong mailbox no-ops and Inbox keeps the row.
 ///
-/// Mail on its way to Trash is marked read first.
+/// Mail on its way to Trash is marked read first, unless the setting is off.
 pub(super) async fn uid_move_from_selected(
     state: &mut WorkerImapState,
     source: &Folder,

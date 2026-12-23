@@ -1,5 +1,5 @@
 //! Mail that goes to Trash is marked read on the server and here, whichever
-//! command takes it there. Each test drives the real worker code against a
+//! command takes it there, unless the user turned that off. Each test drives the real worker code against a
 //! scripted loopback IMAP server.
 
 use super::refused_command_tests::{folder, state_with};
@@ -162,6 +162,31 @@ async fn every_way_to_trash_marks_the_mail_read_before_it_moves() {
         );
         let trash = folder(&fixture.mail, fixture.trash).await;
         assert_eq!(trash.unread, 0, "{name}");
+    }
+}
+
+#[tokio::test]
+async fn with_the_setting_off_no_way_to_trash_touches_the_read_state() {
+    let ways = ways_to_trash(&TrashFixture::new().await).len();
+    for way in 0..ways {
+        let fixture = TrashFixture::new().await;
+        let command = ways_to_trash(&fixture).swap_remove(way);
+        let name = format!("{command:?}");
+        let (mut state, log) = moving_server("Trash", "OK stored").await;
+        state.mark_trash_read.store(false, Ordering::Relaxed);
+
+        run(&mut state, &fixture, command).await;
+
+        assert!(
+            !log.has_command("UID STORE"),
+            "{name}: {:?}",
+            log.commands()
+        );
+        assert_eq!(
+            fixture.seen_and_folder().await,
+            (false, fixture.trash),
+            "{name}"
+        );
     }
 }
 

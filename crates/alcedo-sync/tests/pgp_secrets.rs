@@ -248,6 +248,7 @@ async fn generate_and_import_put_the_key_and_passphrase_in_the_secret_store_only
         commands_rx,
         commands.clone(),
         SyncExtensions::default(),
+        true,
     );
     let mut engine = Engine {
         commands,

@@ -54,6 +54,7 @@ const ROW_CONTROLS: Record<PreferencesRowId, RowControl> = {
   message_list_mode: { kind: 'choice' },
   show_message_preview: { kind: 'switch', change: (value) => ({ key: 'show_message_preview', value }) },
   list_density: { kind: 'choice' },
+  mark_trash_read: { kind: 'switch', change: (value) => ({ key: 'mark_trash_read', value }) },
   folder_pane_accounts: { kind: 'choice' },
   show_verification_codes: { kind: 'switch', change: (value) => ({ key: 'show_verification_codes', value }) },
   cleanup_verification_codes: { kind: 'switch', change: (value) => ({ key: 'cleanup_verification_codes', value }) },

@@ -49,8 +49,8 @@ msgstr "Contraseña SMTP"
 
 #: crates/alcedo-app/src/account_refusals.rs:176
 #: crates/alcedo-app/src/mock_engine/rules.rs:265
-#: crates/alcedo-sync/src/runtime.rs:970
-#: crates/alcedo-sync/src/runtime.rs:994
+#: crates/alcedo-sync/src/runtime.rs:986
+#: crates/alcedo-sync/src/runtime.rs:1010
 #: crates/alcedo-sync/src/worker/folders.rs:42
 #: crates/alcedo-sync/src/worker/folders.rs:144
 #: crates/alcedo-sync/src/worker/folders.rs:236
@@ -61,14 +61,14 @@ msgstr "Carpeta no encontrada"
 #: crates/alcedo-app/src/account_refusals.rs:49
 #: crates/alcedo-app/src/account_refusals.rs:150
 #: crates/alcedo-app/src/mock_engine/accounts.rs:256
-#: crates/alcedo-sync/src/runtime.rs:1325
+#: crates/alcedo-sync/src/runtime.rs:1341
 msgid "Another account already uses this email"
 msgstr "Otra cuenta ya usa este correo"
 
 #: crates/alcedo-app/src/account_refusals.rs:50
 #: crates/alcedo-app/src/account_refusals.rs:151
 #: crates/alcedo-app/src/mock_engine/accounts.rs:271
-#: crates/alcedo-sync/src/runtime.rs:1340
+#: crates/alcedo-sync/src/runtime.rs:1356
 msgid "This address is already a From address on this account"
 msgstr "Esta dirección ya es una dirección de remitente de esta cuenta"
 
@@ -348,7 +348,7 @@ msgid "Create Rule…"
 msgstr "Crear regla…"
 
 #: crates/alcedo-app/src/actions/table.rs:419
-#: crates/alcedo-app/src/state/moving.rs:34
+#: crates/alcedo-app/src/state/moving.rs:36
 #: crates/alcedo-core/src/folder_ops.rs:20
 msgid "Archive"
 msgstr "Archivo"
@@ -416,7 +416,7 @@ msgid "Show App _Rail"
 msgstr "Mostrar la _barra de aplicaciones"
 
 #: crates/alcedo-app/src/actions/table.rs:557
-#: crates/alcedo-app/src/preferences_rows.rs:260
+#: crates/alcedo-app/src/preferences_rows.rs:263
 msgid "Show message previews"
 msgstr "Mostrar vistas previas de mensajes"
 
@@ -481,7 +481,7 @@ msgstr "Acerca de"
 
 #: crates/alcedo-app/src/actions/table.rs:658
 #: crates/alcedo-app/src/tray.rs:43
-#: desktop/src-tauri/app/src/startup.rs:742
+#: desktop/src-tauri/app/src/startup.rs:754
 msgid "Quit"
 msgstr "Salir"
 
@@ -490,17 +490,17 @@ msgid "Main Menu"
 msgstr "Menú principal"
 
 #: crates/alcedo-app/src/actions/table.rs:676
-#: crates/alcedo-app/src/preferences_rows.rs:322
+#: crates/alcedo-app/src/preferences_rows.rs:330
 msgid "System"
 msgstr "Sistema"
 
 #: crates/alcedo-app/src/actions/table.rs:683
-#: crates/alcedo-app/src/preferences_rows.rs:323
+#: crates/alcedo-app/src/preferences_rows.rs:331
 msgid "Light"
 msgstr "Claro"
 
 #: crates/alcedo-app/src/actions/table.rs:690
-#: crates/alcedo-app/src/preferences_rows.rs:324
+#: crates/alcedo-app/src/preferences_rows.rs:332
 msgid "Dark"
 msgstr "Oscuro"
 
@@ -534,7 +534,7 @@ msgstr "Borrar la selección"
 
 #: crates/alcedo-app/src/actions/table.rs:778
 #: crates/alcedo-app/src/state/notices.rs:117
-#: crates/alcedo-app/src/state/removals.rs:426
+#: crates/alcedo-app/src/state/removals.rs:442
 #: crates/alcedo-app/src/state/sending.rs:547
 msgid "Undo"
 msgstr "Deshacer"
@@ -1050,7 +1050,7 @@ msgid "Deleting messages on or before {date}…"
 msgstr "Eliminando los mensajes hasta el {date} inclusive…"
 
 #: crates/alcedo-app/src/folder_text.rs:125
-#: crates/alcedo-sync/src/worker/folders.rs:556
+#: crates/alcedo-sync/src/worker/folders.rs:547
 msgid "No messages on or before {date}."
 msgstr "No hay mensajes hasta el {date} inclusive."
 
@@ -1207,7 +1207,7 @@ msgid "Subject"
 msgstr "Asunto"
 
 #: crates/alcedo-app/src/message_list/columns.rs:114
-#: crates/alcedo-app/src/preferences_rows.rs:116
+#: crates/alcedo-app/src/preferences_rows.rs:117
 msgid "Attachments"
 msgstr "Adjuntos"
 
@@ -1256,18 +1256,18 @@ msgstr "Insignia de la cuenta"
 
 #: crates/alcedo-app/src/mock_engine/accounts.rs:159
 #: crates/alcedo-app/src/mock_engine/accounts.rs:572
-#: crates/alcedo-sync/src/worker/session.rs:213
+#: crates/alcedo-sync/src/worker/session.rs:214
 msgid "Syncing…"
 msgstr "Sincronizando…"
 
 #: crates/alcedo-app/src/mock_engine/accounts.rs:160
 #: crates/alcedo-app/src/mock_engine/accounts.rs:573
-#: crates/alcedo-sync/src/worker/session.rs:761
+#: crates/alcedo-sync/src/worker/session.rs:765
 msgid "Connecting…"
 msgstr "Conectando…"
 
 #: crates/alcedo-app/src/mock_engine/accounts.rs:166
-#: crates/alcedo-sync/src/worker/session.rs:763
+#: crates/alcedo-sync/src/worker/session.rs:767
 msgid "Listing folders…"
 msgstr "Listando carpetas…"
 
@@ -1282,7 +1282,7 @@ msgstr "Demasiadas imágenes insertadas (máximo 10)"
 #: crates/alcedo-app/src/state/sending.rs:354
 #: crates/alcedo-app/src/state/sending.rs:510
 #: crates/alcedo-app/src/state/sending.rs:677
-#: crates/alcedo-sync/src/runtime.rs:373
+#: crates/alcedo-sync/src/runtime.rs:386
 msgid "Could not queue message for sending"
 msgstr "No se pudo poner el mensaje en cola de envío"
 
@@ -1297,7 +1297,7 @@ msgid "This account has no Drafts folder"
 msgstr "Esta cuenta no tiene carpeta de Borradores"
 
 #: crates/alcedo-app/src/mock_engine/contacts.rs:73
-#: crates/alcedo-sync/src/runtime.rs:398
+#: crates/alcedo-sync/src/runtime.rs:411
 msgid "Cannot delete the Unapproved group"
 msgstr "No se puede eliminar el grupo No aprobados"
 
@@ -1326,7 +1326,7 @@ msgstr[0] "Reglas aplicadas: {n} mensaje actualizado."
 msgstr[1] "Reglas aplicadas: {n} mensajes actualizados."
 
 #: crates/alcedo-app/src/mock_engine/rules.rs:268
-#: crates/alcedo-app/src/state/moving.rs:180
+#: crates/alcedo-app/src/state/moving.rs:184
 #: crates/alcedo-sync/src/worker/moves.rs:86
 msgid "Folder cannot hold messages"
 msgstr "La carpeta no puede contener mensajes"
@@ -1369,78 +1369,86 @@ msgstr "Copiar"
 msgid "Mark as read"
 msgstr "Marcar como leído"
 
-#: crates/alcedo-app/src/preferences_rows.rs:101
+#: crates/alcedo-app/src/preferences_rows.rs:102
 #: crates/alcedo-app/src/state/folder_editing.rs:170
 msgid "Messages"
 msgstr "Mensajes"
 
-#: crates/alcedo-app/src/preferences_rows.rs:107
+#: crates/alcedo-app/src/preferences_rows.rs:108
 #: crates/alcedo-app/src/state/account_page.rs:638
 msgid "Incoming mail"
 msgstr "Correo entrante"
 
-#: crates/alcedo-app/src/preferences_rows.rs:112
+#: crates/alcedo-app/src/preferences_rows.rs:113
 msgid "Risky types stay stored, but opening or saving them asks for confirmation. Edit the lists to match what you want flagged."
 msgstr "Los tipos de riesgo se siguen guardando, pero abrirlos o guardarlos pide confirmación. Edite las listas según lo que quiera marcar."
 
-#: crates/alcedo-app/src/preferences_rows.rs:122
+#: crates/alcedo-app/src/preferences_rows.rs:123
 #: crates/alcedo-app/src/state/account_page.rs:641
 msgid "Outgoing mail"
 msgstr "Correo saliente"
 
-#: crates/alcedo-app/src/preferences_rows.rs:128
+#: crates/alcedo-app/src/preferences_rows.rs:129
 msgid "Address book"
 msgstr "Libreta de direcciones"
 
-#: crates/alcedo-app/src/preferences_rows.rs:241
+#: crates/alcedo-app/src/preferences_rows.rs:244
 msgid "Close to tray"
 msgstr "Cerrar a la bandeja"
 
-#: crates/alcedo-app/src/preferences_rows.rs:242
+#: crates/alcedo-app/src/preferences_rows.rs:245
 msgid "Window hides in the notification area instead of quitting"
 msgstr "La ventana se oculta en el área de notificación en lugar de cerrarse"
 
-#: crates/alcedo-app/src/preferences_rows.rs:246
+#: crates/alcedo-app/src/preferences_rows.rs:249
 msgid "Grouping"
 msgstr "Agrupación"
 
-#: crates/alcedo-app/src/preferences_rows.rs:247
+#: crates/alcedo-app/src/preferences_rows.rs:250
 msgid "Group replies into conversations, or show one row per message"
 msgstr "Agrupar las respuestas en conversaciones o mostrar una fila por mensaje"
 
-#: crates/alcedo-app/src/preferences_rows.rs:253
+#: crates/alcedo-app/src/preferences_rows.rs:256
 msgid "Conversations"
 msgstr "Conversaciones"
 
-#: crates/alcedo-app/src/preferences_rows.rs:254
+#: crates/alcedo-app/src/preferences_rows.rs:257
 msgid "One message per row"
 msgstr "Un mensaje por fila"
 
-#: crates/alcedo-app/src/preferences_rows.rs:261
+#: crates/alcedo-app/src/preferences_rows.rs:264
 msgid "A line of the message body under each subject"
 msgstr "Una línea del cuerpo del mensaje bajo cada asunto"
 
-#: crates/alcedo-app/src/preferences_rows.rs:265
+#: crates/alcedo-app/src/preferences_rows.rs:268
 msgid "List density"
 msgstr "Densidad de la lista"
 
-#: crates/alcedo-app/src/preferences_rows.rs:266
+#: crates/alcedo-app/src/preferences_rows.rs:269
 msgid "Spacing in the message list and reading pane"
 msgstr "Espaciado en la lista de mensajes y el panel de lectura"
 
-#: crates/alcedo-app/src/preferences_rows.rs:270
+#: crates/alcedo-app/src/preferences_rows.rs:273
 msgid "Compact"
 msgstr "Compacta"
 
-#: crates/alcedo-app/src/preferences_rows.rs:271
+#: crates/alcedo-app/src/preferences_rows.rs:274
 msgid "Comfortable"
 msgstr "Cómoda"
 
-#: crates/alcedo-app/src/preferences_rows.rs:272
+#: crates/alcedo-app/src/preferences_rows.rs:275
 msgid "Relaxed"
 msgstr "Amplia"
 
-#: crates/alcedo-app/src/preferences_rows.rs:278
+#: crates/alcedo-app/src/preferences_rows.rs:281
+msgid "Mark deleted mail as read"
+msgstr "Marcar los mensajes eliminados como leídos"
+
+#: crates/alcedo-app/src/preferences_rows.rs:282
+msgid "Mail that goes to Trash no longer counts as unread"
+msgstr "Los mensajes que van a la papelera ya no cuentan como no leídos"
+
+#: crates/alcedo-app/src/preferences_rows.rs:286
 #: crates/alcedo-app/src/state/activity.rs:267
 #: crates/alcedo-app/src/state/preferences.rs:544
 #: crates/alcedo-app/src/state/preferences.rs:613
@@ -1448,187 +1456,187 @@ msgstr "Amplia"
 msgid "Accounts"
 msgstr "Cuentas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:279
+#: crates/alcedo-app/src/preferences_rows.rs:287
 msgid "Show one account at a time, or every account with its folders"
 msgstr "Mostrar una cuenta cada vez o todas las cuentas con sus carpetas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:285
+#: crates/alcedo-app/src/preferences_rows.rs:293
 msgid "Account picker"
 msgstr "Selector de cuenta"
 
-#: crates/alcedo-app/src/preferences_rows.rs:286
+#: crates/alcedo-app/src/preferences_rows.rs:294
 msgid "All accounts stacked"
 msgstr "Todas las cuentas apiladas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:292
+#: crates/alcedo-app/src/preferences_rows.rs:300
 msgid "Show verification codes"
 msgstr "Mostrar códigos de verificación"
 
-#: crates/alcedo-app/src/preferences_rows.rs:293
+#: crates/alcedo-app/src/preferences_rows.rs:301
 msgid "When a message includes a sign-in code, show it in the reader so you can copy it"
 msgstr "Cuando un mensaje incluya un código de inicio de sesión, mostrarlo en la lectura para poder copiarlo"
 
-#: crates/alcedo-app/src/preferences_rows.rs:299
+#: crates/alcedo-app/src/preferences_rows.rs:307
 msgid "Clean up after copy"
 msgstr "Limpiar tras copiar"
 
-#: crates/alcedo-app/src/preferences_rows.rs:300
+#: crates/alcedo-app/src/preferences_rows.rs:308
 msgid "Move that message to Trash after you copy the code. Undo from the toast."
 msgstr "Mover ese mensaje a la papelera después de copiar el código. Se puede deshacer desde el aviso."
 
-#: crates/alcedo-app/src/preferences_rows.rs:305
+#: crates/alcedo-app/src/preferences_rows.rs:313
 #: crates/alcedo-app/src/state/rules.rs:658
 msgid "Message rules"
 msgstr "Reglas de mensajes"
 
-#: crates/alcedo-app/src/preferences_rows.rs:306
+#: crates/alcedo-app/src/preferences_rows.rs:314
 msgid "Automatically file, star, or delete mail"
 msgstr "Archivar, destacar o eliminar correo automáticamente"
 
-#: crates/alcedo-app/src/preferences_rows.rs:310
+#: crates/alcedo-app/src/preferences_rows.rs:318
 msgid "Maximum lines"
 msgstr "Número máximo de líneas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:311
+#: crates/alcedo-app/src/preferences_rows.rs:319
 msgid "Oldest entries are dropped when the log is full"
 msgstr "Las entradas más antiguas se descartan cuando el registro está lleno"
 
-#: crates/alcedo-app/src/preferences_rows.rs:329
+#: crates/alcedo-app/src/preferences_rows.rs:337
 msgid "Color scheme"
 msgstr "Esquema de colores"
 
-#: crates/alcedo-app/src/preferences_rows.rs:330
+#: crates/alcedo-app/src/preferences_rows.rs:338
 msgid "Follow the system, or always use light or dark"
 msgstr "Seguir el sistema, o usar siempre claro u oscuro"
 
-#: crates/alcedo-app/src/preferences_rows.rs:336
+#: crates/alcedo-app/src/preferences_rows.rs:344
 msgid "Application"
 msgstr "Aplicación"
 
-#: crates/alcedo-app/src/preferences_rows.rs:337
+#: crates/alcedo-app/src/preferences_rows.rs:345
 msgid "Folders, lists, and chrome"
 msgstr "Carpetas, listas e interfaz"
 
-#: crates/alcedo-app/src/preferences_rows.rs:341
+#: crates/alcedo-app/src/preferences_rows.rs:349
 msgid "Reader"
 msgstr "Lectura"
 
-#: crates/alcedo-app/src/preferences_rows.rs:342
+#: crates/alcedo-app/src/preferences_rows.rs:350
 msgid "Mail in the reading pane"
 msgstr "Correo en el panel de lectura"
 
-#: crates/alcedo-app/src/preferences_rows.rs:346
+#: crates/alcedo-app/src/preferences_rows.rs:354
 msgid "Editor"
 msgstr "Editor"
 
-#: crates/alcedo-app/src/preferences_rows.rs:347
+#: crates/alcedo-app/src/preferences_rows.rs:355
 msgid "Plain, HTML, and Markdown compose"
 msgstr "Redacción en texto sin formato, HTML y Markdown"
 
-#: crates/alcedo-app/src/preferences_rows.rs:351
+#: crates/alcedo-app/src/preferences_rows.rs:359
 msgid "Default format"
 msgstr "Formato predeterminado"
 
-#: crates/alcedo-app/src/preferences_rows.rs:352
+#: crates/alcedo-app/src/preferences_rows.rs:360
 msgid "Used for new messages and replies"
 msgstr "Se usa para mensajes nuevos y respuestas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:356
-#: crates/alcedo-core/src/commands.rs:468
+#: crates/alcedo-app/src/preferences_rows.rs:364
+#: crates/alcedo-core/src/commands.rs:471
 msgid "Plain text"
 msgstr "Texto sin formato"
 
-#: crates/alcedo-app/src/preferences_rows.rs:358
+#: crates/alcedo-app/src/preferences_rows.rs:366
 msgid "Markdown"
 msgstr "Markdown"
 
-#: crates/alcedo-app/src/preferences_rows.rs:364
+#: crates/alcedo-app/src/preferences_rows.rs:372
 msgid "Undo send"
 msgstr "Deshacer envío"
 
-#: crates/alcedo-app/src/preferences_rows.rs:365
+#: crates/alcedo-app/src/preferences_rows.rs:373
 msgid "Wait before sending so you can take a message back"
 msgstr "Esperar antes de enviar para poder recuperar un mensaje"
 
-#: crates/alcedo-app/src/preferences_rows.rs:381
+#: crates/alcedo-app/src/preferences_rows.rs:389
 msgid "Typical inline images"
 msgstr "Imágenes insertadas habituales"
 
-#: crates/alcedo-app/src/preferences_rows.rs:382
+#: crates/alcedo-app/src/preferences_rows.rs:390
 msgid "Comma-separated extensions most email clients can display, for example png, jpeg"
 msgstr "Extensiones separadas por comas que la mayoría de los clientes de correo pueden mostrar, por ejemplo png, jpeg"
 
-#: crates/alcedo-app/src/preferences_rows.rs:386
+#: crates/alcedo-app/src/preferences_rows.rs:394
 #: crates/alcedo-app/src/state/contacts.rs:1044
 msgid "Load remote images"
 msgstr "Cargar imágenes remotas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:387
+#: crates/alcedo-app/src/preferences_rows.rs:395
 msgid "HTML mail loads remote images automatically. You can still allow a message or sender from the reader."
 msgstr "El correo HTML carga automáticamente las imágenes remotas. Aún puede permitir un mensaje o remitente desde la lectura."
 
-#: crates/alcedo-app/src/preferences_rows.rs:393
+#: crates/alcedo-app/src/preferences_rows.rs:401
 msgid "Risky extensions"
 msgstr "Extensiones de riesgo"
 
-#: crates/alcedo-app/src/preferences_rows.rs:394
+#: crates/alcedo-app/src/preferences_rows.rs:402
 msgid "Comma-separated, for example exe, html, svg"
 msgstr "Separadas por comas, por ejemplo exe, html, svg"
 
-#: crates/alcedo-app/src/preferences_rows.rs:398
+#: crates/alcedo-app/src/preferences_rows.rs:406
 msgid "Risky MIME types"
 msgstr "Tipos MIME de riesgo"
 
-#: crates/alcedo-app/src/preferences_rows.rs:399
+#: crates/alcedo-app/src/preferences_rows.rs:407
 msgid "Comma-separated, for example text/html, image/svg+xml"
 msgstr "Separados por comas, por ejemplo text/html, image/svg+xml"
 
-#: crates/alcedo-app/src/preferences_rows.rs:403
+#: crates/alcedo-app/src/preferences_rows.rs:411
 msgid "Request read receipts"
 msgstr "Solicitar confirmaciones de lectura"
 
-#: crates/alcedo-app/src/preferences_rows.rs:404
+#: crates/alcedo-app/src/preferences_rows.rs:412
 #: crates/alcedo-app/src/send_privacy.rs:20
 msgid "Recipients may be notified when this is read."
 msgstr "Es posible que se avise a los destinatarios cuando se lea."
 
-#: crates/alcedo-app/src/preferences_rows.rs:408
+#: crates/alcedo-app/src/preferences_rows.rs:416
 msgid "Open tracking"
 msgstr "Seguimiento de aperturas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:409
+#: crates/alcedo-app/src/preferences_rows.rs:417
 msgid "Know when recipients open your mail. Most people should leave this off."
 msgstr "Sepa cuándo los destinatarios abren su correo. La mayoría debería dejarlo desactivado."
 
-#: crates/alcedo-app/src/preferences_rows.rs:420
+#: crates/alcedo-app/src/preferences_rows.rs:428
 msgid "Insert tracking pixel"
 msgstr "Insertar píxel de seguimiento"
 
-#: crates/alcedo-app/src/preferences_rows.rs:421
+#: crates/alcedo-app/src/preferences_rows.rs:429
 msgid "Adds a hidden image from your URL to outgoing HTML mail so you can see when it is opened. Recipients are tracked without being asked."
 msgstr "Añade una imagen oculta desde su URL al correo HTML saliente para que pueda ver cuándo se abre. Se rastrea a los destinatarios sin preguntarles."
 
-#: crates/alcedo-app/src/preferences_rows.rs:427
+#: crates/alcedo-app/src/preferences_rows.rs:435
 msgid "Must start with https://"
 msgstr "Debe empezar por https://"
 
-#: crates/alcedo-app/src/preferences_rows.rs:430
+#: crates/alcedo-app/src/preferences_rows.rs:438
 msgid "Tracking pixel URL"
 msgstr "URL del píxel de seguimiento"
 
-#: crates/alcedo-app/src/preferences_rows.rs:438
+#: crates/alcedo-app/src/preferences_rows.rs:446
 msgid "Open Contacts"
 msgstr "Abrir contactos"
 
-#: crates/alcedo-app/src/preferences_rows.rs:439
+#: crates/alcedo-app/src/preferences_rows.rs:447
 msgid "Search, add, and edit people in the Contacts view."
 msgstr "Busque, añada y edite personas en la vista Contactos."
 
-#: crates/alcedo-app/src/preferences_rows.rs:443
+#: crates/alcedo-app/src/preferences_rows.rs:451
 msgid "Add outgoing addresses to Unapproved"
 msgstr "Añadir direcciones de envío a No aprobados"
 
-#: crates/alcedo-app/src/preferences_rows.rs:444
+#: crates/alcedo-app/src/preferences_rows.rs:452
 msgid "Addresses you send to are saved as unapproved contacts until you keep them."
 msgstr "Las direcciones a las que escribe se guardan como contactos no aprobados hasta que las conserve."
 
@@ -1636,85 +1644,85 @@ msgstr "Las direcciones a las que escribe se guardan como contactos no aprobados
 msgid "Desktop"
 msgstr "Escritorio"
 
-#: crates/alcedo-app/src/preferences_rows.rs:508
+#: crates/alcedo-app/src/preferences_rows.rs:516
 msgid "Default"
 msgstr "Predeterminado"
 
-#: crates/alcedo-app/src/preferences_rows.rs:509
+#: crates/alcedo-app/src/preferences_rows.rs:517
 msgid "Blue"
 msgstr "Azul"
 
-#: crates/alcedo-app/src/preferences_rows.rs:510
+#: crates/alcedo-app/src/preferences_rows.rs:518
 msgid "Teal"
 msgstr "Verde azulado"
 
-#: crates/alcedo-app/src/preferences_rows.rs:511
+#: crates/alcedo-app/src/preferences_rows.rs:519
 msgid "Green"
 msgstr "Verde"
-
-#: crates/alcedo-app/src/preferences_rows.rs:512
-msgid "Yellow"
-msgstr "Amarillo"
-
-#: crates/alcedo-app/src/preferences_rows.rs:513
-msgid "Orange"
-msgstr "Naranja"
-
-#: crates/alcedo-app/src/preferences_rows.rs:514
-msgid "Red"
-msgstr "Rojo"
-
-#: crates/alcedo-app/src/preferences_rows.rs:515
-msgid "Pink"
-msgstr "Rosa"
-
-#: crates/alcedo-app/src/preferences_rows.rs:516
-msgid "Purple"
-msgstr "Morado"
-
-#: crates/alcedo-app/src/preferences_rows.rs:517
-msgid "Slate"
-msgstr "Pizarra"
 
 #: crates/alcedo-app/src/preferences_rows.rs:52
 msgid "Message list"
 msgstr "Lista de mensajes"
 
-#: crates/alcedo-app/src/preferences_rows.rs:60
+#: crates/alcedo-app/src/preferences_rows.rs:520
+msgid "Yellow"
+msgstr "Amarillo"
+
+#: crates/alcedo-app/src/preferences_rows.rs:521
+msgid "Orange"
+msgstr "Naranja"
+
+#: crates/alcedo-app/src/preferences_rows.rs:522
+msgid "Red"
+msgstr "Rojo"
+
+#: crates/alcedo-app/src/preferences_rows.rs:523
+msgid "Pink"
+msgstr "Rosa"
+
+#: crates/alcedo-app/src/preferences_rows.rs:524
+msgid "Purple"
+msgstr "Morado"
+
+#: crates/alcedo-app/src/preferences_rows.rs:525
+msgid "Slate"
+msgstr "Pizarra"
+
+#: crates/alcedo-app/src/preferences_rows.rs:61
 msgid "Folder pane"
 msgstr "Panel de carpetas"
 
-#: crates/alcedo-app/src/preferences_rows.rs:62
+#: crates/alcedo-app/src/preferences_rows.rs:63
 msgid "Verification codes"
 msgstr "Códigos de verificación"
 
-#: crates/alcedo-app/src/preferences_rows.rs:67
+#: crates/alcedo-app/src/preferences_rows.rs:68
 msgid "Automation"
 msgstr "Automatización"
 
-#: crates/alcedo-app/src/preferences_rows.rs:72
+#: crates/alcedo-app/src/preferences_rows.rs:73
 msgid "Keeps a session history of sends, sync, and other actions. Open it from Idle on the status bar."
 msgstr "Guarda un historial de la sesión con envíos, sincronización y otras acciones. Ábralo desde la barra de estado."
 
-#: crates/alcedo-app/src/preferences_rows.rs:75
+#: crates/alcedo-app/src/preferences_rows.rs:76
 #: crates/alcedo-app/src/status_text.rs:207
 msgid "Activity log"
 msgstr "Registro de actividad"
 
-#: crates/alcedo-app/src/preferences_rows.rs:80
+#: crates/alcedo-app/src/preferences_rows.rs:81
 msgid "Theme"
 msgstr "Tema"
 
-#: crates/alcedo-app/src/preferences_rows.rs:85
+#: crates/alcedo-app/src/preferences_rows.rs:86
 msgid "Applies to buttons, links, and highlights throughout Alcedo."
 msgstr "Se aplica a botones, enlaces y resaltados en todo Alcedo."
 
-#: crates/alcedo-app/src/preferences_rows.rs:88
-#: crates/alcedo-app/src/preferences_rows.rs:334
+#: crates/alcedo-app/src/preferences_rows.rs:89
+#: crates/alcedo-app/src/preferences_rows.rs:342
 msgid "Accent color"
 msgstr "Color de acento"
 
-#: crates/alcedo-app/src/preferences_rows.rs:91
+#: crates/alcedo-app/src/preferences_rows.rs:92
 msgid "Font size"
 msgstr "Tamaño de letra"
 
@@ -2790,20 +2798,20 @@ msgstr "¿Restablecer los atajos predeterminados?"
 msgid "This resets all custom keyboard shortcuts."
 msgstr "Se restablecerán todos los atajos de teclado personalizados."
 
-#: crates/alcedo-app/src/state/moving.rs:102
+#: crates/alcedo-app/src/state/moving.rs:105
 msgid "Cannot copy messages to another account"
 msgstr "No se pueden copiar mensajes a otra cuenta"
 
-#: crates/alcedo-app/src/state/moving.rs:35
+#: crates/alcedo-app/src/state/moving.rs:37
 #: crates/alcedo-core/src/folder_ops.rs:19
 msgid "Junk"
 msgstr "Correo no deseado"
 
-#: crates/alcedo-app/src/state/moving.rs:40
+#: crates/alcedo-app/src/state/moving.rs:42
 msgid "No {name} folder on this account"
 msgstr "Esta cuenta no tiene carpeta {name}"
 
-#: crates/alcedo-app/src/state/moving.rs:73
+#: crates/alcedo-app/src/state/moving.rs:75
 msgid "Cannot move messages from another account"
 msgstr "No se pueden mover mensajes desde otra cuenta"
 
@@ -3839,44 +3847,44 @@ msgstr "La frase de contraseña de esta clave es incorrecta."
 msgid "This key is protected. Enter its passphrase to import it."
 msgstr "Esta clave está protegida. Escriba su frase de contraseña para importarla."
 
-#: crates/alcedo-sync/src/runtime.rs:1031
-#: crates/alcedo-sync/src/runtime.rs:1084
-#: crates/alcedo-sync/src/runtime.rs:1181
-#: crates/alcedo-sync/src/runtime.rs:1556
-#: crates/alcedo-sync/src/runtime.rs:1590
-#: crates/alcedo-sync/src/runtime.rs:1617
-#: crates/alcedo-sync/src/runtime.rs:1641
-#: crates/alcedo-sync/src/runtime.rs:1665
+#: crates/alcedo-sync/src/runtime.rs:1047
+#: crates/alcedo-sync/src/runtime.rs:1100
+#: crates/alcedo-sync/src/runtime.rs:1197
+#: crates/alcedo-sync/src/runtime.rs:1572
+#: crates/alcedo-sync/src/runtime.rs:1606
+#: crates/alcedo-sync/src/runtime.rs:1633
+#: crates/alcedo-sync/src/runtime.rs:1657
+#: crates/alcedo-sync/src/runtime.rs:1681
 msgid "Account is not connected"
 msgstr "La cuenta no está conectada"
 
-#: crates/alcedo-sync/src/runtime.rs:1186
+#: crates/alcedo-sync/src/runtime.rs:1202
 msgid "Message not found"
 msgstr "Mensaje no encontrado"
 
-#: crates/alcedo-sync/src/runtime.rs:1539
-#: crates/alcedo-sync/src/runtime.rs:1573
+#: crates/alcedo-sync/src/runtime.rs:1555
+#: crates/alcedo-sync/src/runtime.rs:1589
 msgid "Couldn't find messages to delete"
 msgstr "No se encontraron los mensajes que eliminar"
 
-#: crates/alcedo-sync/src/runtime.rs:961
+#: crates/alcedo-sync/src/runtime.rs:977
 msgid "Mail account is not connected"
 msgstr "La cuenta de correo no está conectada"
 
-#: crates/alcedo-sync/src/runtime.rs:968
-#: crates/alcedo-sync/src/runtime.rs:991
+#: crates/alcedo-sync/src/runtime.rs:984
+#: crates/alcedo-sync/src/runtime.rs:1007
 #: crates/alcedo-sync/src/worker/folders.rs:151
 #: crates/alcedo-sync/src/worker/folders.rs:243
 msgid "This folder cannot be modified"
 msgstr "Esta carpeta no se puede modificar"
 
-#: crates/alcedo-sync/src/worker/flags.rs:362
+#: crates/alcedo-sync/src/worker/flags.rs:427
 msgid "Marking {folder} read…"
 msgstr "Marcando {folder} como leído…"
 
 #: crates/alcedo-sync/src/worker/folders.rs:112
-#: crates/alcedo-sync/src/worker/moves.rs:775
-#: crates/alcedo-sync/src/worker/session.rs:784
+#: crates/alcedo-sync/src/worker/moves.rs:782
+#: crates/alcedo-sync/src/worker/session.rs:789
 #: crates/alcedo-sync/src/worker/watched.rs:342
 msgid "Syncing {folder}…"
 msgstr "Sincronizando {folder}…"
@@ -3901,7 +3909,7 @@ msgstr "No se pudo eliminar {folders}: {reason}"
 msgid "Emptying {folder}…"
 msgstr "Vaciando {folder}…"
 
-#: crates/alcedo-sync/src/worker/folders.rs:541
+#: crates/alcedo-sync/src/worker/folders.rs:532
 msgid "Deleting older mail…"
 msgstr "Eliminando el correo antiguo…"
 
@@ -3937,10 +3945,10 @@ msgstr "Esta cuenta no tiene carpeta {folder}"
 msgid "Couldn't search {folder}: {reason}"
 msgstr "No se pudo buscar en {folder}: {reason}"
 
-#: crates/alcedo-sync/src/worker/session.rs:290
-#: crates/alcedo-sync/src/worker/session.rs:417
-#: crates/alcedo-sync/src/worker/session.rs:507
-#: crates/alcedo-sync/src/worker/session.rs:537
+#: crates/alcedo-sync/src/worker/session.rs:292
+#: crates/alcedo-sync/src/worker/session.rs:420
+#: crates/alcedo-sync/src/worker/session.rs:510
+#: crates/alcedo-sync/src/worker/session.rs:540
 msgid "Reconnecting…"
 msgstr "Reconectando…"
 
@@ -4002,19 +4010,19 @@ msgstr "Guardar todos los adjuntos"
 msgid "Email message"
 msgstr "Mensaje de correo"
 
-#: desktop/src-tauri/app/src/startup.rs:725
+#: desktop/src-tauri/app/src/startup.rs:737
 msgid "Alcedo is already running"
 msgstr "Alcedo ya se está ejecutando"
 
-#: desktop/src-tauri/app/src/startup.rs:726
+#: desktop/src-tauri/app/src/startup.rs:738
 msgid "Another Alcedo window or app is already using this mail database. Close it first, then start Alcedo again."
 msgstr "Otra ventana o aplicación de Alcedo ya está usando esta base de datos de correo. Ciérrala primero y vuelve a iniciar Alcedo."
 
-#: desktop/src-tauri/app/src/startup.rs:731
+#: desktop/src-tauri/app/src/startup.rs:743
 msgid "Could not open mail database"
 msgstr "No se pudo abrir la base de datos de correo"
 
-#: desktop/src-tauri/app/src/startup.rs:732
+#: desktop/src-tauri/app/src/startup.rs:744
 msgid "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance."
 msgstr "Alcedo no pudo abrir su base de datos de correo, así que no puede iniciarse.\n\n{details}\n\nCompruebe que la carpeta de datos (~/.local/share/alcedo, o $ALCEDO_DB) admite escritura y no la usa otra instancia de Alcedo."
 

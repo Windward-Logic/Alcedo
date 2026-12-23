@@ -56,8 +56,8 @@ pub(super) struct Undoable {
     pub items: Vec<(MessageId, FolderId)>,
     /// Their rows, to show at once.
     pub envelopes: Vec<Envelope>,
-    /// They went to Trash, where the engine marks mail read.
-    pub to_trash: bool,
+    /// The engine marks them read: they went to Trash with the setting on.
+    pub marked_read: bool,
 }
 
 impl Undoable {
@@ -66,7 +66,7 @@ impl Undoable {
     pub fn unread_again(&self) -> Option<UiCommand> {
         let unread = self.envelopes.iter().filter(|envelope| !envelope.seen);
         let ids: Vec<MessageId> = unread.map(|envelope| envelope.id).collect();
-        (self.to_trash && !ids.is_empty()).then_some(UiCommand::SetFlags {
+        (self.marked_read && !ids.is_empty()).then_some(UiCommand::SetFlags {
             ids,
             seen: Some(false),
             flagged: None,

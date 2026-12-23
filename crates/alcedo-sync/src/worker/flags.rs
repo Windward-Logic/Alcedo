@@ -153,7 +153,8 @@ async fn settle_rejected_flag_change(
 }
 
 /// Mark `uids` of `source`, the selected mailbox, read just before they move to
-/// Trash, so deleted mail never counts as unread.
+/// Trash, so deleted mail never counts as unread. Does nothing while the user
+/// has the setting off.
 ///
 /// RFC 3501 COPY and RFC 6851 MOVE keep flags, so a `\Seen` stored on the source
 /// arrives in Trash with the message, whether or not its new UID can be found.
@@ -168,6 +169,9 @@ pub(super) async fn mark_read_for_trash(
     store: &StoreHandle,
     events: &flume::Sender<SyncEvent>,
 ) {
+    if !state.mark_trash_read.load(Ordering::Relaxed) {
+        return;
+    }
     for uid_set in format_uid_set_chunks(uids, 250) {
         if let Err(err) = state
             .client_mut()

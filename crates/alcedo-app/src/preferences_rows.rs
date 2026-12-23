@@ -55,6 +55,7 @@ pub fn groups(tab: PreferencesTab, settings: &SettingsDto) -> Vec<PreferencesGro
                     Row::MessageListMode,
                     Row::ShowMessagePreview,
                     Row::ListDensity,
+                    Row::MarkTrashRead,
                 ],
             ),
             group(tr!("Folder pane"), None, &[Row::FolderPaneAccounts]),
@@ -140,6 +141,7 @@ pub fn tab_of(id: Row) -> PreferencesTab {
         | Row::MessageListMode
         | Row::ShowMessagePreview
         | Row::ListDensity
+        | Row::MarkTrashRead
         | Row::FolderPaneAccounts
         | Row::ShowVerificationCodes
         | Row::CleanupVerificationCodes
@@ -172,6 +174,7 @@ pub fn row_of(change: &SettingChange) -> Option<Row> {
         Change::CleanupVerificationCodes(_) => Row::CleanupVerificationCodes,
         Change::ShowMessagePreview(_) => Row::ShowMessagePreview,
         Change::ListDensity(_) => Row::ListDensity,
+        Change::MarkTrashRead(_) => Row::MarkTrashRead,
         Change::MessageListMode(_) => Row::MessageListMode,
         Change::ColorScheme(_) => Row::ColorScheme,
         Change::AccentColor(_) => Row::AccentColor,
@@ -273,6 +276,11 @@ pub fn row(id: Row, settings: &SettingsDto) -> PreferencesRowDto {
                 ],
                 SettingChange::ListDensity,
             ),
+        ),
+        Row::MarkTrashRead => switch(
+            tr!("Mark deleted mail as read"),
+            tr!("Mail that goes to Trash no longer counts as unread"),
+            settings.mark_trash_read,
         ),
         Row::FolderPaneAccounts => entry(
             tr!("Accounts"),
