@@ -4002,6 +4002,10 @@ msgstr ""
 msgid "Email message"
 msgstr ""
 
+#: desktop/src-tauri/app/src/search_menu.rs:36
+msgid "Search the web"
+msgstr ""
+
 #: desktop/src-tauri/app/src/startup.rs:725
 msgid "Alcedo is already running"
 msgstr ""
@@ -4018,6 +4022,6 @@ msgstr ""
 msgid "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance."
 msgstr ""
 
-#: desktop/src-tauri/app/src/windows.rs:360
+#: desktop/src-tauri/app/src/windows.rs:361
 msgid "Alcedo Help"
 msgstr ""

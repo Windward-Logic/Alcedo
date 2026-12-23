@@ -6,11 +6,11 @@
 // (ALCEDO_MOCK=1).
 import { readFileSync } from 'node:fs';
 
-import { fakeDesktop, gv, openApp, pause, waitUntil } from './webdriver.mjs';
+import { pointInMail, takePointer } from './pointer.mjs';
+import { openApp, pause, waitUntil } from './webdriver.mjs';
 
 const [application] = process.argv.slice(2);
 const opened = () => readFileSync(process.env.E2E_OPENED_LOG, 'utf8').split('\n').filter(Boolean);
-const [LEFT, RIGHT] = [0x110, 0x111];
 
 const app = await openApp(application);
 const failures = [];
@@ -25,37 +25,14 @@ try {
   await app.request('POST', '/window/maximize', {});
   await pause(1500);
   const startUrl = await app.url();
-  // Where the pointer is, as the page sees it: the window does not know its
-  // own place on a Wayland screen.
-  await app.run(`window.addEventListener('mousemove', (e) => { window.__pointer = [e.clientX, e.clientY]; })`);
-  const movePointer = async (dx, dy) => {
-    await fakeDesktop('MovePointer', gv.i(Math.round(dx)), gv.i(Math.round(dy)));
-    await pause(300);
-  };
-  // From the corner of the screen to somewhere over the window.
-  await movePointer(-5000, -5000);
-  await movePointer(300, 300);
-  const [x, y] = await waitUntil('the pointer over the window', () => app.run('return window.__pointer;'));
-  let at = { x, y };
+  const pointer = await takePointer(app);
   const openWebsiteFromMenu = async (text) => {
-    await app.run(`document.querySelector('iframe.mail-frame').scrollIntoView({ block: 'start' })`);
-    const frameAt = await app.run(
-      `const r = document.querySelector('iframe.mail-frame').getBoundingClientRect(); return { x: r.x, y: r.y };`,
-    );
-    await app.frame(await app.find('css selector', 'iframe.mail-frame'));
-    const link = await app.find('xpath', `//a[normalize-space()='${text}']`);
-    const box = await app.request('GET', `/element/${link}/rect`);
-    await app.topFrame();
-    const target = { x: frameAt.x + box.x + box.width / 2, y: frameAt.y + box.y + box.height / 2 };
-    const moveTo = async (point) => {
-      await movePointer(point.x - at.x, point.y - at.y);
-      at = point;
-    };
-    await moveTo(target);
-    await fakeDesktop('Click', gv.i(RIGHT));
+    const target = await pointInMail(app, `//a[normalize-space()='${text}']`);
+    await pointer.moveTo(target);
+    await pointer.click('right');
     await pause(1000);
-    await moveTo({ x: target.x + 40, y: target.y + 18 });
-    await fakeDesktop('Click', gv.i(LEFT));
+    await pointer.moveTo({ x: target.x + 40, y: target.y + 18 });
+    await pointer.click('left');
   };
   const dialogText = () => app.run(`return document.querySelector('[role=alertdialog]')?.textContent ?? '';`);
 

@@ -230,6 +230,7 @@ fn finish(
             crate::webkit_ipc::MainFrameRule::AppPages(trusted),
         )?;
         crate::spell_check::enable(window, spell_language)?;
+        crate::search_menu::install(window, bridge.clone())?;
         crate::link_menu::install(window, bridge)?;
     }
     #[cfg(not(target_os = "linux"))]

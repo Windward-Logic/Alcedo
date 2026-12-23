@@ -40,6 +40,9 @@ mod tray_tauri;
 /// Whether the display is Wayland (start-up's window placing asks it too).
 #[cfg(target_os = "linux")]
 pub(crate) use linux::clipboard_claim::is_wayland;
+/// The text selected in the app, for "Search the web" (`search_menu.rs`).
+#[cfg(target_os = "linux")]
+pub(crate) use linux::primary_selection;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

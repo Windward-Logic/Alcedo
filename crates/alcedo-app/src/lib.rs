@@ -93,4 +93,5 @@ pub mod sync_errors;
 pub mod tray;
 pub mod ui_language;
 pub mod variant_name;
+pub mod web_search;
 pub mod window_state;

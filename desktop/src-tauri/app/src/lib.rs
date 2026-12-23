@@ -36,6 +36,8 @@ mod main_window_events;
 mod main_window_rebuild;
 mod platform;
 pub mod protocol;
+#[cfg(target_os = "linux")]
+mod search_menu;
 /// Not used by the app yet: the Windows start-up installs it (Phase 4.3).
 pub mod secret_stores;
 pub mod secret_vault;

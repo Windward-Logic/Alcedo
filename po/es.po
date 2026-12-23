@@ -4002,6 +4002,10 @@ msgstr "Guardar todos los adjuntos"
 msgid "Email message"
 msgstr "Mensaje de correo"
 
+#: desktop/src-tauri/app/src/search_menu.rs:36
+msgid "Search the web"
+msgstr "Buscar en la web"
+
 #: desktop/src-tauri/app/src/startup.rs:725
 msgid "Alcedo is already running"
 msgstr "Alcedo ya se está ejecutando"
@@ -4018,6 +4022,6 @@ msgstr "No se pudo abrir la base de datos de correo"
 msgid "Alcedo could not open its mail database, so it cannot start.\n\n{details}\n\nCheck that the data folder (~/.local/share/alcedo, or $ALCEDO_DB) is writable and not used by another Alcedo instance."
 msgstr "Alcedo no pudo abrir su base de datos de correo, así que no puede iniciarse.\n\n{details}\n\nCompruebe que la carpeta de datos (~/.local/share/alcedo, o $ALCEDO_DB) admite escritura y no la usa otra instancia de Alcedo."
 
-#: desktop/src-tauri/app/src/windows.rs:360
+#: desktop/src-tauri/app/src/windows.rs:361
 msgid "Alcedo Help"
 msgstr "Ayuda de Alcedo"
