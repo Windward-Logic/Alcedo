@@ -10,6 +10,7 @@ use alcedo_core::{
 use crate::StoreResult;
 use crate::messages::{conversations_from_scoped, envelope_list_select, map_envelope_row};
 
+#[expect(clippy::too_many_lines)]
 fn build_search_where(
     query: &str,
     folder_ids: Option<&[FolderId]>,

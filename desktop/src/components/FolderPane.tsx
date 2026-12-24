@@ -80,6 +80,7 @@ interface Props {
 }
 
 /** "Everything", then each account with its folder tree (stacked layout). */
+// eslint-disable-next-line max-lines-per-function
 export function FolderPane({
   accounts,
   needsSignIn = [],
@@ -338,6 +339,7 @@ function HiddenAccountsRow({ hidden, onToggle }: { hidden: HiddenAccountsDto; on
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function FolderRow({
   node,
   indent,

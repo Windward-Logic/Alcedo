@@ -23,6 +23,7 @@ interface Props {
 }
 
 /** Give it the dialog's id as `key`, so a new dialog starts with empty fields. */
+// eslint-disable-next-line max-lines-per-function
 export function PassphraseDialog({ page, dialog, peekLabel, send }: Props) {
   const { id, kind } = dialog;
   const [passphrase, setPassphrase] = useState('');

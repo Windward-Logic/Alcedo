@@ -30,6 +30,7 @@ interface Props {
 /** A colour button, as GTK's: a swatch that opens a chooser with the GNOME
  * palette and a field for any `#rrggbb`. Not the browser's colour input,
  * which a test cannot drive and which looks like no GNOME dialog. */
+// eslint-disable-next-line max-lines-per-function
 export function ColorButton({ color, title, customLabel, onChoose }: Props) {
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(color);

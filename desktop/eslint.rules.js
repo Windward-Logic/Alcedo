@@ -18,9 +18,15 @@ export const noTauriImports = ['error', { patterns: [{ group: ['@tauri-apps/*'],
 /** Where importing Tauri is allowed. */
 export const tauriAllowedFiles = ['src/ipc/**', 'scripts/**', 'src/test/**'];
 
-/** Tests index into known fixtures; a wrong index fails the test anyway. */
+/** The longest a function may be, as `clippy.toml` has it for Rust. A function
+ * that was longer when the limit came is exempt by a comment above it; delete
+ * the comment when the function is split. */
+export const functionSize = ['error', { max: 60, skipBlankLines: true, skipComments: true }];
+
+/** Tests index into known fixtures; a wrong index fails the test anyway.
+ * A `describe` block is one long function. */
 export const testFiles = ['**/*.test.{ts,tsx}', 'src/test/**'];
-export const testRules = { '@typescript-eslint/no-non-null-assertion': 'off' };
+export const testRules = { '@typescript-eslint/no-non-null-assertion': 'off', 'max-lines-per-function': 'off' };
 
 /** Files that run in Node, not the browser. */
 export const nodeFiles = ['scripts/**', 'e2e/**'];

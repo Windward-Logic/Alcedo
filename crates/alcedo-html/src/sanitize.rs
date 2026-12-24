@@ -221,6 +221,7 @@ pub(crate) fn visual_style_properties() -> HashSet<&'static str> {
     .collect()
 }
 
+#[expect(clippy::too_many_lines)]
 fn build_mail_builder(allow_remote_images: bool) -> Builder<'static> {
     let tags: HashSet<&'static str> = [
         "a",

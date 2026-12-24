@@ -6,6 +6,8 @@
 //! library and maps the [`wire::Response`] back, so its results and error text
 //! match the static backend.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod loader;
 
 use std::path::PathBuf;

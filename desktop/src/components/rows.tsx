@@ -193,6 +193,7 @@ export function SwitchRow({
 
 /** A row whose value is picked from a short list in a popover, as GNOME's
  * combo rows do. */
+// eslint-disable-next-line max-lines-per-function
 export function ChoiceRow<T extends string>({
   title,
   detail,

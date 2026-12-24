@@ -344,6 +344,7 @@ fn block_reason(state: &AppState, id: MessageId, envelope: &Envelope) -> Option<
 }
 
 /// A reaction was picked for message `id`.
+#[expect(clippy::too_many_lines)]
 pub(in crate::state) fn react(
     state: &mut AppState,
     id: MessageId,

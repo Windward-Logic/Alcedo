@@ -28,6 +28,7 @@ use crate::reader_body::mailto_address;
 use composing::{Place, WindowTitle};
 use replying::Reply;
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn apply<Tz: TimeZone>(
     state: &mut AppState,
     intent: Intent,

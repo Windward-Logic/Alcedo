@@ -200,6 +200,7 @@ pub(super) async fn ensure_inbox_after_batch(state: &mut WorkerImapState) -> Res
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn run_command_batch(
     mut cmds: Vec<WorkerCommand>,
     msg_rx: &mut mpsc::Receiver<WorkerMsg>,

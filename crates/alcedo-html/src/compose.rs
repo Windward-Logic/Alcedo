@@ -101,6 +101,7 @@ pub fn convert_compose_format(from: ComposeFormat, to: ComposeFormat, body: &str
 }
 
 /// Sanitize compose HTML with a compose-specific allowlist (not inbound `sanitize_html`).
+#[expect(clippy::too_many_lines)]
 pub fn sanitize_compose_html(input: &str) -> String {
     let allowed: std::collections::HashSet<&str> = [
         "p",
@@ -761,6 +762,7 @@ fn apply_tag(stack: &mut Vec<RunStyle>, tag: TagAction) {
     }
 }
 
+#[expect(clippy::too_many_lines)]
 fn read_tag(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<TagAction> {
     let mut name = String::new();
     let mut closing = false;

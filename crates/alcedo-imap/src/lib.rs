@@ -4,6 +4,8 @@
 //! commands. `structure`, `message` and `decode` are pure: they interpret
 //! BODYSTRUCTURE, RFC822 bytes and transfer encodings without I/O.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod answer;
 mod client;
 mod decode;

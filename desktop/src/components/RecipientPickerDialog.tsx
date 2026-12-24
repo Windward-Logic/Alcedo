@@ -39,6 +39,7 @@ interface Page {
 
 const NOTHING: Page = { asked: '', items: [], total: 0 };
 
+// eslint-disable-next-line max-lines-per-function
 export function RecipientPickerDialog({ field, onAnswer }: Props) {
   const ipc = useIpc();
   const [tab, setTab] = useState<RecipientPickerTab>('all');

@@ -90,6 +90,12 @@ Screen rules live in `alcedo-app`: `state/` holds what is on screen and what eac
 
 Adding a request means adding a variant, a `kind()` arm, a dispatch arm and a method, each under that table's section or file.
 
+### Function size
+
+A function may have 60 lines of code; tests are exempt. `clippy.toml` sets it for Rust and `desktop/eslint.rules.js` for the web page. `cargo clippy --workspace` (again with `--manifest-path desktop/src-tauri/Cargo.toml`) and `npm run check` in `desktop` fail on a longer one.
+
+Functions that were longer when the limit came carry an exemption: `#[expect(clippy::too_many_lines)]` or `eslint-disable-next-line max-lines-per-function`. Those marks are the list of what is left to split. The linters report a mark that is no longer needed, but not an exempt function that grows, so add no new job to one. Give a new function a mark only if it does one thing, such as a flat `match`.
+
 Remaining debt:
 
 1. `handle/requests.rs` and `handle/dispatch.rs` (≈1k lines each) are still one flat enum and one match per lane. Nesting a per-table enum (`WriteRequest::Messages(MessagesWrite)`) would let each table own its variants and dispatch, but it changes every call site, so only do it if the flat layout becomes a problem.

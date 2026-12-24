@@ -52,6 +52,7 @@ export function RulesDialog({ screen, send }: Props) {
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function RulesDialogView({
   dialog,
   send,

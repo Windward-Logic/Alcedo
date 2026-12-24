@@ -183,6 +183,7 @@ function Group({
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function Row({ row, send, change }: { row: PreferencesRowDto; send: Send; change(change: SettingChange): Promise<void> }) {
   const control = ROW_CONTROLS[row.id];
   const shown = row.control;

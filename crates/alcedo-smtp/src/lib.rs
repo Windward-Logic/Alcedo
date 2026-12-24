@@ -1,5 +1,7 @@
 //! SMTP send (P6).
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 pub mod send;
 mod xoauth2;
 

@@ -256,6 +256,7 @@ impl EngineState {
         self.fixture.failing_moves.insert(id);
     }
 
+    #[expect(clippy::too_many_lines)]
     pub(crate) fn handle(&mut self, command: UiCommand) -> Vec<SyncEvent> {
         if let Some(account) = self.parked_account(&command) {
             return accounts::parked_answer(account);

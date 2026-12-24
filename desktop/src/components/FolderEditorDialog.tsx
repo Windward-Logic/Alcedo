@@ -14,6 +14,7 @@ interface Props {
 
 /** "New Folder" or "Edit Folder". Give it the dialog's id as `key`: the typed
  * name and the chosen place are held here while it is open. */
+// eslint-disable-next-line max-lines-per-function
 export function FolderEditorDialog({ editor, onToggle, onAnswer }: Props) {
   const [name, setName] = useState(editor.name);
   const [location, setLocation] = useState(editor.location);

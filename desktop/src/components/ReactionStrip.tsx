@@ -51,6 +51,7 @@ export function ReactionButton({ reactions: { chips, button }, message, send }: 
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function ReactionPicker({
   button,
   mine,

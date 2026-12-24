@@ -105,6 +105,7 @@ pub fn parse_ics(bytes: &[u8]) -> Result<Vec<CalendarEventDraft>, String> {
     Ok(parse_ics_with_method(bytes)?.drafts)
 }
 
+#[expect(clippy::too_many_lines)]
 fn event_to_draft<Z: TimeZone>(
     event: &icalendar::Event,
     method_cancel: bool,

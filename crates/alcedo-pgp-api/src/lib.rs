@@ -6,6 +6,8 @@
 //! of Sequoia and Nettle lets the app link against the LGPL crypto stack only
 //! through a replaceable shared library.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod b64;
 mod backend;
 mod inspect;

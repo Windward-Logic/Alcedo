@@ -15,6 +15,7 @@ interface Props {
 
 /** The ⋮ "Message Options" menu (GNOME 90): View Source and Save to File…. Rust
  * lists the items and says which are on; choosing one sends its action. */
+// eslint-disable-next-line max-lines-per-function
 export function ReaderOptionsMenu({ options, message, send }: Props) {
   const [isOpen, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);

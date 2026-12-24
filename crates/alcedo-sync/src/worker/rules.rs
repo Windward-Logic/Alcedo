@@ -203,6 +203,7 @@ pub(super) async fn adopt_server_rules(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn apply_rule_plans(
     state: &mut WorkerImapState,
     account: &Account,

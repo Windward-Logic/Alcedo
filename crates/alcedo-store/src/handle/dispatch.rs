@@ -6,6 +6,7 @@ use crate::{
     remote_images, rules, search, signatures, snippets,
 };
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn dispatch_read(reader: &mut ReaderState, req: ReadRequest) {
     match req {
         // --- accounts ---
@@ -309,6 +310,7 @@ pub(super) fn dispatch_read(reader: &mut ReaderState, req: ReadRequest) {
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn dispatch_write(state: &mut WriterState, req: WriteRequest) {
     match req {
         // --- accounts ---

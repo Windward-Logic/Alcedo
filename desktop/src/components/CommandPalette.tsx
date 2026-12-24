@@ -23,6 +23,7 @@ function nextEnabled(rows: PaletteRowDto[], from: number, step: 1 | -1): number 
   return from;
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function CommandPalette({ palette, onFilter, onRun, onClose }: Props) {
   const [query, setQuery] = useState(palette.query);
   const { rows } = palette;

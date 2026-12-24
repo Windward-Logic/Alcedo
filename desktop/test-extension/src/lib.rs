@@ -23,6 +23,8 @@
 //! Test code, built only into `alcedo-desktop-test-ext`, which is never
 //! bundled or shipped.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod host;
 mod rules;
 mod sync;

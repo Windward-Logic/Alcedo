@@ -187,6 +187,7 @@ pub(super) async fn sync_inbox(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn sync_mailbox(
     state: &mut WorkerImapState,
     account: &Account,

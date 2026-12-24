@@ -27,6 +27,7 @@ use crate::message_list::row::conversation_members_ordered;
 use crate::sync_errors::{auth_required_toast, sync_error_toast};
 use crate::variant_name::variant_name;
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn apply<Tz: TimeZone>(
     state: &mut AppState,
     event: SyncEvent,

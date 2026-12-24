@@ -574,6 +574,7 @@ pub(super) fn refresh(state: &mut AppState, out: &mut Outcome) {
 }
 
 impl AppState {
+    #[expect(clippy::too_many_lines)]
     pub(super) fn preferences_dto(&self) -> Option<PreferencesDto> {
         let window = self.preferences.window.as_ref()?;
         let tab = if window.page.is_some() {
@@ -685,6 +686,7 @@ impl AppState {
     }
 
     /// Every row the search can find, tab by tab, as each tab shows it.
+    #[expect(clippy::too_many_lines)]
     fn search_items(&self) -> Vec<SearchItem> {
         let mut items = Vec::new();
         for tab in TABS {

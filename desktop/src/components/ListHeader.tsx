@@ -49,6 +49,7 @@ interface Props extends HeaderActions, HeaderToggleProps {
   onScrollSideways(left: number): void;
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function ListHeader({ columns, sort, width, onPreviewWidth, cellsRef, onScrollSideways, toggle, onToggle, ...actions }: Props) {
   // A resize ends in a click that must not sort, and must not start a drag.
   const resized = useRef(false);

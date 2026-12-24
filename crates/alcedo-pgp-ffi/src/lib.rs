@@ -5,6 +5,8 @@
 //! so a user can rebuild it from source and swap it in without relinking the
 //! app itself.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 use std::ffi::c_char;
 use std::mem::ManuallyDrop;
 use std::panic;

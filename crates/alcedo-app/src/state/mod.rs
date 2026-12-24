@@ -497,6 +497,7 @@ pub struct AppState {
 }
 
 impl AppState {
+    #[expect(clippy::too_many_lines)]
     pub fn new(config: AppConfig, mut settings: SettingsDto) -> Self {
         // No account or folder is known yet, so a folder saved by account and
         // path is waited for, and its account is the chosen one.

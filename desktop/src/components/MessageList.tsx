@@ -76,6 +76,7 @@ function useColumnLayout(columns: ColumnDto[], width: number) {
 
 /** The message list: only the rows on screen exist, and only they (plus a
  * margin) are fetched from Rust. */
+// eslint-disable-next-line max-lines-per-function
 export function MessageList({
   list,
   showPreview,

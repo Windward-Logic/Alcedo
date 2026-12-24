@@ -99,6 +99,7 @@ impl EngineState {
     /// Put the mail in the first account's Inbox, unread and dated now, and
     /// return what the engine sends for it. Nothing when there is no such
     /// Inbox (every account removed).
+    #[expect(clippy::too_many_lines)]
     pub(super) fn deliver(&mut self, delivery: MockDelivery) -> Vec<SyncEvent> {
         let Some(account) = self.fixture.accounts.first().cloned() else {
             tracing::debug!("mock engine: no account to deliver to");

@@ -285,6 +285,7 @@ pub(super) fn menu_patch(state: &AppState) -> PatchKind {
 }
 
 impl AppState {
+    #[expect(clippy::too_many_lines)]
     pub(super) fn picker_dto(&self) -> Option<FolderPickerDto> {
         let picker = self.overlays.picker.as_ref()?;
         let folders = self

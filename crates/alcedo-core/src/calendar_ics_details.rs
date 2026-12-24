@@ -233,6 +233,7 @@ fn alarm_minutes_before_start<Z: TimeZone, C: Component>(
 }
 
 /// Read extended fields into [`EventDetails`].
+#[expect(clippy::too_many_lines)]
 pub(crate) fn read_details<Z: TimeZone>(
     event: &Event,
     resolver: &ZoneResolver,
@@ -378,6 +379,7 @@ fn append_multi(event: &mut Event, key: &str, val: &str) {
 }
 
 /// Write organizer, attendees, alarms, URL, CONFERENCE, sequence, transp, status, exdate, rdate.
+#[expect(clippy::too_many_lines)]
 pub(crate) fn write_details(event: &mut Event, draft: &CalendarEventDraft) {
     let d = &draft.details;
 

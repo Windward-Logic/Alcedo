@@ -22,6 +22,7 @@ interface Props {
   send(intent: Intent): void;
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function AccountPgpSection({ page, pgp, peekLabel, helpLabel, send }: Props) {
   const { labels } = pgp;
   const act = (action: Extract<Intent, { type: 'Pgp' }>['action']) => send({ type: 'Pgp', page, action });

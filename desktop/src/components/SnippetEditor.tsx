@@ -20,6 +20,7 @@ interface Props {
   send(intent: Intent): void;
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function SnippetEditor({ window: windowId, dialog, send }: Props) {
   const { id, labels } = dialog;
   const [name, setName] = useState(dialog.name);

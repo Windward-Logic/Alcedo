@@ -467,6 +467,7 @@ fn display_probe_query(known_size: Option<u32>) -> &'static str {
 ///
 /// `known_size` is the `RFC822.SIZE` recorded by the list sync, when there is
 /// one; a large message then skips the raw prefix it would not use.
+#[expect(clippy::too_many_lines)]
 pub async fn uid_fetch_display_message(
     client: &mut ImapClient,
     uid: u32,

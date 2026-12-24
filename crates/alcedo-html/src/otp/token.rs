@@ -27,6 +27,7 @@ const MAX_GROUPS: usize = 4;
 ///
 /// Separators are dropped from the code, so `123-456` copies as `123456` and
 /// `7GX-4YG` as `7GX4YG`.
+#[expect(clippy::too_many_lines)]
 pub(super) fn parse_code_at(haystack: &str, pos: usize) -> Option<CodeToken> {
     let bytes = haystack.as_bytes();
     if pos >= bytes.len() || starts_mid_token(bytes, pos) {

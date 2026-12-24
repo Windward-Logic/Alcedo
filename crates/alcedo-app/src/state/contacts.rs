@@ -166,6 +166,7 @@ impl ContactsScreen {
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn act<Tz: TimeZone>(
     state: &mut AppState,
     action: ContactsAction,
@@ -965,6 +966,7 @@ impl AppState {
         }
     }
 
+    #[expect(clippy::too_many_lines)]
     fn contacts_pane_dto(&self, id: u32) -> ContactsPaneDto {
         let screen = &self.contacts_screen;
         let current = filter_in_book(screen.filter, &self.groups);

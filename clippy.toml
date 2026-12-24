@@ -1,0 +1,4 @@
+# The longest a function may be: code lines, without blanks and comments. Each
+# crate turns the lint on for its non-test code. `desktop/eslint.rules.js` has
+# the web page's limit; keep the two the same.
+too-many-lines-threshold = 60

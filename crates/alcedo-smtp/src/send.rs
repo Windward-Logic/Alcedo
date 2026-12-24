@@ -235,6 +235,7 @@ pub struct PgpMimeBody {
 }
 
 /// Build an RFC822 message with PGP/MIME wrapping.
+#[expect(clippy::too_many_lines)]
 pub fn build_pgp_message(
     from: &Mailbox,
     envelope_email: &str,
@@ -395,6 +396,7 @@ pub(crate) struct DraftHeaders {
     custom_from: Option<String>,
 }
 
+#[expect(clippy::too_many_lines)]
 pub(crate) fn build_message(
     from: &Mailbox,
     envelope_email: &str,

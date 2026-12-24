@@ -10,6 +10,7 @@ import type { GroupEditorDto } from '../bindings/GroupEditorDto';
 import type { Intent } from '../bindings/Intent';
 import { EntryRow } from './rows';
 
+// eslint-disable-next-line max-lines-per-function
 export function GroupEditor({ editor, send }: { editor: GroupEditorDto; send(intent: Intent): void }) {
   const { labels } = editor;
   const [name, setName] = useState(editor.name);

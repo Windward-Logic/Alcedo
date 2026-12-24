@@ -62,6 +62,7 @@ pub(super) async fn wait_inbox_committed(inbox_shared: &Arc<RwLock<Folder>>, par
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn idle_session_loop(
     account: Account,
     mut idle_ctrl_rx: mpsc::Receiver<IdleControl>,
@@ -192,6 +193,7 @@ pub(super) async fn idle_session_run(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn idle_session_idle_cycle(
     account: &Account,
     state: &mut WorkerImapState,
@@ -434,6 +436,7 @@ pub(super) async fn commit_worker_inbox(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn idle_wait_cycle(
     state: &mut WorkerImapState,
     account: &Account,

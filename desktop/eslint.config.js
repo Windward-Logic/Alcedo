@@ -4,6 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 import {
+  functionSize,
   ignores,
   nodeFiles,
   noTauriImports,
@@ -16,6 +17,8 @@ import {
 
 export default tseslint.config(
   { ignores },
+  // An exemption that is no longer needed must go.
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs[presets.js],
   ...tseslint.configs[presets.typescript],
   {
@@ -25,6 +28,7 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs[presets.reactHooks].rules,
       'no-restricted-imports': noTauriImports,
+      'max-lines-per-function': functionSize,
     },
   },
   {

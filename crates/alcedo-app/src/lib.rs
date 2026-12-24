@@ -6,6 +6,8 @@
 //! once to name the session; `attachments_temp::wipe_opened_attachments` deletes
 //! files; `MockData::new()` reads the clock (`new_at` takes it).
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 /// gettext domain of the text in this crate, read by the `alcedo_i18n` macros.
 /// It is the app's domain, so moved strings keep their translations.
 const I18N_DOMAIN: &str = "alcedo";

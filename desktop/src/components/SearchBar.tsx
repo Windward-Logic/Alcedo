@@ -34,6 +34,7 @@ interface Props {
 
 /** The search field over the list and, while searching, its filters. Rust
  * reads the query; nothing here knows its operators. */
+// eslint-disable-next-line max-lines-per-function
 export function SearchBar({ search, view, focusRequest, selectOnFocus, send, onRun, start, end }: Props) {
   const field = useSearchField(search, view, send);
   const input = useRef<HTMLInputElement>(null);

@@ -74,6 +74,7 @@ impl GroupDraft {
 }
 
 /// Thunderbird-style collection of outgoing recipients into the address book.
+#[expect(clippy::too_many_lines)]
 pub fn collect_outgoing_into(
     contacts: &mut Vec<Contact>,
     groups: &mut [ContactGroup],

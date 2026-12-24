@@ -30,6 +30,7 @@ function cycleFocus(event: KeyboardEvent, box: HTMLElement | null) {
   stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function SenderPopover({
   popover,
   anchor,

@@ -34,6 +34,7 @@ pub const TABS_WITH_ROWS: [PreferencesTab; 5] = [
 ];
 
 /// The groups of `tab`, top to bottom. Accounts and Keyboard have none here.
+#[expect(clippy::too_many_lines)]
 pub fn groups(tab: PreferencesTab, settings: &SettingsDto) -> Vec<PreferencesGroupDto> {
     let group = |title: String, help: Option<HelpTopic>, rows: &[Row]| PreferencesGroupDto {
         title,
@@ -209,6 +210,7 @@ pub fn is_type_list(id: Row) -> bool {
 }
 
 /// One row with what `settings` holds now.
+#[expect(clippy::too_many_lines)]
 pub fn row(id: Row, settings: &SettingsDto) -> PreferencesRowDto {
     let entry =
         |title: String, subtitle: Option<String>, control: RowControlDto| PreferencesRowDto {

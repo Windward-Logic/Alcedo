@@ -16,6 +16,8 @@
 //! No secret ever appears in an error, a log line or a `Debug` output: errors
 //! hold the operation and the system's status code only.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 use std::fmt;
 use std::ops::Deref;
 

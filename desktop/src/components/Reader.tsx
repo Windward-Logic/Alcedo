@@ -37,6 +37,7 @@ interface Props {
 
 export { MAIL_FRAME_SANDBOX };
 
+// eslint-disable-next-line max-lines-per-function
 export function Reader({
   reader,
   placeholder,

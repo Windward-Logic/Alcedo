@@ -146,6 +146,7 @@ function useBody(composer: ComposerDto, send: (intent: Intent) => void) {
   return { body, type, flush, takeBody };
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function Composer({ composer, place, fontPx, spellCheck = true, submit, sendAfterBodyRef }: Props) {
   const send = useInOrder(submit);
   const [fields, setField] = useFields(composer);

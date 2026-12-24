@@ -129,6 +129,7 @@ pub(super) async fn create_folder(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn rename_folder(
     state: &mut WorkerImapState,
     account: &Account,
@@ -223,6 +224,7 @@ pub(super) async fn rename_folder(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn delete_folder(
     state: &mut WorkerImapState,
     account: &Account,
@@ -368,6 +370,7 @@ pub(super) fn imap_names_still_present(folders: &[Folder], names: &[String]) -> 
         .collect()
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn empty_folder(
     state: &mut WorkerImapState,
     account: &Account,

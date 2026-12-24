@@ -140,6 +140,7 @@ struct Planned {
     focus: ComposerFocus,
 }
 
+#[expect(clippy::too_many_lines)]
 fn prepare<Tz: TimeZone>(
     state: &AppState,
     id: MessageId,

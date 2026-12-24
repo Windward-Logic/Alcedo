@@ -36,6 +36,7 @@ const OVER_CAP_PAD = 'a'.repeat(70 * 1024);
  * picked by the host side; two requests the app refuses, with the
  * reason it gives; and Help opened at its own guide section, at a bundled
  * topic, and at text that is no section. */
+// eslint-disable-next-line max-lines-per-function
 function EchoPage({ host, focus }: PreferencesPageProps) {
   const [sent, setSent] = useState(0);
   const [answer, setAnswer] = useState('');

@@ -32,6 +32,7 @@ function highlightedIndex(rows: PickerRowDto[], highlight: Highlight | null): nu
 
 /** "Move to Folder" or "Copy to Folder". Give it the picker's id as `key`: the
  * filter text is held here while it is open. */
+// eslint-disable-next-line max-lines-per-function
 export function FolderPickerDialog({ picker, onFilter, onToggle, onAnswer }: Props) {
   const [query, setQuery] = useState(picker.query);
   const [highlight, setHighlight] = useState<Highlight | null>(null);

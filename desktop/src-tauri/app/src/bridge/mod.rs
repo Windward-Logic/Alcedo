@@ -585,6 +585,7 @@ impl<H: Host> Bridge<H> {
         self.carry_out(outcome);
     }
 
+    #[expect(clippy::too_many_lines)]
     fn on_request(&mut self, request: Request) {
         let now = (self.clock)();
         match request {
@@ -881,6 +882,7 @@ impl<H: Host> Bridge<H> {
         }
     }
 
+    #[expect(clippy::too_many_lines)]
     fn carry_out_effect(&mut self, effect: Effect) {
         match effect {
             Effect::StoreDocument {

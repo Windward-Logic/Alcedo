@@ -1,5 +1,7 @@
 //! SQLite mail store (P2).
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 pub mod accounts;
 pub mod attachments;
 pub mod contacts;

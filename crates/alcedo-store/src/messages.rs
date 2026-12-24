@@ -130,6 +130,7 @@ pub fn list_sent_recipients(conn: &Connection) -> StoreResult<Vec<Address>> {
     Ok(result)
 }
 
+#[expect(clippy::too_many_lines)]
 pub fn upsert_envelopes(
     conn: &Connection,
     envs: &[Envelope],
@@ -565,6 +566,7 @@ fn load_attachments(
     Ok(attachments)
 }
 
+#[expect(clippy::too_many_lines)]
 pub fn get_message(conn: &Connection, id: MessageId) -> StoreResult<Option<StoredMessage>> {
     let tx = conn.unchecked_transaction()?;
     let row = tx
@@ -1360,6 +1362,7 @@ const FLAG_COPY_PAIRS: &str = "FROM messages source
 ///
 /// One set-based lookup, then one update per copy that differs, in a single
 /// transaction. O(c) in the copies found. Returns only the copies it changed.
+#[expect(clippy::too_many_lines)]
 pub fn mirror_flags_to_copies(
     conn: &Connection,
     source: &FlagMirrorSource,

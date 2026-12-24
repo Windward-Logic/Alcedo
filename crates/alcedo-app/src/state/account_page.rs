@@ -613,6 +613,7 @@ fn sign_in_method(account: &Account) -> String {
 
 /// GNOME's words for the page; the user name and password rows' titles
 /// follow "Different SMTP sign-in".
+#[expect(clippy::too_many_lines)]
 fn labels(form: &AccountSettingsForm, account: &Account) -> AccountSettingsLabels {
     AccountSettingsLabels {
         identity: tr!("Identity"),

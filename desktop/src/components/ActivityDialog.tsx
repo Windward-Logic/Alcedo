@@ -24,6 +24,7 @@ const CATEGORY_ICON: Record<LogEntryDto['category'], IconName> = {
 /** What happened since the app started, as GNOME's Activity dialog: Close,
  * Copy, Save… and Clear above, the filters, then the entries. Rust words
  * every label and decides what is listed; this only draws it. */
+// eslint-disable-next-line max-lines-per-function
 export function ActivityDialog({ activity, onClose, onClear, onCopy, onSave, onFilter }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);

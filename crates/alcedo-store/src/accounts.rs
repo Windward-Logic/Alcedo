@@ -86,6 +86,7 @@ pub fn delete_account(conn: &Connection, id: AccountId) -> StoreResult<()> {
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub fn list_accounts(conn: &Connection) -> StoreResult<Vec<Account>> {
     let mut stmt = conn.prepare(
         "SELECT id, email, username, split_credentials, smtp_username, display_name, sender_name,

@@ -43,6 +43,7 @@ enum Request {
 
 /// A file dialog titled for its purpose, or a folder dialog.
 #[cfg(target_os = "linux")]
+#[expect(clippy::too_many_lines)]
 fn ask(app: &AppHandle, request: Request, done: PathChosen) {
     use gtk::prelude::*;
     use tauri::Manager;

@@ -180,6 +180,7 @@ pub(super) async fn park_for_auth_retry(
     AuthPark::Continue
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn account_worker_loop(
     account: Account,
     mut msg_rx: mpsc::Receiver<WorkerMsg>,
@@ -675,6 +676,7 @@ async fn queue_sent_copy(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn command_session_loop(
     msg_rx: &mut mpsc::Receiver<WorkerMsg>,
     state: &mut WorkerImapState,

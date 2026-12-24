@@ -279,6 +279,7 @@ pub(super) async fn file_sent_on_imap(
 
 /// Sends `draft` over SMTP. `report` hears `Sending`, then `Sent` or `Failed`;
 /// every `Failed` carries the text of the returned error.
+#[expect(clippy::too_many_lines)]
 pub(super) async fn smtp_send_compose(
     account: &Account,
     mut draft: ComposeDraft,

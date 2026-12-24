@@ -1,5 +1,7 @@
 //! HTML sanitization for Alcedo mail bodies.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 pub mod cid;
 pub mod compose;
 pub mod dark_mode;

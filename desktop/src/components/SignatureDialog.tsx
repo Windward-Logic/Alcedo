@@ -28,6 +28,7 @@ interface Props {
 type Insert = 'link' | 'table' | null;
 
 /** Give it the dialog's id as `key`. */
+// eslint-disable-next-line max-lines-per-function
 export function SignatureDialog({ dialog, fontPx, spellCheck, send }: Props) {
   const ipc = useIpc();
   const { id, labels } = dialog;

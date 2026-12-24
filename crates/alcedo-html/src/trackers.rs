@@ -180,6 +180,7 @@ pub(crate) fn find_tag_end(tag: &str) -> Option<usize> {
     None
 }
 
+#[expect(clippy::too_many_lines)]
 pub(crate) fn parse_tag_attributes(tag: &str) -> HashMap<String, String> {
     let mut attrs = HashMap::new();
     let bytes = tag.as_bytes();

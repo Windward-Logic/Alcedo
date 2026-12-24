@@ -35,6 +35,7 @@ interface Props {
  * narrow dialog shows it), the rows Rust lists for the shown tab, the
  * Accounts list, and the account page pushed over it (which hides the bar,
  * as a libadwaita subpage covers it). Give it the window's id as `key`. */
+// eslint-disable-next-line max-lines-per-function
 export function PreferencesDialog({ preferences, submit, sendAfterBody, fontPx, spellCheck }: Props) {
   const send = useInOrder(submit);
   const box = useRef<HTMLDivElement>(null);

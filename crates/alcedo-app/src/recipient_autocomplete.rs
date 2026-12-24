@@ -52,6 +52,7 @@ pub fn sent_person_matches(addr: &Address, q: &str) -> bool {
 /// One pass over each list, keeping only the best few seen so far: time
 /// O(contacts + groups + sent) plus a heap step (log of [`MAX_AUTOCOMPLETE`])
 /// for each match that beats the kept ones; space O(MAX_AUTOCOMPLETE).
+#[expect(clippy::too_many_lines)]
 pub fn recipient_suggestions(
     query: &str,
     contacts: &[Contact],

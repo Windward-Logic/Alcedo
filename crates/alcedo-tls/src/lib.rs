@@ -5,6 +5,8 @@
 //! self-managed CAs installed system-wide work), plus the bundled Mozilla
 //! roots as a fallback. The config is built once per process and shared.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 use std::sync::{Arc, OnceLock};
 
 /// Install the aws-lc-rs crypto provider once (no-op if one is installed).

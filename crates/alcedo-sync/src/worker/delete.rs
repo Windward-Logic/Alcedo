@@ -260,6 +260,7 @@ pub(super) async fn finish_trash_move_chunk(
     Ok((rehomed + tombstone_ids.len(), still_present_set))
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn delete_message(
     state: &mut WorkerImapState,
     account: &Account,
@@ -412,6 +413,7 @@ pub(super) async fn delete_draft_messages_batch(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn delete_messages(
     state: &mut WorkerImapState,
     account: &Account,
@@ -601,6 +603,7 @@ pub(super) async fn finish_reconcile_permanent_gone(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn purge_messages_via_trash(
     state: &mut WorkerImapState,
     account: &Account,
@@ -757,6 +760,7 @@ pub(super) async fn purge_messages_via_trash(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn expunge_one_locator(
     state: &mut WorkerImapState,
     account: &Account,
@@ -832,6 +836,7 @@ pub(super) async fn expunge_one_locator(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn expunge_messages(
     state: &mut WorkerImapState,
     account: &Account,
@@ -1049,6 +1054,7 @@ pub(super) fn reconcile_unconfirmed_ids(
         .collect()
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn reconcile_delete_messages(
     state: &mut WorkerImapState,
     account: &Account,
@@ -1293,6 +1299,7 @@ pub(super) async fn apply_folder_uid_deletes(
     .await
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn apply_folder_uid_deletes_with_plan(
     state: &mut WorkerImapState,
     account: &Account,

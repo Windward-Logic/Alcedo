@@ -26,6 +26,7 @@ export const SHORTCUT_ROW_ATTRIBUTE = 'data-shortcut-row';
 /** The attribute of the Restore Defaults row. */
 export const RESTORE_ROW_ATTRIBUTE = 'data-restore-shortcuts';
 
+// eslint-disable-next-line max-lines-per-function
 export function KeyboardTab({ id, keyboard, helpLabel, send }: Props) {
   const act = (action: Extract<Intent, { type: 'Preferences' }>['action']) => send({ type: 'Preferences', id, action });
   return (

@@ -39,6 +39,7 @@ function opensMenu(event: KeyboardEvent): boolean {
   return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function ReaderAttachments({ reader, send }: Props) {
   const [menu, setMenu] = useState<OpenMenu | null>(null);
   if (reader.attachments.length === 0 && !reader.attachments_pending) return null;

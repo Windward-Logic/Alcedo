@@ -15,6 +15,7 @@ interface Props {
 /** The arrow beside Send with the extensions' other ways to send, as GNOME's
  * split Send button offers an extension's menu. Rust decides what an item
  * does; the composer shows this only while there are items. */
+// eslint-disable-next-line max-lines-per-function
 export function ComposerSendMenu({ items, onChoose }: Props) {
   const [isOpen, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);

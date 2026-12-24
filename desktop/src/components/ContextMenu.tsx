@@ -30,6 +30,7 @@ function originOf(menu: MenuDto, at: Point): Point {
 
 /** The main menu and the right-click menus. Rust says what is in them and what
  * can be chosen; this only places them and moves between the items. */
+// eslint-disable-next-line max-lines-per-function
 export function ContextMenu({ menu, at, onRun, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   /** The item whose submenu shows, in place of the menu itself. */

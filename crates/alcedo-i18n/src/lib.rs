@@ -18,6 +18,8 @@
 //! for anything counted; never join translated pieces, and never compare or
 //! store translated text.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::path::{Path, PathBuf};

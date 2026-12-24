@@ -21,6 +21,7 @@ import { Icon } from './Icon';
 import { ChoiceRow, DialogToast, SwitchRow, useInOrder } from './rows';
 import './RuleEditor.css';
 
+// eslint-disable-next-line max-lines-per-function
 export function RuleEditor({ editor }: { editor: RuleEditorDto }) {
   const ipc = useIpc();
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
@@ -237,6 +238,7 @@ function RemoveButton({ label, onClick }: { label: string; onClick(): void }) {
 }
 
 /** A condition: its value is kept as typed here and sent at each change. */
+// eslint-disable-next-line max-lines-per-function
 function ConditionRow({
   editor,
   row,

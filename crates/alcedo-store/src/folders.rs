@@ -180,6 +180,7 @@ fn delete_stale_folders(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub fn replace_folders(
     conn: &Connection,
     account: AccountId,

@@ -105,6 +105,7 @@ interface Rows {
 }
 
 /** GNOME's Add Account dialog. Give it the dialog's id as `key`. */
+// eslint-disable-next-line max-lines-per-function
 export function AddAccountDialog({ dialog, submit }: Props) {
   const send = useInOrder(submit);
   const [typed, setTyped] = useTyped(dialog);
@@ -200,6 +201,7 @@ export function AddAccountDialog({ dialog, submit }: Props) {
 }
 
 /** Address, name, provider and, for a password account, how to sign in. */
+// eslint-disable-next-line max-lines-per-function
 function AccountRows({
   dialog,
   typed,

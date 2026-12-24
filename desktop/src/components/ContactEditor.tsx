@@ -13,6 +13,7 @@ import type { ContactsAction } from '../bindings/ContactsAction';
 import type { Intent } from '../bindings/Intent';
 import { EntryRow, SwitchRow } from './rows';
 
+// eslint-disable-next-line max-lines-per-function
 export function ContactEditor({ editor, send }: { editor: ContactEditorDto; send(intent: Intent): void }) {
   const { labels } = editor;
   const [typed, setTyped] = useState(editor.values);

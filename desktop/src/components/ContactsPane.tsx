@@ -45,6 +45,7 @@ export function contactsKeyScope(contacts: ContactsDto): 'all' | 'app' | 'none' 
 }
 
 /** Draws nothing while the pane is closed. */
+// eslint-disable-next-line max-lines-per-function
 export function ContactsPane({ screen, runAction }: Props) {
   const ipc = useIpc();
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
@@ -136,6 +137,7 @@ export function ContactsPane({ screen, runAction }: Props) {
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function ContactList({
   pane,
   act,

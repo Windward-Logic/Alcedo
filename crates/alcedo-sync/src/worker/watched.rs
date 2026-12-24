@@ -215,6 +215,7 @@ pub(super) async fn background_sync_folder(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn poll_watched_folders_batch(
     state: &mut WorkerImapState,
     account: &Account,
@@ -370,6 +371,7 @@ pub(super) fn body_prefetch_after(cmd: &WorkerCommand, inbox: FolderId) -> Optio
 }
 
 /// Fetch one older envelope page, then yield so `OpenMessage` can run.
+#[expect(clippy::too_many_lines)]
 pub(super) async fn backfill_folder_page(
     state: &mut WorkerImapState,
     account: &Account,

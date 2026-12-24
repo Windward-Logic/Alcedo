@@ -666,6 +666,7 @@ fn open(state: &mut AppState, account: AccountId, out: &mut Outcome) {
 /// place of what was there (which the caller has dealt with). Its pictures
 /// are stored for the editor to show. `None` when the account is not one of
 /// ours.
+#[expect(clippy::too_many_lines)]
 pub(super) fn open_from_draft(
     state: &mut AppState,
     draft: ComposeDraft,
@@ -771,6 +772,7 @@ pub(super) fn draft_of(state: &AppState, id: u32, with_bytes: bool) -> Option<Co
 
 /// [`draft_of`] for a message that is not the one on screen (one held before
 /// sending). A message whose account is gone keeps its From text as typed.
+#[expect(clippy::too_many_lines)]
 pub(super) fn draft_from(
     state: &AppState,
     composer: &Composer,
@@ -1732,6 +1734,7 @@ impl AppState {
 
     /// A message whose account is gone (the last one was removed) is drawn
     /// too, with no From choices.
+    #[expect(clippy::too_many_lines)]
     fn composer_dto_of(&self, composer: &Composer) -> Option<ComposerDto> {
         let account = self
             .accounts

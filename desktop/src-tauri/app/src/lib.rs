@@ -6,6 +6,8 @@
 //! front end (`tauri::generate_context!()`) and its own [`DesktopExtensions`],
 //! then calls [`run_with`]. The free app's binary is `src-tauri/src/main.rs`.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod avatar_image;
 mod bridge;
 #[cfg(test)]
@@ -144,6 +146,7 @@ pub(crate) fn mail_resource_handler(
 /// Answer an `alcedo-mail` request: the compose editor's two files, the
 /// help page and the licence notice at once, anything else from the bridge's caches, off the
 /// webview's thread.
+#[expect(clippy::too_many_lines)]
 fn serve_mail_resource(
     trusted: &TrustedOrigins,
     help: Option<&HelpPage>,

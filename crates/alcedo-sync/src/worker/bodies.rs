@@ -262,6 +262,7 @@ async fn store_pgp_result(
         .await
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn open_message(
     state: &mut WorkerImapState,
     account: &Account,
@@ -669,6 +670,7 @@ pub(super) async fn fail_attachment_remainder(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn fetch_message_remainder(
     state: &mut WorkerImapState,
     account: &Account,

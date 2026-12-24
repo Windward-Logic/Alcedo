@@ -18,6 +18,7 @@ interface Props {
  * when the window is narrow the composer header drops its title, the Send
  * label and the Help, Cc, Bcc and Open in New Window buttons, and these four
  * move here. Cc and Bcc are switches; Help opens the Compose topic. */
+// eslint-disable-next-line max-lines-per-function
 export function ComposeOptionsMenu({ showCc, showBcc, onToggleCc, onToggleBcc, onPopOut, send }: Props) {
   const [isOpen, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);

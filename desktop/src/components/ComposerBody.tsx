@@ -74,6 +74,7 @@ function pastedPicture(clipboard: DataTransfer | null): File | null {
   return Array.from(clipboard?.files ?? []).find((file) => file.type.startsWith('image/')) ?? null;
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function ComposerBody({ composer, fontPx, spellCheck, channel }: Props) {
   const ipc = useIpc();
   const { id, format, body_revision: bodyRevision } = composer;

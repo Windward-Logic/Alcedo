@@ -153,6 +153,7 @@ pub const NEWSLETTER_MAIL_LINK: &str = "mailto:support@newsletter.invalid";
 /// The three rich mails of the standard set: an HTML newsletter with remote
 /// pictures and a tracking pixel, an HTML mail with an inline picture, and a
 /// mail with a PDF and a Word attachment.
+#[expect(clippy::too_many_lines)]
 pub fn rich_standard_mails() -> Vec<MockMail> {
     let newsletter_html = format!(
         "<html><body style=\"font-family: sans-serif\">\

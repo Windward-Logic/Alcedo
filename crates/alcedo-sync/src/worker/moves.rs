@@ -430,6 +430,7 @@ pub(super) fn uids_left_in_source(
     (gone, stuck)
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn apply_folder_uid_moves(
     state: &mut WorkerImapState,
     account: &Account,
@@ -559,6 +560,7 @@ pub(super) async fn apply_folder_uid_moves(
     Ok(false)
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn move_messages_batch(
     state: &mut WorkerImapState,
     account: &Account,
@@ -657,6 +659,7 @@ pub(super) async fn move_messages_batch(
     Ok(())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn move_messages_to_folder_batch(
     state: &mut WorkerImapState,
     account: &Account,

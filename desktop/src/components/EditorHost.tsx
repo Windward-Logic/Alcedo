@@ -53,6 +53,7 @@ function fire(promise: Promise<unknown>): void {
 }
 
 /** The compose editor frame and the calls the page makes on it. */
+// eslint-disable-next-line max-lines-per-function
 export function EditorHost({
   src,
   fontPx,

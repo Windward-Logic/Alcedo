@@ -23,6 +23,7 @@ interface Props {
 }
 
 /** Draws nothing while the dialog is closed. */
+// eslint-disable-next-line max-lines-per-function
 export function AboutDialog({ screen, send }: Props) {
   const about = screen.about;
   const [page, setPage] = useState<Page>('main');

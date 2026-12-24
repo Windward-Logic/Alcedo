@@ -1,5 +1,7 @@
 //! OAuth PKCE and keyring secrets (P5).
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 /// gettext domain of the text shown to people, read by the `alcedo_i18n` macros.
 const I18N_DOMAIN: &str = "alcedo";
 

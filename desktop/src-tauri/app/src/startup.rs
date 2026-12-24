@@ -109,6 +109,7 @@ pub(crate) fn run_steps(steps: &mut impl StartSteps) -> Result<Started, StartFai
 /// Start the app with the binary's `context` (its own conf, capabilities
 /// and front end, from `tauri::generate_context!()`) and `extensions`, and
 /// block until it quits.
+#[expect(clippy::too_many_lines)]
 pub fn run_with(context: tauri::Context<Wry>, extensions: DesktopExtensions) {
     // First, while the process has one thread: it calls setlocale.
     let text = text::set_up_text(crate::I18N_DOMAIN, context.package_info());
@@ -521,6 +522,7 @@ struct BridgeParts {
 }
 
 /// Start the bridge on the running engine, then open the window.
+#[expect(clippy::too_many_lines)]
 fn start_bridge_and_window(
     app: &mut App,
     pending: &PendingStart,

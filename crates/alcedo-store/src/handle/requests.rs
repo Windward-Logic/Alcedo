@@ -661,6 +661,7 @@ pub(super) enum WriteRequest {
 }
 
 impl WriteRequest {
+    #[expect(clippy::too_many_lines)]
     pub(super) fn kind(&self) -> &'static str {
         match self {
             // --- accounts ---

@@ -20,6 +20,7 @@ interface Props {
  * does not go where its text says. As in GNOME, Cancel has the focus, so Enter and Escape both cancel. A question with no Cancel button (the saved drafts) puts the focus on
  * its suggested answer, and Escape still answers no. Give it the question's id as
  * `key`: the chosen date is held here. */
+// eslint-disable-next-line max-lines-per-function
 export function ConfirmDialog({ confirm, onAnswer, onPickTime, onDescribeTime }: Props) {
   const [date, setDate] = useState(confirm.date?.value ?? null);
   const when = confirm.date?.time;

@@ -229,6 +229,7 @@ impl WorkerRegistry {
     }
 }
 
+#[expect(clippy::too_many_lines)]
 async fn dispatch_command(
     cmd: UiCommand,
     store: &StoreHandle,
@@ -1324,6 +1325,7 @@ async fn delete_account_secrets(account_id: AccountId) {
     }
 }
 
+#[expect(clippy::too_many_lines)]
 async fn update_account(
     id: AccountId,
     update: AccountSettingsUpdate,

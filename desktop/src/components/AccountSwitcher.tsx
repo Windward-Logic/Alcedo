@@ -44,6 +44,7 @@ function Unread({ count }: { count: number }) {
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function AccountSwitcher({ picker, accounts, unread, needsSignIn, onChoose, onAddAccount }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);

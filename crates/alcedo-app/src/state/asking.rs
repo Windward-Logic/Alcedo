@@ -673,6 +673,7 @@ impl AppState {
         self.question_dto(self.overlays.window_questions.get(&composer)?)
     }
 
+    #[expect(clippy::too_many_lines)]
     fn question_dto(&self, question: &Question) -> Option<ConfirmDto> {
         // Not about a message closed since it was asked: a Reply waiting
         // behind an accepted Discard is dropped with it, and opens nothing.

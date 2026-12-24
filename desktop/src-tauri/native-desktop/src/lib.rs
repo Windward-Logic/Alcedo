@@ -10,6 +10,8 @@
 //! `x86_64-apple-darwin` reaches the system calls on the build machine; they
 //! are never run there.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 #[cfg(windows)]
 pub mod app_user_model_id;
 #[cfg(any(windows, target_os = "macos"))]

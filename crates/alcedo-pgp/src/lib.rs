@@ -1,5 +1,7 @@
 //! The Sequoia + Nettle OpenPGP backend for Alcedo.
 
+#![cfg_attr(not(test), deny(clippy::too_many_lines))]
+
 mod autocrypt;
 mod backend;
 mod generate;

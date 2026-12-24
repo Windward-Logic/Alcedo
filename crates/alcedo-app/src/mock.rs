@@ -701,6 +701,7 @@ pub(crate) fn is_gmail(account: &Account) -> bool {
     account.imap_host == OAuthProvider::Google.imap_host() || account.email.ends_with("@gmail.com")
 }
 
+#[expect(clippy::too_many_lines)]
 pub(crate) fn mock_folders(accounts: &[Account]) -> HashMap<AccountId, Vec<Folder>> {
     accounts
         .iter()
@@ -1137,6 +1138,7 @@ type MockEnvelopes = (
     HashMap<MessageId, MockBody>,
 );
 
+#[expect(clippy::too_many_lines)]
 fn mock_envelopes(accounts: &[Account], now: DateTime<Utc>) -> MockEnvelopes {
     let mut envelopes = Vec::new();
     let mut bodies = HashMap::new();

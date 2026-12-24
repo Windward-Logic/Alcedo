@@ -5,6 +5,7 @@
 /// The prose of the guide page `html`: its `<main>` part, scripts dropped,
 /// block ends as line breaks, tags removed, common entities decoded and
 /// blank runs collapsed.
+#[expect(clippy::too_many_lines)]
 pub fn help_guide_text(html: &str) -> String {
     let mut s = html.to_string();
     if let Some(start) = s.find("<main>")

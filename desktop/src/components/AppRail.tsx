@@ -19,6 +19,7 @@ function SpaceIcon({ space }: { space: SpaceDto }) {
 
 /** Far-left strip: Compose, then the spaces: Mail, Contacts and the
  * extensions' own (none without an extension). */
+// eslint-disable-next-line max-lines-per-function
 export function AppRail({
   canCompose,
   composeTooltip,

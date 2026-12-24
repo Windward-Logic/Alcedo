@@ -117,6 +117,7 @@ function keysInEffect({
   return actions.filter((action) => action.scope === 'app' || action.id === palette?.toggle_action);
 }
 
+// eslint-disable-next-line max-lines-per-function
 function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): void }) {
   const ipc = useIpc();
   const submit = useCallback((intent: Intent) => ipc.intent(intent), [ipc]);
@@ -318,6 +319,7 @@ function MainWindow({ screen, send }: { screen: Screen; send(intent: Intent): vo
  * Preferences window, as GNOME presents it), the Rules, shortcuts and About
  * dialogs, the folder picker (over Rules, for Run), the menus and the command
  * palette. */
+// eslint-disable-next-line max-lines-per-function
 function Overlays({
   screen,
   send,

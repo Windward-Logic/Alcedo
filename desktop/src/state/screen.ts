@@ -164,6 +164,7 @@ export function fromSnapshot(snapshot: Snapshot): Screen {
  * registry by default, which hands it to that extension only. `onDocument`
  * receives where one of its documents is served now, and `onRefused` why the
  * app refused one of its page's requests. */
+// eslint-disable-next-line max-lines-per-function
 export function applyPatch(
   screen: Screen,
   patch: Patch,

@@ -43,6 +43,7 @@ interface Props {
 /** A quote that is still open: a comma then belongs to the name. */
 const hasOpenQuote = (text: string) => (text.match(/"/g) ?? []).length % 2 === 1;
 
+// eslint-disable-next-line max-lines-per-function
 export function RecipientField({ label, id, chips, text, inputRef, onType, onClear, actions }: Props) {
   const [isFocused, setFocused] = useState(false);
   const [isPicking, setPicking] = useState(false);

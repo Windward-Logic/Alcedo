@@ -83,6 +83,7 @@ fn verdict_is_persistable(backend_available: Result<()>) -> bool {
     backend_available.is_ok()
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn process_incoming_pgp(
     account_id: AccountId,
     raw: &[u8],

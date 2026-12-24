@@ -94,6 +94,7 @@ function passwordsOf(page: AccountSettingsDto, typed: Typed): AccountPasswords {
 /** GNOME's account page: the hero, Identity (with the signature), From
  * addresses, Incoming and Outgoing mail, Authentication, Save and Remove
  * Account. Give it the page's id as `key`. */
+// eslint-disable-next-line max-lines-per-function
 export function AccountSettingsPage({ page, question, removeQuestion, send, sendAfterBody, fontPx, spellCheck, helpLabel }: Props) {
   const [typed, setTyped] = useTyped(page);
   const { id, labels } = page;
@@ -361,6 +362,7 @@ function SignatureRow({ page, send }: { page: AccountSettingsDto; send(intent: I
 /** GNOME's From addresses group: the sender switch, the catch-all domains,
  * the account's extra addresses (a click edits one, the button deletes it at
  * once) and "Add Address". */
+// eslint-disable-next-line max-lines-per-function
 function FromAddresses({
   page,
   catchAll,

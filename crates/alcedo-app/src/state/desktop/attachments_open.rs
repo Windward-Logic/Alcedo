@@ -259,6 +259,7 @@ pub(in crate::state) fn save_all_dto(state: &AppState, reader: &OpenReader) -> S
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) fn act(
     state: &mut AppState,
     action: AttachmentAction,

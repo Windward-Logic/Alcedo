@@ -129,6 +129,7 @@ pub async fn scripted_client_with(
 }
 
 /// Start the server on a free loopback port and return the port.
+#[expect(clippy::too_many_lines)]
 async fn spawn_server(
     cert: rustls::pki_types::CertificateDer<'static>,
     script: Vec<(&'static str, Reply)>,

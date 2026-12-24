@@ -724,6 +724,7 @@ pub fn spawn_account_worker(
     worker_handle
 }
 
+#[expect(clippy::too_many_lines)]
 async fn handle_worker_command(
     cmd: WorkerCommand,
     state: &mut WorkerImapState,

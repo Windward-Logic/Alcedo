@@ -298,6 +298,7 @@ export function HtmlFormatTools({ isLocked, onAction }: { isLocked: boolean; onA
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function ComposeToolbar({
   format,
   isSource,

@@ -357,6 +357,7 @@ pub(super) fn push_pending_sent_attachments(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn apply_sent_copy_attachments(
     state: &mut WorkerImapState,
     account: &Account,
@@ -541,6 +542,7 @@ pub(super) async fn publish_local_sent_copy(
     }
 }
 
+#[expect(clippy::too_many_lines)]
 async fn publish_local_sent_copy_inner(
     account: &Account,
     draft: &ComposeDraft,

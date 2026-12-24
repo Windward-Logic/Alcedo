@@ -203,6 +203,7 @@ pub(super) fn tell_space(
 /// What a hook asked for, carried out for the extension `name`; its toasts
 /// and questions show in the window `origin`, where the hook was called from.
 /// A view the hook names that the extension does not show is let go.
+#[expect(clippy::too_many_lines)]
 fn apply(
     state: &mut AppState,
     name: &'static str,

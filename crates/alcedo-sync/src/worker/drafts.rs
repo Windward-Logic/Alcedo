@@ -167,6 +167,7 @@ pub(super) async fn draft_uid_confirmed_absent(
     Ok(draft_uids_by_message_id(state, hdr).await?.is_empty())
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn open_imap_draft(
     state: &mut WorkerImapState,
     account: &Account,
@@ -625,6 +626,7 @@ pub(crate) fn replacement_uid_for_draft(
 
 /// Point the composer at another client's newer Drafts copy instead of
 /// appending a second message.
+#[expect(clippy::too_many_lines)]
 pub(super) async fn adopt_newer_draft(
     state: &mut WorkerImapState,
     folder: &Folder,
@@ -715,6 +717,7 @@ pub(super) async fn adopt_newer_draft(
     }))
 }
 
+#[expect(clippy::too_many_lines)]
 pub(super) async fn save_imap_draft(
     state: &mut WorkerImapState,
     account: &Account,
