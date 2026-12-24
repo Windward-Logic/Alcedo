@@ -4,7 +4,11 @@ use alcedo_i18n::trf;
 use alcedo_store::{FlagMirrorSource, MirroredCopy, MirroredFlags};
 
 use super::flag_copies::{FlagScope, mirror_flags, restore_mirrored_flags};
-use super::mailbox_sync::{ensure_selected, persist_folder_unread};
+use super::mailbox_sync::{
+    ensure_selected, new_uid_fetch_start, persist_folder_unread, uidvalidity_matches,
+};
+use super::moves::uids_at_or_above;
+use super::session::is_recoverable_disconnect;
 use super::*;
 
 pub(super) async fn set_flag(
@@ -172,20 +176,74 @@ pub(super) async fn mark_read_for_trash(
     if !state.mark_trash_read.load(Ordering::Relaxed) {
         return;
     }
+    if let Err(err) = mark_uids_read(state, account, source.id, uids, store, events).await {
+        warn!(error = %err, folder = source.id.0, "could not mark mail read before Trash");
+    }
+}
+
+/// Mark unread mail read that reached Trash since the last sync without this
+/// app: deleted on another device, or filed there by a server rule. `selected`
+/// is the answer to selecting `folder`. Does nothing outside Trash or while the
+/// user has the setting off.
+///
+/// Only UIDs at or above the last sync's UIDNEXT count, so mail the user marks
+/// unread in a synced Trash stays unread, and a first sync leaves old mail alone.
+///
+/// Call it before `selected` is recorded: a lost connection is returned, and the
+/// next sync then finds the same arrivals. A server that refuses is only logged.
+pub(super) async fn mark_trash_arrivals_read(
+    state: &mut WorkerImapState,
+    account: &Account,
+    folder: &Folder,
+    selected: &SelectedMailbox,
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Result<()> {
+    if folder.special != SpecialUse::Trash
+        || !state.mark_trash_read.load(Ordering::Relaxed)
+        || !uidvalidity_matches(folder, selected)
+    {
+        return Ok(());
+    }
+    let Some(from_uid) = new_uid_fetch_start(folder, selected) else {
+        return Ok(());
+    };
+    let marked = async {
+        // The server is asked, not the fetched mail: a CONDSTORE sync stores
+        // new rows early and then no longer reports them as new.
+        let criteria = format!("UID {from_uid}:* UNSEEN");
+        let search = state.client_mut().uid_search(&criteria);
+        let found = with_imap_timeout(IMAP_COMMAND_TIMEOUT, search).await?;
+        let unread = uids_at_or_above(&found, from_uid);
+        mark_uids_read(state, account, folder.id, &unread, store, events).await
+    };
+    match marked.await {
+        Err(err) if is_recoverable_disconnect(&err) => Err(err),
+        Err(err) => {
+            warn!(error = %err, folder = folder.id.0, "could not mark new mail in Trash read");
+            Ok(())
+        }
+        Ok(()) => Ok(()),
+    }
+}
+
+/// Mark `uids` of the selected mailbox read on the server, then here.
+async fn mark_uids_read(
+    state: &mut WorkerImapState,
+    account: &Account,
+    folder_id: FolderId,
+    uids: &[u32],
+    store: &StoreHandle,
+    events: &flume::Sender<SyncEvent>,
+) -> Result<()> {
     for uid_set in format_uid_set_chunks(uids, 250) {
-        if let Err(err) = state
+        state
             .client_mut()
             .uid_store_flags_set(&uid_set, Some(true), None)
-            .await
-        {
-            warn!(error = %err, folder = source.id.0, "could not mark mail read before Trash");
-            return;
-        }
+            .await?;
     }
     let scope = FlagScope::of(state.client_mut().capabilities());
-    if let Err(err) = record_uids_read(scope, account, source.id, uids, store, events).await {
-        warn!(error = %err, folder = source.id.0, "could not record mail read before Trash");
-    }
+    record_uids_read(scope, account, folder_id, uids, store, events).await
 }
 
 /// Record these messages as read, here and on their copies elsewhere. The counts

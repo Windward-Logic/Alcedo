@@ -1,7 +1,9 @@
 //! Mail that goes to Trash is marked read on the server and here, whichever
-//! command takes it there, unless the user turned that off. Each test drives the real worker code against a
+//! command takes it there, unless the user turned that off. So is mail that
+//! another device put there. Each test drives the real worker code against a
 //! scripted loopback IMAP server.
 
+use super::mailbox_sync::{UnchangedEmit, sync_mailbox};
 use super::refused_command_tests::{folder, state_with};
 use super::test_support::{CopyFixture, copy_envelope, folder_named};
 use super::*;
@@ -237,4 +239,140 @@ async fn taking_mail_back_out_of_trash_does_not_touch_its_read_state() {
 
     assert!(!log.has_command("UID STORE"), "{:?}", log.commands());
     assert_eq!(fixture.seen_and_folder().await, (false, inbox));
+}
+
+const ARRIVAL_MARK: &str = "UID STORE 9 +FLAGS.SILENT (\\Seen)";
+
+/// `id` as the last sync left it: one message, UIDNEXT `uidnext`, with UID 8
+/// unread because the user marked it so.
+async fn synced_before(fixture: &TrashFixture, id: FolderId, uidnext: Option<u32>) -> Folder {
+    let mail = &fixture.mail;
+    let synced = Folder {
+        uidnext,
+        highest_modseq: Some(5),
+        total: 1,
+        ..folder(mail, id).await
+    };
+    let kept = copy_envelope(&mail.account, id, 8, 200);
+    mail.store
+        .upsert_envelopes(&[kept], None)
+        .await
+        .expect("mail kept unread");
+    mail.store
+        .replace_folders_with_mode(
+            mail.account.id,
+            &[synced],
+            Some(FolderReplaceMode::SelectRefresh),
+        )
+        .await
+        .expect("last sync");
+    folder(mail, id).await
+}
+
+/// A server where another device just put unread UID 9 in the folder.
+async fn server_with_arrival(store: Reply) -> (WorkerImapState, CommandLog) {
+    let caps = ImapServerCaps {
+        condstore: true,
+        ..ImapServerCaps::default()
+    };
+    let select = Reply::answer(
+        &[
+            "2 EXISTS",
+            "OK [UIDVALIDITY 1] UIDs valid",
+            "OK [UIDNEXT 10] Predicted next UID",
+            "OK [HIGHESTMODSEQ 9] Highest",
+        ],
+        "OK [READ-WRITE] Select completed",
+    );
+    let arrival = "2 FETCH (UID 9 FLAGS () MODSEQ (9) RFC822.SIZE 10 \
+        INTERNALDATE \"24-Dec-2026 05:41:40 +0000\" \
+        ENVELOPE (\"Thu, 24 Dec 2026 05:41:40 +0000\" \"Order\" \
+        ((NIL NIL \"shop\" \"example.com\")) NIL NIL NIL NIL NIL NIL \"<order@example.com>\"))";
+    state_with(
+        caps,
+        vec![
+            ("SELECT", select),
+            ("UID STORE", store),
+            ("UID FETCH", Reply::answer(&[arrival], "OK done")),
+            (
+                "UID SEARCH UID 9:* UNSEEN",
+                Reply::answer(&["SEARCH 9"], "OK done"),
+            ),
+            ("UID SEARCH", Reply::answer(&["SEARCH 8 9"], "OK done")),
+        ],
+    )
+    .await
+}
+
+async fn sync(state: &mut WorkerImapState, fixture: &TrashFixture, folder: &Folder) -> Result<()> {
+    let (events, _received) = flume::unbounded();
+    let (account, store) = (&fixture.mail.account, &fixture.mail.store);
+    sync_mailbox(state, account, folder, store, &events, UnchangedEmit::Skip)
+        .await
+        .map(|_| ())
+}
+
+async fn unread_uids(fixture: &TrashFixture, id: FolderId) -> Vec<u32> {
+    let mut unread = Vec::new();
+    let rows = fixture.mail.store.messages_by_uids(id, &[8, 9]).await;
+    for (id, uid, _) in rows.expect("rows") {
+        if !fixture.mail.envelope(id).await.seen {
+            unread.push(uid);
+        }
+    }
+    unread.sort_unstable();
+    unread
+}
+
+#[tokio::test]
+async fn mail_another_device_put_in_trash_is_marked_read_but_older_mail_is_not() {
+    let fixture = TrashFixture::new().await;
+    let trash = synced_before(&fixture, fixture.trash, Some(9)).await;
+    let (mut state, log) = server_with_arrival(Reply::Tagged("OK stored".into())).await;
+
+    sync(&mut state, &fixture, &trash).await.expect("sync");
+
+    assert!(log.has_command(ARRIVAL_MARK), "{:?}", log.commands());
+    assert_eq!(unread_uids(&fixture, trash.id).await, [8]);
+    assert_eq!(folder(&fixture.mail, trash.id).await.unread, 1);
+}
+
+#[tokio::test]
+async fn arrivals_stay_unread_outside_trash_on_a_first_sync_or_with_the_setting_off() {
+    for (name, in_trash, uidnext, setting) in [
+        ("another folder", false, Some(9), true),
+        ("first sync", true, None, true),
+        ("setting off", true, Some(9), false),
+    ] {
+        let fixture = TrashFixture::new().await;
+        let id = if in_trash {
+            fixture.trash
+        } else {
+            fixture.mail.all_mail
+        };
+        let synced = synced_before(&fixture, id, uidnext).await;
+        let (mut state, log) = server_with_arrival(Reply::Tagged("OK stored".into())).await;
+        state.mark_trash_read.store(setting, Ordering::Relaxed);
+
+        sync(&mut state, &fixture, &synced).await.expect(name);
+
+        assert!(
+            !log.has_command("UID STORE"),
+            "{name}: {:?}",
+            log.commands()
+        );
+        assert!(unread_uids(&fixture, id).await.contains(&9), "{name}");
+    }
+}
+
+#[tokio::test]
+async fn a_connection_lost_while_marking_arrivals_leaves_them_for_the_next_sync() {
+    let fixture = TrashFixture::new().await;
+    let trash = synced_before(&fixture, fixture.trash, Some(9)).await;
+    let (mut state, _) = server_with_arrival(Reply::Close).await;
+
+    let result = sync(&mut state, &fixture, &trash).await;
+
+    assert!(result.is_err());
+    assert_eq!(folder(&fixture.mail, trash.id).await.uidnext, Some(9));
 }

@@ -6,6 +6,7 @@ use super::backfill::{
     persist_fetched_message_ids, persist_fetched_sizes,
 };
 use super::flag_copies::{FlagScope, mirror_flags};
+use super::flags::mark_trash_arrivals_read;
 use super::reactions::peek_reaction_bodies;
 use super::rules::auto_apply_inbox_rules;
 use super::sent_copy::{
@@ -378,6 +379,7 @@ pub(super) async fn sync_mailbox(
         }
     }
 
+    mark_trash_arrivals_read(state, account, folder, &selected, store, events).await?;
     persist_folder_meta(account, folder, &selected, store, events).await?;
     backfill_missing_reply_headers(state.client_mut(), folder.id, store).await?;
     backfill_missing_routing_headers(state.client_mut(), folder.id, store).await?;

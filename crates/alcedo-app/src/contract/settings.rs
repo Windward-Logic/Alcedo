@@ -112,7 +112,8 @@ pub struct SettingsDto {
     /// GNOME's `cleanup-verification-codes`: after the code is copied, the
     /// message goes to Trash. Only while codes are shown.
     pub cleanup_verification_codes: bool,
-    /// Mail that goes to Trash is marked read, so it never counts as unread.
+    /// Mail that goes to Trash, from here or another device, is marked read, so
+    /// it does not count as unread.
     pub mark_trash_read: bool,
     /// GNOME's `spell-check-inline`: underline misspelled words in the body.
     pub spell_check_inline: bool,
