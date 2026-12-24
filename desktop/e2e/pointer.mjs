@@ -26,6 +26,8 @@ export async function takePointer(app) {
     async click(button, times = 1) {
       for (let done = 0; done < times; done += 1) await fakeDesktop('Click', gv.i(BUTTONS[button]));
     },
+    hold: (button) => fakeDesktop('HoldButton', gv.i(BUTTONS[button])),
+    release: (button) => fakeDesktop('ReleaseButton', gv.i(BUTTONS[button])),
   };
 }
 

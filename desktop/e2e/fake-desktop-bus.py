@@ -41,6 +41,8 @@ The tests call the control interface on /dev/alcedo/E2E
   MovePointer(i dx, i dy)              moves the pointer by that much, through the
                                        headless shell's RemoteDesktop
   Click(i button)                      clicks where the pointer is (evdev codes)
+  HoldButton(i button)                 presses that button and keeps it down
+  ReleaseButton(i button)              lets it go again
   CloseFocusedWindow()                 presses Alt+F4 through the headless shell's
                                        org.gnome.Mutter.RemoteDesktop: a real close
                                        request to the window with the keyboard
@@ -379,6 +381,18 @@ def MovePointer(fake, reply, dx, dy):
 def Click(fake, reply, button):
     send_input(fake, tuple(("NotifyPointerButton", GLib.Variant("(ib)", (button, pressed)))
                            for pressed in (True, False)))
+    reply()
+
+
+@control(["i"], [])
+def HoldButton(fake, reply, button):
+    send_input(fake, (("NotifyPointerButton", GLib.Variant("(ib)", (button, True))),))
+    reply()
+
+
+@control(["i"], [])
+def ReleaseButton(fake, reply, button):
+    send_input(fake, (("NotifyPointerButton", GLib.Variant("(ib)", (button, False))),))
     reply()
 
 

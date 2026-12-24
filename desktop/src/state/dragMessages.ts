@@ -3,10 +3,25 @@
 import { type DragEvent, useEffect } from 'react';
 
 const MESSAGE_TYPE = 'application/x-alcedo-message';
+/** On the drag when it began with Ctrl (Cmd on a Mac) held. */
+const COPY_TYPE = 'application/x-alcedo-copy';
+
+function isCopyKeyHeld(event: DragEvent): boolean {
+  return event.ctrlKey || event.metaKey;
+}
 
 export function startMessageDrag(event: DragEvent, id: number): void {
   event.dataTransfer.setData(MESSAGE_TYPE, String(id));
+  if (isCopyKeyHeld(event)) event.dataTransfer.setData(COPY_TYPE, '1');
   event.dataTransfer.effectAllowed = 'copyMove';
+}
+
+/** Whether dropping now copies instead of moving: the key was held when the
+ * drag began and still is. The event over the folder is not enough. WebKitGTK
+ * fills its keys from the last key event, and the one for letting go of Ctrl
+ * still says Ctrl, so a drag after Ctrl+click selecting would copy. */
+export function isCopyDrag(event: DragEvent): boolean {
+  return event.dataTransfer.types.includes(COPY_TYPE) && isCopyKeyHeld(event);
 }
 
 export function carriesMessage(event: DragEvent): boolean {

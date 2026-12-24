@@ -157,7 +157,7 @@ The demo accounts (Alice Gmail, Bob Outlook, Carol Yahoo) hold short plain-text 
 
 ## Dragging messages
 
-Drag the list handle onto a folder to **move**. Hold **Ctrl** while dragging to **copy** (`UID COPY`).
+Drag the list handle onto a folder to **move**. Hold **Ctrl** from the start of the drag to **copy** (`UID COPY`). Hold the message over a closed folder or account for a moment to open it.
 
 Some IMAP servers treat `COPY` as a move (the message leaves the source folder). Gmail copies as expected. Alcedo does not fake a copy with `APPEND`.
 

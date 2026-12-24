@@ -1,7 +1,10 @@
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import type { DragEvent } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { startMessageDrag } from '../state/dragMessages';
+import { OPEN_ON_DRAG_MS } from '../state/useOpenOnDrag';
 import { fakeDataTransfer } from '../test/fakeDataTransfer';
 import { standardScreen } from '../test/screenFixture';
 import { FolderPane } from './FolderPane';
@@ -61,28 +64,39 @@ describe('FolderPane', () => {
     expect(props.onToggleAccount).toHaveBeenCalledWith(first.id);
   });
 
-  it('takes a dragged message on a folder, as a copy when Ctrl is held', () => {
-    const props = renderPane();
-    const inbox = snapshot.folder_trees[0]!.nodes.find((n) => n.kind === 'inbox')!;
-    const section = screen.getByRole('region', { name: snapshot.accounts[0]!.label });
-    const folder = within(section).getByRole('button', { name: new RegExp(`^${inbox.name}`) }).closest('li')!;
-    const dataTransfer = fakeDataTransfer({ 'application/x-alcedo-message': '7' });
+  // WebKitGTK can report Ctrl as held on dragover and drop after it was let go
+  // (Ctrl+click to select, release, drag), but is right when the drag starts.
+  it.each([
+    { startsWithCtrl: false, dropsWithCtrl: false, copy: false },
+    { startsWithCtrl: true, dropsWithCtrl: true, copy: true },
+    { startsWithCtrl: false, dropsWithCtrl: true, copy: false },
+    { startsWithCtrl: true, dropsWithCtrl: false, copy: false },
+  ])(
+    'takes a dragged message: Ctrl at the start $startsWithCtrl, at the drop $dropsWithCtrl, copies $copy',
+    ({ startsWithCtrl, dropsWithCtrl, copy }) => {
+      const props = renderPane();
+      const inbox = snapshot.folder_trees[0]!.nodes.find((n) => n.kind === 'inbox')!;
+      const section = screen.getByRole('region', { name: snapshot.accounts[0]!.label });
+      const folder = within(section).getByRole('button', { name: new RegExp(`^${inbox.name}`) }).closest('li')!;
+      const dataTransfer = fakeDataTransfer();
+      const start = { dataTransfer, ctrlKey: startsWithCtrl, metaKey: false };
+      startMessageDrag(start as unknown as DragEvent, 7);
+      // jsdom has no DragEvent, so the modifier keys are set by hand.
+      const held = { ctrlKey: { value: dropsWithCtrl }, metaKey: { value: false } };
 
-    expect(fireEvent.dragOver(folder, { dataTransfer })).toBe(false);
-    expect(folder).toHaveClass('drop-target');
-    // jsdom has no DragEvent, so the modifier keys are set by hand.
-    for (const ctrlKey of [false, true]) {
+      const over = createEvent.dragOver(folder, { dataTransfer });
+      Object.defineProperties(over, held);
+      expect(fireEvent(folder, over)).toBe(false);
+      expect(folder).toHaveClass('drop-target');
+      expect(dataTransfer.dropEffect).toBe(copy ? 'copy' : 'move');
       const drop = createEvent.drop(folder, { dataTransfer });
-      Object.defineProperties(drop, { ctrlKey: { value: ctrlKey }, metaKey: { value: false } });
+      Object.defineProperties(drop, held);
       fireEvent(folder, drop);
-    }
 
-    expect(folder).not.toHaveClass('drop-target');
-    expect(vi.mocked(props.onDropMessage).mock.calls).toEqual([
-      [inbox.id, 7, false],
-      [inbox.id, 7, true],
-    ]);
-  });
+      expect(folder).not.toHaveClass('drop-target');
+      expect(vi.mocked(props.onDropMessage).mock.calls).toEqual([[inbox.id, 7, copy]]);
+    },
+  );
 
   it('ignores a drag that carries no message, and folders that cannot hold mail', () => {
     const tree = snapshot.folder_trees[0]!;
@@ -97,6 +111,88 @@ describe('FolderPane', () => {
     expect(fireEvent.dragOver(folder, { dataTransfer: files })).toBe(true);
 
     expect(props.onDropMessage).not.toHaveBeenCalled();
+  });
+
+  describe('a message held over a closed row', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const account = snapshot.accounts[0]!;
+    const tree = snapshot.folder_trees[0]!;
+    const personal = snapshot.folder_trees.find((t) => t.personal)!.personal!;
+    const parent = { ...tree.nodes[0]!, name: 'Parent', selectable: false, has_children: true, expanded: false };
+    const hidden = { label: 'Hidden Accounts (1)', tooltip: '', accounts: [], expanded: false, unread: 0 };
+    const message = () => fakeDataTransfer({ 'application/x-alcedo-message': '7' });
+    const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+    /** One account with a folder, the "Folders" group and the hidden accounts. */
+    function renderFolding({ open = false } = {}) {
+      const foldable = {
+        ...tree,
+        collapsed: false,
+        nodes: [{ ...parent, expanded: open }],
+        personal: { ...personal, label: 'Own folders', expanded: open, nodes: [] },
+      };
+      return renderPane({
+        accounts: [account],
+        trees: [foldable],
+        pane: { ...snapshot.folder_pane, shown: [account.id], hidden: { ...hidden, expanded: open } },
+      });
+    }
+
+    it('opens a folder that holds no mail itself, the "Folders" group and the hidden accounts', () => {
+      const props = renderFolding();
+      for (const name of ['Parent', 'Own folders', hidden.label]) {
+        const row = screen.getByText(name);
+        fireEvent.dragEnter(row, { dataTransfer: message() });
+        wait(OPEN_ON_DRAG_MS);
+        fireEvent.dragLeave(row);
+      }
+      expect(vi.mocked(props.onToggleFolder).mock.calls).toEqual([[account.id, parent.path]]);
+      expect(vi.mocked(props.send).mock.calls).toEqual([
+        [{ type: 'TogglePersonalFolders', account: account.id }],
+        [{ type: 'ToggleHiddenAccounts' }],
+      ]);
+    });
+
+    it('opens a collapsed account once, though the message moves about on its heading', () => {
+      const props = renderPane({ accounts: [account], trees: [{ ...tree, collapsed: true }] });
+      const label = screen.getByText(account.label);
+      const heading = label.closest('button')!;
+      // As WebKitGTK sends it: the next element is entered before the last is
+      // left, and neither event names the other element.
+      fireEvent.dragEnter(heading, { dataTransfer: message() });
+      wait(OPEN_ON_DRAG_MS / 2);
+      fireEvent.dragEnter(label, { dataTransfer: message() });
+      fireEvent.dragLeave(heading, { dataTransfer: message() });
+      wait(OPEN_ON_DRAG_MS / 2);
+      expect(vi.mocked(props.onToggleAccount).mock.calls).toEqual([[account.id]]);
+      wait(OPEN_ON_DRAG_MS * 3);
+      expect(props.onToggleAccount).toHaveBeenCalledOnce();
+    });
+
+    it('leaves rows alone when they are open, passed over, dropped on, or under another drag', () => {
+      const open = renderFolding({ open: true });
+      for (const name of ['Parent', 'Own folders', hidden.label]) {
+        fireEvent.dragEnter(screen.getByText(name), { dataTransfer: message() });
+      }
+      wait(OPEN_ON_DRAG_MS);
+      expect(open.onToggleFolder).not.toHaveBeenCalled();
+      expect(open.send).not.toHaveBeenCalled();
+      cleanup();
+
+      const shut = renderFolding();
+      const row = screen.getByText('Parent');
+      for (const end of [fireEvent.dragLeave, fireEvent.drop]) {
+        fireEvent.dragEnter(row, { dataTransfer: message() });
+        wait(OPEN_ON_DRAG_MS - 1);
+        end(row, { dataTransfer: message() });
+        wait(OPEN_ON_DRAG_MS);
+      }
+      fireEvent.dragEnter(row, { dataTransfer: fakeDataTransfer({ Files: '' }) });
+      wait(OPEN_ON_DRAG_MS);
+      expect(shut.onToggleFolder).not.toHaveBeenCalled();
+    });
   });
 
   it('hides the folders of a collapsed account', () => {

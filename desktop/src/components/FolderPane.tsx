@@ -9,11 +9,13 @@ import type { FolderTreeDto } from '../bindings/FolderTreeDto';
 import type { HiddenAccountsDto } from '../bindings/HiddenAccountsDto';
 import type { Intent } from '../bindings/Intent';
 import type { MenuTarget } from '../bindings/MenuTarget';
+import type { PersonalFoldersDto } from '../bindings/PersonalFoldersDto';
 import type { UnreadDto } from '../bindings/UnreadDto';
 import type { ViewKey } from '../bindings/ViewKey';
 import { t } from '../i18n/t';
-import { carriesMessage, draggedMessage } from '../state/dragMessages';
+import { carriesMessage, draggedMessage, isCopyDrag } from '../state/dragMessages';
 import { sameView } from '../state/screen';
+import { useOpenOnDrag } from '../state/useOpenOnDrag';
 import { AccountChip } from './AccountChip';
 import { AccountSwitcher } from './AccountSwitcher';
 import type { Point } from './ContextMenu';
@@ -133,27 +135,10 @@ export function FolderPane({
       <>
         {tree.nodes.map((node) => folderRow(tree, node, 0))}
         {group && (
-          <li className="folder personal-group" title={group.tooltip} style={{ paddingLeft: 8 }}>
-            <button
-              type="button"
-              className="disclosure"
-              aria-label={group.tooltip}
-              aria-expanded={group.expanded}
-              onClick={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
-            >
-              <Icon name={group.expanded ? 'chevronDown' : 'chevronRight'} />
-            </button>
-            <button
-              type="button"
-              className="folder-button kind-other"
-              aria-expanded={group.expanded}
-              onClick={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
-            >
-              <FolderIcon kind="other" />
-              <span className="folder-name">{group.label}</span>
-              {!group.expanded && <Badge count={group.unread} />}
-            </button>
-          </li>
+          <PersonalGroupRow
+            group={group}
+            onToggle={() => send({ type: 'TogglePersonalFolders', account: tree.account })}
+          />
         )}
         {group?.expanded && group.nodes.map((node) => folderRow(tree, node, 1))}
       </>
@@ -167,7 +152,12 @@ export function FolderPane({
     if (!account || !tree) return null;
     const takesDrag = (event: DragEvent) => event.dataTransfer.types.includes(ACCOUNT_DRAG);
     return (
-      <section key={account.id} className="account" aria-label={account.label}>
+      <AccountSection
+        key={account.id}
+        label={account.label}
+        collapsed={tree.collapsed}
+        onToggle={() => onToggleAccount(account.id)}
+      >
         <button
           type="button"
           className={'account-header' + (dropOn === account.id ? ' drop-target' : '')}
@@ -208,7 +198,7 @@ export function FolderPane({
           )}
         </button>
         {!tree.collapsed && <ul className="folder-tree">{rows(tree)}</ul>}
-      </section>
+      </AccountSection>
     );
   };
   return (
@@ -284,8 +274,53 @@ export function FolderPane({
   );
 }
 
+/** One account's heading and folders. Folded away, it opens under a dragged
+ * message. */
+function AccountSection({
+  label,
+  collapsed,
+  onToggle,
+  children,
+}: {
+  label: string;
+  collapsed: boolean;
+  onToggle(): void;
+  children: ReactNode;
+}) {
+  const openOnDrag = useOpenOnDrag(collapsed, onToggle);
+  return (
+    <section className="account" aria-label={label} {...openOnDrag}>
+      {children}
+    </section>
+  );
+}
+
+/** GNOME's "Folders" row, over the account's own folders. */
+function PersonalGroupRow({ group, onToggle }: { group: PersonalFoldersDto; onToggle(): void }) {
+  const openOnDrag = useOpenOnDrag(!group.expanded, onToggle);
+  return (
+    <li className="folder personal-group" title={group.tooltip} style={{ paddingLeft: 8 }} {...openOnDrag}>
+      <button
+        type="button"
+        className="disclosure"
+        aria-label={group.tooltip}
+        aria-expanded={group.expanded}
+        onClick={onToggle}
+      >
+        <Icon name={group.expanded ? 'chevronDown' : 'chevronRight'} />
+      </button>
+      <button type="button" className="folder-button kind-other" aria-expanded={group.expanded} onClick={onToggle}>
+        <FolderIcon kind="other" />
+        <span className="folder-name">{group.label}</span>
+        {!group.expanded && <Badge count={group.unread} />}
+      </button>
+    </li>
+  );
+}
+
 /** GNOME's "Hidden Accounts (n)" row: opens and closes the area under it. */
 function HiddenAccountsRow({ hidden, onToggle }: { hidden: HiddenAccountsDto; onToggle(): void }) {
+  const openOnDrag = useOpenOnDrag(!hidden.expanded, onToggle);
   return (
     <button
       type="button"
@@ -293,6 +328,7 @@ function HiddenAccountsRow({ hidden, onToggle }: { hidden: HiddenAccountsDto; on
       title={hidden.tooltip}
       aria-expanded={hidden.expanded}
       onClick={onToggle}
+      {...openOnDrag}
     >
       <Icon name={hidden.expanded ? 'chevronDown' : 'chevronRight'} />
       <Icon name="conceal" />
@@ -321,6 +357,7 @@ function FolderRow({
   onContextMenu(event: MouseEvent): void;
 }) {
   const [isDropTarget, setDropTarget] = useState(false);
+  const openOnDrag = useOpenOnDrag(node.has_children && !node.expanded, onToggle);
   // Unread mail in folded-away subfolders counts on the parent.
   const unread = node.unread + (node.expanded ? 0 : node.hidden_unread);
   return (
@@ -330,21 +367,24 @@ function FolderRow({
       // On the row, not the button: a folder that cannot be opened has a menu
       // too, and its button takes no events.
       onContextMenu={onContextMenu}
+      onDragEnter={openOnDrag.onDragEnter}
       onDragOver={(event) => {
         if (!node.selectable || !carriesMessage(event)) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = event.ctrlKey || event.metaKey ? 'copy' : 'move';
+        event.dataTransfer.dropEffect = isCopyDrag(event) ? 'copy' : 'move';
         setDropTarget(true);
       }}
       onDragLeave={(event) => {
+        openOnDrag.onDragLeave(event);
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(false);
       }}
       onDrop={(event) => {
+        openOnDrag.onDrop();
         setDropTarget(false);
         const id = draggedMessage(event);
         if (!node.selectable || id === null) return;
         event.preventDefault();
-        onDropMessage(id, event.ctrlKey || event.metaKey);
+        onDropMessage(id, isCopyDrag(event));
       }}
     >
       {node.has_children ? (
